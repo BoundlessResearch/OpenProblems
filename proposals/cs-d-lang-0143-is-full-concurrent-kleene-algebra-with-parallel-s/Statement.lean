@@ -23,7 +23,7 @@ Modelling choices:
   axioms `1 + e e* ≤ e*` (left and right for `·`; one side for the commutative `∥`) and the least
   fixpoint induction rules `f + e g ≤ g → e* f ≤ g` (and right-hand version for `·`); and the
   exchange law `(e ∥ f)·(g ∥ h) ≤ (e·g) ∥ (f·h)`. Here `e ≤ f` abbreviates `e + f ≡ f`.
-* Pomsets are finite labelled partial orders on `Fin size` (not quotiented by isomorphism; the
+* Pomsets are finite labelled posets on `Fin size` (not quotiented by isomorphism; the
   semantics below is closed under isomorphism because `Subsumes` contains every isomorphism).
 * `SemBKA e` is the series-parallel-rational pomset language of `e` (sequential and parallel
   composition, stars by finite iteration); `SemCKA e` is its downward closure under Gischer's
@@ -90,7 +90,7 @@ inductive Provable {α : Type} : Term α → Term α → Prop where
       Provable (.add (.seq (.par e f) (.par g h)) (.par (.seq e g) (.seq f h)))
         (.par (.seq e g) (.seq f h))
 
-/-- A finite labelled partial order (a pomset representative) over `α`. -/
+/-- A finite labelled poset (a pomset representative) over `α`. -/
 structure LPoset (α : Type) where
   size : Nat
   le : Fin size → Fin size → Prop
