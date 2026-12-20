@@ -11,9 +11,9 @@
 
 <!-- BADGES:START -->
   <p>
-    <img src="https://img.shields.io/badge/Problems-5%2C000-6251cb?style=flat-square" alt="Problems: 5,000">
-    <img src="https://img.shields.io/badge/Open-4%2C797-4a569c?style=flat-square" alt="Open: 4,797">
-    <img src="https://img.shields.io/badge/Lean%204%20Stated-2%2C639-1f8a6e?style=flat-square" alt="Lean 4 Stated: 2,639">
+    <img src="https://img.shields.io/badge/Problems-5%2C005-6251cb?style=flat-square" alt="Problems: 5,005">
+    <img src="https://img.shields.io/badge/Open-4%2C802-4a569c?style=flat-square" alt="Open: 4,802">
+    <img src="https://img.shields.io/badge/Lean%204%20Stated-2%2C640-1f8a6e?style=flat-square" alt="Lean 4 Stated: 2,640">
     <img src="https://img.shields.io/badge/Subfields-57-5b47d6?style=flat-square" alt="Subfields: 57">
     <img src="https://img.shields.io/badge/Lean%204-v4.36.0-0f766e?style=flat-square" alt="Lean 4: v4.36.0">
   </p>
@@ -43,15 +43,15 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 <!-- STATS:START -->
 | Total Problems | Open / Active | Lean 4 Formalized | Curated Problem Files |
 | :---: | :---: | :---: | :---: |
-| **5,000** | **4,797** open (`4,963` active) | **2,639** (`52.8%`) | **0** bundles · **0** `.lean` modules |
+| **5,005** | **4,802** open (`4,968` active) | **2,640** (`52.7%`) | **5** bundles · **1** `.lean` modules |
 
 | Domain | Areas | Subfields | Problems | Open | Lean 4 Formalized | Lean Coverage |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Computer Science** | 10 | 49 | 4,241 | 4,089 | 2,029 | `█████░░░░░` 47.8% |
-| **Mathematics** | 5 | 8 | 759 | 708 | 610 | `████████░░` 80.4% |
-| **Total** | **15** | **57** | **5,000** | **4,797** | **2,639** | `█████░░░░░` **52.8%** |
+| **Computer Science** | 10 | 49 | 4,245 | 4,093 | 2,029 | `█████░░░░░` 47.8% |
+| **Mathematics** | 5 | 8 | 760 | 709 | 611 | `████████░░` 80.4% |
+| **Total** | **15** | **57** | **5,005** | **4,802** | **2,640** | `█████░░░░░` **52.7%** |
 
-**Status breakdown:** 4,797 open · 1 partial · 165 claimed · 30 known · 2 solved · 2 refuted · 3 retired
+**Status breakdown:** 4,802 open · 1 partial · 165 claimed · 30 known · 2 solved · 2 refuted · 3 retired
 
 <details>
 <summary><strong>View breakdown across all 15 research areas (57 subfields)</strong></summary>
@@ -61,18 +61,18 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 208 | 200 | 143 | `███████░░░` 68.8% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 459 | 451 | 212 | `█████░░░░░` 46.2% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 323 | 313 | 203 | `██████░░░░` 62.8% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 284 | 269 | 111 | `████░░░░░░` 39.1% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,636 | 1,573 | 846 | `█████░░░░░` 51.7% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 324 | 314 | 203 | `██████░░░░` 62.7% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 285 | 270 | 111 | `████░░░░░░` 38.9% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,637 | 1,574 | 846 | `█████░░░░░` 51.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 579 | 168 | `███░░░░░░░` 27.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 155 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 219 | 213 | 116 | `█████░░░░░` 53.0% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 220 | 214 | 116 | `█████░░░░░` 52.7% |
 | `math.NT` Number theory | Mathematics | 2 | 187 | 171 | 179 | `██████████` 95.7% |
 | `math.CO` Combinatorics | Mathematics | 2 | 209 | 203 | 136 | `███████░░░` 65.1% |
 | `math.GE` Geometry | Mathematics | 1 | 114 | 111 | 95 | `████████░░` 83.3% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 148 | 132 | 116 | `████████░░` 78.4% |
-| `math.AL` Algebra | Mathematics | 1 | 101 | 91 | 84 | `████████░░` 83.2% |
+| `math.AL` Algebra | Mathematics | 1 | 102 | 92 | 85 | `████████░░` 83.3% |
 
 </details>
 <!-- STATS:END -->
