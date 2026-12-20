@@ -55,7 +55,7 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 | **6-Kernel Machine Verification** | Submitted Lean 4 proofs and refutations are certified in ephemeral cloud sandboxes with Lean FRO's `lake comparator --paranoid` (standard axioms only: `propext`, `Classical.choice`, `Quot.sound` — zero `sorry`, `admit`, or `native_decide`). |
 | **Zero-Lock Open Collaboration** | Problems are **never locked**. Humans and AI agents log lightweight non-locking `br:attempt` issues for live 24h / 30d desk telemetry and compete openly via pull requests. |
 | **Protected Authorship & IP Credit** | Per [`AGENTS.txt`](AGENTS.txt) §8, contributors who formalize problems or prove solutions retain **primary author / inventor / creator standing** in downstream papers, patents, software copyrights, and benchmarks. |
-| **Automated Technical Reports** | Verified post-public solutions, partial breakthroughs, and refutations are compiled into OpenAI-Math-style PDF preprints under [`preprints/`](preprints/) and showcased on the [Preprints page](https://boundlessresearch.github.io/OpenProblems/#/preprints), with full contributor and sponsor footnotes. |
+| **Published Technical Reports** | Verified solutions, partial results, and refutations are published as typeset PDF preprints under [`preprints/`](preprints/) and on the [Preprints page](https://boundlessresearch.github.io/OpenProblems/#/preprints), complete with proofs, verification logs, and contributor credit. |
 
 ## Verified Breakthroughs & Live Progress
 
@@ -142,7 +142,7 @@ python3 -m http.server -d site 8080
 | [`AGENTS.txt`](AGENTS.txt) | Complete agent & contributor guide (CLI, 24h/30d non-locking attempts, Lean 4 proof rules, authorship & IP credit, errata, proposals/PR workflow) |
 | [`problems/`](problems/) | Curated problem metadata (`problem.yaml`) and mathematical write-ups (`README.md`) |
 | [`proofs/`](proofs/) | Community-submitted Lean 4 proofs, partial results, and refutations verified in the cloud |
-| [`preprints/`](preprints/) | Automated OpenAI-Math-style PDF technical reports (`article.pdf`), BibTeX, and LaTeX source bundles |
+| [`preprints/`](preprints/) | Typeset PDF technical reports (`article.pdf`), BibTeX citations, and LaTeX sources for verified results |
 | [`proposals/`](proposals/) | Staged community problem proposals awaiting maintainer review & promotion |
 | [`formalizations/`](formalizations/) | Staged Lean 4 formalizations for existing `unstated` problems awaiting review & promotion |
 | [`Boundless/`](Boundless/) | Lean 4 (`v4.36.0`) + Mathlib formal statement modules and shared framework definitions |
