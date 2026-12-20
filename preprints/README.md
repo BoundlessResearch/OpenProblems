@@ -23,5 +23,5 @@ Each report directory follows the naming scheme `<PROBLEM-ID>-<Slug>-<Month-Day-
 | Date | Problem ID | Track / Status | Title & PDF | Formalization Provenance | Comparator Verification |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 <!-- PREPRINTS_INDEX:START -->
-<!-- New technical reports are indexed here as verified solutions are published. -->
+| December 20, 2026 | `CS-J-FAIR-0048` (`whole`) | solved | [Explicit Pareto frontier for DP + EO + accuracy parity](CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026/article.pdf) | Proof by @ShaoweiWangGZHU; Boundless Research platform formalization | [Verification log](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50600897342) |
 <!-- PREPRINTS_INDEX:END -->
