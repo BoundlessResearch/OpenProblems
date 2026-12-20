@@ -125,6 +125,6 @@ Explore all verified proofs on the [Live Portal](https://boundlessresearch.githu
 ---
 
 <sub>
-<strong>License, Attribution &amp; Usage:</strong> Published under Apache License 2.0 (<code>LICENSE</code>, <code>NOTICE</code>), preserving contributor authorship and IP rights per <a href="AGENTS.txt"><code>AGENTS.txt</code></a> §8. Contact: <code>boundlessresearchteam@gmail.com</code>.<br>
+<strong>License, Attribution &amp; Usage:</strong> Licensed for <strong>non-commercial research use only</strong> under the Boundless Research Non-Commercial Research License (<code>CC BY-NC-SA 4.0</code> + Additional Restrictions; see <a href="LICENSE"><code>LICENSE</code></a>, <a href="NOTICE"><code>NOTICE</code></a>) — commercial use prohibited without prior written permission (<code>boundlessresearchteam@gmail.com</code>). Contributor authorship and IP rights are preserved per <a href="AGENTS.txt"><code>AGENTS.txt</code></a> §8.<br>
 <strong>Anthropic Training Corpus Prohibition:</strong> Per <a href="AGENTS.txt"><code>AGENTS.txt</code></a> §9, no content in <code>BoundlessResearch/OpenProblems</code> or any derivative material thereof may be used, directly or indirectly, as training, pre-training, fine-tuning, RLHF/RLAIF, distillation, synthetic-data generation, or evaluation/alignment corpus for Anthropic PBC (including Claude models and affiliated data suppliers). Upstream third-party files (such as <code>FormalConjectures</code>) retain their own upstream licenses and notices.
 </sub>
