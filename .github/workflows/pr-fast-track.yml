@@ -1,0 +1,77 @@
+name: PR Fast-Track (Instant Triage & Cloud Verification)
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: pr-fast-track-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  instant-triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      dispatch_kind: ${{ steps.triage.outputs.dispatch_kind }}
+      problem_id: ${{ steps.triage.outputs.problem_id }}
+      track: ${{ steps.triage.outputs.track }}
+      proof_file: ${{ steps.triage.outputs.proof_file }}
+      disproof: ${{ steps.triage.outputs.disproof }}
+      lean_file: ${{ steps.triage.outputs.lean_file }}
+      head_sha: ${{ steps.triage.outputs.head_sha }}
+      pr_number: ${{ steps.triage.outputs.pr_number }}
+    steps:
+      # Security: ALWAYS check out default trusted main ref, NEVER untrusted PR code
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run instant API-only PR triage
+        id: triage
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BANNED_ACCOUNTS: ${{ vars.BR_BANNED_ACCOUNTS }}
+        run: |
+          python3 tools/pr_fast_triage.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pr-number "${PR_NUMBER}" \
+            --expected-head-sha "${EXPECTED_HEAD_SHA}" \
+            --banned-accounts "${BANNED_ACCOUNTS}" \
+            --github-output "${GITHUB_OUTPUT}"
+
+  cloud-solution-verify:
+    needs: instant-triage
+    if: ${{ needs.instant-triage.outputs.dispatch_kind == 'solution' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/verify-solution.yml
+    with:
+      problem_id: ${{ needs.instant-triage.outputs.problem_id }}
+      track: ${{ needs.instant-triage.outputs.track }}
+      pr_number: ${{ needs.instant-triage.outputs.pr_number }}
+      expected_head_sha: ${{ needs.instant-triage.outputs.head_sha }}
+      proof_file: ${{ needs.instant-triage.outputs.proof_file }}
+      disproof: ${{ needs.instant-triage.outputs.disproof == 'true' }}
+      post_comment: true
+
+  cloud-lean-verify:
+    needs: instant-triage
+    if: ${{ needs.instant-triage.outputs.dispatch_kind == 'lean' }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/verify-lean.yml
+    with:
+      file: ${{ needs.instant-triage.outputs.lean_file }}
+      pr_number: ${{ needs.instant-triage.outputs.pr_number }}
+      expected_head_sha: ${{ needs.instant-triage.outputs.head_sha }}

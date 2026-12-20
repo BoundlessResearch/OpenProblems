@@ -1,6 +1,22 @@
 name: Maintainer Lean 4 Verification
 
 on:
+  workflow_call:
+    inputs:
+      file:
+        description: "Repo-relative .lean path under proofs/, proposals/, formalizations/, or Boundless/Problems/Curated/"
+        required: true
+        type: string
+      pr_number:
+        description: "Optional open PR number"
+        required: false
+        default: ""
+        type: string
+      expected_head_sha:
+        description: "Optional pinned 40-char PR head SHA"
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       file:
@@ -38,6 +54,7 @@ jobs:
       - name: Authorize actor & stage/validate target Lean file
         id: prep
         env:
+          EVENT_NAME: ${{ github.event_name }}
           TARGET_FILE: ${{ inputs.file }}
           PR_NUMBER: ${{ inputs.pr_number }}
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
@@ -45,11 +62,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          PERM=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq '.permission')
-          case "$PERM" in
-            admin|maintain|write) ;;
-            *) echo "Unauthorized actor permission: $PERM"; exit 1 ;;
-          esac
+          if [ "${EVENT_NAME}" != "workflow_call" ]; then
+            PERM=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq '.permission')
+            case "$PERM" in
+              admin|maintain|write) ;;
+              *) echo "Unauthorized actor permission: $PERM"; exit 1 ;;
+            esac
+          fi
           if [[ ! "$TARGET_FILE" =~ ^(proofs|proposals|formalizations|Boundless/Problems/Curated)/[A-Za-z0-9._/-]+\.lean$ ]] || [[ "$TARGET_FILE" == *".."* ]]; then
             echo "Invalid Lean file path: $TARGET_FILE"
             exit 1
@@ -70,20 +89,38 @@ jobs:
           txt = open(os.environ["TARGET_FILE"], encoding="utf-8").read()
           scan_forbidden_lean_tokens(txt, os.environ["TARGET_FILE"])
           EOF
+      - name: Cache Lean toolchain (~/.elan)
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain') }}
+      - name: Cache Lake packages & manifest
+        id: lake-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .lake/packages
+            lake-manifest.json
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lakefile.lean') }}
       - name: Install elan & Lean 4 toolchain
         run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+            sh /tmp/elan-init.sh -y --default-toolchain none
+          fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Fetch Mathlib cache & compile target file singly
         id: compile
         env:
           TARGET_FILE: ${{ inputs.file }}
+          LAKE_CACHE_HIT: ${{ steps.lake-cache.outputs.cache-hit }}
         run: |
           if [ ! -f lake-manifest.json ]; then
             lake update
           fi
-          lake exe cache get
+          if [ "${LAKE_CACHE_HIT}" != "true" ]; then
+            lake exe cache get
+          fi
           set +e
           timeout 180 lake env lean "$TARGET_FILE" 2>&1 | tee lean_check.log
           RC=${PIPESTATUS[0]}

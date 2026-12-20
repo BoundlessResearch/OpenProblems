@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%207-1d7a47?style=for-the-badge" alt="Verified Proofs: 7"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%202-1c4169?style=for-the-badge" alt="Preprints: 2"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%209-1d7a47?style=for-the-badge" alt="Verified Proofs: 9"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%204-1c4169?style=for-the-badge" alt="Preprints: 4"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,15 +42,15 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,031 problems · 2,653 Lean 4 stated (52.7%) · 7 merged proofs · 2 preprints · 31 curated bundles · 15 `.lean` modules
+**Overall:** 5,031 problems · 2,653 Lean 4 stated (52.7%) · 9 merged proofs · 4 preprints · 31 curated bundles · 15 `.lean` modules
 
-**Status breakdown:** 4,825 open · 2 partial · 165 claimed · 30 known · 4 solved · 2 refuted · 3 retired
+**Status breakdown:** 4,823 open · 2 partial · 165 claimed · 30 known · 4 solved · 4 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 208 | 200 | 143 | `███████░░░` 68.8% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 453 | 212 | `█████░░░░░` 46.0% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 451 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 328 | 318 | 206 | `██████░░░░` 62.8% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 287 | 272 | 112 | `████░░░░░░` 39.0% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,650 | 1,587 | 852 | `█████░░░░░` 51.6% |
@@ -110,15 +110,17 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**7 community-verified proof(s) merged** · **4** solved · **2** partial · **2** refuted · **2** PDF preprint(s)
+**9 community-verified proof(s) merged** · **4** solved · **2** partial · **4** refuted · **4** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0147`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0147) | Is there a lower-triangular Toeplitz factorization of the counting matrix with bounded sensiti… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0147/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50625799216) |
+| [`CS-C-PRIV-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0073) | Edge-private triangle counting: does the lower bound hold for every privacy level? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0073/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50625788488) |
 | [`CS-H-OL-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0038) | Regret with a single revealing action | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0038/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50679119940) |
 | [`CS-J-MECH-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0010) | The revenue gap of a single posted price | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0010/upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50676866007) |
 | [`CS-J-MECH-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0010) | The revenue gap of a single posted price | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0010/lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50676856069) |
-| [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) |
-| [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) |
+| [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) · [PDF](preprints/CS-H-FL-0002-Privacy-And-Compression-Trade-Offs-In-Differentially-December-20-2026/article.pdf) |
+| [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) · [PDF](preprints/CS-H-OL-0086-The-Oblivious-Side-Tight-Bound-For-A-December-20-2026/article.pdf) |
 | [`MATH-NT-NUM-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0020) | Powers of two and the digit 2 in base 3 | `regime-n-up-to-40` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-NUM-0020/Partial.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50602839841) · [PDF](preprints/MATH-NT-NUM-0020-Powers-Of-Two-And-The-Digit-2-December-20-2026/article.pdf) |
 | [`CS-J-FAIR-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0048) | Explicit Pareto frontier for DP + EO + accuracy parity | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50600897342) · [PDF](preprints/CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026/article.pdf) |
 

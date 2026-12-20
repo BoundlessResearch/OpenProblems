@@ -1,0 +1,296 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={The Oblivious-Side Tight Bound for a Switch-Budget Adversary: Static Short-Horizon Minimax Bounds},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\pdfobjcompresslevel=0
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\sw}{sw}
+
+\title{The Oblivious-Side Tight Bound for a Switch-Budget Adversary:\\Static Short-Horizon Minimax Bounds}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Google Gemini (assisted Lean~4 formalization and AXLE \texttt{lean-4.36.0} verification).
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove two-sided minimax regret bounds for a $K$-armed bandit over horizon $n$ against an oblivious adversary with switch budget $r = 0$ (static payoff table) in the short-horizon regime $1 \le n < K - 1$ with noiseless bandit feedback and payoffs in $[0,1]$. Writing $V(n, K, r)$ for the minimax expected regret against the best fixed arm, we establish
+\[
+  n - \frac{n(n+1)}{2K} \;\le\; V(n, K, 0) \;\le\; n - \frac{(n+1)^2}{4K}
+  \qquad \text{for all } K \ge 2,\; 1 \le n < K - 1.
+\]
+The lower bound follows from averaging over $K$ single-spike static payoff tables and coupling every trajectory prior to the first pull of the rewarding arm with the all-zeros table. The upper bound is achieved by an explore-without-replacement then replay policy with $k = \lfloor (n+1)/2 \rfloor$ initial uniform exploration rounds, augmented in the even case $n = 2k$ by a single adaptive extra exploration round whenever the best payoff observed so far is strictly below $1/2$. This resolves the formalized target \texttt{Boundless.Problems.OL.SwitchBudgetOblivious.Goal} for catalogue problem \texttt{CS-H-OL-0086} and is machine-checked in Lean~4 (\texttt{v4.36.0}) using only standard axioms.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Classical nonstochastic multi-armed bandit theory~\cite{AuerEtAl2002,BubeckCesaBianchi2012} characterizes minimax regret when an oblivious adversary chooses an arbitrary sequence of payoff vectors in $[0,1]^K$. Open problem \texttt{CS-H-OL-0086} (Online Learning, \texttt{OP-K1}) considers a switch-budgeted oblivious adversary allowed to alter its payoff vector at most $r$ times over horizon $n$, under noiseless bandit feedback where the learner observes only the exact payoff of the pulled arm.
+
+In the static short-horizon regime $r = 0$ and $1 \le n < K - 1$, a learner cannot even probe all $K$ arms once. The Lean~4 formalization \texttt{Boundless.Problems.OL.SwitchBudgetOblivious} encodes the minimax game and states both the uniform-spike lower bound and the explore-then-replay upper bound as the target proposition \texttt{Goal}.
+
+\begin{definition}[Switch-Budget Oblivious Bandit]\label{def:model}
+Fix integers $n \ge 1$, $K \ge 2$, and $r \ge 0$, and write $[K] \coloneqq \{0, \dots, K-1\}$.
+\begin{itemize}
+  \item A \emph{payoff table} is a function $x : \N \to [K] \to \R$. Its \emph{switch count} on rounds $0, \dots, n-1$ is
+  \[
+    \sw(x, n) \coloneqq \bigl|\{t \in \{1, \dots, n-1\} : x_t \neq x_{t-1}\}\bigr|.
+  \]
+  The \emph{adversary class} is $\mathcal{X}_{n,K,r} \coloneqq \{x : (\forall t, a,\; 0 \le x_t(a) \le 1) \text{ and } \sw(x, n) \le r\}$.
+  \item A \emph{randomized policy} (learner) is a map $\pi : ([K] \times \R)^* \to \Delta([K])$ assigning to each finite history $h = [(a_0, y_0), \dots, (a_{t-1}, y_{t-1})]$ (oldest first) a probability mass function $\pi(h)$ on $[K]$.
+  \item The \emph{history distribution} $H_t^{\pi, x}$ on $([K] \times \R)^*$ is defined recursively by $H_0^{\pi, x} = \delta_{[\,]}$, and $H_{t+1}^{\pi, x}$ is the law of $h \mathbin{\Vert} [(a, x_t(a))]$ when $h \sim H_t^{\pi, x}$ and $a \sim \pi(h)$.
+  \item For a length-$n$ history $h$, let $S(h) \coloneqq \sum_{(a,y) \in h} y$ be its cumulative payoff, and define the \emph{expected regret} and \emph{minimax value} by
+  \[
+    R_n(\pi, x) \coloneqq \left(\max_{a \in [K]} \sum_{t=0}^{n-1} x_t(a)\right) - \E_{h \sim H_n^{\pi, x}}[S(h)],
+    \qquad
+    V(n, K, r) \coloneqq \inf_{\pi} \sup_{x \in \mathcal{X}_{n,K,r}} R_n(\pi, x).
+  \]
+\end{itemize}
+\end{definition}
+
+Note that for every policy $\pi$ and payoff table $x$, the law $H_t^{\pi, x}$ is supported on the finite set $\mathcal{H}_t(x)$ of at most $K^t$ histories realizable from $x$ in $t$ rounds, every $h \in \mathcal{H}_t(x)$ has length $|h| = t$, and whenever $x_t(a) \in [0,1]$ we have $0 \le S(h) \le t$. Consequently $R_n(\pi, x) \le n$ for all $x \in \mathcal{X}_{n,K,r}$, and testing the all-zeros table $x^{(0)} \in \mathcal{X}_{n,K,r}$ gives $R_n(\pi, x^{(0)}) = 0$, so the supremum and infimum defining $V(n, K, r)$ are finite and well-defined.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-OL-0086}]\label{thm:main}
+For all integers $K \ge 2$ and $n \ge 1$ with $n + 1 < K$,
+\begin{equation}\label{eq:main-bounds}
+  n - \frac{n(n+1)}{2K} \;\le\; V(n, K, 0) \;\le\; n - \frac{(n+1)^2}{4K}.
+\end{equation}
+\end{theorem}
+
+\paragraph{Proof strategy.}
+For the lower bound, we consider the $K$ static unit-spike payoff tables $x^{(a^*)}$ that assign reward $1$ exclusively to arm $a^*$. For any learner $\pi$, coupling trajectories under $x^{(a^*)}$ and the all-zeros table $x^{(0)}$ up to the first pull of $a^*$ bounds the expected reward at round $t$ under $x^{(a^*)}$ by the probability under $x^{(0)}$ that $a^*$ appears in the first $t+1$ pulls. Summing over all $K$ arms and rounds $0 \le t < n$ yields total payoff at most $\sum_{t=0}^{n-1}(t+1) = n(n+1)/2$, giving the lower bound after averaging.
+
+For the upper bound, we set $k \coloneqq \lfloor (n+1)/2 \rfloor$ and define an explore-without-replacement then replay policy $\pi^*$ that samples uniformly among unpulled arms for $k$ rounds and then deterministically replays the best arm observed. By induction, after $t \le k$ rounds, any fixed optimal arm $a^*$ has been discovered with exact probability $t/K$. In the odd case $n = 2k-1$, replaying for the remaining $k-1$ rounds yields expected payoff at least $(k^2/K) v^* = \frac{(n+1)^2}{4K} v^*$. In the even case $n = 2k$, we split on whether the optimal value $v^* \le 1/2$ (where trivial regret $n v^* \le n/2$ suffices) or $v^* > 1/2$, in which case adding one adaptive exploration round whenever the best observed payoff after $k$ rounds is below $1/2$ yields expected payoff at least $\frac{k^2 + 2k}{K} v^* \ge \frac{(n+1)^2}{4K} v^*$.
+
+\paragraph{Scope note.}
+Theorem~\ref{thm:main} establishes the formalized target \texttt{Boundless.\allowbreak Problems.\allowbreak OL.\allowbreak SwitchBudgetOblivious.\allowbreak Goal} (static table $r = 0$, short horizon $1 \le n < K - 1$). The companion randomized-offset epoch bound \texttt{Upper} for general $r \ge 0$ and the exact constant in the $O(n^2/K)$ gap between the two sides of~\eqref{eq:main-bounds} remain outside the scope of this proof.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+We present the lower and upper bounds separately, following the structure of the Lean~4 proof. Throughout, for any history $h$, let $\operatorname{arms}(h)$ denote the list of arms pulled in $h$.
+
+\subsection{Lower Bound}
+For each $a^* \in [K]$, define the static unit-spike table $x^{(a^*)}_t(a) \coloneqq \mathbf{1}[a = a^*]$, and let $x^{(0)}_t(a) \coloneqq 0$ be the static all-zeros table. Clearly $x^{(a^*)}, x^{(0)} \in \mathcal{X}_{n,K,0}$ for every $a^* \in [K]$.
+
+\begin{lemma}[Coupling Prior to First Discovery]\label{lem:coupling}
+Fix a learner $\pi$, an arm $a^* \in [K]$, and $t \in \N$.
+\begin{enumerate}
+  \item For every history $h$ with $a^* \notin \operatorname{arms}(h)$, we have $h \in \mathcal{H}_t(x^{(a^*)}) \iff h \in \mathcal{H}_t(x^{(0)})$ and $H_t^{\pi, x^{(a^*)}}(h) = H_t^{\pi, x^{(0)}}(h)$.
+  \item Consequently, the discovery probabilities coincide:
+  \[
+    \Pr_{h \sim H_t^{\pi, x^{(a^*)}}}\!\bigl[a^* \in \operatorname{arms}(h)\bigr]
+    = \Pr_{h \sim H_t^{\pi, x^{(0)}}}\!\bigl[a^* \in \operatorname{arms}(h)\bigr].
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) follows by induction on $t$. For $t = 0$, both distributions equal $\delta_{[\,]}$. For the inductive step $t \to t+1$, let $h'$ be any history with $a^* \notin \operatorname{arms}(h')$. Any decomposition $h' = h \mathbin{\Vert} [(a, y)]$ necessarily satisfies $a^* \notin \operatorname{arms}(h)$ and $a \neq a^*$. For every such $a$, we have $x^{(a^*)}_t(a) = 0 = x^{(0)}_t(a)$, and by the induction hypothesis $h \in \mathcal{H}_t(x^{(a^*)}) \iff h \in \mathcal{H}_t(x^{(0)})$ and $H_t^{\pi, x^{(a^*)}}(h) = H_t^{\pi, x^{(0)}}(h)$. Thus both support membership and the recursive transition sum for $H_{t+1}(h')$ agree term by term.
+
+For Part~(2), since both history laws sum to $1$, we have
+\[
+  \Pr_{h \sim H_t^{\pi, x}}[a^* \in \operatorname{arms}(h)]
+  = 1 - \sum_{\substack{h \in \mathcal{H}_t(x) \\ a^* \notin \operatorname{arms}(h)}} H_t^{\pi, x}(h)
+\]
+for both $x = x^{(a^*)}$ and $x = x^{(0)}$, and Part~(1) shows that the two subtracted sums coincide identically.
+\end{proof}
+
+\begin{lemma}[Spike Payoff Bound]\label{lem:spike-payoff}
+For every learner $\pi$, arm $a^* \in [K]$, and $n \in \N$,
+\[
+  \E_{h \sim H_n^{\pi, x^{(a^*)}}}[S(h)]
+  \le \sum_{t=0}^{n-1} \Pr_{h \sim H_{t+1}^{\pi, x^{(0)}}}\!\bigl[a^* \in \operatorname{arms}(h)\bigr].
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $n$. For $n = 0$, both sides equal $0$. For the step $n \to n+1$, expanding the one-step evolution of $H_{n+1}^{\pi, x^{(a^*)}}$ separates the expected cumulative payoff into $\E_{h \sim H_n^{\pi, x^{(a^*)}}}[S(h)]$ plus the round-$n$ expected reward $\E_{h \sim H_n^{\pi, x^{(a^*)}}}\!\bigl[\sum_{a \in [K]} \pi(h)(a)\, x^{(a^*)}_n(a)\bigr]$. Because $x^{(a^*)}_n(a) = \mathbf{1}[a = a^*] \le \mathbf{1}[a^* \in \operatorname{arms}(h \mathbin{\Vert} [(a, x^{(a^*)}_n(a))])]$, this round-$n$ term is at most
+\[
+  \Pr_{h \sim H_{n+1}^{\pi, x^{(a^*)}}}\!\bigl[a^* \in \operatorname{arms}(h)\bigr]
+  = \Pr_{h \sim H_{n+1}^{\pi, x^{(0)}}}\!\bigl[a^* \in \operatorname{arms}(h)\bigr],
+\]
+where the equality uses Lemma~\ref{lem:coupling}(2). Combining with the induction hypothesis yields the claim.
+\end{proof}
+
+\begin{proof}[Proof of the Lower Bound in Theorem~\ref{thm:main}]
+Fix any learner $\pi$. For each $a^* \in [K]$, the best fixed arm on $x^{(a^*)}$ achieves cumulative payoff $n$, so $R_n(\pi, x^{(a^*)}) = n - \E_{h \sim H_n^{\pi, x^{(a^*)}}}[S(h)]$. Summing Lemma~\ref{lem:spike-payoff} over $a^* \in [K]$ and interchanging the order of summation gives
+\begin{align*}
+  \sum_{a^* \in [K]} \E_{h \sim H_n^{\pi, x^{(a^*)}}}[S(h)]
+  &\le \sum_{t=0}^{n-1} \sum_{h \in \mathcal{H}_{t+1}(x^{(0)})} H_{t+1}^{\pi, x^{(0)}}(h)
+       \sum_{a^* \in [K]} \mathbf{1}[a^* \in \operatorname{arms}(h)] \\
+  &\le \sum_{t=0}^{n-1} \sum_{h \in \mathcal{H}_{t+1}(x^{(0)})} H_{t+1}^{\pi, x^{(0)}}(h)\, (t+1)
+   = \sum_{t=0}^{n-1} (t+1)
+   = \frac{n(n+1)}{2},
+\end{align*}
+where the second inequality uses that every $h \in \mathcal{H}_{t+1}(x^{(0)})$ has length $t+1$ and hence contains at most $t+1$ distinct arms. Therefore,
+\[
+  K \sup_{x \in \mathcal{X}_{n,K,0}} R_n(\pi, x)
+  \ge \sum_{a^* \in [K]} R_n(\pi, x^{(a^*)})
+  \ge Kn - \frac{n(n+1)}{2}
+  = K\!\left(n - \frac{n(n+1)}{2K}\right).
+\]
+Dividing by $K > 0$ and taking the infimum over all learners $\pi$ yields $V(n, K, 0) \ge n - \frac{n(n+1)}{2K}$.
+\end{proof}
+
+\subsection{Upper Bound}
+Fix $K \ge 2$ and $1 \le n$ with $n + 1 < K$, and set $k \coloneqq \lfloor (n+1)/2 \rfloor$. Then $1 \le k \le n$ and $k < K$. For any history $h$, define:
+\begin{itemize}
+  \item $U(h) \coloneqq [K] \setminus \{\,a : a \in \operatorname{arms}(h)\,\}$, the set of arms not yet pulled;
+  \item $m(h) \coloneqq \max_{(a,y) \in h} y$, with the convention $m([\,]) = 0$;
+  \item $b(h) \in [K]$, an arm attaining $m(h)$ when $h \neq [\,]$ (e.g., recursively choosing the head arm if its payoff is at least the maximum of the tail, and defaulting to arm $0$ on $[\,]$).
+\end{itemize}
+Note that for any static table $x_t \equiv v$ with $v \ge 0$ and any realizable history $h \neq [\,]$, we have $v(b(h)) = m(h)$, $y \le m(h)$ for all $(a,y) \in h$, and $m(h) \le S(h)$ (since every recorded payoff is nonnegative).
+
+\begin{definition}[Explore-Without-Replacement Then Replay Policy $\pi^*$]\label{def:policy}
+Given a history $h$ of length $|h|$:
+\begin{itemize}
+  \item If $|h| < k$, or if $n$ is even, $|h| = k$, and $m(h) < 1/2$, then $\pi^*(h)$ samples uniformly from $U(h)$ (or deterministically plays arm $0$ if $U(h) = \emptyset$, an unreachable branch on-policy).
+  \item Otherwise, $\pi^*(h)$ deterministically plays $b(h)$.
+\end{itemize}
+\end{definition}
+
+\begin{lemma}[Exploration Phase Invariant]\label{lem:explore-inv}
+For any payoff table $x$ and any arm $a^* \in [K]$, every integer $t \in \{0, \dots, k\}$ satisfies:
+\begin{enumerate}
+  \item Every history $h \in \mathcal{H}_t(x)$ with $H_t^{\pi^*, x}(h) > 0$ has pairwise distinct pulled arms ($\operatorname{arms}(h)$ has no duplicates).
+  \item $\Pr_{h \sim H_t^{\pi^*, x}}\!\bigl[a^* \in \operatorname{arms}(h)\bigr] = t / K$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We induct on $t$. For $t = 0$, the sole realizable history is $[\,]$, for which both assertions hold trivially. Suppose both assertions hold at $t < k$. Then for any $h \in \mathcal{H}_t(x)$ with $H_t^{\pi^*, x}(h) > 0$, distinctness of $\operatorname{arms}(h)$ and $|h| = t$ give $|U(h)| = K - t \ge 1$ (since $t < k < K$), and since $|h| < k$, Definition~\ref{def:policy} chooses uniformly from $U(h)$.
+
+For~(1) at $t+1$, any history $h'$ with positive probability must extend some $h$ with positive probability by an arm $a \in U(h)$, which was absent from $\operatorname{arms}(h)$, preserving distinctness.
+
+For~(2) at $t+1$, let $p_t \coloneqq \Pr_{h \sim H_t^{\pi^*, x}}[a^* \in \operatorname{arms}(h)] = t/K$. Conditional on a positive-probability history $h \in \mathcal{H}_t(x)$, if $a^* \in \operatorname{arms}(h)$ then $a^*$ remains present after step $t$ with probability $1$; if $a^* \notin \operatorname{arms}(h)$ then $a^* \in U(h)$ is sampled with probability $1/|U(h)| = 1/(K-t)$. Hence
+\[
+  p_{t+1} = p_t + (1 - p_t)\frac{1}{K - t}
+  = \frac{t}{K} + \frac{K - t}{K}\cdot\frac{1}{K - t}
+  = \frac{t + 1}{K}. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Replay Tail Bound]\label{lem:replay-tail}
+Let $x \in \mathcal{X}_{n,K,0}$ be static ($x_t = x_0$ for all $t < n$), and define the potential $\Phi_t(h) \coloneqq S(h) + (n - t)\, m(h)$. For every integer $t$ with $k \le t \le n$ and (if $n$ is even) $t > k$,
+\[
+  \E_{h \sim H_t^{\pi^*, x}}[\Phi_t(h)] \;\le\; \E_{h \sim H_n^{\pi^*, x}}[S(h)].
+\]
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $d = n - t$. When $d = 0$, $t = n$ and $\Phi_n(h) = S(h)$. When $d = n - t \ge 1$, the assumptions guarantee that for every $h \in \mathcal{H}_t(x)$, $\pi^*(h)$ deterministically selects $b(h)$ and $h \neq [\,]$ (since $t \ge k \ge 1$). Letting $h' = h \mathbin{\Vert} [(b(h), x_t(b(h)))]$, staticity yields $x_t(b(h)) = x_0(b(h)) = m(h)$, and appending an entry cannot decrease the running maximum, so $m(h') \ge m(h)$. Therefore,
+\[
+  \Phi_{t+1}(h')
+  = S(h) + m(h) + (n - t - 1)\, m(h')
+  \ge S(h) + (n - t)\, m(h)
+  = \Phi_t(h).
+\]
+Taking expectations over $h \sim H_t^{\pi^*, x}$ gives $\E[\Phi_t(h_t)] \le \E[\Phi_{t+1}(h_{t+1})]$, and applying the induction hypothesis at $t + 1$ completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of the Upper Bound in Theorem~\ref{thm:main}]
+Fix any $x \in \mathcal{X}_{n,K,0}$. Since $\sw(x, n) = 0$, we have $x_t = x_0$ for all $0 \le t < n$. Choose an optimal arm $a^* \in \arg\max_{a \in [K]} x_0(a)$ and write $v^* \coloneqq x_0(a^*) \in [0, 1]$, so that $\max_a \sum_{t=0}^{n-1} x_t(a) = n v^*$ and $R_n(\pi^*, x) = n v^* - \E_{h \sim H_n^{\pi^*, x}}[S(h)]$. Note also that since $n \ge 1$ and $n + 1 < K$, we have $n + 1 \le 2n$ and hence $(n+1)^2 < 2nK < 4nK$, giving $\frac{(n+1)^2}{4K} \le n$.
+
+\medskip
+\noindent\textbf{Case 1: $n$ is odd ($n + 1 = 2k$).}
+Applying Lemma~\ref{lem:replay-tail} at $t = k$ yields $\E[S(h_n)] \ge \E[S(h_k) + (n-k)\, m(h_k)]$. Here $n - k = k - 1 \ge 0$ and $S(h_k) \ge m(h_k) \ge 0$. Whenever $a^* \in \operatorname{arms}(h_k)$, we have $m(h_k) \ge v^*$, so $S(h_k) + (k-1)\, m(h_k) \ge k v^*$. Using Lemma~\ref{lem:explore-inv}(2),
+\[
+  \E_{h \sim H_n^{\pi^*, x}}[S(h)]
+  \ge \Pr_{h \sim H_k^{\pi^*, x}}[a^* \in \operatorname{arms}(h)] \cdot k v^*
+  = \frac{k^2}{K} v^*
+  = \frac{(n+1)^2}{4K} v^*.
+\]
+Since $v^* \le 1$ and $n - \frac{(n+1)^2}{4K} \ge 0$, it follows that
+\[
+  R_n(\pi^*, x) \le \left(n - \frac{(n+1)^2}{4K}\right) v^* \le n - \frac{(n+1)^2}{4K}.
+\]
+
+\medskip
+\noindent\textbf{Case 2: $n$ is even ($n = 2k$).}
+Here $k \ge 1$, $n \ge 2$, and $2k + 1 < K$ implies $k < K - k$.
+
+\emph{Subcase 2a ($v^* \le 1/2$).} Because $S(h_n) \ge 0$, we have $R_n(\pi^*, x) \le n v^* \le n/2$. Since $n \ge 2$ implies $n + 1 < 2n$, and $n + 1 < K$, we have $(n+1)^2 < 2nK$, i.e., $\frac{(n+1)^2}{4K} \le \frac{n}{2}$, so $R_n(\pi^*, x) \le n/2 \le n - \frac{(n+1)^2}{4K}$.
+
+\emph{Subcase 2b ($v^* > 1/2$).} Since $k + 1 \le 2k = n$, Lemma~\ref{lem:replay-tail} at $t = k + 1$ gives $\E[S(h_n)] \ge \E[\Phi_{k+1}(h_{k+1})]$, where $n - (k+1) = k - 1 \ge 0$. Consider any positive-probability history $h \in \mathcal{H}_k(x)$:
+\begin{itemize}
+  \item If $a^* \in \operatorname{arms}(h)$: then $m(h) = v^* > 1/2$, so $\pi^*(h)$ deterministically plays $b(h)$ receiving payoff $v^*$ and preserving $m(h') \ge v^*$. Since $S(h) \ge m(h) = v^*$, we obtain
+  \[
+    \E[\Phi_{k+1}(h_{k+1}) \mid h_k = h] \ge v^* + v^* + (k - 1) v^* = (k + 1) v^*.
+  \]
+  \item If $a^* \notin \operatorname{arms}(h)$ and $m(h) < 1/2$: by Lemma~\ref{lem:explore-inv}(1), $|U(h)| = K - k \ge 1$, and $\pi^*(h)$ samples uniformly from $U(h) \ni a^*$. Every term in $\Phi_{k+1}$ is nonnegative; keeping only the outcome $a^*$ (which yields payoff $v^*$ and $m(h') \ge v^*$) gives
+  \[
+    \E[\Phi_{k+1}(h_{k+1}) \mid h_k = h] \ge \frac{1}{K - k}\bigl(0 + v^* + (k - 1) v^*\bigr) = \frac{k}{K - k} v^*.
+  \]
+  \item If $a^* \notin \operatorname{arms}(h)$ and $m(h) \ge 1/2$: then $\pi^*(h)$ deterministically plays $b(h)$ receiving payoff $m(h) \ge 1/2$ and preserving $m(h') \ge m(h) \ge 1/2$. Using $S(h) \ge m(h) \ge 1/2$,
+  \[
+    \E[\Phi_{k+1}(h_{k+1}) \mid h_k = h]
+    \ge \frac{1}{2} + \frac{1}{2} + (k - 1)\cdot\frac{1}{2}
+    = \frac{k + 1}{2}
+    \ge 1
+    \ge \frac{k}{K - k} v^*,
+  \]
+  where the penultimate inequality uses $k \ge 1$ and the last uses $\frac{k}{K-k} \le 1$ and $v^* \le 1$.
+\end{itemize}
+Taking expectations over $h_k \sim H_k^{\pi^*, x}$ and applying Lemma~\ref{lem:explore-inv}(2) yields
+\[
+  \E_{h \sim H_n^{\pi^*, x}}[S(h)]
+  \ge \left[\frac{k}{K}(k + 1) + \left(1 - \frac{k}{K}\right)\frac{k}{K - k}\right] v^*
+  = \frac{k^2 + 2k}{K} v^*.
+\]
+Because $n = 2k$ and $k \ge 1$, we have $(n+1)^2 = 4k^2 + 4k + 1 \le 4k^2 + 8k = 4(k^2 + 2k)$, hence $\frac{(n+1)^2}{4K} \le \frac{k^2 + 2k}{K}$. Since $v^* \le 1$ and $n - \frac{(n+1)^2}{4K} \ge 0$, we conclude
+\[
+  R_n(\pi^*, x) \le \left(n - \frac{(n+1)^2}{4K}\right) v^* \le n - \frac{(n+1)^2}{4K}.
+\]
+
+Since $x \in \mathcal{X}_{n,K,0}$ was arbitrary, taking the supremum over $x$ and then the infimum over all learners $\pi$ yields $V(n, K, 0) \le n - \frac{(n+1)^2}{4K}$, completing the proof of Theorem~\ref{thm:main}.
+\end{proof}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The complete proof of Theorem~\ref{thm:main} has been formalized in Lean~4 (\texttt{v4.36.0}) and independently verified in the ephemeral cloud workflow for \texttt{BoundlessResearch/OpenProblems}.
+
+\begin{itemize}
+  \item \textbf{Problem ID / Track:} \texttt{CS-H-OL-0086} (\texttt{whole}), catalog \emph{Online Learning}, entry \texttt{OP-K1}.
+  \item \textbf{Formal Target:} \texttt{Boundless.Problems.OL.SwitchBudgetOblivious.Goal}.
+  \item \textbf{Submitted Proof File:} \texttt{proofs/CS-H-OL-0086/Proof.lean} (declaration \texttt{BR.solution}), contributed via Pull Request~\#4~\cite{BoundlessPR4} (merged December~20, 2026; commit \href{https://github.com/BoundlessResearch/OpenProblems/commit/9a1165b39007e0e072ebb8953ef1e823ab952685}{\texttt{9a1165b39007}}).
+  \item \textbf{Structure of Formal Proof:} Finite-support history utilities (\texttt{histFinset}, \texttt{hist\_\allowbreak expect\_\allowbreak step}, \texttt{expRegret\_\allowbreak bddAbove}, \texttt{expRegret\_\allowbreak bddBelow}), the coupling and spike lower bound (\texttt{history\_\allowbreak spike\_\allowbreak eq\_\allowbreak zeroPay\_\allowbreak of\_\allowbreak not\_\allowbreak mem}, \texttt{seen\_\allowbreak prob\_\allowbreak eq}, \texttt{spike\_\allowbreak payoff\_\allowbreak le\_\allowbreak sum\_\allowbreak seen}, \texttt{lower\_\allowbreak bound\_\allowbreak goal}), and the explore-replay upper bound (\texttt{exploreReplayPolicy}, \texttt{explore\_\allowbreak phase\_\allowbreak invariant}, \texttt{replay\_\allowbreak tail\_\allowbreak lower}, \texttt{upper\_\allowbreak bound\_\allowbreak goal}) compose into \texttt{BR.solution}.
+  \item \textbf{Axioms Used:} Standard Lean axioms only: \texttt{[propext, Classical.choice, Quot.sound]}. Zero \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, \texttt{native\_decide}, forbidden tokens, or compiler warnings/errors.
+  \item \textbf{Cloud Verification Log:} Verified via 6-kernel \texttt{lake comparator --paranoid} in GitHub Actions run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537}{\texttt{50606431537}} (status: \texttt{completed}, conclusion: \texttt{success}).
+  \item \textbf{Contributor Attribution \& Formalization Notice:} Proof / Solution by Shaowei Wang (\texttt{@ShaoweiWangGZHU}) with Google Gemini AI assistance; Boundless Research platform formalization (\texttt{AGENTS.txt}~\S8.2; contact email: \texttt{boundlessresearchteam@gmail.com}). No registered problem sponsors or bounties apply to \texttt{CS-H-OL-0086}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}

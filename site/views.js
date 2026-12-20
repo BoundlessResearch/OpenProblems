@@ -1735,12 +1735,34 @@
       return;
     }
 
-    root.appendChild(h("ul", { class: "panel" }, items.map((item) => {
+    const cleanScopeLabel = (pObj, track) => {
+      if (!track || track === "whole") return "";
+      const rawKey = track.indexOf("regime-") === 0 ? track.slice(7) : track;
+      const regs = pObj && pObj.formal && Array.isArray(pObj.formal.regimes) ? pObj.formal.regimes : [];
+      const hit = regs.find((r) => r && r.key === rawKey);
+      if (hit && typeof hit.label === "string" && hit.label.trim()) {
+        return hit.label
+          .replace(/\$/g, "")
+          .replace(/\\le\b/g, "≤")
+          .replace(/\\ge\b/g, "≥")
+          .replace(/\\neq\b/g, "≠")
+          .replace(/\\cdot\b/g, "·")
+          .trim();
+      }
+      return rawKey.replace(/-/g, " ");
+    };
+
+    const listEl = h("ul", { class: "panel" }, items.map((item) => {
       const p = item.problem ? lookup[item.problem] : null;
       const stLow = (item.status || "").toLowerCase();
-      const pillClass = stLow.indexOf("refut") >= 0
+      const baseStatus = stLow.indexOf("refut") >= 0
+        ? "Refuted"
+        : (stLow.indexOf("partial") >= 0 ? "Partial" : "Solved");
+      const scopeLabel = cleanScopeLabel(p, item.track);
+      const pillText = scopeLabel ? (baseStatus + " · " + scopeLabel) : baseStatus;
+      const pillClass = baseStatus === "Refuted"
         ? "pill st-refuted"
-        : (stLow.indexOf("partial") >= 0 ? "pill lean lean-partial-lean" : "pill lean lean-proved");
+        : (baseStatus === "Partial" ? "pill lean lean-partial-lean" : "pill lean lean-proved");
       const metaBits = [
         item.problem ? h("a", { class: "p-link", href: "#/p/" + encodeURIComponent(item.problem), text: item.problem }) : null,
         p ? BR.fieldName(fields, p.field) : null,
@@ -1754,7 +1776,7 @@
       });
       const credits = creditNodes({ handle: item.handle, authors: item.authors });
       const chips = [
-        h("span", { class: pillClass, text: item.status + (item.track && item.track !== "whole" && stLow.indexOf(item.track.toLowerCase()) < 0 ? " · " + BR.trackName(item.track) : "") }),
+        h("span", { class: pillClass, text: pillText }),
       ].concat(credits);
       chips.push(h("a", {
         class: "chip",
@@ -1806,7 +1828,9 @@
         h("div", { class: "sr-meta" }, chips),
         kindText ? h("p", { class: "sr-kind", text: kindText }) : null,
       ]);
-    })));
+    }));
+    root.appendChild(listEl);
+    if (BR.renderMath) BR.renderMath(listEl);
   };
   V.papers = V.preprints;
 

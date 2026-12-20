@@ -625,7 +625,7 @@ window.BR_I18N = {
     "preprints.pdf": "Read PDF",
     "preprints.source": "LaTeX source",
     "preprints.readme": "BibTeX & README",
-    "preprints.pages": "{n} pp.",
+    "preprints.pages": "{n} pages",
     "preprints.sponsor": "Sponsored by {s}",
     "preprints.emptyTitle": "No technical reports published yet",
     "preprints.empty": "Technical reports will appear here as verified solutions are published.",

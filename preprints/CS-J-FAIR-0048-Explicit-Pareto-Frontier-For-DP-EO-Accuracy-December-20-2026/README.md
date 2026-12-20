@@ -1,4 +1,4 @@
-# [Explicit Pareto frontier for DP + EO + accuracy parity](article.pdf)
+# [Explicit Pareto Frontier for Demographic Parity, Equalized Odds, and Accuracy Parity](article.pdf)
 
 Boundless Research Team  
 December 20, 2026
@@ -10,7 +10,7 @@ December 20, 2026
 ```bibtex
 @misc{BR:CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026,
   author = {{Boundless Research Team}},
-  title = {{Explicit Pareto frontier for DP + EO + accuracy parity}},
+  title = {{Explicit Pareto Frontier for Demographic Parity, Equalized Odds, and Accuracy Parity}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026/article.pdf}{BR:CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026}},
   year = {2026}

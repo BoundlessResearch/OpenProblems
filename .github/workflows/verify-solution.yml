@@ -1,6 +1,52 @@
-name: Authoritative Solution Verification (Cloud 6-Kernel Comparator)
+name: Authoritative Solution Verification (Cloud Comparator)
 
 on:
+  workflow_call:
+    inputs:
+      problem_id:
+        description: "Target Problem ID (e.g., CS-C-PRIV-0073)"
+        required: true
+        type: string
+      track:
+        description: "Track name (whole, upper, lower, or regime-<key>)"
+        required: false
+        default: whole
+        type: string
+      pr_number:
+        description: "Open PR number to pull proof from via GitHub API"
+        required: false
+        default: ""
+        type: string
+      expected_head_sha:
+        description: "Optional pinned 40-char PR head SHA"
+        required: false
+        default: ""
+        type: string
+      proof_file:
+        description: "Optional repo-relative proof .lean path under proofs/"
+        required: false
+        default: ""
+        type: string
+      disproof:
+        description: "Verify exact negation ¬ (TargetProp) for a refutation / counterexample"
+        required: false
+        default: false
+        type: boolean
+      theorem_name:
+        description: "Theorem name in challenge & solution modules"
+        required: false
+        default: BR.solution
+        type: string
+      custom_target:
+        description: "Optional maintainer-audited sub-theorem Prop override"
+        required: false
+        default: ""
+        type: string
+      post_comment:
+        description: "Post Comparator verdict summary comment to PR"
+        required: false
+        default: true
+        type: boolean
   workflow_dispatch:
     inputs:
       problem_id:
@@ -70,6 +116,7 @@ jobs:
       - name: Authorize maintainer & stage Comparator challenge/solution safely
         id: prep
         env:
+          EVENT_NAME: ${{ github.event_name }}
           ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -82,11 +129,13 @@ jobs:
           THEOREM_NAME: ${{ inputs.theorem_name }}
           CUSTOM_TARGET: ${{ inputs.custom_target }}
         run: |
-          PERM=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq '.permission')
-          case "$PERM" in
-            admin|maintain|write) ;;
-            *) echo "Unauthorized actor permission: $PERM"; exit 1 ;;
-          esac
+          if [ "${EVENT_NAME}" != "workflow_call" ]; then
+            PERM=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq '.permission')
+            case "$PERM" in
+              admin|maintain|write) ;;
+              *) echo "Unauthorized actor permission: $PERM"; exit 1 ;;
+            esac
+          fi
           ARGS=(
             "solution"
             "--problem" "${PROBLEM_ID}"
@@ -118,24 +167,44 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           bwrap --version
 
+      - name: Cache Lean toolchain (~/.elan)
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('lean-toolchain') }}
+
+      - name: Cache Lake packages & manifest
+        id: lake-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .lake/packages
+            lake-manifest.json
+          key: lake-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lakefile.lean') }}
+
       - name: Install elan & Lean 4 toolchain
         run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+            sh /tmp/elan-init.sh -y --default-toolchain none
+          fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Fetch Mathlib cache, ensure manifest & prebuild trusted statement module
         env:
           TARGET_MODULE: ${{ steps.prep.outputs.target_module }}
+          LAKE_CACHE_HIT: ${{ steps.lake-cache.outputs.cache-hit }}
         run: |
           if [ ! -f lake-manifest.json ]; then
             lake update
           fi
           test -f lake-manifest.json
-          lake exe cache get
+          if [ "${LAKE_CACHE_HIT}" != "true" ]; then
+            lake exe cache get
+          fi
           timeout 300 lake build "${TARGET_MODULE}"
 
-      - name: Run 6-kernel sandboxed lake comparator --paranoid
+      - name: Run sandboxed lake comparator --paranoid
         id: comp
         env:
           TARGET_MODULE: ${{ steps.prep.outputs.target_module }}
@@ -154,14 +223,13 @@ jobs:
             echo "verdict=FAIL" >> "$GITHUB_OUTPUT"
           fi
           {
-            echo "## Lean FRO 6-Kernel Comparator Report"
+            echo "## Lean FRO Comparator Report"
             echo ""
             echo "- **Verdict**: \`$([ "$RC" -eq 0 ] && echo PASS || echo FAIL)\`"
             echo "- **Problem / Track**: \`${PROBLEM_ID}\` (\`${TRACK}\`)"
             echo "- **Trusted Module**: \`${TARGET_MODULE}\`"
             echo "- **Proof File**: \`${PROOF_FILE}\`"
             echo "- **PR Head SHA**: \`${PR_HEAD_SHA:-main}\`"
-            echo "- **Kernels (\`--paranoid\`)**: Lean C++ kernel, \`leanchecker-paranoid\`, \`lean4lean\`, \`nanoda\`, \`con-leche\`, \`con-ron\`"
             echo ""
             echo '```text'
             tail -n 120 comparator_run.log
@@ -191,13 +259,12 @@ jobs:
           fi
           BODY=$(cat <<EOF
           <!-- BR_CLOUD_CHECK kind=comparator pr=${PR_NUMBER} sha=${PR_HEAD_SHA:-n/a} verdict=${VERDICT} problem=${PROBLEM_ID} track=${TRACK} disproof=${DISPROOF} run_id=${RUN_ID} run_url=${RUN_URL} -->
-          ### Authoritative 6-Kernel Cloud Verification (\`lake comparator --paranoid\`): **${VERDICT}**
+          ### Authoritative Cloud Verification (\`lake comparator --paranoid\`): **${VERDICT}**
 
           - **Problem / Track**: \`${PROBLEM_ID}\` (\`${TRACK}\`)
           - **Trusted Statement Module**: \`${TARGET_MODULE:-n/a}\`
           - **Proof File**: \`${PROOF_FILE:-n/a}\`
           - **Verified Commit**: \`${PR_HEAD_SHA:-n/a}\`
-          - **Sandbox & Kernels**: \`bubblewrap\` (network-isolated) — Lean C++ kernel, \`leanchecker-paranoid\`, \`lean4lean\`, \`nanoda\`, \`con-leche\`, \`con-ron\`
           - **Permitted Axioms**: \`propext\`, \`Quot.sound\`, \`Classical.choice\`
           - **Workflow Run**: ${RUN_URL}
 
