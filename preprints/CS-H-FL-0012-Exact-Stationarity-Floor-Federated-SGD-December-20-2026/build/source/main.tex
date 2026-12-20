@@ -1,0 +1,396 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Exact Stationarity Floor and Stepsize Ceiling for Single-Step Federated Stochastic Gradient Descent on Equal-Curvature Quadratics},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\pdfobjcompresslevel=0
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{Exact Stationarity Floor and Stepsize Ceiling\\
+for Single-Step Federated Stochastic Gradient Descent\\
+on Equal-Curvature Quadratics}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Google Gemini (assisted Lean~4 proof formalization and verification).
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact finite-time expected stationarity residual identity and the resulting asymptotic noise floor for single-step Federated Averaging (\textsc{FedAvg} / Local SGD with $K = 1$) on the scalar equal-curvature stochastic-quadratic class $\mathcal{Q}_L$ with $m \ge 1$ heterogeneous clients. Under mutually independent, centered, square-integrable gradient noises of exact variance $\sigma^2$ and dimensionless stepsize $\theta = \eta L \in (0,2)$, we prove that after every communication round $t \in \N$,
+\[
+  \E\bigl[G(x_t)\bigr]
+  = L^2 (1 - \theta)^{2t} (x_0 - x^*)^2
+    + \frac{\theta \sigma^2}{m(2 - \theta)}\bigl(1 - (1 - \theta)^{2t}\bigr),
+\]
+where $G(x) = \bigl(\frac{1}{m}\sum_{i=1}^m L(x - c_i)\bigr)^2$ is the squared global gradient norm and $x^* = \frac{1}{m}\sum_{i=1}^m c_i$ is the consensus optimum. In particular, the trajectory is completely invariant to minimizer-spread heterogeneity $\Delta = \frac{1}{m}\sum_{i=1}^m (c_i - x^*)^2$. As a direct consequence, we prove the exact stepsize ceiling $\theta_{\max} = \frac{2mG}{\sigma^2 + mG}$ for attaining any target residual $G > 0$ eventually in expectation: $\theta \le \theta_{\max}$ is necessary, $\theta < \theta_{\max}$ is sufficient, and at equality $\theta = \theta_{\max}$ the asymptotic floor equals $G$ identically. The main identity (\texttt{Goal}) is exported as \texttt{BR.solution} and machine-checked in Lean~4 (\texttt{v4.36.0}) via the six-kernel sandboxed \texttt{lake comparator --paranoid} pipeline using only standard axioms; the verified proof file also contains a complete formal proof of the stepsize ceiling (\texttt{Upper}).
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Understanding the role of data heterogeneity in distributed and federated optimization is a central theme in modern learning theory. General upper bounds for Local SGD / Federated Averaging (\textsc{FedAvg}), such as the unified theory of Koloskova et al.~\cite{Koloskova2020}, involve explicit heterogeneity-dependent terms, while control-variate methods such as \textsc{SCAFFOLD}~\cite{Karimireddy2020} were introduced to cancel client drift arising from heterogeneous local objectives. In the convex setting, Glasgow, Yuan, and Ma~\cite{Glasgow2022} proved sharp lower bounds for \textsc{FedAvg} carrying heterogeneity terms, and Patel et al.~\cite{Patel2024} demonstrated that first-order heterogeneity assumptions alone are insufficient to capture the benefits of local steps without higher-order smoothness.
+
+Open problem \texttt{CS-H-FL-0012} (catalog \emph{Federated Learning}, \texttt{OP-B1-\allowbreak nonconvex-\allowbreak local-\allowbreak sgd-\allowbreak noise-\allowbreak floor}) asks about the minimax round complexity of Local SGD for reaching stationarity residual $G(x) \le G$ and whether inverting the three-term upper bound yields a valid heterogeneity-dependent lower bound. As the Lean~4 formalization \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak NonconvexLocalSGDFloor} captures, the exact behavior on the benchmark equal-curvature stochastic-quadratic class $\mathcal{Q}_L$ with $K = 1$ local step per round strips away all ambiguity: client optima enter the update solely through their arithmetic mean, so the entire trajectory is independent of the minimizer spread $\Delta = \frac{1}{m}\sum_{i=1}^m (c_i - x^*)^2$, and the expected stationarity residual satisfies an exact closed-form identity for every round $t \in \N$.
+
+Following \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak NonconvexLocalSGDFloor}, we formalize the scalar (per-direction, $d = 1$) stochastic-quadratic model as follows.
+
+\begin{definition}[Equal-Curvature Stochastic-Quadratic Model]\label{def:model}
+Let $(\Omega, \mathcal{F}, P)$ be a probability space, let $m \in \N$ with $m \ge 1$ be the number of clients, and fix curvature $L > 0$, stepsize $\eta \in \R$ satisfying $0 < \theta < 2$ where $\theta \coloneqq \eta L$, variance parameter $\sigma^2 \ge 0$, deterministic initialization $x_0 \in \R$, and client minimizers $c = (c_1, \dots, c_m) \in \R^m$ (corresponding to local objectives $F_i(x) = \frac{L}{2}(x - c_i)^2$).
+\begin{enumerate}
+  \item The \emph{consensus optimum} is
+  \[
+    x^* \coloneqq \frac{1}{m}\sum_{i=1}^m c_i.
+  \]
+  \item A stochastic gradient noise family $\xi : \N \times \{1,\dots,m\} \times \Omega \to \R$ satisfies \emph{admissible noise} (\texttt{NoiseOK}) if:
+  \begin{enumerate}
+    \item the family $\{\xi_{t,i}\}_{(t,i) \in \N \times \{1,\dots,m\}}$ is mutually independent under $P$;
+    \item $\xi_{t,i} \in L^2(\Omega, P)$ for all $t \in \N$ and $i \in \{1,\dots,m\}$;
+    \item $\E[\xi_{t,i}] = \int_\Omega \xi_{t,i}(\omega)\,dP(\omega) = 0$ for all $t, i$;
+    \item $\E[\xi_{t,i}^2] = \int_\Omega \xi_{t,i}(\omega)^2\,dP(\omega) = \sigma^2$ for all $t, i$.
+  \end{enumerate}
+  \item The \emph{single-step \textup{\textsc{FedAvg}} trajectory} ($K = 1$) is defined pathwise for each $\omega \in \Omega$ by $x_0(\omega) \coloneqq x_0$ and
+  \begin{equation}\label{eq:fedavg}
+    x_{t+1}(\omega) \coloneqq x_t(\omega) - \frac{\eta}{m}\sum_{i=1}^m \bigl(L(x_t(\omega) - c_i) + \xi_{t,i}(\omega)\bigr)
+    \qquad (t \in \N).
+  \end{equation}
+  \item The \emph{stationarity residual}, \emph{expected stationarity residual}, and \emph{asymptotic noise floor} are given by
+  \[
+    G(x) \coloneqq \left(\frac{1}{m}\sum_{i=1}^m L(x - c_i)\right)^2,
+    \qquad
+    \overline{G}_t \coloneqq \int_\Omega G(x_t(\omega))\,dP(\omega),
+    \qquad
+    G_{\mathrm{floor}}(m,\theta,\sigma^2) \coloneqq \frac{\theta \sigma^2}{m(2 - \theta)}.
+  \]
+\end{enumerate}
+\end{definition}
+
+Note that the condition $0 < \theta < 2$ together with $L > 0$ automatically implies $\eta > 0$ and $|1 - \theta| < 1$. The condition on exact variance $\sigma^2$ matches the class $\mathcal{Q}_L$ formalized in the benchmark (whereas the broader problem statement relaxes this to variance at most $\sigma^2$).
+
+\Needspace{10\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-FL-0012}]\label{thm:main}
+Under Definition~\ref{def:model}, let $\theta \coloneqq \eta L \in (0,2)$ and $B \coloneqq |x_0 - x^*|$.
+\begin{enumerate}
+  \item \textbf{(Exact residual identity; formalized as \texttt{Goal}, exported as \texttt{BR.solution}).} For every round $t \in \N$,
+  \begin{equation}\label{eq:main-id}
+    \overline{G}_t
+    = L^2 (1 - \theta)^{2t} B^2 + G_{\mathrm{floor}}(m, \theta, \sigma^2)\bigl(1 - (1 - \theta)^{2t}\bigr).
+  \end{equation}
+  \item \textbf{(Exact stepsize ceiling; formalized as \texttt{Upper} in the same verified file).} For every target accuracy $G > 0$, define $\theta_{\max} \coloneqq \frac{2mG}{\sigma^2 + mG}$. Then:
+  \begin{enumerate}
+    \item If $\overline{G}_T \le G$ for all sufficiently large $T \in \N$, then $\theta \le \theta_{\max}$.
+    \item If $\theta < \theta_{\max}$, then $\overline{G}_T \le G$ for all sufficiently large $T \in \N$.
+    \item If $\theta = \theta_{\max}$, then $G_{\mathrm{floor}}(m, \theta, \sigma^2) = G$.
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The proof proceeds in four elementary steps matching the Lean~4 development in \texttt{proofs/CS-H-FL-0012/Proof.lean}: (i)~rewrite both the stationarity residual and the one-step \textsc{FedAvg} update purely in terms of the displacement $x_t - x^*$, which cancels all client heterogeneity immediately; (ii)~unroll the affine recursion into a deterministic contraction term plus a weighted finite sum of independent noise variables; (iii)~evaluate the second moment via $L^2$-orthogonality of distinct centered independent noises and sum the resulting finite geometric series; and (iv)~take $T \to \infty$ using $|1-\theta| < 1$ to derive the exact ceiling characterization.
+
+Figure~\ref{fig:trajectory} illustrates the exact residual trajectory \eqref{eq:main-id} in three regimes relative to the stepsize ceiling $\theta_{\max} = \frac{2mG}{\sigma^2 + mG}$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex]
+  % Axes
+  \draw[->] (0,0) -- (8.5,0) node[right] {\small round $t$};
+  \draw[->] (0,0) -- (0,3.6) node[above] {\small $\overline{G}_t = \E[G(x_t)]$};
+
+  % Y ticks (scale: 1 unit = 3.2 cm)
+  \foreach \val/\lbl in {0.25/0.25, 0.50/0.50, 0.75/0.75, 1.00/1.00} {
+    \draw (-0.08, \val*3.2) -- (0.08, \val*3.2);
+    \node[left,font=\footnotesize] at (-0.08, \val*3.2) {$\lbl$};
+  }
+  % X ticks (scale: t = 0..10 -> 0..8 cm)
+  \foreach \t in {0,2,4,6,8,10} {
+    \draw (\t*0.8, -0.08) -- (\t*0.8, 0.08);
+    \node[below,font=\footnotesize] at (\t*0.8, -0.08) {$\t$};
+  }
+
+  % Target G = 0.25
+  \draw[dashed,black!60,thick] (0,0.800) -- (8.15,0.800)
+    node[right,font=\footnotesize,text=black!75] {$G = 0.25$};
+
+  % Asymptotic floors for sub and super
+  \draw[dotted,linkblue,thick] (0,0.356) -- (8.15,0.356)
+    node[right,font=\footnotesize,text=linkblue] {$G_{\mathrm{floor}}=1/9$};
+  \draw[dotted,red!65!black,thick] (0,1.371) -- (8.15,1.371)
+    node[right,font=\footnotesize,text=red!65!black] {$G_{\mathrm{floor}}=3/7$};
+
+  % Curves: exact coordinates from L=1, m=1, sigma^2=1, B=1, G=0.25 (theta_max=0.4)
+  \draw[linkblue,very thick] plot coordinates {
+    (0.00,3.200) (0.80,2.176) (1.60,1.521) (2.40,1.101) (3.20,0.833)
+    (4.00,0.661) (4.80,0.551) (5.60,0.481) (6.40,0.436) (7.20,0.407) (8.00,0.388)
+  };
+  \draw[green!45!black,very thick] plot coordinates {
+    (0.00,3.200) (0.80,1.664) (1.60,1.111) (2.40,0.912) (3.20,0.840)
+    (4.00,0.815) (4.80,0.805) (5.60,0.802) (6.40,0.801) (7.20,0.800) (8.00,0.800)
+  };
+  \draw[red!65!black,very thick] plot coordinates {
+    (0.00,3.200) (0.80,1.664) (1.60,1.418) (2.40,1.379) (3.20,1.373)
+    (4.00,1.372) (4.80,1.371) (5.60,1.371) (6.40,1.371) (7.20,1.371) (8.00,1.371)
+  };
+
+  % Dots at t=0..10
+  \foreach \p in {(0.00,3.200),(0.80,2.176),(1.60,1.521),(2.40,1.101),(3.20,0.833),(4.00,0.661),(4.80,0.551),(5.60,0.481),(6.40,0.436),(7.20,0.407),(8.00,0.388)}
+    \fill[linkblue] \p circle (1.5pt);
+  \foreach \p in {(0.00,3.200),(0.80,1.664),(1.60,1.111),(2.40,0.912),(3.20,0.840),(4.00,0.815),(4.80,0.805),(5.60,0.802),(6.40,0.801),(7.20,0.800),(8.00,0.800)}
+    \fill[green!45!black] \p circle (1.5pt);
+  \foreach \p in {(0.00,3.200),(0.80,1.664),(1.60,1.418),(2.40,1.379),(3.20,1.373),(4.00,1.372),(4.80,1.371),(5.60,1.371),(6.40,1.371),(7.20,1.371),(8.00,1.371)}
+    \fill[red!65!black] \p circle (1.5pt);
+
+  % Legend
+  \node[draw=black!25,fill=white,rounded corners=2pt,anchor=north east,font=\footnotesize,align=left,inner sep=4pt] at (8.1,3.35) {%
+    \textcolor{linkblue}{\rule[0.5ex]{12pt}{1.5pt}}\; $\theta = 0.2 < \theta_{\max}$ (attains $G$)\\
+    \textcolor{green!45!black}{\rule[0.5ex]{12pt}{1.5pt}}\; $\theta = 0.4 = \theta_{\max}$ (limit $= G$)\\
+    \textcolor{red!65!black}{\rule[0.5ex]{12pt}{1.5pt}}\; $\theta = 0.6 > \theta_{\max}$ (never attains $G$)
+  };
+\end{tikzpicture}
+\caption{Exact trajectory \eqref{eq:main-id} for $L = 1$, $m = 1$, $\sigma^2 = 1$, $B = 1$ (so $L^2 B^2 = 1$), and target $G = 0.25$, yielding ceiling $\theta_{\max} = \frac{2mG}{\sigma^2 + mG} = 0.4$. Note that the $\theta = 0.4$ and $\theta = 0.6$ curves coincide at $t = 1$ ($\overline{G}_1 = 0.52$), while the critical curve $\theta = \theta_{\max}$ approaches $G = 0.25$ strictly from above for all finite $t$. Every curve is completely invariant to the client minimizers $c_1, \dots, c_m$ given fixed $B = |x_0 - x^*|$.}
+\label{fig:trajectory}
+\end{figure}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+We present each lemma in full detail, mirroring the modular structure of \path{proofs/CS-H-FL-0012/Proof.lean}.
+
+\subsection{Heterogeneity Cancellation and Closed-Form Recursion}
+
+\begin{lemma}[Residual Reduction --- \texttt{resid\_eq\_sq}]\label{lem:resid}
+For all $m \ge 1$, $L \in \R$, $c \in \R^m$, and $x \in \R$,
+\[
+  G(x) = L^2 (x - x^*)^2.
+\]
+\end{lemma}
+\begin{proof}
+Since $m \ge 1$, we have $m \neq 0$ in $\R$. Factoring out $L$ and expanding the finite sum yields
+\[
+  \sum_{i=1}^m L(x - c_i)
+  = L\left(mx - \sum_{i=1}^m c_i\right).
+\]
+Dividing by $m$ gives $\frac{1}{m}\sum_{i=1}^m L(x - c_i) = L\bigl(x - \frac{1}{m}\sum_{i=1}^m c_i\bigr) = L(x - x^*)$, and squaring both sides yields $G(x) = L^2 (x - x^*)^2$.
+\end{proof}
+
+\begin{lemma}[One-Step Displacement Recursion --- \texttt{fedavg\_sub\_xStar\_step}]\label{lem:step}
+For all $m \ge 1$, $L, \eta, x_0 \in \R$, $c \in \R^m$, every deterministic noise sequence $\xi : \N \times \{1,\dots,m\} \to \R$, and every $t \in \N$, setting $\theta \coloneqq \eta L$,
+\begin{equation}\label{eq:step-rec}
+  x_{t+1} - x^* = (1 - \theta)(x_t - x^*) - \frac{\eta}{m}\sum_{i=1}^m \xi_{t,i}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+By definition \eqref{eq:fedavg} and linearity of finite sums,
+\[
+  \sum_{i=1}^m \bigl(L(x_t - c_i) + \xi_{t,i}\bigr)
+  = L\left(m x_t - \sum_{i=1}^m c_i\right) + \sum_{i=1}^m \xi_{t,i}.
+\]
+Multiplying by $\eta / m$ (using $m \neq 0$) gives
+\[
+  \frac{\eta}{m}\sum_{i=1}^m \bigl(L(x_t - c_i) + \xi_{t,i}\bigr)
+  = \eta L\left(x_t - \frac{1}{m}\sum_{i=1}^m c_i\right) + \frac{\eta}{m}\sum_{i=1}^m \xi_{t,i}
+  = \theta (x_t - x^*) + \frac{\eta}{m}\sum_{i=1}^m \xi_{t,i}.
+\]
+Subtracting this expression from $x_t - x^*$ yields $(1 - \theta)(x_t - x^*) - \frac{\eta}{m}\sum_{i=1}^m \xi_{t,i}$.
+\end{proof}
+
+\begin{lemma}[Unrolled Error Formula --- \texttt{fedavg\_sub\_xStar\_closed}]\label{lem:closed}
+Under the hypotheses of Lemma~\ref{lem:step}, for every $t \in \N$,
+\begin{equation}\label{eq:closed}
+  x_t - x^*
+  = (1 - \theta)^t (x_0 - x^*)
+    - \frac{\eta}{m}\sum_{s=0}^{t-1} (1 - \theta)^{t-1-s} \sum_{i=1}^m \xi_{s,i},
+\end{equation}
+with the convention that the empty sum for $t = 0$ equals $0$.
+\end{lemma}
+\begin{proof}
+We proceed by induction on $t$. For $t = 0$, the left-hand side is $x_0 - x^*$ and the right-hand side is $1 \cdot (x_0 - x^*) - 0 = x_0 - x^*$.
+
+Assuming \eqref{eq:closed} holds for $t$, apply Lemma~\ref{lem:step}:
+\begin{align*}
+  x_{t+1} - x^*
+  &= (1 - \theta)\left((1 - \theta)^t (x_0 - x^*) - \frac{\eta}{m}\sum_{s=0}^{t-1} (1 - \theta)^{t-1-s}\sum_{i=1}^m \xi_{s,i}\right)
+     - \frac{\eta}{m}\sum_{i=1}^m \xi_{t,i} \\
+  &= (1 - \theta)^{t+1}(x_0 - x^*)
+     - \frac{\eta}{m}\left(\sum_{s=0}^{t-1} (1 - \theta)^{(t+1)-1-s}\sum_{i=1}^m \xi_{s,i}
+     + (1 - \theta)^{(t+1)-1-t}\sum_{i=1}^m \xi_{t,i}\right),
+\end{align*}
+since for every $0 \le s < t$ we have $(t+1) - 1 - s = (t - 1 - s) + 1$, and for $s = t$ we have $(t+1)-1-t = 0$ so $(1-\theta)^0 = 1$. Combining the $s = t$ term into the sum yields \eqref{eq:closed} for $t+1$.
+\end{proof}
+
+\subsection{Second-Moment Evaluation and Finite Geometric Sum}
+
+\begin{lemma}[Orthogonality of Weighted Noise Sums --- \texttt{integral\_weighted\_sum\_sq}]\label{lem:ortho}
+Let $\xi$ satisfy \textup{\texttt{NoiseOK}} on a probability space $(\Omega, \mathcal{F}, P)$ with variance parameter $\sigma^2$. Then for every finite subset $S \subseteq \N \times \{1,\dots,m\}$ and every weight function $w : \N \times \{1,\dots,m\} \to \R$,
+\[
+  \int_\Omega \left(\sum_{p \in S} w_p \xi_p(\omega)\right)^2 dP(\omega)
+  = \sum_{p \in S} w_p^2 \sigma^2,
+\]
+where $\xi_p \coloneqq \xi_{s,i}$ for $p = (s,i)$.
+\end{lemma}
+\begin{proof}
+Since $P$ is a probability measure and $\xi_p \in L^2(P)$, each $\xi_p$ is also integrable ($\xi_p \in L^1(P)$), and so is $w_p \xi_p \in L^2(P)$. By Hölder's inequality (Cauchy--Schwarz), every pairwise product $(w_p \xi_p)(w_q \xi_q)$ is integrable under $P$. Expanding the square pointwise,
+\[
+  \left(\sum_{p \in S} w_p \xi_p(\omega)\right)^2
+  = \sum_{p \in S} \sum_{q \in S} (w_p \xi_p(\omega))(w_q \xi_q(\omega)),
+\]
+and applying linearity of Bochner integration over finite sums (proved via finite-set induction in Lean as \texttt{integral\_finset\_sum\_aux}), we obtain
+\[
+  \int_\Omega \left(\sum_{p \in S} w_p \xi_p(\omega)\right)^2 dP(\omega)
+  = \sum_{p \in S} \sum_{q \in S} w_p w_q \int_\Omega \xi_p(\omega)\xi_q(\omega)\,dP(\omega).
+\]
+For $p \neq q$, mutual independence of $\{\xi_r\}$ implies independence of $\xi_p$ and $\xi_q$; since both are integrable,
+\[
+  \int_\Omega \xi_p(\omega)\xi_q(\omega)\,dP(\omega)
+  = \left(\int_\Omega \xi_p(\omega)\,dP(\omega)\right)\left(\int_\Omega \xi_q(\omega)\,dP(\omega)\right)
+  = 0 \cdot 0 = 0.
+\]
+Only the diagonal terms $q = p$ survive, each contributing $w_p^2 \int_\Omega \xi_p(\omega)^2\,dP(\omega) = w_p^2 \sigma^2$.
+\end{proof}
+
+\begin{lemma}[Geometric Variance Factor --- \texttt{geom\_sum\_sq}]\label{lem:geom}
+For every $\theta \in (0,2)$ and every $t \in \N$,
+\[
+  \sum_{s=0}^{t-1} \bigl((1 - \theta)^{t-1-s}\bigr)^2
+  = \frac{1 - (1 - \theta)^{2t}}{\theta(2 - \theta)}.
+\]
+\end{lemma}
+\begin{proof}
+Reindexing by $k = t - 1 - s$ transforms the sum into $\sum_{k=0}^{t-1} r^k$ with $r \coloneqq (1 - \theta)^2$. The standard telescoping identity gives
+\[
+  \left(\sum_{k=0}^{t-1} r^k\right)(1 - r) = 1 - r^t = 1 - (1 - \theta)^{2t}.
+\]
+Because $1 - r = 1 - (1 - \theta)^2 = \theta(2 - \theta) > 0$ for $\theta \in (0,2)$, dividing by $\theta(2 - \theta)$ yields the claimed identity.
+\end{proof}
+
+\subsection{Proof of Parts~(1) and~(2) of Theorem~\ref{thm:main}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(1) (\texttt{goal\_proved})]
+Let $a \coloneqq (1 - \theta)^t (x_0 - x^*)$, $S \coloneqq \{0,\dots,t-1\} \times \{1,\dots,m\}$, and $w_{s,i} \coloneqq \frac{\eta}{m}(1 - \theta)^{t-1-s}$. By Lemma~\ref{lem:resid} and Lemma~\ref{lem:closed}, for every $\omega \in \Omega$,
+\[
+  G(x_t(\omega))
+  = L^2\bigl(x_t(\omega) - x^*\bigr)^2
+  = L^2\left(a - \sum_{p \in S} w_p \xi_p(\omega)\right)^2.
+\]
+Expanding the square yields
+\[
+  \left(a - \sum_{p \in S} w_p \xi_p(\omega)\right)^2
+  = a^2 - 2a \sum_{p \in S} w_p \xi_p(\omega) + \left(\sum_{p \in S} w_p \xi_p(\omega)\right)^2.
+\]
+Each of the three summands is integrable under $P$: the constant $a^2$ is integrable since $P(\Omega) = 1$; the finite sum $\sum_{p \in S} w_p \xi_p$ is integrable as a finite linear combination of $L^1(P)$ variables; and it lies in $L^2(P)$ as a finite linear combination of $L^2(P)$ variables, so its square is integrable. Integrating term by term and noting that $\int_\Omega \xi_p\,dP = 0$ cancels the cross term, Lemma~\ref{lem:ortho} gives
+\[
+  \overline{G}_t
+  = L^2 \left(a^2 + \sum_{p \in S} w_p^2 \sigma^2\right).
+\]
+Now evaluate the variance sum using the product structure $S = \{0,\dots,t-1\} \times \{1,\dots,m\}$ and the fact that $w_{s,i}$ does not depend on $i$:
+\begin{align*}
+  \sum_{p \in S} w_p^2 \sigma^2
+  &= \sum_{s=0}^{t-1} m \cdot \frac{\eta^2}{m^2}\bigl((1 - \theta)^{t-1-s}\bigr)^2 \sigma^2 \\
+  &= \frac{\eta^2 \sigma^2}{m} \sum_{s=0}^{t-1} \bigl((1 - \theta)^{t-1-s}\bigr)^2
+   = \frac{\eta^2 \sigma^2}{m} \cdot \frac{1 - (1 - \theta)^{2t}}{\theta(2 - \theta)},
+\end{align*}
+where the last step invokes Lemma~\ref{lem:geom}. Finally, note that $a^2 = (1 - \theta)^{2t}(x_0 - x^*)^2 = (1 - \theta)^{2t} B^2$, and since $L^2 \eta^2 = \theta^2$ with $m, \theta, 2 - \theta > 0$,
+\[
+  L^2 \cdot \frac{\eta^2 \sigma^2}{m} \cdot \frac{1 - (1 - \theta)^{2t}}{\theta(2 - \theta)}
+  = \frac{\theta \sigma^2}{m(2 - \theta)}\bigl(1 - (1 - \theta)^{2t}\bigr)
+  = G_{\mathrm{floor}}(m, \theta, \sigma^2)\bigl(1 - (1 - \theta)^{2t}\bigr).
+\]
+This establishes \eqref{eq:main-id}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2) (\texttt{upper\_proved})]
+Fix $G > 0$. Since $m \ge 1$, $\sigma^2 \ge 0$, and $0 < \theta < 2$, the denominators $m(2 - \theta)$ and $\sigma^2 + mG$ are both strictly positive. Moreover, $|1 - \theta| < 1$, so $(1 - \theta)^2 < 1$ and hence $(1 - \theta)^{2T} = \bigl((1 - \theta)^2\bigr)^T \to 0$ as $T \to \infty$. Passing to the limit in \eqref{eq:main-id} therefore yields
+\begin{equation}\label{eq:limit}
+  \lim_{T \to \infty} \overline{G}_T = G_{\mathrm{floor}}(m, \theta, \sigma^2).
+\end{equation}
+Observe the elementary algebraic equivalences (obtained by multiplying through by the positive quantity $m(2-\theta)(\sigma^2 + mG)$):
+\begin{align*}
+  G_{\mathrm{floor}}(m,\theta,\sigma^2) \le G
+  &\iff \theta \sigma^2 \le mG(2 - \theta)
+   \iff \theta(\sigma^2 + mG) \le 2mG
+   \iff \theta \le \theta_{\max},
+\end{align*}
+and identically with $<$ in place of $\le$.
+\begin{enumerate}
+  \item[(a)] If $\overline{G}_T \le G$ for all sufficiently large $T$, then \eqref{eq:limit} gives $G_{\mathrm{floor}}(m,\theta,\sigma^2) \le G$, hence $\theta \le \theta_{\max}$.
+  \item[(b)] If $\theta < \theta_{\max}$, then $G_{\mathrm{floor}}(m,\theta,\sigma^2) < G$. By \eqref{eq:limit}, the open interval $(-\infty, G)$ is a neighborhood of the limit, so $\overline{G}_T < G$ (and in particular $\overline{G}_T \le G$) for all sufficiently large $T$.
+  \item[(c)] Suppose $\theta = \theta_{\max} = \frac{2mG}{\sigma^2 + mG}$. Then $\sigma^2 > 0$ necessarily, for otherwise $\sigma^2 = 0$ would imply $\theta = \frac{2mG}{mG} = 2$, contradicting $\theta < 2$. Computing $2 - \theta = \frac{2\sigma^2}{\sigma^2 + mG}$ and substituting both expressions into $G_{\mathrm{floor}}$ yields
+  \[
+    G_{\mathrm{floor}}(m,\theta,\sigma^2)
+    = \frac{\frac{2mG}{\sigma^2 + mG}\cdot \sigma^2}{m \cdot \frac{2\sigma^2}{\sigma^2 + mG}}
+    = G. \qedhere
+  \]
+\end{enumerate}
+\end{proof}
+
+\begin{remark}[Behavior at the Critical Ceiling and Heterogeneity Invariance]
+Two structural consequences follow immediately from \eqref{eq:main-id}:
+\begin{itemize}
+  \item \emph{Exact heterogeneity invariance:} Because $\overline{G}_t$ depends on the client minimizers $c_1, \dots, c_m$ exclusively through their mean $x^*$, replacing $c_i$ by $c_i + \delta_i$ with $\sum_{i=1}^m \delta_i = 0$ leaves $\overline{G}_t$ unchanged for every $t \in \N$, even as the minimizer spread $\Delta = \frac{1}{m}\sum_{i=1}^m (c_i - x^*)^2$ grows arbitrarily large.
+  \item \emph{Approach at equality:} When $\theta = \theta_{\max}$, substituting $G_{\mathrm{floor}} = G$ into \eqref{eq:main-id} gives $\overline{G}_t = G + (1 - \theta)^{2t}(L^2 B^2 - G)$. Thus whenever $L^2 B^2 > G$ and $\theta \neq 1$, we have $\overline{G}_t > G$ strictly for every finite $t$, showing why Theorem~\ref{thm:main}(2)(b) assumes the strict inequality $\theta < \theta_{\max}$. When $\theta = 1$, the transient vanishes in a single round ($\overline{G}_t = \sigma^2/m$ for all $t \ge 1$).
+\end{itemize}
+\end{remark}
+
+\begin{remark}[Scope Relative to the Broader Catalog Question]
+Consistent with the docstring of \texttt{Boundless.Problems.FL.NonconvexLocalSGDFloor}, the formalization covers the exact single-step ($K = 1$) identity and stepsize ceiling on the equal-curvature scalar stochastic-quadratic class $\mathcal{Q}_L$ with exact noise variance $\sigma^2$. The $\Theta\bigl(\frac{\sigma^2 + mG}{mG}\log\frac{L^2 B^2}{G}\bigr)$ minimax round-complexity pair (including explicit transcript constants for the information-theoretic lower bound), extensions to $K > 1$ local steps, the mixed-curvature class $\mathcal{M}$, and non-quadratic \L{}ojasiewicz--Simon families are outside the scope of the formalized Lean module.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+\paragraph{Formalization and proof artifacts.}
+\begin{itemize}
+  \item \textbf{Problem ID / Catalog Key:} \texttt{CS-H-FL-0012} (\texttt{OP-B1-\allowbreak nonconvex-\allowbreak local-\allowbreak sgd-\allowbreak noise-\allowbreak floor}, Federated Learning).
+  \item \textbf{Track \& Exported Target:} \texttt{whole} (verified via PR~\#39, merged into \texttt{main} at commit \texttt{f7e1e4e5}), exporting\\
+  {\footnotesize\texttt{BR.solution : Boundless.Problems.FL.NonconvexLocalSGDFloor.Goal}}
+  \item \textbf{Additional Proved Theorem in Module:} \path{proofs/CS-H-FL-0012/Proof.lean} also contains a complete, zero-\texttt{sorry} proof establishing Theorem~\ref{thm:main}(2):\\
+  {\footnotesize\texttt{upper\_proved : Boundless.Problems.FL.NonconvexLocalSGDFloor.Upper}}\\
+  Note that \texttt{BR.solution} exports \texttt{Goal} only, so only \texttt{Goal} is compared against \texttt{ComparatorChallenge} on the \texttt{whole} track.
+  \item \textbf{Trusted Statement Module:} \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak NonconvexLocalSGDFloor} (standard \texttt{Mathlib} imports only; zero non-standard package dependencies).
+  \item \textbf{Proof File:} \path{proofs/CS-H-FL-0012/Proof.lean} (319 lines), verified at head commit\\
+  {\footnotesize\texttt{0275eacdc6ca98673ab13663bfdffadc176698bb}}.
+\end{itemize}
+
+\paragraph{Authoritative six-kernel verification.}
+The solution was verified in network-isolated \texttt{bubblewrap} cloud CI using Lean FRO's \texttt{lake comparator --paranoid} pipeline (Lean \texttt{v4.36.0} / Mathlib \texttt{v4.36.0}):
+\begin{itemize}
+  \item \textbf{Workflow Run:} \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50650955479}{\texttt{actions/runs/50650955479}} (job \texttt{comparator-paranoid}, conclusion: \texttt{SUCCESS}, completed \texttt{2026-12-20 16:38:00 UTC}).
+  \item \textbf{Axioms:} \texttt{BR.solution} depends solely on the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound} (zero \texttt{sorry}, zero \texttt{admit}, zero custom axioms).
+  \item \textbf{Independent Kernels Passed (6/6):} Lean default C++ kernel, Lean paranoid kernel (\texttt{leanchecker-paranoid}), \texttt{lean4lean} (33{,}072 declarations checked), \texttt{nanoda}, \texttt{con-leche} (33{,}071 declarations, \texttt{--verified}), and \texttt{con-ron} (33{,}071 declarations, \texttt{--verified}).
+  \item \textbf{Comparator Verdict:} \texttt{Your solution is okay!}
+\end{itemize}
+
+\paragraph{Bibliographic note.}
+The catalog JSON metadata for \texttt{CS-H-FL-0012} listed \texttt{arXiv:\allowbreak 2405.11765} next to the title of Patel et al.\ (2024); the bibliography below cites the verified publication record (\texttt{arXiv:2405.11667}, COLT 2024, PMLR~247:4115--4157)~\cite{Patel2024}.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
