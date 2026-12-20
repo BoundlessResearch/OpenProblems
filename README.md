@@ -11,9 +11,9 @@
 
 <!-- BADGES:START -->
   <p>
-    <img src="https://img.shields.io/badge/Problems-5%2C008-6251cb?style=flat-square" alt="Problems: 5,008">
-    <img src="https://img.shields.io/badge/Open-4%2C804-4a569c?style=flat-square" alt="Open: 4,804">
-    <img src="https://img.shields.io/badge/Lean%204%20Stated-2%2C642-1f8a6e?style=flat-square" alt="Lean 4 Stated: 2,642">
+    <img src="https://img.shields.io/badge/Problems-5%2C009-6251cb?style=flat-square" alt="Problems: 5,009">
+    <img src="https://img.shields.io/badge/Open-4%2C805-4a569c?style=flat-square" alt="Open: 4,805">
+    <img src="https://img.shields.io/badge/Lean%204%20Stated-2%2C643-1f8a6e?style=flat-square" alt="Lean 4 Stated: 2,643">
     <img src="https://img.shields.io/badge/Subfields-57-5b47d6?style=flat-square" alt="Subfields: 57">
     <img src="https://img.shields.io/badge/Lean%204-v4.36.0-0f766e?style=flat-square" alt="Lean 4: v4.36.0">
   </p>
@@ -43,15 +43,15 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 <!-- STATS:START -->
 | Total Problems | Open / Active | Lean 4 Formalized | Curated Problem Files |
 | :---: | :---: | :---: | :---: |
-| **5,008** | **4,804** open (`4,970` active) | **2,642** (`52.8%`) | **8** bundles · **4** `.lean` modules |
+| **5,009** | **4,805** open (`4,971` active) | **2,643** (`52.8%`) | **9** bundles · **5** `.lean` modules |
 
 | Domain | Areas | Subfields | Problems | Open | Lean 4 Formalized | Lean Coverage |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Computer Science** | 10 | 49 | 4,248 | 4,095 | 2,031 | `█████░░░░░` 47.8% |
+| **Computer Science** | 10 | 49 | 4,249 | 4,096 | 2,032 | `█████░░░░░` 47.8% |
 | **Mathematics** | 5 | 8 | 760 | 709 | 611 | `████████░░` 80.4% |
-| **Total** | **15** | **57** | **5,008** | **4,804** | **2,642** | `█████░░░░░` **52.8%** |
+| **Total** | **15** | **57** | **5,009** | **4,805** | **2,643** | `█████░░░░░` **52.8%** |
 
-**Status breakdown:** 4,804 open · 1 partial · 165 claimed · 30 known · 3 solved · 2 refuted · 3 retired
+**Status breakdown:** 4,805 open · 1 partial · 165 claimed · 30 known · 3 solved · 2 refuted · 3 retired
 
 <details>
 <summary><strong>View breakdown across all 15 research areas (57 subfields)</strong></summary>
@@ -63,7 +63,7 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 | `cs.C` Network & Information Security | Computer Science | 3 | 459 | 451 | 212 | `█████░░░░░` 46.2% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 324 | 314 | 203 | `██████░░░░` 62.7% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 286 | 271 | 112 | `████░░░░░░` 39.2% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,639 | 1,576 | 847 | `█████░░░░░` 51.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,640 | 1,577 | 848 | `█████░░░░░` 51.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 578 | 168 | `███░░░░░░░` 27.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 155 | 38 | `██░░░░░░░░` 24.2% |
