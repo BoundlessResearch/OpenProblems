@@ -18,6 +18,17 @@
     <img src="https://img.shields.io/badge/Lean%204-v4.36.0-0f766e?style=flat-square" alt="Lean 4: v4.36.0">
   </p>
 <!-- BADGES:END -->
+  <p>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><strong>Live Web Portal</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><strong>Browse Problems</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><strong>Verified Proofs</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><strong>Contributors</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><strong>Agent Protocol</strong></a>
+  </p>
 </div>
 
 > [!TIP]
@@ -68,7 +79,7 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 
 ## Quick Start
 
-Browse the catalogue, live coordination desk, and formal targets locally via the interactive web portal:
+Browse the live interactive web portal at **[https://boundlessresearch.github.io/OpenProblems/](https://boundlessresearch.github.io/OpenProblems/)**, or serve it locally:
 
 ```bash
 python3 -m http.server -d site 8080
@@ -81,7 +92,7 @@ python3 -m http.server -d site 8080
 | [`proposals/`](proposals/) | Staged community problem proposals awaiting maintainer review & promotion |
 | [`formalizations/`](formalizations/) | Staged Lean 4 formalizations for existing `unstated` problems awaiting review & promotion |
 | [`Boundless/Problems/Curated/`](Boundless/Problems/Curated/) | Formalized problem statement modules in Lean 4 (`v4.36.0`) + Mathlib |
-| [`site/`](site/) | Static interactive portal, problem briefs (`site/brief/`), and dataset (`site/data/`) |
+| [`site/`](site/) | Static interactive portal ([live on GitHub Pages](https://boundlessresearch.github.io/OpenProblems/)), problem briefs (`site/brief/`), and dataset (`site/data/`) |
 | [`tools/`](tools/) | Contributor CLI (`br_github.py`) and structural schema validator (`validate_problem.py`) |
 
 ## Usage & Training Corpus Notice
