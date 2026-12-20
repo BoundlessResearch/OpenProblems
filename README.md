@@ -20,7 +20,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints-0-1c4169?style=flat-square" alt="Preprints: 0"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/fields"><img src="https://img.shields.io/badge/Subfields-57-5b47d6?style=flat-square" alt="Subfields: 57"></a>
     <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean%204-v4.36.0-0f766e?style=flat-square" alt="Lean 4: v4.36.0"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache-2.0-475569?style=flat-square" alt="License: Apache-2.0"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-475569?style=flat-square" alt="License: Apache-2.0"></a>
   </p>
 <!-- BADGES:END -->
 
