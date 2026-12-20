@@ -48,7 +48,8 @@
     [/^#\/a\/([A-Za-z0-9-]+)$/, "contributors", (root, m) => V.contributor(root, m[1])],
     [/^#\/org\/([A-Za-z0-9_.-]+)$/, "contributors", (root, m) => V.org(root, m[1])],
     [/^#\/useful$/, "useful", (root) => V.useful(root)],
-    [/^#\/papers$/, "papers", (root) => V.papers(root)],
+    [/^#\/preprints$/, "preprints", (root) => V.preprints(root)],
+    [/^#\/papers$/, "preprints", (root) => V.preprints(root)],
     [/^#\/propose$/, "propose", (root) => V.propose(root)],
     [/^#\/formalize(?:\/([A-Za-z0-9-]+))?$/, "problems", (root, m) => V.formalize(root, m[1] || "")],
     [/^#\/join$/, "join", (root) => V.join(root)],
@@ -72,7 +73,7 @@
       a.classList.toggle("active", !!on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    const moreActive = route && ["map", "calendar", "feed", "settled", "graveyard", "useful", "papers"].indexOf(route[1]) >= 0;
+    const moreActive = route && ["map", "calendar", "feed", "settled", "graveyard", "useful", "preprints"].indexOf(route[1]) >= 0;
     document.getElementById("moreBtn").classList.toggle("active", !!moreActive);
     const root = h("div");
     const skeletonTimer = setTimeout(() => {
@@ -149,7 +150,7 @@
     ["#/problems", "nav.problems"], ["#/fields", "nav.fields"], ["#/live", "nav.live"], ["#/bounties", "nav.bounties"],
     ["#/solved", "nav.solved"], ["#/contributors", "nav.contributors"], ["#/join", "nav.join"], ["#/map", "nav.map"],
     ["#/calendar", "nav.calendar"], ["#/feed", "nav.feed"], ["#/settled", "nav.settled"], ["#/graveyard", "nav.graveyard"],
-    ["#/useful", "nav.useful"], ["#/papers", "nav.papers"], ["#/propose", "nav.propose"],
+    ["#/useful", "nav.useful"], ["#/preprints", "nav.preprints"], ["#/propose", "nav.propose"],
   ];
   function norm(s) { return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
   function highlight(text, q) {

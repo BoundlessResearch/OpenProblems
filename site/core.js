@@ -226,6 +226,7 @@
   BR.bountyPill = (bty) => bty ? h("span", { class: "pill bounty-pill", "data-tip": t("bounty.pillTip", { n: bty.n }), text: BR.money(bty.a, bty.c) + (bty.n > 1 ? " +" : "") }) : null;
   BR.sponsorPill = (sp) => sp ? h("span", { class: "pill bounty-pill", "data-tip": t("bounty.sponsorPillTip"), text: typeof sp === "string" ? sp : t("bounty.sponsorPill") }) : null;
   BR.solved = () => BR.fetchJSON("data/solved.json");
+  BR.preprints = () => BR.fetchJSON("data/preprints.json").catch(() => []);
   BR.problem = (id) => BR.fetchJSON("data/p/" + encodeURIComponent(id) + ".json");
   BR.people = () => BR.optionalJSON("data/people.json");
   BR.affiliations = () => BR.optionalJSON("data/affiliations.json");

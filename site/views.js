@@ -1635,7 +1635,7 @@
     ]));
   };
 
-  /* ================================================================ useful / papers */
+  /* ================================================================ useful / preprints */
   V.useful = async function (root) {
     BR.setTitle(t("nav.useful"));
     const [index, fields] = await Promise.all([BR.indexFull(), BR.fields()]);
@@ -1647,24 +1647,168 @@
     );
   };
 
-  V.papers = async function (root) {
-    BR.setTitle(t("nav.papers"));
-    const [index, areas, fields] = await Promise.all([BR.index(), BR.taxonomy(), BR.fields()]);
-    const withReadme = index.filter((p) => p.readme);
-    root.appendChild(BR.pageHead({ overline: t("papers.overline", { n: BR.fmt(withReadme.length) }), title: t("papers.title"), lead: t("papers.lead") }));
-    const groups = [];
-    for (const area of areas) for (const f of area.fields) {
-      const mine = withReadme.filter((p) => p.field === f.key);
-      if (mine.length) groups.push({ f, mine });
+  V.preprints = async function (root) {
+    BR.setTitle(t("nav.preprints"));
+    const [list, solved, lookup, fields] = await Promise.all([
+      BR.preprints(),
+      BR.solved().catch(() => ({})),
+      BR.lookup(),
+      BR.fields(),
+    ]);
+    const SAFE_PDF_RE = /^preprints\/[A-Za-z0-9._\/-]+\.pdf$/;
+    const SAFE_DIR_RE = /^preprints\/[A-Za-z0-9._-]+$/;
+    const SAFE_COMP_RE = /^https:\/\/(github\.com\/BoundlessResearch\/OpenProblems\/actions\/runs\/[0-9]+|comparator\.live\.lean-lang\.org\/)/;
+    const REPO_BASE = "https://github.com/BoundlessResearch/OpenProblems";
+
+    const items = [];
+    const seenKey = new Set();
+    const seenPdf = new Set();
+    const addItem = (raw) => {
+      if (!raw || typeof raw !== "object") return;
+      const pdf = typeof raw.pdf === "string" ? raw.pdf : "";
+      if (!pdf || !SAFE_PDF_RE.test(pdf) || pdf.indexOf("..") >= 0) return;
+      const pid = typeof raw.problem === "string" ? raw.problem : "";
+      const track = typeof raw.track === "string" ? raw.track : "whole";
+      const key = pid + "::" + track;
+      if ((pid && seenKey.has(key)) || seenPdf.has(pdf)) return;
+      if (pid) seenKey.add(key);
+      seenPdf.add(pdf);
+      const dir = typeof raw.dir === "string" && SAFE_DIR_RE.test(raw.dir) && raw.dir.indexOf("..") < 0
+        ? raw.dir
+        : (pdf.split("/").slice(0, 2).join("/"));
+      const validDir = SAFE_DIR_RE.test(dir) && dir.indexOf("..") < 0 ? dir : "";
+      items.push({
+        problem: pid,
+        track: track,
+        title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : (lookup[pid] ? BR.titleOf(lookup[pid]) : pid),
+        date: typeof raw.date === "string" ? raw.date : "",
+        publishedAt: typeof raw.publishedAt === "string" ? raw.publishedAt : "",
+        status: typeof raw.status === "string" ? raw.status : (raw.disproof ? "refuted" : "solved"),
+        pages: raw.pages != null ? Number(raw.pages) : 0,
+        pdf: pdf,
+        dir: validDir,
+        provenance: typeof raw.provenance === "string" ? raw.provenance : "",
+        sponsorSummary: typeof raw.sponsorSummary === "string" ? raw.sponsorSummary : "",
+        handle: typeof raw.handle === "string" ? raw.handle : "",
+        authors: Array.isArray(raw.authors) ? raw.authors : [],
+        comparatorUrl: typeof raw.comparatorUrl === "string" && SAFE_COMP_RE.test(raw.comparatorUrl) ? raw.comparatorUrl : "",
+      });
+    };
+
+    for (const entry of (Array.isArray(list) ? list : [])) addItem(entry);
+    for (const pr of ((solved && Array.isArray(solved.proofs)) ? solved.proofs : [])) {
+      if (pr && typeof pr.preprint === "string" && pr.preprint) {
+        addItem({
+          problem: pr.problem,
+          track: pr.track,
+          title: lookup[pr.problem] ? BR.titleOf(lookup[pr.problem]) : pr.problem,
+          date: pr.date || "",
+          publishedAt: pr.date || "",
+          status: pr.disproof ? "refuted" : "solved",
+          pdf: pr.preprint,
+          handle: pr.handle || "",
+          authors: pr.authors || [],
+          comparatorUrl: pr.comparatorUrl || "",
+        });
+      }
     }
-    groups.sort((a, b) => b.mine.length - a.mine.length);
-    if (!groups.length) { root.appendChild(BR.empty(null, t("papers.empty"))); return; }
-    root.appendChild(h("div", { class: "two" }, groups.map(({ f, mine }) => h("div", { class: "panel", style: "align-self:start" }, [
-      h("div", { class: "col-head" }, [h("h3", { text: BR.zhContent() ? f.zh : f.en }), h("span", { class: "key", text: BR.fmt(mine.length) })]),
-      h("ul", { class: "clist" }, mine.sort((a, b) => (BR.valueOf(b) || 0) - (BR.valueOf(a) || 0)).slice(0, 12).map((p) => BR.compactRow(p, fields))),
-      mine.length > 12 ? h("div", { style: "padding:12px 24px 16px;border-top:1px solid var(--line)" }, arrowLink("#/problems?readme=1&field=" + encodeURIComponent(f.key), t("papers.all", { n: BR.fmt(mine.length) }))) : null,
-    ]))));
+
+    items.sort((a, b) => (b.publishedAt || b.date || "").localeCompare(a.publishedAt || a.date || ""));
+
+    root.appendChild(BR.pageHead({
+      overline: t("preprints.overline", { n: BR.fmt(items.length) }),
+      title: t("preprints.title"),
+      lead: t("preprints.lead"),
+    }));
+
+    if (!items.length) {
+      root.appendChild(BR.empty(t("preprints.emptyTitle"), t("preprints.empty")));
+      root.appendChild(h("div", { class: "row", style: "margin-top:20px;justify-content:center" }, [
+        h("a", {
+          class: "btn secondary",
+          href: REPO_BASE + "/tree/main/preprints",
+          target: "_blank",
+          rel: "noopener noreferrer",
+        }, [BR.icon("ext"), h("span", { text: t("preprints.archiveLink") })]),
+        h("a", { class: "btn ghost", href: "#/solved", text: t("nav.solved") }),
+      ]));
+      return;
+    }
+
+    root.appendChild(h("ul", { class: "panel" }, items.map((item) => {
+      const p = item.problem ? lookup[item.problem] : null;
+      const stLow = (item.status || "").toLowerCase();
+      const pillClass = stLow.indexOf("refut") >= 0
+        ? "pill st-refuted"
+        : (stLow.indexOf("partial") >= 0 ? "pill lean lean-partial-lean" : "pill lean lean-proved");
+      const metaBits = [
+        item.problem ? h("a", { class: "p-link", href: "#/p/" + encodeURIComponent(item.problem), text: item.problem }) : null,
+        p ? BR.fieldName(fields, p.field) : null,
+        item.date || null,
+        item.pages > 0 ? t("preprints.pages", { n: BR.fmt(item.pages) }) : null,
+      ].filter(Boolean);
+      const subChildren = [];
+      metaBits.forEach((bit, idx) => {
+        if (idx > 0) subChildren.push(" · ");
+        subChildren.push(bit);
+      });
+      const credits = creditNodes({ handle: item.handle, authors: item.authors });
+      const chips = [
+        h("span", { class: pillClass, text: item.status + (item.track && item.track !== "whole" && stLow.indexOf(item.track.toLowerCase()) < 0 ? " · " + BR.trackName(item.track) : "") }),
+      ].concat(credits);
+      chips.push(h("a", {
+        class: "chip",
+        href: REPO_BASE + "/blob/main/" + item.pdf,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        text: t("preprints.pdf"),
+      }));
+      if (item.dir) {
+        chips.push(h("a", {
+          class: "chip",
+          href: REPO_BASE + "/tree/main/" + item.dir + "/build/source",
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: t("preprints.source"),
+        }));
+        chips.push(h("a", {
+          class: "chip",
+          href: REPO_BASE + "/blob/main/" + item.dir + "/README.md",
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: t("preprints.readme"),
+        }));
+      }
+      if (item.comparatorUrl) {
+        chips.push(h("a", {
+          class: "chip",
+          href: item.comparatorUrl,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: t("p.comparator"),
+        }));
+      }
+      const kindText = [
+        item.provenance || "",
+        item.sponsorSummary ? t("preprints.sponsor", { s: item.sponsorSummary }) : "",
+      ].filter(Boolean).join(" · ");
+      return h("li", { class: "solved-row" }, [
+        h("div", null, [
+          h("a", {
+            class: "sr-title",
+            href: REPO_BASE + "/blob/main/" + item.pdf,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            text: item.title,
+          }),
+          subChildren.length ? h("div", { class: "key", style: "margin-top:4px" }, subChildren) : null,
+        ]),
+        h("div", { class: "sr-meta" }, chips),
+        kindText ? h("p", { class: "sr-kind", text: kindText }) : null,
+      ]);
+    })));
   };
+  V.papers = V.preprints;
 
   /* ================================================================ join */
   V.join = async function (root) {
