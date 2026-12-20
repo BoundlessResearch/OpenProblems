@@ -12,7 +12,7 @@
 <!-- BADGES:START -->
   <p>
     <img src="https://img.shields.io/badge/Problems-5%2C000-6251cb?style=flat-square" alt="Problems: 5,000">
-    <img src="https://img.shields.io/badge/Open-4%2C799-4a569c?style=flat-square" alt="Open: 4,799">
+    <img src="https://img.shields.io/badge/Open-4%2C798-4a569c?style=flat-square" alt="Open: 4,798">
     <img src="https://img.shields.io/badge/Lean%204%20Stated-2%2C639-1f8a6e?style=flat-square" alt="Lean 4 Stated: 2,639">
     <img src="https://img.shields.io/badge/Subfields-57-5b47d6?style=flat-square" alt="Subfields: 57">
     <img src="https://img.shields.io/badge/Lean%204-v4.36.0-0f766e?style=flat-square" alt="Lean 4: v4.36.0">
@@ -32,15 +32,15 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 <!-- STATS:START -->
 | Total Problems | Open / Active | Lean 4 Formalized | Curated Problem Files |
 | :---: | :---: | :---: | :---: |
-| **5,000** | **4,799** open (`4,964` active) | **2,639** (`52.8%`) | **0** bundles · **0** `.lean` modules |
+| **5,000** | **4,798** open (`4,964` active) | **2,639** (`52.8%`) | **0** bundles · **0** `.lean` modules |
 
 | Domain | Areas | Subfields | Problems | Open | Lean 4 Formalized | Lean Coverage |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Computer Science** | 10 | 49 | 4,241 | 4,090 | 2,029 | `█████░░░░░` 47.8% |
-| **Mathematics** | 5 | 8 | 759 | 709 | 610 | `████████░░` 80.4% |
-| **Total** | **15** | **57** | **5,000** | **4,799** | **2,639** | `█████░░░░░` **52.8%** |
+| **Mathematics** | 5 | 8 | 759 | 708 | 610 | `████████░░` 80.4% |
+| **Total** | **15** | **57** | **5,000** | **4,798** | **2,639** | `█████░░░░░` **52.8%** |
 
-**Status breakdown:** 4,799 open · 165 claimed · 30 known · 1 solved · 2 refuted · 3 retired
+**Status breakdown:** 4,798 open · 1 partial · 165 claimed · 30 known · 1 solved · 2 refuted · 3 retired
 
 <details>
 <summary><strong>View breakdown across all 15 research areas (57 subfields)</strong></summary>
@@ -57,7 +57,7 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 580 | 168 | `███░░░░░░░` 27.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 155 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 219 | 213 | 116 | `█████░░░░░` 53.0% |
-| `math.NT` Number theory | Mathematics | 2 | 187 | 172 | 179 | `██████████` 95.7% |
+| `math.NT` Number theory | Mathematics | 2 | 187 | 171 | 179 | `██████████` 95.7% |
 | `math.CO` Combinatorics | Mathematics | 2 | 209 | 203 | 136 | `███████░░░` 65.1% |
 | `math.GE` Geometry | Mathematics | 1 | 114 | 111 | 95 | `████████░░` 83.3% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 148 | 132 | 116 | `████████░░` 78.4% |
