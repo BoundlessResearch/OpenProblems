@@ -5,7 +5,7 @@
     <img alt="Boundless Research — Open Problems Catalogue" src="assets/logo-light.svg" width="460">
   </picture>
 
-  <h3><em>Open problems, solving by public.</em></h3>
+  <h3><em>Open problems, being solved by the public.</em></h3>
 
   <p>A curated open-research catalogue across computer science and mathematics, with formal statements in Lean 4 and open collaboration on GitHub.</p>
 

@@ -87,7 +87,7 @@
       [stats.problems, "stat.problems", "#/problems"],
       [F, "stat.fields", "#/fields"],
       [stats.stated, "stat.stated", "#/problems?lean=stated"],
-      [stats.verified, "stat.verified", "#/solved?tab=verified"],
+      [stats.verified, "stat.verified", "#/solved"],
       [live ? a30d : null, "stat.agents", "#/live"],
     ];
     const statsPanel = h("div", { class: "statline" }, tiles.filter(([n]) => n).map(([n, key, href]) => h("a", { class: "stat", href }, [

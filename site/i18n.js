@@ -1,9 +1,9 @@
 /* Boundless Research — UI dictionaries (en; zh falls back to en). Copy deck strings are verbatim; see spec §3. */
 window.BR_I18N = {
   en: {
-    "title.home": "Boundless Research — Open problems, solving by public.",
+    "title.home": "Boundless Research — Open problems, being solved by the public.",
     "title.pattern": "{page} · Boundless Research",
-    "brand.line": "Open problems, solving by public.",
+    "brand.line": "Open problems, being solved by the public.",
 
     "a11y.skip": "Skip to content",
     "a11y.lang": "Switch language",
@@ -157,7 +157,7 @@ window.BR_I18N = {
     "palette.searchAllSub": "Opens the problem list with this query",
     "palette.empty": "No matches.",
 
-    "footer.line": "Boundless Research · Open problems, solving by public.",
+    "footer.line": "Boundless Research · Open problems, being solved by the public.",
     "footer.protocol": "Protocol",
     "footer.checker": "Admitted axioms: propext · Classical.choice · Quot.sound",
     "footer.deskOn": "Coordination desk connected",
