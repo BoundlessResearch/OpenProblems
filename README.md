@@ -43,7 +43,7 @@ Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and 
 <!-- STATS:START -->
 | Total Problems | Open / Active | Lean 4 Formalized | Curated Problem Files |
 | :---: | :---: | :---: | :---: |
-| **5,006** | **4,803** open (`4,969` active) | **2,641** (`52.8%`) | **6** bundles · **2** `.lean` modules |
+| **5,006** | **4,803** open (`4,969` active) | **2,641** (`52.8%`) | **6** bundles · **3** `.lean` modules |
 
 | Domain | Areas | Subfields | Problems | Open | Lean 4 Formalized | Lean Coverage |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
