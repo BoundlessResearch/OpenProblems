@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%205-1d7a47?style=for-the-badge" alt="Verified Proofs: 5"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%203-1c4169?style=for-the-badge" alt="Preprints: 3"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%206-1d7a47?style=for-the-badge" alt="Verified Proofs: 6"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%204-1c4169?style=for-the-badge" alt="Preprints: 4"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,15 +42,15 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,023 problems · 2,649 Lean 4 stated (52.7%) · 5 merged proofs · 3 preprints · 23 curated bundles · 11 `.lean` modules
+**Overall:** 5,023 problems · 2,649 Lean 4 stated (52.7%) · 6 merged proofs · 4 preprints · 23 curated bundles · 11 `.lean` modules
 
-**Status breakdown:** 4,818 open · 1 partial · 165 claimed · 30 known · 3 solved · 3 refuted · 3 retired
+**Status breakdown:** 4,817 open · 1 partial · 165 claimed · 30 known · 3 solved · 4 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 208 | 200 | 143 | `███████░░░` 68.8% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 460 | 451 | 212 | `█████░░░░░` 46.1% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 460 | 450 | 212 | `█████░░░░░` 46.1% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 327 | 317 | 205 | `██████░░░░` 62.7% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 286 | 271 | 112 | `████░░░░░░` 39.2% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,648 | 1,585 | 851 | `█████░░░░░` 51.6% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**5 community-verified proof(s) merged** · **3** solved · **1** partial · **3** refuted · **3** PDF preprint(s)
+**6 community-verified proof(s) merged** · **3** solved · **1** partial · **4** refuted · **4** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0147`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0147) | Is there a lower-triangular Toeplitz factorization of the counting matrix with bounded sensiti… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0147/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50625799216) · [PDF](preprints/CS-C-PRIV-0147-Non-Existence-Of-Lower-Triangular-Toeplitz-Factorizations-December-20-2026/article.pdf) |
 | [`CS-C-PRIV-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0073) | Edge-private triangle counting: does the lower bound hold for every privacy level? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0073/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50625788488) · [PDF](preprints/CS-C-PRIV-0073-Refuting-The-Unbounded-Epsilon-Lower-Bound-December-20-2026/article.pdf) |
 | [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) |
 | [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) |
