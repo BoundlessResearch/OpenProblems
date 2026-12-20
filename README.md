@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%204-1d7a47?style=for-the-badge" alt="Verified Proofs: 4"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%203-1c4169?style=for-the-badge" alt="Preprints: 3"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%204-1c4169?style=for-the-badge" alt="Preprints: 4"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,014 problems · 2,644 Lean 4 stated (52.7%) · 4 merged proofs · 3 preprints · 14 curated bundles · 6 `.lean` modules
+**Overall:** 5,014 problems · 2,644 Lean 4 stated (52.7%) · 4 merged proofs · 4 preprints · 14 curated bundles · 6 `.lean` modules
 
 **Status breakdown:** 4,810 open · 1 partial · 165 claimed · 30 known · 3 solved · 2 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**4 community-verified proof(s) merged** · **3** solved · **1** partial · **2** refuted · **3** PDF preprint(s)
+**4 community-verified proof(s) merged** · **3** solved · **1** partial · **2** refuted · **4** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) · [PDF](preprints/CS-H-FL-0002-Privacy-And-Compression-Trade-Offs-In-Differentially-December-20-2026/article.pdf) |
-| [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) |
+| [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) · [PDF](preprints/CS-H-OL-0086-The-Oblivious-Side-Tight-Bound-For-A-December-20-2026/article.pdf) |
 | [`MATH-NT-NUM-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0020) | Powers of two and the digit 2 in base 3 | `regime-n-up-to-40` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-NUM-0020/Partial.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50602839841) · [PDF](preprints/MATH-NT-NUM-0020-Powers-Of-Two-And-The-Digit-2-December-20-2026/article.pdf) |
 | [`CS-J-FAIR-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0048) | Explicit Pareto frontier for DP + EO + accuracy parity | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50600897342) · [PDF](preprints/CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026/article.pdf) |
 
