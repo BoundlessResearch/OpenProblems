@@ -1,0 +1,246 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Finite-Horizon Minimax Regret Bounds with a Single Revealing Action},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\play}{play}
+\DeclareMathOperator{\regret}{regret}
+\DeclareMathOperator{\extractBest}{extractBest}
+
+\title{Finite-Horizon Minimax Regret Bounds\\with a Single Revealing Action}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Google Gemini (assisted Lean~4 proof formalization and verification).
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked proof of constant finite-horizon minimax regret bounds for a minimal two-action online learning game with a single revealing action, a deterministic-loss submodel of graph-feedback learning introduced by Alon, Cesa-Bianchi, Dekel, and Koren~\cite{AlonEtAl2015}. Before the game begins, nature fixes the optimal action $b^* \in \{\mathsf{false}, \mathsf{true}\}$, assigning loss $0$ to $b^*$ and loss $1$ to the other action on every round. Choosing the revealing action $\mathsf{false}$ discloses $b^*$, whereas choosing the silent action $\mathsf{true}$ discloses no feedback. We prove that for every positive horizon $T \ge 1$, there exists a deterministic policy incurring cumulative regret at most $1$ against both loss assignments, and every finitely supported uniform randomized policy incurs expected regret at least $1/2$ against at least one loss assignment. The complete result is formalized and verified in Lean~4 (\texttt{v4.36.0}) against \texttt{Boundless.Targets.RevealingAction\_whole} using only standard axioms, passing all six kernels of \texttt{lake comparator --paranoid}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+In online learning with directed feedback graphs~\cite{AlonEtAl2015}, a learner repeatedly chooses an action from a finite set $V$, suffers the corresponding loss, and observes the losses of all actions in the out-neighborhood of the chosen vertex. Partial-monitoring effects arise when an informative action is not itself optimal and lacks self-observation on the remaining actions, forcing the learner to pay an exploration cost purely to acquire information. The \emph{revealing action} problem isolates this tension in its simplest form: one action reveals the losses of all actions, while every other action reveals nothing at all (Figure~\ref{fig:feedback-graph} for the two-action instance).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=3.4cm,
+  action/.style={draw=linkblue, thick, circle, minimum size=1.4cm, fill=linkblue!6, font=\small},
+  edge/.style={-{Stealth[length=2.6mm,width=2mm]}, thick, color=linkblue}
+]
+  \node[action] (f) {$\mathsf{false}$};
+  \node[action, right=of f] (t) {$\mathsf{true}$};
+  \draw[edge] (f) to[loop left, looseness=6, in=150, out=210] node[left, font=\footnotesize] {reveals $\ell(\mathsf{false})$} (f);
+  \draw[edge] (f) to node[above, font=\footnotesize] {reveals $\ell(\mathsf{true})$} (t);
+  \node[below=0.35cm of f, font=\footnotesize, align=center] {revealing action\\obs.\ $= \mathsf{some}\ b^*$};
+  \node[below=0.35cm of t, font=\footnotesize, align=center] {silent action\\obs.\ $= \mathsf{none}$};
+\end{tikzpicture}
+\caption{Directed feedback graph for the two-action revealing-action submodel (\texttt{CS-H-OL-0038}). Playing $\mathsf{false}$ observes both losses (identifying the optimal action $b^*$); playing $\mathsf{true}$ produces no observation.}
+\label{fig:feedback-graph}
+\end{figure}
+
+Open problem \texttt{CS-H-OL-0038} (catalog \emph{Featured}, origin \texttt{OP-A6-directed-feedback-graph}) studies the two-action deterministic-loss submodel of this game. The loss pair is fixed prior to play as either $(0,1)$ (when $b^* = \mathsf{false}$) or $(1,0)$ (when $b^* = \mathsf{true}$), and the learner's regret equals the number of rounds on which it plays the suboptimal action. The following definition mirrors the Lean~4 specification \texttt{Boundless.Featured.RevealingAction} verbatim.
+
+\begin{definition}[Two-Action Revealing-Action Game]\label{def:game}
+Let $\mathbb{B} = \{\mathsf{false}, \mathsf{true}\}$ denote the action set and let $\mathcal{H} = \mathrm{List}(\mathrm{Option}(\mathbb{B}))$ denote the set of finite observation histories, stored in reverse chronological order (with the most recent observation prepended at the head). A \emph{deterministic policy} is a function $\pi : \mathcal{H} \to \mathbb{B}$. For an optimal action $b^* \in \mathbb{B}$, a remaining horizon $t \in \N$, and a current history $h \in \mathcal{H}$, the cumulative regret $\play(\pi, b^*, t, h) \in \N$ is defined recursively by
+\begin{align}
+  \play(\pi, b^*, 0, h) &= 0, \label{eq:play-base} \\
+  \play(\pi, b^*, t + 1, h) &= \mathbf{1}[\pi(h) \neq b^*] + \play(\pi, b^*, t, \mathrm{obs}(\pi(h), b^*) \mathbin{::} h), \label{eq:play-step}
+\end{align}
+where $\mathbf{1}[\pi(h) \neq b^*]$ equals $0$ if $\pi(h) = b^*$ and $1$ otherwise, and the observation function is
+\[
+  \mathrm{obs}(a, b^*) =
+  \begin{cases}
+    \mathsf{some}\ b^* & \text{if } a = \mathsf{false}, \\
+    \mathsf{none}      & \text{if } a = \mathsf{true}.
+  \end{cases}
+\]
+For any positive integer $s \ge 1$, a \emph{uniform randomized policy of support $s$} is a tuple $p = (\pi_0, \dots, \pi_{s-1})$ of deterministic policies (type \texttt{Policy s} $= \mathrm{Fin}\, s \to \mathcal{H} \to \mathbb{B}$). Its expected $T$-round regret against world $b^* \in \mathbb{B}$ is the rational number
+\begin{equation}\label{eq:regret}
+  \regret(T, s, p, b^*) = \frac{1}{s} \sum_{i=0}^{s-1} \play(\pi_i, b^*, T, [\,]) \in \mathbb{Q}.
+\end{equation}
+For $T \in \N$ and $u, \ell \in \mathbb{Q}$, define the predicates:
+\begin{itemize}
+  \item $\mathrm{UpperBound}(T, u)$: there exist $s \ge 1$ and a policy $p$ of support $s$ such that $\regret(T, s, p, b^*) \le u$ for all $b^* \in \mathbb{B}$;
+  \item $\mathrm{LowerBound}(T, \ell)$: for all $s \ge 1$ and all policies $p$ of support $s$, there exists $b^* \in \mathbb{B}$ such that $\ell \le \regret(T, s, p, b^*)$.
+\end{itemize}
+\end{definition}
+
+Note that quantifying over all finite support sizes $s \ge 1$ and uniform mixtures captures every finitely supported rational randomized strategy over deterministic history-based policies (and in particular every deterministic policy via $s = 1$).
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-OL-0038}]\label{thm:main}
+For every positive integer horizon $T \ge 1$, the two-action revealing-action game satisfies both
+\[
+  \mathrm{LowerBound}(T, 1/2) \qquad \text{and} \qquad \mathrm{UpperBound}(T, 1).
+\]
+Equivalently, $\mathrm{RevealingAction.Benchmark}$ holds: for every $T \ge 1$, there exists a uniform randomized policy with expected regret at most $1$ against both $b^* \in \{\mathsf{false}, \mathsf{true}\}$, while every uniform randomized policy incurs expected regret at least $1/2$ against at least one $b^* \in \{\mathsf{false}, \mathsf{true}\}$.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The upper bound uses the deterministic reveal-then-exploit policy ($s = 1$): play $\mathsf{false}$ in the first round to observe $\mathsf{some}\ b^*$, and in every subsequent round play the value recovered by scanning the history for the most recent $\mathsf{some}$ entry. An induction on the remaining horizon shows zero regret after round~$1$, giving total regret at most~$1$ in both worlds. The lower bound uses a round-one indistinguishability argument: on the empty history, every deterministic policy $\pi_i$ chooses the same first action regardless of $b^*$, so it incurs at least $1$ unit of regret in at least one of the two worlds. Summing over all $s$ seeds gives $S_{\mathsf{false}} + S_{\mathsf{true}} \ge s$, so by the pigeonhole principle at least one world has cumulative regret at least $s/2$ and hence expected regret at least $1/2$.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+We establish the upper and lower bounds separately, following the exact structure of the verified Lean~4 proof \texttt{proofs/CS-H-OL-0038/Proof.lean}.
+
+\subsection{Upper Bound: Reveal-Then-Exploit}\label{subsec:upper}
+Define the history decoder $\extractBest : \mathcal{H} \to \mathbb{B}$ recursively by
+\[
+  \extractBest([\,]) = \mathsf{false}, \qquad
+  \extractBest(\mathsf{some}\ b \mathbin{::} h) = b, \qquad
+  \extractBest(\mathsf{none} \mathbin{::} h) = \extractBest(h).
+\]
+Define the deterministic reveal-then-exploit policy $\pi^* : \mathcal{H} \to \mathbb{B}$ by
+\[
+  \pi^*(h) =
+  \begin{cases}
+    \mathsf{false}   & \text{if } h = [\,], \\
+    \extractBest(h)  & \text{if } h \neq [\,].
+  \end{cases}
+\]
+
+\begin{lemma}[Zero-Regret Exploitation]\label{lem:exploit-zero}
+For every $b^* \in \mathbb{B}$, every remaining horizon $t \in \N$, and every nonempty history $h \in \mathcal{H}$ satisfying $\extractBest(h) = b^*$, we have
+\[
+  \play(\pi^*, b^*, t, h) = 0.
+\]
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $t$, quantifying universally over all histories $h$. For $t = 0$, the claim holds immediately by~\eqref{eq:play-base}. For the inductive step, assume the statement holds for $t$, and consider any nonempty history $h = x \mathbin{::} h'$ with $\extractBest(h) = b^*$. Since $h \neq [\,]$, we have
+\[
+  \pi^*(h) = \extractBest(h) = b^*,
+\]
+so the instantaneous regret on the current round is $\mathbf{1}[\pi^*(h) \neq b^*] = 0$. The updated history is $h_{\mathrm{next}} = \mathrm{obs}(b^*, b^*) \mathbin{::} h$, which is again nonempty. We check the invariant $\extractBest(h_{\mathrm{next}}) = b^*$ by cases on $b^*$:
+\begin{itemize}
+  \item If $b^* = \mathsf{false}$, then $\mathrm{obs}(\mathsf{false}, \mathsf{false}) = \mathsf{some}\ \mathsf{false}$, so $\extractBest(\mathsf{some}\ \mathsf{false} \mathbin{::} h) = \mathsf{false} = b^*$.
+  \item If $b^* = \mathsf{true}$, then $\mathrm{obs}(\mathsf{true}, \mathsf{true}) = \mathsf{none}$, so $\extractBest(\mathsf{none} \mathbin{::} h) = \extractBest(h) = \mathsf{true} = b^*$.
+\end{itemize}
+In both cases, applying the induction hypothesis to $h_{\mathrm{next}}$ yields $\play(\pi^*, b^*, t, h_{\mathrm{next}}) = 0$, and therefore $\play(\pi^*, b^*, t + 1, h) = 0 + 0 = 0$ by~\eqref{eq:play-step}.
+\end{proof}
+
+\begin{lemma}[Total Regret of Reveal-Then-Exploit]\label{lem:upper-single}
+For every $b^* \in \mathbb{B}$ and every $t \in \N$, we have
+\[
+  \play(\pi^*, b^*, t + 1, [\,]) \le 1.
+\]
+\end{lemma}
+
+\begin{proof}
+Unfolding~\eqref{eq:play-step} at history $h = [\,]$ and using $\pi^*([\,]) = \mathsf{false}$ gives
+\[
+  \play(\pi^*, b^*, t + 1, [\,])
+  = \mathbf{1}[\mathsf{false} \neq b^*] + \play(\pi^*, b^*, t, [\mathsf{some}\ b^*]).
+\]
+The history $[\mathsf{some}\ b^*]$ is nonempty and satisfies $\extractBest([\mathsf{some}\ b^*]) = b^*$, so Lemma~\ref{lem:exploit-zero} implies $\play(\pi^*, b^*, t, [\mathsf{some}\ b^*]) = 0$. The remaining term $\mathbf{1}[\mathsf{false} \neq b^*]$ equals $0$ when $b^* = \mathsf{false}$ and $1$ when $b^* = \mathsf{true}$; in either case $\play(\pi^*, b^*, t + 1, [\,]) \le 1$.
+\end{proof}
+
+\begin{proof}[Proof of $\mathrm{UpperBound}(T, 1)$]
+Let $T \ge 1$ and write $T = t + 1$ with $t \in \N$. Choose support size $s = 1 > 0$ and the singleton policy family $p = (\pi^*)$. For every $b^* \in \mathbb{B}$, Lemma~\ref{lem:upper-single} and~\eqref{eq:regret} yield
+\[
+  \regret(T, 1, p, b^*) = \frac{\play(\pi^*, b^*, t + 1, [\,])}{1} \le 1.
+\]
+Thus $\mathrm{UpperBound}(T, 1)$ holds.
+\end{proof}
+
+\subsection{Lower Bound: Round-One Indistinguishability}\label{subsec:lower}
+\begin{lemma}[Per-Seed Regret Sum]\label{lem:sum-ge-one}
+For every deterministic policy $\pi : \mathcal{H} \to \mathbb{B}$ and every $t \in \N$,
+\[
+  \play(\pi, \mathsf{false}, t + 1, [\,]) + \play(\pi, \mathsf{true}, t + 1, [\,]) \ge 1.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $a_0 = \pi([\,]) \in \mathbb{B}$, which is independent of the hidden optimal action $b^*$. Unfolding~\eqref{eq:play-step} at $h = [\,]$ gives
+\begin{align*}
+  \play(\pi, \mathsf{false}, t + 1, [\,]) &= \mathbf{1}[a_0 \neq \mathsf{false}] + \play(\pi, \mathsf{false}, t, [\mathrm{obs}(a_0, \mathsf{false})]), \\
+  \play(\pi, \mathsf{true}, t + 1, [\,])  &= \mathbf{1}[a_0 \neq \mathsf{true}]  + \play(\pi, \mathsf{true}, t, [\mathrm{obs}(a_0, \mathsf{true})]).
+\end{align*}
+All remaining cumulative regrets are nonnegative integers. If $a_0 = \mathsf{false}$, then $\mathbf{1}[a_0 \neq \mathsf{true}] = 1$; if $a_0 = \mathsf{true}$, then $\mathbf{1}[a_0 \neq \mathsf{false}] = 1$. In either case, the sum of the two cumulative regrets is at least $1$.
+\end{proof}
+
+\begin{lemma}[Finite List Aggregation]\label{lem:list-agg}
+For any finite list $L$ of elements of a type $\alpha$ and any two functions $f, g : \alpha \to \N$ satisfying $f(x) + g(x) \ge 1$ for every $x \in L$,
+\[
+  \sum_{x \in L} f(x) + \sum_{x \in L} g(x) \ge |L|.
+\]
+\end{lemma}
+
+\begin{proof}
+By induction on $L$. When $L$ is empty, both sides equal $0$. When $L = x \mathbin{::} L'$, the hypothesis gives $f(x) + g(x) \ge 1$ and the induction hypothesis gives $\sum_{y \in L'} f(y) + \sum_{y \in L'} g(y) \ge |L'|$; adding these two inequalities yields $\sum_{y \in L} f(y) + \sum_{y \in L} g(y) \ge |L'| + 1 = |L|$.
+\end{proof}
+
+\begin{proof}[Proof of $\mathrm{LowerBound}(T, 1/2)$ and Theorem~\ref{thm:main}]
+Let $T \ge 1$, write $T = t + 1$ with $t \in \N$, and let $s \ge 1$ and $p = (\pi_0, \dots, \pi_{s-1})$ be any uniform randomized policy of support $s$. Define the nonnegative integers
+\[
+  S_{\mathsf{false}} = \sum_{i=0}^{s-1} \play(\pi_i, \mathsf{false}, t + 1, [\,]), \qquad
+  S_{\mathsf{true}}  = \sum_{i=0}^{s-1} \play(\pi_i, \mathsf{true}, t + 1, [\,]).
+\]
+Applying Lemma~\ref{lem:list-agg} to the list $[0, 1, \dots, s-1]$ (of length $s$) together with Lemma~\ref{lem:sum-ge-one} gives
+\[
+  S_{\mathsf{false}} + S_{\mathsf{true}} \ge s.
+\]
+Consequently, at least one of $2 S_{\mathsf{false}} \ge s$ or $2 S_{\mathsf{true}} \ge s$ must hold (for otherwise $2(S_{\mathsf{false}} + S_{\mathsf{true}}) \le (s - 1) + (s - 1) = 2s - 2 < 2s$, a contradiction). Pick $b^* \in \{\mathsf{false}, \mathsf{true}\}$ such that $s \le 2 S_{b^*}$. Since $s > 0$ in $\mathbb{Q}$, dividing by $2s$ gives
+\[
+  \frac{1}{2} \le \frac{S_{b^*}}{s} = \regret(T, s, p, b^*).
+\]
+This establishes $\mathrm{LowerBound}(T, 1/2)$. Together with $\mathrm{UpperBound}(T, 1)$ from Section~\ref{subsec:upper}, Theorem~\ref{thm:main} follows.
+\end{proof}
+
+\begin{remark}[Supplementary Context on the Exact Finite-Horizon Minimax Value]
+The formalized target \texttt{Boundless.Targets.RevealingAction\_whole} proves the constant bracket $[1/2, 1]$ for all $T \ge 1$. For supplementary mathematical context \emph{(not formalized in \texttt{proofs/CS-H-OL-0038/Proof.lean})}, the exact finite-horizon minimax expected regret within the fixed-loss game of Definition~\ref{def:game} is $T/(T+1)$. Indeed, setting $s = T + 1$ with $T$ copies of $\pi^*$ and $1$ copy of the always-silent policy $\pi_\infty \equiv \mathsf{true}$ achieves regret exactly $(T \cdot 0 + 1 \cdot T)/(T + 1) = T/(T + 1)$ for $b^* = \mathsf{false}$ and $(T \cdot 1 + 1 \cdot 0)/(T + 1) = T/(T + 1)$ for $b^* = \mathsf{true}$. Conversely, let $h_j$ denote the history consisting of $j$ copies of $\mathsf{none}$. Any deterministic policy $\pi$ either satisfies $\pi(h_j) = \mathsf{true}$ for all $0 \le j < T$ (giving $\play(\pi, \mathsf{false}, T, [\,]) = T$ and $\play(\pi, \mathsf{true}, T, [\,]) = 0$), or else plays $\pi(h_j) = \mathsf{false}$ at a smallest index $j < T$ (incurring regret at least $1$ on round $j + 1$ when $b^* = \mathsf{true}$). In both cases $\play(\pi, \mathsf{false}, T, [\,]) + T \cdot \play(\pi, \mathsf{true}, T, [\,]) \ge T$, and averaging over any finite support $s \ge 1$ gives $\max_{b^* \in \mathbb{B}} \regret(T, s, p, b^*) \ge T/(T + 1)$. This interpolates smoothly from $1/2$ at $T = 1$ to $1$ as $T \to \infty$, showing that both bounds in Theorem~\ref{thm:main} are globally sharp over $T \ge 1$. Note that this remark concerns only the fixed-loss submodel of Definition~\ref{def:game}, not general time-varying adversarial loss sequences.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The proof in Section~\ref{sec:proof} has been formalized in Lean~4 (\texttt{v4.36.0}) and independently verified in the ephemeral, network-isolated cloud workflow for \texttt{BoundlessResearch/OpenProblems}.
+
+\begingroup\sloppy
+\begin{itemize}
+  \item \textbf{Problem ID / Track:} \texttt{CS-H-OL-0038} (\texttt{whole}), catalog \emph{Featured} (origin \texttt{OP-A6-directed-feedback-graph}).
+  \item \textbf{Formal Target:} \texttt{Boundless.Targets.RevealingAction\_whole}, a definitional alias for \texttt{RevealingAction.Benchmark} in \texttt{Boundless.Featured.Targets}.
+  \item \textbf{Submitted Proof File:} \texttt{proofs/CS-H-OL-0038/Proof.lean} (declaration \texttt{BR.solution}), contributed via Pull Request~\#51~\cite{BoundlessPR51} (verified commit \texttt{ce680676b349\allowbreak decdbc103548\allowbreak d5e7144de2e90395}; squash-merged into \texttt{main} at \texttt{5bfe503876e3\allowbreak 001ff596f5a9\allowbreak 645ebf1604ea4e02} on December~20, 2026).
+  \item \textbf{Imports \& Dependencies:} \texttt{Boundless.Featured.Targets} together with Mathlib tactics/order lemmas \texttt{Mathlib.Tactic.Linarith} and \texttt{Mathlib.Data.Rat.Cast.Order}.
+  \item \textbf{Axioms Used:} Standard Lean axioms only: \texttt{[propext, Quot.sound, Classical.choice]}. Zero \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, \texttt{native\_decide}, or unsafe constructs.
+  \item \textbf{6-Kernel Cloud Comparator Log:} Verified via \texttt{lake comparator --paranoid} inside network-isolated \texttt{bubblewrap} in GitHub Actions run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50679119940}{\texttt{50679119940}}. All six independent checkers accepted the solution: the Lean C++ default kernel, \texttt{leanchecker-paranoid}, \texttt{lean4lean} (3,640 declarations), \texttt{nanoda}, \texttt{con-leche} (3,639 declarations), and \texttt{con-ron} (3,639 declarations).
+  \item \textbf{Formalization Provenance Notice:} Pre-existing Boundless Research platform formalization (\texttt{AGENTS.txt}~\S8.2; contact email: \texttt{boundlessresearchteam@gmail.com}). No external sponsor or bounty is registered for \texttt{CS-H-OL-0038}.
+  \item \textbf{AI / Tool Disclosure:} Google Gemini assisted with Lean~4 proof formalization and verification, as disclosed in Pull Request~\#51~\cite{BoundlessPR51}.
+\end{itemize}
+\endgroup
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
