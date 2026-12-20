@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%205-1d7a47?style=for-the-badge" alt="Verified Proofs: 5"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%206-1d7a47?style=for-the-badge" alt="Verified Proofs: 6"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%202-1c4169?style=for-the-badge" alt="Preprints: 2"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,029 problems · 2,652 Lean 4 stated (52.7%) · 5 merged proofs · 2 preprints · 29 curated bundles · 14 `.lean` modules
+**Overall:** 5,029 problems · 2,652 Lean 4 stated (52.7%) · 6 merged proofs · 2 preprints · 29 curated bundles · 14 `.lean` modules
 
 **Status breakdown:** 4,824 open · 2 partial · 165 claimed · 30 known · 3 solved · 2 refuted · 3 retired
 
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**5 community-verified proof(s) merged** · **3** solved · **2** partial · **2** refuted · **2** PDF preprint(s)
+**6 community-verified proof(s) merged** · **3** solved · **2** partial · **2** refuted · **2** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-MECH-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0010) | The revenue gap of a single posted price | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0010/upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50676866007) |
 | [`CS-J-MECH-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0010) | The revenue gap of a single posted price | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0010/lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50676856069) |
 | [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) |
 | [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) |
