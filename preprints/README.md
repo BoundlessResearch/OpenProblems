@@ -16,7 +16,7 @@ Each report directory follows the naming scheme `<PROBLEM-ID>-<Slug>-<Month-Day-
   4. **Verification & Report Compilation** by `Boundless Research` (`contact email: boundlessresearchteam@gmail.com`), and
   5. **Problem Sponsor(s)** (when the problem has active or registered sponsor(s) arranged via `boundlessresearchteam@gmail.com`; also shown in the report's README and verification section, without affecting contributors' primary standing).
 - **Primary standing preserved**: Publication of a verification technical report under `Boundless Research Team` serves strictly as a public verification record and **does not supersede or diminish** contributors' primary author, inventor, or creator standing (first/co-first/corresponding author, primary/co-lead inventor, etc.) in subsequent scholarly papers, patents, software copyrights, benchmarks, or derivative IP under [`AGENTS.txt`](../AGENTS.txt) §8.1–§8.3.
-- **Authoritative verification**: Formal Lean 4 solutions are certified in an ephemeral cloud GitHub Actions sandbox via Lean FRO's 6-kernel `lake comparator --paranoid` (`Lean` C++ kernel, `leanchecker-paranoid`, `lean4lean`, `nanoda`, `con-leche`, and `con-ron`), without running untrusted PR Lean code inside maintainer host environments.
+- **Formal verification**: Lean 4 solutions are machine-checked in cloud CI via Lean FRO's `lake comparator --paranoid` (standard axioms only).
 
 ## Preprints Index
 

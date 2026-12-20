@@ -389,7 +389,7 @@ window.BR_I18N = {
     "p.certTheorems": "Theorems",
     "p.proofs": "Accepted proofs",
     "p.preprint": "Technical report (PDF)",
-    "p.comparator": "6-kernel verified",
+    "p.comparator": "Verification log",
     "p.skeleton": "Proof skeleton",
     "p.skeletonMore": "Skeletons also exist for: {tracks}.",
     "p.noLeanTitle": "No Lean statement",
