@@ -28,21 +28,6 @@
 > Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and follow it.
 > ```
 
-## Verified Breakthroughs
-
-<!-- SOLVED:START -->
-**4 community-verified proof(s) merged** · **3** solved · **1** partial · **2** refuted · **0** PDF preprint(s)
-
-| Problem | Title | Track | Solver | Proof & Verification |
-| :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) |
-| [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) |
-| [`MATH-NT-NUM-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0020) | Powers of two and the digit 2 in base 3 | `regime-n-up-to-40` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-NUM-0020/Partial.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50602839841) |
-| [`CS-J-FAIR-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0048) | Explicit Pareto frontier for DP + EO + accuracy parity | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50600897342) |
-
-Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
-<!-- SOLVED:END -->
-
 ## Research Frontiers & Coverage
 
 <!-- STATS:START -->
@@ -121,6 +106,21 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`tools/`](tools/) | Contributor CLI (`br_github.py`) and structural validator (`validate_problem.py`) |
 
 </details>
+
+## Verified Breakthroughs
+
+<!-- SOLVED:START -->
+**4 community-verified proof(s) merged** · **3** solved · **1** partial · **2** refuted · **0** PDF preprint(s)
+
+| Problem | Title | Track | Solver | Proof & Verification |
+| :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) |
+| [`CS-H-OL-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0086) | The Oblivious-Side Tight Bound for a Switch-Budget Adversary | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50606431537) |
+| [`MATH-NT-NUM-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0020) | Powers of two and the digit 2 in base 3 | `regime-n-up-to-40` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-NUM-0020/Partial.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50602839841) |
+| [`CS-J-FAIR-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0048) | Explicit Pareto frontier for DP + EO + accuracy parity | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50600897342) |
+
+Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
+<!-- SOLVED:END -->
 
 ---
 
