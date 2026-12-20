@@ -23,6 +23,7 @@ Each report directory follows the naming scheme `<PROBLEM-ID>-<Slug>-<Month-Day-
 | Date | Problem ID | Track / Status | Title & PDF | Formalization Provenance | Comparator Verification |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 <!-- PREPRINTS_INDEX:START -->
+| December 20, 2026 | `CS-H-FL-0002` (`whole`) | solved | [Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation: Exact Asymptotic Gap of Poisson Private Representation](CS-H-FL-0002-Privacy-And-Compression-Trade-Offs-In-Differentially-December-20-2026/article.pdf) | Proof by @ShaoweiWangGZHU; Boundless Research platform formalization | [Verification log](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) |
 | December 20, 2026 | `MATH-NT-NUM-0020` (`regime-n-up-to-40`) | partial (regime-n-up-to-40) | [Powers of two and the digit 2 in base 3 (9 <= n <= 40)](MATH-NT-NUM-0020-Powers-Of-Two-And-The-Digit-2-December-20-2026/article.pdf) | Proof by @ShaoweiWangGZHU; Formal Conjectures (Apache-2.0) + Boundless Research regime split | [Verification log](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50602839841) |
 | December 20, 2026 | `CS-J-FAIR-0048` (`whole`) | solved | [Explicit Pareto frontier for DP + EO + accuracy parity](CS-J-FAIR-0048-Explicit-Pareto-Frontier-For-DP-EO-Accuracy-December-20-2026/article.pdf) | Proof by @ShaoweiWangGZHU; Boundless Research platform formalization | [Verification log](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50600897342) |
 <!-- PREPRINTS_INDEX:END -->
