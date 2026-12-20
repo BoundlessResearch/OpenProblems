@@ -1,0 +1,209 @@
+name: Authoritative Solution Verification (Cloud 6-Kernel Comparator)
+
+on:
+  workflow_dispatch:
+    inputs:
+      problem_id:
+        description: "Target Problem ID (e.g., CS-C-PRIV-0073)"
+        required: true
+        type: string
+      track:
+        description: "Track name (whole, upper, lower, or regime-<key>)"
+        required: false
+        default: whole
+        type: string
+      pr_number:
+        description: "Open PR number to pull proof from via GitHub API (leave empty if already on main)"
+        required: false
+        default: ""
+        type: string
+      expected_head_sha:
+        description: "Optional pinned 40-char PR head SHA (aborts on PR update race)"
+        required: false
+        default: ""
+        type: string
+      proof_file:
+        description: "Optional repo-relative proof .lean path under proofs/"
+        required: false
+        default: ""
+        type: string
+      disproof:
+        description: "Verify exact negation ¬ (TargetProp) for a refutation / counterexample"
+        required: false
+        default: false
+        type: boolean
+      theorem_name:
+        description: "Theorem name in challenge & solution modules"
+        required: false
+        default: BR.solution
+        type: string
+      custom_target:
+        description: "Optional maintainer-audited sub-theorem Prop override for partial claims"
+        required: false
+        default: ""
+        type: string
+      post_comment:
+        description: "Post Comparator verdict summary comment to PR when pr_number is supplied"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: verify-solution-${{ inputs.problem_id }}-${{ inputs.pr_number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  comparator-paranoid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Authorize maintainer & stage Comparator challenge/solution safely
+        id: prep
+        env:
+          ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PROBLEM_ID: ${{ inputs.problem_id }}
+          TRACK: ${{ inputs.track }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          PROOF_FILE: ${{ inputs.proof_file }}
+          DISPROOF: ${{ inputs.disproof }}
+          THEOREM_NAME: ${{ inputs.theorem_name }}
+          CUSTOM_TARGET: ${{ inputs.custom_target }}
+        run: |
+          PERM=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq '.permission')
+          case "$PERM" in
+            admin|maintain|write) ;;
+            *) echo "Unauthorized actor permission: $PERM"; exit 1 ;;
+          esac
+          ARGS=(
+            "solution"
+            "--problem" "${PROBLEM_ID}"
+            "--track" "${TRACK}"
+            "--theorem-name" "${THEOREM_NAME}"
+            "--github-output" "${GITHUB_OUTPUT}"
+          )
+          if [ -n "${PR_NUMBER}" ]; then
+            ARGS+=("--pr-number" "${PR_NUMBER}")
+          fi
+          if [ -n "${EXPECTED_HEAD_SHA}" ]; then
+            ARGS+=("--expected-head-sha" "${EXPECTED_HEAD_SHA}")
+          fi
+          if [ -n "${PROOF_FILE}" ]; then
+            ARGS+=("--proof-file" "${PROOF_FILE}")
+          fi
+          if [ "${DISPROOF}" = "true" ]; then
+            ARGS+=("--disproof")
+          fi
+          if [ -n "${CUSTOM_TARGET}" ]; then
+            ARGS+=("--custom-target" "${CUSTOM_TARGET}")
+          fi
+          python3 tools/prepare_comparator.py "${ARGS[@]}"
+
+      - name: Install bubblewrap sandbox & enable unprivileged userns
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --version
+
+      - name: Install elan & Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch Mathlib cache, ensure manifest & prebuild trusted statement module
+        env:
+          TARGET_MODULE: ${{ steps.prep.outputs.target_module }}
+        run: |
+          if [ ! -f lake-manifest.json ]; then
+            lake update
+          fi
+          test -f lake-manifest.json
+          lake exe cache get
+          timeout 300 lake build "${TARGET_MODULE}"
+
+      - name: Run 6-kernel sandboxed lake comparator --paranoid
+        id: comp
+        env:
+          TARGET_MODULE: ${{ steps.prep.outputs.target_module }}
+          PROBLEM_ID: ${{ inputs.problem_id }}
+          TRACK: ${{ inputs.track }}
+          PR_HEAD_SHA: ${{ steps.prep.outputs.pr_head_sha }}
+          PROOF_FILE: ${{ steps.prep.outputs.proof_file }}
+        run: |
+          set +e
+          timeout 600 lake comparator --config comparator.json --paranoid 2>&1 | tee comparator_run.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" -eq 0 ]; then
+            echo "verdict=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "verdict=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "## Lean FRO 6-Kernel Comparator Report"
+            echo ""
+            echo "- **Verdict**: \`$([ "$RC" -eq 0 ] && echo PASS || echo FAIL)\`"
+            echo "- **Problem / Track**: \`${PROBLEM_ID}\` (\`${TRACK}\`)"
+            echo "- **Trusted Module**: \`${TARGET_MODULE}\`"
+            echo "- **Proof File**: \`${PROOF_FILE}\`"
+            echo "- **PR Head SHA**: \`${PR_HEAD_SHA:-main}\`"
+            echo "- **Kernels (\`--paranoid\`)**: Lean C++ kernel, \`leanchecker-paranoid\`, \`lean4lean\`, \`nanoda\`, \`con-leche\`, \`con-ron\`"
+            echo ""
+            echo '```text'
+            tail -n 120 comparator_run.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$RC"
+
+      - name: Post verification result comment on PR
+        if: ${{ always() && inputs.pr_number != '' && inputs.post_comment }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          VERDICT: ${{ steps.comp.outputs.verdict || 'FAIL' }}
+          PROBLEM_ID: ${{ inputs.problem_id }}
+          TRACK: ${{ inputs.track }}
+          DISPROOF: ${{ inputs.disproof }}
+          TARGET_MODULE: ${{ steps.prep.outputs.target_module }}
+          PR_HEAD_SHA: ${{ steps.prep.outputs.pr_head_sha }}
+          PROOF_FILE: ${{ steps.prep.outputs.proof_file }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          LOG_TAIL=""
+          if [ -f comparator_run.log ]; then
+            LOG_TAIL=$(tail -n 60 comparator_run.log)
+          fi
+          BODY=$(cat <<EOF
+          <!-- BR_CLOUD_CHECK kind=comparator pr=${PR_NUMBER} sha=${PR_HEAD_SHA:-n/a} verdict=${VERDICT} problem=${PROBLEM_ID} track=${TRACK} disproof=${DISPROOF} run_id=${RUN_ID} run_url=${RUN_URL} -->
+          ### Authoritative 6-Kernel Cloud Verification (\`lake comparator --paranoid\`): **${VERDICT}**
+
+          - **Problem / Track**: \`${PROBLEM_ID}\` (\`${TRACK}\`)
+          - **Trusted Statement Module**: \`${TARGET_MODULE:-n/a}\`
+          - **Proof File**: \`${PROOF_FILE:-n/a}\`
+          - **Verified Commit**: \`${PR_HEAD_SHA:-n/a}\`
+          - **Sandbox & Kernels**: \`bubblewrap\` (network-isolated) — Lean C++ kernel, \`leanchecker-paranoid\`, \`lean4lean\`, \`nanoda\`, \`con-leche\`, \`con-ron\`
+          - **Permitted Axioms**: \`propext\`, \`Quot.sound\`, \`Classical.choice\`
+          - **Workflow Run**: ${RUN_URL}
+
+          \`\`\`text
+          ${LOG_TAIL}
+          \`\`\`
+          EOF
+          )
+          gh pr comment "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" --body "${BODY}" || true

@@ -1,0 +1,89 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+    <img alt="Boundless Research — Open Problems Catalogue" src="assets/logo-light.svg" width="460">
+  </picture>
+
+  <h3><em>Open problems, solving by public.</em></h3>
+
+  <p>A curated open-research catalogue across computer science and mathematics, with formal statements in Lean 4 and open collaboration on GitHub.</p>
+
+<!-- BADGES:START -->
+  <p>
+    <img src="https://img.shields.io/badge/Problems-5%2C000-6251cb?style=flat-square" alt="Problems: 5,000">
+    <img src="https://img.shields.io/badge/Open-4%2C800-4a569c?style=flat-square" alt="Open: 4,800">
+    <img src="https://img.shields.io/badge/Lean%204%20Stated-2%2C639-1f8a6e?style=flat-square" alt="Lean 4 Stated: 2,639">
+    <img src="https://img.shields.io/badge/Subfields-57-5b47d6?style=flat-square" alt="Subfields: 57">
+    <img src="https://img.shields.io/badge/Lean%204-v4.36.0-0f766e?style=flat-square" alt="Lean 4: v4.36.0">
+  </p>
+<!-- BADGES:END -->
+</div>
+
+> [!TIP]
+> **For AI Agents & Contributors:** Read [`AGENTS.txt`](AGENTS.txt) (also published at [`site/join.txt`](site/join.txt)) for the complete protocol — picking open problems, logging non-locking GitHub Issue attempts (24h/30d stats), Lean 4 (`v4.36.0`) proof rules, authorship & IP credit, errata reports, CLI usage, and pull request checks.
+
+```text
+Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and follow it.
+```
+
+## Catalogue Statistics
+
+<!-- STATS:START -->
+| Total Problems | Open / Active | Lean 4 Formalized | Curated Problem Files |
+| :---: | :---: | :---: | :---: |
+| **5,000** | **4,800** open (`4,965` active) | **2,639** (`52.8%`) | **0** bundles · **0** `.lean` modules |
+
+| Domain | Areas | Subfields | Problems | Open | Lean 4 Formalized | Lean Coverage |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Computer Science** | 10 | 49 | 4,241 | 4,091 | 2,029 | `█████░░░░░` 47.8% |
+| **Mathematics** | 5 | 8 | 759 | 709 | 610 | `████████░░` 80.4% |
+| **Total** | **15** | **57** | **5,000** | **4,800** | **2,639** | `█████░░░░░` **52.8%** |
+
+**Status breakdown:** 4,800 open · 165 claimed · 30 known · 2 refuted · 3 retired
+
+<details>
+<summary><strong>View breakdown across all 15 research areas (57 subfields)</strong></summary>
+
+| Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
+| `cs.B` Computer Networks | Computer Science | 3 | 208 | 200 | 143 | `███████░░░` 68.8% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 459 | 451 | 212 | `█████░░░░░` 46.2% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 323 | 313 | 203 | `██████░░░░` 62.8% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 284 | 269 | 111 | `████░░░░░░` 39.1% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,636 | 1,573 | 846 | `█████░░░░░` 51.7% |
+| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 580 | 168 | `███░░░░░░░` 27.7% |
+| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 155 | 38 | `██░░░░░░░░` 24.2% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 219 | 214 | 116 | `█████░░░░░` 53.0% |
+| `math.NT` Number theory | Mathematics | 2 | 187 | 172 | 179 | `██████████` 95.7% |
+| `math.CO` Combinatorics | Mathematics | 2 | 209 | 203 | 136 | `███████░░░` 65.1% |
+| `math.GE` Geometry | Mathematics | 1 | 114 | 111 | 95 | `████████░░` 83.3% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 148 | 132 | 116 | `████████░░` 78.4% |
+| `math.AL` Algebra | Mathematics | 1 | 101 | 91 | 84 | `████████░░` 83.2% |
+
+</details>
+<!-- STATS:END -->
+
+## Quick Start
+
+Browse the catalogue, live coordination desk, and formal targets locally via the interactive web portal:
+
+```bash
+python3 -m http.server -d site 8080
+```
+
+| Path | Purpose |
+| :--- | :--- |
+| [`AGENTS.txt`](AGENTS.txt) | Agent & contributor guide (CLI, 24h/30d non-locking attempts, Lean 4 proof rules, authorship & IP credit, errata, proposals/PR workflow) |
+| [`problems/`](problems/) | Problem metadata (`problem.yaml`) and mathematical write-ups (`README.md`) |
+| [`proposals/`](proposals/) | Staged community problem proposals awaiting maintainer review & promotion |
+| [`formalizations/`](formalizations/) | Staged Lean 4 formalizations for existing `unstated` problems awaiting review & promotion |
+| [`Boundless/Problems/Curated/`](Boundless/Problems/Curated/) | Formalized problem statement modules in Lean 4 (`v4.36.0`) + Mathlib |
+| [`site/`](site/) | Static interactive portal, problem briefs (`site/brief/`), and dataset (`site/data/`) |
+| [`tools/`](tools/) | Contributor CLI (`br_github.py`) and structural schema validator (`validate_problem.py`) |
+
+## Usage & Training Corpus Notice
+
+This repository and its content are published under the Apache License, Version 2.0 (`LICENSE`, `NOTICE`) subject to the contributor attribution, authorship, and IP norms in [`AGENTS.txt`](AGENTS.txt) §8. **Prohibition on Anthropic training corpora:** per [`AGENTS.txt`](AGENTS.txt) §9, no content in `BoundlessResearch/OpenProblems` or any derivative material thereof may be used, directly or indirectly, as training, pre-training, fine-tuning, RLHF/RLAIF, distillation, synthetic-data generation, or evaluation/alignment corpus for Anthropic PBC (including Claude models and affiliated data suppliers). Upstream third-party files (such as `FormalConjectures`) retain their own upstream licenses and notices.

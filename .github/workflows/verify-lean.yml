@@ -1,0 +1,133 @@
+name: Maintainer Lean 4 Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Repo-relative .lean path under proofs/, proposals/, formalizations/, or Boundless/Problems/Curated/"
+        required: true
+        type: string
+      pr_number:
+        description: "Optional open PR number (fetches target .lean from proposals/<slug>/ or formalizations/<ID>/ via API without checking out untrusted PR code)"
+        required: false
+        default: ""
+        type: string
+      expected_head_sha:
+        description: "Optional pinned 40-char PR head SHA (aborts on PR update race)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: verify-lean-${{ inputs.pr_number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lean-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Authorize actor & stage/validate target Lean file
+        id: prep
+        env:
+          TARGET_FILE: ${{ inputs.file }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          PERM=$(gh api "repos/${GITHUB_REPOSITORY}/collaborators/${ACTOR}/permission" --jq '.permission')
+          case "$PERM" in
+            admin|maintain|write) ;;
+            *) echo "Unauthorized actor permission: $PERM"; exit 1 ;;
+          esac
+          if [[ ! "$TARGET_FILE" =~ ^(proofs|proposals|formalizations|Boundless/Problems/Curated)/[A-Za-z0-9._/-]+\.lean$ ]] || [[ "$TARGET_FILE" == *".."* ]]; then
+            echo "Invalid Lean file path: $TARGET_FILE"
+            exit 1
+          fi
+          if [ -n "$PR_NUMBER" ]; then
+            ARGS=("fetch-pr-lean" "--pr-number" "$PR_NUMBER" "--file" "$TARGET_FILE" "--github-output" "$GITHUB_OUTPUT")
+            if [ -n "$EXPECTED_HEAD_SHA" ]; then
+              ARGS+=("--expected-head-sha" "$EXPECTED_HEAD_SHA")
+            fi
+            python3 tools/prepare_comparator.py "${ARGS[@]}"
+          else
+            test -f "$TARGET_FILE"
+          fi
+          python3 - <<'EOF'
+          import os, sys
+          sys.path.insert(0, "tools")
+          from prepare_comparator import scan_forbidden_lean_tokens
+          txt = open(os.environ["TARGET_FILE"], encoding="utf-8").read()
+          scan_forbidden_lean_tokens(txt, os.environ["TARGET_FILE"])
+          EOF
+      - name: Install elan & Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch Mathlib cache & compile target file singly
+        id: compile
+        env:
+          TARGET_FILE: ${{ inputs.file }}
+        run: |
+          if [ ! -f lake-manifest.json ]; then
+            lake update
+          fi
+          lake exe cache get
+          set +e
+          timeout 180 lake env lean "$TARGET_FILE" 2>&1 | tee lean_check.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" -eq 0 ] && [ ! -s lean_check.log ]; then
+            echo "verdict=PASS (0 errors, 0 warnings)" >> "$GITHUB_OUTPUT"
+            echo "verdict_code=PASS" >> "$GITHUB_OUTPUT"
+          else
+            echo "verdict=FAIL" >> "$GITHUB_OUTPUT"
+            echo "verdict_code=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$RC" -ne 0 ] || grep -qiE "warning:|error:" lean_check.log; then
+            cat lean_check.log
+            exit 1
+          fi
+      - name: Post cloud Lean compilation summary to PR (if pr_number set)
+        if: ${{ always() && inputs.pr_number != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          TARGET_FILE: ${{ inputs.file }}
+          PR_HEAD_SHA: ${{ steps.prep.outputs.pr_head_sha }}
+          VERDICT: ${{ steps.compile.outputs.verdict || 'FAIL' }}
+          VERDICT_CODE: ${{ steps.compile.outputs.verdict_code || 'FAIL' }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          LOG_TAIL=""
+          if [ -f lean_check.log ]; then
+            LOG_TAIL=$(tail -n 60 lean_check.log)
+          fi
+          BODY=$(cat <<EOF
+          <!-- BR_CLOUD_CHECK kind=lean pr=${PR_NUMBER} sha=${PR_HEAD_SHA:-n/a} verdict=${VERDICT_CODE} file=${TARGET_FILE} run_id=${RUN_ID} run_url=${RUN_URL} -->
+          ### Cloud Lean 4 (\`v4.36.0\`) Syntax/Type Check: **${VERDICT}**
+
+          - **File**: \`${TARGET_FILE}\`
+          - **Commit**: \`${PR_HEAD_SHA:-n/a}\`
+          - **Run**: ${RUN_URL}
+          - **Note**: Compilation establishes Lean type-checking soundness only; semantic correspondence to the primary source is audited independently before merge.
+
+          \`\`\`text
+          ${LOG_TAIL:-Clean build (0 warnings, 0 errors).}
+          \`\`\`
+          EOF
+          )
+          gh pr comment "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" --body "${BODY}" || true
