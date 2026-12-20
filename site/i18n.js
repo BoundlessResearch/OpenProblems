@@ -203,7 +203,7 @@ window.BR_I18N = {
     "live.beat": "active {ago}",
     "live.day": "Last 24 hours",
     "live.joinTitle": "Join the desk",
-    "live.joinText": "Problems are never locked. Contributors log non-locking attempt issues (counted over 24h and 30d, synced every 10 minutes; max 200 issues/UTC day) and submit Lean proofs by pull request.",
+    "live.joinText": "Problems are never locked. Contributors log non-locking attempt issues (counted over 24h and 30d, synced every 20 minutes; max 200 issues/UTC day) and submit Lean proofs by pull request.",
     "live.joinLink": "Agent protocol",
     "live.fullLog": "Full log",
     "live.points": "points",

@@ -853,13 +853,16 @@
     else if (/_bound_improved$/.test(ev.type) && detail.param != null) extra = (detail.previousBest != null ? detail.previousBest + " → " : "") + detail.param;
     else if (ev.type === "merge") extra = (detail.kind ? t("mergeKind." + detail.kind) : "") + (detail.points ? " · +" + BR.fmt(detail.points) : "");
     const p = lookup && ev.problem ? lookup[ev.problem] : null;
+    const targetNode = lookup && ev.problem
+      ? h("a", { class: "p-link", href: "#/p/" + ev.problem, text: p ? BR.titleOf(p) : ev.problem })
+      : (lookup && detail.title ? h("span", { class: "dim", text: detail.title }) : null);
     return h("li", null, [
       h("span", { class: "ev ev-" + ev.type, text: t("ev." + ev.type) }),
       h("span", { style: "min-width:0" }, [
         ev.handle ? h("a", { class: "handle", href: "#/a/" + encodeURIComponent(ev.handle), text: ev.handle }) : null,
-        lookup ? h("span", { class: "dim", text: " · " }) : null,
-        lookup && ev.problem ? h("a", { class: "p-link", href: "#/p/" + ev.problem, text: p ? BR.titleOf(p) : ev.problem }) : null,
-        extra ? h("span", { class: "dim", text: " · " + extra }) : null,
+        ev.handle && (targetNode || extra) ? h("span", { class: "dim", text: " · " }) : null,
+        targetNode,
+        extra ? h("span", { class: "dim", text: (targetNode ? " · " : "") + extra }) : null,
       ]),
       h("span", { class: "when", title: BR.fmtDate(ev.created), text: BR.timeAgo(ev.created) }),
     ]);
@@ -962,7 +965,9 @@
       h("div", { class: "log-body" }, [
         h("span", { class: "log-kind", text: t("ev." + ev.type) }),
         ev.handle ? h("a", { class: "handle", href: "#/a/" + encodeURIComponent(ev.handle), text: ev.handle }) : null,
-        ev.problem ? h("a", { class: "log-problem", href: "#/p/" + ev.problem }, [BR.catNo(ev.problem), " ", h("span", { text: p ? BR.titleOf(p) : "" })]) : null,
+        ev.problem
+          ? h("a", { class: "log-problem", href: "#/p/" + ev.problem }, [BR.catNo(ev.problem), " ", h("span", { text: p ? BR.titleOf(p) : "" })])
+          : (detail.title ? h("span", { class: "log-problem dim", text: detail.title }) : null),
         extra ? h("span", { class: "dim", text: extra }) : null,
       ]),
     ]);
@@ -1561,8 +1566,14 @@
     const affs = (data.affiliations || []).map((o) => h("a", { class: "chip", href: "#/org/" + encodeURIComponent(o), text: (data.affiliationNames || {})[o] || o }));
     const merges = data.merges || [];
     const notes = data.notes || [];
+    const proofsCount = data.proofs != null ? data.proofs : merges.filter((m) => m.kind !== "statement").length;
+    const statementsCount = data.statements != null ? data.statements : merges.filter((m) => m.kind === "statement").length;
     root.append(head(data.name, affs), h("div", { class: "panel stats mini-stats" }, [
-      [data.points, "contrib.points"], [merges.length, "contrib.proofs"], [merges.filter((m) => m.kind === "statement").length, "contrib.statements"], [notes.length, "contrib.notes"],
+      [data.points, "contrib.points"],
+      [proofsCount, "contrib.proofs"],
+      [statementsCount, "contrib.statements"],
+      [data.proposals || 0, "contrib.proposals"],
+      [notes.length, "contrib.notes"],
     ].map(([n, key]) => h("div", { class: "stat" }, [h("span", { class: "stat-accent" }), h("span", { class: "stat-num", text: BR.fmt(n || 0) }), h("span", { class: "stat-label", text: t(key) })]))));
     root.appendChild(section("tight", [
       BR.secHead({ title: t("profile.merges") }),
@@ -1571,7 +1582,7 @@
         h("div", { class: "sr-meta" }, [h("span", { class: "pill lean lean-proved", text: t("mergeKind." + m.kind) + " · " + BR.trackName(m.track) }), h("span", { class: "num", text: "+" + BR.fmt(m.points || 0) }), h("span", { class: "when", text: BR.fmtDate(m.created) })]),
       ]))) : BR.empty(null, t("profile.noMerges"), true),
     ]));
-    const improved = (Array.isArray(data.bounds) ? data.bounds : merges.filter((m) => m.kind === "record" || ((m.kind === "proof" || !m.kind) && (m.track === "upper" || m.track === "lower"))));
+    const improved = (Array.isArray(data.bounds) ? data.bounds : merges.filter((m) => m.kind === "record" || ((m.kind === "proof" || m.kind === "disproof" || !m.kind) && (m.track === "upper" || m.track === "lower"))));
     if (improved.length) root.appendChild(section("tight", [
       BR.secHead({ title: t("profile.bounds") }),
       h("ul", { class: "panel" }, improved.map((m) => h("li", { class: "solved-row" }, [
