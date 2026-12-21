@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2020-1d7a47?style=for-the-badge" alt="Verified Proofs: 20"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2021-1d7a47?style=for-the-badge" alt="Verified Proofs: 21"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%205-1c4169?style=for-the-badge" alt="Preprints: 5"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,15 +42,15 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 20 merged proofs · 5 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 21 merged proofs · 5 preprints · 39 curated bundles · 21 `.lean` modules
 
-**Status breakdown:** 4,820 open · 2 partial · 165 claimed · 30 known · 11 solved · 8 refuted · 3 retired
+**Status breakdown:** 4,819 open · 2 partial · 165 claimed · 30 known · 11 solved · 9 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 199 | 144 | `███████░░░` 68.9% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 450 | 212 | `█████░░░░░` 46.0% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 449 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 329 | 318 | 207 | `██████░░░░` 62.9% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 288 | 270 | 113 | `████░░░░░░` 39.2% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,652 | 1,589 | 853 | `█████░░░░░` 51.6% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**20 community-verified proof(s) merged** · **11** solved · **2** partial · **8** refuted · **5** PDF preprint(s)
+**21 community-verified proof(s) merged** · **11** solved · **2** partial · **9** refuted · **5** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0151`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0151) | Does example-level DP-SGD need at most $K$ times the noise of user-level DP-SGD, $\sigma_{\mat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0151.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700987950) |
 | [`CS-D-LANG-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0045) | Can a copyless cost register automaton sum the positions of all 1s in its input? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701103425) |
 | [`CS-J-MECH-0123`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0123) | Is the median mechanism's competitive ratio, $(n+3)/(n+1)$ for odd $n$ and $(n+4)/n$ for even… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0123.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701091163) |
 | [`CS-B-NET-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0075) | Must every $n$-vertex graph with broadcast time at most $(1+\epsilon)\log_2 n$ have $n+\tilde\… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701010700) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-MECH-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0075) | Does exact prefix PROP1 always exist for arbitrary additive mixed manna? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700959047) |
 | [`CS-J-MECH-0065`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0065) | Can the universal 4/7-MMS guarantee of three-witness EF1 be improved? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0065.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700948948) |
 | [`CS-E-DB-0095`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0095) | For additively idempotent semirings $K$, does Boolean conditional-independence implication imp… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0095.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700927051) |
-| [`CS-E-DB-0103`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0103) | For binary joins with heterogeneous size and degree bounds, is the polymatroid bound attained… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0103.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700915412) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
