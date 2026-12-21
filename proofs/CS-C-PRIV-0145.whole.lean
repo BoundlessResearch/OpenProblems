@@ -1286,3 +1286,6 @@ end
 theorem BR.solution : ¬ (Boundless.Problems.Curated.ApproxZcdpConcurrentComposition.Goal) := by
   exact Run.six Run.C00.checked Run.C01.checked Run.C02.checked
     Run.C10.checked Run.C11.checked Run.C12.checked
+
+theorem BR.disproof : ¬ (Boundless.Problems.Curated.ApproxZcdpConcurrentComposition.Goal) := by
+  exact BR.solution
