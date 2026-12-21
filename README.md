@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 45"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 48"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 41"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,22 +42,22 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,068 problems · 2,682 Lean 4 stated (52.9%) · 45 merged proofs · 41 preprints · 68 curated bundles · 44 `.lean` modules
+**Overall:** 5,068 problems · 2,682 Lean 4 stated (52.9%) · 48 merged proofs · 41 preprints · 68 curated bundles · 44 `.lean` modules
 
-**Status breakdown:** 4,824 open · 2 partial · 165 claimed · 30 known · 24 solved · 20 refuted · 3 retired
+**Status breakdown:** 4,821 open · 2 partial · 165 claimed · 30 known · 25 solved · 22 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 244 | 144 | `██████░░░░` 57.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 196 | 144 | `███████░░░` 68.9% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 446 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 336 | 325 | 209 | `██████░░░░` 62.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 292 | 272 | 114 | `████░░░░░░` 39.0% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,658 | 1,592 | 862 | `█████░░░░░` 52.0% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 608 | 572 | 170 | `███░░░░░░░` 28.0% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 208 | 120 | `█████░░░░░` 53.3% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 207 | 120 | `█████░░░░░` 53.3% |
 | `math.NT` Number theory | Mathematics | 2 | 191 | 175 | 181 | `█████████░` 94.8% |
 | `math.CO` Combinatorics | Mathematics | 2 | 213 | 207 | 140 | `███████░░░` 65.7% |
 | `math.GE` Geometry | Mathematics | 1 | 117 | 114 | 96 | `████████░░` 82.1% |
@@ -110,10 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**45 community-verified proof(s) merged** · **24** solved · **2** partial · **20** refuted · **41** PDF preprint(s)
+**48 community-verified proof(s) merged** · **25** solved · **2** partial · **22** refuted · **41** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0154`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0154) | Is the Gaussian-mixture pair $(P_S,Q_S)$ a dominating pair for shuffled adaptive batch linear… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0154/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803144274) |
+| [`CS-J-FAIR-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0046) | The value of randomization for structured outputs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803826007) |
+| [`CS-C-PRIV-0146`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0146) | Is query-output-independent noise optimal for $\varepsilon$-differential privacy of a real que… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0146/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803852581) |
 | [`CS-H-NLP-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0017) | Is the complement of the copy language a one-counter language? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0017.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50800881500) |
 | [`CS-H-FL-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0010) | Variable Delay Is Not a Penalty: Exact Stability Boundaries for Periodic Staleness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0010/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50801306643) |
 | [`CS-J-MECH-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0002) | Exact order and explicit upper bound for the worst-case ratio of anonymous pricing in k-unit a… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50801904971) |
@@ -121,9 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-FL-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0011) | Error Feedback, Delay, and Exact Residual Floors in Scalar Quadratic Models | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396) · [PDF](preprints/CS-H-FL-0011-Exact-Endpoint-Telescoping-Identity-For-Error-Feedback-Iterates-December-21-2026/article.pdf) |
 | [`CS-E-DB-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0087) | Are the finite and unrestricted implication problems for functional dependencies together with… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0087.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782128677) · [PDF](preprints/CS-E-DB-0087-Undecidability-Of-Unrestricted-Implication-Functional-Dependencies-Independence-December-21-2026/article.pdf) |
 | [`CS-J-MECH-0133`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0133) | Is there an $\Omega(\sqrt n)$ lower bound for randomized strategyproof minimum-utility obnoxio… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0133.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50773594366) · [PDF](preprints/CS-J-MECH-0133-Refuting-Square-Root-Lower-Bound-Obnoxious-Facility-Location-December-21-2026/article.pdf) |
-| [`CS-J-FAIR-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0004) | Risk--utility Pareto frontier for Fair Risk Control | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0004/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50768580254) · [PDF](preprints/CS-J-FAIR-0004-Product-Box-Risk-Utility-Frontier-Multi-Group-Fair-Risk-Control-December-21-2026/article.pdf) |
-| [`CS-E-DM-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0013) | Does Greedy++ find a $(1+O(1/\sqrt T))$-approximate densest subgraph after $T$ passes? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DM-0013.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50761300858) · [PDF](preprints/CS-E-DM-0013-Refutation-Of-Graph-Independent-Iterative-Peeling-Convergence-December-21-2026/article.pdf) |
-| [`CS-H-LT-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0033) | Is the noiseless query complexity of geometric sorting from counterexamples $O(d\log n)$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0033.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752955321) · [PDF](preprints/CS-H-LT-0033-Refuting-Geometric-Sorting-Counterexamples-Bound-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
