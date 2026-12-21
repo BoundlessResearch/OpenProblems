@@ -1,0 +1,13 @@
+# Do the $n=\infty$ torus-knot Quot-scheme series satisfy a bi-infinite family of Rogers--Ramanujan identities equal to $\mathcal{W}_a(a,a+b)$ characters?
+
+## Question
+
+For coprime integers $a,b\ge2$ let $N_{a,b;n}(q,t)$ denote the (motivic / point-counting) generating series of the Quot scheme of length-$n$ quotients of the structure sheaf on the torus-knot plane-curve singularity $T(a,b)$, a two-variable series in $q$ and $t$. Passing to the stable limit $n=\infty$ and specializing the $t$-variable, the conjecture asserts a bi-infinite family of Rogers--Ramanujan type identities: each specialized series $N_{a,b;\infty}$ equals, as a $q$-series, the normalized character of a module over the $\mathcal{W}$-algebra minimal model $\mathcal{W}_a(a,a+b)$ (a "sum side = product side" identity, with the enumerative Quot-scheme series as the sum side and the W-algebra character as the product side). The verbatim conjecture is "At $n=\infty$ we conjecture a bi-infinite family of Rogers--Ramanujan type identities by specializing the $t$-variable; we identify their product side with the normalized character of a module over the $\mathcal{W}$-algebra minimal model $\mathcal{W}_a(a,a+b)$, and observe a connection to colored Jones tails." Is every such specialized $n=\infty$ Quot-scheme series equal to the corresponding normalized $\mathcal{W}_a(a,a+b)$ character for all coprime $a,b\ge2$?
+
+## Known
+
+Huang, Jiang and Oblomkov (Quot scheme of points on torus knot singularities, arXiv:2608.16086, 17 August 2026, math.AG) compute the class of the Quot scheme of points on the torus-knot singularity $T(a,b)$ as a two-variable series and, at $n=\infty$, conjecture the bi-infinite family of Rogers--Ramanujan type identities with the W-algebra minimal-model $\mathcal{W}_a(a,a+b)$ characters on the product side, noting a connection to colored Jones tails of torus knots. For $a=2$ the conjectured identities are reported to recover the classical Andrews--Gordon identities; harder specializations (e.g. the $b=8$ case) have been checked only via computer-algebra (annihilator-method) evidence rather than proved in general. The circle of ideas sits alongside earlier work relating Quot schemes / HOMFLY and colored-Jones invariants of torus knots to characters of $\mathcal{W}$-algebras and to Rogers--Ramanujan type $q$-series. Searches of arXiv and the web in December 2026 found the full bi-infinite family stated only as a conjecture, with no general proof and no later paper settling it.
+
+## Sources
+
+- [Quot scheme of points on torus knot singularities](https://arxiv.org/abs/2608.16086)
