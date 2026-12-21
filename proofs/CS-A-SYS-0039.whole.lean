@@ -371,7 +371,7 @@ lemma gap {a b : ℕ} (ha : 2 ≤ a) (hn : 2*a < n)
 end BinaryAccess
 open BinaryAccess
 
-theorem BR.solution : ¬ (Boundless.Problems.Curated.DNARandomAccessMonotonicity.Goal) := by
+theorem BR.disproof : ¬ (Boundless.Problems.Curated.DNARandomAccessMonotonicity.Goal) := by
   intro goal
   obtain ⟨N,_,mon⟩ := goal K 2 (by decide)
   obtain ⟨n,a,hN,ha,hn,lo,hi⟩ := pell N
@@ -382,3 +382,6 @@ theorem BR.solution : ¬ (Boundless.Problems.Curated.DNARandomAccessMonotonicity
   obtain ⟨b,hb,hbn,bd⟩ := lower G hg hmax
   exact (not_lt_of_ge ((mon n hN).1 t s ht hs))
     (lt_of_le_of_lt (ht.2 _ full _ m) ((gap ha hn lo hi hb hbn).trans_le bd))
+
+theorem BR.solution : ¬ (Boundless.Problems.Curated.DNARandomAccessMonotonicity.Goal) := by
+  exact BR.disproof
