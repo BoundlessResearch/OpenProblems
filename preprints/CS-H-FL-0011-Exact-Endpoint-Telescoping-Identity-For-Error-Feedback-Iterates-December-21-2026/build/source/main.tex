@@ -18,80 +18,189 @@
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
 
 \numberwithin{equation}{section}
 
 \title{Exact Endpoint Telescoping Identity for Error-Feedback Iterates in Real Vector Spaces}
-\author{Boundless Research Team\thanks{Proof and Lean~4 formalization of the solution by Shaowei Wang (\texttt{@ShaoweiWangGZHU}). Problem formalization (\texttt{Boundless.Problems.FL.ErrorFeedbackResidual}) is a pre-existing platform formalization by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). AI and tooling disclosure: Google Gemini assisted with proof formalization and Lean~4.36.0 engineering, verified via AXLE with zero errors and standard axioms only. Problem sponsor: none. Verification and technical report compilation by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report does not supersede or replace the author's primary authorship or inventorship in any subsequent academic publication, patent, or derivative intellectual property.}}
+\author{Boundless Research Team\thanks{Proof and Lean~4 formalization of the solution by Shaowei Wang (\texttt{@ShaoweiWangGZHU}). Problem formalization (\texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak ErrorFeedbackResidual}) is a pre-existing platform formalization by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). AI and tooling disclosure: Google Gemini assisted with proof formalization and Lean~4.36.0 engineering, verified via AXLE with zero errors and standard axioms only. Problem sponsor: none. Verification and technical report compilation by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report does not supersede or replace the author's primary authorship or inventorship in any subsequent academic publication, patent, or derivative intellectual property.}}
 \date{December 21, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a machine-checked proof of the exact endpoint telescoping identity for error-feedback optimization iterates over an arbitrary real vector space $E$, resolving the formal target of problem \texttt{CS-H-FL-0011}. For any step size $\eta \in \mathbb{R}$, arbitrary gradient sequence $(g_t)_{t \ge 0}$ and compressed update sequence $(c_t)_{t \ge 0}$ in $E$, initial iterate $x_0 \in E$, initial residual $e_0 \in E$, and horizon $T \in \mathbb{N}$, we prove that the error-feedback recursion $x_{t+1} = x_t - \eta(c_t + e_t)$, $e_{t+1} = g_t - c_t$ satisfies the exact identity $x_{T+1} = x_0 - \eta \sum_{t=0}^{T} g_t - \eta (e_0 - e_{T+1})$. Consequently, all intermediate compression discrepancies cancel identically across arbitrary horizons, leaving only the boundary residual difference $e_0 - e_{T+1}$. The proof has been verified in Lean~4.36.0 on the \texttt{whole} track using only standard axioms.
+We present a self-contained, machine-checked proof of the exact endpoint telescoping identity for error-feedback optimization iterates over an arbitrary real vector space $E$, resolving problem \texttt{CS-H-FL-0011} on the \texttt{whole} track. For any step size $\eta \in \mathbb{R}$, arbitrary true gradient sequence $(g_t)_{t \ge 0}$ and compressed update sequence $(c_t)_{t \ge 0}$ in $E$, initial iterate $x_0 \in E$, initial residual $e_0 \in E$, and horizon $T \in \mathbb{N}$, we prove that the coupled error-feedback recursion $x_{t+1} = x_t - \eta(c_t + e_t)$, $e_{t+1} = g_t - c_t$ obeys the exact algebraic identity $x_{T+1} = x_0 - \eta \sum_{t=0}^{T} g_t - \eta(e_0 - e_{T+1})$. All intermediate compression discrepancies $g_t - c_t$ cancel identically across arbitrary horizons, demonstrating why biased gradient compressors (such as Top-$k$ sparsification and $1$-bit quantization) avoid cumulative drift under error feedback. Equivalently, the virtual iterate $\tilde{x}_t = x_t - \eta e_t$ follows exact uncompressed gradient descent up to the initial offset $-\eta e_0$. The complete Lean~4 proof is verified with zero errors and standard axioms only.
 \end{abstract}
 
-\section{Problem Formulation and Context}
+\section{Introduction, Background, and Significance}
 
-Error feedback is a foundational mechanism in communication-efficient distributed and federated learning for compensating biased gradient compression and delayed updates~\cite{stich2019error,arjevani2018tight,karimireddy2020scaffold,bernstein2018signsgd}. The key structural property underlying perturbed-iterate analyses is that accumulated compression errors do not drift linearly with the optimization horizon $T$, but instead telescope into a boundary residual term.
+\subsection{Communication-Efficient Distributed and Federated Optimization}
+In large-scale distributed machine learning and federated learning, transmitting dense gradient vectors across workers and a central coordinator is frequently the primary systems bottleneck. Biased lossy compressors—including $1$-bit quantization (signSGD)~\cite{seide2014onebit,bernstein2018signsgd}, Top-$k$ sparsification, and low-rank projection—reduce communication bandwidth by orders of magnitude. However, naively replacing $g_t$ with a biased compressed surrogate $c_t = \mathcal{C}(g_t)$ in gradient descent $x_{t+1} = x_t - \eta c_t$ can cause the iterates to diverge or stall permanently away from any stationary point, even on simple quadratic objectives.
 
-\begin{definition}[Error-Feedback Recursion]
-Let $E$ be a real vector space, $\eta \in \mathbb{R}$ a step size, $g, c : \mathbb{N} \to E$ sequences of true gradients and compressed updates, and $x_0, e_0 \in E$ initial iterate and residual states. Define the residual sequence $(e_t)_{t \ge 0}$ and iterate sequence $(x_t)_{t \ge 0}$ recursively by
-\begin{equation}\label{eq:ef-rec}
-  e_0 = e_0, \qquad e_{t+1} = g_t - c_t, \qquad x_{t+1} = x_t - \eta (c_t + e_t) \qquad (t \ge 0).
-\end{equation}
+The \emph{error-feedback} (EF) mechanism, originally introduced empirically by Seide et~al.~\cite{seide2014onebit} and placed on rigorous theoretical footing by Stich and Karimireddy~\cite{stich2019error} (see also~\cite{arjevani2018tight,karimireddy2020scaffold}), resolves this failure mode by maintaining a local residual memory $e_t$ that records the compression error $g_{t-1} - c_{t-1}$ and re-injects it into the next step.
+
+\subsection{Why the Algebraic Telescoping Law Is the Structural Core of Error Feedback}
+At the heart of every perturbed-iterate convergence proof for error feedback~\cite{stich2019error} lies a purely algebraic conservation law: although each step $x_{t+1} = x_t - \eta(c_t + e_t)$ applies a biased update $c_t$ alongside the previous residual $e_t$, the sum of actual updates over $T + 1$ steps equals the exact uncompressed gradient sum $\sum_{t=0}^{T} g_t$ plus only a \emph{boundary term} $e_0 - e_{T+1}$. \Cref{tab:ef-compare} contrasts naive biased compression against error-feedback compression.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of cumulative compression discrepancy after $T+1$ steps of gradient descent.}
+\label{tab:ef-compare}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Method & Update rule & Cumulative discrepancy $x_{T+1} - \bigl(x_0 - \eta\sum_{t=0}^T g_t\bigr)$ & Horizon scaling \\
+\midrule
+Uncompressed GD & $x_{t+1} = x_t - \eta g_t$ & $0$ & Exact \\
+Naive compressed GD & $x_{t+1} = x_t - \eta c_t$ & $\eta \sum_{t=0}^{T} (g_t - c_t)$ & Linear drift $O(\eta T)$ \\
+Error-feedback GD & $x_{t+1} = x_t - \eta(c_t + e_t)$ & $-\eta(e_0 - e_{T+1})$ (\textbf{telescoped}) & Boundary-only $O(\eta)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, this identity requires \emph{no} norm, inner product, convexity, smoothness, contractivity, or stochasticity assumptions: it holds verbatim in any real vector space $E$ for arbitrary sequences $(g_t)$ and $(c_t)$. Isolating and formally verifying this exact vector-space identity provides a reusable algebraic kernel for formalizing convergence rates of distributed optimization algorithms in Lean~4.
+
+\section{Formal Problem Setting, Notation, and Main Result}
+
+We adopt the exact formalization in \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak ErrorFeedbackResidual}.
+
+\begin{definition}[Coupled Error-Feedback Recursion]
+Let $E$ be a real vector space (\texttt{AddCommGroup E}, \texttt{Module }$\mathbb{R}$\texttt{ E}), $\eta \in \mathbb{R}$ a scalar step size, $g, c : \mathbb{N} \to E$ arbitrary sequences representing true gradients and compressed updates, and $x_0, e_0 \in E$ initial states. Define the residual sequence $(e_t)_{t \ge 0}$ and iterate sequence $(x_t)_{t \ge 0}$ recursively by:
+\begin{align}
+  e_0 &= e_0, & e_{t+1} &= g_t - c_t \qquad (t \in \mathbb{N}), \label{eq:ef-res} \\
+  x_0 &= x_0, & x_{t+1} &= x_t - \eta (c_t + e_t) \qquad (t \in \mathbb{N}). \label{eq:ef-iter}
+\end{align}
 \end{definition}
 
-\noindent The formal target \texttt{Boundless.Problems.FL.ErrorFeedbackResidual.Goal} asserts that for every real vector space $E$, every $\eta \in \mathbb{R}$, every $g, c : \mathbb{N} \to E$, every $x_0, e_0 \in E$, and every $T \in \mathbb{N}$, the $(T+1)$-th iterate obeys the exact endpoint telescoping law below.
-
-\section{Main Theorem and Proof}
+The formal target \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak ErrorFeedbackResidual.\allowbreak Goal} universally quantifies over $E, \eta, g, c, x_0, e_0, T$ and asserts~\eqref{eq:ef-identity}.
 
 \begin{theorem}[Exact Endpoint Telescoping Identity]\label{thm:ef-telescoping}
-Under the error-feedback recursion~\eqref{eq:ef-rec} in any real vector space $E$, for all $T \in \mathbb{N}$,
+Under the error-feedback recursion~\eqref{eq:ef-res}--\eqref{eq:ef-iter} in any real vector space $E$, for every horizon $T \in \mathbb{N}$,
 \begin{equation}\label{eq:ef-identity}
   x_{T+1} \;=\; x_0 - \eta \sum_{t=0}^{T} g_t - \eta (e_0 - e_{T+1}).
 \end{equation}
+Consequently, \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak ErrorFeedbackResidual.\allowbreak Goal} holds.
 \end{theorem}
 
+\section{Proof Strategy and Technical Methodology}
+
+There are two illuminating ways to view~\eqref{eq:ef-identity}:
+\begin{enumerate}
+  \item \textbf{Virtual-iterate perspective:} Define the perturbed (virtual) iterate $\tilde{x}_t \coloneqq x_t - \eta e_t$. Since $c_t = g_t - e_{t+1}$, each step transforms $\tilde{x}_t$ via
+  \[
+    \tilde{x}_{t+1}
+    \;=\; x_{t+1} - \eta e_{t+1}
+    \;=\; x_t - \eta c_t - \eta e_t - \eta e_{t+1}
+    \;=\; (x_t - \eta e_t) - \eta (c_t + e_{t+1})
+    \;=\; \tilde{x}_t - \eta g_t.
+  \]
+  Thus $\tilde{x}_t$ evolves by \emph{exact} uncompressed gradient descent starting from $\tilde{x}_0 = x_0 - \eta e_0$! Unrolling $\tilde{x}_{T+1} = \tilde{x}_0 - \eta \sum_{t=0}^{T} g_t$ and adding $\eta e_{T+1}$ to both sides immediately gives~\eqref{eq:ef-identity}.
+  \item \textbf{Direct induction on $T$:} In Lean~4 over an abstract \texttt{Module }$\mathbb{R}$\texttt{ E}, proving~\eqref{eq:ef-identity} directly by induction on $T$ using \texttt{Finset.sum\_range\_succ}, scalar-multiplication distributivity (\texttt{smul\_add}, \texttt{smul\_sub}), and additive abelian-group normalization (\texttt{abel}) avoids introducing auxiliary definitions and yields a compact, zero-overhead proof term.
+\end{enumerate}
+
+\section{Complete Detailed Proof}
+
+\begin{lemma}[Single-Step Virtual-Iterate Conservation]\label{lem:single-step}
+For every $t \in \mathbb{N}$,
+\begin{equation}
+  (x_{t+1} - \eta e_{t+1}) \;=\; (x_t - \eta e_t) - \eta g_t.
+\end{equation}
+\end{lemma}
+
 \begin{proof}
+From~\eqref{eq:ef-res}, $c_t + e_{t+1} = c_t + (g_t - c_t) = g_t$. Substituting~\eqref{eq:ef-iter} into $x_{t+1} - \eta e_{t+1}$ and using linearity of scalar multiplication in $E$ gives
+\[
+  x_{t+1} - \eta e_{t+1}
+  \;=\; x_t - \eta(c_t + e_t) - \eta e_{t+1}
+  \;=\; (x_t - \eta e_t) - \eta(c_t + e_{t+1})
+  \;=\; (x_t - \eta e_t) - \eta g_t. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:ef-telescoping}]
 We proceed by induction on $T \in \mathbb{N}$.
 
 \paragraph{Base case ($T = 0$).}
-By~\eqref{eq:ef-rec}, $x_1 = x_0 - \eta(c_0 + e_0)$ and $e_1 = g_0 - c_0$. Rearranging via linearity of scalar multiplication in $E$ gives
-\begin{align}
-  x_0 - \eta g_0 - \eta (e_0 - e_1)
-  &= x_0 - \eta g_0 - \eta \bigl(e_0 - (g_0 - c_0)\bigr) \nonumber \\
-  &= x_0 - \eta g_0 - \eta e_0 + \eta g_0 - \eta c_0
-   = x_0 - \eta (c_0 + e_0)
+By~\eqref{eq:ef-res}--\eqref{eq:ef-iter}, $x_1 = x_0 - \eta(c_0 + e_0)$ and $e_1 = g_0 - c_0$. Because $\sum_{t=0}^{0} g_t = g_0$, expanding the right-hand side of~\eqref{eq:ef-identity} gives
+\begin{align*}
+  x_0 - \eta g_0 - \eta(e_0 - e_1)
+  &= x_0 - \eta g_0 - \eta\bigl(e_0 - (g_0 - c_0)\bigr) \\
+  &= x_0 - \eta g_0 - \eta e_0 + \eta g_0 - \eta c_0 \\
+  &= x_0 - \eta(c_0 + e_0)
    = x_1.
-\end{align}
+\end{align*}
 
 \paragraph{Inductive step ($T \to T + 1$).}
-Assume~\eqref{eq:ef-identity} holds for $T$. Applying~\eqref{eq:ef-rec} at index $T+1$ yields $x_{T+2} = x_{T+1} - \eta(c_{T+1} + e_{T+1})$ and $e_{T+2} = g_{T+1} - c_{T+1}$. Substituting the inductive hypothesis for $x_{T+1}$, we obtain
-\begin{align}
+Assume~\eqref{eq:ef-identity} holds for $T$. Applying~\eqref{eq:ef-iter} at $T + 1$ and substituting the inductive hypothesis gives
+\begin{align*}
   x_{T+2}
-  &= \Bigl(x_0 - \eta \sum_{t=0}^{T} g_t - \eta(e_0 - e_{T+1})\Bigr) - \eta(c_{T+1} + e_{T+1}) \nonumber \\
+  &= x_{T+1} - \eta(c_{T+1} + e_{T+1}) \\
+  &= \left(x_0 - \eta \sum_{t=0}^{T} g_t - \eta(e_0 - e_{T+1})\right) - \eta(c_{T+1} + e_{T+1}) \\
+  &= x_0 - \eta \sum_{t=0}^{T} g_t - \eta e_0 + \eta e_{T+1} - \eta c_{T+1} - \eta e_{T+1} \\
   &= x_0 - \eta \sum_{t=0}^{T} g_t - \eta e_0 - \eta c_{T+1}.
-\end{align}
-Since $c_{T+1} = g_{T+1} - e_{T+2}$, it follows that
-\begin{align}
+\end{align*}
+By~\eqref{eq:ef-res} at index $T+1$, $e_{T+2} = g_{T+1} - c_{T+1}$, so $c_{T+1} = g_{T+1} - e_{T+2}$. Substituting this identity yields
+\begin{align*}
   x_{T+2}
-  &= x_0 - \eta \sum_{t=0}^{T} g_t - \eta e_0 - \eta (g_{T+1} - e_{T+2}) \nonumber \\
-  &= x_0 - \eta \sum_{t=0}^{T+1} g_t - \eta (e_0 - e_{T+2}),
-\end{align}
-which completes the induction.
+  &= x_0 - \eta \sum_{t=0}^{T} g_t - \eta e_0 - \eta(g_{T+1} - e_{T+2}) \\
+  &= x_0 - \eta \left(\sum_{t=0}^{T} g_t + g_{T+1}\right) - \eta(e_0 - e_{T+2}) \\
+  &= x_0 - \eta \sum_{t=0}^{T+1} g_t - \eta(e_0 - e_{T+2}),
+\end{align*}
+completing the induction.
 \end{proof}
 
-\begin{remark}
-Identity~\eqref{eq:ef-identity} holds without any contractivity, boundedness, or stochasticity assumptions on the compressor $c_t$. It shows immediately that the virtual iterate $\tilde{x}_{T+1} \coloneqq x_{T+1} - \eta e_{T+1}$ satisfies $\tilde{x}_{T+1} = (x_0 - \eta e_0) - \eta \sum_{t=0}^{T} g_t$, matching uncompressed gradient descent with an initial offset $-\eta e_0$.
-\end{remark}
+\begin{example}[Worked One-Dimensional Sign-Compression Trace]
+Take $E = \mathbb{R}$, $\eta = 1$, $x_0 = 0$, $e_0 = 0$, and $g = (3, 1, 2)$ with aggressive $1$-bit compressor $c_t = \mathrm{sign}(g_t) = 1$. \Cref{tab:trace-0011} verifies~\eqref{eq:ef-identity} step by step.
+\end{example}
 
-\section{Formal Verification Summary}
+\begin{table}[h]
+\centering
+\caption{Concrete trajectory illustrating exact cancellation of intermediate residuals for $g = (3, 1, 2)$, $c = (1, 1, 1)$, $\eta = 1$.}
+\label{tab:trace-0011}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+$t$ & $g_t$ & $c_t$ & $e_t$ & $e_{t+1} = g_t - c_t$ & $x_{t+1} = x_t - (c_t + e_t)$ & $x_0 - \sum_{s \le t} g_s - (e_0 - e_{t+1})$ \\
+\midrule
+$0$ & $3$ & $1$ & $0$ & $2$ & $-1$ & $0 - 3 - (0 - 2) = -1$ \\
+$1$ & $1$ & $1$ & $2$ & $0$ & $-4$ & $0 - 4 - (0 - 0) = -4$ \\
+$2$ & $2$ & $1$ & $0$ & $1$ & $-5$ & $0 - 6 - (0 - 1) = -5$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-The proof is implemented in \texttt{proofs/CS-H-FL-0011/Proof.lean} as \texttt{iter\_telescoping} and exported as \texttt{BR.solution} of type \texttt{Boundless.Problems.FL.ErrorFeedbackResidual.Goal}. Cloud verification via the Boundless Research Comparator (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396}{Actions run 50782447396}) confirmed zero errors, zero warnings, zero forbidden tokens, and standard Lean~4 axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+\section{Tightness, Implications, and Open Directions}
+
+\subsection{From Algebraic Telescoping to Convergence Guarantees}
+In a normed space $(E, \|\cdot\|)$, \Cref{thm:ef-telescoping} immediately bounds the deviation between the actual iterate $x_{T+1}$ and the ideal uncompressed trajectory $x^{\mathrm{ideal}}_{T+1} = x_0 - \eta \sum_{t=0}^T g_t$ by
+\[
+  \|x_{T+1} - x^{\mathrm{ideal}}_{T+1}\| \;=\; \eta \|e_{T+1} - e_0\|.
+\]
+Under standard contractive compression $\mathbb{E}\|x - \mathcal{C}(x)\|^2 \le (1 - \delta)\|x\|^2$ ($\delta \in (0, 1]$), the residual norm $\|e_t\|$ stays uniformly bounded independently of $T$, which—combined with $L$-smoothness of the objective $f$ via descent on the virtual iterate $\tilde{x}_t$—recovers the optimal $O(1/\sqrt{T})$ nonconvex and $O(1/T)$ strongly convex convergence rates of uncompressed SGD~\cite{stich2019error}.
+
+\subsection{Extensions to Time-Varying Step Sizes and EF21}
+Note that~\eqref{eq:ef-identity} relies crucially on a constant step size $\eta$ so that $\eta e_{t+1}$ cancels with $-\eta e_{t+1}$ at the next step. For time-varying step sizes $(\eta_t)$, the residual must be rescaled as $e_{t+1} = \eta_t(g_t - c_t)$ with update $x_{t+1} = x_t - (\eta_t c_t + e_t)$ to preserve exact telescoping. Formalizing both this weighted variant and the modern EF21 variance-reduced error-feedback scheme in Lean~4 are natural follow-up targets.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is implemented in \texttt{proofs/CS-H-FL-0011/Proof.lean} and exports \texttt{BR.solution} of type \texttt{Boundless.\allowbreak Problems.\allowbreak FL.\allowbreak ErrorFeedbackResidual.\allowbreak Goal}. Cloud verification via the Boundless Research Comparator (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396}{Actions run 50782447396}) confirmed zero errors, zero warnings, zero forbidden tokens, and standard Lean~4 axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\begin{table}[h]
+\centering
+\caption{Verification summary for \texttt{proofs/CS-H-FL-0011/Proof.lean}.}
+\label{tab:audit-0011}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Report component & Lean~4 declaration \\
+\midrule
+Endpoint telescoping identity (\Cref{thm:ef-telescoping}) & \texttt{iter\_telescoping} \\
+Exported target witness & \texttt{BR.solution} \\
+Axioms used & \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \bibliographystyle{plain}
 \bibliography{references}
