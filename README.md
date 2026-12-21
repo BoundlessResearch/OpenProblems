@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2013-1d7a47?style=for-the-badge" alt="Verified Proofs: 13"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2014-1d7a47?style=for-the-badge" alt="Verified Proofs: 14"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%205-1c4169?style=for-the-badge" alt="Preprints: 5"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 13 merged proofs · 5 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 14 merged proofs · 5 preprints · 39 curated bundles · 21 `.lean` modules
 
-**Status breakdown:** 4,827 open · 2 partial · 165 claimed · 30 known · 6 solved · 6 refuted · 3 retired
+**Status breakdown:** 4,826 open · 2 partial · 165 claimed · 30 known · 7 solved · 6 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 577 | 168 | `███░░░░░░░` 27.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 155 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 221 | 213 | 117 | `█████░░░░░` 52.9% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 221 | 212 | 117 | `█████░░░░░` 52.9% |
 | `math.NT` Number theory | Mathematics | 2 | 189 | 173 | 179 | `█████████░` 94.7% |
 | `math.CO` Combinatorics | Mathematics | 2 | 212 | 206 | 139 | `███████░░░` 65.6% |
 | `math.GE` Geometry | Mathematics | 1 | 115 | 112 | 96 | `████████░░` 83.5% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**13 community-verified proof(s) merged** · **6** solved · **2** partial · **6** refuted · **5** PDF preprint(s)
+**14 community-verified proof(s) merged** · **7** solved · **2** partial · **6** refuted · **5** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-MECH-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0075) | Does exact prefix PROP1 always exist for arbitrary additive mixed manna? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700959047) |
 | [`CS-J-MECH-0065`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0065) | Can the universal 4/7-MMS guarantee of three-witness EF1 be improved? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0065.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700948948) |
 | [`CS-E-DB-0095`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0095) | For additively idempotent semirings $K$, does Boolean conditional-independence implication imp… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0095.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700927051) |
 | [`CS-E-DB-0103`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0103) | For binary joins with heterogeneous size and degree bounds, is the polymatroid bound attained… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0103.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700915412) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-OL-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0038) | Regret with a single revealing action | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0038/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50679119940) |
 | [`CS-J-MECH-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0010) | The revenue gap of a single posted price | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0010/upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50676866007) |
 | [`CS-J-MECH-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0010) | The revenue gap of a single posted price | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0010/lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50676856069) |
-| [`CS-H-FL-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0002) | Privacy and Compression Trade-offs in Differentially Private Quantised Mean Estimation | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50615930203) · [PDF](preprints/CS-H-FL-0002-Privacy-And-Compression-Trade-Offs-In-Differentially-December-20-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
