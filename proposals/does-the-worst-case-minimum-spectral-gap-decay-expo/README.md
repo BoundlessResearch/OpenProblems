@@ -1,0 +1,13 @@
+# Does the worst-case minimum spectral gap decay exponentially, precluding better-than-quadratic quantum speedup, for every instance-independent transverse-field driver in adiabatic quantum annealing?
+
+## Question
+
+In adiabatic quantum annealing on $n$ qubits one follows the Hamiltonian $H(s)=(1-s)H_0+sH_P$ for $s\in[0,1]$, interpolating from an instance-independent transverse-field driver $H_0$ (for example $H_0=-\sum_{i=1}^n\sigma_i^x$), whose off-diagonal structure does not depend on the problem instance, to a diagonal problem Hamiltonian $H_P$ encoding an optimization instance. The minimum spectral gap along the schedule is $\Delta_{\min}(n)=\min_{s\in[0,1]}\bigl(E_1(s)-E_0(s)\bigr)$, where $E_0\le E_1$ are the two lowest eigenvalues, and the adiabatic runtime scales like $\Delta_{\min}^{-2}$. Consider the worst case over instances of a given size. Is it true that for every instance-independent transverse-field driver $H_0$ the worst-case $\Delta_{\min}(n)$ is exponentially small in $n$ (equivalently, that adiabatic annealing with any such driver admits at most a quadratic speedup over classical search and no exponential speedup)? Answer yes or no.
+
+## Known
+
+Villanueva, Najafi and Kappen ("Why adiabatic quantum annealing is unlikely to yield speed-up", arXiv:2212.13649, Dec 2022) analyse a specific instance-independent transverse driver, compute its minimum gap analytically and find it closes as $\Theta(1/\sqrt{N})$ with the number of states $N=2^n$, giving at most a quadratic (Grover-like) speedup; they also note that exploiting even this speedup would require knowing the location of the minimum gap in advance. They conjecture the negative result extends to the whole class: "We conjecture that it is likely that this negative result also applies for any other instance independent transverse Hamiltonians such as $H_0=-\sum_{i=1}^n\sigma_i^x$." The conjecture is hedged ("it is likely"); stated here as the determinable question of gap scaling over the instance-independent transverse driver class. No proof for the general class has appeared: later work treats only special regimes -- arXiv:2509.16265 (Choi, Sep 2025) derives an exponentially small gap for a structured Maximum-Independent-Set family under stoquastic transverse-field annealing, and arXiv:2601.17686 (Jan 2026) claims an exponential speedup using a non-stoquastic (not instance-independent transverse) driver -- and arXiv gap-bound results of Grover type cover only the single Grover-like driver. Related but distinct site entry: CS-F-QC-0055 asks whether the commuting local Hamiltonian problem is in NP.
+
+## Sources
+
+- [Why adiabatic quantum annealing is unlikely to yield speed-up](https://arxiv.org/abs/2212.13649)
