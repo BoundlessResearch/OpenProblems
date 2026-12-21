@@ -105,6 +105,12 @@ def DetTM.run (M : DetTM) (input : List ℕ) : ℕ → Config M
   | 0 => M.initConfig input
   | t + 1 => M.step (M.run input t)
 
+/-- Predicate asserting that tape `0` of `cfg` holds `target` at cells `0, ..., target.length - 1`
+followed by blank `0` at cell `target.length`. -/
+def tape0OutputEq (M : DetTM) (cfg : Config M) (target : List ℕ) : Prop :=
+  (∀ i : Fin target.length, cfg.tapes ⟨0, M.hTapes⟩ (i.val : ℤ) = target[i.val]) ∧
+  cfg.tapes ⟨0, M.hTapes⟩ (target.length : ℤ) = 0
+
 /-- Decode a length-`n` binary codeword from cells `0, ..., n - 1` of tape `0`
 (`2` represents `true` and `1` represents `false`). -/
 def decodeCodeword (M : DetTM) (cfg : Config M) (n : ℕ) : Fin n → Bool :=
@@ -113,21 +119,33 @@ def decodeCodeword (M : DetTM) (cfg : Config M) (n : ℕ) : Fin n → Bool :=
 /--
 Explicit binary codes meeting the Gilbert–Varshamov bound:
 There exist a relative distance $\delta \in (0, 1/2)$, a strictly increasing sequence of
-positive block lengths $n_j$, message lengths $k_j$, and a single deterministic multitape
+positive block lengths $n_j$, message lengths $k_j$, a uniform parameter-generation Turing
+machine `M_param` running in time $C_p \cdot (n_j + 1)^{d_p}$, and a uniform encoding
 Turing machine `M` running in time $C \cdot (n_j + 1)^d$ such that:
-1. for every $j$ and every message $m \in \{0, 1\}^{k_j}$, `M` halts within
+1. for every $j$, `M_param` started on `encodeNatBin j` halts within
+   $C_p \cdot (n_j + 1)^{d_p}$ steps with `encodeNatBin (n_seq j) ++ [3] ++ encodeNatBin (k_seq j)`
+   followed by blank `0` on tape `0` (preventing non-uniform advice smuggling in `(n_seq, k_seq)`);
+2. for every $j$ and every message $m \in \{0, 1\}^{k_j}$, `M` halts within
    $C \cdot (n_j + 1)^d$ steps on $(n_j, m)$ and writes a valid binary codeword
    `codeword j m` (symbols `1`/`2`) in cells `0, ..., n_j - 1` of tape `0`;
-2. every pair of distinct messages $m_1 \neq m_2 \in \{0, 1\}^{k_j}$ maps to codewords
+3. every pair of distinct messages $m_1 \neq m_2 \in \{0, 1\}^{k_j}$ maps to codewords
    with Hamming distance at least $\delta n_j$ (in particular, the encoder is injective
    and the code has size $2^{k_j}$ and rate $k_j / n_j$);
-3. the rate satisfies $k_j / n_j \ge 1 - h(\delta) - o(1)$ as $j \to \infty$.
+4. the rate satisfies $k_j / n_j \ge 1 - h(\delta) - o(1)$ as $j \to \infty$.
 -/
 def OpenProblem : Prop :=
-  ∃ (δ : ℝ) (n_seq k_seq : ℕ → ℕ) (M : DetTM) (C d : ℕ),
-    0 < δ ∧ δ < 1 / 2 ∧ 0 < C ∧
+  ∃ (δ : ℝ) (n_seq k_seq : ℕ → ℕ)
+    (M_param : DetTM) (C_p d_p : ℕ)
+    (M : DetTM) (C d : ℕ),
+    0 < δ ∧ δ < 1 / 2 ∧ 0 < C_p ∧ 0 < C ∧
     (∀ j : ℕ, 1 ≤ n_seq j) ∧
     (∀ j : ℕ, n_seq j < n_seq (j + 1)) ∧
+    (∀ j : ℕ,
+      ∃ t_p ≤ C_p * (n_seq j + 1) ^ d_p,
+        let cfg_p := M_param.run (encodeNatBin j) t_p
+        M_param.isHalt cfg_p.state = true ∧
+        tape0OutputEq M_param cfg_p
+          (encodeNatBin (n_seq j) ++ [3] ++ encodeNatBin (k_seq j))) ∧
     (∀ j : ℕ, ∃ codeword : (Fin (k_seq j) → Bool) → (Fin (n_seq j) → Bool),
       (∀ msg : Fin (k_seq j) → Bool,
         ∃ t ≤ C * (n_seq j + 1) ^ d,
