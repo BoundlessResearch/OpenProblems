@@ -1,13 +1,8 @@
-name: PR Fast-Track (Instant Triage & Cloud Verification)
+name: PR Fast-Track (Instant Triage, Cloud Verification & Auto-Merge)
 
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
-
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
 
 concurrency:
   group: pr-fast-track-${{ github.event.pull_request.number }}
@@ -17,6 +12,10 @@ jobs:
   instant-triage:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     outputs:
       dispatch_kind: ${{ steps.triage.outputs.dispatch_kind }}
       problem_id: ${{ steps.triage.outputs.problem_id }}
@@ -63,6 +62,41 @@ jobs:
       proof_file: ${{ needs.instant-triage.outputs.proof_file }}
       disproof: ${{ needs.instant-triage.outputs.disproof == 'true' }}
       post_comment: true
+
+  auto-merge-solution:
+    needs: [instant-triage, cloud-solution-verify]
+    if: ${{ needs.instant-triage.outputs.dispatch_kind == 'solution' && needs.cloud-solution-verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      # Security: ALWAYS check out default trusted main ref, NEVER untrusted PR code
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: SHA-locked auto-merge verified solution PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.instant-triage.outputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ needs.instant-triage.outputs.head_sha }}
+          PROBLEM_ID: ${{ needs.instant-triage.outputs.problem_id }}
+          TRACK: ${{ needs.instant-triage.outputs.track }}
+          PROOF_FILE: ${{ needs.instant-triage.outputs.proof_file }}
+          DISPROOF: ${{ needs.instant-triage.outputs.disproof }}
+        run: |
+          python3 tools/auto_merge_verified_solution.py \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pr-number "${PR_NUMBER}" \
+            --expected-head-sha "${EXPECTED_HEAD_SHA}" \
+            --problem-id "${PROBLEM_ID}" \
+            --track "${TRACK}" \
+            --proof-file "${PROOF_FILE}" \
+            --disproof "${DISPROOF}"
 
   cloud-lean-verify:
     needs: instant-triage
