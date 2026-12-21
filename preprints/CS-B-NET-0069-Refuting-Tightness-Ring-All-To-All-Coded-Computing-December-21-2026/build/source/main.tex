@@ -1,0 +1,299 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Refuting the Tightness of the (N - r)/(2d) Communication-Load Lower Bound for All-to-All Coded Distributed Computing on a Ring with Broadcast Distance at Least Two},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\ncl}{ncl}
+
+\title{Refuting the Tightness of the \texorpdfstring{$(N - r)/(2d)$}{(N - r)/(2d)} Communication-Load Lower Bound for All-to-All Coded Distributed Computing on a Ring with Broadcast Distance at Least Two}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): ShaoweiWangGZHU (GitHub: \texttt{@ShaoweiWangGZHU}; pull request \#98).
+Formalization Author(s): Pre-existing Boundless Research platform formalization (\texttt{Boundless.Problems.Curated.RingAllToAllCodedComputingTightness}), Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) per \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: Per pull request \#98, OpenAI ChatGPT / Codex (GPT-6), Python, Lean~4.36.0, Mathlib~v4.36.0, and \texttt{leanchecker} assisted with literature search, design, proof, formalization, validation, and writing; AI systems are not authors.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We refute the universal tightness conjecture raised in Remark~8 of Huang, Cheng, Wan, Sun, and Wu (arXiv:2507.00091v2) for all-to-all coded distributed computing on an $N$-node ring with broadcast distance $d \ge 2$ and computation load $r \ge \lceil N/2 \rceil$, which asks whether the optimal normalized communication load $T_2^\star(r, d)$ equals the lower bound $(N - r)/(2d)$. Setting $N = 6$, $r = 3$, and $d = 2$, we prove that every valid zero-error scheme---allowing arbitrary file placements, alphabet sizes $q \ge 2$, intermediate-value lengths $B_2 \ge 1$, numbers of interactive rounds, and nonlinear encoders and decoders---incurs normalized communication load at least $5/6$, strictly exceeding $(N - r)/(2d) = 3/4$. The proof combines a double-counting lemma forcing distinct nodes $i, j$ with $|M_i| + |M_i \cap M_j| \ge 5$ (where $M_k$ denotes the set of files absent from node $k$) and an acyclic two-receiver injectivity argument showing that the global transcript determines $(|M_i| + |M_i \cap M_j|) B_2$ independent $q$-ary symbols. The refutation is formally verified in Lean~4.36.0 against the exact negation of \texttt{Boundless.Problems.Curated.RingAllToAllCodedComputingTightness.Goal} and accepted by six independent Lean kernels.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Coded distributed computing trades redundant local computation for reduced network communication during the shuffling phase of MapReduce-style workloads. Huang, Cheng, Wan, Sun, and Wu~\cite{huang2026ring} study coded distributed computing on an $N$-node ring network in which each node stores a subset of $N$ input files with total storage at most $rN$ (computation load $r$) and broadcasts messages in synchronous rounds to all neighbors within ring distance $d$.
+
+In the \emph{all-to-all} setting (with $M = Q = N$), each file $f \in \{0, \dots, N-1\}$ is mapped to $N$ intermediate values $v_f^0, \dots, v_f^{N-1} \in \{0, \dots, q-1\}^{B_2}$, and every node $k$ must recover $v_f^k$ for all $f$ with zero error. For $d = 1$ and $r \ge \lceil N/2 \rceil$, Theorem~5 of~\cite{huang2026ring} establishes the exact optimal normalized communication load $T_2^\star(r, 1) = (N - r)/2$. In Remark~8, the authors derive the analogous lower bound
+\[
+  T_2^\star(r, d) \ge \frac{N - r}{2d} \qquad \text{for } d \ge 2 \text{ and } r \in \{\lceil N/2 \rceil, \dots, N\},
+\]
+and state explicitly: \emph{``However, it is an open problem to check whether it is tight.''}
+
+We resolve this question negatively by exhibiting a finite counterexample at $N = 6$, $r = 3$, and $d = 2$. Rather than exploiting the ring distance $d = 2$ directly, our lower bound observes that any zero-error broadcast protocol must allow every pair of distinct nodes to decode via the global transcript, yielding an acyclic two-receiver index-coding bound~\cite{baryossef2011index} of $5/6 > 3/4$.
+
+\begin{definition}[Formal Ring All-to-All Model]\label{def:model}
+Let $N, r, d, q, B_2, T_e \in \N$ with $q \ge 2$ and $B_2 \ge 1$, and write $V = \operatorname{Fin} N = \{0, \dots, N-1\}$. For $i, j \in V$, the ring distance is
+\[
+  \mathrm{dist}_N(i, j) = \min\!\bigl((j + N - i) \bmod N,\; (i + N - j) \bmod N\bigr).
+\]
+A \emph{scheme} $S = (\{P_k\}_{k \in V}, \ell, \{\mathrm{enc}_{t,k}\}, \{\mathrm{dec}_k\})$ with parameters $(N, r, d, q, B_2, T_e)$ consists of:
+\begin{enumerate}
+  \item a file placement $P_k \subseteq V$ for each node $k \in V$ such that every file $f \in V$ lies in at least one $P_k$ and $\sum_{k \in V} |P_k| \le rN$;
+  \item fixed message lengths $\ell(t, k) \in \N$ for each round $t \in \N$ and node $k \in V$;
+  \item encoding functions $\mathrm{enc}_{t,k}$ producing a vector in $(\operatorname{Fin} q)^{\ell(t,k)}$ from node $k$'s local intermediate values $\{(f, j, b) \mapsto x(f, j, b) : f \in P_k,\, j \in V,\, b \in \operatorname{Fin} B_2\}$ and all messages transmitted in earlier rounds $s < t$ by nodes $u \in V$ satisfying $1 \le \mathrm{dist}_N(u, k) \le d$;
+  \item decoding functions $\mathrm{dec}_k$ returning an estimate in $V \times \operatorname{Fin} B_2 \to \operatorname{Fin} q$ from node $k$'s local intermediate values and all messages transmitted in rounds $s < T_e$ by nodes $u \in V$ with $1 \le \mathrm{dist}_N(u, k) \le d$.
+\end{enumerate}
+Given an intermediate-value array $x : V \times V \times \operatorname{Fin} B_2 \to \operatorname{Fin} q$, let $\mathrm{tr}_S(x, t, k) \in (\operatorname{Fin} q)^{\ell(t,k)}$ denote the message sent by node $k$ in round $t$ (defined recursively in $t$). The scheme $S$ is \emph{valid} (zero-error) if for every $x$, $k, f \in V$, and $b \in \operatorname{Fin} B_2$, node $k$'s decoder recovers $x(f, k, b)$ exactly. Its \emph{normalized communication load} is
+\[
+  \ncl(S) = \frac{1}{N B_2} \sum_{t=0}^{T_e - 1} \sum_{k \in V} \ell(t, k).
+\]
+\end{definition}
+
+Note that Definition~\ref{def:model} places no linearity, symmetry, or round-count restriction on the scheme, and allows $q \ge 2$ and $B_2 \ge 1$ to be chosen arbitrarily. The target conjecture \texttt{Goal} asserts that for all $N \ge 4$, $d \ge 2$ with $2d \le N$, $\lfloor (N+1)/2 \rfloor \le r \le N$, and $\varepsilon > 0$, there exist $q \ge 2$, $B_2 \ge 1$, $T_e \in \N$, and a valid scheme $S$ with $\ncl(S) \le (N - r)/(2d) + \varepsilon$.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- Refutation of \texttt{CS-B-NET-0069}]\label{thm:main}
+The universal tightness statement
+\[
+  \texttt{Boundless.Problems.Curated.RingAllToAllCodedComputingTightness.Goal}
+\]
+is false (problem \texttt{CS-B-NET-0069}~\cite{br_openproblems_net0069}). Specifically, for $N = 6$, $r = 3$, and $d = 2$, every valid scheme $S$ with any alphabet size $q \ge 2$, intermediate-value length $B_2 \ge 1$, and round count $T_e \in \N$ satisfies
+\begin{equation}\label{eq:six-node-bound}
+  \sum_{t=0}^{T_e - 1} \sum_{k \in \operatorname{Fin} 6} \ell(t, k) \ge 5 B_2,
+  \qquad\text{and hence}\qquad
+  \ncl(S) \ge \frac{5}{6} > \frac{3}{4} = \frac{N - r}{2d}.
+\end{equation}
+\end{theorem}
+
+\paragraph{Proof strategy.}
+Write $M_i = V \setminus P_i$ for the set of files missing at node $i$. A double-counting argument over ordered pairs $(i, j)$ and missing counts $c_f = |\{i : f \in M_i\}|$ shows that the storage constraint $\sum_k |P_k| \le 18$ forces the existence of distinct nodes $i, j$ with $|M_i| + |M_i \cap M_j| \ge 5$. For this pair $(i, j)$, we freeze all intermediate values except those requested by $i$ on $M_i$ and those requested by $j$ on $M_i \cap M_j$. If two such input arrays produce the same global transcript, then node $i$ decodes all of its missing values identically (since its local files $P_i$ are frozen to zero), which in turn fixes all intermediate values stored in $P_j$, enabling node $j$ to decode its missing values on $M_i \cap M_j$ identically. Thus the global transcript map is injective on $q^{(|M_i| + |M_i \cap M_j|) B_2}$ inputs, forcing total transcript length at least $5 B_2$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.0, >=Stealth]
+  % Left panel: 6-node ring with d=2
+  \begin{scope}[shift={(-3.5,0)}]
+    \draw[gray!60, thick] (0,0) circle (1.45cm);
+    \foreach \k in {0,1,2,3,4,5} {
+      \pgfmathsetmacro{\ang}{90 - 60*\k}
+      \coordinate (n\k) at (\ang:1.45cm);
+    }
+    % Broadcast edges from node 0 with d=2
+    \foreach \k in {1,2,4,5} {
+      \draw[linkblue, thick, ->, shorten >=11pt, shorten <=11pt] (n0) -- (n\k);
+    }
+    \foreach \k in {0,1,2,3,4,5} {
+      \ifnum\k=0
+        \node[circle, draw=linkblue, fill=linkblue!18, thick, minimum size=21pt, inner sep=0pt] at (n\k) {\small $0$};
+      \else
+        \ifnum\k=3
+          \node[circle, draw=black!50, dashed, fill=gray!10, thick, minimum size=21pt, inner sep=0pt] at (n\k) {\small $3$};
+        \else
+          \node[circle, draw=linkblue!80, fill=white, thick, minimum size=21pt, inner sep=0pt] at (n\k) {\small $\k$};
+        \fi
+      \fi
+    }
+    \node[font=\footnotesize, align=center] at (0,-2.15)
+      {6-node ring, broadcast distance $d = 2$\\(node $0$ reaches nodes $1, 2, 4, 5$)};
+  \end{scope}
+
+  % Right panel: acyclic two-receiver recovery chain
+  \begin{scope}[shift={(2.7,0)}]
+    \node[draw=linkblue, fill=linkblue!10, rounded corners=3pt, minimum width=2.9cm, minimum height=0.82cm, align=center, font=\footnotesize] (log) at (0,1.25)
+      {Global transcript\\$\mathrm{Log}(S)$ ($L$ symbols)};
+    \node[draw=black!75, fill=white, rounded corners=3pt, minimum width=2.65cm, minimum height=0.88cm, align=center, font=\footnotesize] (ni) at (-1.55,-0.25)
+      {Node $i$ (knows $P_i \equiv 0$)\\recovers $z_1$ on $M_i$};
+    \node[draw=black!75, fill=white, rounded corners=3pt, minimum width=2.65cm, minimum height=0.88cm, align=center, font=\footnotesize] (nj) at (1.55,-0.25)
+      {Node $j$ (knows $P_j$)\\recovers $z_2$ on $M_i \cap M_j$};
+    \draw[linkblue, thick, ->] (log.south west) -- (ni.north);
+    \draw[linkblue, thick, ->] (log.south east) -- (nj.north);
+    \draw[red!70!black, thick, ->] (ni.east) -- node[above, font=\scriptsize] {fixes $P_j$} (nj.west);
+    \node[font=\footnotesize, align=center] at (0,-1.35)
+      {Free symbols: $(|M_i| + |M_i \cap M_j|) B_2 \ge 5 B_2$};
+    \node[font=\footnotesize, align=center] at (0,-2.15)
+      {Acyclic injectivity $\implies L \ge 5 B_2$\\$\implies \ncl(S) = \frac{L}{6 B_2} \ge \frac{5}{6} > \frac{3}{4}$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Left: the six-node ring with broadcast distance $d = 2$ used in the counterexample ($N = 6$, $r = 3$, $d = 2$). Right: the two-stage acyclic decoding argument on a pair of distinct nodes $(i, j)$ selected by \cref{lem:pick}. Fixing all intermediate values outside $z = (z_1, z_2)$ yields an injection from $D_{i,j}$ into the global transcript space $\mathrm{Log}(S)$.}\label{fig:ring-acyclic}
+\end{figure}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Throughout this section, fix $N = 6$, $r = 3$, $d = 2$, and write $V = \operatorname{Fin} 6$.
+
+\subsection{A Double-Counting Lemma for Missing-File Sets}\label{subsec:pick}
+
+\begin{lemma}[High-Overlap Missing Pair]\label{lem:pick}
+Let $P_0, \dots, P_5 \subseteq V$ be subsets satisfying $\sum_{k \in V} |P_k| \le 18$, and set $M_i = V \setminus P_i$ for each $i \in V$. Then there exist distinct $i, j \in V$ such that
+\[
+  |M_i| + |M_i \cap M_j| \ge 5.
+\]
+\end{lemma}
+
+\begin{proof}
+Define the indicator matrix $A_{i,f} = \mathbf{1}[f \in M_i] \in \{0, 1\}$ and the column sums $c_f = \sum_{i \in V} A_{i,f}$ for $f \in V$. Then for every $i, j \in V$,
+\[
+  \sum_{f \in V} A_{i,f} = |M_i|, \qquad
+  \sum_{f \in V} A_{i,f} A_{j,f} = |M_i \cap M_j|.
+\]
+Since $|M_i| + |P_i| = |V| = 6$ for each $i \in V$, summing over $i$ gives $\sum_{i \in V} |M_i| = 36 - \sum_{i \in V} |P_i| \ge 18$. Exchanging summation order yields
+\begin{equation}\label{eq:double-count}
+  \sum_{f \in V} c_f = \sum_{i \in V} |M_i|
+  \qquad\text{and}\qquad
+  \sum_{i \in V} \sum_{j \in V} |M_i \cap M_j|
+  = \sum_{f \in V} \left(\sum_{i \in V} A_{i,f}\right)\!\left(\sum_{j \in V} A_{j,f}\right)
+  = \sum_{f \in V} c_f^2.
+\end{equation}
+For each $f \in V$, the inequality $(c_f - 3)^2 \ge 0$ rearranges to $6 c_f \le c_f^2 + 9$. Summing over the six elements $f \in V$ and substituting~\eqref{eq:double-count} gives
+\begin{equation}\label{eq:cs-lower}
+  6 \sum_{i \in V} |M_i| \le \sum_{f \in V} c_f^2 + 54.
+\end{equation}
+Suppose for contradiction that $|M_i| + |M_i \cap M_j| \le 4$ for all distinct $i, j \in V$. Fix $i \in V$. Separating the diagonal term $j = i$ (for which $|M_i| + |M_i \cap M_i| = 2|M_i|$) from the five off-diagonal terms $j \neq i$, we obtain
+\[
+  6|M_i| + \sum_{j \in V} |M_i \cap M_j|
+  = \sum_{j \in V} \bigl(|M_i| + |M_i \cap M_j|\bigr)
+  \le 5 \cdot 4 + 2|M_i|
+  = 20 + 2|M_i|.
+\]
+Summing this inequality over all six nodes $i \in V$ and applying~\eqref{eq:double-count} gives
+\[
+  6 \sum_{i \in V} |M_i| + \sum_{f \in V} c_f^2 \le 120 + 2 \sum_{i \in V} |M_i|,
+\]
+or equivalently $4 \sum_{i \in V} |M_i| + \sum_{f \in V} c_f^2 \le 120$. Combining this with~\eqref{eq:cs-lower} yields
+\[
+  10 \sum_{i \in V} |M_i| \le 174,
+\]
+which forces $\sum_{i \in V} |M_i| \le 17$, contradicting $\sum_{i \in V} |M_i| \ge 18$.
+\end{proof}
+
+\subsection{Global Transcript Recovery and Two-Receiver Injectivity}\label{subsec:injectivity}
+
+Fix arbitrary $q \ge 2$, $B_2 \ge 1$, $T_e \in \N$, and a valid scheme $S$ with parameters $(6, 3, 2, q, B_2, T_e)$. Write $M_i = V \setminus P_i$ for each $i \in V$, let $\mathrm{IV} = V \times V \times \operatorname{Fin} B_2 \to \operatorname{Fin} q$ be the space of all intermediate-value arrays, and define the global transcript space and total symbol length by
+\[
+  \mathrm{Log}(S) = \prod_{t \in \operatorname{Fin} T_e} \prod_{k \in V} \bigl(\operatorname{Fin} \ell(t, k) \to \operatorname{Fin} q\bigr),
+  \qquad
+  L = \sum_{t=0}^{T_e - 1} \sum_{k \in V} \ell(t, k).
+\]
+Write $\mathrm{rec}_S : \mathrm{IV} \to \mathrm{Log}(S)$ for the map sending an array $x$ to its full sequence of transmitted messages $(\mathrm{tr}_S(x, t, u))_{t \in \operatorname{Fin} T_e,\, u \in V}$.
+
+\begin{lemma}[Recovery under Equal Transcripts]\label{lem:recover}
+Suppose $x, y \in \mathrm{IV}$ satisfy $\mathrm{rec}_S(x) = \mathrm{rec}_S(y)$, and let $i \in V$. If $x(f, k, b) = y(f, k, b)$ for all $f \in P_i$, $k \in V$, and $b \in \operatorname{Fin} B_2$, then $x(f, i, b) = y(f, i, b)$ for all $f \in V$ and $b \in \operatorname{Fin} B_2$.
+\end{lemma}
+
+\begin{proof}
+Since $x$ and $y$ agree on all files in $P_i$, node $i$'s local intermediate-value input to $\mathrm{dec}_i$ is identical under $x$ and $y$. Since $\mathrm{rec}_S(x) = \mathrm{rec}_S(y)$, the restriction of the transcript to all rounds $s \in \operatorname{Fin} T_e$ and all nodes $u$ within ring distance $1 \le \mathrm{dist}_6(u, i) \le 2$ is also identical under $x$ and $y$. Hence $\mathrm{dec}_i$ receives identical inputs on $x$ and $y$, so its outputs agree at every $(f, b)$. By zero-error validity of $S$, these outputs equal $x(f, i, b)$ and $y(f, i, b)$, respectively.
+\end{proof}
+
+For any pair of distinct nodes $i, j \in V$, define the free-input domain
+\[
+  D_{i,j} = \bigl(M_i \times \operatorname{Fin} B_2 \to \operatorname{Fin} q\bigr)
+            \times \bigl((M_i \cap M_j) \times \operatorname{Fin} B_2 \to \operatorname{Fin} q\bigr).
+\]
+Since $q \ge 2$, the symbol $0 \in \operatorname{Fin} q$ exists. Define $\mathrm{fill}_{i,j} : D_{i,j} \to \mathrm{IV}$ for $z = (z_1, z_2) \in D_{i,j}$ by
+\[
+  \mathrm{fill}_{i,j}(z)(f, k, b) =
+  \begin{cases}
+    z_1(f, b) & \text{if } f \in M_i \text{ and } k = i, \\
+    z_2(f, b) & \text{if } f \in M_i \cap M_j \text{ and } k = j, \\
+    0         & \text{otherwise.}
+  \end{cases}
+\]
+Because $i \neq j$, the first two cases are mutually exclusive.
+
+\begin{lemma}[Acyclic Transcript Injectivity]\label{lem:inj}
+For any distinct $i, j \in V$, the map $z \mapsto \mathrm{rec}_S(\mathrm{fill}_{i,j}(z))$ from $D_{i,j}$ to $\mathrm{Log}(S)$ is injective.
+\end{lemma}
+
+\begin{proof}
+Let $x = (x_1, x_2)$ and $y = (y_1, y_2)$ in $D_{i,j}$ satisfy $\mathrm{rec}_S(\mathrm{fill}_{i,j}(x)) = \mathrm{rec}_S(\mathrm{fill}_{i,j}(y))$.
+\begin{enumerate}
+  \item For every $f \in P_i$, we have $f \notin M_i$, so $\mathrm{fill}_{i,j}(x)(f, k, b) = 0 = \mathrm{fill}_{i,j}(y)(f, k, b)$ for all $k \in V$ and $b \in \operatorname{Fin} B_2$. Applying \cref{lem:recover} to node $i$ gives, for every $f \in M_i$ and $b \in \operatorname{Fin} B_2$,
+  \[
+    x_1(f, b) = \mathrm{fill}_{i,j}(x)(f, i, b) = \mathrm{fill}_{i,j}(y)(f, i, b) = y_1(f, b).
+  \]
+  Hence $x_1 = y_1$.
+
+  \item Next, let $f \in P_j$, $k \in V$, and $b \in \operatorname{Fin} B_2$. If $f \notin M_i$, both $\mathrm{fill}_{i,j}(x)$ and $\mathrm{fill}_{i,j}(y)$ vanish at $(f, k, b)$. If $f \in M_i$ and $k = i$, both equal $x_1(f, b) = y_1(f, b)$ by step~1. If $f \in M_i$ and $k \neq i$, then since $f \in P_j$ implies $f \notin M_j$, the second branch does not apply and both again equal $0$. Thus $\mathrm{fill}_{i,j}(x)$ and $\mathrm{fill}_{i,j}(y)$ agree on all files in $P_j$. Applying \cref{lem:recover} to node $j$ gives, for every $f \in M_i \cap M_j$ and $b \in \operatorname{Fin} B_2$ (using $j \neq i$),
+  \[
+    x_2(f, b) = \mathrm{fill}_{i,j}(x)(f, j, b) = \mathrm{fill}_{i,j}(y)(f, j, b) = y_2(f, b).
+  \]
+  Hence $x_2 = y_2$, so $x = y$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Cardinality Bound and Completion of the Refutation}\label{subsec:finish}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Assume for contradiction that \texttt{Goal} holds. Instantiate its universally quantified parameters at $N = 6$, $r = 3$, $d = 2$, and $\varepsilon = 1/24$. The hypotheses hold immediately: $6 \ge 4$, $2 \ge 2$, $2 \cdot 2 = 4 \le 6$, $\lfloor (6+1)/2 \rfloor = 3 \le 3 \le 6$, and $1/24 > 0$. Thus there exist $q \ge 2$, $B_2 \ge 1$, $T_e \in \N$, and a valid scheme $S$ with parameters $(6, 3, 2, q, B_2, T_e)$ satisfying
+\begin{equation}\label{eq:hyp-cost}
+  \frac{L}{6 B_2} = \ncl(S) \le \frac{6 - 3}{2 \cdot 2} + \frac{1}{24} = \frac{19}{24}.
+\end{equation}
+Since $\sum_{k \in V} |P_k| \le 3 \cdot 6 = 18$, \cref{lem:pick} provides distinct nodes $i, j \in V$ such that $|M_i| + |M_i \cap M_j| \ge 5$. By \cref{lem:inj}, the map $z \mapsto \mathrm{rec}_S(\mathrm{fill}_{i,j}(z))$ from $D_{i,j}$ to $\mathrm{Log}(S)$ is injective, so comparing cardinalities yields
+\[
+  q^{(|M_i| + |M_i \cap M_j|) B_2}
+  = q^{|M_i| B_2} \cdot q^{|M_i \cap M_j| B_2}
+  = |D_{i,j}|
+  \le |\mathrm{Log}(S)|
+  = \prod_{t \in \operatorname{Fin} T_e} \prod_{k \in V} q^{\ell(t, k)}
+  = q^L.
+\]
+Because $q \ge 2$, taking exponents gives
+\[
+  5 B_2 \le \bigl(|M_i| + |M_i \cap M_j|\bigr) B_2 \le L.
+\]
+On the other hand, multiplying~\eqref{eq:hyp-cost} by $6 B_2 > 0$ gives $L \le \frac{19}{4} B_2$. Combining the two bounds yields $5 B_2 \le \frac{19}{4} B_2$, contradicting $B_2 \ge 1$.
+\end{proof}
+
+\begin{remark}[Independence of Broadcast Distance and File Coverage]\label{rem:remarks}
+The proof of~\eqref{eq:six-node-bound} does not use the ring-distance constraint $d = 2$ or the coverage condition $\forall f,\,\exists k,\,f \in P_k$: because \cref{lem:recover} passes the entire global transcript $\mathrm{Log}(S)$ to each decoder, the lower bound $T_2^\star(3, d) \ge 5/6$ holds even for a fully connected broadcast channel ($d = 3$ on $N = 6$). Note also that this counterexample refutes the universal equality $T_2^\star(r, d) = (N - r)/(2d)$ for all valid $(N, r, d)$ with $d \ge 2$ and $r \ge \lceil N/2 \rceil$, without asserting the exact value of $T_2^\star(3, 2)$ or resolving asymptotic tightness as $N \to \infty$ (e.g., for fixed $d \ge 2$ and $N \gg d$).
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The refutation presented in this report is formalized in \texttt{proofs/CS-B-NET-0069.whole.lean} (merged via pull request~\#98, head commit \texttt{aada924cc2771b616bf2cb4825a056731403b78c}, merge commit \texttt{ba3af08d3115c26f67109b58be234eae270acf32}) against the pre-existing platform statement module \texttt{Boundless.Problems.Curated.RingAllToAllCodedComputingTightness}, proving the exact negation
+\[
+  \text{\small\texttt{BR.solution : }}\neg\,\text{\small\texttt{Boundless.Problems.Curated.RingAllToAllCodedComputingTightness.Goal}}.
+\]
+Authoritative verification ran in an isolated cloud GitHub Actions sandbox (\texttt{lake comparator --paranoid} inside \texttt{bubblewrap}; run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639}{\texttt{50709831639}}, completed December~21, 2026 at 01:50:24~UTC). The exported theorem \texttt{BR.solution} uses only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, with no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, or custom axioms, and was accepted by all six independent Lean checkers:
+\begin{itemize}
+  \item Lean~4.36.0 default kernel: accepted;
+  \item Lean~4.36.0 paranoid kernel (\texttt{leanchecker}): accepted;
+  \item \texttt{lean4lean}: accepted ($9{,}116$ declarations checked);
+  \item \texttt{nanoda}: accepted;
+  \item \texttt{con-leche} (\texttt{--verified}): accepted ($9{,}115$ declarations);
+  \item \texttt{con-ron} (\texttt{--verified}): accepted ($9{,}115$ declarations).
+\end{itemize}
+No registered problem sponsors or bounties are attached to \texttt{CS-B-NET-0069}. The pre-existing formalization was contributed by the Boundless Research platform (\texttt{Boundless Research}, contact email: \texttt{boundlessresearchteam@gmail.com}), while primary solver credit for the refutation and formalization belongs to \texttt{@ShaoweiWangGZHU} in accordance with \texttt{AGENTS.txt}~\S8.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
