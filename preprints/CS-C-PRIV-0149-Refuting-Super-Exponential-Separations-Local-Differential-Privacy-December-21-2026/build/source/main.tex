@@ -1,0 +1,351 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Refuting Super-Exponential Separations Between Sequentially and Fully Interactive Local Differential Privacy via Private Transcript Rejection Sampling},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\Prob}{Pr}
+
+\title{Refuting Super-Exponential Separations Between Sequentially and Fully Interactive Local Differential Privacy via Private Transcript Rejection Sampling}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{@ShaoweiWangGZHU} (pull request \#130).
+Formalization Author(s): Pre-existing Boundless Research platform formalization (\texttt{Boundless.Problems.Curated.SuperExponentialSequentialFullLdpSeparation}), Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) per \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: Per pull request \#130, OpenAI ChatGPT / Codex (GPT-6), Lean~4.36.0, Mathlib~4.36.0, \texttt{leanchecker}, and Python assisted with literature review, design, proof, formalization, checks, and writing; AI systems are not scholarly authors.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve negatively the finite-relation formulation of the second concluding open question of Joseph, Mao, and Roth~(SODA~2020), which asks whether the sample-complexity separation between sequentially interactive and fully interactive pure $\varepsilon$-locally differentially private protocols (with public randomness) can exceed exponential. For every privacy parameter $\varepsilon \in (0, 1]$, every finite multi-party relation $R \subseteq X \times Y \times Z$, and every fully interactive pure $\varepsilon$-locally differentially private protocol on $n$ users solving $R$ with error at most $1/4$, we construct a sequentially interactive---in fact, non-interactive---pure $\varepsilon$-locally differentially private protocol with binary messages and finite public randomness that solves $R$ with error at most $1/3$ using at most $12 \cdot 8^n \cdot n \le e^{21n}$ users. The simulation draws candidate transcripts from the original protocol run on an arbitrary constant reference datum and asks each fresh user in a block to run a single binary $\varepsilon$-private likelihood-ratio acceptance test; conditioning on all $n$ users accepting restores the exact joint transcript law with acceptance probability $8^{-n}$ per block, independent of the input pair $(x, y)$, the number of interactive rounds, and the message alphabet size. Repeating across $12 \cdot 8^n$ independent blocks and outputting the readout of the first accepting block drives the failure probability of finding an accepted block below $1/12$, yielding total error at most $1/4 + 1/12 = 1/3$. The refutation is formally verified in Lean~4.36.0 against the exact negation of \texttt{Boundless.Problems.Curated.SuperExponentialSequentialFullLdpSeparation.Goal} and passes cloud \texttt{lake comparator --paranoid} verification using only standard axioms.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+In local differential privacy (LDP), a central analyzer interacts with $n$ users holding private data without trusting the analyzer to see raw inputs. A fundamental structural distinction separates \emph{sequentially interactive} protocols, in which each user speaks once in order with a local randomizer chosen from previous messages, from \emph{fully interactive} protocols, in which an adaptively chosen user speaks in each round and users may participate arbitrarily many times subject to transcript-level pure $\varepsilon$-local privacy.
+
+For simple hypothesis testing between two fixed distributions, a standard hybrid argument shows that sequential (even non-interactive) protocols incur at most a quadratic sample-complexity overhead relative to full interaction. In contrast, Joseph, Mao, and Roth~\cite{joseph2020exponential} introduced multi-party relation problems (following earlier work on interactivity~\cite{joseph2019role}) and proved an \emph{exponential} separation: for the hidden layers problem $\mathrm{HL}(k)$, sequentially interactive $\varepsilon$-LDP protocols require $\Omega(2^k / \varepsilon^2)$ users (via a reduction to two-party communication complexity), whereas a fully interactive $\varepsilon$-LDP protocol uses only $O(k / \varepsilon^2)$ users. In their concluding open questions, they asked:
+\begin{quote}
+\emph{``Might there be larger than exponential separations between sequentially and fully interactive locally private protocols? Our results leave this possibility open.''}
+\end{quote}
+
+In this report we document a machine-checked negative answer to the finite-relation formalization of this question~\cite{br_openproblems_priv0149}, originally contributed in pull request~\#130~\cite{br_pr130}. Surprisingly, no super-exponential separation exists at all: for every $\varepsilon \in (0, 1]$, any fully interactive pure $\varepsilon$-LDP protocol on $n$ users can be simulated in a single round of interaction (with binary messages and public randomness) using $O(n \cdot 8^n) \le e^{21n}$ users, with no dependence whatsoever on the round complexity $T$, the message alphabet size $m$, or the size of the relation $R$.
+
+\begin{definition}[Multi-Party Relations and Local Privacy Models]\label{def:model}
+For a finite discrete type $\alpha$, write $\Delta(\alpha)$ for the set of probability mass functions $p : \alpha \to \R_{\ge 0}$ with $\sum_{a \in \alpha} p(a) = 1$. A \emph{finite task} is a tuple $P = (a, b, c, R)$ with $a, b, c \in \N$ and a Boolean relation $R : [a] \times [b] \times [c] \to \{0, 1\}$ (where $[k] := \{0, \dots, k-1\}$). A user's \emph{datum} belongs to the disjoint union $D_P := [a] \sqcup [b]$, whose elements are written $\mathrm{inl}(x)$ ($x \in [a]$) and $\mathrm{inr}(y)$ ($y \in [b]$). Given a transcript $t : [T] \to [m]$ and $r \in [T]$, let $t_{<r} : [r] \to [m]$ denote its strict prefix $j \mapsto t(j)$.
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item A \emph{sequentially interactive protocol} $A$ with $n$ users and message alphabet $[m]$ specifies, for each user $i \in [n]$ and history $h : [i] \to [m]$, a channel $A.\mathrm{rand}(i, h, \cdot) : D_P \to \Delta([m])$. It is \emph{pure $\varepsilon$-locally private} if
+  \[
+    A.\mathrm{rand}(i, h, d)(j) \le e^{\varepsilon} \, A.\mathrm{rand}(i, h, d')(j)
+    \qquad \forall\, i \in [n],\; h : [i] \to [m],\; d, d' \in D_P,\; j \in [m].
+  \]
+  On an input pair $(x, y) \in [a] \times [b]$ (where each user independently receives $\mathrm{inl}(x)$ or $\mathrm{inr}(y)$ with probability $1/2$ each), transcript $t : [n] \to [m]$ occurs with probability
+  \[
+    \Prob_A(x, y, t) = \prod_{i=0}^{n-1} \frac{1}{2}\Bigl(A.\mathrm{rand}(i, t_{<i}, \mathrm{inl}(x))(t_i) + A.\mathrm{rand}(i, t_{<i}, \mathrm{inr}(y))(t_i)\Bigr).
+  \]
+  \item A \emph{fully interactive protocol} $A$ with $n$ users, $T$ rounds, and message alphabet $[m]$ specifies, for each round $r \in [T]$ and history $h : [r] \to [m]$, a speaking user $A.\mathrm{who}(r, h) \in [n]$ and a channel $A.\mathrm{rand}(r, h, \cdot) : D_P \to \Delta([m])$. User $u$'s \emph{likelihood factor} for datum $d \in D_P$ and transcript $t : [T] \to [m]$ is
+  \[
+    L_{A,u}(d, t) := \prod_{\substack{r \in [T] \\ A.\mathrm{who}(r, t_{<r}) = u}} A.\mathrm{rand}(r, t_{<r}, d)(t_r).
+  \]
+  The protocol is \emph{pure $\varepsilon$-locally private} if
+  \[
+    L_{A,u}(d, t) \le e^{\varepsilon} \, L_{A,u}(d', t)
+    \qquad \forall\, u \in [n],\; d, d' \in D_P,\; t : [T] \to [m].
+  \]
+  On input pair $(x, y)$, transcript $t$ occurs with probability
+  \[
+    \Prob_A(x, y, t) = \prod_{u=0}^{n-1} \frac{1}{2}\bigl(L_{A,u}(\mathrm{inl}(x), t) + L_{A,u}(\mathrm{inr}(y), t)\bigr).
+  \]
+  \item We say a sequential (resp.\ fully interactive) protocol family \emph{computes $P$ with pure $\varepsilon$-LDP and error at most $\gamma$ using $n$ users} (with public randomness), written $\mathsf{SeqSolves}(P, \varepsilon, \gamma, n)$ (resp.\ $\mathsf{FullSolves}(P, \varepsilon, \gamma, n)$), if there exist a finite seed space $[s]$ with distribution $\mu \in \Delta([s])$, pure $\varepsilon$-LDP protocols $\{A_\sigma\}_{\sigma \in [s]}$ on $n$ users, and readout functions $\mathrm{out}_\sigma$ mapping transcripts to $[c]$ such that for every $(x, y) \in [a] \times [b]$,
+  \[
+    \sum_{\sigma \in [s]} \mu(\sigma) \sum_{t:\, R(x, y, \mathrm{out}_\sigma(t)) = 0} \Prob_{A_\sigma}(x, y, t) \le \gamma.
+  \]
+\end{enumerate}
+\end{definition}
+
+Note that requiring $L_{A,u}(d, t) \le e^{\varepsilon} L_{A,u}(d', t)$ for every transcript $t$ is equivalent (without loss of generality) to transcript-level pure $\varepsilon$-DP on positive-probability transcripts, since behavior after probability-zero prefixes may be replaced by a data-independent distribution.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- Refutation of \texttt{CS-C-PRIV-0149}]\label{thm:main}
+The positive separation statement \texttt{Boundless.Problems.Curated.SuperExponentialSequentialFullLdpSeparation.Goal}~\cite{br_openproblems_priv0149} is false: it is \emph{not} the case that there exist $\varepsilon \in (0, 1]$, a sequence of finite tasks $(P_k)_{k \in \N}$, and user counts $(n_k)_{k \in \N}$ such that $\mathsf{FullSolves}(P_k, \varepsilon, 1/4, n_k)$ holds for all $k$ while for every $C > 0$ and all sufficiently large $k$, no $N \le e^{C n_k}$ satisfies $\mathsf{SeqSolves}(P_k, \varepsilon, 1/3, N)$.
+
+Specifically, for every finite task $P$, every $\varepsilon \in (0, 1]$, and every $n \in \N$,
+\begin{equation}\label{eq:sim-bound}
+  \mathsf{FullSolves}(P, \varepsilon, 1/4, n)
+  \implies
+  \exists\, N \in \N \text{ with } N \le e^{21n} \text{ and } \mathsf{SeqSolves}(P, \varepsilon, 1/3, N).
+\end{equation}
+In particular, setting $C = 21$ refutes \texttt{Goal}.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+If $D_P$ is empty, then $[a]$ is empty and a trivial $1$-user protocol succeeds vacuously with $1 \le e^{21n}$. Otherwise fix an arbitrary reference datum $d_0 \in D_P$. The core observation is that any pure $\varepsilon$-LDP fully interactive protocol $A_\sigma$ induces a \emph{product} likelihood factorization $\prod_{u=0}^{n-1} L_{A_\sigma, u}(d_u, t)$ over the $n$ users. Using public randomness, we sample a seed $\sigma \sim \mu$ and a candidate transcript $t$ from the constant-data execution of $A_\sigma$ where every user holds $d_0$, which has probability mass $q(\sigma, t) = \mu(\sigma) \prod_{u=0}^{n-1} L_{A_\sigma, u}(d_0, t)$.
+
+Given $(\sigma, t)$ publicly, a block of $n$ fresh users independently perform a binary acceptance test: user $u$, holding real datum $d_u$, outputs $0$ (``accept'') with probability
+\[
+  p_{\sigma, t, u}(d_u) := \begin{cases}
+    \dfrac{L_{A_\sigma, u}(d_u, t)}{8\, L_{A_\sigma, u}(d_0, t)} & \text{if } L_{A_\sigma, u}(d_0, t) > 0, \\[6pt]
+    0 & \text{if } L_{A_\sigma, u}(d_0, t) = 0,
+  \end{cases}
+\]
+and outputs $1$ (``reject'') otherwise. Because $\varepsilon \le 1$ gives $e^\varepsilon \le e < 4$, every acceptance probability lies in $[0, 1/2]$, which simultaneously guarantees pure $\varepsilon$-LDP for \emph{both} outcomes $0$ and $1$. Crucially, multiplying the prior density $L_{A_\sigma, u}(d_0, t)$ by $p_{\sigma, t, u}(d_u)$ cancels the denominator and recovers exactly $\frac{1}{8} L_{A_\sigma, u}(d_u, t)$. Averaging over $d_u \in \{\mathrm{inl}(x), \mathrm{inr}(y)\}$ and multiplying across all $n$ users gives exact joint mass
+\[
+  W_{x,y}((\sigma, t), 0^n) = 8^{-n} \, \mu(\sigma) \, \Prob_{A_\sigma}(x, y, t)
+\]
+for every input pair $(x, y)$. Thus every block accepts with exact probability $8^{-n}$, and conditional on accepting, outputs $\mathrm{out}_\sigma(t)$ with the exact error distribution of the original protocol (at most $1/4$). Running $L = 12 \cdot 8^n$ independent blocks in parallel (yielding a non-interactive, hence sequentially interactive, protocol on $N = L n = 12 \cdot 8^n \cdot n \le e^{21n}$ users) and taking the first accepting block adds at most $(1 - 8^{-n})^{12 \cdot 8^n} \le 1/12$ failure probability, for total error at most $1/4 + 1/12 = 1/3$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=1.1cm and 0.9cm,
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!6, minimum height=0.85cm, align=center, font=\small, inner xsep=8pt, inner ysep=5pt},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, linkblue}
+]
+  \node[box] (pub) {Public seed per block $j \in [L]$:\\draw $(\sigma_j, t_j) \sim \mu(\sigma)\prod_{u} L_{A_\sigma, u}(d_0, t)$};
+  \node[box, right=of pub] (usr) {Fresh users $(j, u)$, $u \in [n]$:\\send bit $b_{j,u} \sim \mathrm{Bern}(p_{\sigma_j, t_j, u}(d_{j,u}))$\\($\varepsilon$-LDP, $p \le 1/2$)};
+  \node[box, right=of usr] (sel) {First $j$ with $b_j = 0^n$:\\output $\mathrm{out}_{\sigma_j}(t_j)$\\(else fallback $b_0$)};
+  \draw[arr] (pub) -- (usr);
+  \draw[arr] (usr) -- (sel);
+\end{tikzpicture}
+\caption{Non-interactive (hence sequentially interactive) block simulation using $L = 12 \cdot 8^n$ disjoint blocks of $n$ users. Each block accepts with exact probability $8^{-n}$ and reproduces the exact transcript law of the original fully interactive protocol.}
+\label{fig:block-sim}
+\end{figure}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{Normalization of Adaptive Transcript Laws}\label{subsec:norm}
+We first verify that the likelihood factorization in \cref{def:model} defines a normalized probability distribution over transcripts for every input pair $(x, y)$.
+
+\begin{lemma}[Adaptive Chain Rule and Normalization]\label{lem:norm}
+Let $T, m \in \N$, and suppose that for every $r \in [T]$ and history $h : [r] \to [m]$, $f(r, h) \in \Delta([m])$. Then
+\begin{equation}\label{eq:chain}
+  \sum_{t : [T] \to [m]} \prod_{r=0}^{T-1} f(r, t_{<r})(t_r) = 1.
+\end{equation}
+Consequently, for any fully interactive protocol $A$ on $n$ users, $T$ rounds, and alphabet $[m]$:
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item $L_{A,u}(d, t) \ge 0$ for all $u \in [n]$, $d \in D_P$, and $t : [T] \to [m]$;
+  \item $\sum_{t : [T] \to [m]} \prod_{u=0}^{n-1} L_{A,u}(d_u, t) = 1$ for every profile $(d_0, \dots, d_{n-1}) \in D_P^n$;
+  \item $\sum_{t : [T] \to [m]} \Prob_A(x, y, t) = 1$ for every pair $(x, y) \in [a] \times [b]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We prove \eqref{eq:chain} by induction on $T$. For $T = 0$, the domain $[0] \to [m]$ is a singleton and the empty product equals~$1$. For $T + 1$, decompose each transcript $t : [T+1] \to [m]$ uniquely as a prefix $t' : [T] \to [m]$ appended with a final symbol $\alpha \in [m]$ (keeping strict prefixes $t_{<r} = t'_{<r}$ for $r < T$ and $t_{<T} = t'$). Summing over $\alpha$ first yields
+\[
+  \sum_{t'} \left(\prod_{r=0}^{T-1} f(r, t'_{<r})(t'_r)\right) \underbrace{\sum_{\alpha \in [m]} f(T, t')(\alpha)}_{=\,1} = 1
+\]
+by the normalization of $f(T, t')$ and the induction hypothesis.
+
+For a fully interactive protocol $A$, part~(1) is immediate because each factor in $L_{A,u}(d, t)$ is either a probability mass value or~$1$. For part~(2), grouping rounds by the speaking user $u = A.\mathrm{who}(r, t_{<r})$ gives
+\[
+  \prod_{u=0}^{n-1} L_{A,u}(d_u, t)
+  = \prod_{u=0}^{n-1} \prod_{r=0}^{T-1} \bigl(A.\mathrm{rand}(r, t_{<r}, d_u)(t_r)\bigr)^{\mathbf{1}_{A.\mathrm{who}(r, t_{<r}) = u}}
+  = \prod_{r=0}^{T-1} A.\mathrm{rand}\bigl(r, t_{<r}, d_{A.\mathrm{who}(r, t_{<r})}\bigr)(t_r),
+\]
+so summing over $t$ yields~$1$ by \eqref{eq:chain}. Finally, for part~(3), write $\pi_{x,y}(0) = \mathrm{inl}(x)$ and $\pi_{x,y}(1) = \mathrm{inr}(y)$. Expanding the product over $u \in [n]$ gives
+\[
+  \Prob_A(x, y, t) = 2^{-n} \sum_{\beta \in \{0, 1\}^n} \prod_{u=0}^{n-1} L_{A,u}(\pi_{x,y}(\beta_u), t).
+\]
+Interchanging the sums over $t$ and $\beta$ and applying part~(2) to each constant-assignment profile $u \mapsto \pi_{x,y}(\beta_u)$ gives $\sum_t \Prob_A(x, y, t) = 2^{-n} \cdot 2^n = 1$.
+\end{proof}
+
+\subsection{Private Binary Likelihood-Ratio Tests}\label{subsec:coin}
+Fix a fully interactive pure $\varepsilon$-LDP protocol $A$ on $n$ users, $T$ rounds, and alphabet $[m]$, with $0 < \varepsilon \le 1$, and fix a reference datum $d_0 \in D_P$. For each candidate transcript $t : [T] \to [m]$, user $u \in [n]$, and datum $d \in D_P$, define
+\begin{equation}\label{eq:yes-def}
+  p_{A, d_0}(t, u, d) := \begin{cases}
+    \dfrac{L_{A,u}(d, t)}{8\, L_{A,u}(d_0, t)} & \text{if } L_{A,u}(d_0, t) > 0, \\[6pt]
+    0 & \text{if } L_{A,u}(d_0, t) = 0.
+  \end{cases}
+\end{equation}
+
+\begin{lemma}[Acceptance Coin Properties]\label{lem:coin}
+For all $t : [T] \to [m]$, $u \in [n]$, and $d, d' \in D_P$:
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \emph{(Range)} $0 \le p_{A, d_0}(t, u, d) \le 1/2$. Thus $C_{t,u}(d) \in \Delta(\{0, 1\})$ defined by $C_{t,u}(d)(0) = p_{A, d_0}(t, u, d)$ and $C_{t,u}(d)(1) = 1 - p_{A, d_0}(t, u, d)$ is a valid binary probability distribution.
+  \item \emph{(Privacy)} $C_{t,u}(d)(j) \le e^{\varepsilon} \, C_{t,u}(d')(j)$ for both $j \in \{0, 1\}$.
+  \item \emph{(Exact cancellation)} $L_{A,u}(d_0, t) \cdot p_{A, d_0}(t, u, d) = \frac{1}{8}\, L_{A,u}(d, t)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Write $p = p_{A, d_0}(t, u, d)$ and $p' = p_{A, d_0}(t, u, d')$.
+
+(1) Nonnegativity follows from \cref{lem:norm}(1). If $L_{A,u}(d_0, t) = 0$, then $p = 0 \le 1/2$. If $L_{A,u}(d_0, t) > 0$, then since $\varepsilon \le 1$ and $e < 4$, pure $\varepsilon$-LDP of $A$ gives
+\[
+  L_{A,u}(d, t) \le e^{\varepsilon} L_{A,u}(d_0, t) \le e^1 L_{A,u}(d_0, t) \le 4\, L_{A,u}(d_0, t),
+\]
+and dividing by $8 L_{A,u}(d_0, t) > 0$ yields $p \le 1/2$.
+
+(2) First observe that $p \le e^{\varepsilon} p'$ holds directly by dividing $L_{A,u}(d, t) \le e^{\varepsilon} L_{A,u}(d', t)$ by $8 L_{A,u}(d_0, t)$ (and trivially as $0 \le 0$ when $L_{A,u}(d_0, t) = 0$). This establishes the bound for $j = 0$, and swapping $d, d'$ also gives $p' \le e^{\varepsilon} p$. For $j = 1$, using $e^{\varepsilon} \ge 1 + \varepsilon \ge 1$ and $p, p' \le 1/2$ (so $1 - p - p' \ge 0$), we compute
+\[
+  e^{\varepsilon}(1 - p') - (1 - p) = (e^{\varepsilon} - 1)(1 - p - p') + (e^{\varepsilon} p - p') \ge 0,
+\]
+hence $1 - p \le e^{\varepsilon}(1 - p')$.
+
+(3) If $L_{A,u}(d_0, t) > 0$, the denominator cancels directly. If $L_{A,u}(d_0, t) = 0$, then pure $\varepsilon$-LDP gives $0 \le L_{A,u}(d, t) \le e^{\varepsilon} \cdot 0 = 0$, so $L_{A,u}(d, t) = 0$ and both sides equal~$0$.
+\end{proof}
+
+\subsection{Single-Block Construction and Exact Transcript Restoration}\label{subsec:block}
+Abstracting a single round of sampling and testing, define a \emph{simulation block} $B = (S, \nu, \mathrm{send}, \mathrm{readout})$ to consist of a finite public-state space $S$ with distribution $\nu \in \Delta(S)$, a family of pure $\varepsilon$-LDP binary randomizers $\mathrm{send}(a, i, \cdot) : D_P \to \Delta(\{0, 1\})$ for $(a, i) \in S \times [n]$, and a readout map $\mathrm{readout} : S \to [c]$. On sample space $\Omega := S \times \{0, 1\}^n$ and input pair $(x, y) \in [a] \times [b]$, define the joint weight
+\[
+  W_{B, x, y}(a, \beta) := \nu(a) \prod_{i=0}^{n-1} \frac{1}{2}\Bigl(\mathrm{send}(a, i, \mathrm{inl}(x))(\beta_i) + \mathrm{send}(a, i, \mathrm{inr}(y))(\beta_i)\Bigr).
+\]
+Each $W_{B, x, y}(a, \beta) \ge 0$, and summing over $\beta \in \{0, 1\}^n$ then $a \in S$ yields $\sum_{z \in \Omega} W_{B, x, y}(z) = \sum_{a \in S} \nu(a) \prod_{i=0}^{n-1} 1 = 1$.
+
+Now suppose $\mu \in \Delta([s])$, $\{A_\sigma\}_{\sigma \in [s]}$ are pure $\varepsilon$-LDP fully interactive protocols on $n$ users, $T$ rounds, and alphabet $[m]$, and $\mathrm{out}_\sigma : ([T] \to [m]) \to [c]$ are readouts. Given $d_0 \in D_P$ and $\varepsilon \in (0, 1]$, form the simulation block $B^*$ on state space $S^* := [s] \times ([T] \to [m])$ by setting:
+\begin{align*}
+  \nu^*(\sigma, t) &:= \mu(\sigma) \prod_{i=0}^{n-1} L_{A_\sigma, i}(d_0, t), \\
+  \mathrm{send}^*((\sigma, t), i, d) &:= C^{(\sigma)}_{t, i}(d) \quad (\text{the binary coin of \cref{lem:coin} for } A_\sigma), \\
+  \mathrm{readout}^*(\sigma, t) &:= \mathrm{out}_\sigma(t).
+\end{align*}
+By \cref{lem:norm}(1)--(2), $\nu^*$ is a valid probability distribution on $S^*$, and by \cref{lem:coin}(2), every $\mathrm{send}^*((\sigma, t), i, \cdot)$ is pure $\varepsilon$-LDP.
+
+\begin{lemma}[Exact Acceptance Law]\label{lem:accept}
+For every $(x, y) \in [a] \times [b]$, every $\sigma \in [s]$, and every transcript $t : [T] \to [m]$, letting $0^n \in \{0, 1\}^n$ denote the all-accept vector,
+\begin{equation}\label{eq:accept}
+  W_{B^*, x, y}\bigl((\sigma, t), 0^n\bigr) = 8^{-n} \, \mu(\sigma) \, \Prob_{A_\sigma}(x, y, t).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+By definition of $W_{B^*, x, y}$, $\nu^*$, and $C^{(\sigma)}_{t,i}(d)(0) = p_{A_\sigma, d_0}(t, i, d)$, applying \cref{lem:coin}(3) to both $\mathrm{inl}(x)$ and $\mathrm{inr}(y)$ inside each user's factor gives
+\begin{align*}
+  W_{B^*, x, y}\bigl((\sigma, t), 0^n\bigr)
+  &= \mu(\sigma) \prod_{i=0}^{n-1} L_{A_\sigma, i}(d_0, t) \cdot \frac{1}{2}\Bigl(p_{A_\sigma, d_0}(t, i, \mathrm{inl}(x)) + p_{A_\sigma, d_0}(t, i, \mathrm{inr}(y))\Bigr) \\
+  &= \mu(\sigma) \prod_{i=0}^{n-1} \frac{1}{8} \cdot \frac{1}{2}\bigl(L_{A_\sigma, i}(\mathrm{inl}(x), t) + L_{A_\sigma, i}(\mathrm{inr}(y), t)\bigr) \\
+  &= 8^{-n} \, \mu(\sigma) \, \Prob_{A_\sigma}(x, y, t). \qedhere
+\end{align*}
+\end{proof}
+
+\subsection{Block Repetition and Sequential Flattening}\label{subsec:repeat}
+Given any simulation block $B = (S, \nu, \mathrm{send}, \mathrm{readout})$, a fallback output $b_0 \in [c]$, and $L \in \N$, define the \emph{first-hit selector} $\mathrm{sel}_{B, b_0, L} : \Omega^L \to [c]$ recursively by $\mathrm{sel}_{B, b_0, 0}() = b_0$ and, for $v = ((a_0, \beta_0), v') \in \Omega \times \Omega^L$,
+\[
+  \mathrm{sel}_{B, b_0, L+1}((a_0, \beta_0), v') := \begin{cases}
+    \mathrm{readout}(a_0) & \text{if } \beta_0 = 0^n, \\
+    \mathrm{sel}_{B, b_0, L}(v') & \text{otherwise.}
+  \end{cases}
+\]
+Let $\ell_{x,y}(z) := \mathbf{1}_{R(x, y, z) = 0} \in \{0, 1\}$, and define the block-repetition risk
+\[
+  \mathrm{risk}_{B, x, y}(b_0, L) := \sum_{v \in \Omega^L} \left(\prod_{j=0}^{L-1} W_{B, x, y}(v_j)\right) \ell_{x,y}\bigl(\mathrm{sel}_{B, b_0, L}(v)\bigr).
+\]
+
+\begin{lemma}[Geometric Failure Decay]\label{lem:many}
+Suppose $p \le 1$ satisfies $\sum_{a \in S} W_{B, x, y}(a, 0^n) = p$ and $\sum_{a \in S} W_{B, x, y}(a, 0^n)\, \ell_{x,y}(\mathrm{readout}(a)) \le p/4$. Then for every $L \in \N$,
+\[
+  \mathrm{risk}_{B, x, y}(b_0, L) \le \frac{1}{4} + (1 - p)^L.
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $L$. For $L = 0$, $\mathrm{risk}_{B, x, y}(b_0, 0) = \ell_{x,y}(b_0) \le 1 \le \frac{1}{4} + 1$. For $L + 1$, write $W = W_{B, x, y}$, $Q = \sum_{a \in S} W(a, 0^n) \ell_{x,y}(\mathrm{readout}(a))$, and for each tail $v' \in \Omega^L$, let $V(v') = \prod_{j=0}^{L-1} W(v'_j)$ and $R(v') = \ell_{x,y}(\mathrm{sel}_{B, b_0, L}(v'))$. For every head element $z = (a, \beta) \in \Omega$,
+\[
+  W(z) V(v') \ell_{x,y}(\mathrm{sel}_{B, b_0, L+1}(z, v'))
+  = W(z) V(v') R(v') + V(v')\, \mathbf{1}_{\beta = 0^n}\, W(z)\bigl(\ell_{x,y}(\mathrm{readout}(a)) - R(v')\bigr).
+\]
+Summing over $z \in \Omega$ and using $\sum_z W(z) = 1$ and $\sum_a W(a, 0^n) = p$ gives $V(v') Q + (1 - p) V(v') R(v')$. Summing next over $v' \in \Omega^L$ and using $\sum_{v'} V(v') = (\sum_z W(z))^L = 1$ yields
+\[
+  \mathrm{risk}_{B, x, y}(b_0, L + 1)
+  = Q + (1 - p)\, \mathrm{risk}_{B, x, y}(b_0, L)
+  \le \frac{p}{4} + (1 - p)\!\left(\frac{1}{4} + (1 - p)^L\right)
+  = \frac{1}{4} + (1 - p)^{L+1},
+\]
+where the inequality uses $Q \le p/4$, the induction hypothesis, and $1 - p \ge 0$.
+\end{proof}
+
+\begin{lemma}[Sequential Implementation]\label{lem:implement}
+For any simulation block $B$, fallback $b_0 \in [c]$, and $L \in \N$, if $\mathrm{risk}_{B, x, y}(b_0, L) \le 1/3$ for all $(x, y) \in [a] \times [b]$, then $\mathsf{SeqSolves}(P, \varepsilon, 1/3, L n)$ holds (in fact, via a non-interactive protocol with binary message alphabet $\{0, 1\}$).
+\end{lemma}
+
+\begin{proof}
+Take the finite public seed space to be $S^L$ (identified with $[|S|^L]$) equipped with the product distribution $\vec{a} = (a_0, \dots, a_{L-1}) \mapsto \prod_{j=0}^{L-1} \nu(a_j)$. Identify $[L n]$ with $[L] \times [n]$ via a bijection $u \leftrightarrow (j(u), i(u))$. For seed $\vec{a} \in S^L$, define the sequential protocol $F_{\vec{a}}$ on $L n$ users with message alphabet $\{0, 1\}$ by letting user $u$ ignore prior messages and apply $\mathrm{send}(a_{j(u)}, i(u), \cdot)$. Pure $\varepsilon$-LDP holds immediately from the $\varepsilon$-LDP property of $B.\mathrm{send}$. Identifying $(\vec{a}, t) \in S^L \times \{0, 1\}^{Ln}$ with $v \in \Omega^L$ via $v_j = (a_j, (t_{(j, i)})_{i \in [n]})$, the readout outputs $\mathrm{sel}_{B, b_0, L}(v)$, and for every $(x, y)$,
+\[
+  \left(\prod_{j=0}^{L-1} \nu(a_j)\right) \Prob_{F_{\vec{a}}}(x, y, t)
+  = \prod_{j=0}^{L-1} W_{B, x, y}(v_j).
+\]
+Summing over $(\vec{a}, t)$ weighted by $\ell_{x,y}(\mathrm{sel}_{B, b_0, L}(v))$ yields exactly $\mathrm{risk}_{B, x, y}(b_0, L) \le 1/3$.
+\end{proof}
+
+\subsection{Completing the Proof}\label{subsec:finish}
+\begin{proof}[Proof of \cref{thm:main}]
+We establish \eqref{eq:sim-bound}. Let $\varepsilon \in (0, 1]$, let $P = (a, b, c, R)$ be a finite task, and assume $\mathsf{FullSolves}(P, \varepsilon, 1/4, n)$ with witness $(T, m, s, \mu, \{A_\sigma\}, \{\mathrm{out}_\sigma\})$.
+
+\emph{Case 1: $D_P$ is empty.} Then $[a]$ is empty, so taking $N = 1$, $m' = 0$, the same seed distribution $\mu$, and the vacuous protocol on $D_P = \emptyset$ satisfies privacy and the error bound vacuously, while $1 \le 1 + 21n \le e^{21n}$.
+
+\emph{Case 2: $D_P$ is nonempty.} Pick any reference datum $d_0 \in D_P$ and form the simulation block $B^*$ of \cref{subsec:block}. Because $\sum_{z \in S^*} \nu^*(z) = 1$, the state space $S^*$ is nonempty; pick any $z_0 \in S^*$ and set $b_0 := \mathrm{readout}^*(z_0) \in [c]$. Choose
+\[
+  L := 12 \cdot 8^n, \qquad p := 8^{-n} \in (0, 1], \qquad N := L n = 12 \cdot 8^n \cdot n.
+\]
+We verify the three required estimates:
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \emph{Block hypotheses.} For every $(x, y) \in [a] \times [b]$, summing \eqref{eq:accept} over $(\sigma, t) \in S^*$ and applying \cref{lem:norm}(3) and $\sum_\sigma \mu(\sigma) = 1$ gives
+  \[
+    \sum_{(\sigma, t) \in S^*} W_{B^*, x, y}\bigl((\sigma, t), 0^n\bigr)
+    = 8^{-n} \sum_{\sigma \in [s]} \mu(\sigma) \sum_{t} \Prob_{A_\sigma}(x, y, t)
+    = 8^{-n} = p.
+  \]
+  Likewise, weighting \eqref{eq:accept} by $\ell_{x,y}(\mathrm{out}_\sigma(t))$ and applying the $1/4$-error guarantee of the fully interactive family gives
+  \[
+    \sum_{(\sigma, t) \in S^*} W_{B^*, x, y}\bigl((\sigma, t), 0^n\bigr)\, \ell_{x,y}(\mathrm{readout}^*(\sigma, t))
+    = 8^{-n} \sum_{\sigma \in [s]} \mu(\sigma) \sum_{t} \Prob_{A_\sigma}(x, y, t)\, \ell_{x,y}(\mathrm{out}_\sigma(t))
+    \le \frac{8^{-n}}{4} = \frac{p}{4}.
+  \]
+  \item \emph{Miss probability.} Since $p \in [0, 1]$ and $L p = 12$, Bernoulli's inequality yields $(1 + p)^L \ge 1 + L p = 13 \ge 12$. Combined with $(1 - p)(1 + p) = 1 - p^2 \le 1$, we obtain $(1 - p)^L (1 + p)^L \le 1$, so $(1 - p)^L \le 1/12$. By \cref{lem:many}, $\mathrm{risk}_{B^*, x, y}(b_0, L) \le \frac{1}{4} + \frac{1}{12} = \frac{1}{3}$ for every $(x, y)$. \cref{lem:implement} therefore yields $\mathsf{SeqSolves}(P, \varepsilon, 1/3, N)$.
+  \item \emph{Sample-complexity bound.} If $n = 0$, then $N = 0 \le 1 = e^0$. If $n \ge 1$, applying $1 + x \le e^x$ gives $12 \le 1 + 12n \le e^{12n}$, $8^n \le (1 + 8)^n \le e^{8n}$, and $n \le 1 + n \le e^n$. Multiplying these three inequalities yields
+  \[
+    N = 12 \cdot 8^n \cdot n \le e^{12n} \cdot e^{8n} \cdot e^n = e^{21n}.
+  \]
+\end{enumerate}
+This proves \eqref{eq:sim-bound}. Finally, if \texttt{Goal} held with parameters $(\varepsilon, (P_k), (n_k))$, instantiating its universal quantifier at $C = 21 > 0$ would produce $k_0$ such that no $N \le e^{21 n_{k_0}}$ satisfies $\mathsf{SeqSolves}(P_{k_0}, \varepsilon, 1/3, N)$, directly contradicting \eqref{eq:sim-bound} applied to $\mathsf{FullSolves}(P_{k_0}, \varepsilon, 1/4, n_{k_0})$.
+\end{proof}
+
+\begin{remark}[Strength of the Simulation and Role of Public Randomness]\label{rem:remarks}
+The simulation established in \cref{thm:main} is strictly stronger than mere sequentiality in three respects: (i) the resulting protocol is \emph{non-interactive} (each user ignores all preceding messages); (ii) every user transmits only a single bit ($m' = 2$); and (iii) the sample complexity $12 \cdot 8^n \cdot n$ is completely independent of the round complexity $T$, message alphabet size $m$, seed size $s$, and relation size of the original protocol. On the other hand, the simulation uses substantial finite public randomness (to share $L = 12 \cdot 8^n$ candidate transcripts drawn on $d_0$), matching the model of Joseph, Mao, and Roth~\cite{joseph2020exponential} in which public randomness is unrestricted. Notice also that $8^n = 2^{3n}$, so even the constant~$21$ in $e^{21n}$ can be tightened easily (and for $\varepsilon \in (0, 1]$, scaling the acceptance test by $2 e^{\varepsilon}$ rather than~$8$ gives an explicit $O(n (2 e^\varepsilon)^n)$ bound).
+\end{remark}
+
+\Needspace{10\baselineskip}
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The refutation documented in this report was contributed in pull request~\#130~\cite{br_pr130} in the file \texttt{proofs/CS-C-PRIV-0149.whole.lean} and proves the exact target declaration
+\begin{quote}\centering\small
+\texttt{theorem BR.solution :}\\[1pt]
+\texttt{$\neg$ (Boundless.Problems.Curated.SuperExponentialSequentialFullLdpSeparation.Goal)}\\[2pt]
+\textrm{against} \quad \texttt{Boundless.Problems.Curated.SuperExponentialSequentialFullLdpSeparation}~\cite{br_openproblems_priv0149}.
+\end{quote}
+
+\begin{itemize}\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
+  \item \textbf{Formal proof structure.} Inside namespace \texttt{Simulation}, the Lean~4.36.0 proof mirrors \cref{sec:proof} directly: \texttt{chain}, \texttt{nn}, \texttt{norm}, and \texttt{total} prove \cref{lem:norm}; \texttt{yes}, \texttt{small}, \texttt{coin}, \texttt{ratio}, \texttt{priv}, and \texttt{cancel} prove \cref{lem:coin}; \texttt{Block}, \texttt{block}, and \texttt{accept} construct $B^*$ and prove \cref{lem:accept}; \texttt{select}, \texttt{loss}, \texttt{risk}, and \texttt{many} prove \cref{lem:many}; \texttt{join}, \texttt{flat}, \texttt{flatten}, and \texttt{implement} prove \cref{lem:implement}; \texttt{miss}, \texttt{cost}, and \texttt{simulate} prove \eqref{eq:sim-bound}; and \texttt{BR.solution} instantiates $C = 21$ to establish \cref{thm:main}.
+  \item \textbf{Cloud comparator verification.} The authoritative ephemeral GitHub Actions workflow (\texttt{verify-solution.yml}, run~\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50723105537}{\texttt{50723105537}}, job \texttt{comparator-paranoid}) passed on commit \texttt{8ff1d8f19160b0b39b4b7d851cec7c744f5cf36d} via Lean FRO's sandboxed \texttt{lake comparator --paranoid} inside network-isolated \texttt{bubblewrap}. All six checkers accepted the solution: Lean paranoid kernel, \texttt{lean4lean} (15{,}228 declarations), \texttt{nanoda}, \texttt{con-leche} (15{,}227 declarations, \texttt{--verified}), \texttt{con-ron} (15{,}227 declarations, \texttt{--verified}), and the Lean default kernel (\emph{``Your solution is okay!''}).
+  \item \textbf{Axioms and hygiene.} Per pull request~\#130~\cite{br_pr130}, checking under Lean~4.36.0 reported 0~errors, 0~warnings, and a clean forbidden-token scan; \texttt{\#print axioms BR.solution} returned only the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+  \item \textbf{Merge record.} Pull request~\#130 (head SHA \texttt{cce08a22c83a1911fb474c275024ce7acad7745b}) was squash-merged into \texttt{BoundlessResearch/OpenProblems} on December~21, 2026\\
+  (\texttt{2026-12-21T04:15:51Z}), with merge commit \texttt{26f7c88fe9a91dc56cbf4fe5c60a71901e695107}, and recorded via promotion pull request~\#134 (\texttt{2026-12-21T04:16:00Z}).
+  \item \textbf{Attribution, sponsorship, and licensing.} Primary refutation credit belongs to \texttt{@ShaoweiWangGZHU} per \texttt{AGENTS.txt}~\S8 (refutations carry the same primary standing as positive proofs). OpenAI ChatGPT / Codex (GPT-6), Lean~4.36.0, Mathlib~4.36.0, \texttt{leanchecker}, and Python assisted with the proof and checks as disclosed in pull request~\#130. The formalization is a pre-existing Boundless Research platform formalization (\texttt{contact email: boundlessresearchteam@gmail.com}) under \texttt{AGENTS.txt}~\S8.2. No problem sponsors or bounties are registered for \texttt{CS-C-PRIV-0149}. Per \texttt{AGENTS.txt}~\S9, repository content and derivative reports are subject to the Boundless Research Non-Commercial Research License and Anthropic PBC training-corpus prohibition.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
