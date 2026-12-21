@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2017-1d7a47?style=for-the-badge" alt="Verified Proofs: 17"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2018-1d7a47?style=for-the-badge" alt="Verified Proofs: 18"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%205-1c4169?style=for-the-badge" alt="Preprints: 5"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,14 +42,14 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 17 merged proofs · 5 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 18 merged proofs · 5 preprints · 39 curated bundles · 21 `.lean` modules
 
-**Status breakdown:** 4,823 open · 2 partial · 165 claimed · 30 known · 8 solved · 8 refuted · 3 retired
+**Status breakdown:** 4,822 open · 2 partial · 165 claimed · 30 known · 9 solved · 8 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
-| `cs.B` Computer Networks | Computer Science | 3 | 209 | 200 | 144 | `███████░░░` 68.9% |
+| `cs.B` Computer Networks | Computer Science | 3 | 209 | 199 | 144 | `███████░░░` 68.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 450 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 329 | 319 | 207 | `██████░░░░` 62.9% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 288 | 270 | 113 | `████░░░░░░` 39.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**17 community-verified proof(s) merged** · **8** solved · **2** partial · **8** refuted · **5** PDF preprint(s)
+**18 community-verified proof(s) merged** · **9** solved · **2** partial · **8** refuted · **5** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-B-NET-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0075) | Must every $n$-vertex graph with broadcast time at most $(1+\epsilon)\log_2 n$ have $n+\tilde\… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701010700) |
 | [`CS-J-MECH-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0069) | Does EF1 always exist for prescribed groups of five and one under monotone valuations? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700999164) |
 | [`CS-C-PRIV-0143`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0143) | Li–Miklau reduction hypothesis: does every rank-$r$ strategy $A$ admit an $r\times n$ strategy… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0143.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700977936) |
 | [`CS-B-NET-0061`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0061) | Does every circulant graph admit a bandwidth-optimal breadth-first-broadcast allgather schedul… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0061.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700968154) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-E-DB-0103`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0103) | For binary joins with heterogeneous size and degree bounds, is the polymatroid bound attained… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0103.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700915412) |
 | [`CS-E-STRM-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0014) | Memory for triangles in a dynamic graph stream | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-STRM-0014/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50689345262) · [PDF](preprints/CS-E-STRM-0014-Baseline-Deterministic-One-Pass-State-Bounds-December-21-2026/article.pdf) |
 | [`CS-C-PRIV-0147`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0147) | Is there a lower-triangular Toeplitz factorization of the counting matrix with bounded sensiti… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0147/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50625799216) |
-| [`CS-C-PRIV-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0073) | Edge-private triangle counting: does the lower bound hold for every privacy level? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0073/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50625788488) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
