@@ -5,7 +5,7 @@ Open Problem CS-G-GR-0002:
 Does every obtuse triangle have a periodic billiard path?
 
 Primary sources:
-- George Tokarsky, Alexey Garber, Boyan Marinov, and Kenneth Moore,
+- George Tokarsky, Jacob Garber, Boyan Marinov, and Kenneth Moore,
   "One Hundred and Twelve Point Three Degree Theorem", arXiv:1808.06667.
 - W. Patrick Hooper and Richard Evan Schwartz,
   "Billiards in Nearly Isosceles Triangles", arXiv:0807.3498.
