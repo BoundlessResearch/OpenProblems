@@ -5,10 +5,11 @@ for some constant `ε > 0`?
 
 Source: Aleksandar Cvetković and Vladimir Yu. Protasov, "Maximal acyclic subgraphs and closest
 stable matrices" (arXiv:1912.03783, 2020), p. 2: "It is not known if efficient algorithms exist to
-obtain an approximate solution with a factor δ > 1/2, and most likely the answer is negative."
+obtain an approximate solution with a factor δ > 1/2, and most likely the answer is negative [18]."
 Taking the better of a vertex ordering and its reverse gives a trivial `1/2`-approximation; beating
-`1/2` is Unique-Games-hard (Guruswami–Håstad–Manokaran–Raghavendra–Charikar, FOCS 2008), and no
-unconditional polynomial-time `(1/2 + ε)`-approximation is known. Complement problem (minimum
+`1/2` is Unique-Games-hard (Guruswami–Manokaran–Raghavendra, FOCS 2008; Guruswami–Håstad–Manokaran–
+Raghavendra–Charikar, SICOMP 2011). No polynomial-time `(1/2 + ε)`-approximation is known, and
+unconditional inapproximability remains open. Complement problem (minimum
 feedback arc set, constant-factor approximation) is Boundless CS-F-ALG-0111.
 
 What `Goal` states: there is a constant `δ = 1/2 + a/b ∈ (1/2, 1)` and a uniform polynomial-time
