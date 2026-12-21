@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2039-1d7a47?style=for-the-badge" alt="Verified Proofs: 39"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2025-1c4169?style=for-the-badge" alt="Preprints: 25"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2029-1c4169?style=for-the-badge" alt="Preprints: 29"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,056 problems · 2,671 Lean 4 stated (52.8%) · 39 merged proofs · 25 preprints · 56 curated bundles · 33 `.lean` modules
+**Overall:** 5,056 problems · 2,671 Lean 4 stated (52.8%) · 39 merged proofs · 29 preprints · 56 curated bundles · 33 `.lean` modules
 
 **Status breakdown:** 4,818 open · 2 partial · 165 claimed · 30 known · 19 solved · 19 refuted · 3 retired
 
@@ -110,13 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**39 community-verified proof(s) merged** · **19** solved · **2** partial · **19** refuted · **25** PDF preprint(s)
+**39 community-verified proof(s) merged** · **19** solved · **2** partial · **19** refuted · **29** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-J-MECH-0133`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0133) | Is there an $\Omega(\sqrt n)$ lower bound for randomized strategyproof minimum-utility obnoxio… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0133.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50773594366) |
 | [`CS-J-FAIR-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0004) | Risk--utility Pareto frontier for Fair Risk Control | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0004/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50768580254) |
-| [`CS-E-DM-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0013) | Does Greedy++ find a $(1+O(1/\sqrt T))$-approximate densest subgraph after $T$ passes? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DM-0013.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50761300858) |
+| [`CS-E-DM-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0013) | Does Greedy++ find a $(1+O(1/\sqrt T))$-approximate densest subgraph after $T$ passes? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DM-0013.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50761300858) · [PDF](preprints/CS-E-DM-0013-Refutation-Of-Graph-Independent-Iterative-Peeling-Convergence-December-21-2026/article.pdf) |
 | [`CS-H-LT-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0033) | Is the noiseless query complexity of geometric sorting from counterexamples $O(d\log n)$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0033.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752955321) · [PDF](preprints/CS-H-LT-0033-Refuting-Geometric-Sorting-Counterexamples-Bound-December-21-2026/article.pdf) |
 | [`CS-A-SYS-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0039) | Random access in DNA storage: are the optimal expected sample complexities $T_{\max}(q,n,k)$ a… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0039.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752196684) · [PDF](preprints/CS-A-SYS-0039-Refuting-DNA-Random-Access-Monotonicity-December-21-2026/article.pdf) |
 | [`CS-F-ALG-0091`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0091) | Salamon–Galpin conjecture: is the workload-dependent series-parallel slowdown at most $4/3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0091.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752151086) · [PDF](preprints/CS-F-ALG-0091-Refuting-Four-Thirds-Series-Parallel-Slowdown-Conjecture-December-21-2026/article.pdf) |
