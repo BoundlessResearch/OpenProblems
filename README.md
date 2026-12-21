@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2024-1d7a47?style=for-the-badge" alt="Verified Proofs: 24"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%206-1c4169?style=for-the-badge" alt="Preprints: 6"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%207-1c4169?style=for-the-badge" alt="Preprints: 7"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 24 merged proofs · 6 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 24 merged proofs · 7 preprints · 39 curated bundles · 21 `.lean` modules
 
 **Status breakdown:** 4,816 open · 2 partial · 165 claimed · 30 known · 13 solved · 10 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**24 community-verified proof(s) merged** · **13** solved · **2** partial · **10** refuted · **6** PDF preprint(s)
+**24 community-verified proof(s) merged** · **13** solved · **2** partial · **10** refuted · **7** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-B-NET-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0073) | Must every $n$-vertex graph with broadcast time at most $\lceil\log_2 n\rceil+c$ have $n+\Omeg… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0073.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50702560421) · [PDF](preprints/CS-B-NET-0073-Linear-Edge-Overhead-Relaxed-Broadcast-Graphs-December-21-2026/article.pdf) |
-| [`CS-J-MECH-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0045) | Does every strictly 2-Lipschitz ordinal aggregator have an asynchronous cycling instance? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701062118) |
+| [`CS-J-MECH-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0045) | Does every strictly 2-Lipschitz ordinal aggregator have an asynchronous cycling instance? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701062118) · [PDF](preprints/CS-J-MECH-0045-Refuting-Universal-Cycling-Strictly-2-Lipschitz-Aggregators-December-21-2026/article.pdf) |
 | [`CS-J-MECH-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0051) | Can tournament rules of every size achieve 2-NM with selfishness parameter one? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0051.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701032393) |
 | [`CS-C-PRIV-0151`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0151) | Does example-level DP-SGD need at most $K$ times the noise of user-level DP-SGD, $\sigma_{\mat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0151.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700987950) |
 | [`CS-D-LANG-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0045) | Can a copyless cost register automaton sum the positions of all 1s in its input? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701103425) |
