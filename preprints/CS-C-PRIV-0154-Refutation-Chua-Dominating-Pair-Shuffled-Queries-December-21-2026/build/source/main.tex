@@ -1,0 +1,318 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Refutation of Chua et al.'s Gaussian-Mixture Dominating-Pair Conjecture for Shuffled Adaptive Batch Linear Queries},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\newcommand{\cN}{\mathcal N}
+\DeclareMathOperator{\ABLQ}{ABLQ}
+
+\title{Refutation of Chua et al.'s Gaussian-Mixture Dominating-Pair Conjecture for Shuffled Adaptive Batch Linear Queries}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research Platform Pre-Formalized (contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: Google Gemini.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We formally refute Conjecture~3.2 of Chua, Ghazi, Kamath, Kumar, Manurangsi, Sinha, and Zhang (ICML~2024), formalized as Boundless Research Open Problem \texttt{CS-C-PRIV-0154}. The conjecture asserts that for the shuffled adaptive batch linear query mechanism $\ABLQ_S$—the standard abstraction of multi-step differentially private stochastic gradient descent (DP-SGD) with random-permutation batching—the Gaussian-mixture pair $P_S = \frac{1}{T}\sum_{t=1}^T \cN(2e_t, \sigma^2 I_T)$ and $Q_S = \frac{1}{T}\sum_{t=1}^T \cN(e_t, \sigma^2 I_T)$ dominates $(\ABLQ_S(x), \ABLQ_S(x'))$ in hockey-stick divergence $D_{e^\varepsilon}$ for every adaptive query method $A$, every zero-out adjacent dataset pair $x \to_z x'$, and every $\varepsilon \in \R$. We construct an explicit, minimal counterexample at $T=2$, $b=1$, $d=1$, $\sigma=1$, and $\varepsilon=0$ (total variation distance) in which the second-step query adaptively flips the sign of the target record from $+1$ to $-1$ whenever the first noisy release satisfies $y_0 \ge 1/2$. By folding the second-coordinate integral onto $(0,\infty)$ via $y_1 \leftrightarrow -y_1$, we show that the adaptive sign flip increases the $y_1$-slice integrand pointwise through the convex supermodularity of $u \mapsto \max(0,u)$, with strict inequality on the positive-measure rectangle $(y_0, y_1) \in (1,2) \times (4,5)$. Integrating via Fubini's theorem yields $D_1(P_S \| Q_S) < D_1(\ABLQ_S(x) \| \ABLQ_S(x'))$. The entire proof is machine-checked in Lean~4 using only standard foundational axioms.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+Differentially private stochastic gradient descent (DP-SGD)~\cite{abadi2016deep} is the primary algorithm for training machine learning models with formal privacy guarantees. While most theoretical privacy accountants analyze DP-SGD under \emph{Poisson subsampling}—where each example is included independently in every minibatch with probability $q$—practical deep learning libraries (such as TensorFlow Privacy, Opacus, and JAX-based pipelines) overwhelmingly implement \emph{random shuffling}: the dataset of $n = bT$ records is permuted uniformly at random and partitioned into $T$ disjoint minibatches of fixed size $b$.
+
+In an influential ICML~2024 paper, Chua et al.~\cite{chua2024private} demonstrated that treating shuffled DP-SGD as if it were Poisson-subsampled can severely underestimate privacy loss. To formalize the exact privacy profile of random shuffling, they modeled one epoch of shuffled DP-SGD as the \emph{shuffled adaptive batch linear query} mechanism $\ABLQ_S$, and identified a concrete non-adaptive worst-case instance whose output distribution pair shifts to
+\begin{equation}\label{eq:ps-qs-intro}
+P_S = \frac{1}{T}\sum_{t=1}^T \cN(2e_t, \sigma^2 I_T), \qquad
+Q_S = \frac{1}{T}\sum_{t=1}^T \cN(e_t, \sigma^2 I_T) \qquad \text{on } \R^T.
+\end{equation}
+Using the dominating-pair framework of Zhu, Dong, and Wang~\cite{zhu2022optimal}, Chua et al.\ posed their central open problem (\textbf{Conjecture~3.2} of~\cite{chua2024private}, formalized as \texttt{CS-C-PRIV-0154}):
+\begin{quote}
+\emph{``The pair $(P_S, Q_S)$ tightly dominates $\ABLQ_S$ for all adaptive query methods $A$.''}
+\end{quote}
+If true, Conjecture~3.2 would reduce exact privacy accounting for arbitrary adaptive shuffled DP-SGD runs to computing the hockey-stick divergence $D_{e^\varepsilon}(P_S \| Q_S)$ of a single closed-form Gaussian mixture pair. Subsequent work by Feldman and Shenfeld~\cite{feldman2026random} established upper bounds for shuffling via random allocation among clones, while noting that exact dominance of $(P_S, Q_S)$ remained open.
+
+\begin{table}[ht]
+\centering
+\caption{Landscape of privacy accounting and dominating pairs for batch-query mechanisms.}
+\label{tab:priv-landscape}
+\begin{tabular}{@{}p{3.4cm}p{3.4cm}p{3.7cm}p{4.2cm}@{}}
+\toprule
+\textbf{Sampling / Reference} & \textbf{Candidate Pair} & \textbf{Adaptivity Status} & \textbf{Key Result} \\
+\midrule
+Poisson subsampling~\cite{zhu2022optimal} & $((1-q)\cN(0,\sigma^2)+q\cN(1,\sigma^2),\, \cN(0,\sigma^2))$ & Dominates all adaptive queries & Exact tight dominating pair via convexity \\
+Random allocation~\cite{feldman2026random} & Clone-allocation mixture bounds & Upper bounds for adaptive queries & Sound upper bounds; does not equal $(P_S, Q_S)$ \\
+Shuffled $\ABLQ_S$~\cite{chua2024private} & $(P_S, Q_S)$ in \eqref{eq:ps-qs-intro} & Tight for non-adaptive $\psi_t(x)=x$ & Conjectured universal dominance (Conj.~3.2) \\
+\textbf{This work (\texttt{CS-C-PRIV-0154})} & \textbf{Adaptive sign-flip at $T=2, b=1, d=1, \sigma=1$} & \textbf{Adaptive $\psi_1$ depends on $\mathbf{1}_{y_0 < 1/2}$} & \textbf{Refutes Conj.~3.2 strictly at $\varepsilon = 0$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Significance of the refutation.}
+Our formal disproof settles Conjecture~3.2 in the negative and uncovers a fundamental structural phenomenon separating random shuffling from Poisson subsampling. Under Poisson subsampling, knowing the past outputs reveals nothing about whether the target record will appear in a future batch, so adaptivity cannot concentrate distinguishing mass beyond the non-adaptive worst case. Under random shuffling without replacement, however, observing a large first-step output $y_0 \ge 1/2$ provides posterior evidence that the target record has \emph{already appeared} in batch~$0$ (under $x$) or is absent (under $x'$), whereas a small $y_0 < 1/2$ shifts posterior mass toward the target appearing in batch~$1$. An adaptive adversary can exploit this posterior correlation by flipping the sign of the target's gradient in step~$1$ conditioned on $y_0 \ge 1/2$, aligning the two mixture modes in a way that strictly increases the total variation distance $D_1$ above $D_1(P_S \| Q_S)$. Consequently, any sound privacy accountant for shuffled DP-SGD \emph{must} account for adaptive correlation across batches and cannot rely on $(P_S, Q_S)$ as a universal dominating pair.
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We adopt the exact formalization in \texttt{Boundless.Problems.Curated.ShuffledAblqDominatingPair}.
+
+\begin{definition}[Hockey-stick divergence and Gaussian densities]\label{def:hs}
+For probability measures $P, Q$ on a measurable space $(\Omega, \mathcal{F})$ and $\varepsilon \in \R$, the \emph{hockey-stick divergence} is
+\[
+D_{e^\varepsilon}(P \| Q) := \sup_{E \in \mathcal{F}} \bigl(P(E) - e^\varepsilon Q(E)\bigr).
+\]
+At $\varepsilon = 0$, $D_1(P \| Q) = \sup_{E \in \mathcal{F}} (P(E) - Q(E))$ is the total variation distance. For $\mu \in \R^D$ and $\sigma > 0$, let $g_{\mu,\sigma}(y) = \prod_{j=1}^D \frac{1}{\sqrt{2\pi\sigma^2}}\exp\bigl(-\frac{(y_j - \mu_j)^2}{2\sigma^2}\bigr)$ denote the density of $\cN(\mu, \sigma^2 I_D)$ on $\R^D$, and write $\phi_\mu(x) := \frac{1}{\sqrt{2\pi}} e^{-(x-\mu)^2/2}$ for the one-dimensional unit-variance density.
+\end{definition}
+
+\begin{definition}[Shuffled adaptive batch linear query mechanism $\ABLQ_S$]\label{def:ablq}
+Fix integers $T, b, d \ge 1$, noise scale $\sigma > 0$, and a record space $X$. An \emph{adaptive query method} $A$ consists of functions $\psi_t : (\R^d)^{t-1} \times (X \cup \{\bot\}) \to \R^d$ ($t = 0,\dots,T-1$) such that for all histories $h \in (\R^d)^t$:
+\begin{enumerate}
+    \item $\psi_t(h, \bot) = 0$ (the ghost record $\bot$ maps to zero);
+    \item $\|\psi_t(h, x)\|_2 \le 1$ for all $x \in X$;
+    \item $h \mapsto \psi_t(h, \tilde{x})$ is measurable for every $\tilde{x} \in X \cup \{\bot\}$.
+\end{enumerate}
+Given a dataset $x \in (X \cup \{\bot\})^{bT}$, the output law $\ABLQ_S(A, \sigma; x)$ on $(\R^d)^T$ is the measure with Lebesgue density
+\[
+p_{A,\sigma,x}(y) = \frac{1}{(bT)!} \sum_{\pi \in S_{bT}} \prod_{t=0}^{T-1} g_{\mu_t(\pi, y_{<t}),\, \sigma}(y_t), \qquad
+\mu_t(\pi, y_{<t}) := \sum_{j=0}^{b-1} \psi_t\bigl(y_{<t},\, x_{\pi(tb+j)}\bigr).
+\]
+Two datasets $x, x' \in (X \cup \{\bot\})^{bT}$ are \emph{zero-out adjacent} ($x \to_z x'$) if there exists a unique index $i$ such that $x_j = x'_j$ for all $j \ne i$, $x_i \in X$, and $x'_i = \bot$.
+\end{definition}
+
+Let $P_S = \frac{1}{T}\sum_{t=0}^{T-1}\cN(2e_t, \sigma^2 I_T)$ and $Q_S = \frac{1}{T}\sum_{t=0}^{T-1}\cN(e_t, \sigma^2 I_T)$ on $\R^T$. Conjecture~3.2 (\texttt{Goal}) asserts that for all $T,b,d \ge 1$, $\sigma > 0$, all $X$, all adaptive query methods $A$, all $x \to_z x'$, and all $\varepsilon \in \R$,
+\begin{equation}\label{eq:conj32}
+D_{e^\varepsilon}\bigl(\ABLQ_S(A,\sigma; x) \,\big\|\, \ABLQ_S(A,\sigma; x')\bigr) \;\le\; D_{e^\varepsilon}(P_S \| Q_S).
+\end{equation}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- Refutation of \texttt{CS-C-PRIV-0154}]\label{thm:main}
+Conjecture~3.2 (\eqref{eq:conj32}, \texttt{Goal}) is false. Specifically, for $T = 2$, $b = 1$, $d = 1$, $\sigma = 1$, $\varepsilon = 0$, $X = \{\mathrm{false}, \mathrm{true}\}$, and the zero-out adjacent datasets $x = (\mathrm{false}, \mathrm{true})$ and $x' = (\mathrm{false}, \bot)$, the adaptive query method $A^*$ defined by
+\[
+\psi_0^*(\mathrm{false}) = -1, \quad \psi_0^*(\mathrm{true}) = 1, \qquad
+\psi_1^*(y_0, \mathrm{false}) = -1, \quad \psi_1^*(y_0, \mathrm{true}) = \begin{cases} +1 & \text{if } y_0 < 1/2, \\ -1 & \text{if } y_0 \ge 1/2, \end{cases}
+\]
+satisfies the strict inequality
+\[
+D_1\bigl(\ABLQ_S(A^*, 1; x) \,\big\|\, \ABLQ_S(A^*, 1; x')\bigr) \;>\; D_1(P_S \| Q_S).
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+Translating $(P_S, Q_S)$ by $(-1,-1)$ on $\R^2$ (a measure-preserving diffeomorphism that preserves $D_1$) puts both the reference pair and the adaptive pair on the same coordinate plane $\R \times \R$ with identical null density $q_{\mathrm{ref}}$:
+\begin{align}
+p_{\mathrm{ref}}(y_0, y_1) &= \tfrac{1}{2}\bigl(\phi_{-1}(y_0)\phi_1(y_1) + \phi_1(y_0)\phi_{-1}(y_1)\bigr), \label{eq:pref}\\
+q_{\mathrm{ref}}(y_0, y_1) &= \tfrac{1}{2}\bigl(\phi_{-1}(y_0)\phi_0(y_1) + \phi_0(y_0)\phi_{-1}(y_1)\bigr), \label{eq:qref}\\
+p_{\mathrm{adapt}}(y_0, y_1) &= \tfrac{1}{2}\bigl(\phi_{-1}(y_0)\phi_{s(y_0)}(y_1) + \phi_1(y_0)\phi_{-1}(y_1)\bigr), \qquad s(y_0) := \begin{cases} 1 & y_0 < 1/2, \\ -1 & y_0 \ge 1/2. \end{cases} \label{eq:padapt}
+\end{align}
+Notice the remarkable cleanliness of this construction: under $x' = (\mathrm{false}, \bot)$, the second record is $\bot$, which is always mapped to $0$, so the adaptive rule $s(y_0)$ is \emph{never invoked} under $x'$. Thus the output law under $x'$ matches $q_{\mathrm{ref}}$ identically!
+
+By the variational identity for total variation distance of $L^1$ densities,
+\begin{align*}
+D_1(P_S \| Q_S) &\le \int_{\R^2} \max(0, p_{\mathrm{ref}} - q_{\mathrm{ref}})\,dy, \\
+\int_{\R^2} \max(0, p_{\mathrm{adapt}} - q_{\mathrm{ref}})\,dy &\le D_1\bigl(\ABLQ_S(A^*,1;x) \,\big\|\, \ABLQ_S(A^*,1;x')\bigr).
+\end{align*}
+(In fact both are equalities, and the two one-sided bounds suffice for the strict chain.) To prove $\int_{\R^2} \max(0, p_{\mathrm{ref}} - q_{\mathrm{ref}}) < \int_{\R^2} \max(0, p_{\mathrm{adapt}} - q_{\mathrm{ref}})$, we decompose by Fubini's theorem into 1D $y_1$-slices at each fixed $y_0 \in \R$:
+\begin{enumerate}
+    \item For $y_0 < 1/2$, $p_{\mathrm{adapt}}(y_0, y_1) = p_{\mathrm{ref}}(y_0, y_1)$ identically, so the slices agree.
+    \item For $y_0 \ge 1/2$, we fold the $y_1$-integral onto $(0,\infty)$ by pairing $y_1$ with $-y_1$. Using the reflection symmetry $\phi_\mu(-y_1) = \phi_{-\mu}(y_1)$, the four density differences at $(y_0, \pm y_1)$ take the exact paired form $(g_1 + h_2,\, g_2 + h_1)$ for $p_{\mathrm{ref}}$ versus $(g_1 + h_1,\, g_2 + h_2)$ for $p_{\mathrm{adapt}}$, with $g_1 \le g_2$ and $h_1 \le h_2$!
+    \item By the \emph{convex supermodularity} of $u \mapsto \max(0,u)$, the sorted pairing $(g_1+h_1, g_2+h_2)$ pointwise dominates the anti-sorted pairing $(g_1+h_2, g_2+h_1)$ for every $y_1 > 0$ and every $y_0 \ge 1/2$.
+    \item Finally, on the explicit open box $(y_0, y_1) \in (1,2) \times (4,5)$, elementary Gaussian likelihood-ratio bounds $\phi_1(y_0)/\phi_{-1}(y_0) < e^4 < \phi_0(y_1)/\phi_{-1}(y_1)$ prove $g_1 + h_1 < 0 < g_1 + h_2$ and $g_1 < g_2$, triggering \emph{strict} supermodularity on a set of Lebesgue measure $1 \times 1 = 1 > 0$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+\begin{lemma}[Convex supermodularity of $\max(0,\cdot)$]\label{lem:supermod}
+Let $g_1, g_2, h_1, h_2 \in \R$ satisfy $g_1 \le g_2$ and $h_1 \le h_2$. Then
+\begin{equation}\label{eq:supermod-weak}
+\max(0, g_1 + h_2) + \max(0, g_2 + h_1) \;\le\; \max(0, g_1 + h_1) + \max(0, g_2 + h_2).
+\end{equation}
+Moreover, if $g_1 < g_2$, $g_1 + h_1 < 0$, and $0 < g_1 + h_2$, then \eqref{eq:supermod-weak} holds with \emph{strict} inequality.
+\end{lemma}
+
+\begin{proof}
+For the weak inequality, check the four sign combinations of $(g_1 + h_2)$ and $(g_2 + h_1)$:
+\begin{itemize}
+    \item If both are $\ge 0$, the LHS is $(g_1+h_2)+(g_2+h_1) = (g_1+h_1)+(g_2+h_2) \le \max(0,g_1+h_1)+\max(0,g_2+h_2)$.
+    \item If $g_1+h_2 \ge 0$ and $g_2+h_1 < 0$, the LHS is $g_1+h_2 \le g_2+h_2 \le \max(0,g_2+h_2) \le \text{RHS}$.
+    \item If $g_1+h_2 < 0$ and $g_2+h_1 \ge 0$, the LHS is $g_2+h_1 \le g_2+h_2 \le \max(0,g_2+h_2) \le \text{RHS}$.
+    \item If both are $< 0$, the LHS is $0 \le \text{RHS}$.
+\end{itemize}
+For the strict inequality, observe that $g_2 + h_2 > g_1 + h_2 > 0$, so $\max(0, g_1+h_1) = 0$, $\max(0, g_1+h_2) = g_1+h_2$, and $\max(0, g_2+h_2) = g_2+h_2$. If $g_2 + h_1 \le 0$, then $\text{LHS} = g_1 + h_2 < g_2 + h_2 = \text{RHS}$ since $g_1 < g_2$. If $g_2 + h_1 > 0$, then $\text{LHS} = (g_1+h_2)+(g_2+h_1) = (g_1+h_1)+(g_2+h_2) < g_2 + h_2 = \text{RHS}$ since $g_1 + h_1 < 0$.
+\end{proof}
+
+\begin{lemma}[Gaussian monotonicity and ratio identity]\label{lem:gauss}
+For all $\mu_1, \mu_2, x \in \R$:
+\begin{enumerate}
+    \item $\phi_\mu(-x) = \phi_{-\mu}(x)$ and $\phi_{\mu_1}(x)/\phi_{\mu_2}(x) = \exp\!\bigl((\mu_1 - \mu_2)(2x - (\mu_1+\mu_2))/2\bigr)$;
+    \item If $\mu_1 < \mu_2$ and $(\mu_1 + \mu_2)/2 < x$, then $\phi_{\mu_1}(x) < \phi_{\mu_2}(x)$ (and weakly if $\mu_1 \le \mu_2$ and $(\mu_1+\mu_2)/2 \le x$).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Immediate from $\phi_\mu(x) = (2\pi)^{-1/2}\exp(-(x-\mu)^2/2)$ and the algebraic identity
+\[
+-\frac{(x-\mu_1)^2}{2} + \frac{(x-\mu_2)^2}{2} = \frac{(\mu_1-\mu_2)(2x - (\mu_1+\mu_2))}{2}. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Folded slice dominance and strictness on $(1,2)$]\label{lem:slice}
+For every $y_0 \in \R$,
+\begin{equation}\label{eq:slice-weak}
+\int_{\R} \max(0, p_{\mathrm{ref}}(y_0, y_1) - q_{\mathrm{ref}}(y_0, y_1))\,dy_1 \;\le\; \int_{\R} \max(0, p_{\mathrm{adapt}}(y_0, y_1) - q_{\mathrm{ref}}(y_0, y_1))\,dy_1,
+\end{equation}
+and the inequality is \emph{strict} for every $y_0 \in (1,2)$.
+\end{lemma}
+
+\begin{proof}
+For $y_0 < 1/2$, $p_{\mathrm{adapt}}(y_0,\cdot) \equiv p_{\mathrm{ref}}(y_0,\cdot)$, so equality holds. Fix $y_0 \ge 1/2$. For any integrable $f : \R \to \R$, folding via $y_1 \mapsto -y_1$ gives $\int_\R f(y_1)\,dy_1 = \int_0^\infty (f(y_1) + f(-y_1))\,dy_1$. Define
+\[
+a := \tfrac{1}{2}\phi_{-1}(y_0) > 0, \qquad c_0 := \tfrac{1}{2}\bigl(\phi_1(y_0) - \phi_0(y_0)\bigr) \ge 0,
+\]
+where $c_0 \ge 0$ follows from \cref{lem:gauss}(2) since $y_0 \ge 1/2 = (0+1)/2$. For each $y_1 > 0$, set
+\[
+g_1 := c_0 \phi_{-1}(y_1), \quad g_2 := c_0 \phi_1(y_1), \quad
+h_1 := a\bigl(\phi_{-1}(y_1) - \phi_0(y_1)\bigr), \quad h_2 := a\bigl(\phi_1(y_1) - \phi_0(y_1)\bigr).
+\]
+Since $y_1 > 0 = (-1+1)/2$, \cref{lem:gauss}(2) gives $\phi_{-1}(y_1) \le \phi_1(y_1)$, hence $g_1 \le g_2$ and $h_1 \le h_2$. Direct expansion using $\phi_\mu(-y_1) = \phi_{-\mu}(y_1)$ (and noting $s(y_0) = -1$ for $y_0 \ge 1/2$) yields the four exact identities:
+\begin{align*}
+p_{\mathrm{ref}}(y_0, y_1) - q_{\mathrm{ref}}(y_0, y_1) &= g_1 + h_2, &
+p_{\mathrm{ref}}(y_0, -y_1) - q_{\mathrm{ref}}(y_0, -y_1) &= g_2 + h_1, \\
+p_{\mathrm{adapt}}(y_0, y_1) - q_{\mathrm{ref}}(y_0, y_1) &= g_1 + h_1, &
+p_{\mathrm{adapt}}(y_0, -y_1) - q_{\mathrm{ref}}(y_0, -y_1) &= g_2 + h_2.
+\end{align*}
+Applying \cref{lem:supermod} pointwise on $(0,\infty)$ and integrating proves \eqref{eq:slice-weak}.
+
+Now suppose $y_0 \in (1,2)$ and restrict to $y_1 \in (4,5)$. Then $c_0 > 0$ (as $y_0 > 1/2$) and $\phi_{-1}(y_1) < \phi_1(y_1)$ (as $y_1 > 0$), so $g_1 < g_2$. Moreover, $\phi_0(y_1) < \phi_1(y_1)$ (as $y_1 > 1/2$), so $g_1 + h_2 > 0$. Finally, to check $g_1 + h_1 < 0$, note that $y_0 > 1 > -1/2$ implies $\phi_{-1}(y_0) < \phi_0(y_0)$, so $c_0 + a = \frac{1}{2}(\phi_1(y_0) - \phi_0(y_0) + \phi_{-1}(y_0)) < \frac{1}{2}\phi_1(y_0)$. By \cref{lem:gauss}(1),
+\[
+\frac{\phi_1(y_0)}{\phi_{-1}(y_0)} = e^{2y_0} < e^4, \qquad
+\frac{\phi_0(y_1)}{\phi_{-1}(y_1)} = e^{y_1 + 1/2} > e^{4.5} > e^4.
+\]
+Hence $\phi_1(y_0)\phi_{-1}(y_1) < \phi_{-1}(y_0)\phi_0(y_1)$, which gives
+\[
+g_1 + h_1 = (c_0 + a)\phi_{-1}(y_1) - a\phi_0(y_1) < \tfrac{1}{2}\phi_1(y_0)\phi_{-1}(y_1) - \tfrac{1}{2}\phi_{-1}(y_0)\phi_0(y_1) < 0.
+\]
+By the strict case of \cref{lem:supermod}, the nonnegative folded integrand difference $F_{\mathrm{adapt}}(y_1) - F_{\mathrm{ref}}(y_1)$ is strictly positive on $(4,5)$, a set of measure $1$. Therefore its integral over $(0,\infty)$ is strictly positive.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Verification of strict supermodularity conditions on the witness box $(y_0, y_1) \in (1,2) \times (4,5)$.}
+\label{tab:box-check}
+\begin{tabular}{@{}p{2.9cm}p{4.3cm}p{3.9cm}p{3.4cm}@{}}
+\toprule
+\textbf{Condition} & \textbf{Exact Formula} & \textbf{Bound on $(1,2)\times(4,5)$} & \textbf{Role in \cref{lem:supermod}} \\
+\midrule
+$c_0 > 0$ & $\frac{1}{2}(\phi_1(y_0) - \phi_0(y_0))$ & $y_0 > 1 > 1/2 \implies c_0 > 0$ & Ensures $g_1 < g_2$ \\
+$g_1 + h_2 > 0$ & $c_0\phi_{-1}(y_1) + a(\phi_1(y_1)-\phi_0(y_1))$ & $y_1 > 4 > 1/2 \implies \phi_1 > \phi_0$ & Upper crossing $0 < g_1 + h_2$ \\
+$\phi_1(y_0)/\phi_{-1}(y_0)$ & $\exp(2y_0)$ & $< e^4$ (since $y_0 < 2$) & Bounds $(c_0+a)/a$ \\
+$\phi_0(y_1)/\phi_{-1}(y_1)$ & $\exp(y_1 + 1/2)$ & $> e^{4.5} > e^4$ (since $y_1 > 4$) & Forces $g_1 + h_1 < 0$ \\
+Box measure & $\mathrm{vol}((1,2) \times (4,5))$ & $1 \times 1 = 1 > 0$ & Strict 2D Fubini gap \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{lemma}[Variational hockey-stick bounds and density identification]\label{lem:hs-var}
+For any two nonnegative integrable densities $p, q \in L^1(\Omega, \mu)$ with measurable $p, q$, writing $P = p\,\mu$ and $Q = q\,\mu$, we have $D_1(P \| Q) = \int_\Omega \max(0, p - q)\,d\mu$. In particular:
+\begin{enumerate}
+    \item Under the measure-preserving shift $(y_0, y_1) \mapsto (y_0 - 1, y_1 - 1)$, $D_1(P_S \| Q_S) \le \int_{\R^2} \max(0, p_{\mathrm{ref}} - q_{\mathrm{ref}})\,dy$;
+    \item Under the canonical isomorphism $(\mathrm{Fin}\,2 \to \mathrm{Fin}\,1 \to \R) \simeq \R^2$, the densities of $\ABLQ_S(A^*,1;x)$ and $\ABLQ_S(A^*,1;x')$ equal $p_{\mathrm{adapt}}$ and $q_{\mathrm{ref}}$, respectively, so $\int_{\R^2} \max(0, p_{\mathrm{adapt}} - q_{\mathrm{ref}})\,dy \le D_1(\ABLQ_S(A^*,1;x) \| \ABLQ_S(A^*,1;x'))$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For any measurable set $E \subseteq \Omega$, $P(E) - Q(E) = \int_E (p - q)\,d\mu \le \int_E \max(0, p-q)\,d\mu \le \int_\Omega \max(0, p-q)\,d\mu$, proving the upper bound. Taking the measurable Neyman--Pearson set $E^* = \{x : q(x) \le p(x)\}$ gives $P(E^*) - Q(E^*) = \int_{E^*} (p-q)\,d\mu = \int_\Omega \max(0, p-q)\,d\mu$, proving the lower bound. Parts~(1) and~(2) follow immediately from evaluating the two permutations $\mathrm{id}, (0\;1) \in S_2$ in \cref{def:ablq} and applying change of variables under measure-preserving equivalences.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:main}]
+By Fubini's theorem (valid since $p_{\mathrm{ref}}, q_{\mathrm{ref}}, p_{\mathrm{adapt}} \in L^1(\R^2)$),
+\[
+\int_{\R^2} \max(0, p_{\mathrm{adapt}} - q_{\mathrm{ref}})\,dy - \int_{\R^2} \max(0, p_{\mathrm{ref}} - q_{\mathrm{ref}})\,dy
+= \int_{\R} \Bigl(I_{\mathrm{adapt}}(y_0) - I_{\mathrm{ref}}(y_0)\Bigr)\,dy_0,
+\]
+where $I_{\mathrm{adapt}}(y_0)$ and $I_{\mathrm{ref}}(y_0)$ are the 1D $y_1$-integrals in \cref{lem:slice}. By \cref{lem:slice}, the integrand $I_{\mathrm{adapt}}(y_0) - I_{\mathrm{ref}}(y_0)$ is everywhere nonnegative and strictly positive on the interval $(1,2)$ of measure $1$, so the 2D difference is strictly positive. Combining this with \cref{lem:hs-var}(1)--(2) yields
+\begin{align*}
+D_1(P_S \| Q_S)
+&\;\le\; \int_{\R^2} \max(0, p_{\mathrm{ref}} - q_{\mathrm{ref}})\,dy
+\;<\; \int_{\R^2} \max(0, p_{\mathrm{adapt}} - q_{\mathrm{ref}})\,dy \\
+&\;\le\; D_1\bigl(\ABLQ_S(A^*,1;x) \,\big\|\, \ABLQ_S(A^*,1;x')\bigr),
+\end{align*}
+contradicting \eqref{eq:conj32} at $T=2, b=1, d=1, \sigma=1, \varepsilon=0$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\paragraph{Why adaptivity breaks non-adaptive dominance under shuffling.}
+Our counterexample uses the smallest possible non-trivial dimensions: $T = 2$ steps, batch size $b = 1$, dimension $d = 1$, and a binary sign-flip threshold $y_0 \ge 1/2$. Notice that the adaptive query does not violate the $\ell_2$ clipping bound $\|\psi_t\|_2 \le 1$, nor does it use multiple dimensions; the sole ingredient is conditioning the second-step gradient direction on the first-step noisy release. Intuitively, in the non-adaptive pair $(P_S, Q_S)$, the two permutations place the target gradient at $(+1,-1)$ or $(-1,+1)$ (shifted), spreading the distinguishing signal across two opposing quadrants of $\R^2$. When $y_0 \ge 1/2$, the adaptive rule collapses the second coordinate of the $(y_0 \text{ from } \mathrm{false})$ branch onto $-1$, matching the $(y_0 \text{ from } \mathrm{true})$ branch and sharpening the Neyman--Pearson likelihood ratio in the $y_1 < 0$ half-plane.
+
+\paragraph{Implications for DP-SGD privacy accounting.}
+Because $(P_S, Q_S)$ fails to dominate $\ABLQ_S$ even at $T=2, b=1, d=1, \varepsilon=0$, privacy accountants that compute $(\varepsilon,\delta)$ curves for shuffled DP-SGD by evaluating $D_{e^\varepsilon}(P_S \| Q_S)$ are not provably sound against adaptive gradient sequences. This provides rigorous theoretical confirmation that the random-allocation upper bounds of Feldman and Shenfeld~\cite{feldman2026random}—which are strictly looser than $(P_S, Q_S)$—cannot simply be tightened down to $(P_S, Q_S)$ without restricting adaptivity.
+
+\paragraph{Open directions.}
+Two sharp questions remain open after this refutation:
+\begin{enumerate}
+    \item \emph{Exact adaptive dominating pair for $\ABLQ_S$:} What is the true worst-case dominating pair $(P_S^{\mathrm{adapt}}, Q_S^{\mathrm{adapt}})$ over all adaptive query methods $A$, and how does its hockey-stick divergence scale with $T$ and $\sigma$ relative to $(P_S, Q_S)$ and random-allocation bounds?
+    \item \emph{Non-adaptive dominance:} Restricted to \emph{non-adaptive} query methods (where $\psi_t$ does not depend on $y_{<t}$), does $(P_S, Q_S)$ tightly dominate $\ABLQ_S$ for all $T, b, d \ge 1$, $\sigma > 0$, and $\varepsilon \in \R$?
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete disproof has been machine-checked in Lean~4 (\texttt{leanprover/lean4:v4.36.0}) and independently verified by the Boundless Research cloud Comparator workflow.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification audit trail and lemma-to-declaration mapping for \texttt{CS-C-PRIV-0154}.}
+\label{tab:audit}
+\begin{tabular}{@{}p{4.3cm}p{5.2cm}p{5.2cm}@{}}
+\toprule
+\textbf{Paper Component} & \textbf{Lean~4 Declaration} & \textbf{Verified Role} \\
+\midrule
+Gaussian helpers (\cref{lem:gauss}) & $\phi$\texttt{\_neg}, $\phi$\texttt{\_ratio}, $\phi$\texttt{\_lt\_of\_gt} & Reflection symmetry and likelihood ratios \\
+\cref{lem:supermod} & \texttt{max\_zero\_supermod}, \texttt{max\_zero\_supermod\_strict} & Weak and strict convex supermodularity \\
+Shifted densities \eqref{eq:pref}--\eqref{eq:padapt} & \texttt{pRef}, \texttt{qRef}, \texttt{pAdapt} & Measurability, nonnegativity, $L^1$ integrability \\
+\cref{lem:slice} & \texttt{integral\_fold\_pos}, \texttt{slice\_le}, \texttt{slice\_lt} & Folded slice dominance and strictness on $(1,2)$ \\
+2D Fubini strict gap & \texttt{integral\_pRef\_lt\_pAdapt} & Strict 2D integral separation via $(1,2)\times(4,5)$ \\
+\cref{lem:hs-var} & \texttt{hockeyStick\_zero\_le}, \texttt{le\_hockeyStick\_zero}, \texttt{hockeyStick\_PS\_QS\_le}, \texttt{le\_hockeyStick\_ABLQ} & Variational $D_1$ bounds and permutation densities \\
+Counterexample \& \cref{thm:main} & \texttt{counterQuery}, \texttt{xData}, \texttt{xData'}, \texttt{disprove\_goal}, \texttt{BR.solution} & Complete disproof $\neg\,\texttt{Goal}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Problem Module:} \texttt{Boundless.Problems.Curated.ShuffledAblqDominatingPair}
+    \item \textbf{Target Declaration:} \texttt{Boundless.Problems.Curated.ShuffledAblqDominatingPair.Goal} (disproved as \texttt{BR.solution : ¬ Goal})
+    \item \textbf{Proof Artifact:} \texttt{proofs/CS-C-PRIV-0154/Disproof.lean} (719 lines, PR~\#371, promoted in PR~\#378)
+    \item \textbf{Axiom Audit:} \texttt{\#print axioms BR.solution} depends solely on \texttt{[propext, Classical.choice, Quot.sound]}.
+    \item \textbf{Cloud Comparator Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803144274}
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

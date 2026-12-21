@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 52"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 41"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2052-1d7a47?style=for-the-badge" alt="Verified Proofs: 52"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2045-1c4169?style=for-the-badge" alt="Preprints: 45"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,14 +35,14 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
   </picture>
 </p>
 
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,084 problems · 2,699 Lean 4 stated (53.1%) · 52 merged proofs · 41 preprints · 84 curated bundles · 61 `.lean` modules
+**Overall:** 5,084 problems · 2,699 Lean 4 stated (53.1%) · 52 merged proofs · 45 preprints · 84 curated bundles · 61 `.lean` modules
 
 **Status breakdown:** 4,833 open · 2 partial · 165 claimed · 30 known · 27 solved · 24 refuted · 3 retired
 
@@ -110,17 +110,17 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**52 community-verified proof(s) merged** · **27** solved · **2** partial · **24** refuted · **41** PDF preprint(s)
+**52 community-verified proof(s) merged** · **27** solved · **2** partial · **24** refuted · **45** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-J-FAIR-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0040) | Minimax rates for fair regression under non-DP constraints | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0040/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50902303760) |
 | [`CS-C-PRIV-0155`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0155) | Can an $\alpha$-locally private estimator of Shannon entropy attain Issartel's Corollary 3 min… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0155.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50880893053) |
 | [`CS-C-PRIV-0145`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0145) | Does concurrent composition of interactive $\delta_j$-approximate $\rho_j$-zCDP mechanisms sat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0145.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50871289829) |
-| [`CS-J-FAIR-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0038) | Calibration-type constraints beyond classification | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0038/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50810139829) |
-| [`CS-C-PRIV-0154`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0154) | Is the Gaussian-mixture pair $(P_S,Q_S)$ a dominating pair for shuffled adaptive batch linear… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0154/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803144274) |
-| [`CS-J-FAIR-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0046) | The value of randomization for structured outputs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803826007) |
-| [`CS-C-PRIV-0146`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0146) | Is query-output-independent noise optimal for $\varepsilon$-differential privacy of a real que… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0146/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803852581) |
+| [`CS-J-FAIR-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0038) | Calibration-type constraints beyond classification | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0038/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50810139829) · [PDF](preprints/CS-J-FAIR-0038-Calibrated-Regression-Accuracy-Parity-Refutation-December-21-2026/article.pdf) |
+| [`CS-C-PRIV-0154`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0154) | Is the Gaussian-mixture pair $(P_S,Q_S)$ a dominating pair for shuffled adaptive batch linear… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0154/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803144274) · [PDF](preprints/CS-C-PRIV-0154-Refutation-Chua-Dominating-Pair-Shuffled-Queries-December-21-2026/article.pdf) |
+| [`CS-J-FAIR-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0046) | The value of randomization for structured outputs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803826007) · [PDF](preprints/CS-J-FAIR-0046-Zero-Value-Randomization-Integer-Partition-Quotas-December-21-2026/article.pdf) |
+| [`CS-C-PRIV-0146`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0146) | Is query-output-independent noise optimal for $\varepsilon$-differential privacy of a real que… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0146/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803852581) · [PDF](preprints/CS-C-PRIV-0146-Refutation-Query-Independent-Noise-Differential-Privacy-December-21-2026/article.pdf) |
 | [`CS-H-NLP-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0017) | Is the complement of the copy language a one-counter language? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0017.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50800881500) |
 | [`CS-H-FL-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0010) | Variable Delay Is Not a Penalty: Exact Stability Boundaries for Periodic Staleness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0010/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50801306643) |
 | [`CS-J-MECH-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0002) | Exact order and explicit upper bound for the worst-case ratio of anonymous pricing in k-unit a… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50801904971) |
