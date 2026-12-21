@@ -8,10 +8,11 @@ In the pure untyped $\lambda$-calculus, a numeral system is a sequence $d=(d_0,d
 
 Karim Nour, "Une réponse négative à la conjecture de E. Tronci pour les systèmes numériques typés" (*RAIRO — Theoretical Informatics and Applications* / *Informatique Théorique et Applications*, Vol. 31, No. 6, pp. 539–558, 1997/1998; HAL `hal-00381049`; uploaded to arXiv on 5 May 2009 as arXiv:0905.0574), studies E. Tronci's conjecture that every numeral system admitting a storage operator is adequate. The English abstract states verbatim: *"This paper gives a negative answer to this conjecture for the numeral systems typable in the J.-Y. Girard type system F. The E. Tronci's conjecture remains open in pure $\lambda$-calculus."*
 
-By Barendregt's theorem (Barendregt, *The Lambda Calculus: Its Syntax and Semantics*, 1984), adequacy is equivalent to $\lambda$-definability of all total recursive functions. Dropping injectivity or the storage-operator hypothesis admits non-adequate counterexamples (see Nour, *C. R. Acad. Sci. Paris* 323(I), 1996, arXiv:0905.0551; and Nour, *Notre Dame J. Formal Logic* 38(2), 1997, arXiv:0905.0755), showing that both hypotheses are necessary. The nearest site entry CS-D-LANG-0021 is a distinct programming-languages question. This is a niche, low-activity named conjecture; no resolution has appeared through December 2026.
+By Barendregt's theorem (H. P. Barendregt, *The Lambda Calculus: Its Syntax and Semantics*, North-Holland, 1984), adequacy is equivalent to $\lambda$-definability of all total recursive functions. Without the storage-operator hypothesis, non-adequate numeral systems exist: Karim Nour constructed explicit examples of non-adequate numeral systems (with $S_d$ and $Z_d$ but no $P_d$) in *"An example of a non adequate numeral system"* (*C. R. Acad. Sci. Paris* 323(I), 1996, pp. 439–442, arXiv:0905.0551) and *"A conjecture on numeral systems"* (*Notre Dame J. Formal Logic* 38(2), 1997, pp. 270–275, arXiv:0905.0755, Theorem 3, establishing mutual independence of successor, predecessor, and zero-test). The nearest site entry CS-D-LANG-0021 is a distinct programming-languages question. This is a niche, low-activity named conjecture; no resolution has appeared through December 2026.
 
 ## Sources
 
 - [Une réponse négative à la conjecture de E. Tronci pour les systèmes numériques typés (RAIRO 31(6), 1997/1998)](https://arxiv.org/abs/0905.0574)
-- [Nour, C. R. Acad. Sci. Paris 323(I), 1996 (arXiv:0905.0551)](https://arxiv.org/abs/0905.0551)
-- [Nour, Notre Dame J. Formal Logic 38(2), 1997 (arXiv:0905.0755)](https://arxiv.org/abs/0905.0755)
+- [An example of a non adequate numeral system (C. R. Acad. Sci. Paris 323(I), 1996, arXiv:0905.0551)](https://arxiv.org/abs/0905.0551)
+- [A conjecture on numeral systems (Notre Dame J. Formal Logic 38(2), 1997, arXiv:0905.0755)](https://arxiv.org/abs/0905.0755)
+- H. P. Barendregt, *The Lambda Calculus: Its Syntax and Semantics*, North-Holland, 1984.

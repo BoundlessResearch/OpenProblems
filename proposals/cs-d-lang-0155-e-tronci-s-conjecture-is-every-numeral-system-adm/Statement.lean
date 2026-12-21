@@ -105,7 +105,7 @@ def lamTrue : LamTerm := .abs (.abs (.var 1))
 /-- Church Boolean `False = λx.λy.y`. -/
 def lamFalse : LamTerm := .abs (.abs (.var 0))
 
-/-- A numeral system (Nour 2009, Section 3.1): an injective sequence `d : Nat → LamTerm`
+/-- A numeral system (Nour 1997/1998; arXiv:0905.0574): an injective sequence `d : Nat → LamTerm`
     of closed beta-normal lambda-terms admitting closed successor `S_d` and zero-test `Z_d`. -/
 def IsNumeralSystem (d : Nat → LamTerm) : Prop :=
   Function.Injective d ∧
@@ -116,7 +116,7 @@ def IsNumeralSystem (d : Nat → LamTerm) : Prop :=
     ∀ n : Nat, BetaEq (.app Z (d (n + 1))) lamFalse)
 
 /-- A numeral system `d` is adequate iff it admits a closed predecessor combinator `P_d`
-    satisfying `P_d d_{n+1} =_β d_n` for all `n ∈ Nat` (Nour 2009, Section 3.1). -/
+    satisfying `P_d d_{n+1} =_β d_n` for all `n ∈ Nat` (Nour 1997/1998; arXiv:0905.0574). -/
 def IsAdequateNumeralSystem (d : Nat → LamTerm) : Prop :=
   ∃ P : LamTerm, LamClosed P ∧ ∀ n : Nat, BetaEq (.app P (d (n + 1))) (d n)
 
@@ -130,7 +130,7 @@ def HasStorageOperator (d : Nat → LamTerm) : Prop :=
       ∀ theta : LamTerm, BetaEq theta (d n) →
         HeadRed (.app (.app O (lamShift 1 0 theta)) (.var 0)) (.app (.var 0) tau)
 
-/-- **E. Tronci's Conjecture (Nour, arXiv:0905.0574, 2009)**:
+/-- **E. Tronci's Conjecture (Nour, 1997/1998; arXiv:0905.0574)**:
     every numeral system in the pure untyped lambda-calculus that admits a storage
     operator is adequate. -/
 def Goal : Prop :=
