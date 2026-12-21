@@ -4,8 +4,8 @@ Covering Array Conjecture for strength two — does the existence of a strength-
 CA(N; 2, k, v) imply the existence of a uniform one UCA(N; 2, k, v) with the same parameters?
 
 Source: Janne I. Kokkala, Karen Meagher, Reza Naserasr, Kari J. Nurmela, Patric R. J. Östergård
-and Brett Stevens, "On the Structure of Small Strength-2 Covering Arrays", Electronic Journal of
-Combinatorics 27(1) (2020), #P1.49, arXiv:1901.03594. Conjecture 1 states exactly: "If there
+and Brett Stevens, "On the Structure of Small Strength-2 Covering Arrays", Journal of Combinatorial Designs
+28(1) (2020), pp. 5–24, doi:10.1002/jcd.21671, arXiv:1901.03594v2. Conjecture 1 states exactly: "If there
 exists a CA(N; k, v) then there exists a UCA(N; k, v)" (for all N, not only optimal ones).
 
 What `Goal` states: for all parameters `N ≥ 1`, `k ≥ 2`, `v ≥ 2`, if an `N × k` array over `v`
