@@ -4,10 +4,10 @@ E. Tronci's conjecture on the adequacy of numeral systems admitting a storage op
 pure untyped λ-calculus.
 
 Source: Karim Nour, "Une réponse négative à la conjecture de E. Tronci pour les systèmes
-numériques typés" (arXiv:0905.0574, May 2009). The English abstract states verbatim: "The
-E. Tronci's conjecture remains open in pure λ-calculus." Nour (Theorem 8) proves every adequate
-numeral system admits a storage operator, and refutes Tronci's converse for *System F-typable*
-numeral systems; the original converse in the pure untyped λ-calculus is left open. No resolution
+numériques typés" (RAIRO Theor. Inform. Appl. 31(6), pp. 539–558, 1997/1998; arXiv:0905.0574).
+The English abstract states verbatim: "This paper gives a negative answer to this conjecture for
+the numeral systems typable in the J.-Y. Girard type system F. The E. Tronci's conjecture remains
+open in pure λ-calculus." No resolution
 has appeared as of December 2026.
 
 What `Goal` states: in the pure untyped λ-calculus (de Bruijn terms), every numeral system `d`
@@ -19,7 +19,7 @@ Modelling choices:
   built from scratch (no types, no parameters, no axioms).
 * `HasStorageOperator` encodes `(O_d θ_n f) ≻ (f τ_n)` with the fresh variable `f` represented by
   de Bruijn index `var 0` and `θ_n` shifted by `lamShift 1 0` so `var 0` is genuinely fresh,
-  faithful to Nour (2009, §3.1) even when `θ_n` carries free variables.
+  modelling β-normal numeral systems (`BetaNF`) and proper storage operators (closed `τ_n`) even when `θ_n` carries free variables.
 * `IsAdequateNumeralSystem` does not constrain `P_d d_0`, matching the source.
 
 Caveat: niche, low recent activity (difficulty borderline). Nearest site entry CS-D-LANG-0021 is
