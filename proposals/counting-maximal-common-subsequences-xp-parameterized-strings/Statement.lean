@@ -15,15 +15,17 @@ every fixed number k ≥ 1 of nonempty input strings, the program computes each 
 time cMul(k) · (N+1)^(cExp k), where N is the input encoding length. Since #MCS(S) ≤ 2^(maxStrLen S),
 querying all maxStrLen S + 1 ≤ N bit indices reconstructs #MCS(S) in XP time.
 
-Modelling choices: the word-RAM has O(log N)-bit registers (`stdWordBits`), indirect addressing and
-masked (mod 2^w) arithmetic (`sub` performs truncating Nat subtraction before `maskWord w`); input
-symbols are required to fit in a machine word (`a < 2 ^ w`) so `initWordRAM` never truncates them;
-the program is uniform (fixed before the instance) and `cMul, cExp : Nat → Nat` are fixed before the
-instance (not separately constrained to be computable); the decision bit is `Nat.testBit (#MCS S) bitIdx`;
+Modelling choices: the word-RAM has `w = stdWordBits (enc.length + timeLimit)`-bit registers,
+indirect addressing and masked (mod 2^w) arithmetic (`sub` performs truncating Nat subtraction before
+`maskWord w`), so `O(N^{g(k)})` workspace is addressable without an `O(N^{64} log N)` cap; input
+symbols fit in `stdWordBits enc.length` bits so `initWordRAM` never truncates them; `prog` is uniform
+and `cMul, cExp : Nat → Nat` are computable (`Nat.Partrec`) so `w` leaks no uncomputable bits; the decision bit is `Nat.testBit (#MCS S) bitIdx`;
 `HasMCSCount S c`
 pins the exact number of distinct MCS of S (finite for nonempty S). Related site entries concern
 the LONGEST common subsequence, a different object: CS-E-IR-0002, CS-E-IR-0030, CS-J-CB-0001.
 -/
+
+import Mathlib.Computability.Partrec
 
 namespace Boundless.Problems.Curated.McsCountingXp
 
@@ -164,16 +166,18 @@ def encodeMCSBitQuery (S : List (List Nat)) (bitIdx : Nat) : List Nat :=
     fixed `k ≥ 1` of nonempty strings whose symbols fit in a machine word (`a < 2 ^ w`). -/
 def Goal : Prop :=
   ∃ (prog : WordRAMProg) (cMul cExp : Nat → Nat),
+    Nat.Partrec (fun k => Part.some (cMul k)) ∧
+    Nat.Partrec (fun k => Part.some (cExp k)) ∧
     ∀ (S : List (List Nat)) (c bitIdx : Nat),
       let enc := encodeMCSBitQuery S bitIdx
-      let w := stdWordBits enc.length
-      1 ≤ S.length →
-      (∀ s ∈ S, 1 ≤ s.length) →
-      (∀ s ∈ S, ∀ a ∈ s, a < 2 ^ w) →
-      HasMCSCount S c →
-      bitIdx ≤ maxStrLen S →
       let k := S.length
       let timeLimit := cMul k * (enc.length + 1) ^ (cExp k)
+      let w := stdWordBits (enc.length + timeLimit)
+      1 ≤ S.length →
+      (∀ s ∈ S, 1 ≤ s.length) →
+      (∀ s ∈ S, ∀ a ∈ s, a < 2 ^ stdWordBits enc.length) →
+      HasMCSCount S c →
+      bitIdx ≤ maxStrLen S →
       let st := runWordRAM w prog timeLimit enc
       st.halted = true ∧ (Nat.testBit c bitIdx = true ↔ st.output ≠ 0)
 
