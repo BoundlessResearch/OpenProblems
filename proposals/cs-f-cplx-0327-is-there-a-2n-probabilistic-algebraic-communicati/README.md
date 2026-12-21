@@ -6,8 +6,7 @@ In the algebraic communication model (Blanc, Dwivedi, Hansen, Limaye, and Mahaja
 
 ## Known
 
-Blanc, Dwivedi, Hansen, Limaye, and Mahajan ("Tight Lower Bounds for Algebraic Communication and Applications", arXiv:2609.17082v2 / ECCC TR26-182 rev. 2, 17 October 2026, Sections 1.3, 2.2, and 6.3) prove a lower bound of $2n-4$ for both $S(\mathsf{IP}_n)$ over $\mathbb R$ and $V(\mathsf{IP}_n)$ over $\mathbb C$ (**Theorem 6.10**, Section 6.3, p. 32), improving upon Grigoriev (2008, *Computational Complexity*, Prop. 3.1 & Cor. 3.2, summarized as Theorem 1.1, which gave $2n - 6$), and ask: "Can we prove a lower bound of 2n for these problems?" Immediately afterward, they explain that their general tightness criteria (Theorems 1.5 and 1.6) do not apply because there is no point $u$ with $F(u) = 0$ and $R_F(u) 
-eq 0$. Only $2n-4$ is currently proved; the remaining gap is $+4$, and no resolution was found as of December 2026.
+Blanc, Dwivedi, Hansen, Limaye, and Mahajan ("Tight Lower Bounds for Algebraic Communication and Applications", arXiv:2609.17082v2 / ECCC TR26-182 rev. 2, 17 October 2026, Sections 1.3, 2.2, and 6.3) prove a lower bound of $2n-4$ for both $S(\mathsf{IP}_n)$ over $\mathbb R$ and $V(\mathsf{IP}_n)$ over $\mathbb C$ (**Theorem 6.10**, Section 6.3, p. 32), improving upon Grigoriev (2008, *Computational Complexity*, Prop. 3.1 & Cor. 3.2, summarized as Theorem 1.1, which gave $2n - 6$), and ask: "Can we prove a lower bound of 2n for these problems?" Immediately afterward, they explain that their general tightness criteria (Theorems 1.5 and 1.6) do not apply because when $F = \mathsf{IP}_n$, there is no point $u$ with $F(u) = 0$ and $R_F(u) \neq 0$. Only $2n-4$ is currently proved; the remaining gap is $+4$, and no resolution was found as of December 2026.
 
 ## Sources
 
