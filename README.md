@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2042-1d7a47?style=for-the-badge" alt="Verified Proofs: 42"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2033-1c4169?style=for-the-badge" alt="Preprints: 33"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2037-1c4169?style=for-the-badge" alt="Preprints: 37"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,068 problems · 2,682 Lean 4 stated (52.9%) · 42 merged proofs · 33 preprints · 68 curated bundles · 44 `.lean` modules
+**Overall:** 5,068 problems · 2,682 Lean 4 stated (52.9%) · 42 merged proofs · 37 preprints · 68 curated bundles · 44 `.lean` modules
 
 **Status breakdown:** 4,827 open · 2 partial · 165 claimed · 30 known · 21 solved · 20 refuted · 3 retired
 
@@ -110,13 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**42 community-verified proof(s) merged** · **21** solved · **2** partial · **20** refuted · **33** PDF preprint(s)
+**42 community-verified proof(s) merged** · **21** solved · **2** partial · **20** refuted · **37** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-J-FAIR-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0014) | Exact cost of demographic parity and the descriptive power of alignment | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0014/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50783349177) |
-| [`CS-H-FL-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0011) | Error Feedback, Delay, and Exact Residual Floors in Scalar Quadratic Models | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396) |
-| [`CS-E-DB-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0087) | Are the finite and unrestricted implication problems for functional dependencies together with… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0087.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782128677) |
+| [`CS-J-FAIR-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0014) | Exact cost of demographic parity and the descriptive power of alignment | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0014/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50783349177) · [PDF](preprints/CS-J-FAIR-0014-Exact-Extremal-Cost-Of-Demographic-Parity-December-21-2026/article.pdf) |
+| [`CS-H-FL-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0011) | Error Feedback, Delay, and Exact Residual Floors in Scalar Quadratic Models | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396) · [PDF](preprints/CS-H-FL-0011-Exact-Endpoint-Telescoping-Identity-For-Error-Feedback-Iterates-December-21-2026/article.pdf) |
+| [`CS-E-DB-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0087) | Are the finite and unrestricted implication problems for functional dependencies together with… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0087.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782128677) · [PDF](preprints/CS-E-DB-0087-Undecidability-Of-Unrestricted-Implication-Functional-Dependencies-Independence-December-21-2026/article.pdf) |
 | [`CS-J-MECH-0133`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0133) | Is there an $\Omega(\sqrt n)$ lower bound for randomized strategyproof minimum-utility obnoxio… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0133.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50773594366) · [PDF](preprints/CS-J-MECH-0133-Refuting-Square-Root-Lower-Bound-Obnoxious-Facility-Location-December-21-2026/article.pdf) |
 | [`CS-J-FAIR-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0004) | Risk--utility Pareto frontier for Fair Risk Control | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0004/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50768580254) · [PDF](preprints/CS-J-FAIR-0004-Product-Box-Risk-Utility-Frontier-Multi-Group-Fair-Risk-Control-December-21-2026/article.pdf) |
 | [`CS-E-DM-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0013) | Does Greedy++ find a $(1+O(1/\sqrt T))$-approximate densest subgraph after $T$ passes? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DM-0013.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50761300858) · [PDF](preprints/CS-E-DM-0013-Refutation-Of-Graph-Independent-Iterative-Peeling-Convergence-December-21-2026/article.pdf) |
