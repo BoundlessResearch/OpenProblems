@@ -50,14 +50,10 @@ def _gh_api_json(endpoint: str, paginate_slurp: bool = False) -> Any:
 
 
 def _fetch_blob(repo: str, path: str, sha: str) -> str:
-    proc = _gh_api(f"repos/{repo}/contents/{path}?ref={sha}")
+    proc = _gh_api(f"repos/{repo}/contents/{path}?ref={sha}", ["-H", "Accept: application/vnd.github.raw"])
     if proc.returncode != 0:
         raise RuntimeError(f"Failed fetching {path}@{sha[:7]}: {proc.stderr or proc.stdout}")
-    obj = json.loads(proc.stdout)
-    raw = obj.get("content") or ""
-    if obj.get("encoding") == "base64":
-        return base64.b64decode(raw).decode("utf-8", errors="replace")
-    return str(raw)
+    return proc.stdout
 
 
 def _extract_comparator_pass(comments: list[dict[str, Any]], pr_num: int, expected_sha: str) -> str | None:

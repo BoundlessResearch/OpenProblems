@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fast, safe, API-only PR triage run on GitHub Actions `pull_request_target` (never executes PR code)."""
+"""Fast, safe, API-only PR triage run on GitHub Actions `workflow_run` / `workflow_dispatch` (never executes PR code)."""
 
 from __future__ import annotations
 
@@ -52,14 +52,10 @@ def _gh_api_json(endpoint: str, paginate_slurp: bool = False) -> Any:
 
 
 def _fetch_blob(repo: str, path: str, sha: str) -> str:
-    proc = _gh_api(f"repos/{repo}/contents/{path}?ref={sha}")
+    proc = _gh_api(f"repos/{repo}/contents/{path}?ref={sha}", ["-H", "Accept: application/vnd.github.raw"])
     if proc.returncode != 0:
         raise RuntimeError(f"Failed fetching {path}@{sha[:7]}: {proc.stderr or proc.stdout}")
-    obj = json.loads(proc.stdout)
-    raw = obj.get("content") or ""
-    if obj.get("encoding") == "base64":
-        return base64.b64decode(raw).decode("utf-8", errors="replace")
-    return str(raw)
+    return proc.stdout
 
 
 def _write_outputs(path: str | None, kv: dict[str, str]) -> None:
@@ -311,21 +307,49 @@ def evaluate_pr_static(
     }
 
 
+def _resolve_pr_by_head_sha(repo: str, expected_sha: str) -> dict[str, Any] | None:
+    """Find an open PR whose head SHA matches expected_sha (needed when workflow_run.pull_requests is empty for fork PRs)."""
+    want = expected_sha.strip().lower()
+    if not want:
+        return None
+    open_prs = _gh_api_json(f"repos/{repo}/pulls?state=open&per_page=100", paginate_slurp=True)
+    for pr in open_prs:
+        if not isinstance(pr, dict):
+            continue
+        head_sha = str(((pr.get("head") or {}).get("sha")) or "").strip().lower()
+        if head_sha == want:
+            return pr
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Instant safe PR triage and cloud-check router.")
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "BoundlessResearch/OpenProblems"))
-    ap.add_argument("--pr-number", type=int, required=True)
-    ap.add_argument("--expected-head-sha", required=True)
+    ap.add_argument("--pr-number", default="")
+    ap.add_argument("--expected-head-sha", default="")
+    ap.add_argument("--workflow-run-conclusion", default="")
     ap.add_argument("--banned-accounts", default="")
     ap.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    pr_num = args.pr_number
-    expected_sha = args.expected_head_sha.strip().lower()
-    sha7 = expected_sha[:7]
+    raw_pr = str(args.pr_number or "").strip()
+    pr_num = int(raw_pr) if raw_pr.isdigit() and int(raw_pr) > 0 else 0
+    expected_sha = str(args.expected_head_sha or "").strip().lower()
 
-    pr_obj = _gh_api_json(f"repos/{args.repo}/pulls/{pr_num}")
+    if pr_num == 0:
+        if not expected_sha:
+            print("ERROR: either --pr-number or --expected-head-sha is required.", file=sys.stderr)
+            return 1
+        pr_obj = _resolve_pr_by_head_sha(args.repo, expected_sha)
+        if pr_obj is None:
+            _write_outputs(args.github_output, {"action": "skip_no_matching_open_pr", "dispatch_kind": "none"})
+            print(f"SKIP: no open PR matches head SHA {expected_sha[:7]}")
+            return 0
+        pr_num = int(pr_obj["number"])
+    else:
+        pr_obj = _gh_api_json(f"repos/{args.repo}/pulls/{pr_num}")
+
     if str(pr_obj.get("state") or "").lower() != "open":
         _write_outputs(args.github_output, {"action": "skip_closed", "dispatch_kind": "none"})
         print(f"SKIP: PR #{pr_num} is {pr_obj.get('state')}")
@@ -335,6 +359,9 @@ def main() -> int:
         print(f"SKIP: PR #{pr_num} is draft")
         return 0
     live_sha = str(((pr_obj.get("head") or {}).get("sha")) or "").strip().lower()
+    if not expected_sha:
+        expected_sha = live_sha
+    sha7 = expected_sha[:7]
     if live_sha != expected_sha:
         _write_outputs(args.github_output, {"action": "skip_stale_sha", "dispatch_kind": "none"})
         print(f"SKIP: PR #{pr_num} head moved ({live_sha[:7]} != {sha7})")
@@ -377,6 +404,17 @@ def main() -> int:
         pr_title=str(pr_obj.get("title") or ""),
         removed_files=removed_files,
     )
+
+    wf_concl = str(args.workflow_run_conclusion or "").strip()
+    if wf_concl and wf_concl.lower() != "success" and res["action"] == "dispatch_cloud":
+        res = {
+            "action": "needs_changes",
+            "dispatch_kind": "none",
+            "pr_type": res.get("pr_type", ""),
+            "reasons": [
+                f"Workflow 'Validate Problems, Proposals, and Proofs' finished with conclusion `{wf_concl}` on this commit; fix the validation failure and push a new commit."
+            ],
+        }
 
     action = res["action"]
     dispatch_kind = res.get("dispatch_kind", "none")
