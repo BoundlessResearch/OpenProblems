@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2026-1d7a47?style=for-the-badge" alt="Verified Proofs: 26"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2027-1d7a47?style=for-the-badge" alt="Verified Proofs: 27"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%209-1c4169?style=for-the-badge" alt="Preprints: 9"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 26 merged proofs · 9 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 27 merged proofs · 9 preprints · 39 curated bundles · 21 `.lean` modules
 
-**Status breakdown:** 4,814 open · 2 partial · 165 claimed · 30 known · 14 solved · 11 refuted · 3 retired
+**Status breakdown:** 4,813 open · 2 partial · 165 claimed · 30 known · 15 solved · 11 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -56,7 +56,7 @@
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,652 | 1,589 | 853 | `█████░░░░░` 51.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 575 | 168 | `███░░░░░░░` 27.7% |
-| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 155 | 38 | `██░░░░░░░░` 24.2% |
+| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 221 | 208 | 117 | `█████░░░░░` 52.9% |
 | `math.NT` Number theory | Mathematics | 2 | 189 | 173 | 179 | `█████████░` 94.7% |
 | `math.CO` Combinatorics | Mathematics | 2 | 212 | 206 | 139 | `███████░░░` 65.6% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**26 community-verified proof(s) merged** · **14** solved · **2** partial · **11** refuted · **9** PDF preprint(s)
+**27 community-verified proof(s) merged** · **15** solved · **2** partial · **11** refuted · **9** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-I-UBI-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0011) | The no-free-hole conjecture for SINR reception zones | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709820360) |
 | [`CS-H-LT-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0010) | Do Hadamard game matrices force a boosting value gap of $\Omega(\sqrt{\log n/t})$ for all $t$… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709809401) |
 | [`CS-H-FL-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0012) | Heterogeneity Is Not the Bottleneck: An Exact Stationarity-Floor Theorem for Nonconvex Local S… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0012/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50650955479) |
 | [`CS-B-NET-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0073) | Must every $n$-vertex graph with broadcast time at most $\lceil\log_2 n\rceil+c$ have $n+\Omeg… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0073.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50702560421) · [PDF](preprints/CS-B-NET-0073-Linear-Edge-Overhead-Relaxed-Broadcast-Graphs-December-21-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-D-LANG-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0045) | Can a copyless cost register automaton sum the positions of all 1s in its input? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701103425) |
 | [`CS-J-MECH-0123`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0123) | Is the median mechanism's competitive ratio, $(n+3)/(n+1)$ for odd $n$ and $(n+4)/n$ for even… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0123.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701091163) |
 | [`CS-B-NET-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0075) | Must every $n$-vertex graph with broadcast time at most $(1+\epsilon)\log_2 n$ have $n+\tilde\… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701010700) |
-| [`CS-J-MECH-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0069) | Does EF1 always exist for prescribed groups of five and one under monotone valuations? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700999164) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
