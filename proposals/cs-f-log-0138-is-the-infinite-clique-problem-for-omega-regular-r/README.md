@@ -2,9 +2,7 @@
 
 ## Question
 
-A synchronous (length-preserving) $\omega$-regular binary relation $R\subseteq(\Sigma^\omega)^2$ is recognized by a nondeterministic Büchi automaton reading pairs of letters $(u_i,v_i)\in\Sigma\times\Sigma$ in lock-step. The infinite clique problem asks, given such an automaton, whether there is an infinite (countably infinite) set $S\subseteq\Sigma^\omega$ with $(u,v)\in R$ for all distinct $u,v\in S$ (the Ramsey quantifier $\exists^{\mathrm{ram}}x,y.\,R(x,y)$ over the $\omega$-automatic structure). Note that in the literature both directed ($i < j$) and symmetric/undirected ($i 
-eq j$) formulations appear; `Statement.lean` formalizes the symmetric infinite clique condition $(f\,i, f\,j) \in R$ for all $i 
-eq j$, while Kuske (STACS 2010) also discusses uncountable cliques alongside the countable clique framing of Bergsträßer (2025). Is this problem decidable?
+A synchronous (length-preserving) $\omega$-regular binary relation $R\subseteq(\Sigma^\omega)^2$ is recognized by a nondeterministic Büchi automaton reading pairs of letters $(u_i,v_i)\in\Sigma\times\Sigma$ in lock-step. The infinite clique problem asks, given such an automaton, whether there is an infinite (countably infinite) set $S\subseteq\Sigma^\omega$ with $(u,v)\in R$ for all distinct $u,v\in S$ (the Ramsey quantifier $\exists^{\mathrm{ram}}x,y.\,R(x,y)$ over the $\omega$-automatic structure). Note that in the literature both directed ($i < j$) and symmetric/undirected ($i \neq j$) formulations appear; `Statement.lean` formalizes the symmetric infinite clique condition $(f\,i, f\,j) \in R$ for all $i \neq j$, while Kuske (STACS 2010) also discusses uncountable cliques alongside the countable clique framing of Bergsträßer (2025). Is this problem decidable?
 
 ## Known
 

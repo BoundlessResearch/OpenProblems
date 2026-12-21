@@ -59,7 +59,7 @@ def encodeAut (A : SyncBuchiAut) : Nat :=
   Nat.pair (Nat.pair A.alpha A.states)
     (Nat.pair (encodeNatList initBits) (Nat.pair (encodeNatList accBits) (encodeNatList transBits)))
 
-/-- **CS-F-LOG-0138 (Kuske 2010; Bergsträßer 2024)**:
+/-- **CS-F-LOG-0138 (Kuske 2010; Bergsträßer 2025)**:
     is the infinite clique problem for synchronous ω-regular binary relations decidable? -/
 def Goal : Prop :=
   ∃ dec : Nat → Nat,
