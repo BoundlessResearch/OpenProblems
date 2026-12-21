@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 50"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 51"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 41"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,15 +42,15 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,078 problems · 2,695 Lean 4 stated (53.1%) · 50 merged proofs · 41 preprints · 78 curated bundles · 57 `.lean` modules
+**Overall:** 5,078 problems · 2,695 Lean 4 stated (53.1%) · 51 merged proofs · 41 preprints · 78 curated bundles · 57 `.lean` modules
 
-**Status breakdown:** 4,829 open · 2 partial · 165 claimed · 30 known · 25 solved · 24 refuted · 3 retired
+**Status breakdown:** 4,828 open · 2 partial · 165 claimed · 30 known · 26 solved · 24 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 244 | 145 | `██████░░░░` 57.8% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 196 | 144 | `███████░░░` 68.9% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 445 | 212 | `█████░░░░░` 46.0% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 444 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 338 | 327 | 210 | `██████░░░░` 62.1% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 295 | 275 | 117 | `████░░░░░░` 39.7% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,662 | 1,596 | 869 | `█████░░░░░` 52.3% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**50 community-verified proof(s) merged** · **25** solved · **2** partial · **24** refuted · **41** PDF preprint(s)
+**51 community-verified proof(s) merged** · **26** solved · **2** partial · **24** refuted · **41** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0155`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0155) | Can an $\alpha$-locally private estimator of Shannon entropy attain Issartel's Corollary 3 min… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0155.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50880893053) |
 | [`CS-C-PRIV-0145`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0145) | Does concurrent composition of interactive $\delta_j$-approximate $\rho_j$-zCDP mechanisms sat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0145.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50871289829) |
 | [`CS-J-FAIR-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0038) | Calibration-type constraints beyond classification | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0038/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50810139829) |
 | [`CS-C-PRIV-0154`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0154) | Is the Gaussian-mixture pair $(P_S,Q_S)$ a dominating pair for shuffled adaptive batch linear… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0154/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803144274) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-FL-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0010) | Variable Delay Is Not a Penalty: Exact Stability Boundaries for Periodic Staleness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0010/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50801306643) |
 | [`CS-J-MECH-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0002) | Exact order and explicit upper bound for the worst-case ratio of anonymous pricing in k-unit a… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50801904971) |
 | [`CS-J-FAIR-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0014) | Exact cost of demographic parity and the descriptive power of alignment | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0014/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50783349177) · [PDF](preprints/CS-J-FAIR-0014-Exact-Extremal-Cost-Of-Demographic-Parity-December-21-2026/article.pdf) |
-| [`CS-H-FL-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0011) | Error Feedback, Delay, and Exact Residual Floors in Scalar Quadratic Models | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396) · [PDF](preprints/CS-H-FL-0011-Exact-Endpoint-Telescoping-Identity-For-Error-Feedback-Iterates-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
