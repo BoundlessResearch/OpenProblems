@@ -3,7 +3,7 @@ Boundless Curated (literature; B127db-TC768): is the infinite clique problem for
 ω-regular binary relations decidable?
 
 Source (Pascal Bergsträßer, "Ramsey Quantifiers in First-Order Logic: Complexity and Applications
-to Verification", PhD thesis, RPTU Kaiserslautern-Landau, 2024, p. 22, citing Dietrich Kuske,
+to Verification", PhD thesis, RPTU Kaiserslautern-Landau, 2025, p. 10 (PDF p. 22), doi:10.26204/KLUEDO/9049, citing Dietrich Kuske,
 STACS 2010): "Decidability of the infinite clique problem for ω-regular relations is a longstanding
 open problem [Kus10]."
 
