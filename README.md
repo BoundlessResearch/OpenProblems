@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,059 problems · 2,672 Lean 4 stated (52.8%) · 42 merged proofs · 31 preprints · 59 curated bundles · 34 `.lean` modules
+**Overall:** 5,064 problems · 2,677 Lean 4 stated (52.9%) · 42 merged proofs · 31 preprints · 64 curated bundles · 39 `.lean` modules
 
-**Status breakdown:** 4,818 open · 2 partial · 165 claimed · 30 known · 21 solved · 20 refuted · 3 retired
+**Status breakdown:** 4,823 open · 2 partial · 165 claimed · 30 known · 21 solved · 20 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,17 +52,17 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 196 | 144 | `███████░░░` 68.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 336 | 325 | 209 | `██████░░░░` 62.2% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 291 | 271 | 113 | `████░░░░░░` 38.8% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,656 | 1,590 | 858 | `█████░░░░░` 51.8% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 292 | 272 | 114 | `████░░░░░░` 39.0% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,657 | 1,591 | 859 | `█████░░░░░` 51.8% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 607 | 573 | 169 | `███░░░░░░░` 27.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 223 | 207 | 119 | `█████░░░░░` 53.4% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 224 | 208 | 120 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 190 | 174 | 180 | `█████████░` 94.7% |
-| `math.CO` Combinatorics | Mathematics | 2 | 212 | 206 | 139 | `███████░░░` 65.6% |
+| `math.CO` Combinatorics | Mathematics | 2 | 213 | 207 | 140 | `███████░░░` 65.7% |
 | `math.GE` Geometry | Mathematics | 1 | 117 | 114 | 96 | `████████░░` 82.1% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 148 | 132 | 116 | `████████░░` 78.4% |
-| `math.AL` Algebra | Mathematics | 1 | 103 | 93 | 86 | `████████░░` 83.5% |
+| `math.AL` Algebra | Mathematics | 1 | 104 | 94 | 87 | `████████░░` 83.7% |
 
 </details>
 <!-- STATS:END -->
