@@ -1,0 +1,344 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Non-Definability of the Binary Position-Sum Function by Copyless Cost Register Automata},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\F}{\mathbb F}
+\DeclareMathOperator{\occ}{occ}
+\DeclareMathOperator{\pos}{pos}
+\DeclareMathOperator{\den}{den}
+\DeclareMathOperator{\BoxS}{Box}
+\DeclareMathOperator{\limE}{lim}
+
+\title{Non-Definability of the Binary Position-Sum Function by Copyless Cost Register Automata}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{@ShaoweiWangGZHU} (pull request \#87).
+Formalization Author(s): Pre-existing Boundless Research platform formalization (\texttt{Boundless.Problems.ReserveLean.W15SoftwareCcra}), Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) per \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: Per pull request \#87, OpenAI ChatGPT / Codex (GPT-6), Lean~4.36.0, Mathlib~v4.36.0, \texttt{leanchecker}, and Python assisted with research, proof discovery, formalization, verification, and writing; AI systems are not authors.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that no single-pass copyless cost register automaton (CCRA) over the rationals $(\Q, +, \times)$---with any finite number of control states and any finite number of registers---computes the binary position-sum function $f(w) = \sum_{1 \le i \le |w|,\, w_i = 1} i$ (e.g., $f(0110) = 5$). This resolves an open question highlighted by Mazowiecki, Puch, and Smertnig~(STACS~2026; \texttt{arXiv:2502.07356v2}, Example~26), for which their unary-extraction pumping criterion does not apply. Our proof combines three elementary ingredients. First, copylessness forces every word to induce an axis-wise affine \emph{routing map} on the registers; by finiteness of the resulting transition summaries, two words of the form $10^i$ and $10^j$ ($i \ne j$) pump to a common idempotent summary $D = D^2$ while retaining unequal densities of~$1$s. Second, after prepending a common reset prefix, two loop words act on an invariant coordinate slice by independent coordinatewise rational affine maps $\phi_{\alpha_i, \beta_i}$ and $\phi_{\gamma_i, \eta_i}$. Third, choosing a prime $p$ exceeding all relevant rational denominators and density cross-products, Fermat's Little Theorem guarantees that the $(p-1)$-fold iterates of any two affine maps commute modulo~$p$ once post-composed by a common map (handling zero slopes automatically). Thus two test words $z x^{p-1} y^{p-1} xy$ and $z y^{p-1} x^{p-1} xy$ yield congruent automaton outputs modulo~$p$, whereas their position sums are distinct modulo~$p$. The proof is formally verified in Lean~4.36.0 against \texttt{Reserve.W15.CCRA.PositionSumNotCopyless} and passes cloud \texttt{lake comparator --paranoid} verification using only standard axioms.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Copyless cost register automata (CCRAs) are deterministic single-pass weighted machines that maintain a finite set of registers holding values in a field (here $\Q$) and update them in parallel using polynomial expressions built from constants, addition, and multiplication, subject to the \emph{copyless} restriction: across all simultaneous right-hand sides of a transition update (and in each output expression), every old register appears at most once.
+
+Mazowiecki, Puch, and Smertnig~\cite{mazowiecki2026stacs,mazowiecki2026arxiv} investigate the expressiveness of CCRAs over $\Q$ compared with polynomially ambiguous weighted automata, introducing Pumping Sequence Families to obtain pumping-like necessary conditions. In Example~26 of the full version~\cite{mazowiecki2026arxiv} (see also~\cite{mazowiecki2026stacs}), they consider the binary \emph{position-sum} function $f : \{0, 1\}^* \to \Q$ sending a binary word $w = b_1 b_2 \cdots b_n$ to the sum of the one-based indices of its $1$s:
+\[
+  f(b_1 b_2 \cdots b_n) = \sum_{\substack{1 \le i \le n \\ b_i = 1}} i.
+\]
+For example, $f(0110) = 2 + 3 = 5$. Note that $f$ is easily computed by a \emph{copying} CRA (maintain a position counter $c \mapsto c + 1$ and an accumulator $s \mapsto s + c$ on $1$), and satisfies the authors' necessary condition for unary extraction, so their existing pumping criterion cannot directly rule out CCRA-definability. They explicitly note that they cannot prove $f$ is not CCRA-definable.
+
+\begin{definition}[Copyless Cost Register Automata and Position Sum]\label{def:ccra}
+Fix $s, r \in \N$, and identify the state set with $Q = \{0, \dots, s - 1\}$ and register indices with $R = \{0, \dots, r - 1\}$. Let $\Sigma = \{0, 1\}$ and write $V = \Q^r$.
+\begin{enumerate}
+  \item The grammar $\mathrm{Expr}_r$ of arithmetic expressions over $r$ registers consists of rational constants $c \in \Q$, variables $x_i$ ($i \in R$), sums $e_1 + e_2$, and products $e_1 \cdot e_2$. For $i \in R$ and $e \in \mathrm{Expr}_r$, the occurrence count $\occ_i(e) \in \N$ is defined by $\occ_i(c) = 0$, $\occ_i(x_j) = \mathbf{1}_{i=j}$, and $\occ_i(e_1 + e_2) = \occ_i(e_1 \cdot e_2) = \occ_i(e_1) + \occ_i(e_2)$. Evaluation $e(v) \in \Q$ for $v \in V$ is defined recursively in the standard way.
+  \item A \emph{cost register automaton} $\mathcal{A} = (q_0, v_0, \delta, \mu, \omega)$ with $s$ states and $r$ registers consists of an initial state $q_0 \in Q$, an initial valuation $v_0 \in V$, a transition function $\delta : Q \times \Sigma \to Q$, parallel register updates $\mu : Q \times \Sigma \times R \to \mathrm{Expr}_r$, and output expressions $\omega : Q \to \mathrm{Expr}_r$.
+  \item The automaton $\mathcal{A}$ is \emph{copyless} if:
+  \[
+    \sum_{j \in R} \occ_i\bigl(\mu(q, b, j)\bigr) \le 1 \quad (\forall\, q \in Q,\; b \in \Sigma,\; i \in R),
+    \qquad\text{and}\qquad
+    \occ_i\bigl(\omega(q)\bigr) \le 1 \quad (\forall\, q \in Q,\; i \in R).
+  \]
+  \item Define the single-step map $\mathrm{adv}_{\mathcal{A}}((q, v), b) = \bigl(\delta(q, b),\, j \mapsto \mu(q, b, j)(v)\bigr)$, extend it to words $w \in \Sigma^*$ by left fold to obtain $\mathrm{read}_w(q, v) \in Q \times V$, and set $\mathcal{A}(w) = \omega(q_f)(v_f)$ where $(q_f, v_f) = \mathrm{read}_w(q_0, v_0)$.
+  \item For $m \in \N$ and $w \in \Sigma^*$, define $\pos_m(\varepsilon) = 0$ and $\pos_m(b w) = m \cdot \mathbf{1}_{b=1} + \pos_{m+1}(w)$, and write $f(w) = \pos_1(w) \in \N$ (viewed in $\Q$).
+\end{enumerate}
+\end{definition}
+
+Note that the presence of $q_0 \in Q$ guarantees $s \ge 1$, while $r = 0$ is permitted (with empty index set $R = \emptyset$).
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-D-LANG-0045}]\label{thm:main}
+The formalized statement
+\[
+  \texttt{Reserve.W15.CCRA.PositionSumNotCopyless}
+\]
+(\cite{br_openproblems_lang0045}) holds: for all $s, r \in \N$ and every copyless cost register automaton $\mathcal{A}$ with $s$ states and $r$ rational registers, there exists a binary word $w \in \{0, 1\}^*$ such that $\mathcal{A}(w) \ne f(w)$.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+Rather than analyzing real-analytic growth or linear recurrence sequences, we exploit an elementary \emph{modular commutativity obstruction} that applies to arbitrary finite state and register counts:
+\begin{enumerate}
+  \item Because every update is copyless, each input register can flow into at most one output register, and affects it affinely when all other registers are held fixed. Composing along words induces a finite monoid of \emph{transition summaries} (state map plus register routing map). Applying the pigeonhole principle to the words $10^n$ yields two words $u_0, w_0$ with the same idempotent summary $D = D^2$ and distinct $1$-densities: $|u_0| |w_0|_1 \ne |w_0| |u_0|_1$.
+  \item For an idempotent routing map $d = d \circ d$, freezing all non-fixed coordinates ($d(j) \ne j$) yields an invariant affine slice $\BoxS(d, v_*)$ on which any map routing along $d$ acts coordinatewise as independent affine maps $t_j \mapsto \alpha_j t_j + \beta_j$. Prepending $u_0$ to both loops yields two loop words $x = u_0 u_0$ and $y = w_0 u_0$ at a fixed state $q$ that preserve $\BoxS(d, F(0))$, act coordinatewise affinely there, and still satisfy $|x||y|_1 \ne |y||x|_1$.
+  \item Modulo any prime $p$ not dividing the denominators of the loop parameters, initial state, or output constants, two univariate affine maps $\phi, \psi$ over $\F_p$ satisfy $\psi(\phi(\psi^{p-1}(\phi^{p-1}(t)))) = \psi(\phi(\phi^{p-1}(\psi^{p-1}(t))))$: if both slopes are nonzero, Fermat's Little Theorem gives $\phi^{p-1}(\psi^{p-1}(t)) = \phi^{p-1}(t) + \psi^{p-1}(t) - t = \psi^{p-1}(\phi^{p-1}(t))$; if either slope is zero, the outer composition $\psi \circ \phi$ erases the argument entirely. Hence the words $W_1 = z x^{p-1} y^{p-1} xy$ and $W_2 = z y^{p-1} x^{p-1} xy$ produce outputs congruent modulo~$p$, whereas $f(W_1) - f(W_2) \equiv |x||y|_1 - |y||x|_1 \not\equiv 0 \pmod p$ for $p > \max(|x||y|_1, |y||x|_1)$.
+\end{enumerate}
+
+Notice that the proof does not even invoke copylessness of the output expressions $\omega(q)$; it rules out arbitrary polynomial output expressions with rational coefficients.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Throughout this section, fix $s, r \in \N$ and a copyless CRA $\mathcal{A} = (q_0, v_0, \delta, \mu, \omega)$ with $s$ states and $r$ registers, and suppose for contradiction that $\mathcal{A}(w) = f(w)$ for all $w \in \Sigma^*$. Let $|w|$ be the length of $w$ and $|w|_1$ the number of $1$s in $w$.
+
+\subsection{Axis-Wise Affine Routing}\label{subsec:routing}
+For $i \in R$ and $v, w \in V = \Q^r$, write $w \equiv_{-i} v$ if $w_j = v_j$ for all $j \in R \setminus \{i\}$. Given a routing function $d : R \to R$ and a map $F : V \to V$, we say that $F$ \emph{routes along $d$} if for every $i \in R$ and every $v \in V$, there exist scalars $a, b \in \Q$ such that for all $w \equiv_{-i} v$,
+\[
+  F(w) \equiv_{-d(i)} F(v)
+  \qquad\text{and}\qquad
+  F(w)_{d(i)} = a w_i + b.
+\]
+
+\begin{lemma}[Closure under Composition]\label{lem:chain}
+If $F : V \to V$ routes along $d$ and $G : V \to V$ routes along $e$, then $G \circ F$ routes along $e \circ d$.
+\end{lemma}
+
+\begin{proof}
+Fix $i \in R$ and $v \in V$. Routing of $F$ at $(i, v)$ supplies $a, b \in \Q$; routing of $G$ at $(d(i), F(v))$ supplies $u, t \in \Q$. For any $w \equiv_{-i} v$, we have $F(w) \equiv_{-d(i)} F(v)$ and $F(w)_{d(i)} = a w_i + b$. Applying the routing property of $G$ to $F(w)$ yields $G(F(w)) \equiv_{-e(d(i))} G(F(v))$ and
+\[
+  G(F(w))_{e(d(i))} = u F(w)_{d(i)} + t = u(a w_i + b) + t = (ua) w_i + (ub + t). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Affinity of Single-Occurrence Expressions]\label{lem:lin}
+Let $e \in \mathrm{Expr}_r$, $i \in R$, and $v \in V$. If $\occ_i(e) \le 1$, then there exist $a, b \in \Q$ such that: (i) if $\occ_i(e) = 0$ then $a = 0$, and (ii) for every $w \equiv_{-i} v$, $e(w) = a w_i + b$.
+\end{lemma}
+
+\begin{proof}
+We proceed by structural induction on $e$.
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item If $e$ is a constant $c$, take $(a, b) = (0, c)$.
+  \item If $e = x_j$, take $(a, b) = (1, 0)$ when $j = i$, and $(a, b) = (0, v_j)$ when $j \ne i$ (since $w_j = v_j$).
+  \item If $e = e_1 + e_2$, then $\occ_i(e_1) + \occ_i(e_2) \le 1$. By the induction hypothesis, obtain $(a_1, b_1)$ and $(a_2, b_2)$ for $e_1, e_2$, and take $(a_1 + a_2, b_1 + b_2)$. If $\occ_i(e) = 0$, then both summands have zero occurrences, so $a_1 = a_2 = 0$ and $a_1 + a_2 = 0$.
+  \item If $e = e_1 \cdot e_2$, then $\occ_i(e_1) + \occ_i(e_2) \le 1$, so at least one of $\occ_i(e_1), \occ_i(e_2)$ equals $0$. Obtain $(a_1, b_1)$ and $(a_2, b_2)$ by induction; then $a_1 = 0$ or $a_2 = 0$, hence $a_1 a_2 = 0$. For all $w \equiv_{-i} v$,
+  \[
+    e(w) = (a_1 w_i + b_1)(a_2 w_i + b_2) = (a_1 b_2 + a_2 b_1) w_i + b_1 b_2.
+  \]
+  Take $(a, b) = (a_1 b_2 + a_2 b_1, b_1 b_2)$; if $\occ_i(e) = 0$, then $a_1 = a_2 = 0$, so $a = 0$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Single Copyless Step]\label{lem:route-one}
+Let $f_0, \dots, f_{r-1} \in \mathrm{Expr}_r$ satisfy $\sum_{j \in R} \occ_i(f_j) \le 1$ for every $i \in R$. Then there exists $d : R \to R$ such that the map $F(v) = (f_0(v), \dots, f_{r-1}(v))$ routes along $d$.
+\end{lemma}
+
+\begin{proof}
+For each $i \in R$, the sum $\sum_{j \in R} \occ_i(f_j) \le 1$ implies there exists $d(i) \in R$ such that $\occ_i(f_j) \le 1$ for all $j \in R$ and $\occ_i(f_j) = 0$ for all $j \ne d(i)$ (explicitly, pick the unique $j$ with $\occ_i(f_j) = 1$ if one exists, or $d(i) = i$ otherwise). Given $i \in R$ and $v \in V$, \cref{lem:lin} applied to $f_{d(i)}$ produces $a, b \in \Q$ with $F(w)_{d(i)} = a w_i + b$ for all $w \equiv_{-i} v$. For every $j \ne d(i)$, $\occ_i(f_j) = 0$, so \cref{lem:lin} gives $a_j = 0$ and $b_j \in \Q$ with $F(w)_j = b_j = F(v)_j$. Thus $F$ routes along $d$.
+\end{proof}
+
+\subsection{Idempotent Summaries and Unequal-Density Loops}\label{subsec:summaries}
+Define a \emph{transition summary} (or \emph{color}) to be a function $D : Q \to Q \times R^R$, writing $D(q) = (\sigma_D(q), \rho_D(q))$. The set $\mathcal{C} = (Q \times R^R)^Q$ is finite (including when $r = 0$, since $R^R$ is a singleton). Define sequential composition on $\mathcal{C}$ by
+\[
+  (D \cdot E)(q) = \bigl(\sigma_E(\sigma_D(q)),\; \rho_E(\sigma_D(q)) \circ \rho_D(q)\bigr).
+\]
+This operation is associative with identity $I_{\mathcal{C}}(q) = (q, \mathrm{id}_R)$; write $D^n$ for the $n$-fold product ($D^0 = I_{\mathcal{C}}$, $D^{n+1} = D \cdot D^n$).
+
+Say that a word $w \in \Sigma^*$ \emph{realizes} $D \in \mathcal{C}$ if for every $q \in Q$ there exists $F : V \to V$ routing along $\rho_D(q)$ such that $\mathrm{read}_w(q, v) = (\sigma_D(q), F(v))$ for all $v \in V$. Clearly $\varepsilon$ realizes $I_{\mathcal{C}}$, and by \cref{lem:chain} if $x$ realizes $D$ and $y$ realizes $E$, then $xy$ realizes $D \cdot E$. By \cref{lem:route-one} and copylessness of $\mathcal{A}$, each single-letter word $[b]$ realizes some color. Induction on word length yields that every word $w \in \Sigma^*$ realizes some color $D \in \mathcal{C}$.
+
+\begin{lemma}[Idempotent Power]\label{lem:idem}
+For every $D \in \mathcal{C}$, there exists an integer $k \ge 1$ such that $D^k \cdot D^k = D^k$.
+\end{lemma}
+
+\begin{proof}
+Since $\mathcal{C}$ is finite, the pigeonhole principle yields integers $i < j$ with $D^i = D^j$. Set $b = j - i \ge 1$. For every $n \ge i$, associativity gives
+\[
+  D^{n + b} = D^{j + (n - i)} = D^j \cdot D^{n - i} = D^i \cdot D^{n - i} = D^n.
+\]
+Let $k = (i + 1)b$. Then $k \ge 1$ and $k \ge i + 1 > i$. By induction on $t \in \N$, we have $D^{k + tb} = D^k$ (the step uses $k + tb \ge i$). Setting $t = i + 1$ yields $D^k \cdot D^k = D^{2k} = D^{k + (i+1)b} = D^k$.
+\end{proof}
+
+For $w \in \Sigma^*$ and $n \in \N$, denote by $w^n$ the $n$-fold concatenation of $w$; clearly $|w^n| = n |w|$ and $|w^n|_1 = n |w|_1$.
+
+\begin{lemma}[Unequal-Density Idempotent Pair]\label{lem:blocks}
+There exist words $u_0, w_0 \in \Sigma^*$ and a color $D \in \mathcal{C}$ such that $u_0$ and $w_0$ both realize $D$, $D \cdot D = D$, and $|u_0| \cdot |w_0|_1 \ne |w_0| \cdot |u_0|_1$.
+\end{lemma}
+
+\begin{proof}
+For each $n \in \N$, let $\xi_n = 1 0^n$, so $|\xi_n| = n + 1$ and $|\xi_n|_1 = 1$, and pick a color $E_n \in \mathcal{C}$ realized by $\xi_n$. By finiteness of $\mathcal{C}$, there exist $i \ne j$ with $E_i = E_j$. Apply \cref{lem:idem} to obtain $k \ge 1$ such that $D = E_i^k$ satisfies $D \cdot D = D$. Set $u_0 = \xi_i^k$ and $w_0 = \xi_j^k$. By repeated composition, both $u_0$ and $w_0$ realize $D$. Moreover, $|u_0| \cdot |w_0|_1 = k(i + 1) \cdot k$ and $|w_0| \cdot |u_0|_1 = k(j + 1) \cdot k$; since $k > 0$ and $i \ne j$, these products are distinct.
+\end{proof}
+
+\subsection{Diagonal Affine Structure under Idempotent Routing}\label{subsec:diag}
+\begin{lemma}[Locality]\label{lem:local}
+Let $d : R \to R$, let $F : V \to V$ route along $d$, let $j \in R$, and let $v, w \in V$. If $w_i = v_i$ for all $i \in R$ with $d(i) = j$, then $F(w)_j = F(v)_j$.
+\end{lemma}
+
+\begin{proof}
+For each subset $T \subseteq R$, define $m_T \in V$ by $(m_T)_i = w_i$ if $i \in T$ and $(m_T)_i = v_i$ if $i \notin T$. We prove $F(m_T)_j = F(v)_j$ by induction on $|T|$. For $T = \emptyset$, $m_\emptyset = v$. Given $T$ and $a \notin T$: if $d(a) = j$, then $w_a = v_a$ by hypothesis, so $m_{T \cup \{a\}} = m_T$; if $d(a) \ne j$, then $m_{T \cup \{a\}} \equiv_{-a} m_T$, so routing along $d$ implies $F(m_{T \cup \{a\}})_j = F(m_T)_j$. Taking $T = R$ gives $m_R = w$ and hence $F(w)_j = F(v)_j$.
+\end{proof}
+
+Given $d : R \to R$ and $v_* \in V$, define the coordinate slice
+\[
+  \BoxS(d, v_*) = \{x \in V : \forall\, j \in R,\; d(j) \ne j \implies x_j = (v_*)_j\}.
+\]
+
+\begin{lemma}[Slice Invariance and Diagonal Affine Action]\label{lem:diag}
+Suppose $d : R \to R$ is idempotent ($d(d(i)) = d(i)$ for all $i \in R$) and $F : V \to V$ routes along $d$. Then:
+\begin{enumerate}
+  \item For every $x \in V$, $F(x) \in \BoxS(d, F(0))$.
+  \item For every $v_* \in V$ and every $j \in R$, there exist $a, b \in \Q$ such that $F(x)_j = a x_j + b$ for all $x \in \BoxS(d, v_*)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+First observe that if $j \in R$ satisfies $d(j) \ne j$, then no $i \in R$ satisfies $d(i) = j$ (otherwise $d(j) = d(d(i)) = d(i) = j$, a contradiction). Thus, by \cref{lem:local}, $F(x)_j = F(y)_j$ for all $x, y \in V$. Taking $y = 0$ immediately proves~(1), and taking $y = v_*$ with $(a, b) = (0, F(v_*)_j)$ proves~(2) when $d(j) \ne j$.
+
+Now assume $d(j) = j$. Routing of $F$ at $(j, v_*)$ yields $a, b \in \Q$ such that $F(w)_j = a w_j + b$ for all $w \equiv_{-j} v_*$. Given $x \in \BoxS(d, v_*)$, define $w \in V$ by $w_j = x_j$ and $w_i = (v_*)_i$ for $i \ne j$. Then $w \equiv_{-j} v_*$, so $F(w)_j = a x_j + b$. For any $i \in R$ with $d(i) = j$: if $i = j$, then $x_i = x_j = w_i$; if $i \ne j$, then $d(i) = j \ne i$, so $x \in \BoxS(d, v_*)$ gives $x_i = (v_*)_i = w_i$. By \cref{lem:local}, $F(x)_j = F(w)_j = a x_j + b$.
+\end{proof}
+
+\subsection{Modular Commutativity of Affine Iterates}\label{subsec:modp}
+Let $p$ be a prime. A rational number $q \in \Q$ (written in lowest terms with positive denominator $\den(q) \in \N$) is called \emph{$p$-good} if $p \nmid \den(q)$; denote by $\Q_{(p)} \subset \Q$ the set of $p$-good rationals and by $q \mapsto \bar q \in \F_p$ the canonical reduction modulo~$p$. Clearly $\den(q) < p$ implies $q \in \Q_{(p)}$. Because $\den(q_1 + q_2)$ and $\den(q_1 q_2)$ both divide $\den(q_1)\den(q_2)$, $\Q_{(p)}$ is closed under addition and multiplication, and reduction respects both operations.
+
+For $e \in \mathrm{Expr}_r$, define $\limE(e) \in \N$ as the maximum denominator among all constants occurring in $e$ (with $\limE(x_i) = 0$). A direct structural induction yields:
+
+\begin{lemma}[Expression Congruence]\label{lem:out-eq}
+Let $e \in \mathrm{Expr}_r$ satisfy $\limE(e) < p$. If $v, w \in V$ satisfy $v_i, w_i \in \Q_{(p)}$ and $\bar v_i = \bar w_i$ in $\F_p$ for every $i \in R$, then $e(v), e(w) \in \Q_{(p)}$ and $\overline{e(v)} = \overline{e(w)}$ in $\F_p$.
+\end{lemma}
+
+Over any field $K$ and scalars $a, b \in K$, denote the affine map $\phi_{a,b}(t) = a t + b$ and its $n$-fold iterate $\phi_{a,b}^n$.
+
+\begin{lemma}[Affine Exchange Modulo~$p$]\label{lem:exchange}
+Let $p$ be a prime and let $k = p - 1$.
+\begin{enumerate}
+  \item For all $a, b, d, e, t \in \F_p$, writing $\phi = \phi_{a,b}$ and $\psi = \phi_{d,e}$,
+  \[
+    \psi\bigl(\phi(\psi^k(\phi^k(t)))\bigr) = \psi\bigl(\phi(\phi^k(\psi^k(t)))\bigr).
+  \]
+  \item For all $a, b, d, e, t \in \Q_{(p)}$, writing $\Phi = \phi_{a,b}$ and $\Psi = \phi_{d,e}$ on $\Q$, both $y = \Psi(\Phi(\Psi^k(\Phi^k(t))))$ and $z = \Psi(\Phi(\Phi^k(\Psi^k(t))))$ belong to $\Q_{(p)}$ and satisfy $\bar y = \bar z$ in $\F_p$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), if $a = 0$, then $\phi$ is constant ($b$) and both sides equal $\psi(b)$; if $d = 0$, then $\psi$ is constant ($e$) and both sides equal $e$. Assume now that $a \ne 0$ and $d \ne 0$. By induction on $n \in \N$, any affine map $\phi_{\alpha,\beta}$ satisfies $\phi_{\alpha,\beta}^n(u) - \phi_{\alpha,\beta}^n(v) = \alpha^n(u - v)$. By Fermat's Little Theorem in $\F_p$, $a^k = 1$ and $d^k = 1$. Therefore
+\[
+  \phi^k(\psi^k(t)) - \phi^k(t) = a^k(\psi^k(t) - t) = \psi^k(t) - t
+  \quad\text{and}\quad
+  \psi^k(\phi^k(t)) - \psi^k(t) = d^k(\phi^k(t) - t) = \phi^k(t) - t.
+\]
+Hence $\psi^k(\phi^k(t)) = \phi^k(t) + \psi^k(t) - t = \phi^k(\psi^k(t))$, and applying $\psi \circ \phi$ yields~(1).
+
+For~(2), an immediate induction on $n \in \N$ shows that for any $\alpha, \beta, u \in \Q_{(p)}$, we have $\phi_{\alpha,\beta}^n(u) \in \Q_{(p)}$ and $\overline{\phi_{\alpha,\beta}^n(u)} = \phi_{\bar\alpha,\bar\beta}^n(\bar u)$. Applying this successively to the four compositions defining $y$ and $z$ shows $y, z \in \Q_{(p)}$ and reduces $\bar y = \bar z$ directly to~(1).
+\end{proof}
+
+\subsection{Position-Sum Separation and Completion of the Proof}\label{subsec:finish}
+\begin{lemma}[Position-Sum Commutator Identity]\label{lem:pos-delta}
+For all words $z, u, v, t \in \Sigma^*$,
+\[
+  f(z u v t) + |v| \cdot |u|_1 = f(z v u t) + |u| \cdot |v|_1.
+\]
+\end{lemma}
+
+\begin{proof}
+By induction on $w$, $\pos_{m+n}(w) = \pos_m(w) + n |w|_1$ for all $m, n \in \N$. Similarly, by induction on $u$, $\pos_n(u v) = \pos_n(u) + \pos_{n + |u|}(v)$, so at $n = 1$ we obtain
+\[
+  f(u v) = f(u) + f(v) + |u| \cdot |v|_1.
+\]
+Expanding both $f(z u v t)$ and $f(z v u t)$ via this concatenation law yields
+\begin{align*}
+  f(z u v t) &= f(z) + f(u) + f(v) + f(t) + |z|(|u|_1 + |v|_1 + |t|_1) + (|u| + |v|)|t|_1 + |u|\cdot|v|_1, \\
+  f(z v u t) &= f(z) + f(u) + f(v) + f(t) + |z|(|u|_1 + |v|_1 + |t|_1) + (|u| + |v|)|t|_1 + |v|\cdot|u|_1.
+\end{align*}
+Adding $|v|\cdot|u|_1$ to the first line and $|u|\cdot|v|_1$ to the second line yields equality.
+\end{proof}
+
+\begin{lemma}[Separation Modulo a Large Prime]\label{lem:separate}
+Let $z, x, y, t \in \Sigma^*$ satisfy $|x|\cdot|y|_1 \ne |y|\cdot|x|_1$, and let $p$ be a prime with $p > \max(|x|\cdot|y|_1,\, |y|\cdot|x|_1)$. Setting $u = x^{p-1}$ and $v = y^{p-1}$, we have
+\[
+  f(z u v t) \not\equiv f(z v u t) \pmod p.
+\]
+\end{lemma}
+
+\begin{proof}
+Suppose $f(z u v t) \equiv f(z v u t) \pmod p$. Reducing \cref{lem:pos-delta} modulo~$p$ and canceling leaves $|v| \cdot |u|_1 \equiv |u| \cdot |v|_1 \pmod p$. Substituting $|u| = (p-1)|x|$, $|u|_1 = (p-1)|x|_1$, $|v| = (p-1)|y|$, $|v|_1 = (p-1)|y|_1$, and using $p - 1 \equiv -1 \pmod p$ (so $(p-1)^2 \equiv 1 \pmod p$), we obtain
+\[
+  |y| \cdot |x|_1 \equiv |x| \cdot |y|_1 \pmod p.
+\]
+Since both natural numbers are strictly less than $p$, they must be equal, a contradiction.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Apply \cref{lem:blocks} to obtain words $u_0, w_0 \in \Sigma^*$ and an idempotent color $D \in \mathcal{C}$ ($D \cdot D = D$) realized by both $u_0$ and $w_0$, with $|u_0|\cdot|w_0|_1 \ne |w_0|\cdot|u_0|_1$. Set $q = \sigma_D(q_0) \in Q$ and $d = \rho_D(q) : R \to R$. From $D \cdot D = D$ evaluated at $q_0$, we obtain $\sigma_D(q) = q$; evaluating the second component at $q$ then gives $d \circ d = d$.
+
+Since $u_0$ and $w_0$ realize $D$, there exist maps $I, F, G : V \to V$ such that $F$ and $G$ route along $d$ and
+\[
+  \mathrm{read}_{u_0}(q_0, v_0) = (q, I(v_0)), \qquad
+  \mathrm{read}_{u_0}(q, v) = (q, F(v)), \qquad
+  \mathrm{read}_{w_0}(q, v) = (q, G(v)) \quad (\forall\, v \in V).
+\]
+Set $z = u_0 u_0$, $x = u_0 u_0$, $y = w_0 u_0$, $v_* = F(I(v_0))$, $F_1 = F \circ F$, and $G_1 = F \circ G$. Then $\mathrm{read}_z(q_0, v_0) = (q, v_*)$, while $x$ and $y$ both fix state $q$ with register transformations $F_1$ and $G_1$, respectively. Moreover,
+\[
+  |x|\cdot|y|_1 - |y|\cdot|x|_1
+  = 2|u_0|(|w_0|_1 + |u_0|_1) - (|w_0| + |u_0|)(2|u_0|_1)
+  = 2\bigl(|u_0|\cdot|w_0|_1 - |w_0|\cdot|u_0|_1\bigr) \ne 0.
+\]
+
+Let $S = \BoxS(d, F(0))$. By \cref{lem:diag}(1), $v_* = F(I(v_0)) \in S$, and $F_1(t) = F(F(t)) \in S$ and $G_1(t) = F(G(t)) \in S$ for all $t \in V$ (in particular, $S$ is closed under $F_1$ and $G_1$). By \cref{lem:chain} and $d \circ d = d$, both $F_1$ and $G_1$ route along $d$. Hence \cref{lem:diag}(2) provides vectors $\alpha, \beta, \gamma, \eta \in \Q^r$ such that for all $t \in S$ and all $i \in R$,
+\[
+  F_1(t)_i = \phi_{\alpha_i, \beta_i}(t_i), \qquad G_1(t)_i = \phi_{\gamma_i, \eta_i}(t_i).
+\]
+Note that for any $t \in S$ and $n \in \N$, induction shows $F_1^n(t) \in S$ with $F_1^n(t)_i = \phi_{\alpha_i, \beta_i}^n(t_i)$ for every $i \in R$, and similarly for $G_1^n(t)$.
+
+By infinitude of primes, select a prime $p$ strictly greater than
+\[
+  \max\Bigl\{\max_{i \in R} \max\{\den((v_*)_i), \den(\alpha_i), \den(\beta_i), \den(\gamma_i), \den(\eta_i)\},\; \limE(\omega(q)),\; |x|\cdot|y|_1,\; |y|\cdot|x|_1\Bigr\}
+\]
+(where the maximum over $i \in R$ is taken to be $0$ if $r = 0$). Put $k = p - 1$, $u = x^k$, $v = y^k$, and consider the two words
+\[
+  W_1 = z u v (xy), \qquad W_2 = z v u (xy).
+\]
+Tracing the automaton from $(q_0, v_0)$ lands at state $q$ on both words, with final register vectors
+\[
+  U_1 = G_1\bigl(F_1(G_1^k(F_1^k(v_*)))\bigr), \qquad
+  U_2 = G_1\bigl(F_1(F_1^k(G_1^k(v_*)))\bigr).
+\]
+Since $v_* \in S$ and $S$ is closed under $F_1$ and $G_1$, every intermediate vector remains in $S$, so for each $i \in R$,
+\[
+  (U_1)_i = \phi_{\gamma_i,\eta_i}\bigl(\phi_{\alpha_i,\beta_i}(\phi_{\gamma_i,\eta_i}^k(\phi_{\alpha_i,\beta_i}^k((v_*)_i)))\bigr),
+  \quad
+  (U_2)_i = \phi_{\gamma_i,\eta_i}\bigl(\phi_{\alpha_i,\beta_i}(\phi_{\alpha_i,\beta_i}^k(\phi_{\gamma_i,\eta_i}^k((v_*)_i)))\bigr).
+\]
+By choice of $p$, all scalars $(v_*)_i, \alpha_i, \beta_i, \gamma_i, \eta_i$ lie in $\Q_{(p)}$. Hence \cref{lem:exchange}(2) yields $(U_1)_i, (U_2)_i \in \Q_{(p)}$ and $\overline{(U_1)_i} = \overline{(U_2)_i}$ in $\F_p$ for every $i \in R$. Since $\limE(\omega(q)) < p$, \cref{lem:out-eq} implies $\overline{\omega(q)(U_1)} = \overline{\omega(q)(U_2)}$ in $\F_p$. By assumed correctness of $\mathcal{A}$, $\omega(q)(U_1) = f(W_1)$ and $\omega(q)(U_2) = f(W_2)$ are natural numbers, so $f(W_1) \equiv f(W_2) \pmod p$. This contradicts \cref{lem:separate}.
+\end{proof}
+
+\Needspace{10\baselineskip}
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The proof documented in this report was contributed in pull request~\#87~\cite{br_pr87} and proves the exact target declaration
+\begin{quote}\centering\small
+\texttt{theorem BR.solution : Reserve.W15.CCRA.PositionSumNotCopyless}\\[1pt]
+\textrm{in}~\texttt{proofs/CS-D-LANG-0045.whole.lean}\\[1pt]
+\textrm{for}~\texttt{Boundless.Problems.ReserveLean.W15SoftwareCcra}~\cite{br_openproblems_lang0045}.
+\end{quote}
+
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\small
+  \item \textbf{Formal proof structure.} Inside namespace \texttt{Lanes}, the Lean~4.36.0 proof mirrors \cref{sec:proof}: \texttt{chain}, \texttt{lin}, and \texttt{routeOne} prove \cref{lem:chain,lem:lin,lem:route-one}; \texttt{color}, \texttt{idem}, and \texttt{blocks} prove \cref{lem:idem,lem:blocks}; \texttt{localEq}, \texttt{boxOut}, and \texttt{diag} prove \cref{lem:local,lem:diag}; \texttt{outEq}, \texttt{exchange}, and \texttt{liftSwap} prove \cref{lem:out-eq,lem:exchange}; \texttt{posDelta} and \texttt{separate} prove \cref{lem:pos-delta,lem:separate}; and \texttt{obstruction} and \texttt{loops} complete \cref{thm:main}, exported as \texttt{BR.solution}.
+  \item \textbf{Cloud comparator verification.} The authoritative ephemeral GitHub Actions workflow (\texttt{verify-solution.yml}, run~\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701103425}{\texttt{50701103425}}, job \texttt{comparator-paranoid}) passed on commit\\
+  \texttt{db98b584310344662da57158a25d1c9efbfbb7fb} via Lean FRO's sandboxed \texttt{lake comparator --paranoid}.
+  \item \textbf{Axioms and hygiene.} Per pull request~\#87~\cite{br_pr87}, local checking under Lean~4.36.0 / Mathlib~v4.36.0 (including \texttt{leanchecker} replay) reported zero errors, zero warnings, and zero forbidden tokens; \texttt{\#print axioms BR.solution} returned only the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+  \item \textbf{Merge record.} Pull request~\#87 was merged into \texttt{BoundlessResearch/OpenProblems} on December~21, 2026 (\texttt{2026-12-21T00:39:53Z}), merge commit \texttt{1f0f4e14f8f826fe43ae83d9aed0554694ba5b0c}.
+  \item \textbf{Attribution, sponsorship, and licensing.} Primary solution credit belongs to \texttt{@ShaoweiWangGZHU} per \texttt{AGENTS.txt}~\S8. Per pull request~\#87, OpenAI ChatGPT / Codex (GPT-6), Lean~4.36.0, Mathlib~v4.36.0, \texttt{leanchecker}, and Python assisted with research, proof discovery, formalization, verification, and writing. The formalization is a pre-existing Boundless Research platform formalization (\texttt{contact email: boundlessresearchteam@gmail.com}) under \texttt{AGENTS.txt}~\S8.2. No problem sponsors or bounties are registered for \texttt{CS-D-LANG-0045}. Per \texttt{AGENTS.txt}~\S9, repository content and derivative reports are subject to the Boundless Research Non-Commercial Research License and Anthropic PBC training-corpus prohibition.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
