@@ -70,7 +70,7 @@ theorem triple (ab : H.prec a b) (bc : H.prec b c) : IsChain H {a,b,c} := by
 
 end Six
 open Six
-theorem BR.solution : ¬ (Boundless.Problems.Curated.SeriesParallelSlowdownFourThirds.Goal) := by
+theorem BR.disproof : ¬ (Boundless.Problems.Curated.SeriesParallelSlowdownFourThirds.Goal) := by
   intro h
   have pos (v) : 0 < t v := by
     unfold t
@@ -116,3 +116,6 @@ theorem BR.solution : ¬ (Boundless.Problems.Curated.SeriesParallelSlowdownFourT
   have := bound _ (addFront (a := 0) (triple be ef) (by simp [ab,ae,af]))
   norm_num [t0,t1,t4,t5] at this
   linarith
+
+theorem BR.solution : ¬ (Boundless.Problems.Curated.SeriesParallelSlowdownFourThirds.Goal) := by
+  exact BR.disproof
