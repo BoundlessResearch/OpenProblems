@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2039-1d7a47?style=for-the-badge" alt="Verified Proofs: 39"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2041-1d7a47?style=for-the-badge" alt="Verified Proofs: 41"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2029-1c4169?style=for-the-badge" alt="Preprints: 29"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,056 problems · 2,671 Lean 4 stated (52.8%) · 39 merged proofs · 29 preprints · 56 curated bundles · 33 `.lean` modules
+**Overall:** 5,056 problems · 2,671 Lean 4 stated (52.8%) · 41 merged proofs · 29 preprints · 56 curated bundles · 33 `.lean` modules
 
-**Status breakdown:** 4,818 open · 2 partial · 165 claimed · 30 known · 19 solved · 19 refuted · 3 retired
+**Status breakdown:** 4,816 open · 2 partial · 165 claimed · 30 known · 20 solved · 20 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,10 +52,10 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 196 | 144 | `███████░░░` 68.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 335 | 324 | 209 | `██████░░░░` 62.4% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 291 | 272 | 113 | `████░░░░░░` 38.8% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 291 | 271 | 113 | `████░░░░░░` 38.8% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,655 | 1,589 | 857 | `█████░░░░░` 51.8% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 607 | 574 | 169 | `███░░░░░░░` 27.8% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 607 | 573 | 169 | `███░░░░░░░` 27.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 223 | 208 | 119 | `█████░░░░░` 53.4% |
 | `math.NT` Number theory | Mathematics | 2 | 190 | 174 | 180 | `█████████░` 94.7% |
@@ -110,10 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**39 community-verified proof(s) merged** · **19** solved · **2** partial · **19** refuted · **29** PDF preprint(s)
+**41 community-verified proof(s) merged** · **20** solved · **2** partial · **20** refuted · **29** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-FL-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0011) | Error Feedback, Delay, and Exact Residual Floors in Scalar Quadratic Models | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782447396) |
+| [`CS-E-DB-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0087) | Are the finite and unrestricted implication problems for functional dependencies together with… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0087.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50782128677) |
 | [`CS-J-MECH-0133`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0133) | Is there an $\Omega(\sqrt n)$ lower bound for randomized strategyproof minimum-utility obnoxio… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0133.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50773594366) |
 | [`CS-J-FAIR-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0004) | Risk--utility Pareto frontier for Fair Risk Control | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0004/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50768580254) |
 | [`CS-E-DM-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0013) | Does Greedy++ find a $(1+O(1/\sqrt T))$-approximate densest subgraph after $T$ passes? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DM-0013.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50761300858) · [PDF](preprints/CS-E-DM-0013-Refutation-Of-Graph-Independent-Iterative-Peeling-Convergence-December-21-2026/article.pdf) |
@@ -122,8 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-ALG-0091`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0091) | Salamon–Galpin conjecture: is the workload-dependent series-parallel slowdown at most $4/3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0091.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752151086) · [PDF](preprints/CS-F-ALG-0091-Refuting-Four-Thirds-Series-Parallel-Slowdown-Conjecture-December-21-2026/article.pdf) |
 | [`CS-B-WIRE-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-WIRE-0019) | Channel-hopping sequences with maximum rendezvous diversity and period $(1+o(1))N^2$ | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-WIRE-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50733831364) · [PDF](preprints/CS-B-WIRE-0019-Channel-Hopping-Sequences-With-Maximum-Rendezvous-Diversity-December-21-2026/article.pdf) |
 | [`CS-H-LT-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0029) | Is the convex calibration dimension of the $s$-label Jaccard loss exactly $2^s-1$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0029.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50733820344) · [PDF](preprints/CS-H-LT-0029-Refuting-Upper-Bound-Equality-Jaccard-Convex-Calibration-Dimension-December-21-2026/article.pdf) |
-| [`CS-F-INFO-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0083) | Is the zero-error capacity of four-line distributed linear computation over $\mathbb F_7$ with… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0083.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730117937) · [PDF](preprints/CS-F-INFO-0083-Zero-Error-Capacity-Below-Two-Four-Line-Computation-December-21-2026/article.pdf) |
-| [`CS-F-INFO-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0075) | Can a single erasure of a full-length Reed–Solomon code always be repaired with less bandwidth… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730114121) · [PDF](preprints/CS-F-INFO-0075-Full-Length-Reed-Solomon-Repair-Below-Classical-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
