@@ -13,7 +13,7 @@ What `Goal` states: for every n ≥ 3, every bounded-error (error ≤ 1/3) finit
 algebraic communication protocol recognizing S(IP_n) over ℝ, and every such protocol recognizing
 V(IP_n) over ℂ, has cost at least 2n.
 
-Modelling choices (Definition 2.2): the cost of a deterministic protocol is its depth = the maximum
+Modelling choices (Section 2.2, Definitions 2.8 and 2.9): the cost of a deterministic protocol is its depth = the maximum
 number of internal nodes on a root-to-leaf path; messages are arbitrary (unbounded-degree)
 polynomials of one party's n-vector appended to the transcript; the referee branches 3-way on the
 sign (< 0, = 0, > 0) of a testing polynomial over ℝ, and 2-way on (= 0, ≠ 0) over ℂ (complex numbers
@@ -67,7 +67,7 @@ def snocVec {F : Type} {r : Nat} (h : Fin r → F) (v : F) : Fin (r + 1) → F :
   fun i =>
     if hlt : i.val < r then h ⟨i.val, hlt⟩ else v
 
-/-- Deterministic algebraic set-recognition protocol tree over `ℝ` (Definition 2.2): at level `r`,
+/-- Deterministic algebraic set-recognition protocol tree over `ℝ` (Section 2.2, Definition 2.8): at level `r`,
     Alice (`fromAlice = true`) or Bob broadcasts a polynomial message of their own `n`-vector, and
     the referee branches 3-way on the sign of a testing polynomial over the transcript. -/
 inductive AlgProtoR (n : Nat) : Nat → Type where
@@ -75,7 +75,7 @@ inductive AlgProtoR (n : Nat) : Nat → Type where
   | node {r : Nat} (fromAlice : Bool) (msg : AlgPoly ℝ n) (test : AlgPoly ℝ (r + 1))
       (lt eq gt : AlgProtoR n (r + 1)) : AlgProtoR n r
 
-/-- Deterministic algebraic set-recognition protocol tree over `ℂ` (Definition 2.2): branches 2-way
+/-- Deterministic algebraic set-recognition protocol tree over `ℂ` (Section 2.2, Definition 2.8): branches 2-way
     on `= 0` vs `≠ 0`. -/
 inductive AlgProtoC (n : Nat) : Nat → Type where
   | leaf {r : Nat} (accept : Bool) : AlgProtoC n r
