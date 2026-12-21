@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2036-1d7a47?style=for-the-badge" alt="Verified Proofs: 36"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2019-1c4169?style=for-the-badge" alt="Preprints: 19"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2021-1c4169?style=for-the-badge" alt="Preprints: 21"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,051 problems · 2,662 Lean 4 stated (52.7%) · 36 merged proofs · 19 preprints · 51 curated bundles · 24 `.lean` modules
+**Overall:** 5,051 problems · 2,662 Lean 4 stated (52.7%) · 36 merged proofs · 21 preprints · 51 curated bundles · 24 `.lean` modules
 
 **Status breakdown:** 4,816 open · 2 partial · 165 claimed · 30 known · 18 solved · 17 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**36 community-verified proof(s) merged** · **18** solved · **2** partial · **17** refuted · **19** PDF preprint(s)
+**36 community-verified proof(s) merged** · **18** solved · **2** partial · **17** refuted · **21** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-LT-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0033) | Is the noiseless query complexity of geometric sorting from counterexamples $O(d\log n)$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0033.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752955321) |
-| [`CS-A-SYS-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0039) | Random access in DNA storage: are the optimal expected sample complexities $T_{\max}(q,n,k)$ a… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0039.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752196684) |
+| [`CS-H-LT-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0033) | Is the noiseless query complexity of geometric sorting from counterexamples $O(d\log n)$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0033.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752955321) · [PDF](preprints/CS-H-LT-0033-Refuting-Geometric-Sorting-Counterexamples-Bound-December-21-2026/article.pdf) |
+| [`CS-A-SYS-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0039) | Random access in DNA storage: are the optimal expected sample complexities $T_{\max}(q,n,k)$ a… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0039.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752196684) · [PDF](preprints/CS-A-SYS-0039-Refuting-DNA-Random-Access-Monotonicity-December-21-2026/article.pdf) |
 | [`CS-F-ALG-0091`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0091) | Salamon–Galpin conjecture: is the workload-dependent series-parallel slowdown at most $4/3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0091.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752151086) |
 | [`CS-B-WIRE-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-WIRE-0019) | Channel-hopping sequences with maximum rendezvous diversity and period $(1+o(1))N^2$ | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-WIRE-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50733831364) · [PDF](preprints/CS-B-WIRE-0019-Channel-Hopping-Sequences-With-Maximum-Rendezvous-Diversity-December-21-2026/article.pdf) |
 | [`CS-H-LT-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0029) | Is the convex calibration dimension of the $s$-label Jaccard loss exactly $2^s-1$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0029.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50733820344) · [PDF](preprints/CS-H-LT-0029-Refuting-Upper-Bound-Equality-Jaccard-Convex-Calibration-Dimension-December-21-2026/article.pdf) |
