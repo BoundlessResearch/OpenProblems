@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2031-1d7a47?style=for-the-badge" alt="Verified Proofs: 31"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2013-1c4169?style=for-the-badge" alt="Preprints: 13"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2015-1c4169?style=for-the-badge" alt="Preprints: 15"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 31 merged proofs · 13 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 31 merged proofs · 15 preprints · 39 curated bundles · 21 `.lean` modules
 
 **Status breakdown:** 4,809 open · 2 partial · 165 claimed · 30 known · 17 solved · 13 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**31 community-verified proof(s) merged** · **17** solved · **2** partial · **13** refuted · **13** PDF preprint(s)
+**31 community-verified proof(s) merged** · **17** solved · **2** partial · **13** refuted · **15** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-INFO-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0083) | Is the zero-error capacity of four-line distributed linear computation over $\mathbb F_7$ with… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0083.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730117937) |
-| [`CS-F-INFO-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0075) | Can a single erasure of a full-length Reed–Solomon code always be repaired with less bandwidth… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730114121) |
+| [`CS-F-INFO-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0083) | Is the zero-error capacity of four-line distributed linear computation over $\mathbb F_7$ with… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0083.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730117937) · [PDF](preprints/CS-F-INFO-0083-Zero-Error-Capacity-Below-Two-Four-Line-Computation-December-21-2026/article.pdf) |
+| [`CS-F-INFO-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0075) | Can a single erasure of a full-length Reed–Solomon code always be repaired with less bandwidth… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730114121) · [PDF](preprints/CS-F-INFO-0075-Full-Length-Reed-Solomon-Repair-Below-Classical-December-21-2026/article.pdf) |
 | [`CS-C-PRIV-0149`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0149) | Can sequentially and fully interactive local differential privacy be separated by more than an… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0149.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50723105537) |
 | [`CS-B-NET-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0069) | Is the bound $(N-r)/(2d)$ tight for all-to-all coded distributed computing on a ring with broa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639) · [PDF](preprints/CS-B-NET-0069-Refuting-Tightness-Ring-All-To-All-Coded-Computing-December-21-2026/article.pdf) |
 | [`CS-I-UBI-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0011) | The no-free-hole conjecture for SINR reception zones | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709820360) · [PDF](preprints/CS-I-UBI-0011-No-Free-Hole-Conjecture-Planar-SINR-Zones-December-21-2026/article.pdf) |
