@@ -1,0 +1,351 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Refuting Upper-Bound Equality for the Convex Calibration Dimension of the Multi-Label Jaccard Loss via Complementary-Pair Folding},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathbb N}
+\newcommand{\Jac}{\operatorname{Jac}}
+\newcommand{\CCdim}{\operatorname{CCdim}}
+
+\title{Refuting Upper-Bound Equality for the Convex Calibration\\Dimension of the Multi-Label Jaccard Loss\\via Complementary-Pair Folding}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{@ShaoweiWangGZHU} (pull request~\#145).
+Formalization Author(s): Pre-existing Boundless Research platform formalization (\texttt{Boundless.Problems.Curated.JaccardConvexCalibrationDimension}), Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) per \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: Per pull request~\#145, OpenAI ChatGPT / Codex (GPT-6), Python, Lean~4.36.0, Mathlib, and \texttt{leanchecker} assisted with literature search, design, proof, formalization, verification, and writing; AI systems are not authors.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We refute the conjecture that the convex calibration dimension of the $s$-label Jaccard (intersection-over-union) loss equals the affine-dimension upper bound $2^s - 1$ for every $s \ge 2$. In fact, we prove a strictly stronger general upper bound: for every $s \ge 2$, there exists a nonnegative convex surrogate loss on a nonempty convex domain $C \subseteq \R^{2^{s-1}}$ together with a prediction link calibrated for the $s$-label Jaccard loss, establishing $\CCdim(L^{\mathrm{Jac}}_s) \le 2^{s-1}$. Specializing to $s = 2$ gives a two-dimensional calibrated convex surrogate (whereas $2^2 - 1 = 3$), disproving the formalized target \texttt{Goal} and simultaneously proving the opposite extreme target \texttt{LowerTight}. The construction pairs each subset $B \subseteq \{0, \dots, s-1\}$ with its complement $B^c$ onto a single signed coordinate $u_i \in \R$, weighting its positive part $u_i^+$ by $|B|$ and its negative part $(-u_i)^+$ by $|B^c|$ (with the empty-set coordinate restricted to $u_0 \ge 0$ and residual probability mass placed on the full label set). Convexity reduces to the elementary inequality $|B|\,\Jac(A, B) \le |A \cap B|$ summed over complementary pairs $(B, B^c)$, while choosing a maximum-weight report guarantees a strictly positive calibration gap for every label distribution. Combined with the published lower bound $\CCdim(L^{\mathrm{Jac}}_s) \ge 2^{s-1}$ of Zhang~(\texttt{arXiv:2608.13549})---which is not needed or assumed in the Lean proof---this pins down the exact value $\CCdim(L^{\mathrm{Jac}}_s) = 2^{s-1}$ for all $s \ge 1$. The proof is machine-checked in Lean~4.36.0 against $\neg\,\texttt{Goal}$ and passes cloud \texttt{lake comparator --paranoid} verification using only standard axioms.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+In multi-label classification with $s$ labels, the ground truth and prediction are subsets $A, B \subseteq [s] \coloneqq \{0, \dots, s-1\}$. The \emph{Jaccard score} (intersection-over-union) is defined by
+\[
+  \Jac(A, B) = \begin{cases}
+    1 & \text{if } A \cup B = \emptyset, \\
+    \dfrac{|A \cap B|}{|A \cup B|} & \text{otherwise,}
+  \end{cases}
+\]
+and the associated \emph{Jaccard loss} is $L^{\mathrm{Jac}}_s(A, B) = 1 - \Jac(A, B) \in [0, 1]$. For a distribution $p$ on $2^{[s]}$, the expected Jaccard loss of predicting $B$ is $R_p(B) = \sum_{A \subseteq [s]} p_A L^{\mathrm{Jac}}_s(A, B)$, and $B$ is \emph{Bayes-optimal} for $p$ if $R_p(B) \le R_p(B')$ for all $B' \subseteq [s]$.
+
+Following Ramaswamy and Agarwal~\cite{ramaswamy2016ccdim}, a $d$-dimensional \emph{calibrated convex surrogate} for $L^{\mathrm{Jac}}_s$ consists of a nonempty convex set $C \subseteq \R^d$, convex nonnegative surrogate losses $\psi_A : C \to \R_{\ge 0}$ (one per outcome $A \subseteq [s]$), and a link $\operatorname{pred} : C \to 2^{[s]}$ such that for every probability distribution $p$ on $2^{[s]}$,
+\[
+  \inf_{\substack{u \in C \\ \operatorname{pred}(u) \text{ not Bayes-optimal for } p}} \sum_{A \subseteq [s]} p_A \psi_A(u)
+  \;>\;
+  \inf_{u \in C} \sum_{A \subseteq [s]} p_A \psi_A(u).
+\]
+Equivalently (as encoded in the Lean formalization), for every distribution $p$ there exists $\gamma > 0$ such that every $u \in C$ whose prediction is not Bayes-optimal satisfies $\sum_A p_A \psi_A(u') + \gamma \le \sum_A p_A \psi_A(u)$ for some $u' \in C$. The \emph{convex calibration dimension} $\CCdim(L^{\mathrm{Jac}}_s)$ is the smallest $d \in \N$ admitting such a surrogate.
+
+Zhang~\cite{zhang2026jaccard} showed that the $2^s \times 2^s$ Jaccard loss matrix has affine dimension $2^s - 1$ and established the exponential bounds
+\[
+  2^{s-1} \le \CCdim(L^{\mathrm{Jac}}_s) \le 2^s - 1 \qquad (s \ge 1),
+\]
+remarking (Remark~5.3 of~\cite{zhang2026jaccard}) that determining the exact value or improving either constant remained open. (For $s = 1$, both bounds equal~$1$.) The \texttt{OpenProblems} entry \texttt{CS-H-LT-0029}~\cite{br_openproblems_lt0029} formalizes the upper-bound equality question as \texttt{Goal}: for every $s \ge 2$, no calibrated convex surrogate exists in dimension $2^s - 2$. It also declares the opposite extreme \texttt{LowerTight}: for every $s \ge 2$, a calibrated convex surrogate exists in dimension $2^{s-1}$.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-LT-0029}]\label{thm:main}
+For every integer $s \ge 2$, there exists a calibrated convex surrogate for the $s$-label Jaccard loss in dimension $2^{s-1}$, i.e., $\CCdim(L^{\mathrm{Jac}}_s) \le 2^{s-1}$. Consequently, the formalized target (\cite{br_openproblems_lt0029})
+\[
+  \texttt{Boundless.Problems.Curated.JaccardConvexCalibrationDimension.LowerTight}
+\]
+holds, and specializing to $s = 2$ (where $2^{2-1} = 2 = 2^2 - 2$) refutes
+\[
+  \texttt{Boundless.Problems.Curated.JaccardConvexCalibrationDimension.Goal}.
+\]
+\end{theorem}
+
+\paragraph{Proof strategy.}
+Write $s = r + 1$ with $r \in \N$, so we seek a calibrated convex surrogate in dimension $2^r$. The key observation is that the $2^{r+1}$ subsets of $\{0, \dots, r\}$ split into $2^r$ complementary pairs $(B_i, B_i^c)$ indexed by $i \in \{0, \dots, 2^r - 1\}$ (for instance, $B_i$ runs over all subsets omitting label~$r$, and $B_i^c$ over all subsets containing label~$r$):
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item Assign each pair $(B_i, B_i^c)$ to one signed coordinate $u_i \in \R$ of $u \in \R^{2^r}$, mapping $u_i^+ = \max(u_i, 0)$ to weight $a_i u_i^+$ on report $B_i$ (with $a_i = |B_i|$ for $i \ge 1$ and $a_0 = 1$) and $(-u_i)^+ = \max(-u_i, 0)$ to weight $b_i (-u_i)^+$ on report $B_i^c$ (with $b_i = |B_i^c|$). Restrict $u_0 \ge 0$ (so the empty-set report $B_0 = \emptyset$ receives weight $u_0$ while $(0, -)$ receives weight~$0$) and constrain total mass $\le 1$, placing the residual probability mass $1 - \operatorname{mass}(u)$ on the full label set $B_0^c = \{0, \dots, r\}$.
+  \item Define the surrogate loss $\psi_A(u)$ as the expectation of $L^{\mathrm{Jac}}_{r+1}(A, \cdot)$ under this convex combination of reports. Using $(-x)^+ = x^+ - x$, convexity of $\psi_A$ on $C$ reduces to the single-coordinate slope condition
+  \[
+    |B|\bigl(L(A, B) - L(A, [r+1])\bigr) + |B^c|\bigl(L(A, B^c) - L(A, [r+1])\bigr) \ge 0,
+  \]
+  which follows immediately from $|B|\,\Jac(A, B) \le |A \cap B|$ summed over $B$ and $B^c$.
+  \item Every single label set $B \subseteq [r+1]$ is realized exactly as a vertex of $C$ (the origin for $[r+1]$ and scaled signed basis vectors for all other subsets). Defining the link $\operatorname{pred}(u)$ to output a report receiving maximum weight (at least $1/(2^{r+1}+1)$) yields an explicit calibration gap at every distribution $p$.
+\end{enumerate}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Throughout this section fix $r \in \N$ and put $s = r + 1$. Set $\mathcal{Y} = \{0, \dots, 2^{r+1}-1\}$ and $\mathcal{I} = \{0, \dots, 2^r - 1\}$, and identify each index $y \in \mathcal{Y}$ with the subset $\operatorname{tags}(y) \subseteq \{0, \dots, r\}$ whose indicator vector is the $(r+1)$-bit binary expansion of $y$: $j \in \operatorname{tags}(y)$ if and only if bit $j$ of $y$ equals~$1$. Write $L(a, b) = 1 - \Jac(\operatorname{tags}(a), \operatorname{tags}(b))$ for $a, b \in \mathcal{Y}$.
+
+\subsection{Complementary Pairing and the Slope Inequality}\label{subsec:slope}
+
+For each $i \in \mathcal{I}$, define $\ell(i) = i \in \mathcal{Y}$ and $\rho(i) = 2^{r+1} - 1 - i \in \mathcal{Y}$, and denote the full-set index by $f = \rho(0) = 2^{r+1} - 1$.
+
+\begin{lemma}[Complement and Cardinality Properties]\label{lem:pairing}
+For every $i \in \mathcal{I}$:
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item $\operatorname{tags}(\rho(i)) = \operatorname{tags}(\ell(i))^c$ inside $\{0, \dots, r\}$, and in particular $\operatorname{tags}(f) = \{0, \dots, r\}$.
+  \item If $i \neq 0$, then $|\operatorname{tags}(\ell(i))| > 0$.
+  \item For all $i \in \mathcal{I}$, $|\operatorname{tags}(\rho(i))| > 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $i < 2^r < 2^{r+1}$, for every bit position $j \in \{0, \dots, r\}$, bit $j$ of $2^{r+1} - 1 - i$ is the Boolean negation of bit $j$ of $i$; this gives $\operatorname{tags}(\rho(i)) = \operatorname{tags}(\ell(i))^c$. At $i = 0$, $\operatorname{tags}(\ell(0)) = \emptyset$, so $\operatorname{tags}(f) = \{0, \dots, r\}$. If $i \neq 0$, then $1 \le i < 2^{r+1}$, so $i$ has at least one nonzero bit in $\{0, \dots, r\}$ and hence $|\operatorname{tags}(\ell(i))| > 0$. Finally, since $i < 2^r$, bit $r$ of $i$ is $0$, so bit $r$ of $\rho(i)$ is $1$; hence $r \in \operatorname{tags}(\rho(i))$ and $|\operatorname{tags}(\rho(i))| > 0$.
+\end{proof}
+
+\begin{lemma}[Elementary Jaccard Bound and Loss Nonnegativity]\label{lem:score}
+For all subsets $A, B \subseteq \{0, \dots, r\}$:
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item $0 \le 1 - \Jac(A, B)$, so $L(a, b) \ge 0$ for all $a, b \in \mathcal{Y}$.
+  \item $|B| \cdot \Jac(A, B) \le |A \cap B|$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+If $A \cup B = \emptyset$, then $B = \emptyset$ and $\Jac(A, B) = 1$, so $1 - \Jac(A, B) = 0$ and $|B|\Jac(A, B) = 0 = |A \cap B|$. Otherwise $|A \cup B| > 0$. Since $A \cap B \subseteq A \cup B$, we have $\Jac(A, B) = |A \cap B| / |A \cup B| \le 1$, proving~(1). Since $B \subseteq A \cup B$, we have $|B| \le |A \cup B|$, so
+\[
+  |B| \cdot \frac{|A \cap B|}{|A \cup B|} \le |A \cap B|,
+\]
+proving~(2).
+\end{proof}
+
+\begin{lemma}[Complementary-Pair Slope Inequality]\label{lem:slope}
+For all $a \in \mathcal{Y}$ and all $i \in \mathcal{I}$,
+\[
+  |\operatorname{tags}(\ell(i))| \bigl(L(a, \ell(i)) - L(a, f)\bigr)
+  + |\operatorname{tags}(\rho(i))| \bigl(L(a, \rho(i)) - L(a, f)\bigr)
+  \ge 0.
+\]
+\end{lemma}
+
+\begin{proof}
+Put $A = \operatorname{tags}(a)$, $B = \operatorname{tags}(\ell(i))$, and $U = \{0, \dots, r\}$. By Lemma~\ref{lem:pairing}(1), $\operatorname{tags}(\rho(i)) = B^c$ and $\operatorname{tags}(f) = U$. Since $U$ is nonempty of size $r + 1$, we have $(r + 1)\Jac(A, U) = |A|$. Moreover, $|B| + |B^c| = r + 1$ and $|A \cap B| + |A \cap B^c| = |A|$. Expanding $L = 1 - \Jac$ and applying Lemma~\ref{lem:score}(2) to both $(A, B)$ and $(A, B^c)$ yields
+\begin{align*}
+  |B|\bigl(L(a, \ell(i)) - L(a, f)\bigr) + |B^c|\bigl(L(a, \rho(i)) - L(a, f)\bigr)
+  &= (|B| + |B^c|)\,\Jac(A, U) - |B|\,\Jac(A, B) - |B^c|\,\Jac(A, B^c) \\
+  &= |A| - |B|\,\Jac(A, B) - |B^c|\,\Jac(A, B^c) \\
+  &\ge |A| - |A \cap B| - |A \cap B^c| = 0. \qedhere
+\end{align*}
+\end{proof}
+
+\subsection{The Folded Surrogate Construction}\label{subsec:construction}
+
+For each $i \in \mathcal{I}$, define the positive weights
+\[
+  a_i = \begin{cases} 1 & \text{if } i = 0, \\ |\operatorname{tags}(\ell(i))| & \text{if } i \neq 0, \end{cases}
+  \qquad
+  b_i = |\operatorname{tags}(\rho(i))|.
+\]
+By Lemma~\ref{lem:pairing}(2)--(3), $a_i > 0$ and $b_i > 0$ for every $i \in \mathcal{I}$. For $x \in \R$, write $x^+ = \max(x, 0)$, and note the identity $(-x)^+ = x^+ - x$.
+
+Given coefficient vectors $\alpha, \beta : \mathcal{I} \to \R$ and a point $u \in \R^{\mathcal{I}}$, define
+\[
+  \operatorname{mix}(\alpha, \beta; u) = \sum_{i \in \mathcal{I}} \bigl(u_i^+ a_i \alpha_i + (-u_i)^+ b_i \beta_i\bigr),
+  \qquad
+  \operatorname{mass}(u) = \operatorname{mix}(\mathbf{1}, \mathbf{1}; u),
+\]
+where $\mathbf{1}$ denotes the constant-$1$ function. Define the feasible set
+\[
+  C = \bigl\{u \in \R^{\mathcal{I}} : u_0 \ge 0 \;\text{ and }\; \operatorname{mass}(u) \le 1\bigr\}.
+\]
+Clearly $0 \in C$, so $C$ is nonempty.
+
+\begin{lemma}[Convexity Criterion]\label{lem:bend}
+Let $\alpha, \beta : \mathcal{I} \to \R$ satisfy $a_i \alpha_i + b_i \beta_i \ge 0$ for every $i \in \mathcal{I} \setminus \{0\}$. Then for all $u, v \in C$ and $t \in [0, 1]$,
+\[
+  \operatorname{mix}(\alpha, \beta; tu + (1 - t)v) \le t\,\operatorname{mix}(\alpha, \beta; u) + (1 - t)\,\operatorname{mix}(\alpha, \beta; v).
+\]
+In particular, $C$ is a convex subset of $\R^{\mathcal{I}}$.
+\end{lemma}
+
+\begin{proof}
+Using $(-x)^+ = x^+ - x$, each summand of $\operatorname{mix}(\alpha, \beta; u)$ takes the form
+\[
+  u_i^+ (a_i \alpha_i + b_i \beta_i) - u_i b_i \beta_i.
+\]
+The term $-u_i b_i \beta_i$ is linear in $u_i$, so it suffices to check convexity coordinatewise on $u_i^+(a_i\alpha_i + b_i\beta_i)$. Fix $u, v \in C$ and $t \in [0, 1]$.
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item For $i = 0$, we have $u_0 \ge 0$, $v_0 \ge 0$, and $tu_0 + (1-t)v_0 \ge 0$, so $(\cdot)^+$ is the identity on all three points and equality holds.
+  \item For $i \neq 0$, subadditivity and positive homogeneity of $(\cdot)^+$ give $(tu_i + (1-t)v_i)^+ \le t u_i^+ + (1-t) v_i^+$. Multiplying by $a_i \alpha_i + b_i \beta_i \ge 0$ yields the desired inequality.
+\end{itemize}
+Summing over $i \in \mathcal{I}$ proves the first claim. Taking $\alpha = \beta = \mathbf{1}$ (for which $a_i + b_i > 0$ for all $i$), any $u, v \in C$ and $t \in [0, 1]$ satisfy $tu_0 + (1-t)v_0 \ge 0$ and $\operatorname{mass}(tu + (1-t)v) \le t\,\operatorname{mass}(u) + (1-t)\,\operatorname{mass}(v) \le t + (1-t) = 1$; hence $tu + (1-t)v \in C$, so $C$ is convex.
+\end{proof}
+
+Now let $K = \{\bot\} \cup (\mathcal{I} \times \{+, -\})$, a finite index set of cardinality $|K| = 2^{r+1} + 1$. For each $u \in \R^{\mathcal{I}}$, define weights $w(u, \cdot) : K \to \R$ and associated outputs $\operatorname{out} : K \to \mathcal{Y}$ by
+\[
+  w(u, \bot) = 1 - \operatorname{mass}(u), \qquad
+  w(u, (i, +)) = u_i^+ a_i, \qquad
+  w(u, (i, -)) = (-u_i)^+ b_i,
+\]
+\[
+  \operatorname{out}(\bot) = f, \qquad
+  \operatorname{out}(i, +) = \ell(i), \qquad
+  \operatorname{out}(i, -) = \rho(i).
+\]
+Define the surrogate loss family $\psi_z : \R^{\mathcal{I}} \to \R$ (for $z \in \mathcal{Y}$) by
+\[
+  \psi_z(u) = \sum_{k \in K} w(u, k)\, L\bigl(z, \operatorname{out}(k)\bigr).
+\]
+
+\begin{lemma}[Properties of the Surrogate Loss]\label{lem:surrogate}
+For every $u \in \R^{\mathcal{I}}$ and every $z \in \mathcal{Y}$:
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item $\sum_{k \in K} w(u, k) = 1$, and if $u \in C$ then $w(u, k) \ge 0$ for all $k \in K$ and $\psi_z(u) \ge 0$.
+  \item $\psi_z(u) = L(z, f) + \operatorname{mix}\bigl(i \mapsto L(z, \ell(i)) - L(z, f),\; i \mapsto L(z, \rho(i)) - L(z, f);\; u\bigr)$.
+  \item $\psi_z$ is convex on $C$.
+  \item For every report $y \in \mathcal{Y}$, there exists a point $u^{(y)} \in C$ such that $\psi_z(u^{(y)}) = L(z, y)$ for all $z \in \mathcal{Y}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Summing over $K$ gives $(1 - \operatorname{mass}(u)) + \sum_{i \in \mathcal{I}} (u_i^+ a_i + (-u_i)^+ b_i) = 1$. If $u \in C$, then $1 - \operatorname{mass}(u) \ge 0$, and $u_i^+ a_i \ge 0$, $(-u_i)^+ b_i \ge 0$ since $a_i, b_i > 0$. Nonnegativity of $\psi_z(u)$ then follows from Lemma~\ref{lem:score}(1).
+
+(2) Substitute $w(u, \bot) = 1 - \sum_{i \in \mathcal{I}} (u_i^+ a_i + (-u_i)^+ b_i)$ into the definition of $\psi_z(u)$ and regroup terms with common factors $u_i^+ a_i$ and $(-u_i)^+ b_i$.
+
+(3) For $i \neq 0$, we have $a_i = |\operatorname{tags}(\ell(i))|$ and $b_i = |\operatorname{tags}(\rho(i))|$, so Lemma~\ref{lem:slope} verifies the hypothesis of Lemma~\ref{lem:bend} for $\alpha_i = L(z, \ell(i)) - L(z, f)$ and $\beta_i = L(z, \rho(i)) - L(z, f)$. Adding the constant $L(z, f)$ in~(2) preserves convexity on $C$.
+
+(4) For $i \in \mathcal{I}$ and $\lambda \in \R$, let $\lambda e_i \in \R^{\mathcal{I}}$ denote the vector with value $\lambda$ at coordinate $i$ and $0$ elsewhere. Note that $\operatorname{mix}(\alpha, \beta; \lambda e_i) = \lambda^+ a_i \alpha_i + (-\lambda)^+ b_i \beta_i$. Given $y \in \mathcal{Y}$:
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item If $y < 2^r$, take $i = y \in \mathcal{I}$ (so $\ell(i) = y$) and set $u^{(y)} = a_i^{-1} e_i$. Since $a_i > 0$, we have $u^{(y)}_0 \ge 0$ and $\operatorname{mass}(u^{(y)}) = a_i^{-1} a_i = 1$, so $u^{(y)} \in C$, and~(2) gives $\psi_z(u^{(y)}) = L(z, f) + (L(z, \ell(i)) - L(z, f)) = L(z, y)$.
+  \item If $y \ge 2^r$, take $i = 2^{r+1} - 1 - y \in \mathcal{I}$ (so $\rho(i) = y$). If $i = 0$, then $y = f$ and $u^{(y)} = 0 \in C$ gives $\psi_z(0) = L(z, f) = L(z, y)$. If $i \neq 0$, set $u^{(y)} = -b_i^{-1} e_i$; then $u^{(y)}_0 = 0$, $\operatorname{mass}(u^{(y)}) = b_i^{-1} b_i = 1$, so $u^{(y)} \in C$, and~(2) gives $\psi_z(u^{(y)}) = L(z, f) + (L(z, \rho(i)) - L(z, f)) = L(z, y)$. \qedhere
+\end{itemize}
+\end{proof}
+
+Figure~\ref{fig:triangle} visualizes the resulting feasible domain $C \subset \R^2$ for the refutation witness $s = 2$ ($r = 1$), where the four label sets are realized at the corners of a triangle in $\R^2$ rather than a three-dimensional tetrahedron.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.55,>=Stealth]
+  % Shaded triangle C = {(u0, u1) : u0 >= 0, u0 + |u1| <= 1}
+  \fill[linkblue!10] (0,-1) -- (1,0) -- (0,1) -- cycle;
+  \draw[thick,linkblue] (0,-1) -- (1,0) -- (0,1) -- cycle;
+  % Axes
+  \draw[->,gray!70,thin] (-0.22,0) -- (1.42,0) node[right,black] {\footnotesize $u_0$};
+  \draw[->,gray!70,thin] (0,-1.25) -- (0,1.28) node[above,black] {\footnotesize $u_1$};
+  % Vertices
+  \fill[linkblue] (0,0) circle (1.5pt);
+  \node[left,font=\footnotesize,color=linkblue,xshift=-3pt] at (0,0) {$(0,0) \mapsto \{0,1\}$};
+  \fill[linkblue] (1,0) circle (1.5pt);
+  \node[below right,font=\footnotesize,color=linkblue,xshift=1pt,yshift=-3pt] at (1,0) {$(1,0) \mapsto \emptyset$};
+  \fill[linkblue] (0,1) circle (1.5pt);
+  \node[above right,font=\footnotesize,color=linkblue,xshift=2pt] at (0,1) {$(0,1) \mapsto \{0\}$};
+  \fill[linkblue] (0,-1) circle (1.5pt);
+  \node[below right,font=\footnotesize,color=linkblue,xshift=2pt] at (0,-1) {$(0,-1) \mapsto \{1\}$};
+  % Interior region label
+  \node[font=\footnotesize,color=linkblue!85!black] at (0.34,0.28) {$C$};
+  % Summary box placed clearly to the right of the axis and labels
+  \node[anchor=west,draw=gray!40,fill=gray!5,rounded corners=2pt,inner sep=6pt,font=\scriptsize,align=left] at (2.15,0.22) {%
+    $u_0 \ge 0,\; u_0 + |u_1| \le 1$\\
+    $a_0 = a_1 = b_1 = 1$\\
+    $w(\bot) = 1 - u_0 - |u_1|$\\
+    $w(0,+) = u_0,\; w(0,-) = 0$\\
+    $w(1,+) = u_1^+,\; w(1,-) = (-u_1)^+$};
+\end{tikzpicture}
+\caption{The two-dimensional feasible set $C \subset \R^2$ for the two-label Jaccard loss ($s = 2$, $r = 1$), refuting the $2^2 - 1 = 3$ upper-bound equality. The full set $\{0,1\}$ sits at the origin, $\emptyset$ at $(1,0)$, and the complementary singletons $\{0\}$ and $\{1\}$ fold onto opposite halves of the $u_1$-axis. Note that the vertical segment $\{u_0 = 0\}$ is affine for every label $A \in \{\emptyset, \{0\}, \{1\}\}$ and strictly convex for $A = \{0,1\}$.}\label{fig:triangle}
+\end{figure}
+
+\subsection{Calibration and Proof of Theorem~\ref{thm:main}}\label{subsec:calibration}
+
+For each $u \in \R^{\mathcal{I}}$, fix a maximizer $k^*(u) \in \arg\max_{k \in K} w(u, k)$ (which exists because $K$ is finite and nonempty), and define the prediction link $\operatorname{pred}(u) = \operatorname{out}(k^*(u))$.
+
+\begin{proposition}[Calibration in Dimension $2^r$]\label{prop:calibrated}
+For every $r \in \N$, the tuple $(C, \{\psi_z\}_{z \in \mathcal{Y}}, \operatorname{pred})$ is a calibrated convex surrogate of dimension $2^r$ for the $(r+1)$-label Jaccard loss $L^{\mathrm{Jac}}_{r+1}$.
+\end{proposition}
+
+\begin{proof}
+We already have that $C \subseteq \R^{2^r}$ is nonempty and convex (Lemma~\ref{lem:bend}), each $\psi_z$ is convex on $C$ (Lemma~\ref{lem:surrogate}(3)), and $\psi_z(u) \ge 0$ for all $u \in C$ (Lemma~\ref{lem:surrogate}(1)).
+
+It remains to verify calibration. Note first that for every $u \in \R^{\mathcal{I}}$, by Lemma~\ref{lem:surrogate}(1) and maximality of $k^*(u)$,
+\[
+  1 = \sum_{k \in K} w(u, k) \le |K| \cdot w(u, k^*(u)),
+  \qquad \text{so} \qquad
+  w(u, k^*(u)) \ge \frac{1}{|K|}.
+\]
+Second, for any $p : \mathcal{Y} \to \R$, any $u \in \R^{\mathcal{I}}$, and any $\rho_0 \in \R$, interchanging the finite sums and using $\sum_{k \in K} w(u, k) = 1$ gives the excess-risk identity
+\begin{equation}\label{eq:excess}
+  \sum_{z \in \mathcal{Y}} p_z \psi_z(u) - \rho_0
+  = \sum_{k \in K} w(u, k) \bigl(R_p(\operatorname{out}(k)) - \rho_0\bigr),
+\end{equation}
+where $R_p(y) = \sum_{z \in \mathcal{Y}} p_z L(z, y)$ is the expected Jaccard loss of predicting $y$.
+
+Now fix any probability distribution $p$ on $\mathcal{Y}$ (in fact, the argument works for every $p : \mathcal{Y} \to \R$). Since $\mathcal{Y}$ is finite and nonempty, pick a Bayes-optimal report $j^* \in \arg\min_{y \in \mathcal{Y}} R_p(y)$ and put $R^* = R_p(j^*)$. Define $\Delta : \mathcal{Y} \to \R$ by
+\[
+  \Delta(y) = \begin{cases}
+    R_p(y) - R^* & \text{if } R_p(y) > R^*, \\
+    1 & \text{otherwise,}
+  \end{cases}
+\]
+and set $\Delta_{\min} = \min_{y \in \mathcal{Y}} \Delta(y)$. Because $\Delta(y) > 0$ for every $y \in \mathcal{Y}$ and $\mathcal{Y}$ is finite and nonempty, $\Delta_{\min} > 0$. Define
+\[
+  \gamma = \frac{\Delta_{\min}}{|K|} = \frac{\Delta_{\min}}{2^{r+1} + 1} > 0.
+\]
+Let $u \in C$ be any point whose prediction $\operatorname{pred}(u) = \operatorname{out}(k^*(u))$ is not Bayes-optimal for $p$. Then necessarily $R_p(\operatorname{pred}(u)) > R^*$ (otherwise $R_p(\operatorname{pred}(u)) \le R^* \le R_p(y)$ for all $y$, contradicting non-optimality), so
+\[
+  R_p(\operatorname{pred}(u)) - R^* = \Delta(\operatorname{pred}(u)) \ge \Delta_{\min}.
+\]
+By Lemma~\ref{lem:surrogate}(4), choose $u' = u^{(j^*)} \in C$ with $\psi_z(u') = L(z, j^*)$ for all $z \in \mathcal{Y}$, so $\sum_{z \in \mathcal{Y}} p_z \psi_z(u') = R^*$. Since $u \in C$ gives $w(u, k) \ge 0$ and minimality of $R^*$ gives $R_p(\operatorname{out}(k)) - R^* \ge 0$ for every $k \in K$, dropping all terms in~\eqref{eq:excess} except $k = k^*(u)$ yields
+\begin{align*}
+  \sum_{z \in \mathcal{Y}} p_z \psi_z(u) - \sum_{z \in \mathcal{Y}} p_z \psi_z(u')
+  &= \sum_{k \in K} w(u, k)\bigl(R_p(\operatorname{out}(k)) - R^*\bigr) \\
+  &\ge w(u, k^*(u))\bigl(R_p(\operatorname{pred}(u)) - R^*\bigr) \\
+  &\ge \frac{1}{|K|} \cdot \Delta_{\min} = \gamma.
+\end{align*}
+Hence $\sum_z p_z \psi_z(u') + \gamma \le \sum_z p_z \psi_z(u)$, establishing calibration.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+For every integer $s \ge 2$, write $s = r + 1$ with $r = s - 1 \in \N$. Proposition~\ref{prop:calibrated} gives a calibrated convex surrogate for $L^{\mathrm{Jac}}_s$ in dimension $2^r = 2^{s-1}$, proving \texttt{LowerTight}. In particular, at $s = 2$, we obtain a calibrated convex surrogate in dimension $2^{2-1} = 2 = 2^2 - 2$. This directly contradicts \texttt{Goal}, which asserts that no calibrated convex surrogate exists in dimension $2^s - 2$ for any $s \ge 2$.
+\end{proof}
+
+\begin{remark}[Exact Value of $\CCdim(L^{\mathrm{Jac}}_s)$ and Empty-Set Convention]\label{rem:exact}
+Combining the machine-checked upper bound $\CCdim(L^{\mathrm{Jac}}_s) \le 2^{s-1}$ from Theorem~\ref{thm:main} with the published lower bound $\CCdim(L^{\mathrm{Jac}}_s) \ge 2^{s-1}$ of Zhang~\cite[Theorem~5.2, Remark~5.3, and Appendix~C]{zhang2026jaccard} yields the exact formula $\CCdim(L^{\mathrm{Jac}}_s) = 2^{s-1}$ for every $s \ge 1$ (the case $s = 1$ having matching bounds $2^0 = 1 = 2^1 - 1$). We emphasize that Zhang's lower bound is neither required nor assumed inside the Lean~4 proof itself. Notice also that in Lemma~\ref{lem:score}, the convention $\Jac(\emptyset, \emptyset) = 1$ is only used to ensure $0 \le \Jac(\emptyset, \emptyset) \le 1$; the equality $|B|\,\Jac(A, B) = 0 = |A \cap B|$ holds for $A = B = \emptyset$ regardless of the chosen value of $\Jac(\emptyset, \emptyset)$, so the same $2^{s-1}$-dimensional upper-bound construction carries over to the alternative convention $\Jac(\emptyset, \emptyset) = 0$ as well (though Lean formalizes only $\Jac(\emptyset, \emptyset) = 1$).
+\end{remark}
+
+\Needspace{10\baselineskip}
+\vspace{-4pt}
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+\vspace{-2pt}
+The refutation documented in this report was contributed in pull request~\#145~\cite{br_pr145} and proves the exact target declaration
+\vspace{-4pt}
+\begin{quote}\centering\footnotesize
+\texttt{theorem BR.solution : $\neg$ (Boundless.Problems.Curated.JaccardConvexCalibrationDimension.Goal)}\\[1pt]
+\textrm{in}~\texttt{proofs/CS-H-LT-0029.whole.lean} \quad \textrm{for}~\texttt{Boundless.Problems.Curated.JaccardConvexCalibrationDimension}~\cite{br_openproblems_lt0029}.
+\end{quote}
+\vspace{-4pt}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\footnotesize
+  \item \textbf{Formal proof structure.} Inside namespace \texttt{Fold}, the Lean~4.36.0 proof directly mirrors \cref{sec:proof}: \texttt{complement}, \texttt{top}, \texttt{pos\_left}, and \texttt{pos\_right} establish \cref{lem:pairing}; \texttt{nonneg} and \texttt{score} establish \cref{lem:score}; \texttt{slope} proves \cref{lem:slope}; \texttt{bend} and \texttt{convex} prove \cref{lem:bend}; \texttt{positive}, \texttt{total}, \texttt{form}, \texttt{convexLoss}, and \texttt{vertex} prove \cref{lem:surrogate}; \texttt{pick}, \texttt{heavy}, \texttt{excess}, and \texttt{calibrated} prove \cref{prop:calibrated}; \texttt{exactUpper} proves \texttt{LowerTight}; and \texttt{BR.solution} applies \texttt{exactUpper} at $s = 2$ to refute \texttt{Goal}.
+  \item \textbf{Cloud comparator verification.} The authoritative ephemeral GitHub Actions workflow (\texttt{verify-solution.yml}, run~\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50733820344}{\texttt{50733820344}}, job \texttt{comparator-paranoid}) succeeded on workflow commit\\
+  \texttt{4d6472f237b629d7fbf311274830874265098d56} via Lean FRO's sandboxed \texttt{lake comparator --paranoid}.
+  \item \textbf{Axioms and hygiene.} Per pull request~\#145~\cite{br_pr145}, local checking under Lean~4.36.0 / Mathlib (including \texttt{tools/br\_github.py check} and \texttt{leanchecker} replay) reported zero errors, zero warnings, and zero forbidden tokens; \texttt{\#print axioms BR.solution} returned only the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+  \item \textbf{Merge record.} Pull request~\#145 (head commit \texttt{f1fe0846278331e3d7501317f4340f886d02d188}) was merged into \texttt{BoundlessResearch/OpenProblems} on December~21, 2026 (\texttt{2026-12-21T05:19:57Z}), merge commit\\
+  \texttt{fa87aca2c62045e99b1dc5abbcc3485f327775ae}.
+  \item \textbf{Attribution, sponsorship, and licensing.} Primary refutation credit belongs to \texttt{@ShaoweiWangGZHU} per \texttt{AGENTS.txt}~\S8 (under which a verified disproof carries the exact same primary standing as a positive proof). Per pull request~\#145, OpenAI ChatGPT / Codex (GPT-6), Python, Lean~4.36.0, Mathlib, and \texttt{leanchecker} assisted with literature search, design, proof, formalization, verification, and writing. The formalization is a pre-existing Boundless Research platform formalization (\texttt{contact email: boundlessresearchteam@gmail.com}) under \texttt{AGENTS.txt}~\S8.2. No problem sponsors or bounties are registered for \texttt{CS-H-LT-0029}. Per \texttt{AGENTS.txt}~\S9, repository content and derivative reports are subject to the Boundless Research Non-Commercial Research License and Anthropic PBC training-corpus prohibition.
+\end{itemize}
+
+\vspace{-6pt}
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+{\footnotesize\let\oldthebibliography\thebibliography\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}}\bibliography{references}}
+\end{document}
