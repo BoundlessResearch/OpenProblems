@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2028-1d7a47?style=for-the-badge" alt="Verified Proofs: 28"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%209-1c4169?style=for-the-badge" alt="Preprints: 9"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2010-1c4169?style=for-the-badge" alt="Preprints: 10"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 28 merged proofs · 9 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 28 merged proofs · 10 preprints · 39 curated bundles · 21 `.lean` modules
 
 **Status breakdown:** 4,812 open · 2 partial · 165 claimed · 30 known · 15 solved · 12 refuted · 3 retired
 
@@ -110,11 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**28 community-verified proof(s) merged** · **15** solved · **2** partial · **12** refuted · **9** PDF preprint(s)
+**28 community-verified proof(s) merged** · **15** solved · **2** partial · **12** refuted · **10** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-B-NET-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0069) | Is the bound $(N-r)/(2d)$ tight for all-to-all coded distributed computing on a ring with broa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639) |
+| [`CS-B-NET-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0069) | Is the bound $(N-r)/(2d)$ tight for all-to-all coded distributed computing on a ring with broa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639) · [PDF](preprints/CS-B-NET-0069-Refuting-Tightness-Ring-All-To-All-Coded-Computing-December-21-2026/article.pdf) |
 | [`CS-I-UBI-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0011) | The no-free-hole conjecture for SINR reception zones | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709820360) |
 | [`CS-H-LT-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0010) | Do Hadamard game matrices force a boosting value gap of $\Omega(\sqrt{\log n/t})$ for all $t$… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709809401) |
 | [`CS-H-FL-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0012) | Heterogeneity Is Not the Bottleneck: An Exact Stationarity-Floor Theorem for Nonconvex Local S… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0012/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50650955479) |
