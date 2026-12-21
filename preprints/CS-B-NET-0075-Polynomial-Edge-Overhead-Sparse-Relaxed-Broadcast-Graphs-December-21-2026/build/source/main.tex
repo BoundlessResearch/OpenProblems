@@ -1,0 +1,161 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Polynomial Edge Overhead Lower Bounds for Sparse Relaxed Broadcast Graphs},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{Polynomial Edge Overhead Lower Bounds for Sparse Relaxed Broadcast Graphs}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{@ShaoweiWangGZHU} (human researcher / operator; proof on track \texttt{whole}).
+Formalization Author(s): Boundless Research platform (pre-existing platform formalization \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak RelaxedBroadcastPolynomialOverhead}, contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: OpenAI ChatGPT / Codex (GPT-6), Lean~4.36.0, Mathlib, Python, and \texttt{leanchecker} assisted with research, proof development, formalization, and verification (no AI authorship), as disclosed in pull request~\#83.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked proof of Conjecture~1 of Fraigniaud and Harutyunyan~\cite[Section~5]{fraigniaud2026sparse}, catalogued as \texttt{CS-B-NET-0075} in the Boundless Research OpenProblems catalogue~\cite{br_openproblems_net0075}. In the synchronous telephone broadcast model, every informed vertex may call at most one neighbor per round, and the broadcast time of a simple $n$-vertex graph $G$ is the worst-case number of rounds required to inform all vertices from an arbitrary originator. Let $\phi = (1 + \sqrt{5})/2$ be the golden ratio and $\alpha := 1/\log_2 \phi - 1 \approx 0.44042$. Fraigniaud and Harutyunyan constructed $n$-vertex graphs of broadcast time at most $(1+\varepsilon)\log_2 n$ having $n + O(n^{1-\varepsilon/\alpha})$ edges, and conjectured a matching lower bound $n + \tilde{\Omega}(n^{1-\varepsilon/\alpha})$ for every $\varepsilon \in (0, \alpha)$. We prove this conjecture with a single logarithmic factor ($c = 1$): for every $\varepsilon \in (0, \alpha)$, there exist explicit constants $C(\varepsilon) > 0$ and $N_0(\varepsilon) \in \N$ such that every simple $n$-vertex graph ($n \ge N_0$) with broadcast time at most $(1+\varepsilon)\log_2 n$ has at least $n + C\,n^{1-\varepsilon/\alpha}/\log_2 n$ edges. The proof extracts a broadcast spanning tree from one originator, isolates a small hub set covering all surplus-edge ancestors and heavy subtrees, and tracks a golden-ratio potential $\sum \phi^{\mathrm{tall}(x)}$ under single-gateway escape bounds. The Lean~4.36.0 proof (\texttt{BR.solution}) was contributed in pull request~\#83~\cite{br_pr83} and verified in cloud CI by \texttt{lake comparator --paranoid}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+In the classical telephone model of information dissemination, broadcasting starts from a single originator $s \in V(G)$ in a simple graph $G = (V, E)$. In each synchronous round $r = 0, 1, 2, \dots$, every currently informed vertex may inform at most one adjacent neighbor. Because the number of informed vertices at most doubles per round, every $n$-vertex graph requires at least $\lceil \log_2 n \rceil$ rounds. Relaxed broadcast graphs trade a multiplicative slack $(1+\varepsilon)$ in broadcast time for dramatic reductions in edge density.
+
+Fraigniaud and Harutyunyan~\cite{fraigniaud2026sparse} identified the golden-ratio threshold
+\[
+  \phi := \frac{1 + \sqrt{5}}{2}, \qquad \alpha := \frac{1}{\log_2 \phi} - 1 \approx 0.44042,
+\]
+constructed $n$-vertex graphs with broadcast time at most $(1+\varepsilon)\log_2 n$ and $n + O(n^{1-\varepsilon/\alpha})$ edges, and conjectured in Section~5 (Conjecture~1) that this polynomial edge overhead above $n$ is tight up to polylogarithmic factors. Catalogue entry \texttt{CS-B-NET-0075}~\cite{br_openproblems_net0075} formalizes this conjecture in \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak RelaxedBroadcastPolynomialOverhead}. We report a complete machine-checked proof contributed by \texttt{@ShaoweiWangGZHU} in pull request~\#83~\cite{br_pr83}.
+
+\begin{definition}[Telephone Broadcast Model]\label{def:broadcast}
+Let $G$ be a simple graph on $\mathrm{Fin}\,n$ and let $\mathrm{call} : \N \times \mathrm{Fin}\,n \to \mathrm{Fin}\,n$ be a call schedule. The set of vertices informed after $r$ rounds from originator $s \in \mathrm{Fin}\,n$ is defined recursively by $\mathrm{informed}(G, s, \mathrm{call}, 0) := \{s\}$ and
+\[
+  \mathrm{informed}(G, s, \mathrm{call}, r+1) := \mathrm{informed}(G, s, \mathrm{call}, r) \cup \{v : \exists u \in \mathrm{informed}(G, s, \mathrm{call}, r),\; \mathrm{call}(r, u) = v \land G.\mathrm{Adj}(u, v)\}.
+\]
+We write $\mathrm{BroadcastTimeLe}(G, T)$ if for every $s \in \mathrm{Fin}\,n$ there exists a schedule $\mathrm{call}$ such that $\mathrm{informed}(G, s, \mathrm{call}, T) = \mathrm{Fin}\,n$.
+\end{definition}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-B-NET-0075}]\label{thm:main}
+Let $\phi = (1 + \sqrt{5})/2$ and $\alpha = 1/\log_2 \phi - 1$. For every $\varepsilon \in (0, \alpha)$, there exist $C > 0$ and $N_0 \in \N$ such that every simple graph $G$ on $n \ge N_0$ vertices admitting an integer $T \le (1 + \varepsilon)\log_2 n$ with $\mathrm{BroadcastTimeLe}(G, T)$ satisfies
+\[
+  |E(G)| \;\ge\; n \;+\; \frac{C\,n^{1 - \varepsilon/\alpha}}{\log_2 n}.
+\]
+In particular, \texttt{Goal} holds with polylogarithmic exponent $c = 1$ and explicit constant $C = \frac{1}{2D}$, where $D := 4 \cdot 2^{3/(1 - \log_2 \phi)} (2 + \varepsilon)$.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+Fix one originator $s_0$ and extract its spanning broadcast tree $F$ of depth at most $T$ (\texttt{makeForest} with $B = 0, L = T$). Write $e = |E(G)|$, so the number of surplus (non-tree) edges is $|\mathrm{extra}| = e - |E(F)| \le e + 1 - n$. Mark the root $s_0$ and all ancestors of endpoints of surplus edges (\texttt{marked}), and adjoin all heavy vertices whose subtree contains strictly more than $n/2$ vertices (\texttt{hub}). Because every vertex has at most $T$ proper ancestors, $|\mathrm{hub}| \le 1 + (T+1)(2|\mathrm{extra}| + 1) \le 2(T+1)(e + 2 - n) =: K$. Choosing $b = \lceil \log_2 K \rceil$ gives $|\mathrm{hub}| \le 2^b \le 2K$. Any vertex $x \notin \mathrm{hub}$ lies in a pure tree component attached to its parent via a single gateway; broadcasting from a deep leaf inside a pure component must climb to the hub before escaping into the remaining $\ge n/2$ vertices (\cref{lem:escape}). Weighting vertices by $\phi^{\mathrm{tall}(x)}$ (where $\mathrm{tall}(x)$ is the maximum downward path length in $F$) exploits $\phi^2 = \phi + 1$ to show that $n \phi^b \le 8 \cdot 2^b \phi^T$ (\cref{lem:clock}). Taking base-$2$ logarithms converts this inequality into $n^{1-\varepsilon/\alpha} \le \mathrm{factor} \cdot 2^b \le D \log_2 n \cdot (e + 2 - n)$, and absorbing the $+2$ term for sufficiently large $n$ yields $|E(G)| \ge n + \frac{n^{1-\varepsilon/\alpha}}{2D\log_2 n}$.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+Let $G$ be a simple graph on $n \ge 2$ vertices with $\mathrm{BroadcastTimeLe}(G, T)$ and $T \le (1+\varepsilon)\log_2 n$.
+
+\begin{lemma}[Single-Gateway Escape Bound]\label{lem:escape}
+Let $A \subseteq \mathrm{Fin}\,n$ and $u \in \mathrm{Fin}\,n$ satisfy that every edge from $A$ leaves $A$ only to $u$ (i.e., $x \in A \land G.\mathrm{Adj}(x, y) \implies y \in A \lor y = u$). For any originator $s$, schedule $f$, and round $r$ with $\mathrm{informed}(G, s, f, r) \subseteq A \cup \{u\}$, every $t \in \N$ satisfies
+\[
+  \bigl|(\mathrm{informed}(G, s, f, r+t) \setminus A) \cup \{u\}\bigr| \;\le\; 2^t.
+\]
+\end{lemma}
+\begin{proof}
+By induction on $t$. At $t = 0$, the hypothesis $\mathrm{informed}(G, s, f, r) \subseteq A \cup \{u\}$ forces $(\mathrm{informed}(G, s, f, r) \setminus A) \cup \{u\} \subseteq \{u\}$, of cardinality $1 = 2^0$. At step $t \to t+1$, let $I_t := (\mathrm{informed}(G, s, f, r+t) \setminus A) \cup \{u\}$. Any newly informed vertex $y \notin A$ called by an informed vertex $x \in A$ must equal $u$ by the gateway condition; any other newly informed vertex outside $A$ is called by some $x \in I_t$. Thus $I_{t+1} \subseteq I_t \cup f(r+t)(I_t)$, so $|I_{t+1}| \le 2|I_t| \le 2^{t+1}$.
+\end{proof}
+
+\begin{lemma}[Broadcast Tree, Hub Decomposition, and Golden-Ratio Clock Bound]\label{lem:clock}
+Let $F$ be the broadcast tree from $s_0$ with cutoff $B = 0$ and depth $L = T$, and let $\mathrm{hub} \subseteq \mathrm{Fin}\,n$ be the union of $\{s_0\}$, all ancestors of endpoints of surplus edges $E(G) \setminus E(F)$, and all vertices $x$ with $|\mathrm{below}(x)| > n/2$.
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item $|\mathrm{hub}| \le 1 + (T+1)(2|E(G) \setminus E(F)| + 1) \le 2(T+1)(|E(G)| + 2 - n)$.
+  \item For every $b \in \N$ with $|\mathrm{hub}| \le 2^b$, we have
+  \begin{equation}\label{eq:clock}
+    n \cdot \phi^b \;\le\; 8 \cdot 2^b \cdot \phi^T.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (1), each surplus edge has $2$ endpoints and each vertex has at most $T+1$ ancestors (including itself) in $F$, bounding the marked set by $1 + (T+1)\cdot 2|E(G) \setminus E(F)|$. Heavy vertices ($|\mathrm{below}(x)| > n/2$) form a single root-to-vertex chain in $F$ (two incomparable subtrees are disjoint and cannot both exceed $n/2$), contributing at most $T+1$ additional vertices. Since $|E(F)| = n - 1$ when $B = 0$, we have $|E(G) \setminus E(F)| = |E(G)| - (n - 1)$, giving $|\mathrm{hub}| \le 2(T+1)(|E(G)| + 2 - n)$.
+
+For (2), define $\mathrm{tall}(x) := \max\{j \le T : \exists v,\, p^j(v) = x\}$ to be the height of the subtree beneath $x$ in $F$, and weight vertices by $w(x) = \phi^{\mathrm{tall}(x)}$. Whenever $p(x) \notin \mathrm{hub}$, we have $\mathrm{tall}(p(x)) \ge \mathrm{tall}(x) + 1$. Using $\phi^2 = \phi + 1$ and \cref{lem:escape} applied to pure unmarked subtrees below $u \notin \mathrm{hub}$, broadcasting from any vertex $s$ in a pure component of height $j$ cannot reach more than half the graph until after exiting its gateway, which couples the tree's golden-ratio mass growth with the $2^b$-sized hub (\texttt{advance}, \texttt{flow}, and \texttt{clockBound} in the formalization) and establishes $n \phi^b \le 4 \cdot 2^b \cdot \phi^{T+1} \le 8 \cdot 2^b \cdot \phi^T$ since $\phi < 2$.
+\end{proof}
+
+\begin{lemma}[Logarithmic Exponent Transform]\label{lem:transform}
+Let $\mathrm{factor} := 2^{3/(1 - \log_2 \phi)}$. For any $n \ge 1$, $T, b \in \N$, and $\varepsilon > 0$ satisfying $T \le (1 + \varepsilon)\log_2 n$ and $n \phi^b \le 8 \cdot 2^b \cdot \phi^T$,
+\[
+  n^{1 - \varepsilon/\alpha} \;\le\; \mathrm{factor} \cdot 2^b.
+\]
+\end{lemma}
+\begin{proof}
+Taking $\log_2$ of $n \phi^b \le 8 \cdot 2^b \cdot \phi^T$ gives
+\[
+  \log_2 n + b \log_2 \phi \;\le\; 3 + b + T \log_2 \phi \;\le\; 3 + b + (1 + \varepsilon)(\log_2 \phi)\log_2 n.
+\]
+Rearranging collects $(1 - \log_2 \phi - \varepsilon \log_2 \phi)\log_2 n \le 3 + (1 - \log_2 \phi)b$. Since $0 < \log_2 \phi < 1$ and $\alpha = (1 - \log_2 \phi)/\log_2 \phi$, dividing both sides by $1 - \log_2 \phi > 0$ yields
+\[
+  \Bigl(1 - \frac{\varepsilon}{\alpha}\Bigr)\log_2 n \;\le\; \frac{3}{1 - \log_2 \phi} + b \;=\; \log_2\bigl(\mathrm{factor} \cdot 2^b\bigr),
+\]
+and exponentiating base $2$ completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Fix $\varepsilon \in (0, \alpha)$, set $p := 1 - \varepsilon/\alpha > 0$, and let $D := 4\,\mathrm{factor}\,(2 + \varepsilon) > 0$. For any $n \ge 2$ and any $G$ with $\mathrm{BroadcastTimeLe}(G, T)$ and $T \le (1+\varepsilon)\log_2 n$, let $K := 2(T+1)(|E(G)| + 2 - n) \ge 2$ and $b := \lceil \log_2 K \rceil$, so $|\mathrm{hub}| \le K \le 2^b \le 2K$ by \cref{lem:clock}(1). Combining \cref{lem:clock}(2) and \cref{lem:transform} with $T + 1 \le (2 + \varepsilon)\log_2 n$ (valid since $\log_2 n \ge 1$) yields the finite-sample inequality
+\[
+  n^p \;\le\; \mathrm{factor} \cdot 2K \;=\; 4\,\mathrm{factor}\,(T+1)(|E(G)| + 2 - n) \;\le\; D\log_2 n \cdot \bigl(|E(G)| + 2 - n\bigr).
+\]
+Since $p > 0$, we have $\log_2 n = o(n^p)$ as $n \to \infty$, so there exists $N \in \N$ such that $4 D \log_2 n \le n^p$ for all $n \ge N$. Setting $N_0 := \max(N, 2)$ and $C := 1/(2D)$, every $n \ge N_0$ satisfies
+\[
+  |E(G)| - n \;\ge\; \frac{n^p}{D\log_2 n} - 2 \;\ge\; \frac{n^p}{D\log_2 n} - \frac{n^p}{2D\log_2 n} \;=\; \frac{C\,n^{1 - \varepsilon/\alpha}}{\log_2 n}. \qedhere
+\]
+\end{proof}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The Lean~4.36.0 proof was contributed by \texttt{@ShaoweiWangGZHU} in pull request~\#83~\cite{br_pr83} and merged into \texttt{proofs/CS-B-NET-0075.whole.lean} (649 lines). It proves \texttt{BR.solution} of type \texttt{Boundless.Problems.Curated.RelaxedBroadcastPolynomialOverhead.Goal} using only standard axioms.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{ll}
+\hline
+\textbf{Verification Field} & \textbf{Verified Value} \\
+\hline
+Catalogue Problem / Track & \texttt{CS-B-NET-0075} / \texttt{whole} (solved) \\
+Proof File & \texttt{proofs/CS-B-NET-0075.whole.lean} \\
+Source Pull Request & Pull request~\#83 (\texttt{@ShaoweiWangGZHU}) \\
+Toolchain & Lean~4.36.0 + Mathlib~4.36.0 \\
+Axioms (\texttt{\#print axioms}) & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701010700}{GitHub Actions Run 50701010700} (\texttt{lake comparator --paranoid}) \\
+\hline
+\end{tabular}
+\caption{Machine-verification audit summary for \texttt{CS-B-NET-0075}.}\label{tab:audit}
+\end{table}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
