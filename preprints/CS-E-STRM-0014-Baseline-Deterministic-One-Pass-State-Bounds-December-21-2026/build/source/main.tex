@@ -1,0 +1,366 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Baseline Deterministic One-Pass State Bounds for Exact Triangle Counting in Dynamic Graph Streams},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\pdfobjcompresslevel=0
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\tri}{triangles}
+\DeclareMathOperator{\upd}{applyUpdate}
+\DeclareMathOperator{\enc}{encodeGraph}
+\DeclareMathOperator{\dec}{decodeGraph}
+\DeclareMathOperator{\encAux}{encodeAux}
+\DeclareMathOperator{\tbit}{testBit}
+\DeclareMathOperator{\id}{id}
+
+\title{Baseline Deterministic One-Pass State Bounds\\for Exact Triangle Counting in Dynamic Graph Streams}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Google Gemini (assisted Lean~4 proof formalization and verification).
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 21, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the baseline deterministic one-pass memory bounds for exact triangle counting in dynamic graph streams over $n$ labeled vertices. In this model, a finite stream of edge updates $(i, j, b) \in [n] \times [n] \times \{\mathrm{false}, \mathrm{true}\}$ sets the undirected edge $\{i, j\}$ present or absent (ignoring self-loops and preserving idempotence), and a deterministic machine with $2^s$ states ($s$ bits of memory), unrestricted program size, and an unrestricted final output map must report the exact number of triangles after a single pass. We prove that for every $n \ge 3$: (i)~every sufficient deterministic machine uses at least $s \ge 1$ bit of state, and (ii)~$s = n^2$ bits suffice. The lower bound separates the empty stream from a three-edge triangle stream, which cannot be distinguished by a singleton state space. The upper bound constructs an explicit bit-packed adjacency-matrix codec between Boolean adjacency matrices and $\{0, \dots, 2^{n^2}-1\}$ and verifies that it preserves the dynamic update semantics across arbitrary update sequences. This resolves the formalized target \texttt{Boundless.Targets.StreamingTriangles\_whole} (\texttt{StreamingTriangles.Baseline}) for catalogue problem \texttt{CS-E-STRM-0014} and is machine-checked in Lean~4 (\texttt{v4.36.0}) using only constructive standard axioms (\texttt{propext}, \texttt{Quot.sound}).
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Counting triangles (three-cycles) is a foundational primitive in graph algorithms and dynamic graph streaming, underlying clustering coefficients, community detection, and subgraph analysis. In the broader streaming literature, Etgar, Gilbert, Liu, and McGregor~\cite{EtgarEtAl2026} investigate parameter-free \emph{randomized approximation} algorithms for triangle counting and associated multi-pass space trade-offs. Catalogue problem \texttt{CS-E-STRM-0014} (Streaming, \texttt{OP-A3-dynamic-triangle-passes}) abstracts a companion deterministic, exact one-pass state-complexity model: how many bits $s$ of state must a deterministic one-pass machine maintain to output the exact triangle count of a simple undirected graph on $n$ labeled vertices after an arbitrary finite sequence of edge insertions and deletions?
+
+The Lean~4 formalization \texttt{Boundless.Featured.StreamingTriangles} defines this exact streaming model and specifies the elementary baseline bracket---at least $1$ bit is necessary and $n^2$ bits are sufficient for all $n \ge 3$---as the target proposition \texttt{StreamingTriangles.Baseline}. We formalize the exact model below.
+
+\begin{definition}[Dynamic Graph Stream Model for Exact Triangle Counting]\label{def:model}
+Fix a vertex count $n \in \N$ and write $[n] \coloneqq \{0, 1, \dots, n-1\}$ (represented in Lean by \texttt{Fin n}).
+\begin{itemize}
+  \item An \emph{update} is a triple $u = (a, b, c) \in \mathrm{Update}(n) \coloneqq [n] \times [n] \times \{\mathrm{false}, \mathrm{true}\}$, representing setting the unordered pair $\{a, b\}$ to present ($c = \mathrm{true}$) or absent ($c = \mathrm{false}$).
+  \item A \emph{graph} is a Boolean adjacency function $g \in \mathrm{Graph}(n) \coloneqq [n] \times [n] \to \{\mathrm{false}, \mathrm{true}\}$. Let $g_0 \in \mathrm{Graph}(n)$ denote the empty graph, given by $g_0(i, j) \coloneqq \mathrm{false}$ for all $i, j \in [n]$.
+  \item The \emph{update operator} $\upd : \mathrm{Graph}(n) \times \mathrm{Update}(n) \to \mathrm{Graph}(n)$ maps $(g, (a, b, c))$ to the graph $g'$ defined by
+  \[
+    g'(i, j) \coloneqq \begin{cases}
+      \mathrm{false} & \text{if } i = j, \\
+      c & \text{if } i \neq j \text{ and } \bigl((i = a \land j = b) \lor (j = a \land i = b)\bigr), \\
+      g(i, j) & \text{otherwise.}
+    \end{cases}
+  \]
+  \item Let $L_n = [0, 1, \dots, n-1]$ be the duplicate-free enumeration of $[n]$ (\texttt{List.finRange n}). The \emph{triangle count} $\tri(g) \in \N$ is the length of the flattened list obtained by iterating $i \in L_n$, $j \in L_n$, and filtering $k \in L_n$ by the predicate $(i < j) \land (j < k) \land g(i, j) \land g(j, k) \land g(i, k)$, i.e.,
+  \[
+    \tri(g) = \bigl|\{(i, j, k) \in [n]^3 : i < j < k \text{ and } g(i, j) = g(j, k) = g(i, k) = \mathrm{true}\}\bigr|.
+  \]
+  \item For $s \in \N$, a state budget of $s$ bits is \emph{sufficient} for $n$ vertices (written $\mathrm{Sufficient}(n, s)$) if there exist a start state $x_0 \in [2^s]$, a transition function $\delta : [2^s] \times \mathrm{Update}(n) \to [2^s]$, and an output function $\omega : [2^s] \to \N$ such that for every finite update stream $\sigma = [u_1, \dots, u_m] \in \mathrm{Update}(n)^*$,
+  \begin{equation}\label{eq:correctness}
+    \omega\bigl(\operatorname{foldl}(\delta, x_0, \sigma)\bigr)
+    = \tri\bigl(\operatorname{foldl}(\upd, g_0, \sigma)\bigr),
+  \end{equation}
+  where $\operatorname{foldl}(F, z, [u_1, \dots, u_m]) \coloneqq F(\cdots F(F(z, u_1), u_2)\cdots, u_m)$ and $\operatorname{foldl}(F, z, []) \coloneqq z$.
+\end{itemize}
+\end{definition}
+
+\begin{remark}[Simple-graph invariants]
+Because $g_0$ is symmetric and irreflexive and $\upd$ explicitly sets all diagonal entries to $\mathrm{false}$ while updating $(a, b)$ and $(b, a)$ symmetrically, an immediate induction on stream length shows that every reachable graph $g = \operatorname{foldl}(\upd, g_0, \sigma)$ is symmetric and loopless (an undirected simple graph on $[n]$). Moreover, repeating an update $(a, b, c)$ leaves the graph unchanged (idempotence), and self-loop updates $(a, a, \mathrm{true})$ have no effect. Since $L_n$ lists each vertex of $[n]$ once without repetition, $\tri(g)$ counts every unordered three-vertex clique $\{i, j, k\} \subseteq [n]$ exactly once via its unique increasing ordering $i < j < k$. Notice also that the model places no restrictions on the computational complexity or description length of $\delta$ and $\omega$, counting only the state space cardinality $2^s$.
+\end{remark}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-E-STRM-0014}]\label{thm:main}
+For every integer $n \ge 3$,
+\begin{enumerate}
+  \item \emph{(Lower bound)} For every $s \in \N$, if $\mathrm{Sufficient}(n, s)$ holds, then $s \ge 1$.
+  \item \emph{(Upper bound)} $\mathrm{Sufficient}(n, n^2)$ holds.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Proof strategy.}
+For the lower bound, suppose toward a contradiction that $s = 0$ is sufficient. Then the state space $[2^0] = \{0\}$ is a singleton, so every finite update stream ends in state $0$ and produces the same output $\omega(0)$. Comparing the empty stream $\sigma_0 = []$ (zero triangles) with the three-edge triangle stream $\sigma_1 = [(0,1,\mathrm{true}), (1,2,\mathrm{true}), (0,2,\mathrm{true})]$ (which forms at least one triangle on vertices $0 < 1 < 2$ whenever $n \ge 3$) yields the contradiction $0 = \tri(g_0) = \tri(g_1) > 0$.
+
+For the upper bound, we index the $n^2$ entries of an adjacency matrix $g \in \mathrm{Graph}(n)$ in row-major order via $\iota(i, j) = i n + j \in [n^2]$, pack the resulting Boolean vector into an integer in $[2^{n^2}]$ via recursive binary expansion ($\encAux$), and unpack individual entries via bit testing ($\tbit$). Proving the bit-isolation lemma for $\encAux$ yields the exact round-trip identity $\dec(\enc(g)) = g$. Running the streaming machine on the encoded matrix with transition $\delta(x, u) = \enc(\upd(\dec(x), u))$, start state $x_0 = 0$, and output $\omega(x) = \tri(\dec(x))$ preserves the simulation invariant $\dec(x_t) = g_t$ after every update, establishing $\mathrm{Sufficient}(n, n^2)$ for all $n \in \N$ (in particular, all $n \ge 3$).
+
+\paragraph{Scope note.}
+Theorem~\ref{thm:main} resolves the target \texttt{Boundless.\allowbreak Targets.\allowbreak StreamingTriangles\_\allowbreak whole} (defined as \texttt{StreamingTriangles.\allowbreak Baseline}). Tightening the state-bit bracket between $1$ and $n^2$ bits in this deterministic dynamic exact-counting model (for instance, reducing the upper bound to $\binom{n}{2}$ bits by storing only unordered vertex pairs, or proving stronger lower bounds in this model) is the broader open problem and is \emph{not} part of the Lean~4 target verified here.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+We present the lower and upper bounds in turn, mirroring the constructive structure of the Lean~4 formalization \texttt{proofs/CS-E-STRM-0014/Proof.lean}.
+
+\subsection{Lower Bound}\label{subsec:lower}
+We first establish two elementary properties of $\tri(g)$ corresponding to the zero-triangle empty graph and a triangle witness.
+
+\begin{lemma}[Empty Graph Has Zero Triangles]\label{lem:tri-empty}
+For every $n \in \N$, $\tri(g_0) = 0$.
+\end{lemma}
+\begin{proof}
+Observe two basic list facts, each proved immediately by structural induction on a list $L$:
+\begin{enumerate}
+  \item If a Boolean predicate $p$ satisfies $p(x) = \mathrm{false}$ for every $x \in L$, then $|\operatorname{filter}(L, p)| = 0$.
+  \item If a list-valued map $f$ satisfies $|f(x)| = 0$ for every $x \in L$, then $|\operatorname{flatMap}(L, f)| = 0$ (since for $L = x :: L'$, $|\operatorname{flatMap}(x :: L', f)| = |f(x)| + |\operatorname{flatMap}(L', f)|$).
+\end{enumerate}
+For any triple $(i, j, k) \in [n]^3$, we have $g_0(i, j) = \mathrm{false}$, so the inner filter predicate $\mathbf{1}[i < j \land j < k] \land g_0(i, j) \land g_0(j, k) \land g_0(i, k)$ evaluates to $\mathrm{false}$ identically. Applying fact~(1) to the innermost filter over $k \in L_n$, and then fact~(2) twice over $j \in L_n$ and $i \in L_n$, gives $\tri(g_0) = 0$.
+\end{proof}
+
+\begin{lemma}[Triangle Witness Implies Positive Count]\label{lem:tri-pos}
+Let $n \in \N$ and $g \in \mathrm{Graph}(n)$. If there exist vertices $i, j, k \in [n]$ with $i < j < k$ and $g(i, j) = g(j, k) = g(i, k) = \mathrm{true}$, then $\tri(g) > 0$.
+\end{lemma}
+\begin{proof}
+Since every list containing at least one element is nonempty and hence has strictly positive length, it suffices to show that $k$ belongs to the flattened list defining $\tri(g)$. Because $L_n$ enumerates all elements of $[n]$, we have $i \in L_n$, $j \in L_n$, and $k \in L_n$. Moreover, the assumptions $i < j < k$ and $g(i, j) = g(j, k) = g(i, k) = \mathrm{true}$ imply that the filter predicate evaluates to $\mathrm{true}$ on $(i, j, k)$, so $k$ lies in the inner filtered list for $(i, j)$, hence in the flatMap over $j$, and finally in the flatMap over $i$. Thus $\tri(g) > 0$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(1)]
+Fix $n \ge 3$ and $s \in \N$ with $\mathrm{Sufficient}(n, s)$. Assume for contradiction that $s = 0$, and let $(x_0, \delta, \omega)$ witness $\mathrm{Sufficient}(n, 0)$ with state space $[2^0] = [1]$.
+
+Because $n \ge 3$, the integers $0, 1, 2$ satisfy $0 < 1 < 2 < n$, so they define three vertices $v_0, v_1, v_2 \in [n]$. Consider the empty stream $\sigma_0 \coloneqq []$ and the three-edge triangle stream
+\[
+  \sigma_1 \coloneqq [(v_0, v_1, \mathrm{true}),\; (v_1, v_2, \mathrm{true}),\; (v_0, v_2, \mathrm{true})].
+\]
+Every element $y \in [1]$ satisfies $0 \le y < 1$, hence $y = 0$. In particular, the terminal states reached on $\sigma_1$ and $\sigma_0$ coincide:
+\[
+  \operatorname{foldl}(\delta, x_0, \sigma_1) = 0 = \operatorname{foldl}(\delta, x_0, \sigma_0).
+\]
+Let $g_1 \coloneqq \operatorname{foldl}(\upd, g_0, \sigma_1)$. Applying the correctness guarantee~\eqref{eq:correctness} to both streams together with Lemma~\ref{lem:tri-empty} gives
+\[
+  \tri(g_1)
+  = \omega\bigl(\operatorname{foldl}(\delta, x_0, \sigma_1)\bigr)
+  = \omega\bigl(\operatorname{foldl}(\delta, x_0, \sigma_0)\bigr)
+  = \tri(g_0)
+  = 0.
+\]
+On the other hand, we evaluate the three pairs in $g_1$ directly from Definition~\ref{def:model}:
+\begin{itemize}
+  \item First, $(v_0, v_1, \mathrm{true})$ sets $g(0, 1) = \mathrm{true}$ (since $0 \neq 1$). The subsequent updates $(v_1, v_2, \mathrm{true})$ and $(v_0, v_2, \mathrm{true})$ modify only the unordered pairs $\{1, 2\}$ and $\{0, 2\}$, neither of which equals $\{0, 1\}$, so $g_1(0, 1) = \mathrm{true}$.
+  \item Second, $(v_1, v_2, \mathrm{true})$ sets $g(1, 2) = \mathrm{true}$ (since $1 \neq 2$), and $(v_0, v_2, \mathrm{true})$ leaves $\{1, 2\}$ untouched, so $g_1(1, 2) = \mathrm{true}$.
+  \item Third, the final update $(v_0, v_2, \mathrm{true})$ directly sets $g_1(0, 2) = \mathrm{true}$ (since $0 \neq 2$).
+\end{itemize}
+Applying Lemma~\ref{lem:tri-pos} with $(v_0, v_1, v_2)$ yields $\tri(g_1) > 0$, contradicting $\tri(g_1) = 0$. Therefore $s \ge 1$.
+\end{proof}
+
+\subsection{Upper Bound}\label{subsec:upper}
+We now construct an explicit $n^2$-bit deterministic streaming machine that maintains the exact adjacency matrix of the current graph. For natural numbers $m, r \in \N$, recall the binary digit predicate
+\[
+  \tbit(m, r) \coloneqq \bigl(\lfloor m / 2^r \rfloor \bmod 2 = 1\bigr) \in \{\mathrm{false}, \mathrm{true}\}.
+\]
+Define the recursive binary packing function $\encAux : (\N \to \{\mathrm{false}, \mathrm{true}\}) \times \N \to \N$ by
+\[
+  \encAux(f, 0) \coloneqq 0,
+  \qquad
+  \encAux(f, k + 1) \coloneqq \encAux(f, k) + \begin{cases}
+    2^k & \text{if } f(k) = \mathrm{true}, \\
+    0 & \text{if } f(k) = \mathrm{false}.
+  \end{cases}
+\]
+
+\begin{lemma}[Bit-Packing Range Bound]\label{lem:enc-lt}
+For every $f : \N \to \{\mathrm{false}, \mathrm{true}\}$ and every $k \in \N$, $\encAux(f, k) < 2^k$.
+\end{lemma}
+\begin{proof}
+We induct on $k$. For $k = 0$, $\encAux(f, 0) = 0 < 1 = 2^0$. Assuming $\encAux(f, k) < 2^k$, we have $\encAux(f, k+1) \le \encAux(f, k) + 2^k < 2^k + 2^k = 2^{k+1}$ in both cases of $f(k)$.
+\end{proof}
+
+\begin{lemma}[Single-Bit Addition]\label{lem:testbit-add}
+For all $a, k, r \in \N$ with $a < 2^k$,
+\[
+  \tbit(a + 2^k, r) = \begin{cases}
+    \mathrm{true} & \text{if } r = k, \\
+    \tbit(a, r) & \text{if } r \neq k.
+  \end{cases}
+\]
+\end{lemma}
+\begin{proof}
+We compare $r$ and $k$ in three exhaustive cases:
+\begin{itemize}
+  \item \emph{Case $r < k$.} Write $k = r + d$ with $d = k - r \ge 1$, so $2^k = 2^r \cdot 2^d$. Since $2^r > 0$,
+  \[
+    \left\lfloor \frac{a + 2^k}{2^r} \right\rfloor
+    = \left\lfloor \frac{a + 2^r \cdot 2^d}{2^r} \right\rfloor
+    = \left\lfloor \frac{a}{2^r} \right\rfloor + 2^d.
+  \]
+  Because $d \ge 1$, $2^d$ is even, so adding $2^d$ preserves the remainder modulo~$2$. Thus $\tbit(a + 2^k, r) = \tbit(a, r)$.
+  \item \emph{Case $r = k$.} Since $a < 2^k$ and $2^k > 0$, we have $\lfloor a / 2^k \rfloor = 0$, hence
+  \[
+    \left\lfloor \frac{a + 2^k}{2^k} \right\rfloor = \left\lfloor \frac{a}{2^k} \right\rfloor + 1 = 1,
+  \]
+  and $1 \bmod 2 = 1$, giving $\tbit(a + 2^k, k) = \mathrm{true}$.
+  \item \emph{Case $r > k$.} Then $k + 1 \le r$, so $2^{k+1} \le 2^r$. From $a < 2^k$ we obtain $a < a + 2^k < 2^k + 2^k = 2^{k+1} \le 2^r$. Consequently $\lfloor (a + 2^k)/2^r \rfloor = 0 = \lfloor a / 2^r \rfloor$, so both test bits evaluate to $\mathrm{false}$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Bit-Packing Inversion]\label{lem:testbit-enc}
+For every $f : \N \to \{\mathrm{false}, \mathrm{true}\}$ and all $k, r \in \N$,
+\[
+  \tbit(\encAux(f, k), r) = \begin{cases}
+    f(r) & \text{if } r < k, \\
+    \mathrm{false} & \text{if } r \ge k.
+  \end{cases}
+\]
+\end{lemma}
+\begin{proof}
+We induct on $k$ for arbitrary $r \in \N$. For $k = 0$, $\encAux(f, 0) = 0$ and $\tbit(0, r) = \mathrm{false}$, matching the right-hand side since $r < 0$ is false. For the inductive step $k \to k + 1$, let $a \coloneqq \encAux(f, k)$. By Lemma~\ref{lem:enc-lt}, $a < 2^k$. We split on $f(k)$:
+\begin{itemize}
+  \item If $f(k) = \mathrm{false}$, then $\encAux(f, k + 1) = a$. By the induction hypothesis, $\tbit(a, r)$ equals $f(r)$ if $r < k$, $\mathrm{false} = f(k)$ if $r = k$, and $\mathrm{false}$ if $r > k$.
+  \item If $f(k) = \mathrm{true}$, then $\encAux(f, k + 1) = a + 2^k$. Applying Lemma~\ref{lem:testbit-add} gives $\tbit(a + 2^k, k) = \mathrm{true} = f(k)$ when $r = k$, and $\tbit(a + 2^k, r) = \tbit(a, r)$ when $r \neq k$. By the induction hypothesis, the latter equals $f(r)$ if $r < k$ and $\mathrm{false}$ if $r > k$.
+\end{itemize}
+In all cases, the identity holds for $k + 1$.
+\end{proof}
+
+\begin{definition}[Row-Major Adjacency-Matrix Codec]\label{def:codec}
+For each $n \in \N$, define $\enc : \mathrm{Graph}(n) \to [2^{n^2}]$ and $\dec : [2^{n^2}] \to \mathrm{Graph}(n)$ as follows:
+\begin{itemize}
+  \item Given $g \in \mathrm{Graph}(n)$, define $f_g : \N \to \{\mathrm{false}, \mathrm{true}\}$ by
+  \[
+    f_g(r) \coloneqq \begin{cases}
+      g(\lfloor r / n \rfloor,\, r \bmod n) & \text{if } \lfloor r / n \rfloor < n \text{ and } r \bmod n < n, \\
+      \mathrm{false} & \text{otherwise,}
+    \end{cases}
+  \]
+  and set $\enc(g) \coloneqq \encAux(f_g, n^2) \in [2^{n^2}]$ (valid by Lemma~\ref{lem:enc-lt}).
+  \item Given $x \in [2^{n^2}]$, set $\dec(x)(i, j) \coloneqq \tbit(x, i n + j)$ for all $i, j \in [n]$.
+\end{itemize}
+\end{definition}
+
+\begin{lemma}[Codec Round-Trip and Zero State]\label{lem:codec}
+For every $n \in \N$:
+\begin{enumerate}
+  \item $\dec(\enc(g)) = g$ for every $g \in \mathrm{Graph}(n)$.
+  \item $\dec(0) = g_0$, where $0 \in [2^{n^2}]$ (valid since $2^{n^2} > 0$).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), fix $g \in \mathrm{Graph}(n)$ and let $i, j \in [n]$ be arbitrary (if $n = 0$, the domain $[0]^2$ is empty and extensionality holds vacuously). Then $n > 0$ (since $0 \le i < n$), $i + 1 \le n$, and $j < n$, so
+\[
+  i n + j < i n + n = (i + 1) n \le n \cdot n = n^2.
+\]
+Moreover, by Euclidean division with $n > 0$ and $0 \le j < n$,
+\[
+  \lfloor (i n + j) / n \rfloor = i < n
+  \qquad\text{and}\qquad
+  (i n + j) \bmod n = j < n.
+\]
+Applying Lemma~\ref{lem:testbit-enc} yields
+\[
+  \dec(\enc(g))(i, j)
+  = \tbit(\encAux(f_g, n^2),\, i n + j)
+  = f_g(i n + j)
+  = g(i, j).
+\]
+By function extensionality, $\dec(\enc(g)) = g$. For~(2), $\dec(0)(i, j) = \tbit(0, i n + j) = \mathrm{false} = g_0(i, j)$ for all $i, j \in [n]$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, thick, fill=linkblue!6,
+              minimum width=2.9cm, minimum height=1.05cm, align=center, font=\small},
+  outbox/.style={draw=linkblue!80, rounded corners=3pt, thick, dashed, fill=linkblue!3,
+              minimum width=2.9cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, color=linkblue},
+  lbl/.style={font=\footnotesize, color=black!80}
+]
+  \node[box] (s1) {$x \in [2^{n^2}]$\\(current state)};
+  \node[box, right=2.0cm of s1] (g1) {$g = \dec(x)$\\$\in \mathrm{Graph}(n)$};
+  \node[box, right=2.2cm of g1] (g2) {$g' = \upd(g, u)$\\$\in \mathrm{Graph}(n)$};
+  \node[outbox, above=1.05cm of g1] (out) {$\omega(x) = \tri(g)$\\$\in \N$};
+  \node[box, below=1.15cm of g2] (s2) {$x' = \enc(g')$\\$\in [2^{n^2}]$};
+
+  \draw[arr] (s1) -- node[above, lbl]{$\dec$} (g1);
+  \draw[arr] (g1) -- node[right, lbl]{$\tri$} (out);
+  \draw[arr] (g1) -- node[above, lbl]{$\upd(\cdot, u)$} (g2);
+  \draw[arr] (g2) -- node[right, lbl]{$\enc$} (s2);
+  \draw[arr] (s2.west) -| node[pos=0.27, below, lbl]{next state: $\dec(x') = g'$ (Lemma~\ref{lem:codec}(1))} (s1.south);
+\end{tikzpicture}
+\caption{Exact state-codec transition step for the $n^2$-bit deterministic streaming machine in Theorem~\ref{thm:main}(2). The transition $\delta(x, u) = \enc(\upd(\dec(x), u))$ commutes with $\upd$ via the left-inverse identity $\dec \circ \enc = \id$.}
+\label{fig:codec}
+\end{figure}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2)]
+We establish $\mathrm{Sufficient}(n, n^2)$ for every $n \in \N$ (and in particular every $n \ge 3$). Instantiate the deterministic streaming machine (illustrated in Figure~\ref{fig:codec}) by setting
+\begin{align*}
+  x_0 &\coloneqq 0 \in [2^{n^2}], \\
+  \delta(x, u) &\coloneqq \enc\bigl(\upd(\dec(x), u)\bigr), \\
+  \omega(x) &\coloneqq \tri\bigl(\dec(x)\bigr).
+\end{align*}
+In particular, Lemma~\ref{lem:codec}(1) implies the one-step commutation identity
+\begin{equation}\label{eq:one-step}
+\begin{aligned}
+  \dec\bigl(\delta(x, u)\bigr)
+  &= \dec\Bigl(\enc\bigl(\upd(\dec(x), u)\bigr)\Bigr) \\
+  &= \upd\bigl(\dec(x), u\bigr)
+\end{aligned}
+\end{equation}
+for all $x \in [2^{n^2}]$ and $u \in \mathrm{Update}(n)$. We claim that for every finite update list $L \in \mathrm{Update}(n)^*$ and every state $x \in [2^{n^2}]$,
+\begin{equation}\label{eq:sim-inv}
+  \dec\bigl(\operatorname{foldl}(\delta, x, L)\bigr)
+  = \operatorname{foldl}\bigl(\upd, \dec(x), L\bigr).
+\end{equation}
+We verify~\eqref{eq:sim-inv} by induction on $L$:
+\begin{itemize}
+  \item For $L = []$, both sides reduce to $\dec(x)$.
+  \item For $L = u :: L'$, applying the induction hypothesis at state $\delta(x, u)$ and then~\eqref{eq:one-step} yields
+  \begin{align*}
+    \dec\bigl(\operatorname{foldl}(\delta, x, u :: L')\bigr)
+    &= \dec\bigl(\operatorname{foldl}(\delta, \delta(x, u), L')\bigr) \\
+    &= \operatorname{foldl}\bigl(\upd, \dec(\delta(x, u)), L'\bigr) \\
+    &= \operatorname{foldl}\bigl(\upd, \upd(\dec(x), u), L'\bigr) \\
+    &= \operatorname{foldl}\bigl(\upd, \dec(x), u :: L'\bigr).
+  \end{align*}
+\end{itemize}
+Finally, given any stream $\sigma \in \mathrm{Update}(n)^*$, instantiating~\eqref{eq:sim-inv} at $x = x_0 = 0$ and applying Lemma~\ref{lem:codec}(2) gives
+\begin{align*}
+  \omega\bigl(\operatorname{foldl}(\delta, x_0, \sigma)\bigr)
+  &= \tri\bigl(\dec(\operatorname{foldl}(\delta, 0, \sigma))\bigr) \\
+  &= \tri\bigl(\operatorname{foldl}(\upd, \dec(0), \sigma)\bigr) \\
+  &= \tri\bigl(\operatorname{foldl}(\upd, g_0, \sigma)\bigr).
+\end{align*}
+Thus $\mathrm{Sufficient}(n, n^2)$ holds for all $n \in \N$. Together with Part~(1), this completes the proof of Theorem~\ref{thm:main}.
+\end{proof}
+
+\begin{remark}[Elementary refinement beyond the Lean target]
+Because every reachable graph is symmetric and loopless, an informal refinement of the codec above need only store the $\binom{n}{2} = n(n-1)/2$ unordered pairs $\{i, j\}$ with $0 \le i < j < n$, reducing the upper bound from $n^2$ bits to $\binom{n}{2}$ bits (this refinement is noted for context and is not formalized in \texttt{StreamingTriangles.\allowbreak Baseline}). Determining the optimal deterministic one-pass memory complexity between $1$ and $\binom{n}{2}$ bits remains outside the scope of the present verified baseline.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The complete proof of Theorem~\ref{thm:main} has been formalized in Lean~4 (\texttt{v4.36.0}) using only \texttt{Std} and the trusted statement module, and independently verified in the ephemeral cloud workflow for \texttt{BoundlessResearch/\allowbreak OpenProblems}.
+
+\begin{itemize}\setlength{\emergencystretch}{3em}\raggedright
+  \item \textbf{Problem ID / Track:} \texttt{CS-E-STRM-0014} (\texttt{whole}), catalog \emph{Featured} / \emph{Streaming}, origin entry \texttt{OP-A3-dynamic-triangle-passes}.
+  \item \textbf{Formal Target:} \texttt{Boundless.\allowbreak Targets.\allowbreak StreamingTriangles\_\allowbreak whole}, defined as \texttt{StreamingTriangles.\allowbreak Baseline} in \texttt{Boundless.\allowbreak Featured.\allowbreak Targets} (importing \texttt{Boundless.\allowbreak Featured.\allowbreak StreamingTriangles}).
+  \item \textbf{Submitted Proof File:} \texttt{proofs/\allowbreak CS-E-STRM-0014/\allowbreak Proof.lean} (declaration \texttt{BR.solution}), contributed via Pull Request~\#54~\cite{BoundlessPR54} (merged December~20, 2026; verified commit \href{https://github.com/BoundlessResearch/OpenProblems/commit/e77a4f44937d0f880df40ac55026edf14325891f}{\texttt{e77a4f44937d}}, squash-merge commit \href{https://github.com/BoundlessResearch/OpenProblems/commit/e508cfca2c8c0a45aad2c6d4837393e69de6d577}{\texttt{e508cfca2c8c}}).
+  \item \textbf{Structure of Formal Proof:} All helpers reside in namespace \texttt{CS\_\allowbreak E\_\allowbreak STRM\_\allowbreak 0014\_\allowbreak Proof}:
+    the lower bound (\texttt{length\_\allowbreak filter\_\allowbreak eq\_\allowbreak zero}, \texttt{length\_\allowbreak flatMap\_\allowbreak eq\_\allowbreak zero}, \texttt{triangles\_\allowbreak empty}, \texttt{length\_\allowbreak pos\_\allowbreak of\_\allowbreak mem}, \texttt{triangles\_\allowbreak pos\_\allowbreak of\_\allowbreak triple}, \texttt{lower\_\allowbreak bound}),
+    the bit-packing codec (\texttt{encodeAux}, \texttt{encodeAux\_\allowbreak lt}, \texttt{testBit\_\allowbreak add\_\allowbreak two\_\allowbreak pow\_\allowbreak of\_\allowbreak lt}, \texttt{testBit\_\allowbreak encodeAux}, \texttt{encodeGraph}, \texttt{decodeGraph}, \texttt{decode\_\allowbreak encode}, \texttt{decode\_\allowbreak zero}),
+    and the simulation theorem (\texttt{upper\_\allowbreak bound}) compose directly into \texttt{BR.solution}.
+  \item \textbf{Axioms Used:} The cloud comparator permits only \texttt{[propext, Quot.sound, Classical.choice]}; the contributor's \texttt{\#print axioms BR.solution} audit reports the constructive subset \texttt{[propext, Quot.sound]} (without \texttt{Classical.choice}). Zero \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, \texttt{native\_\allowbreak decide}, forbidden tokens, or compiler warnings/errors appear in \texttt{Proof.lean}.
+  \item \textbf{Cloud Verification Log:} Independently verified via 6-kernel \texttt{lake comparator --paranoid} inside network-isolated \texttt{bubblewrap} (Lean default C++ kernel, \texttt{leanchecker-paranoid}, \texttt{lean4lean} checking $1958$ declarations, \texttt{nanoda}, \texttt{con-leche} accepting $1957$ declarations, and \texttt{con-ron} accepting $1957$ declarations) in GitHub Actions run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50689345262}{\texttt{50689345262}} (status: \texttt{completed}, conclusion: \texttt{success}).
+  \item \textbf{Contributor Attribution \& Sponsorship Notice:} Proof / Solution by Shaowei Wang (\texttt{@ShaoweiWangGZHU}) with Google Gemini AI assistance; Formalization by Boundless Research platform formalization (\texttt{AGENTS.txt}~\S8.2; contact email: \texttt{boundlessresearchteam@\allowbreak gmail.com}). No registered problem sponsors or bounties apply to \texttt{CS-E-STRM-0014}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
