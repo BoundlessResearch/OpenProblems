@@ -4,8 +4,8 @@ single-exponential `2^{O(k)} · n^{O(1)}` parameterized algorithm for Uniform Cl
 Vertex Splitting (UCEVS) and Uniform Cluster Inclusive Vertex Splitting (UCIVS)?
 
 Source: Ajinkya Gaikwad, Hitendra Kumar and Soumen Maity, "Parameterized Algorithms for Editing to
-Uniform Cluster Graph" (arXiv:2404.10023v3, February 2025), Section 6. They give `k^{O(k)} · n^{O(1)}
-= 2^{O(k log k)} · n^{O(1)}` FPT algorithms and ask (Section 6) whether a `2^{O(k)} · n^{O(1)}`
+Uniform Cluster Graph" (arXiv:2404.10023v3, February 2025; FCT 2025), Section 1.1 & Section 6. They give
+`k^{O(k)} · n^{O(1)} = 2^{O(k log k)} · n^{O(1)}` FPT algorithms and ask (Section 1.1) whether a `2^{O(k)} · n^{O(1)}`
 (single-exponential) algorithm exists for UCEVS and UCIVS. This builds on Misra, Mittal, Saurabh
 and Thakkar (ISAAC 2023).
 
@@ -70,7 +70,7 @@ structure WordRAMState where
 /-- Truncate a natural number to a `w`-bit unsigned machine word. -/
 def maskWord (w x : Nat) : Nat := x % (2 ^ w)
 
-/-- Initialize a `w`-bit Word-RAM with binary input words in `mem[0..n-1]` and length `n` in `regs[0]`. -/
+/-- Initialize a `w`-bit Word-RAM with `w`-bit unsigned input words in `mem[0..inputWords.length-1]` and `inputWords.length` in `regs[0]`. -/
 def initWordRAM (w : Nat) (inputWords : List Nat) : WordRAMState :=
   { pc := 0
     regs := fun r => if r = 0 then maskWord w inputWords.length else 0
