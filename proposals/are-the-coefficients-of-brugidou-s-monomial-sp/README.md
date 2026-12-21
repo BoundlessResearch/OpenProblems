@@ -1,0 +1,13 @@
+# Are the coefficients of Brugidou's monomial-specialization polynomials $J_\lambda(q)$ strictly positive and log-concave for every partition $\lambda$?
+
+## Question
+
+For a partition $\lambda\vdash n$ let $J_\lambda(q)\in\mathbb{Z}[q]$ be the polynomial of Brugidou obtained from the monomial symmetric function $m_\lambda$ under the specialization $e_k\mapsto q^{\binom{k}{2}}/k!$ of the elementary symmetric functions (the $q$-deformation of the exponential). Concretely $J_\lambda$ is determined by $J_{(1)}=1$, by $J_{(n)}=J_n$ the Mallows--Riordan tree-inversion enumerator (so $J_{(1)}=1$, $J_{(2)}=1$, $J_{(3)}=2+q$, $J_{(4)}=6+6q+3q^2+q^3$), with $J_n=(n-1)\sum_{\mu\vdash n-1}q^{n(\mu)}J_\mu/m(\mu)!$, and for $\ell(\lambda)=r\ge2$ by the recurrence $J_\lambda=(n-1)\binom{n-2}{\lambda_r-1}q^{-(r-1)\lambda_r}J_{(\lambda_r)}J_{\lambda^*}+(q-1)\sum_{i=1}^{r-1}q^{\lambda_r(i-r)}J_{\lambda^{(i)}}$, where $\lambda^*=(\lambda_1,\dots,\lambda_{r-1})$ and $\lambda^{(i)}$ adds $\lambda_r$ to the $i$-th part of $\lambda^*$. Here $n(\mu)=\sum_i(i-1)\mu_i$ and $m(\mu)!=\prod_i r_i!$ with $r_i$ the number of parts of $\mu$ equal to $i$. The degree of $J_\lambda$ is $\binom{n-1}{2}+\ell(\lambda)-1-n(\lambda)$. Writing $J_\lambda(q)=\sum_{k=0}^{d}a_k q^k$, is it true that for every partition $\lambda$ all $a_k>0$ (strict positivity) and the sequence is log-concave, i.e. $a_k a_{k+2}\le a_{k+1}^2$ for all $k$?
+
+## Known
+
+Vincent Brugidou ("On a particular specialization of monomial symmetric functions", arXiv:2306.15300, Jun 2023; latest v7, 4 Jun 2025) introduces $J_\lambda(q)$ and states the conjecture (his Conjectures 4.1 and 4.2): "we conjecture that the coefficients of each $J_\lambda$ are strictly positive and log-concave." He proves the coefficients are integers, that the last $\ell(\lambda)-1$ coefficients are proportional to coefficients of a column of Pascal's triangle, and -- using Huh's theorem on $h$-vectors of matroid complexes -- strict positivity and log-concavity for the single-row case $\lambda=(n)$ and the family $J_n^{(r)}$; the computation of $J_{(3,2,1)}$ exhibits an obstacle to settling the general conjecture by Huh's theorem. The conjecture was verified computationally up to $n=43$ in v7, and remains open for general partitions $\lambda$; log-concavity would also give unimodality (Conjecture 4.3). This is a single-author construction. arXiv and web searches in December 2026 found no general proof, and neither the October 2026 OpenAI release nor the Valency list mentions it. Related but distinct site entry: MATH-CO-COMB-0099 (an Alon--Tarsi problem) concerns a different combinatorial question.
+
+## Sources
+
+- [On a particular specialization of monomial symmetric functions](https://arxiv.org/abs/2306.15300)
