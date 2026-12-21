@@ -32,6 +32,7 @@ def IsProperColoring {n K : Nat} (G : SimpleGraphFin n) (c : Fin n → Fin K) : 
 def IsInsertionStream {n : Nat} (G : SimpleGraphFin n) (s : List (Fin n × Fin n)) : Prop :=
   (∀ e ∈ s, G.adj e.1 e.2) ∧
   (∀ u v, G.adj u v → (u, v) ∈ s ∨ (v, u) ∈ s) ∧
+  (∀ u v, (u, v) ∈ s → (v, u) ∉ s) ∧
   s.Nodup
 
 /-- A randomized single-pass streaming algorithm on `n`-vertex graphs with `B` bits of memory,
