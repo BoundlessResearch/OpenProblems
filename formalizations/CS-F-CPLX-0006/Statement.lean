@@ -1,13 +1,20 @@
 import Mathlib.Data.Matrix.Mul
 import Mathlib.Data.Nat.Digits.Defs
 import Mathlib.Data.Nat.Log
+import Mathlib.Data.Nat.Prime.Defs
+import Mathlib.Data.ZMod.Basic
+import Mathlib.Algebra.Polynomial.Div
 
 /-!
 # CS-F-CPLX-0006 — Can Freivalds's matrix multiplication check be fully derandomized?
 
-Is there a deterministic algorithm that, given $n \times n$ integer matrices $A, B, C$
-with entries in $[-n^c, n^c]$ (for a fixed constant $c \ge 1$), decides whether $AB = C$
-in $\widetilde{O}(n^2)$ time, i.e., $O(n^2 (\log n)^d)$ bit operations for a constant $d$?
+Is there a deterministic algorithm that, given $n \times n$ matrices $A, B, C$ either
+1. with integer entries in $[-n^c, n^c]$, or
+2. over a finite field $\mathbb{F}_q$ with $q = p^r \le n^c$ (represented explicitly as
+   $\mathbb{F}_p[X]/(f)$ for a monic irreducible polynomial $f \in \mathbb{F}_p[X]$ of degree $r$),
+
+(for any fixed constant $c \ge 1$) decides whether $AB = C$ in $\widetilde{O}(n^2)$ time,
+i.e., $O(n^2 (\log n)^d)$ bit operations for a constant $d$?
 
 ## References
 - Rūsiņš Freivalds, *Fast probabilistic algorithms*,
@@ -22,7 +29,8 @@ in $\widetilde{O}(n^2)$ time, i.e., $O(n^2 (\log n)^d)$ bit operations for a con
 
 namespace Boundless.Curated.CS_F_CPLX_0006
 
-/-- Binary encoding of a natural number using tape symbols `1` (bit 0) and `2` (bit 1). -/
+/-- Little-endian binary encoding of a natural number using tape symbols `1` (bit 0) and
+`2` (bit 1), with `[1]` representing `0`. -/
 def encodeNatBin (m : ℕ) : List ℕ :=
   match Nat.digits 2 m with
   | [] => [1]
@@ -38,15 +46,43 @@ def encodeIntMatrix (n : ℕ) (M : Matrix (Fin n) (Fin n) ℤ) : List ℕ :=
     (List.finRange n).flatMap fun j =>
       encodeIntBin (M i j) ++ [3]
 
-/-- Canonical binary encoding of a matrix multiplication verification instance
-$(n, A, B, C)$ using `5` as the matrix separator (`0` is reserved for blank). -/
+/-- Canonical binary encoding of a bounded-integer MMV instance $(n, A, B, C)$ using `5`
+as the matrix separator (`0` is reserved for blank). -/
 def encodeMMVInstance (n : ℕ) (A B C : Matrix (Fin n) (Fin n) ℤ) : List ℕ :=
   encodeNatBin n ++ [5] ++ encodeIntMatrix n A ++ [5] ++
     encodeIntMatrix n B ++ [5] ++ encodeIntMatrix n C
 
-/-- Predicate asserting that every entry of `M` lies in $[-B, B]$. -/
+/-- Binary encoding of a polynomial in $\mathbb{F}_p[X]$ by its first `len` coefficients
+in $\{0, \dots, p - 1\}$, separated by `3`. -/
+def encodePolyCoeffs {p : ℕ} [NeZero p] (len : ℕ) (g : Polynomial (ZMod p)) : List ℕ :=
+  (List.finRange len).flatMap fun d =>
+    encodeNatBin (g.coeff d.val).val ++ [3]
+
+/-- Binary encoding of an $n \times n$ matrix over $\mathbb{F}_p[X]/(f)$ (each entry has
+degree `< r`), using `4` between matrix entries and `3` between polynomial coefficients. -/
+def encodeFFMatrix {p : ℕ} [NeZero p] (n r : ℕ)
+    (M : Matrix (Fin n) (Fin n) (Polynomial (ZMod p))) : List ℕ :=
+  (List.finRange n).flatMap fun i =>
+    (List.finRange n).flatMap fun j =>
+      encodePolyCoeffs r (M i j) ++ [4]
+
+/-- Canonical binary encoding of a finite-field MMV instance $(n, p, r, f, A, B, C)$ with
+$q = p^r$, using `5` as the block separator (`0` is reserved for blank). -/
+def encodeFFMMVInstance {p : ℕ} [NeZero p] (n r : ℕ) (f : Polynomial (ZMod p))
+    (A B C : Matrix (Fin n) (Fin n) (Polynomial (ZMod p))) : List ℕ :=
+  encodeNatBin n ++ [5] ++ encodeNatBin p ++ [5] ++ encodeNatBin r ++ [5] ++
+    encodePolyCoeffs (r + 1) f ++ [5] ++
+    encodeFFMatrix n r A ++ [5] ++ encodeFFMatrix n r B ++ [5] ++ encodeFFMatrix n r C
+
+/-- Predicate asserting that every entry of an integer matrix `M` lies in $[-B, B]$. -/
 def entriesBounded {n : ℕ} (M : Matrix (Fin n) (Fin n) ℤ) (B : ℤ) : Prop :=
   ∀ i j : Fin n, -B ≤ M i j ∧ M i j ≤ B
+
+/-- Predicate asserting that every entry of a polynomial matrix `M` is in canonical
+reduced form of degree `< r`. -/
+def entriesDegLt {p : ℕ} {n : ℕ} (M : Matrix (Fin n) (Fin n) (Polynomial (ZMod p))) (r : ℕ) :
+    Prop :=
+  ∀ i j : Fin n, (M i j).natDegree < r
 
 /-- Tape head movement direction on a deterministic multitape Turing machine. -/
 inductive Move where
@@ -115,17 +151,9 @@ def DetTM.run (M : DetTM) (input : List ℕ) : ℕ → Config M
   | 0 => M.initConfig input
   | t + 1 => M.step (M.run input t)
 
-/--
-Full derandomization of Freivalds's matrix multiplication verification algorithm (bounded
-integer domain):
-For every fixed polynomial entry-bound exponent $c \ge 1$, is there a deterministic
-multitape Turing machine `M` and constants $K > 0$, $d \in \mathbb{N}$ such that, for
-every $n \ge 2$ and every $n \times n$ integer matrices $A, B, C$ with entries in
-$[-n^c, n^c]$, `M` halts on `encodeMMVInstance n A B C` within
-$K \cdot n^2 \cdot (\lfloor \log_2 n \rfloor + 1)^d$ bit-level steps and outputs `2` at
-cell `0` of tape `0` if and only if $A B = C$?
--/
-def OpenProblem : Prop :=
+/-- Bounded-integer domain: deterministic $\widetilde{O}(n^2)$-time verification of
+$A B = C$ for $n \times n$ integer matrices with entries in $[-n^c, n^c]$. -/
+def BoundedIntMMV : Prop :=
   ∀ c : ℕ, 1 ≤ c →
     ∃ (M : DetTM) (K d : ℕ), 0 < K ∧
       ∀ n : ℕ, 2 ≤ n →
@@ -138,5 +166,37 @@ def OpenProblem : Prop :=
             let cfg := M.run (encodeMMVInstance n A B C) t
             M.isHalt cfg.state = true ∧
             (cfg.tapes ⟨0, M.hTapes⟩ 0 = 2 ↔ A * B = C)
+
+/-- Finite-field domain: deterministic $\widetilde{O}(n^2)$-time verification of $A B = C$
+for $n \times n$ matrices over $\mathbb{F}_q \cong \mathbb{F}_p[X]/(f)$ with
+$q = p^r \le n^c$, $p$ prime, $r \ge 1$, and $f \in \mathbb{F}_p[X]$ monic irreducible of
+degree $r$. -/
+def FiniteFieldMMV : Prop :=
+  ∀ c : ℕ, 1 ≤ c →
+    ∃ (M : DetTM) (K d : ℕ), 0 < K ∧
+      ∀ n : ℕ, 2 ≤ n →
+        ∀ (p : ℕ) (hp : Nat.Prime p) (r : ℕ),
+          1 ≤ r → p ^ r ≤ n ^ c →
+          ∀ f : Polynomial (ZMod p),
+            f.Monic → Irreducible f → f.natDegree = r →
+            ∀ A B C : Matrix (Fin n) (Fin n) (Polynomial (ZMod p)),
+              entriesDegLt A r →
+              entriesDegLt B r →
+              entriesDegLt C r →
+              letI : NeZero p := ⟨hp.ne_zero⟩
+              ∃ t ≤ K * n ^ 2 * (Nat.log 2 n + 1) ^ d,
+                let cfg := M.run (encodeFFMMVInstance n r f A B C) t
+                M.isHalt cfg.state = true ∧
+                (cfg.tapes ⟨0, M.hTapes⟩ 0 = 2 ↔
+                  ∀ i j : Fin n, (A * B) i j %ₘ f = C i j %ₘ f)
+
+/--
+Full derandomization of Freivalds's matrix multiplication check across both input domains
+(bounded integer matrices with entries in $[-n^c, n^c]$ and finite fields $\mathbb{F}_q$
+with $q \le n^c$):
+`BoundedIntMMV ∧ FiniteFieldMMV`.
+-/
+def OpenProblem : Prop :=
+  BoundedIntMMV ∧ FiniteFieldMMV
 
 end Boundless.Curated.CS_F_CPLX_0006
