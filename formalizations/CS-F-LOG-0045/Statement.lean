@@ -8,7 +8,7 @@ Open Problem CS-F-LOG-0045:
 Is the first-order theory of the Laurent series field F_p((t)) decidable?
 
 Primary sources:
-- Emil Lisinski,
+- Victor Lisinski,
   "Decidability of positive characteristic tame Hahn fields in L_t",
   arXiv:2108.04132.
 - Sylvy Anscombe and Arno Fehm,
