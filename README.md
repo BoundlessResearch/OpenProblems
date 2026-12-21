@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,056 problems · 2,668 Lean 4 stated (52.8%) · 39 merged proofs · 25 preprints · 56 curated bundles · 30 `.lean` modules
+**Overall:** 5,056 problems · 2,669 Lean 4 stated (52.8%) · 39 merged proofs · 25 preprints · 56 curated bundles · 31 `.lean` modules
 
 **Status breakdown:** 4,818 open · 2 partial · 165 claimed · 30 known · 19 solved · 19 refuted · 3 retired
 
@@ -53,7 +53,7 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 335 | 324 | 209 | `██████░░░░` 62.4% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 291 | 272 | 113 | `████░░░░░░` 38.8% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,655 | 1,589 | 855 | `█████░░░░░` 51.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,655 | 1,589 | 856 | `█████░░░░░` 51.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 607 | 574 | 169 | `███░░░░░░░` 27.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
