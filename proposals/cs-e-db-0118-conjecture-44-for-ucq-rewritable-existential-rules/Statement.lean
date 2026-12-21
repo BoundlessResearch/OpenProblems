@@ -15,7 +15,7 @@ instance `I`, if `Ch(I,R)|_E` has no finite proper colouring then the chase cont
 
 Modelling choices:
 * The chase is the OBLIVIOUS chase `chaseStep`/`InChase`: fresh nulls are DETERMINISTIC, indexed by
-  `(step, ruleIdx, body-assignment on frontier variables, existential variable)`, so distinct
+  `(step, ruleIdx, assignment on body variables, existential variable)`, so distinct
   triggers produce distinct nulls without any choice principle.
 * `UCQRewritable` is Definition 2 of the paper (for every CQ there is an equivalent UCQ on all
   finite instances and active-domain tuples). `FinitelyColorableChase` requires `0 < k`.
