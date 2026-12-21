@@ -38,7 +38,7 @@ def symbolCount {N k v : Nat} (A : Fin N → Fin k → Fin v) (c : Fin k) (s : F
 def IsUniformArray {N k v : Nat} (A : Fin N → Fin k → Fin v) : Prop :=
   ∀ (c : Fin k) (s₁ s₂ : Fin v), symbolCount A c s₁ ≤ symbolCount A c s₂ + 1
 
-/-- **SE677 (Kokkala–Meagher–Naserasr–Nurmela–Östergård–Stevens, E-JC 2020, Conjecture 1):**
+/-- **SE677 (Kokkala–Meagher–Naserasr–Nurmela–Östergård–Stevens, J. Combin. Des. 28(1) (2020), Conjecture 1):**
 for all `N ≥ 1`, `k ≥ 2`, `v ≥ 2`, whenever a strength-2 covering array `CA(N; 2, k, v)` exists,
 a uniform strength-2 covering array `UCA(N; 2, k, v)` with the same parameters also exists. -/
 def Goal : Prop :=
