@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2036-1d7a47?style=for-the-badge" alt="Verified Proofs: 36"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2037-1d7a47?style=for-the-badge" alt="Verified Proofs: 37"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2021-1c4169?style=for-the-badge" alt="Preprints: 21"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,051 problems · 2,663 Lean 4 stated (52.7%) · 36 merged proofs · 21 preprints · 51 curated bundles · 25 `.lean` modules
+**Overall:** 5,051 problems · 2,663 Lean 4 stated (52.7%) · 37 merged proofs · 21 preprints · 51 curated bundles · 25 `.lean` modules
 
-**Status breakdown:** 4,816 open · 2 partial · 165 claimed · 30 known · 18 solved · 17 refuted · 3 retired
+**Status breakdown:** 4,815 open · 2 partial · 165 claimed · 30 known · 18 solved · 18 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,7 +52,7 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 196 | 144 | `███████░░░` 68.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 334 | 323 | 208 | `██████░░░░` 62.3% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 291 | 273 | 113 | `████░░░░░░` 38.8% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 291 | 272 | 113 | `████░░░░░░` 38.8% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,653 | 1,587 | 854 | `█████░░░░░` 51.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 607 | 574 | 169 | `███░░░░░░░` 27.8% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**36 community-verified proof(s) merged** · **18** solved · **2** partial · **17** refuted · **21** PDF preprint(s)
+**37 community-verified proof(s) merged** · **18** solved · **2** partial · **18** refuted · **21** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-E-DM-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0013) | Does Greedy++ find a $(1+O(1/\sqrt T))$-approximate densest subgraph after $T$ passes? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DM-0013.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50761300858) |
 | [`CS-H-LT-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0033) | Is the noiseless query complexity of geometric sorting from counterexamples $O(d\log n)$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0033.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752955321) · [PDF](preprints/CS-H-LT-0033-Refuting-Geometric-Sorting-Counterexamples-Bound-December-21-2026/article.pdf) |
 | [`CS-A-SYS-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0039) | Random access in DNA storage: are the optimal expected sample complexities $T_{\max}(q,n,k)$ a… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0039.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752196684) · [PDF](preprints/CS-A-SYS-0039-Refuting-DNA-Random-Access-Monotonicity-December-21-2026/article.pdf) |
 | [`CS-F-ALG-0091`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0091) | Salamon–Galpin conjecture: is the workload-dependent series-parallel slowdown at most $4/3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0091.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50752151086) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-INFO-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0075) | Can a single erasure of a full-length Reed–Solomon code always be repaired with less bandwidth… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730114121) · [PDF](preprints/CS-F-INFO-0075-Full-Length-Reed-Solomon-Repair-Below-Classical-December-21-2026/article.pdf) |
 | [`CS-C-PRIV-0149`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0149) | Can sequentially and fully interactive local differential privacy be separated by more than an… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0149.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50723105537) · [PDF](preprints/CS-C-PRIV-0149-Refuting-Super-Exponential-Separations-Local-Differential-Privacy-December-21-2026/article.pdf) |
 | [`CS-B-NET-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0069) | Is the bound $(N-r)/(2d)$ tight for all-to-all coded distributed computing on a ring with broa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639) · [PDF](preprints/CS-B-NET-0069-Refuting-Tightness-Ring-All-To-All-Coded-Computing-December-21-2026/article.pdf) |
-| [`CS-I-UBI-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0011) | The no-free-hole conjecture for SINR reception zones | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709820360) · [PDF](preprints/CS-I-UBI-0011-No-Free-Hole-Conjecture-Planar-SINR-Zones-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
