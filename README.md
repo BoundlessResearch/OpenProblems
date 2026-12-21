@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2028-1d7a47?style=for-the-badge" alt="Verified Proofs: 28"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2029-1d7a47?style=for-the-badge" alt="Verified Proofs: 29"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2013-1c4169?style=for-the-badge" alt="Preprints: 13"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,15 +42,15 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 28 merged proofs · 13 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 29 merged proofs · 13 preprints · 39 curated bundles · 21 `.lean` modules
 
-**Status breakdown:** 4,812 open · 2 partial · 165 claimed · 30 known · 15 solved · 12 refuted · 3 retired
+**Status breakdown:** 4,811 open · 2 partial · 165 claimed · 30 known · 15 solved · 13 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 245 | 144 | `██████░░░░` 57.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 197 | 144 | `███████░░░` 68.9% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 449 | 212 | `█████░░░░░` 46.0% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 329 | 318 | 207 | `██████░░░░` 62.9% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 288 | 270 | 113 | `████░░░░░░` 39.2% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,652 | 1,589 | 853 | `█████░░░░░` 51.6% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**28 community-verified proof(s) merged** · **15** solved · **2** partial · **12** refuted · **13** PDF preprint(s)
+**29 community-verified proof(s) merged** · **15** solved · **2** partial · **13** refuted · **13** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0149`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0149) | Can sequentially and fully interactive local differential privacy be separated by more than an… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0149.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50723105537) |
 | [`CS-B-NET-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0069) | Is the bound $(N-r)/(2d)$ tight for all-to-all coded distributed computing on a ring with broa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639) · [PDF](preprints/CS-B-NET-0069-Refuting-Tightness-Ring-All-To-All-Coded-Computing-December-21-2026/article.pdf) |
 | [`CS-I-UBI-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0011) | The no-free-hole conjecture for SINR reception zones | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0011/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709820360) · [PDF](preprints/CS-I-UBI-0011-No-Free-Hole-Conjecture-Planar-SINR-Zones-December-21-2026/article.pdf) |
 | [`CS-H-LT-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0010) | Do Hadamard game matrices force a boosting value gap of $\Omega(\sqrt{\log n/t})$ for all $t$… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-LT-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709809401) · [PDF](preprints/CS-H-LT-0010-Refuting-Boosting-Gap-Sylvester-Hadamard-Matrices-December-21-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-MECH-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0051) | Can tournament rules of every size achieve 2-NM with selfishness parameter one? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0051.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701032393) · [PDF](preprints/CS-J-MECH-0051-Condorcet-Consistent-Monotone-Pairwise-Non-Manipulable-Tournament-Rule-December-21-2026/article.pdf) |
 | [`CS-C-PRIV-0151`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0151) | Does example-level DP-SGD need at most $K$ times the noise of user-level DP-SGD, $\sigma_{\mat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0151.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700987950) · [PDF](preprints/CS-C-PRIV-0151-Refuting-Linear-Noise-Multiplier-Conjecture-Sampling-December-21-2026/article.pdf) |
 | [`CS-D-LANG-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0045) | Can a copyless cost register automaton sum the positions of all 1s in its input? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701103425) · [PDF](preprints/CS-D-LANG-0045-Position-Sum-Not-Copyless-Cost-Register-Automata-December-21-2026/article.pdf) |
-| [`CS-J-MECH-0123`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0123) | Is the median mechanism's competitive ratio, $(n+3)/(n+1)$ for odd $n$ and $(n+4)/n$ for even… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0123.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701091163) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
