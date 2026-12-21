@@ -4,7 +4,7 @@ conjecture that diagonal-orthogonal parallel-line partitions are best possible f
 L2-discrepancy of stratified samples.
 
 Source: Florian Pausinger, "On the expected L2-discrepancy of stratified samples from parallel
-lines" (arXiv:2310.13927; Uniform Distribution Theory 18 (2023), no. 2, 101–114). The optimality
+lines" (arXiv:2310.13927v2, Jan 2024; accepted in Uniform Distribution Theory 2024). The optimality
 question is stated there as the author's open Problem 1 and as the abstract's conjecture:
 "We conjecture that this is best possible among all partitions generated from parallel lines."
 
@@ -16,7 +16,7 @@ for an equi-volume partition of the unit square the expected *squared* L2-discre
 stratified sample is
     `𝔼ℒ₂²(P_Ω) = (1/N²) · Σ_{i<N} ∫_{[0,1]²} q_i(x)·(1 − q_i(x)) dx`,  where
     `q_i(x) = N · vol(Ω_i ∩ [0,x))`   (since `vol(Ω_i) = 1/N`).
-Pausinger's Theorem 1 shows that the equi-volume partition `Ω_N` by parallel lines orthogonal to
+Pausinger's Theorem 1 (for even `N`) shows that the equi-volume partition `Ω_N` by parallel lines orthogonal to
 the main diagonal satisfies `𝔼ℒ₂²(P_{Ω_N}) = 5/(72N) + O(N^{-3/2})`, while `N` i.i.d. uniform points
 give `𝔼ℒ₂²(P_N) = 5/(36N)` — a factor-2 improvement (Corollary 2). The conjecture is that no
 partition generated from parallel lines beats this, i.e. the leading constant `5/72` is optimal
