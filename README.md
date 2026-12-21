@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2030-1d7a47?style=for-the-badge" alt="Verified Proofs: 30"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2031-1d7a47?style=for-the-badge" alt="Verified Proofs: 31"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2013-1c4169?style=for-the-badge" alt="Preprints: 13"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 30 merged proofs · 13 preprints · 39 curated bundles · 21 `.lean` modules
+**Overall:** 5,039 problems · 2,659 Lean 4 stated (52.8%) · 31 merged proofs · 13 preprints · 39 curated bundles · 21 `.lean` modules
 
-**Status breakdown:** 4,810 open · 2 partial · 165 claimed · 30 known · 16 solved · 13 refuted · 3 retired
+**Status breakdown:** 4,809 open · 2 partial · 165 claimed · 30 known · 17 solved · 13 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,7 +53,7 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 448 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 329 | 318 | 207 | `██████░░░░` 62.9% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 288 | 270 | 113 | `████░░░░░░` 39.2% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,652 | 1,588 | 853 | `█████░░░░░` 51.6% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,652 | 1,587 | 853 | `█████░░░░░` 51.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 606 | 575 | 168 | `███░░░░░░░` 27.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**30 community-verified proof(s) merged** · **16** solved · **2** partial · **13** refuted · **13** PDF preprint(s)
+**31 community-verified proof(s) merged** · **17** solved · **2** partial · **13** refuted · **13** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-INFO-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0083) | Is the zero-error capacity of four-line distributed linear computation over $\mathbb F_7$ with… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0083.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730117937) |
 | [`CS-F-INFO-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0075) | Can a single erasure of a full-length Reed–Solomon code always be repaired with less bandwidth… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50730114121) |
 | [`CS-C-PRIV-0149`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0149) | Can sequentially and fully interactive local differential privacy be separated by more than an… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0149.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50723105537) |
 | [`CS-B-NET-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0069) | Is the bound $(N-r)/(2d)$ tight for all-to-all coded distributed computing on a ring with broa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0069.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50709831639) · [PDF](preprints/CS-B-NET-0069-Refuting-Tightness-Ring-All-To-All-Coded-Computing-December-21-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-B-NET-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0073) | Must every $n$-vertex graph with broadcast time at most $\lceil\log_2 n\rceil+c$ have $n+\Omeg… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0073.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50702560421) · [PDF](preprints/CS-B-NET-0073-Linear-Edge-Overhead-Relaxed-Broadcast-Graphs-December-21-2026/article.pdf) |
 | [`CS-J-MECH-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0045) | Does every strictly 2-Lipschitz ordinal aggregator have an asynchronous cycling instance? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701062118) · [PDF](preprints/CS-J-MECH-0045-Refuting-Universal-Cycling-Strictly-2-Lipschitz-Aggregators-December-21-2026/article.pdf) |
 | [`CS-J-MECH-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0051) | Can tournament rules of every size achieve 2-NM with selfishness parameter one? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0051.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50701032393) · [PDF](preprints/CS-J-MECH-0051-Condorcet-Consistent-Monotone-Pairwise-Non-Manipulable-Tournament-Rule-December-21-2026/article.pdf) |
-| [`CS-C-PRIV-0151`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0151) | Does example-level DP-SGD need at most $K$ times the noise of user-level DP-SGD, $\sigma_{\mat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0151.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50700987950) · [PDF](preprints/CS-C-PRIV-0151-Refuting-Linear-Noise-Multiplier-Conjecture-Sampling-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
