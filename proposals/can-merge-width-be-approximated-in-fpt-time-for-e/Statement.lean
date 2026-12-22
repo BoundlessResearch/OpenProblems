@@ -10,8 +10,9 @@ classes of bounded merge-width (arXiv:2502.18065) assumes the sequence is part o
 merge sequences of width `n^{o(1)}` on monadically dependent classes, not of width bounded by a
 function of the merge-width.
 
-What `Goal` states: for every radius `r ≥ 1` there are a radius `r'`, one word-RAM program and
-functions `f, g` and a constant `c` such that for every simple graph `G` on `n ≥ 1` vertices and
+What `Goal` states: for every radius `r ≥ 1` there are a radius `r'`, one word-RAM program (with
+word length `stdWordBits (|x| + timeLimit)` so workspace up to `timeLimit` is addressable), a
+computable (`Nat.Partrec`) function `f`, a function `g`, and a constant `c` such that for every simple graph `G` on `n ≥ 1` vertices and
 every `w` with `mw_{r'}(G) ≤ w`, the program, given `(G, w)`, halts within `f(w) · (|x|+1)^c`
 steps and writes (in `mem[0 .. output−1]`) a merge sequence of `G` of radius-`r` width at most
 `g(w)`.
@@ -32,6 +33,7 @@ Formalisation choices:
   other inputs nothing is required.
 * Deterministic word-RAM with `Θ(log |x|)`-bit words (same model as other word-RAM entries).
 -/
+import Mathlib.Computability.Partrec
 import Mathlib.Data.List.FinRange
 
 namespace Boundless.Problems.Curated.MergeWidthFptApproximation
@@ -227,11 +229,14 @@ def outputWords (st : WordRAMState) : List Nat := (List.range st.output).map st.
 def Goal : Prop :=
   ∀ r : Nat, 1 ≤ r →
     ∃ (r' : Nat) (prog : WordRAMProg) (f g : Nat → Nat) (c : Nat),
-      ∀ (n : Nat) (G : Graph n) (w : Nat), 1 ≤ n → Simple G → MergeWidthAtMost G r' w →
-        let x := encodeInput G w
-        let st := runWordRAM (stdWordBits x.length) prog (f w * (x.length + 1) ^ c) x
+      Nat.Partrec (fun k => Part.some (f k)) ∧
+      ∀ (n : Nat) (G : Graph n) (mw : Nat), 1 ≤ n → Simple G → MergeWidthAtMost G r' mw →
+        let x := encodeInput G mw
+        let timeLimit := f mw * (x.length + 1) ^ c
+        let wBits := stdWordBits (x.length + timeLimit)
+        let st := runWordRAM wBits prog timeLimit x
         st.halted = true ∧
           ∃ seq : List (MergeState n), outputWords st = encodeSequence seq ∧
-            IsMergeSequence G seq ∧ WidthAtMost r (g w) seq
+            IsMergeSequence G seq ∧ WidthAtMost r (g mw) seq
 
 end Boundless.Problems.Curated.MergeWidthFptApproximation
