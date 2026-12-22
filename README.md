@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 58"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 59"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 45"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,142 problems · 2,734 Lean 4 stated (53.2%) · 58 merged proofs · 45 preprints · 142 curated bundles · 96 `.lean` modules
+**Overall:** 5,142 problems · 2,734 Lean 4 stated (53.2%) · 59 merged proofs · 45 preprints · 142 curated bundles · 96 `.lean` modules
 
-**Status breakdown:** 4,885 open · 2 partial · 165 claimed · 30 known · 32 solved · 25 refuted · 3 retired
+**Status breakdown:** 4,884 open · 2 partial · 165 claimed · 30 known · 33 solved · 25 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 611 | 574 | 173 | `███░░░░░░░` 28.3% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 202 | 120 | `█████░░░░░` 53.3% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 201 | 120 | `█████░░░░░` 53.3% |
 | `math.NT` Number theory | Mathematics | 2 | 197 | 181 | 182 | `█████████░` 92.4% |
 | `math.CO` Combinatorics | Mathematics | 2 | 217 | 210 | 143 | `███████░░░` 65.9% |
 | `math.GE` Geometry | Mathematics | 1 | 122 | 119 | 96 | `████████░░` 78.7% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**58 community-verified proof(s) merged** · **32** solved · **2** partial · **25** refuted · **45** PDF preprint(s)
+**59 community-verified proof(s) merged** · **33** solved · **2** partial · **25** refuted · **45** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-FAIR-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0044) | Fair conformal prediction beyond coverage | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51108570818) |
 | [`CS-J-FAIR-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0009) | Adversarial robustness for structured and sequential fairness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51028413460) |
 | [`CS-H-FL-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0013) | Wall-Clock Complexity under Heterogeneous Compute: the Order Statistic Replaces the Slowest Wo… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51020224141) |
 | [`CS-J-FAIR-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0023) | Multi-group and overlapping-group fairness: rates and structure | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51000341122) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-FAIR-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0040) | Minimax rates for fair regression under non-DP constraints | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0040/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50902303760) |
 | [`CS-C-PRIV-0155`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0155) | Can an $\alpha$-locally private estimator of Shannon entropy attain Issartel's Corollary 3 min… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0155.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50880893053) |
 | [`CS-C-PRIV-0145`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0145) | Does concurrent composition of interactive $\delta_j$-approximate $\rho_j$-zCDP mechanisms sat… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0145.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50871289829) |
-| [`CS-J-FAIR-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0038) | Calibration-type constraints beyond classification | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0038/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50810139829) · [PDF](preprints/CS-J-FAIR-0038-Calibrated-Regression-Accuracy-Parity-Refutation-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
