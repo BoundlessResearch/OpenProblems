@@ -17,9 +17,9 @@ polynomial-time algorithm for this problem on general graphs?
 - Ketan Mulmuley, Umesh V. Vazirani, and Vijay V. Vazirani,
   *Matching is as easy as matrix inversion*,
   Combinatorica 7(1), pp. 105–113 (1987).
-- Yuefeng Du,
-  *Bipartite Exact Matching in P*,
-  arXiv:2604.01571 (2026).
+- Dave Goel,
+  *Deterministic Exact Matching in Subexponential Time*,
+  arXiv:2612.04427 (2026).
 -/
 
 namespace Boundless.Curated.CS_F_OPT_0006
