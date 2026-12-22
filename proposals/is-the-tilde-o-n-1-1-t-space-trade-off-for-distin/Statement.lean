@@ -4,13 +4,14 @@ Boundless Curated (literature; Curated Formal Open Problems (Drive), B132db-DB69
 single-pass random-order streams optimal?
 
 Question: Assadi, Sundaresan and Yazdanyar, "Coloring Graphs with Few Colors in the Streaming Model"
-(SODA 2026, arXiv:2510.18177), give (Section 1.2) a single-pass random-order algorithm using
-`Õ(n^{1+1/t})` space that distinguishes `χ(G) ≤ q` from `χ(G) > q^t` (for `q, t ≥ 2`). Their Open
-Problem 3 asks whether this trade-off is optimal.
+(SODA 2026, doi:10.1137/1.9781611978971.217; arXiv:2510.18177), give (Section 1.2) a single-pass
+random-order algorithm using `Õ(n^{1+1/t})` space that distinguishes `χ(G) ≤ q` from `χ(G) > q^t`
+(for `q, t ≥ 2`). Their Open Problem 3 asks whether this trade-off is optimal.
 
-What `Goal` states: for every `q ≥ 3`, `t ≥ 2` and `ε > 0`, no family of single-pass randomized
-streaming algorithms that distinguishes `q`-colorable from non-`q^t`-colorable graphs on random-order
-streams (for all `n ≥ q^t + 1`) uses `O(n^{1+1/t-ε})` bits of space.
+What `Goal` states: for every fixed `q ≥ 3`, `t ≥ 2` (quantified outside `n`) and `ε > 0`, no
+family of single-pass randomized streaming algorithms that distinguishes `q`-colorable from
+non-`q^t`-colorable graphs on random-order streams (for all `n ≥ q^t + 1`) uses `O(n^{1+1/t-ε})`
+bits of space.
 
 Formalisation / modelling choices:
 * Space is `spaceBits`; the transition function is arbitrary (unbounded update time, non-uniform),
@@ -18,7 +19,13 @@ Formalisation / modelling choices:
   "space only" model.
 * Random order = uniform average over edge permutations and coin strings; success probability `≥ 2/3`
   on yes-instances and `≤ 1/3` on no-instances, written via integer cross-multiplication (no division).
-* Caveat: restricted to `q ≥ 3` (the `q = 2` case is trivial); noted in the header per the source.
+* Modelling caveat: `StreamAlg` supplies the random coin string `r` to `init` (which can store up to
+  `spaceBits` bits in the initial state) rather than as a read-only tape to `step`/`output`; by
+  Newman's theorem for non-uniform algorithms, stream-time randomness adds at most `O(log n)` bits
+  (absorbed by `n^{-ε}`) up to an `o(1)` error slack.
+* `q = 2` caveat: 2-colorability (bipartiteness) is decidable in `O(n log n)` bits even in
+  adversarial insertion streams via a spanning forest, so the `Ω(n^{1+1/t-ε})` lower bound fails at
+  `q = 2`; `Goal` therefore quantifies over fixed `q ≥ 3, t ≥ 2` simultaneously.
 -/
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Data.List.FinRange
