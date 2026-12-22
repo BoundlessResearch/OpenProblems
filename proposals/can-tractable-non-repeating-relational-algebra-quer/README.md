@@ -2,12 +2,17 @@
 
 ## Question
 
-A non-repeating relational algebra (1RA) query uses base relations, projection, equi-join, difference and union with non-repeating relation symbols and distinct base attribute names; a Boolean query has empty exported schema. Such a query is tractable iff its probability evaluation $\Pr(Q(D)=\text{true})$ has polynomial-time data complexity over tuple-independent probabilistic databases. Can the set of tractable Boolean 1RA queries be recognised in polynomial time in the size of the query?
+Under set semantics, a non-repeating relational algebra (`1RA`) query is built from base relation symbols (each occurring at most once across the entire query, including across union branches, with distinct base attribute names), selection ($\sigma_{A \theta c}$, matching `fo-tods16` §2.1), projection, equi-join, difference, and union (with explicit attribute-renaming/mapping $\rho$ aligning schemas across difference and union). A Boolean `1RA` query has empty exported schema. Over tuple-independent probabilistic databases $D$ whose tuple probabilities are binary-encoded rationals in $[0, 1]$, a fixed Boolean query $Q$ is *tractable* if exact probability evaluation $\Pr(Q(D) = \mathrm{true})$ lies in $\mathsf{FP}$ under data complexity (polynomial time in $|D|$ for fixed $Q$).
+
+Given a Boolean `1RA` query $Q$ (measured by syntactic query size $|Q|$), can the set of tractable Boolean `1RA` queries be recognized in polynomial time in $|Q|$ (or more efficiently than the exponential-blowup procedure of Fink and Olteanu)?
 
 ## Known
 
-Fink and Olteanu ("Dichotomies for Queries with Negation in Probabilistic Databases", ACM TODS 41(1), 2016, Section 7.2) give a characterisation of tractable 1RA queries and state verbatim: "It is open whether the characterisation of tractable non-repeating relational algebra queries can be done more efficiently than following this procedure via RC-hierarchical $\exists$-consistency, which incurs an exponential blowup in the size of the query." The source asks only for a more efficient procedure; the Lean record states the crisp sharpening "recognition is in P" (noted below). Distinct from CS-E-DB-0026 (equal power of intensional and extensional methods) and CS-E-DB-0038 (UCQ reliability classification). No 2025--2026 resolution was found.
+Robert Fink and Dan Olteanu ("Dichotomies for Queries with Negation in Probabilistic Databases", *ACM Transactions on Database Systems* 41(1), Article 4, February 2016, doi:10.1145/2877203; author preprint `fo-tods16.pdf`, October 2015, Section 7.2) study the dichotomy for `1RA` with union by translating queries into relational calculus with existential quantification (`RC∃`) and testing `RC`-hierarchicality together with `∃`-consistency (providing a decision procedure for tractability that incurs an exponential blowup in query size). In Section 7.2, they note that whether recognition of tractable non-repeating relational algebra queries can be done more efficiently than via this `RC`-hierarchical `∃`-consistency procedure remains open; in prose here we also highlight the crisp sharpening asking whether recognition lies in $\mathsf{P}$ in $|Q|$.
+
+Distinct from site entries `CS-E-DB-0026` (intensional vs. extensional methods), `CS-E-DB-0038` (UCQ reliability classification), and `CS-E-DB-0057`. arXiv and web searches conducted in December 2026 found no polynomial-time recognition algorithm for tractable Boolean `1RA` queries on tuple-independent probabilistic databases.
 
 ## Sources
 
-- [Dichotomies for Queries with Negation in Probabilistic Databases (ACM TODS 2016)](https://www.cs.ox.ac.uk/people/dan.olteanu/papers/fo-tods16.pdf)
+- [Dichotomies for Queries with Negation in Probabilistic Databases (ACM TODS 41(1), Art. 4, Feb 2016; doi:10.1145/2877203)](https://doi.org/10.1145/2877203)
+- [Author Preprint (Oct 2015, fo-tods16.pdf)](https://www.cs.ox.ac.uk/people/dan.olteanu/papers/fo-tods16.pdf)
