@@ -8,7 +8,7 @@ Given a 2-CVASS $(Q, T)$ and source and target configurations $(p, (u_1, u_2)), 
 
 ## Known
 
-Michał Ajdarów, A. R. Balasubramanian, and Filip Orlikowski ("Reachability in Fixed-Dimensional Continuous VASS", CONCUR 2026 Best Paper Award, LIPIcs Vol. 391, pp. 7:1–7:18, 24 August 2026, doi:10.4230/LIPIcs.CONCUR.2026.7; arXiv:2606.30042) state verbatim in the final sentence of the abstract: *"Except for dimension 2, we classify the complexity of these problems over the non-negative semantics: For dimension 1, all of the problems are in AC1, whereas for dimensions 3 and above, all of the problems are NP-complete."*
+Michał Ajdarów, A. R. Balasubramanian, and Łukasz Orlikowski ("Reachability in Fixed-Dimensional Continuous VASS", CONCUR 2026 Best Paper Award, LIPIcs Vol. 391, pp. 7:1–7:18, 24 August 2026, doi:10.4230/LIPIcs.CONCUR.2026.7; arXiv:2606.30042) state verbatim in the final sentence of the abstract: *"Except for dimension 2, we classify the complexity of these problems over the non-negative semantics: For dimension 1, all of the problems are in AC1, whereas for dimensions 3 and above, all of the problems are NP-complete."*
 
 Specifically, their main theorems establish:
 - **Theorem 2** (rational updates): $\mathsf{NP}$-complete for all $d \ge 2$ in both unary and binary encoding.
