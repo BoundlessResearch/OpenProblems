@@ -1,7 +1,5 @@
 import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Nat.Digits.Defs
-import Mathlib.Data.Fintype.Fin
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # Open Problem CS-F-CPLX-0004: The Sliding Scale Conjecture
@@ -25,9 +23,10 @@ alphabets with perfect completeness (`val = 1`) and soundness error at most `(N 
 - Irit Dinur, Prahladh Harsha, and Guy Kindler,
   *Polynomially Low Error PCPs with polyloglog n Queries via Modular Composition*,
   Proceedings of the 47th ACM Symposium on Theory of Computing (STOC 2015), arXiv:1505.06362.
-- Vahid R. Asadi, Shota Hasegawa, and Francois Le Gall,
+- Vahid R. Asadi, Atsuya Hasegawa, and François Le Gall,
   *Multi-Prover Interactive Proof Systems with Leakage*,
-  MFCS 2026, arXiv:2605.09872 (2026; treats the Sliding Scale Conjecture as open).
+  MFCS 2026 (LIPIcs, 10.4230/LIPIcs.MFCS.2026.60), arXiv:2605.09872 (2026; treats the
+  Sliding Scale Conjecture as open).
 -/
 
 namespace Boundless.Curated.CS_F_CPLX_0004
@@ -201,20 +200,22 @@ def DetTM.haltsWithOutputWithin (M : DetTM) (input : List Bool) (bound : ℕ)
 /-- **Open Problem CS-F-CPLX-0004 (The Sliding Scale Conjecture)**:
 There exists a constant query arity `q ≥ 1` such that for every integer exponent `c ≥ 1`,
 there is a deterministic polynomial-time Karp reduction mapping every well-formed 3-CNF
-formula `φ` (of encoded bit-length `N - 1`) to a non-empty `q`-ary CSP instance `I` over
-a polynomial-size alphabet (`1 ≤ alphabetSize ≤ aC * N ^ aD`) with:
+formula `φ` (of encoded bit-length `N - 1`) to a non-empty `q`-ary CSP instance `I` with
+polynomially many variables (`1 ≤ I.numVars ≤ vC * N ^ vD`) and a polynomial-size alphabet
+(`1 ≤ I.alphabetSize ≤ aC * N ^ aD`) with:
 - **Perfect completeness**: if `φ` is satisfiable, some assignment satisfies all constraints;
 - **Inverse-polynomial soundness**: if `φ` is unsatisfiable, every assignment satisfies at
   most a `1 / N ^ c` fraction of the constraints. -/
 def OpenProblem : Prop :=
   ∃ (q : ℕ), 1 ≤ q ∧
     ∀ (c : ℕ), 1 ≤ c →
-      ∃ (M : DetTM) (tC tD aC aD : ℕ),
+      ∃ (M : DetTM) (tC tD vC vD aC aD : ℕ),
         ∀ (φ : CNF3), φ.wellFormed →
           let input := encodeCNF3 φ
           let N := input.length + 1
           ∃ (I : CSPInstance q),
             1 ≤ I.numVars ∧
+            I.numVars ≤ vC * N ^ vD ∧
             1 ≤ I.alphabetSize ∧
             I.alphabetSize ≤ aC * N ^ aD ∧
             1 ≤ I.constraints.length ∧
