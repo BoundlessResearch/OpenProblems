@@ -253,19 +253,42 @@ def main() -> int:
         check=False,
     )
 
-    merge_proc = subprocess.run(
-        [
-            "gh", "api", "-X", "PUT", f"repos/{args.repo}/pulls/{pr_num}/merge",
-            "-f", f"sha={expected_sha}",
-            "-f", "merge_method=squash",
-        ],
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-    )
-    if merge_proc.returncode != 0:
-        print(f"MERGE_FAILED: {merge_proc.stderr or merge_proc.stdout}", file=sys.stderr)
+    merge_proc: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(1, 5):
+        if attempt >= 2:
+            re_pr = _gh_api_json(f"repos/{args.repo}/pulls/{pr_num}")
+            if str(re_pr.get("state") or "").lower() != "open":
+                print(f"ABORT_MERGE: PR #{pr_num} is no longer open (state={re_pr.get('state')!r}).", file=sys.stderr)
+                return 1
+            re_sha = str(((re_pr.get("head") or {}).get("sha")) or "").strip().lower()
+            if re_sha != expected_sha:
+                print(f"ABORT_MERGE: Head SHA moved on retry ({re_sha[:7]} != {sha7}).", file=sys.stderr)
+                return 1
+        merge_proc = subprocess.run(
+            [
+                "gh", "api", "-X", "PUT", f"repos/{args.repo}/pulls/{pr_num}/merge",
+                "-f", f"sha={expected_sha}",
+                "-f", "merge_method=squash",
+            ],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+        )
+        if merge_proc.returncode == 0:
+            break
+        err_low = f"{merge_proc.stderr or ''} {merge_proc.stdout or ''}".lower()
+        transient = any(
+            tok in err_low
+            for tok in ("base branch was modified", "not mergeable", "http 405", "http 409", "try the merge again")
+        )
+        if not transient or attempt == 4:
+            break
+        print(f"RETRY_MERGE attempt={attempt} pr={pr_num} sha={sha7}: transient merge race, sleeping 4s", file=sys.stderr)
+        time.sleep(4)
+    if merge_proc is None or merge_proc.returncode != 0:
+        msg = f"{merge_proc.stderr or merge_proc.stdout}" if merge_proc else "no merge attempt executed"
+        print(f"MERGE_FAILED: {msg}", file=sys.stderr)
         return 1
 
     comp_url = res.get("comparator_run_url") or ""
