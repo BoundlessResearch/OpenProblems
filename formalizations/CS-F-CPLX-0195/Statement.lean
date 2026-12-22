@@ -17,7 +17,7 @@ i.e., is $\mathsf{NC}^1 = \mathsf{L}$?
   SIAM Journal on Computing 6(4), pp. 733–744 (1977).
 - Sanjeev Arora and Boaz Barak,
   *Computational Complexity: A Modern Approach*,
-  Cambridge University Press (2009), Section 6.5.2.
+  Cambridge University Press (2009), Sections 6.2.1, 6.7.1–6.7.2.
 -/
 
 namespace Boundless.Curated.CS_F_CPLX_0195
