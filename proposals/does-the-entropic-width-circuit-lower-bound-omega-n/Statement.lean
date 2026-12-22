@@ -3,22 +3,23 @@ Boundless Curated (literature; Curated Formal Open Problems (Drive), B132db-DB68
 entropic-width circuit-size lower bound `Ω(N^entw(Q))` for conjunctive queries hold over the Boolean
 semiring, for monotone Boolean circuits?
 
-Question: Fan, Koutris and Zhao (PODS 2024) prove an `N^entw(Q)` circuit lower bound for the tropical
-semiring. Koutris, Deep, Fan and Zhao, "The Quest for Faster Join Algorithms" (invited talk, ICDT
-2025, Section 8), state as the big open question whether the same `entw(Q)` lower bound holds for the
-Boolean semiring (the no-self-join argument used for the tropical case fails there).
+Question: Fan, Koutris and Zhao (PODS 2024, doi:10.1145/3651588) prove an `Ω(N^entw(Q))` circuit
+lower bound for the tropical semiring. Koutris, Deep, Fan and Zhao, "The Quest for Faster Join
+Algorithms" (invited talk, ICDT 2025, LIPIcs.ICDT.2025.1, Section 8), state: "The big open question
+is whether we can show the same lower bound for the Boolean semiring. Resolving this question would
+provide a vast generalization on a famous result by Alon and Boppana [1]".
 
 What `Goal` states: for every valid self-join-free Boolean CQ `Q`, every positive entropic-width
-lower bound `w`, and every `0 < ε < 1`, for all large enough `N` there is a database instance `D` of
-size `M ≤ N` such that every monotone Boolean circuit computing the Boolean provenance of `(Q, D)`
-has at least `N^{(1-ε)w}` gates.
+lower bound `w` (`∀ w, IsEntropicWidthLowerBound Q w → ...`), and every `0 < ε < 1`, for all large
+enough `N` there is a database instance `D` of size `M ≤ N` such that every monotone Boolean circuit
+computing the Boolean provenance of `(Q, D)` has at least `N^{(1-ε)w}` gates.
 
 Formalisation / modelling choices:
-* Entropic width is rendered existentially via `IsEntropicWidthLowerBound Q w` (a scale-invariant
-  variational witness: an entropic function `h` and scale `B>0` with every atom `≤ B` and, in every
-  tree decomposition, some bag `≥ w·B`). This captures every positive `w ≤ entw(Q)` while avoiding
-  `sSup`/`sInf`/`Real.log 0` junk; it is a weaker-than-`entw`-as-a-max-min rendering — a reviewer
-  should read it as "for some admissible width witness `w`".
+* Entropic width is rendered via `IsEntropicWidthLowerBound Q w` (a scale-invariant variational
+  witness: an entropic function `h` and scale `B>0` with every atom `≤ B` and, in every tree
+  decomposition, some bag `≥ w·B`). `Goal` quantifies universally over every admissible `w > 0`
+  satisfying `IsEntropicWidthLowerBound Q w`, capturing every positive `w ≤ entw(Q)` while avoiding
+  `sSup`/`sInf`/`Real.log 0` junk.
 * Boolean provenance is homomorphism existence into the selected sub-instance; circuits are monotone
   (AND/OR/const/input), so a trivial witness circuit always exists (the lower bound is the content).
 * This problem is DISTINCT FROM but ADJACENT TO the site entry CS-E-DB-0048 (size of union-product
