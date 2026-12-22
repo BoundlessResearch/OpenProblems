@@ -176,7 +176,7 @@ def IsSublinearBudget (f : ℕ → ℕ) : Prop :=
 
 /-- `O(1)` register bits. -/
 def IsConstantBudget (f : ℕ → ℕ) : Prop :=
-  ∃ B : ℕ, ∀ n : ℕ, f n ≤ B
+  ∃ B : ℕ, ∀ n : ℕ, f n = B
 
 /-- Configuration of an FCM. -/
 structure FCMState (E : Type) {σ : RelSchema} {outArity : ℕ} (M : FCM E σ outArity) where
