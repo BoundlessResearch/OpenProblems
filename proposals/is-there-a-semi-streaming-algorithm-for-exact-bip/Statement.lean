@@ -5,9 +5,10 @@ semi-streaming algorithm for exact bipartite maximum matching with `polylog(n)` 
 Question: Blikstad, van den Brand, Efron, Mukhopadhyay and Nanongkai (Nearly Optimal Communication
 and Query Complexity of Bipartite Matching, arXiv:2208.02526, FOCS 2022, Sec. 1.2, open problem 2)
 write: "It will be even more exciting if this can be extended to a polylog(n)-passes streaming
-algorithm (breaking [LSZ20, AJJ+22] and matching [GO16])." The best known exact semi-streaming
-algorithms use `n^{3/4 + o(1)}` passes; Guruswami and Onak give an `Ω(log n / log log n)`-pass lower
-bound.
+algorithm (breaking [LSZ20, AJJ+22] and matching [GO16])." The best known randomized exact semi-streaming
+algorithms now use `n^{2/3 + o(1)}` passes (Hoppenworth et al., arXiv:2611.05061, improving
+`n^{3/4 + o(1)}` from [AJJ+22]; see also Liu-Liu-Yang, arXiv:2612.16823 for max-weight); Guruswami
+and Onak [GO16] give an `Ω(log n / log log n)`-pass lower bound.
 
 What `Goal` states: there is a randomised multi-pass streaming algorithm with `O(n polylog n)` bits
 of memory and `O(polylog n)` passes that, for every `n ≥ 1`, every bipartite graph with `n + n`
