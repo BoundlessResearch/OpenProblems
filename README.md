@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 55"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 56"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 45"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,125 problems · 2,716 Lean 4 stated (53.0%) · 55 merged proofs · 45 preprints · 125 curated bundles · 78 `.lean` modules
+**Overall:** 5,125 problems · 2,716 Lean 4 stated (53.0%) · 56 merged proofs · 45 preprints · 125 curated bundles · 78 `.lean` modules
 
-**Status breakdown:** 4,871 open · 2 partial · 165 claimed · 30 known · 29 solved · 25 refuted · 3 retired
+**Status breakdown:** 4,870 open · 2 partial · 165 claimed · 30 known · 30 solved · 25 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 609 | 573 | 171 | `███░░░░░░░` 28.1% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 204 | 120 | `█████░░░░░` 53.3% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 203 | 120 | `█████░░░░░` 53.3% |
 | `math.NT` Number theory | Mathematics | 2 | 196 | 180 | 181 | `█████████░` 92.3% |
 | `math.CO` Combinatorics | Mathematics | 2 | 216 | 209 | 142 | `███████░░░` 65.7% |
 | `math.GE` Geometry | Mathematics | 1 | 122 | 119 | 96 | `████████░░` 78.7% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**55 community-verified proof(s) merged** · **29** solved · **2** partial · **25** refuted · **45** PDF preprint(s)
+**56 community-verified proof(s) merged** · **30** solved · **2** partial · **25** refuted · **45** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-FAIR-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0023) | Multi-group and overlapping-group fairness: rates and structure | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51000341122) |
 | [`MATH-CO-COMB-0136`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0136) | Is $\log L(n)=O(\sqrt n)$, where $L(n)$ is the number of O-sequences whose entries sum to $n$? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0136/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50971210735) |
 | [`CS-F-INFO-0062`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0062) | Can the uniform distribution on $\{(0,0),(0,1),(1,0)\}$ non-interactively simulate a doubly sy… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0062/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50971175808) |
 | [`CS-J-FAIR-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0039) | Attainability of individual fairness for a given metric | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0039/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50955379332) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-FAIR-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0038) | Calibration-type constraints beyond classification | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0038/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50810139829) · [PDF](preprints/CS-J-FAIR-0038-Calibrated-Regression-Accuracy-Parity-Refutation-December-21-2026/article.pdf) |
 | [`CS-C-PRIV-0154`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0154) | Is the Gaussian-mixture pair $(P_S,Q_S)$ a dominating pair for shuffled adaptive batch linear… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0154/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803144274) · [PDF](preprints/CS-C-PRIV-0154-Refutation-Chua-Dominating-Pair-Shuffled-Queries-December-21-2026/article.pdf) |
 | [`CS-J-FAIR-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0046) | The value of randomization for structured outputs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803826007) · [PDF](preprints/CS-J-FAIR-0046-Zero-Value-Randomization-Integer-Partition-Quotas-December-21-2026/article.pdf) |
-| [`CS-C-PRIV-0146`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0146) | Is query-output-independent noise optimal for $\varepsilon$-differential privacy of a real que… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0146/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50803852581) · [PDF](preprints/CS-C-PRIV-0146-Refutation-Query-Independent-Noise-Differential-Privacy-December-21-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
