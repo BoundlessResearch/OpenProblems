@@ -5,10 +5,13 @@ import Mathlib.Data.Nat.Digits.Defs
 # Open Problem CS-F-LOG-0037: Decidability of First-Order Definability for Regular Tree Languages
 
 ## Problem Statement
-Given a regular language `L` of finite labelled trees (represented by a deterministic
-bottom-up finite tree automaton), is it decidable whether `L` is definable by a
-first-order sentence over the signature consisting of the label predicates `(P_a)_{a in Sigma}`
-and the strict tree (descendant) order `<`?
+Given a regular language `L` of finite labelled ranked trees (represented by a deterministic
+bottom-up finite tree automaton over finite labelled binary trees), is it decidable whether
+`L` is definable by a first-order sentence over the ordered tree signature
+`{=, <, S_1, S_2, (P_a)_{a in Sigma}}`, consisting of equality, the strict tree
+(ancestor/descendant) order `<`, the indexed child/successor predicates `S_1` (left child)
+and `S_2` (right child), and the unary label predicates `(P_a)` (Blumensath,
+arXiv:2407.01169, Definition 2.6(b))?
 
 ## References
 - Wolfgang Thomas,
@@ -16,7 +19,7 @@ and the strict tree (descendant) order `<`?
   Ninth Colloquium on Trees in Algebra and Programming (CAAP 1984), pp. 31-49.
 - Achim Blumensath,
   *Some Remarks on First-Order Definable Tree Languages*,
-  arXiv:2407.01169 (July 2024).
+  arXiv:2407.01169 (July 2024; Definition 2.6(b)).
 -/
 
 namespace Boundless.Curated.CS_F_LOG_0037
@@ -74,7 +77,7 @@ def encodeDTA (k : ℕ) (A : DTA k) : List Bool :=
   let accBits := states.map fun s => A.accept s
   encodeNat k ++ encodeNat A.numStates ++ leafBits ++ branchBits ++ delimitBits accBits
 
-/-! ### First-Order Logic over the Tree (Descendant) Order -/
+/-! ### First-Order Logic over the Ordered Tree Signature `{=, <, S_1, S_2, (P_a)}` -/
 
 /-- Label at position `p : List Bool` (`false` = left, `true` = right) in tree `t`,
 or `none` if `p` is not a valid node position of `t`. -/
@@ -89,12 +92,17 @@ def labelAt {k : ℕ} : BinTree k → List Bool → Option (Fin k)
 def validPos {k : ℕ} (t : BinTree k) (p : List Bool) : Prop :=
   (labelAt t p).isSome = true
 
-/-- First-order formulas over the signature consisting of equality, strict tree
-(ancestor/descendant) order `desc x y` (`x` is a proper ancestor of `y`), and unary
-label predicates `label a x`. -/
+/-- First-order formulas over the ordered binary tree signature `{=, <, S_1, S_2, (P_a)}`:
+- `eq x y`: equality `x = y`,
+- `desc x y`: strict tree (ancestor/descendant) order `x < y`,
+- `leftChild x y`: left-child successor `S_1(x, y)` (`y` is the left child of `x`),
+- `rightChild x y`: right-child successor `S_2(x, y)` (`y` is the right child of `x`),
+- `label a x`: unary label predicate `P_a(x)`. -/
 inductive FOFormula (k : ℕ) where
   | eq (x y : ℕ)
   | desc (x y : ℕ)
+  | leftChild (x y : ℕ)
+  | rightChild (x y : ℕ)
   | label (a : Fin k) (x : ℕ)
   | neg (φ : FOFormula k)
   | conj (φ ψ : FOFormula k)
@@ -104,6 +112,8 @@ inductive FOFormula (k : ℕ) where
 def FOFormula.freeVars {k : ℕ} : FOFormula k → Finset ℕ
   | FOFormula.eq x y => {x, y}
   | FOFormula.desc x y => {x, y}
+  | FOFormula.leftChild x y => {x, y}
+  | FOFormula.rightChild x y => {x, y}
   | FOFormula.label _ x => {x}
   | FOFormula.neg φ => φ.freeVars
   | FOFormula.conj φ ψ => φ.freeVars ∪ ψ.freeVars
@@ -113,6 +123,8 @@ def FOFormula.freeVars {k : ℕ} : FOFormula k → Finset ℕ
 def evalFO {k : ℕ} (t : BinTree k) (env : ℕ → List Bool) : FOFormula k → Prop
   | FOFormula.eq x y => env x = env y
   | FOFormula.desc x y => List.IsPrefix (env x) (env y) ∧ env x ≠ env y
+  | FOFormula.leftChild x y => env y = env x ++ [false]
+  | FOFormula.rightChild x y => env y = env x ++ [true]
   | FOFormula.label a x => labelAt t (env x) = some a
   | FOFormula.neg φ => ¬ evalFO t env φ
   | FOFormula.conj φ ψ => evalFO t env φ ∧ evalFO t env ψ
@@ -121,7 +133,7 @@ def evalFO {k : ℕ} (t : BinTree k) (env : ℕ → List Bool) : FOFormula k →
         evalFO t (fun v => if v = x then p else env v) φ
 
 /-- The regular tree language recognized by `A` is definable by a first-order sentence
-over the label predicates and the strict descendant order. -/
+over `{=, <, S_1, S_2, (P_a)}`. -/
 def isFODefinable (k : ℕ) (A : DTA k) : Prop :=
   ∃ φ : FOFormula k,
     φ.freeVars = ∅ ∧
@@ -189,8 +201,7 @@ def DetTM.decidesAs (M : DetTM) (input : List Bool) (b : Bool) : Prop :=
 Does there exist a deterministic Turing machine `M` that halts on the encoding of every
 deterministic bottom-up finite tree automaton `A` (over any non-empty finite label
 alphabet `Fin k`, `1 ≤ k`) and outputs `true` if and only if the regular tree language
-recognized by `A` is definable by a first-order sentence over the label predicates and
-the tree (descendant) order? -/
+recognized by `A` is definable by a first-order sentence over `{=, <, S_1, S_2, (P_a)}`? -/
 def OpenProblem : Prop :=
   ∃ (M : DetTM),
     ∀ (k : ℕ) (A : DTA k),
