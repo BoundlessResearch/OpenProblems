@@ -12,8 +12,11 @@ graph $K_n$, i.e., the convex hull of the edge-incidence vectors of all spanning
 `Fin n`. The extension complexity $\mathrm{xc}(P_n)$ is the minimum number of linear
 inequalities $r$ of a polyhedron $Q = \{y \in \mathbb{R}^d : A y \le b\}$ whose image
 under a linear map $\pi : \mathbb{R}^d \to \mathbb{R}^{E(K_n)}$ equals $P_n$.
-While $\Omega(n^2) \le \mathrm{xc}(P_n) \le O(n^3)$ (Wong 1980; Martin 1991), it is open
-whether $\mathrm{xc}(P_n) = o(n^3)$.
+Wong (1980) and Martin (1991) gave $O(n^3)$ extended formulations; in December 2026,
+Nico Pelleriti and Sebastian Pokutta posted AI-assisted, Lean-verified preprints proving
+unconditional lower bounds of $\Omega(n^2 \log n)$ (`arXiv:2612.14834` v1) and
+$\Omega(n^3 / (\ln n)^3)$ (`hexagon:2612.04008v1`). Whether $\mathrm{xc}(P_n) = o(n^3)$
+remains open.
 
 ## References
 - Richard T. Wong,
@@ -24,10 +27,13 @@ whether $\mathrm{xc}(P_n) = o(n^3)$.
   Operations Research Letters 10(3), pp. 119–128 (1991).
 - Kaveh Khoshkhah and Dirk Oliver Theis,
   *On the Combinatorial Lower Bound for the Extension Complexity of the Spanning Tree Polytope*,
-  arXiv:1702.01424 (2017).
+  Operations Research Letters 46(3), pp. 352–355 (2018); arXiv:1702.01424.
 - Sebastian Pokutta,
   *(Approximate) Symmetric Extension Complexity of the Spanning Tree Polytope*,
   arXiv:2606.17017 (2026).
+- Nico Pelleriti and Sebastian Pokutta,
+  *Unconditional Superquadratic / Near-Cubic Lower Bounds for the Extension Complexity of the Spanning Tree Polytope*,
+  arXiv:2612.14834 / hexagon:2612.04008v1 (Dec 2026, AI-assisted Lean-verified preprints).
 -/
 
 namespace Boundless.Curated.CS_F_OPT_0035
