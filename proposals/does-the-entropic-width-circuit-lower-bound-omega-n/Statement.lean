@@ -61,7 +61,7 @@ structure TreeDecomp (Q : BooleanCQ) where
   hRunInter : ∀ v : Fin Q.numVars,
     (∀ u : Fin numNodes, v ∉ bag u) ∨
     ∃ r : Fin numNodes, v ∈ bag r ∧
-      ∀ u : Fin numNodes, v ∈ bag u → u ≠ r → v ∈ bag (parent u)
+      ∀ u : Fin numNodes, v ∈ bag u → u ≠ r → u.val ≠ 0 ∧ v ∈ bag (parent u)
 
 /-- Guarded `-x log x`, returning `0` for `x ≤ 0` to avoid `Real.log 0` junk. -/
 noncomputable def negMulLog (x : ℝ) : ℝ :=

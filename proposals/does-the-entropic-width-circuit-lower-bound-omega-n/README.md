@@ -21,3 +21,4 @@ Distinct from and cross-referenced with site entry CS-E-DB-0048 (union-product c
 - [Fan, Koutris & Zhao, PODS 2024 (doi:10.1145/3651588)](https://doi.org/10.1145/3651588)
 - [Fan, Koutris & Zhao, Circuit Bounds for Conjunctive Queries with Self-joins (PODS 2025, doi:10.1145/3725229)](https://doi.org/10.1145/3725229)
 - [Berkholz & Vinall-Smeeth, ICDT 2026 (arXiv:2503.20438)](https://arxiv.org/abs/2503.20438)
+- [Zhao, Deep, Frisk & Koutris, Output-Sensitive Circuit Bounds (arXiv:2612.19349)](https://arxiv.org/abs/2612.19349)
