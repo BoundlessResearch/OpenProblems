@@ -15,12 +15,13 @@ every instance `(D, s, t, k)` with `D` a loopless digraph, the program halts wit
 is reachable from `s` and `D` has a simple directed `s`–`t` path with at least `dist(s, t) + k`
 arcs.
 
-Formalisation choices: deterministic word-RAM with `Θ(log |x|)`-bit words, indirect addressing and
-masked arithmetic (same model as other word-RAM entries); `f` is an arbitrary function (FPT in
-the non-uniform-`f` sense; the program itself is uniform); the input is `n, s, t`, `k` in binary
+Formalisation choices: deterministic word-RAM with `stdWordBits (|x| + timeLimit)`-bit words so
+workspace up to `timeLimit = f(k) · (|x| + 1)^c` is addressable, indirect addressing and masked
+arithmetic; `f` is computable (`Nat.Partrec`); the input is `n, s, t`, `k` in binary
 and the adjacency matrix; if `t` is unreachable the answer is no; `dist` is the exact shortest
 path length (no `sInf` junk).
 -/
+import Mathlib.Computability.Partrec
 import Mathlib.Data.List.FinRange
 
 namespace Boundless.Problems.Curated.LongestDetourDigraphFpt
@@ -168,9 +169,11 @@ def encodeInstance {n : Nat} (D : Digraph n) (s t : Fin n) (k : Nat) : List Nat 
 /-- Longest Detour on loopless digraphs is solvable in time `f(k) · |x|^c`. -/
 def Goal : Prop :=
   ∃ (prog : WordRAMProg) (f : Nat → Nat) (c : Nat),
+    Nat.Partrec (fun k => Part.some (f k)) ∧
     ∀ (n : Nat) (D : Digraph n) (s t : Fin n) (k : Nat), (∀ v, D v v = false) →
       let x := encodeInstance D s t k
-      let st := runWordRAM (stdWordBits x.length) prog (f k * (x.length + 1) ^ c) x
+      let timeLimit := f k * (x.length + 1) ^ c
+      let st := runWordRAM (stdWordBits (x.length + timeLimit)) prog timeLimit x
       st.halted = true ∧ (HasDetour D s t k ↔ st.output ≠ 0)
 
 end Boundless.Problems.Curated.LongestDetourDigraphFpt
