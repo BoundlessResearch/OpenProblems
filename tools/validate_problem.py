@@ -33,6 +33,7 @@ PROBLEM_ID_RE = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9]+-[A-Z0-9]+-[0-9]{4,}$")
 DECL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*(?:\.[A-Za-z_][A-Za-z0-9_']*)*$")
 REQUIRED_MD_SECTIONS = ("## Question", "## Known", "## Sources")
 PLACEHOLDER_URL_FRAGMENTS = ("0000.00000", "REPLACE_WITH_ARXIV_ID", "example.com")
+VALID_ORIGINS = {"literature", "original"}
 
 
 def _unquote(s: str) -> str:
@@ -249,6 +250,45 @@ def _validate_formal_dict(
         errors.append(f"{label}: declaration {decl} not found in {rel_lean}")
 
 
+def _validate_origin_and_sources(
+    ydata: dict, label: str, errors: list[str], *, check_placeholders: bool = False
+) -> None:
+    origin = str(ydata.get("origin", "")).strip()
+    if origin and origin not in VALID_ORIGINS:
+        errors.append(f"{label}: invalid origin {origin!r} (must be one of {sorted(VALID_ORIGINS)})")
+
+    sources = ydata.get("sources")
+    if origin == "original":
+        if sources is None or sources == []:
+            return
+        if not isinstance(sources, list):
+            errors.append(f"{label}: sources must be a list when provided for origin 'original'")
+            return
+    else:
+        if not isinstance(sources, list) or not sources:
+            errors.append(f"{label}: sources must be a non-empty list for origin {origin or 'literature'!r}")
+            return
+
+    for i, src in enumerate(sources):
+        url = str(src.get("url", "")) if isinstance(src, dict) else ""
+        if not url.startswith(("https://", "http://")):
+            errors.append(f"{label}: sources[{i}].url must start with http(s)://")
+        elif check_placeholders and any(frag in url for frag in PLACEHOLDER_URL_FRAGMENTS):
+            errors.append(f"{label}: sources[{i}].url contains unresolved placeholder {url!r}")
+
+
+def _validate_score_field(ydata: dict, key: str, label: str, errors: list[str]) -> None:
+    if key not in ydata or ydata.get(key) in (None, ""):
+        return
+    try:
+        val = float(ydata[key])
+    except (TypeError, ValueError):
+        errors.append(f"{label}: {key} must be a number in [1.0, 5.0], got {ydata[key]!r}")
+        return
+    if not (1.0 <= val <= 5.0):
+        errors.append(f"{label}: {key} must be in [1.0, 5.0], got {val}")
+
+
 def validate_one(pdir: Path, valid_fields: set[str], errors: list[str]) -> None:
     pid = pdir.name
     yaml_path = pdir / "problem.yaml"
@@ -261,7 +301,7 @@ def validate_one(pdir: Path, valid_fields: set[str], errors: list[str]) -> None:
         return
 
     ydata = load_yaml(yaml_path)
-    for req in ("title", "field", "status", "origin", "sources"):
+    for req in ("title", "field", "status", "origin"):
         if not ydata.get(req):
             errors.append(f"{pid}: missing required field {req!r} in problem.yaml")
 
@@ -269,13 +309,7 @@ def validate_one(pdir: Path, valid_fields: set[str], errors: list[str]) -> None:
     if field not in valid_fields:
         errors.append(f"{pid}: invalid taxonomy field {field!r}")
 
-    sources = ydata.get("sources")
-    if not isinstance(sources, list) or not sources:
-        errors.append(f"{pid}: sources must be a non-empty list")
-    else:
-        for i, src in enumerate(sources):
-            if not isinstance(src, dict) or not str(src.get("url", "")).startswith(("https://", "http://")):
-                errors.append(f"{pid}: sources[{i}].url must start with http(s)://")
+    _validate_origin_and_sources(ydata, pid, errors, check_placeholders=False)
 
     md_text = md_path.read_text(encoding="utf-8")
     for sec in REQUIRED_MD_SECTIONS:
@@ -306,7 +340,7 @@ def validate_proposal_dir(
         return
 
     ydata = load_yaml(yaml_path)
-    for req in ("title", "field", "status", "origin", "sources"):
+    for req in ("title", "field", "status", "origin"):
         if not ydata.get(req):
             errors.append(f"{label}: missing required field {req!r} in proposal.yaml")
 
@@ -329,16 +363,9 @@ def validate_proposal_dir(
     if cat_key in existing_keys:
         errors.append(f"{label}: catalogKey {cat_key!r} collides with existing catalog entry")
 
-    sources = ydata.get("sources")
-    if not isinstance(sources, list) or not sources:
-        errors.append(f"{label}: sources must be a non-empty list")
-    else:
-        for i, src in enumerate(sources):
-            url = str(src.get("url", "")) if isinstance(src, dict) else ""
-            if not url.startswith(("https://", "http://")):
-                errors.append(f"{label}: sources[{i}].url must start with http(s)://")
-            elif any(frag in url for frag in PLACEHOLDER_URL_FRAGMENTS):
-                errors.append(f"{label}: sources[{i}].url contains unresolved placeholder {url!r}")
+    _validate_origin_and_sources(ydata, label, errors, check_placeholders=True)
+    _validate_score_field(ydata, "difficulty", label, errors)
+    _validate_score_field(ydata, "impact", label, errors)
 
     md_text = md_path.read_text(encoding="utf-8")
     if not re.search(r"^#\s+\S+", md_text, re.MULTILINE):

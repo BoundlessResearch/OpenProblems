@@ -263,32 +263,61 @@ def cmd_propose(args: argparse.Namespace) -> None:
         sys.exit(f"Proposal directory already exists: {pdir}")
     pdir.mkdir(parents=True, exist_ok=False)
 
+    origin = getattr(args, "origin", "literature") or "literature"
     title_yaml = json.dumps(args.title, ensure_ascii=False)
     yaml_lines = [
         f"title: {title_yaml}",
         f"field: {args.field}",
         "status: open",
-        "origin: literature",
-        "sources:",
-        '  - title: "Primary source paper/list"',
-        '    url: https://arxiv.org/abs/REPLACE_WITH_ARXIV_ID',
-        "# Optional Lean 4 formal statement (maintainer-compiled before promotion):",
-        "# formal:",
-        f"#   file: proposals/{slug}/Statement.lean",
-        "#   decl: Boundless.Proposals.Goal",
+        f"origin: {origin}",
     ]
-    (pdir / "proposal.yaml").write_text("\n".join(yaml_lines) + "\n", encoding="utf-8")
-    (pdir / "README.md").write_text(
-        f"# {args.title}\n\n"
-        "## Question\n\n"
-        "State the precise open question or conjecture and verify the verbatim quote from the primary source.\n\n"
-        "## Known\n\n"
-        "Summarize known bounds, partial results, and recent literature checks.\n\n"
-        "## Sources\n\n"
-        "- Primary source: [Title](https://arxiv.org/abs/REPLACE_WITH_ARXIV_ID)\n",
-        encoding="utf-8",
+    if origin == "original":
+        yaml_lines.extend(
+            [
+                "# Optional: add related background papers/links below.",
+                "sources: []",
+                "# Optional reviewer-calibrated estimates (1.0..5.0):",
+                "# difficulty: 3.5",
+                "# impact: 3.5",
+            ]
+        )
+        readme_text = (
+            f"# {args.title}\n\n"
+            "## Question\n\n"
+            "State the precise, self-contained open question or conjecture cleanly.\n\n"
+            "## Known\n\n"
+            "Explain motivation, known special cases or partial bounds, why the question is non-trivial and impactful, and checks that it is not already solved.\n\n"
+            "## Sources\n\n"
+            "- Original problem (no prior open-problem source; add related background references if any).\n"
+        )
+    else:
+        yaml_lines.extend(
+            [
+                "sources:",
+                '  - title: "Primary source paper/list"',
+                '    url: https://arxiv.org/abs/REPLACE_WITH_ARXIV_ID',
+            ]
+        )
+        readme_text = (
+            f"# {args.title}\n\n"
+            "## Question\n\n"
+            "State the precise open question or conjecture and verify the primary source formulation.\n\n"
+            "## Known\n\n"
+            "Summarize known bounds, partial results, and recent literature checks.\n\n"
+            "## Sources\n\n"
+            "- Primary source: [Title](https://arxiv.org/abs/REPLACE_WITH_ARXIV_ID)\n"
+        )
+    yaml_lines.extend(
+        [
+            "# Optional Lean 4 formal statement (maintainer-compiled before promotion):",
+            "# formal:",
+            f"#   file: proposals/{slug}/Statement.lean",
+            "#   decl: Boundless.Proposals.Goal",
+        ]
     )
-    print(f"Scaffolded proposal at {pdir}")
+    (pdir / "proposal.yaml").write_text("\n".join(yaml_lines) + "\n", encoding="utf-8")
+    (pdir / "README.md").write_text(readme_text, encoding="utf-8")
+    print(f"Scaffolded {origin} proposal at {pdir}")
     print("Next steps:")
     print(f"  1. Fill in {pdir / 'proposal.yaml'} and {pdir / 'README.md'} cleanly")
     print(f"  2. Validate: python3 tools/validate_problem.py --proposals proposals/{slug}")
@@ -417,6 +446,12 @@ def main() -> None:
     p_prop.add_argument("--field", required=True)
     p_prop.add_argument("--title", required=True)
     p_prop.add_argument("--slug", default="", help="Optional URL-safe slug (lowercase letters, digits, hyphens)")
+    p_prop.add_argument(
+        "--origin",
+        choices=["literature", "original"],
+        default="literature",
+        help="Proposal track: 'literature' (published open problem) or 'original' (original conjecture/extension)",
+    )
     p_prop.set_defaults(func=cmd_propose)
 
     p_form = sub.add_parser("formalize", help="Scaffold a Lean 4 formalization under formalizations/<PROBLEM-ID>/")
