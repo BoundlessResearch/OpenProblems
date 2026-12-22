@@ -8,7 +8,7 @@ Maciazek, Conlon, Vercleyen, and Slingerland (*SciPost Phys.* 18, 074, 2025; arX
 
 ## Known
 
-Tomasz Maciazek, Aoife Conlon, Gert Vercleyen, and Joost Slingerland ("Extending the planar theory of anyons to quantum wire networks", arXiv:2301.06590, v1 January 2023, v2 October 2024; *SciPost Phys.* 18, 074, 2025; building on their precursor *Phys. Rev. B* 108, 035150, 2023) formulate anyon models on quantum wire networks and prove coherence in special cases: braiding on triconnected networks reduces to the planar case, while modular biconnected networks can support independent braiding operators across modules. Immediately following the abstract quote above, they write verbatim: *"We also extensively study solutions to these polygon equations for chosen low-rank multiplicity-free fusion rings, including the Ising theory, quantum double of Z2, and Tambara-Yamagami models."* The general coherence conjecture is discussed in the main text and sketched in Appendix C (*"Towards coherence for anyon models on general graphs"*), generalizing Mac Lane's coherence theorem for braided monoidal categories.
+Tomasz Maciazek, Mia Conlon, Gert Vercleyen, and Joost Slingerland ("Extending the planar theory of anyons to quantum wire networks", arXiv:2301.06590, v1 January 2023, v2 October 2024; *SciPost Phys.* 18, 074, 2025; building on Conlon & Slingerland, *Phys. Rev. B* 108, 035150, 2023, arXiv:2202.08207) formulate anyon models on quantum wire networks and prove coherence in special cases: braiding on triconnected networks reduces to the planar case, while modular biconnected networks can support independent braiding operators across modules. Immediately following the abstract quote above, they write verbatim: *"We also extensively study solutions to these polygon equations for chosen low-rank multiplicity-free fusion rings, including the Ising theory, quantum double of Z2, and Tambara-Yamagami models."* The general coherence conjecture is discussed in the main text and sketched in Appendix C (*"Towards coherence for anyon models on general graphs"*), generalizing Mac Lane's coherence theorem for braided monoidal categories.
 
 Checking the 2026 Crossref citations to *SciPost Phys.* 18, 074—Vercleyen and Slingerland (*Commun. Math. Phys.* 407, 231, 2026) and Hodge et al. (*Phys. Rev. B* 113, 035429, 2026)—confirms that neither proves general wire-network braid coherence. The generalized coherence conjecture remains open as of December 2026.
 
@@ -16,6 +16,6 @@ Checking the 2026 Crossref citations to *SciPost Phys.* 18, 074—Vercleyen and 
 
 - [Extending the planar theory of anyons to quantum wire networks (arXiv:2301.06590)](https://arxiv.org/abs/2301.06590)
 - [SciPost Physics 18, 074 (2025)](https://scipost.org/SciPostPhys.18.2.074)
-- [Maciazek, Conlon, Vercleyen & Slingerland (Phys. Rev. B 108, 035150, 2023)](https://doi.org/10.1103/PhysRevB.108.035150)
-- [Vercleyen & Slingerland (Commun. Math. Phys. 407, 231, 2026)](https://doi.org/10.1007/s00220-026-05265-7)
-- [Hodge et al. (Phys. Rev. B 113, 035429, 2026)](https://doi.org/10.1103/PhysRevB.113.035429)
+- [Conlon & Slingerland, Compatibility of braiding and fusion on wire networks (Phys. Rev. B 108, 035150, 2023; arXiv:2202.08207)](https://doi.org/10.1103/PhysRevB.108.035150)
+- [Vercleyen & Slingerland (Commun. Math. Phys. 407, 231, 2026)](https://doi.org/10.1007/s00220-026-05705-2)
+- [Hodge et al. (Phys. Rev. B 113, 035429, 2026)](https://doi.org/10.1103/2qxk-wbs6)
