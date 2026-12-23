@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 64"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 65"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 45"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,176 problems · 2,754 Lean 4 stated (53.2%) · 64 merged proofs · 45 preprints · 176 curated bundles · 116 `.lean` modules
+**Overall:** 5,176 problems · 2,754 Lean 4 stated (53.2%) · 65 merged proofs · 45 preprints · 176 curated bundles · 116 `.lean` modules
 
-**Status breakdown:** 4,913 open · 2 partial · 165 claimed · 30 known · 37 solved · 26 refuted · 3 retired
+**Status breakdown:** 4,912 open · 2 partial · 165 claimed · 30 known · 38 solved · 26 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -55,7 +55,7 @@
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 311 | 291 | 123 | `████░░░░░░` 39.5% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,700 | 1,631 | 909 | `█████░░░░░` 53.5% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 612 | 574 | 174 | `███░░░░░░░` 28.4% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 612 | 573 | 174 | `███░░░░░░░` 28.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 225 | 200 | 120 | `█████░░░░░` 53.3% |
 | `math.NT` Number theory | Mathematics | 2 | 197 | 181 | 182 | `█████████░` 92.4% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**64 community-verified proof(s) merged** · **37** solved · **2** partial · **26** refuted · **45** PDF preprint(s)
+**65 community-verified proof(s) merged** · **38** solved · **2** partial · **26** refuted · **45** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-FL-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0018) | The Noise Floor of Delayed, Partially Participating Minibatch SGD under Heterogeneous Compute | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0018/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51287010087) |
 | [`CS-F-CPLX-0362`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0362) | Is there a $2n$ probabilistic algebraic communication lower bound for the inner-product proble… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0362.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51250742229) |
 | [`CS-J-MECH-0134`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0134) | Are weighted envy-freeability and $\mathrm{WEF}(1,1)$ compatible for $n\ge 3$ additive agents? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0134.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51217021582) |
 | [`CS-F-LOG-0157`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0157) | Does van Benthem's preservation theorem for surjective bounded morphisms fail over finite fram… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0157.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51216349165) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-FAIR-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0009) | Adversarial robustness for structured and sequential fairness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51028413460) |
 | [`CS-H-FL-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0013) | Wall-Clock Complexity under Heterogeneous Compute: the Order Statistic Replaces the Slowest Wo… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51020224141) |
 | [`CS-J-FAIR-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0023) | Multi-group and overlapping-group fairness: rates and structure | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51000341122) |
-| [`MATH-CO-COMB-0136`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0136) | Is $\log L(n)=O(\sqrt n)$, where $L(n)$ is the number of O-sequences whose entries sum to $n$? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0136/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50971210735) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
