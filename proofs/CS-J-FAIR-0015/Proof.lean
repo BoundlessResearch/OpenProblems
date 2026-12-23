@@ -330,6 +330,4 @@ theorem goal_true : Boundless.Problems.Fair.FairnessDpJointMinimax.Goal := by
 
 end Proof
 
-namespace BR
-theorem solution : Boundless.Problems.Fair.FairnessDpJointMinimax.Goal := goal_true
-end BR
+theorem BR.solution : Boundless.Problems.Fair.FairnessDpJointMinimax.Goal := goal_true
