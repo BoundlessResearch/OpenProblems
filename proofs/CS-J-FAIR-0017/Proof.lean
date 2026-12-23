@@ -257,6 +257,4 @@ theorem goal_true : Boundless.Problems.Fair.GeneralDeltaCostFunction.Goal := by
 
 end Proof
 
-namespace BR
-theorem solution : Boundless.Problems.Fair.GeneralDeltaCostFunction.Goal := goal_true
-end BR
+theorem BR.solution : Boundless.Problems.Fair.GeneralDeltaCostFunction.Goal := goal_true
