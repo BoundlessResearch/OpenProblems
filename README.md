@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 61"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 62"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 45"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,168 problems · 2,746 Lean 4 stated (53.1%) · 61 merged proofs · 45 preprints · 168 curated bundles · 108 `.lean` modules
+**Overall:** 5,168 problems · 2,746 Lean 4 stated (53.1%) · 62 merged proofs · 45 preprints · 168 curated bundles · 108 `.lean` modules
 
-**Status breakdown:** 4,908 open · 2 partial · 165 claimed · 30 known · 35 solved · 25 refuted · 3 retired
+**Status breakdown:** 4,907 open · 2 partial · 165 claimed · 30 known · 36 solved · 25 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,7 +53,7 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 444 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 360 | 349 | 212 | `██████░░░░` 58.9% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 311 | 291 | 123 | `████░░░░░░` 39.5% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,694 | 1,627 | 903 | `█████░░░░░` 53.3% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,694 | 1,626 | 903 | `█████░░░░░` 53.3% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 612 | 574 | 174 | `███░░░░░░░` 28.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**61 community-verified proof(s) merged** · **35** solved · **2** partial · **25** refuted · **45** PDF preprint(s)
+**62 community-verified proof(s) merged** · **36** solved · **2** partial · **25** refuted · **45** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-LOG-0157`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0157) | Does van Benthem's preservation theorem for surjective bounded morphisms fail over finite fram… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0157.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51216349165) |
 | [`CS-H-FL-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0009) | Delayed Gradient Descent: Exact Spectral Characterisation, Optimal Stepsize, and the Cost of S… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51203096449) |
 | [`CS-B-NET-0071`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0071) | Does a constant speedup make multirate Clos networks with unboundedly many stages rearrangeabl… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-NET-0071.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51140869838) |
 | [`CS-J-FAIR-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0044) | Fair conformal prediction beyond coverage | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51108570818) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-CO-COMB-0136`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0136) | Is $\log L(n)=O(\sqrt n)$, where $L(n)$ is the number of O-sequences whose entries sum to $n$? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0136/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50971210735) |
 | [`CS-F-INFO-0062`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0062) | Can the uniform distribution on $\{(0,0),(0,1),(1,0)\}$ non-interactively simulate a doubly sy… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0062/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50971175808) |
 | [`CS-J-FAIR-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0039) | Attainability of individual fairness for a given metric | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0039/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50955379332) |
-| [`CS-J-FAIR-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0040) | Minimax rates for fair regression under non-DP constraints | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0040/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/50902303760) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
