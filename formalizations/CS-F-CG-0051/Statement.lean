@@ -1,29 +1,31 @@
 import Mathlib.Algebra.MvPolynomial.Degrees
 import Mathlib.Algebra.MvPolynomial.Eval
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 
 /-!
 # Open Problem CS-F-CG-0051: Hopcroft's Problem
 
 ## Problem Statement
 Given `n` points and `n` lines in the Euclidean plane `ℝ²`, Hopcroft's problem asks to
-decide whether some point lies on some line. Chan and Zheng (SODA 2022, arXiv:2111.03744)
-gave an `O(n^{4/3})`-time algorithm, matching the conjectured lower bound, whereas an
-`Ω(n^{4/3})` lower bound is known only in restricted partitioning models.
+decide whether some point lies on some line. Chan and Zheng (SODA 2022, arXiv:2111.03744;
+ACM Trans. Algorithms 20(3):24, 2024) gave an `O(n^{4/3})`-time algorithm, matching the
+conjectured lower bound, whereas an `Ω(n^{4/3})` lower bound is known only in restricted
+partitioning models.
 
-In the standard bounded-degree algebraic decision tree model (each internal node evaluates
-a multivariate polynomial of total degree at most a fixed constant `d` in the `5n` real
-coordinates of the `n` points `(x_i, y_i)` and `n` lines `a_j x + b_j y + c_j = 0`, and
-branches on its sign `< 0`, `= 0`, or `> 0`), can Hopcroft's problem be solved in
-`o(n^{4/3})` time?
+In the standard deterministic, non-uniform bounded-degree algebraic decision tree model
+(each internal node evaluates a multivariate polynomial of total degree at most a fixed
+constant `d` in the `5n` real coordinates of the `n` points `(x_i, y_i)` and `n` lines
+`a_j x + b_j y + c_j = 0`, and branches on its sign `< 0`, `= 0`, or `> 0`), can Hopcroft's
+problem be solved in `o(n^{4/3})` time?
 
 ## References
 - Timothy M. Chan and Da Wei Zheng,
   *Hopcroft's Problem, Log-Star Shaving, 2D Fractional Cascading, and Decision Trees*,
-  SODA 2022, pp. 190-210 (arXiv:2111.03744).
+  SODA 2022, pp. 190-210 (arXiv:2111.03744); journal version:
+  ACM Transactions on Algorithms 20(3), Article 24 (2024), doi:10.1145/3591357.
 - Jeff Erickson,
   *New Lower Bounds for Hopcroft's Problem*,
-  Discrete & Computational Geometry 16 (1996), 389-418.
+  Discrete & Computational Geometry 16(4) (1996), 389-418.
 -/
 
 namespace Boundless.Curated.CS_F_CG_0051
@@ -57,7 +59,8 @@ def AlgDecTree.depth {m d : ℕ} : AlgDecTree m d → ℕ
 
 /-! ### Hopcroft's Point-Line Incidence Problem -/
 
-/-- Pack `n` planar points `(x_i, y_i)` and `n` lines `(a_j, b_j, c_j)` into `Fin (5 * n) → ℝ`. -/
+/-- Bijectively pack `n` planar points `(x_i, y_i)` and `n` lines `(a_j, b_j, c_j)` into
+`Fin (5 * n) → ℝ`. -/
 def packInstance {n : ℕ}
     (pts : Fin n → ℝ × ℝ) (lines : Fin n → ℝ × ℝ × ℝ) (idx : Fin (5 * n)) : ℝ :=
   if h1 : idx.val < 2 * n then
