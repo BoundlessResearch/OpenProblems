@@ -20,7 +20,7 @@ reductions from `3-SAT`?
 - Klaus Wagner,
   *Über eine Eigenschaft der ebenen Komplexe*,
   Mathematische Annalen 114 (1937), 570-590.
-- Hannah Diester, Miriam Kühn, Tim Rapp, Yannik Schneider, and Torsten Ueckerdt,
+- J. Diester, K. Kühn, M. Rapp, S. Schneider, and T. Ueckerdt,
   *Feedback Vertex Set, Max Cut, and Edge Coloring on the Strong Product of a Graph and a Path*,
   arXiv:2611.13917 (November 2026).
 -/
