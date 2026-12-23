@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2065-1d7a47?style=for-the-badge" alt="Verified Proofs: 65"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2064-1c4169?style=for-the-badge" alt="Preprints: 64"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 65"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 64"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,7 +35,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
   </picture>
 </p>
 
@@ -44,7 +44,7 @@
 
 **Overall:** 5,186 problems · 2,760 Lean 4 stated (53.2%) · 65 merged proofs · 64 preprints · 186 curated bundles · 122 `.lean` modules
 
-**Status breakdown:** 4,922 open · 2 partial · 165 claimed · 30 known · 38 solved · 26 refuted · 3 retired
+**Status breakdown:** 4,922 open · 2 partial · 165 claimed · 31 known · 37 solved · 26 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**65 community-verified proof(s) merged** · **38** solved · **2** partial · **26** refuted · **64** PDF preprint(s)
+**65 community-verified proof(s) merged** · **37** solved · **2** partial · **26** refuted · **64** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
