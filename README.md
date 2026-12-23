@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 65"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 45"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%2065-1d7a47?style=for-the-badge" alt="Verified Proofs: 65"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%2064-1c4169?style=for-the-badge" alt="Preprints: 64"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,14 +35,14 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
   </picture>
 </p>
 
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,186 problems · 2,760 Lean 4 stated (53.2%) · 65 merged proofs · 45 preprints · 186 curated bundles · 122 `.lean` modules
+**Overall:** 5,186 problems · 2,760 Lean 4 stated (53.2%) · 65 merged proofs · 64 preprints · 186 curated bundles · 122 `.lean` modules
 
 **Status breakdown:** 4,922 open · 2 partial · 165 claimed · 30 known · 38 solved · 26 refuted · 3 retired
 
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**65 community-verified proof(s) merged** · **38** solved · **2** partial · **26** refuted · **45** PDF preprint(s)
+**65 community-verified proof(s) merged** · **38** solved · **2** partial · **26** refuted · **64** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-FL-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0018) | The Noise Floor of Delayed, Partially Participating Minibatch SGD under Heterogeneous Compute | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0018/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51287010087) |
-| [`CS-F-CPLX-0362`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0362) | Is there a $2n$ probabilistic algebraic communication lower bound for the inner-product proble… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0362.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51250742229) |
-| [`CS-J-MECH-0134`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0134) | Are weighted envy-freeability and $\mathrm{WEF}(1,1)$ compatible for $n\ge 3$ additive agents? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0134.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51217021582) |
-| [`CS-F-LOG-0157`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0157) | Does van Benthem's preservation theorem for surjective bounded morphisms fail over finite fram… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0157.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51216349165) |
-| [`CS-H-FL-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0009) | Delayed Gradient Descent: Exact Spectral Characterisation, Optimal Stepsize, and the Cost of S… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51203096449) |
-| [`CS-B-NET-0071`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0071) | Does a constant speedup make multirate Clos networks with unboundedly many stages rearrangeabl… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-NET-0071.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51140869838) |
-| [`CS-J-FAIR-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0044) | Fair conformal prediction beyond coverage | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51108570818) |
-| [`CS-J-FAIR-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0009) | Adversarial robustness for structured and sequential fairness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51028413460) |
-| [`CS-H-FL-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0013) | Wall-Clock Complexity under Heterogeneous Compute: the Order Statistic Replaces the Slowest Wo… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51020224141) |
-| [`CS-J-FAIR-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0023) | Multi-group and overlapping-group fairness: rates and structure | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51000341122) |
+| [`CS-H-FL-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0018) | The Noise Floor of Delayed, Partially Participating Minibatch SGD under Heterogeneous Compute | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0018/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51287010087) · [PDF](preprints/CS-H-FL-0018-Exact-H2-Noise-Floor-Finiteness-Threshold-Delayed-Minibatch-SGD-December-23-2026/article.pdf) |
+| [`CS-F-CPLX-0362`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0362) | Is there a $2n$ probabilistic algebraic communication lower bound for the inner-product proble… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0362.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51250742229) · [PDF](preprints/CS-F-CPLX-0362-Exact-2n-Algebraic-Communication-Lower-Bounds-Inner-Product-December-23-2026/article.pdf) |
+| [`CS-J-MECH-0134`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0134) | Are weighted envy-freeability and $\mathrm{WEF}(1,1)$ compatible for $n\ge 3$ additive agents? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0134.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51217021582) · [PDF](preprints/CS-J-MECH-0134-Incompatibility-Weighted-Envy-Freeability-WEF11-Three-Agents-December-23-2026/article.pdf) |
+| [`CS-F-LOG-0157`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0157) | Does van Benthem's preservation theorem for surjective bounded morphisms fail over finite fram… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0157.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51216349165) · [PDF](preprints/CS-F-LOG-0157-Failure-van-Benthem-Preservation-Surjective-Bounded-Morphisms-Finite-Frames-December-23-2026/article.pdf) |
+| [`CS-H-FL-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0009) | Delayed Gradient Descent: Exact Spectral Characterisation, Optimal Stepsize, and the Cost of S… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51203096449) · [PDF](preprints/CS-H-FL-0009-Exact-Stability-Threshold-Delayed-Gradient-Descent-December-23-2026/article.pdf) |
+| [`CS-B-NET-0071`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0071) | Does a constant speedup make multirate Clos networks with unboundedly many stages rearrangeabl… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-NET-0071.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51140869838) · [PDF](preprints/CS-B-NET-0071-Constant-Speedup-Rearrangeably-Nonblocking-Multirate-Clos-Networks-December-22-2026/article.pdf) |
+| [`CS-J-FAIR-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0044) | Fair conformal prediction beyond coverage | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51108570818) · [PDF](preprints/CS-J-FAIR-0044-Optimal-Level-Set-Predictors-Equalized-Coverage-Fair-Conformal-Prediction-December-22-2026/article.pdf) |
+| [`CS-J-FAIR-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0009) | Adversarial robustness for structured and sequential fairness | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51028413460) · [PDF](preprints/CS-J-FAIR-0009-Invariance-Constrained-Fair-Regressors-Additive-Label-Noise-December-22-2026/article.pdf) |
+| [`CS-H-FL-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0013) | Wall-Clock Complexity under Heterogeneous Compute: the Order Statistic Replaces the Slowest Wo… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51020224141) · [PDF](preprints/CS-H-FL-0013-Exact-Order-Statistic-Wall-Clock-Complexity-Heterogeneous-Workers-December-22-2026/article.pdf) |
+| [`CS-J-FAIR-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0023) | Multi-group and overlapping-group fairness: rates and structure | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51000341122) · [PDF](preprints/CS-J-FAIR-0023-Convex-Piecewise-Linear-Optimization-Multi-Group-Demographic-Parity-December-22-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->

@@ -1,0 +1,291 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\ENN}{\mathbb{R}_{\ge 0}^\infty}
+
+\title{Feasibility and Zero Price of Bounded Group Loss Fairness in Squared-Loss Regression}
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+\textbf{Formalization Author:} Boundless Research Platform Pre-Formalized (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Google Gemini.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{Authorship \& IP Notice:} This technical report documents a machine-checked resolution archived on the Boundless Research OpenProblems platform and does not supersede or diminish the solution author's status as primary author or inventor in any subsequent academic publication, patent, or derivative intellectual property.}}
+\date{December 22, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked resolution of Boundless Research OpenProblem \texttt{CS-J-FAIR-0040} (catalog entry \texttt{OP-A7}), characterizing the population-level feasibility and optimal risk of fair regression under bounded group loss with squared error. In a two-group regression model where each sensitive group $a \in \{\mathsf{false}, \mathsf{true}\}$ has a probability law $\mu_a$ on $X \times \R$ with square-integrable response $Y \in L^2(\mu_a)$, and group-aware measurable regressors $f : \{\mathsf{false},\mathsf{true}\} \times X \to \R$ are evaluated via lower Lebesgue integrals (requiring no a priori integrability of $f$), we prove two exact structural theorems. First, a feasible measurable regressor achieving group risk $R_a(f) \le \beta_a$ for both groups exists if and only if each group's irreducible residual variance $V_a = \E_{\mu_a}[(Y - \E_{\mu_a}[Y \mid X])^2]$ satisfies $V_a \le \beta_a$. Second, whenever this feasibility condition holds, the fairness constraint incurs zero excess risk: the constrained infimum of total weighted risk $\sum_a w_a R_a(f)$ coincides identically with the unconstrained infimum, and both are attained simultaneously by the canonical group-wise conditional expectation $f^*(a,x) = \E_{\mu_a}[Y \mid X](x,0)$. The proof is formalized in Lean~4 (\texttt{proofs/CS-J-FAIR-0040/Proof.lean}) against \texttt{Boundless.Problems.Fair.BoundedGroupLoss.Goal}, depending solely on the standard axioms \texttt{[propext, Classical.choice, Quot.sound]} and verified by the cloud Comparator pipeline.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Algorithmic fairness in regression has attracted sustained theoretical attention because continuous response variables preclude many of the discrete threshold-adjustment tricks available in binary classification. Much of the early statistical literature centered on \emph{demographic parity} (also termed statistical parity), which forces the marginal distribution of predicted values $f(X,A)$ to coincide across sensitive groups $A \in \mathcal{A}$. Under squared loss, Chzhen et al.~\cite{chzhen2020fair} and Le Gouic, Loubes, and Rigollet~\cite{legouic2020projection} established that the Bayes-optimal demographic-parity regressor is the Wasserstein-$2$ barycenter of the group-wise conditional expectation distributions, yielding explicit plug-in estimation rates alongside a strictly positive \emph{price of fairness} whenever the group conditional means differ in distribution.
+
+In many high-stakes decision pipelines---such as healthcare risk scoring, credit underwriting, and educational assessment---forcing identical prediction distributions across groups can be statistically or ethically misaligned when base rates or covariate distributions legitimately differ. To address this, Agarwal, Dud\'{i}k, and Wu~\cite{agarwal2019fair} introduced \emph{bounded group loss} (BGL), which caps each group's expected loss by a prescribed tolerance $\beta_a$ rather than constraining the output distribution directly. They designed reductions-based empirical algorithms achieving $\tilde{O}(n^{-\omega})$ excess-risk upper bounds, while Chzhen and Schreuder~\cite{chzhen2022minimax} derived problem-dependent minimax lower bounds and matching rates in linear models under $\alpha$-relative improvement constraints. However, a foundational population-level question remained cleanly isolated in the Fairness Open Problems Catalog (\texttt{OP-A7}, archived as \texttt{CS-J-FAIR-0040}): for arbitrary measurable spaces $(X, \mathcal{F})$ and general group-aware measurable regressors evaluated under squared loss without assuming a priori integrability, what is the exact feasibility boundary of bounded group loss, and what is the exact population price of fairness?
+
+\begin{table}[h]
+\centering
+\caption{Comparison of population-level fairness constraints in squared-loss regression.}
+\label{tab:fairness-comparison}
+\begin{tabular}{@{}p{3.5cm}p{4.3cm}p{3.6cm}p{3.5cm}@{}}
+\toprule
+\textbf{Fairness Criterion} & \textbf{Population Constraint} & \textbf{Optimal Regressor} & \textbf{Price of Fairness} \\
+\midrule
+Demographic Parity~\cite{chzhen2020fair,legouic2020projection} & $\mathcal{L}(f(X,A)\mid A=a)$ invariant in $a$ & Wasserstein-$2$ barycenter of $\E[Y\mid X,A=a]$ & Strictly positive when group laws differ \\
+$\alpha$-Relative Improvement~\cite{chzhen2022minimax} & Interpolation toward barycenter & Convex blend of Bayes \& barycenter & $\Theta(\alpha^2)$ in linear models \\
+Bounded Group Loss (\textbf{this work}) & $R_a(f) \le \beta_a$ for each group $a$ & Group-wise conditional mean $\E_{\mu_a}[Y\mid X]$ & \textbf{Identically zero} whenever $V_a \le \beta_a$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Significance and Technical Subtlety.}
+At first glance, the fact that the unconstrained Bayes regressor $f^*(a,x) = \E[Y \mid X=x, A=a]$ minimizes squared error might make the zero-price phenomenon appear immediate. Yet in full measure-theoretic generality, three non-trivial subtleties arise that must be resolved rigorously:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Absence of a priori integrability.} The formal model allows \emph{every} measurable regressor $f(a,\cdot) : X \to \R$, including non-integrable or non-$L^2$ functions whose squared risk $R_a(f) = \int^* (Y - f(a,X))^2 \, d\mu_a \in [0,\infty]$ may take the value $+\infty$. Standard Hilbert-space projection arguments cannot be applied directly until finite risk is converted into $L^2(\mu_a)$ membership for $g(x,y) = f(a,x)$.
+  \item \textbf{Factorization of product-space conditional expectations.} In Mathlib's measure-theoretic framework, the conditional expectation $m_a = \E_{\mu_a}[Y \mid \mathrm{comap}\,\pi_1]$ is a function on the product space $X \times \R$, measurable with respect to the pullback $\sigma$-algebra $\pi_1^{-1}(\mathcal{F}_X)$, rather than a function on $X$ directly. Constructing a genuine measurable regressor $f^* : \mathrm{Bool} \to X \to \R$ requires proving that every $\pi_1^{-1}(\mathcal{F}_X)$-measurable real function is constant along the second coordinate and that its slice $x \mapsto m_a(x,0)$ is $\mathcal{F}_X$-measurable.
+  \item \textbf{Bridging Bochner and lower Lebesgue integrals.} Because the formalization defines $R_a(f)$ and $V_a$ as extended-real lower Lebesgue integrals $\int^- \mathrm{ofReal}(\cdots)\,d\mu_a$ over $\ENN$, while $L^2$-orthogonality and the pull-out property of conditional expectation live in the real-valued Bochner integral, one must establish exact integrability of all cross-terms and equate both sides via $\mathrm{ENNReal.ofReal}$.
+\end{enumerate}
+
+Resolving \texttt{CS-J-FAIR-0040} establishes a clean structural separation between \emph{distributional} fairness constraints (such as demographic parity, which force compromises between group accuracy and statistical parity even with infinite data and unrestricted hypothesis classes) and \emph{performance-floor} constraints (such as bounded group loss, which are completely non-binding at the Bayes limit for group-aware regressors). Consequently, any non-zero price of bounded group loss observed in practice must arise strictly from finite-sample estimation error, hypothesis-class misspecification, or group-blindness (restricting $f$ to ignore the sensitive attribute $A$).
+
+\section{Formal Setting, Notation, and Main Result}
+
+We adopt the exact measure-theoretic formulation of \texttt{Boundless.Problems.Fair.BoundedGroupLoss}. Let $(X, \mathcal{F}_X)$ be an arbitrary measurable space, and equip $\R$ with its Borel $\sigma$-algebra $\mathcal{B}(\R)$ and $X \times \R$ with the product $\sigma$-algebra $\mathcal{F}_X \otimes \mathcal{B}(\R)$. Let $\pi_1 : X \times \R \to X$ denote the first projection $(x,y) \mapsto x$, and let $\mathcal{G} = \pi_1^{-1}(\mathcal{F}_X)$ denote the pullback (comap) $\sigma$-algebra on $X \times \R$.
+
+\begin{definition}[Two-Group Regression Population]
+A \emph{population} $P$ on $(X, \mathcal{F}_X)$ consists of:
+\begin{itemize}[leftmargin=2em]
+  \item For each group $a \in \mathrm{Bool} = \{\mathsf{false}, \mathsf{true}\}$, a probability measure $\mu_a$ on $X \times \R$ such that the response coordinate $Y(x,y) = y$ satisfies $Y \in L^2(\mu_a)$ (i.e., $\mathrm{MemLp}\, Y\, 2\, \mu_a$);
+  \item A pair of extended non-negative group weights $w : \mathrm{Bool} \to \ENN$.
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Regressors, Risks, and Residual Variance]
+The class of measurable group-aware regressors is
+\[
+  \mathcal{R} \;\coloneqq\; \bigl\{ f : \mathrm{Bool} \to X \to \R \;\big|\; \forall a \in \mathrm{Bool},\; f(a,\cdot) \text{ is } \mathcal{F}_X\text{-measurable} \bigr\}.
+\]
+For any $f : \mathrm{Bool} \to X \to \R$ and $a \in \mathrm{Bool}$, the \emph{group squared risk}, \emph{total weighted risk}, and \emph{group residual variance} are defined in $\ENN$ via lower Lebesgue integration:
+\begin{align*}
+  R_a(f) &\;\coloneqq\; \int^-_{X \times \R} \mathrm{ofReal}\!\bigl((y - f(a,x))^2\bigr) \, d\mu_a(x,y), \\
+  R_{\mathrm{tot}}(f) &\;\coloneqq\; \sum_{a \in \mathrm{Bool}} w_a \cdot R_a(f), \\
+  V_a &\;\coloneqq\; \int^-_{X \times \R} \mathrm{ofReal}\!\bigl((y - m_a(x,y))^2\bigr) \, d\mu_a(x,y),
+\end{align*}
+where $m_a \coloneqq \E_{\mu_a}[Y \mid \mathcal{G}]$ denotes the Mathlib conditional expectation of $Y$ given the sub-$\sigma$-algebra $\mathcal{G} = \pi_1^{-1}(\mathcal{F}_X)$ under $\mu_a$.
+\end{definition}
+
+\begin{table}[h]
+\centering
+\caption{Summary of core mathematical notation and Lean~4 counterparts.}
+\label{tab:notation-fair40}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Symbol} & \textbf{Mathematical Meaning} & \textbf{Lean~4 Identifier} \\
+\midrule
+$(X, \mathcal{F}_X)$ & Feature measurable space & \texttt{(X : Type) [MeasurableSpace X]} \\
+$\mathcal{G}$ & Pullback $\sigma$-algebra $\pi_1^{-1}(\mathcal{F}_X)$ on $X \times \R$ & \texttt{MeasurableSpace.comap Prod.fst} \\
+$\mu_a, w_a$ & Group $a$ joint probability law and weight & \texttt{P.}$\mu$\texttt{ a}, \texttt{P.w a} \\
+$R_a(f), R_{\mathrm{tot}}(f)$ & Group and total squared risk in $\ENN$ & \texttt{groupRisk P f a}, \texttt{totalRisk P f} \\
+$V_a$ & Group $a$ residual variance $\E_{\mu_a}[(Y-m_a)^2]$ & \texttt{residualVar P a} \\
+$f^*(a,x)$ & Canonical sliced Bayes regressor $m_a(x,0)$ & \texttt{optReg P} \\
+$\beta_a$ & Group $a$ loss tolerance in $\ENN$ & $\beta$\texttt{ a} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Result --- \texttt{Boundless.Problems.Fair.BoundedGroupLoss.Goal}]
+\label{thm:main-fair40}
+For every measurable space $(X, \mathcal{F}_X)$, every two-group regression population $P$ on $X$, and every pair of extended non-negative group loss tolerances $\beta : \mathrm{Bool} \to \ENN$:
+\begin{enumerate}[label=(\roman*), leftmargin=2em]
+  \item \textbf{Exact Feasibility Characterization.} There exists a measurable regressor $f \in \mathcal{R}$ satisfying $R_a(f) \le \beta_a$ for all $a \in \mathrm{Bool}$ if and only if $V_a \le \beta_a$ for all $a \in \mathrm{Bool}$.
+  \item \textbf{Zero Price of Bounded Group Loss.} Whenever $V_a \le \beta_a$ for all $a \in \mathrm{Bool}$, the constrained and unconstrained infima of total weighted risk coincide:
+  \[
+    \inf_{\substack{f \in \mathcal{R} \\ \forall a,\, R_a(f) \le \beta_a}} R_{\mathrm{tot}}(f)
+    \;=\;
+    \inf_{f \in \mathcal{R}} R_{\mathrm{tot}}(f).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof of \cref{thm:main-fair40} is organized into four clean, modular layers that completely separate measure-theoretic factorization from Hilbert-space orthogonality and order-theoretic infimum arguments.
+
+\paragraph{Layer 1: Slice Factorization of Pullback-Measurable Functions.}
+Because $m_a = \E_{\mu_a}[Y \mid \mathcal{G}]$ is strongly measurable (and hence measurable) with respect to $\mathcal{G} = \pi_1^{-1}(\mathcal{F}_X)$, we first prove that \emph{every} $\mathcal{G}$-measurable function $g : X \times \R \to \R$ depends solely on its first coordinate: $g(x,y) = g(x,0)$ for all $(x,y) \in X \times \R$. The argument is completely elementary and avoids any standard-Borel assumptions on $X$: the singleton $\{g(x,0)\} \subseteq \R$ is Borel measurable, so its preimage $g^{-1}(\{g(x,0)\})$ lies in $\mathcal{G} = \pi_1^{-1}(\mathcal{F}_X)$ and therefore equals $\pi_1^{-1}(S)$ for some $S \in \mathcal{F}_X$. Since $(x,0) \in \pi_1^{-1}(S)$ implies $x \in S$, we immediately obtain $(x,y) \in \pi_1^{-1}(S) = g^{-1}(\{g(x,0)\})$, i.e., $g(x,y) = g(x,0)$. Composing $g$ with the measurable section $x \mapsto (x,0)$ shows that the slice $x \mapsto g(x,0)$ is $\mathcal{F}_X$-measurable. Applying this to $m_a$ defines the canonical Bayes regressor $f^*(a,x) \coloneqq m_a(x,0) \in \mathcal{R}$ satisfying $R_a(f^*) = V_a$ identically.
+
+\paragraph{Layer 2: $L^2$-Bootstrapping for Arbitrary Measurable Regressors.}
+Given an arbitrary $f \in \mathcal{R}$ and group $a \in \mathrm{Bool}$, we wish to prove $V_a \le R_a(f)$. If $R_a(f) = \infty$, the inequality $V_a \le \infty$ holds trivially. Otherwise, $R_a(f) < \infty$ implies that $(Y - g)^2$ has finite lower Lebesgue integral, where $g(x,y) = f(a,x)$. Since $Y - g$ is measurable on $X \times \R$, finiteness of $\int^- (Y - g)^2\,d\mu_a$ yields $Y - g \in L^2(\mu_a)$. Because the population hypothesis guarantees $Y \in L^2(\mu_a)$, writing $g = Y - (Y - g)$ bootstraps $g \in L^2(\mu_a)$ automatically---even though no integrability of $f$ was assumed! By contractivity of conditional expectation on $L^2(\mu_a)$, we also have $m_a \in L^2(\mu_a)$, and hence both $u = Y - m_a$ and $v = m_a - g$ belong to $L^2(\mu_a)$.
+
+\paragraph{Layer 3: Conditional-Expectation Orthogonality and Pythagorean Decomposition.}
+Since $v = m_a - g$ is $\mathcal{G}$-strongly measurable and $v, Y, m_a \in L^2(\mu_a)$, the Cauchy--Schwarz inequality ensures $vY, vm_a, uv \in L^1(\mu_a)$. By the pull-out property of conditional expectation (\texttt{condExp\_mul\_of\_stronglyMeasurable\_left}),
+\[
+  \E_{\mu_a}[v \cdot Y \mid \mathcal{G}] \;=\; v \cdot \E_{\mu_a}[Y \mid \mathcal{G}] \;=\; v \cdot m_a \quad \mu_a\text{-a.e.}
+\]
+Integrating both sides and using the tower property $\int \E_{\mu_a}[vY \mid \mathcal{G}]\,d\mu_a = \int vY\,d\mu_a$ yields $\int u v\,d\mu_a = \int (Y - m_a)(m_a - g)\,d\mu_a = 0$. Expanding $(Y - g)^2 = (Y - m_a)^2 + (m_a - g)^2 + 2(Y - m_a)(m_a - g)$ gives the exact Pythagorean identity
+\[
+  \int (Y - g)^2 \, d\mu_a \;=\; \int (Y - m_a)^2 \, d\mu_a \;+\; \int (m_a - g)^2 \, d\mu_a \;\ge\; \int (Y - m_a)^2 \, d\mu_a.
+\]
+Converting both Bochner integrals back to lower Lebesgue integrals via $\mathrm{ENNReal.ofReal}$ gives $V_a \le R_a(f)$.
+
+\paragraph{Layer 4: Simultaneous Optimality and Lattice Infimum Equality.}
+Because $R_a(f^*) = V_a \le R_a(f)$ holds \emph{simultaneously} for every group $a \in \mathrm{Bool}$ and every $f \in \mathcal{R}$, monotonicity of addition and multiplication in $\ENN$ yields $R_{\mathrm{tot}}(f^*) \le R_{\mathrm{tot}}(f)$ for all $f \in \mathcal{R}$. Whenever $V_a \le \beta_a$ for all $a$, the global minimizer $f^*$ lies inside the feasible set $\mathcal{R}_\beta = \{f \in \mathcal{R} : \forall a,\, R_a(f) \le \beta_a\}$, so the constrained infimum is bounded above by $R_{\mathrm{tot}}(f^*) \le \inf_{f \in \mathcal{R}} R_{\mathrm{tot}}(f)$ and bounded below by $\inf_{f \in \mathcal{R}} R_{\mathrm{tot}}(f)$ via inclusion $\mathcal{R}_\beta \subseteq \mathcal{R}$.
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+We now present the complete step-by-step derivation mirroring the formal Lean~4 proof structure.
+
+\begin{lemma}[Coordinate Independence and Slice Measurability]
+\label{lem:slice-fair40}
+Let $g : X \times \R \to \R$ be measurable with respect to $\mathcal{G} = \pi_1^{-1}(\mathcal{F}_X)$. Then:
+\begin{enumerate}[label=(\alph*), leftmargin=2em]
+  \item $g(x,y) = g(x,0)$ for every $(x,y) \in X \times \R$;
+  \item the slice map $x \mapsto g(x,0)$ is $\mathcal{F}_X$-measurable.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (a), fix $p = (x,y) \in X \times \R$. Because singletons are Borel measurable in $\R$ and $g$ is $\mathcal{G}$-measurable, the preimage $A = g^{-1}(\{g(x,0)\})$ belongs to $\mathcal{G}$. By definition of the pullback $\sigma$-algebra, there exists $S \in \mathcal{F}_X$ such that $A = \pi_1^{-1}(S)$. Clearly $(x,0) \in A = \pi_1^{-1}(S)$, so $x \in S$, which implies $(x,y) \in \pi_1^{-1}(S) = A$; hence $g(x,y) = g(x,0)$.
+
+For (b), consider the section $\iota : X \to X \times \R$, $\iota(x) = (x,0)$. For any $T \in \mathcal{G}$, write $T = \pi_1^{-1}(S)$ with $S \in \mathcal{F}_X$. Then $\iota^{-1}(T) = \{x \in X : \pi_1(x,0) \in S\} = S \in \mathcal{F}_X$, so $\iota$ is $(\mathcal{F}_X, \mathcal{G})$-measurable. Consequently $g \circ \iota : x \mapsto g(x,0)$ is $\mathcal{F}_X$-measurable.
+\end{proof}
+
+\begin{lemma}[Canonical Bayes Regressor]
+\label{lem:optreg-fair40}
+Define $f^*(a,x) \coloneqq m_a(x,0)$ where $m_a = \E_{\mu_a}[Y \mid \mathcal{G}]$. Then $f^* \in \mathcal{R}$, $f^*(a,x) = m_a(x,y)$ for all $(x,y) \in X \times \R$, and $R_a(f^*) = V_a$ for every $a \in \mathrm{Bool}$.
+\end{lemma}
+\begin{proof}
+By construction of Mathlib's conditional expectation, $m_a$ is $\mathcal{G}$-strongly measurable and therefore $\mathcal{G}$-measurable. Applying \cref{lem:slice-fair40}(b) yields $\mathcal{F}_X$-measurability of $f^*(a,\cdot)$ for each $a$, so $f^* \in \mathcal{R}$. Applying \cref{lem:slice-fair40}(a) gives $f^*(a,x) = m_a(x,0) = m_a(x,y)$ everywhere on $X \times \R$. Substituting into the definition of $R_a(f^*)$ gives
+\[
+  R_a(f^*) \;=\; \int^- \mathrm{ofReal}\!\bigl((y - f^*(a,x))^2\bigr)\,d\mu_a \;=\; \int^- \mathrm{ofReal}\!\bigl((y - m_a(x,y))^2\bigr)\,d\mu_a \;=\; V_a. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[$L^2$-Orthogonality Lower Bound]
+\label{lem:orth-fair40}
+For every $f \in \mathcal{R}$ and every $a \in \mathrm{Bool}$, $V_a \le R_a(f)$.
+\end{lemma}
+\begin{proof}
+Fix $f \in \mathcal{R}$ and $a \in \mathrm{Bool}$. If $R_a(f) = \infty$, then $V_a \le \infty$ holds immediately. Assume now that $R_a(f) < \infty$, and set $g(x,y) \coloneqq f(a,x)$, $m \coloneqq m_a$. Because $f(a,\cdot)$ is $\mathcal{F}_X$-measurable, $g^{-1}(B) = \pi_1^{-1}(f(a,\cdot)^{-1}(B)) \in \mathcal{G}$ for every Borel set $B \subseteq \R$; thus $g$ is $\mathcal{G}$-strongly measurable and $\mathcal{F}_X \otimes \mathcal{B}(\R)$-measurable.
+
+Since $Y - g$ is measurable and $\int^- \mathrm{ofReal}((Y - g)^2)\,d\mu_a = R_a(f) < \infty$, the function $(Y-g)^2$ is integrable under $\mu_a$, which implies $Y - g \in L^2(\mu_a)$. By the population assumption $Y \in L^2(\mu_a)$, we deduce $g = Y - (Y - g) \in L^2(\mu_a)$. Furthermore, conditional expectation is a contraction on $L^2(\mu_a)$, so $m \in L^2(\mu_a)$. Setting $u = Y - m$ and $v = m - g$, both $u$ and $v$ lie in $L^2(\mu_a)$, and $v$ is $\mathcal{G}$-strongly measurable.
+
+By Cauchy--Schwarz ($L^2 \cdot L^2 \subseteq L^1$), the products $vY$, $vm$, and $uv$ are all $\mu_a$-integrable, and $Y \in L^1(\mu_a)$ since $\mu_a$ is a probability measure. By the pull-out property of conditional expectation for $\mathcal{G}$-strongly measurable factors,
+\[
+  \E_{\mu_a}[v \cdot Y \mid \mathcal{G}] \;=\; v \cdot m \qquad \mu_a\text{-a.e.}
+\]
+Because $\mathcal{G} \le \mathcal{F}_X \otimes \mathcal{B}(\R)$, integrating both sides against $\mu_a$ yields
+\[
+  \int v \cdot m \, d\mu_a \;=\; \int \E_{\mu_a}[v \cdot Y \mid \mathcal{G}] \, d\mu_a \;=\; \int v \cdot Y \, d\mu_a.
+\]
+Therefore $\int u \cdot v \, d\mu_a = \int v \cdot Y \, d\mu_a - \int v \cdot m \, d\mu_a = 0$. Expanding $(Y - g)^2 = u^2 + v^2 + 2uv$ and integrating term by term (each term being in $L^1(\mu_a)$) gives
+\[
+  \int (Y - g)^2 \, d\mu_a \;=\; \int u^2 \, d\mu_a + \int v^2 \, d\mu_a + 2 \int uv \, d\mu_a \;=\; \int (Y - m)^2 \, d\mu_a + \int (m - g)^2 \, d\mu_a.
+\]
+Since $(m - g)^2 \ge 0$ everywhere, $\int (Y - m)^2\,d\mu_a \le \int (Y - g)^2\,d\mu_a$. Finally, for any non-negative $\mu_a$-integrable function $h$, $\mathrm{ofReal}(\int h\,d\mu_a) = \int^- \mathrm{ofReal}(h)\,d\mu_a$, so
+\[
+  V_a \;=\; \mathrm{ofReal}\!\left(\int (Y - m)^2\,d\mu_a\right) \;\le\; \mathrm{ofReal}\!\left(\int (Y - g)^2\,d\mu_a\right) \;=\; R_a(f). \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:main-fair40}]
+For part~(i), suppose first that there exists $f \in \mathcal{R}$ with $R_a(f) \le \beta_a$ for all $a \in \mathrm{Bool}$. By \cref{lem:orth-fair40}, $V_a \le R_a(f) \le \beta_a$ for every $a$. Conversely, if $V_a \le \beta_a$ for every $a$, then \cref{lem:optreg-fair40} yields $f^* \in \mathcal{R}$ with $R_a(f^*) = V_a \le \beta_a$ for all $a$.
+
+For part~(ii), assume $V_a \le \beta_a$ for all $a \in \mathrm{Bool}$, and let $\mathcal{R}_\beta = \{f \in \mathcal{R} : \forall a,\, R_a(f) \le \beta_a\}$. Then $f^* \in \mathcal{R}_\beta$ by \cref{lem:optreg-fair40}. Moreover, for any $f \in \mathcal{R}$, \cref{lem:orth-fair40} gives $R_a(f^*) = V_a \le R_a(f)$ for each $a$, so multiplying by $w_a \in \ENN$ and summing over $a \in \mathrm{Bool}$ yields $R_{\mathrm{tot}}(f^*) \le R_{\mathrm{tot}}(f)$. Thus
+\[
+  \inf_{f \in \mathcal{R}_\beta} R_{\mathrm{tot}}(f) \;\le\; R_{\mathrm{tot}}(f^*) \;\le\; \inf_{f \in \mathcal{R}} R_{\mathrm{tot}}(f).
+\]
+The reverse inequality $\inf_{f \in \mathcal{R}} R_{\mathrm{tot}}(f) \le \inf_{f \in \mathcal{R}_\beta} R_{\mathrm{tot}}(f)$ holds trivially because $\mathcal{R}_\beta \subseteq \mathcal{R}$. By antisymmetry in $\ENN$, the two infima are equal.
+\end{proof}
+
+\begin{example}[Concrete Two-Group Gaussian-Linear Verification]
+\label{ex:gaussian-fair40}
+Let $X = \R$ with $X \mid (A = a) \sim \mathcal{N}(0, 1)$, and suppose $Y = \theta_a X + \varepsilon_a$ with $\varepsilon_a \sim \mathcal{N}(0, \sigma_a^2)$ independent of $X$, where $\theta_{\mathsf{false}} = 1$, $\theta_{\mathsf{true}} = 3$, $\sigma_{\mathsf{false}}^2 = 0.25$, $\sigma_{\mathsf{true}}^2 = 1.00$, and weights $w_{\mathsf{false}} = w_{\mathsf{true}} = 0.5$. Then $m_a(x) = \theta_a x$, $V_{\mathsf{false}} = 0.25$, $V_{\mathsf{true}} = 1.00$, and the unconstrained optimum has $R_{\mathrm{tot}}(f^*) = 0.625$. Table~\ref{tab:concrete-fair40} illustrates how the exact feasibility criterion separates feasible from infeasible regimes and contrasts BGL with demographic parity (whose Wasserstein-$2$ barycenter regressor $f_{\mathrm{DP}}(a,x) = 2x$ incurs strictly positive excess risk $0.5 \cdot 1^2 + 0.5 \cdot 1^2 = 1.00$, raising total risk to $1.625$).
+\end{example}
+
+\begin{table}[h]
+\centering
+\caption{Concrete verification on the two-group linear-Gaussian instance of \cref{ex:gaussian-fair40} ($V_{\mathsf{false}} = 0.25$, $V_{\mathsf{true}} = 1.00$).}
+\label{tab:concrete-fair40}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Regime / Tolerance $(\beta_{\mathsf{false}}, \beta_{\mathsf{true}})$} & \textbf{Feasible?} & \textbf{Optimal $R_{\mathrm{tot}}$} & \textbf{Price of BGL} & \textbf{DP Barycenter $R_{\mathrm{tot}}$} \\
+\midrule
+$(0.50,\; 1.20)$ & Yes ($V_a \le \beta_a$) & $0.625$ & $0.000$ & $1.625$ (excess $+1.000$) \\
+$(0.25,\; 1.00)$ (boundary) & Yes ($V_a = \beta_a$) & $0.625$ & $0.000$ & $1.625$ (infeasible for $\beta$) \\
+$(0.20,\; 1.50)$ & No ($V_{\mathsf{false}} > \beta_{\mathsf{false}}$) & $+\infty$ (infeasible) & --- & $1.625$ (infeasible) \\
+$(0.50,\; 0.90)$ & No ($V_{\mathsf{true}} > \beta_{\mathsf{true}}$) & $+\infty$ (infeasible) & --- & $1.625$ (infeasible) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+\paragraph{Boundary Tightness and Role of Group-Awareness.}
+\cref{thm:main-fair40} is sharp in every respect. First, the feasibility boundary $\beta_a = V_a$ is attained precisely by $f^*(a,x) = m_a(x,0)$, and any violation $\beta_a < V_a$ on even a single group renders the constraint empty regardless of how large the tolerance on the other group is. Second, the zero-price phenomenon relies critically on \emph{group-awareness} ($f : \mathrm{Bool} \to X \to \R$) and \emph{unrestricted measurability} ($\mathcal{R}$). If the regressor is forced to be \emph{group-blind} ($f(a,x) = f(x)$ independent of $a$), then whenever $m_{\mathsf{false}} \neq m_{\mathsf{true}}$ on a set of positive overlap, no single function $f(x)$ can simultaneously attain $V_{\mathsf{false}}$ and $V_{\mathsf{true}}$; in that setting, the Pareto frontier of $(R_{\mathsf{false}}(f), R_{\mathsf{true}}(f))$ becomes a strictly convex trade-off curve and bounded group loss incurs a strictly positive population price.
+
+\paragraph{Finite-Sample Minimax Rates and Non-DP Extensions.}
+In the broader research program of \texttt{OP-A7}, \cref{thm:main-fair40} resolves the population benchmark against which finite-sample estimators must be calibrated: for group-aware nonparametric regression (e.g., over H\"{o}lder or Sobolev balls $\mathcal{H}(s, L)$), because the Bayes optimal regressor $f^*$ is already feasible whenever $V_a + \Delta_a \le \beta_a$ with margin $\Delta_a > 0$, standard group-wise minimax-optimal estimators achieve the unconstrained minimax rate $n_a^{-2s/(2s+d)}$ once the finite-sample excess risk drops below $\Delta_a$. The genuinely challenging finite-sample regime occurs at the \emph{boundary} $\beta_a = V_a$ or under \emph{misspecified / group-blind} hypothesis classes $\mathcal{F}$, where the constrained minimizer $f^*_{\mathcal{F},\beta}$ differs from the unconstrained minimizer $f^*_{\mathcal{F}}$ and Lagrange multipliers enter the local curvature of the excess risk. Characterizing exact minimax rates under misspecified classes, group-blind BGL, and non-squared losses (such as pinball or Huber loss) remains an active direction.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is formalized in Lean~4 in \texttt{proofs/CS-J-FAIR-0040/Proof.lean} (submitted in PR~\#442 and promoted in PR~\#446) against the statement module \texttt{Boundless.Problems.Fair.BoundedGroupLoss}. The cloud verification pipeline confirmed zero errors, zero warnings, zero \texttt{sorry}s, and zero custom axioms, with \texttt{\#print axioms BR.solution} reporting exclusively \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[h]
+\centering
+\caption{Mapping between mathematical proof components and Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0040/Proof.lean}.}
+\label{tab:audit-fair40}
+\begin{tabular}{@{}p{4.3cm}p{5.5cm}p{4.6cm}@{}}
+\toprule
+\textbf{Paper Component} & \textbf{Lean~4 Declaration} & \textbf{Role in Proof} \\
+\midrule
+\cref{lem:slice-fair40}(a) & \texttt{eq\_fst\_zero\_of\_measurable\_comap} & $\mathcal{G}$-measurable $g$ satisfies $g(x,y)=g(x,0)$ \\
+\cref{lem:slice-fair40}(b) & \texttt{measurable\_slice\_of\_measurable\_comap} & Slice $x \mapsto g(x,0)$ is $\mathcal{F}_X$-measurable \\
+\cref{lem:optreg-fair40} & \texttt{optReg}, \texttt{optReg\_mem}, \texttt{groupRisk\_optReg} & Defines $f^* \in \mathcal{R}$ with $R_a(f^*) = V_a$ \\
+\cref{lem:orth-fair40} & \texttt{residualVar\_le\_groupRisk} & $L^2$-bootstrapping \& Pythagorean lower bound \\
+Global dominance & \texttt{totalRisk\_optReg\_le} & $R_{\mathrm{tot}}(f^*) \le R_{\mathrm{tot}}(f)$ for all $f \in \mathcal{R}$ \\
+\cref{thm:main-fair40} & \texttt{goal\_true}, \texttt{BR.solution} & Full feasibility equivalence \& infimum equality \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Audit Metadata.}
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Problem ID / Track:} \texttt{CS-J-FAIR-0040} (\texttt{whole}, status: \texttt{solved})
+  \item \textbf{Target Theorem:} \texttt{Boundless.Problems.Fair.BoundedGroupLoss.Goal}
+  \item \textbf{Axiom Footprint:} \texttt{[propext, Classical.choice, Quot.sound]}
+  \item \textbf{Cloud Comparator Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50902303760}
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

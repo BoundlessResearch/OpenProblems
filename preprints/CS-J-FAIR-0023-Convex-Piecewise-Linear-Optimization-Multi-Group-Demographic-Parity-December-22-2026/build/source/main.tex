@@ -1,0 +1,268 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+
+\title{Convex Piecewise-Linear Optimization and Worst-Case Cost for Multi-Group Demographic Parity}
+\author{Boundless Research Team\thanks{\textbf{Proof / Solution Author:} Shaowei Wang (\texttt{@ShaoweiWangGZHU}). \textbf{Formalization Author:} Boundless Research Platform Pre-Formalized (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{AI / Automated Prover Disclosure:} Google Gemini. \textbf{Problem Sponsor:} None registered. \textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{Authorship \& IP Notice:} This technical report documents a machine-checked resolution archived on the Boundless Research OpenProblems platform and does not supersede or diminish the solution author's status as primary author or inventor in any subsequent academic publication, patent, or derivative intellectual property.}}
+\date{December 22, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked resolution of Boundless Research OpenProblem \texttt{CS-J-FAIR-0023} (catalog entry \texttt{OP-A17}), characterizing the exact population-level structure and worst-case statistical cost of multi-group demographic parity in binary classification across $k$ groups. Given a $k$-group population with mixing weights $\pi_a \ge 0$ ($\sum_{a=1}^k \pi_a = 1$) and finitely supported posterior distributions $\mu_a$ on $[0, 1]$, we prove that the demographic-parity-constrained Bayes risk $R^*_{\mathrm{DP}}$ satisfies the exact variational identity
+\[
+  R^*_{\mathrm{DP}} \;=\; \bar{q} + \min_{t \in [0, 1]} \sum_{a=1}^k \pi_a \psi_a(t),
+\]
+where $\bar{q} = \sum_a \pi_a \int s\,d\mu_a(s)$ is the base positive rate and $\psi_a(t) = \inf\{\E[\beta(\eta_a)(1 - 2\eta_a)] : \E[\beta(\eta_a)] = t\}$ is the group-$a$ greedy Neyman--Pearson value function. We establish that the aggregate objective $\Phi(t) = \sum_a \pi_a \psi_a(t)$ is convex and piecewise linear on $[0, 1]$, that its global minimum is attained at a finite breakpoint and realized by an explicit threshold-randomized fair classifier, and that for every $k \ge 2$ there exists a $k$-group population attaining demographic parity cost $R^*_{\mathrm{DP}} - R^* = 1/2$. The entire proof is formalized in Lean~4 (\path{proofs/CS-J-FAIR-0023/Proof.lean}, 1026 lines) against \texttt{Boundless.Problems.Fair.MultigroupOverlappingRates.Goal} (together with \texttt{Lower}) using only standard axioms and verified by the cloud Comparator.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+\label{sec:intro}
+
+Demographic parity (also termed statistical parity) is one of the most widely deployed group fairness criteria in algorithmic decision-making, requiring a classifier's positive prediction rate to be equal across all protected demographic groups $a \in \{1,\dots,k\}$. While the two-group ($k = 2$) population geometry of demographic parity is well understood through group-specific Bayes thresholding and Menon and Williamson's cost-of-fairness framework~\cite{menon2018cost}, generalizing to $k \ge 3$ groups introduces $k - 1$ coupled equality constraints that intertwine the acceptance rates of all groups simultaneously.
+
+Prior literature has approached multi-group fairness from complementary algorithmic and statistical angles. Agarwal et al.~\cite{agarwal2018reductions} developed a reductions-based saddle-point algorithm whose excess risk depends explicitly on the number of groups $k$, while Hou and Zhang~\cite{hou2024finite} extended finite-sample convergence rates to multi-class sensitive attributes. In the richer overlapping-subgroup regime, Kearns et al.~\cite{kearns2018preventing} proved that subgroup auditing is computationally equivalent to weak agnostic learning, and Blum and Stangl~\cite{blum2020recovering} showed that fairness constraints can interact non-trivially with biased sampling. Yet a clean, machine-checked characterization of the \emph{exact} population-level optimal fair classifier for $k$ groups---reducing the $k$-group functional minimization over measurable randomized rules to a single scalar convex piecewise-linear program over the common acceptance rate $t \in [0,1]$---was cataloged as Open Problem \texttt{OP-A17} (\texttt{CS-J-FAIR-0023}).
+
+In this report we establish both parts of the \texttt{OP-A17} formal specification:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Exact one-dimensional convex piecewise-linear reduction (\texttt{Goal}).} For every $k \in \N$ and every $k$-group population with finitely supported posterior distributions, the optimal demographic-parity risk equals $\bar{q} + \min_{t \in [0,1]} \sum_{a=1}^k \pi_a \psi_a(t)$, where the objective is convex, piecewise linear on $[0,1]$, and attains its minimum.
+  \item \textbf{Multi-group worst-case cost attainment (\texttt{Lower}).} For every $k \ge 2$, there exists a $k$-group population whose demographic parity cost $R^*_{\mathrm{DP}} - R^*$ equals $1/2$ exactly.
+\end{enumerate}
+
+\section{Formal Setting, Notation, and Main Result}
+\label{sec:setting}
+
+\begin{definition}[$k$-Group Population and Randomized Group-Aware Rule]
+For $k \in \N$, a \emph{$k$-group population} $P = (\pi, \mu)$ consists of mixing weights $\pi : \mathrm{Fin}\,k \to \R_{\ge 0}$ satisfying $\sum_{a=0}^{k-1} \pi_a = 1$, together with probability measures $\mu_a$ on $\R$ supported in $[0, 1]$ (i.e., $\mu_a([0,1]^c) = 0$), representing the conditional law of the Bayes posterior $\eta_a(X) = \Prb[Y = 1 \mid X, A = a]$ within group $a$. We say $P$ has \emph{finite support} (\texttt{FiniteSupport P}) if for every $a \in \mathrm{Fin}\,k$ there exists a finite set $s_a \subseteq \R$ with $\mu_a(s_a^c) = 0$.
+
+A \emph{randomized group-aware rule} $r = (\alpha_a)_{a \in \mathrm{Fin}\,k}$ assigns to each group $a$ a Borel measurable acceptance probability $\alpha_a : \R \to [0, 1]$. Its expected $0$--$1$ classification risk and group-$a$ acceptance rate are
+\[
+  R(P, r) \;\coloneqq\; \sum_{a=0}^{k-1} \pi_a \int \bigl(\alpha_a(s)(1 - s) + (1 - \alpha_a(s)) s\bigr)\,d\mu_a(s),
+  \qquad
+  \mathrm{rate}_a(P, r) \;\coloneqq\; \int \alpha_a(s)\,d\mu_a(s).
+\]
+A rule $r$ satisfies \emph{demographic parity} (\texttt{r.DP P}) if $\mathrm{rate}_a(P, r) = \mathrm{rate}_b(P, r)$ for all $a, b \in \mathrm{Fin}\,k$.
+\end{definition}
+
+\begin{definition}[Bayes Risks, Fair Cost, and Group Value Functions]
+The unconstrained Bayes risk, demographic-parity Bayes risk, and cost of demographic parity are
+\[
+  R^*(P) \;\coloneqq\; \inf_r R(P, r), \qquad
+  R^*_{\mathrm{DP}}(P) \;\coloneqq\; \inf_{r :\, r.\mathrm{DP}\,P} R(P, r), \qquad
+  \mathrm{cost}(P) \;\coloneqq\; R^*_{\mathrm{DP}}(P) - R^*(P).
+\]
+Let $\bar{q}(P) \coloneqq \sum_{a=0}^{k-1} \pi_a \int s\,d\mu_a(s)$ denote the overall positive prevalence. For each group $a$ and target acceptance rate $t \in [0, 1]$, define the \emph{group-$a$ marginal cost curve}
+\[
+  \psi_a(t) \;\coloneqq\; \inf\Bigl\{ \int \beta(s)(1 - 2s)\,d\mu_a(s) \;\Big|\; \beta : \R \to [0,1]\text{ measurable},\; \int \beta(s)\,d\mu_a(s) = t \Bigr\},
+\]
+and the \emph{aggregate demographic-parity program objective}
+\[
+  \Phi_P(t) \;\coloneqq\; \sum_{a=0}^{k-1} \pi_a \psi_a(t).
+\]
+A function $f : \R \to \R$ is \emph{piecewise linear on $[a, b]$} (\texttt{PiecewiseLinearOn f a b}) if there exist $n \in \N$ and a monotone subdivision $a = x_0 \le x_1 \le \dots \le x_n = b$ such that $f$ is affine on each closed subinterval $[x_i, x_{i+1}]$.
+\end{definition}
+
+\begin{theorem}[Main Result --- \texttt{goal\_true} / \texttt{BR.solution} and \texttt{lower\_true}]
+\label{thm:main}
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item \textbf{Convex Piecewise-Linear Characterization (\texttt{Goal}):} For every $k \in \N$ and every $k$-group population $P$ with finite support:
+  \[
+    R^*_{\mathrm{DP}}(P) \;=\; \bar{q}(P) + \inf_{t \in [0, 1]} \Phi_P(t),
+  \]
+  the infimum over $t \in [0, 1]$ is attained at some $t^* \in [0, 1]$, and $\Phi_P$ is both convex and piecewise linear on $[0, 1]$.
+  \item \textbf{Worst-Case Cost Attainment (\texttt{Lower}):} For every integer $k \ge 2$, there exists a $k$-group population $P$ such that $\mathrm{cost}(P) = 1/2$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+\label{sec:strategy}
+
+The core insight behind \Cref{thm:main}(i) is a clean decoupling across groups conditioned on the shared acceptance rate $t \in [0, 1]$. Expanding the $0$--$1$ risk integrand gives $\alpha_a(s)(1 - s) + (1 - \alpha_a(s))s = s + \alpha_a(s)(1 - 2s)$, so for any rule $r$ with finite-support population $P$,
+\begin{equation}
+  \label{eq:risk-decomp}
+  R(P, r) \;=\; \bar{q}(P) + \sum_{a=0}^{k-1} \pi_a \int \alpha_a(s)(1 - 2s)\,d\mu_a(s).
+\end{equation}
+Once the common acceptance rate $t \in [0, 1]$ is fixed, the $k$ groups decouple completely: minimizing~\eqref{eq:risk-decomp} subject to $\mathrm{rate}_a(P, r) = t$ for all $a$ reduces to solving $k$ independent Neyman--Pearson fractional knapsack problems, one per group!
+
+To formalize this decoupling rigorously in Lean~4 without invoking abstract Banach-space compactness or infinite-dimensional duality, the proof is organized into five modular layers:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Finite-support integration (Part A).} Any Bochner integral over a finitely supported probability measure $\mu$ on $\R$ with $\mu(s^c) = 0$ is integrable and equals the finite weighted sum $\sum_{x \in s} \mu(\{x\}) g(x)$.
+  \item \textbf{Greedy Neyman--Pearson water-filling curve (Part B).} Given sorted marginal costs $c_0 \le c_1 \le \dots \le c_{N-1}$ and nonnegative atom weights $w_i$ summing to $1$, we define the cumulative mass $C_j = \sum_{i < j} w_i$ and the greedy allocation $u_i(t) = \min(w_i, \max(0, t - C_i))$. Its cost $G(t) = \sum_i c_i u_i(t)$ is bracketed from below by explicit supporting affine lines $L_j(t)$ that coincide with $G(t)$ on each cell $[C_j, C_{j+1}]$. This single supporting-line lemma simultaneously proves optimality over all feasible allocations $0 \le b_i \le w_i$ with $\sum b_i = t$, convexity on $[0, 1]$, and piecewise linearity on $[0, 1]$.
+  \item \textbf{Identification of $\psi_a$ with the greedy curve (Part C).} Sorting the finite support atoms of $\mu_a$ by ascending marginal cost $c_i = 1 - 2s_i$ (equivalently descending posterior $s_i$) identifies $\psi_a(t) = G_a(t)$ for all $t \in [0, 1]$ and constructs an explicit measurable threshold-randomized witness $\beta_{a,t}$ attaining $\psi_a(t)$.
+  \item \textbf{Algebra of piecewise-linear functions and breakpoint attainment (Part D).} We prove that \texttt{PiecewiseLinearOn} is closed under scalar multiplication and finite sums (by merging the two monotone breakpoint arrays into a sorted common refinement), and that any piecewise-linear function on $[0, 1]$ attains its global minimum at one of its finite breakpoints.
+  \item \textbf{Assembly of \texttt{Goal} and \texttt{Lower} (Part E).} Combining Parts C and D gives \texttt{goal\_true} (handling the degenerate $k = 0$ case separately). For \texttt{lower\_true} ($k \ge 2$), placing weight $1/2$ on $\delta_0$ (group $0$) and $1/2$ on $\delta_1$ (group $1$) with zero weight on groups $2,\dots,k-1$ makes the unconstrained Bayes risk $0$ while forcing every demographic-parity rule to incur risk exactly $1/2$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+\label{sec:proof}
+
+\subsection{Greedy Neyman--Pearson Curve and Supporting-Line Duality}
+
+Let $N \in \N$, let $c : \mathrm{Fin}\,N \to \R$ be monotone nondecreasing ($c_0 \le c_1 \le \dots \le c_{N-1}$), and let $w : \mathrm{Fin}\,N \to \R_{\ge 0}$ satisfy $\sum_{i=0}^{N-1} w_i = 1$. Define the cumulative weights $C_j = \sum_{i < j} w_i$ ($0 \le j \le N$), the greedy water-filling allocation
+\[
+  u_i(t) \;\coloneqq\; \min\bigl(w_i,\; \max(0, t - C_i)\bigr),
+\]
+the greedy cost curve $G(t) \coloneqq \sum_{i=0}^{N-1} c_i u_i(t)$, and for each $j \in \mathrm{Fin}\,N$ the $j$-th supporting affine line
+\[
+  L_j(t) \;\coloneqq\; c_j(t - C_j) + \sum_{i < j} c_i w_i.
+\]
+
+\begin{lemma}[Prefix Sum and Feasibility of Greedy Allocation --- \texttt{sum\_greedyU\_prefix}, \texttt{sum\_greedyU\_eq}]
+\label{lem:greedy-sum}
+For every $t \in [0, 1]$ and every $0 \le j \le N$,
+\[
+  \sum_{i < j} u_i(t) \;=\; \min(C_j, t).
+\]
+In particular, taking $j = N$ gives $\sum_{i=0}^{N-1} u_i(t) = \min(1, t) = t$, and $0 \le u_i(t) \le w_i$ for all $i$.
+\end{lemma}
+
+\begin{proof}
+By induction on $j$. For $j = 0$, both sides equal $0 = \min(0, t)$ since $t \ge 0$. In the step from $j$ to $j+1$, we split on $t \le C_j$ vs.\ $t > C_j$: if $t \le C_j$, then $u_j(t) = 0$ and $\min(C_j, t) + 0 = t = \min(C_{j+1}, t)$; if $t > C_j$, then $\min(C_j, t) + u_j(t) = C_j + \min(w_j, t - C_j) = \min(C_j + w_j, t) = \min(C_{j+1}, t)$.
+\end{proof}
+
+\begin{lemma}[Supporting-Line Optimality, Convexity, and Piecewise Linearity --- \texttt{supportLine\_le\_greedyVal}, \texttt{greedyVal\_le\_sum}, \texttt{convexOn\_greedyVal}]
+\label{lem:greedy-opt}
+Assume $c$ is monotone nondecreasing, $w_i \ge 0$, and $\sum_i w_i = 1$. Then:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item For every $j \in \mathrm{Fin}\,N$ and every $t \in [0, 1]$, $L_j(t) \le G(t)$, with equality $G(t) = L_j(t)$ whenever $t \in [C_j, C_{j+1}]$.
+  \item For every $t \in [0, 1]$ and every feasible allocation $b : \mathrm{Fin}\,N \to \R$ satisfying $0 \le b_i \le w_i$ and $\sum_i b_i = t$, we have $G(t) \le \sum_{i=0}^{N-1} c_i b_i$.
+  \item $G$ is convex and piecewise linear on $[0, 1]$ with breakpoints $0 = C_0 \le C_1 \le \dots \le C_N = 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (a), observe that for any $t \in [0, 1]$ and any $j \in \mathrm{Fin}\,N$, using $\sum_i u_i(t) = t = C_j + (t - C_j)$,
+\[
+  G(t) - L_j(t) \;=\; \sum_{i < j} (c_j - c_i)(w_i - u_i(t)) + \sum_{i > j} (c_i - c_j) u_i(t) \;\ge\; 0,
+\]
+because $c_i \le c_j$ for $i < j$ (with $w_i - u_i(t) \ge 0$) and $c_i \ge c_j$ for $i > j$ (with $u_i(t) \ge 0$). When $t \in [C_j, C_{j+1}]$, we have $u_i(t) = w_i$ for all $i < j$, $u_j(t) = t - C_j$, and $u_i(t) = 0$ for all $i > j$, so both sums vanish and $G(t) = L_j(t)$.
+
+For (b), pick a cell $j \in \mathrm{Fin}\,N$ with $t \in [C_j, C_{j+1}]$ (\texttt{exists\_cell\_for\_point}). The exact same algebraic identity applied to any feasible $b$ with $\sum_i b_i = t$ gives
+\[
+  \sum_{i=0}^{N-1} c_i b_i - G(t) \;=\; \sum_{i=0}^{N-1} c_i b_i - L_j(t) \;=\; \sum_{i < j} (c_j - c_i)(w_i - b_i) + \sum_{i > j} (c_i - c_j) b_i \;\ge\; 0.
+\]
+For (c), because $G(t) = \max_{j \in \mathrm{Fin}\,N} L_j(t)$ on $[0, 1]$ by part~(a), $G$ is a finite maximum of affine functions and hence convex on $[0, 1]$; on each cell $[C_j, C_{j+1}]$ it coincides with the affine function $L_j(t)$, proving piecewise linearity.
+\end{proof}
+
+\subsection{Identification of $\psi_a$, Common-Refinement Algebra, and Main Theorem}
+
+\begin{proposition}[Group Curve Identification --- \texttt{psi\_structure}]
+\label{prop:psi}
+For every finite-support $k$-group population $P$ and every group $a \in \mathrm{Fin}\,k$, there exists a sorting of the finite support atoms $s_0, \dots, s_{N-1}$ of $\mu_a$ such that $c_i = 1 - 2 s_i$ is nondecreasing, $w_i = \mu_a(\{s_i\}) \ge 0$ sums to $1$, and $\psi_a(t) = G_a(t)$ for all $t \in [0, 1]$. Moreover, for every $t \in [0, 1]$, the infimum defining $\psi_a(t)$ is attained by the measurable step function $\beta_{a,t}$ assigning $\beta_{a,t}(s_i) = u_i(t)/w_i$ whenever $w_i > 0$ (and $0$ elsewhere).
+\end{proposition}
+
+\begin{proof}
+Let $S \subseteq \R$ be the finite support of $\mu_a$. Sorting $S$ by ascending $1 - 2s$ produces $s_0, \dots, s_{N-1}$ with $c_0 \le \dots \le c_{N-1}$ and $\sum_i w_i = \mu_a(S) = 1$. For any measurable $\beta : \R \to [0, 1]$ with $\int \beta\,d\mu_a = t$, Part~A yields $\int \beta\,d\mu_a = \sum_i w_i \beta(s_i) = t$ and $\int \beta(s)(1 - 2s)\,d\mu_a = \sum_i c_i (w_i \beta(s_i))$. Setting $b_i = w_i \beta(s_i) \in [0, w_i]$, \Cref{lem:greedy-opt}(b) gives $\int \beta(s)(1 - 2s)\,d\mu_a \ge G_a(t)$. Conversely, the indicator-combination function $\beta_{a,t}$ is Borel measurable, takes values in $[0, 1]$, has integral $\sum_i u_i(t) = t$, and achieves cost $\sum_i c_i u_i(t) = G_a(t)$, proving $\psi_a(t) = G_a(t)$ and attainment.
+\end{proof}
+
+\begin{lemma}[Closure and Attainment of Piecewise-Linear Functions --- \texttt{piecewiseLinearOn\_add}, \texttt{piecewiseLinearOn\_attains\_min}]
+\label{lem:pl-algebra}
+If $f, g$ are piecewise linear on $[0, 1]$ and $\lambda \in \R$, then $\lambda f$ and $f + g$ are piecewise linear on $[0, 1]$. Moreover, every piecewise-linear function $f$ on $[0, 1]$ attains its global minimum on $[0, 1]$ at some breakpoint $x_i$ of its subdivision.
+\end{lemma}
+
+\begin{proof}
+Scalar multiplication preserves affineness on the same subdivision. For addition, given subdivisions $x_0 \le \dots \le x_m$ for $f$ and $y_0 \le \dots \le y_\ell$ for $g$, merging and sorting the union $\{x_i\} \cup \{y_j\}$ produces a monotone common refinement $z_0 \le \dots \le z_M$ with $z_0 = 0$, $z_M = 1$ such that every cell $[z_r, z_{r+1}]$ lies inside a single cell of $x$ and a single cell of $y$; hence $f + g$ is affine on $[z_r, z_{r+1}]$. Finally, because an affine function on $[z_r, z_{r+1}]$ attains its minimum at one of the endpoints $\{z_r, z_{r+1}\}$, the global minimum of $f$ on $[0, 1]$ equals $\min_{0 \le r \le M} f(z_r)$, which is attained at a breakpoint $z_{r^*}$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+For part~(i), if $k = 0$ then $\bar{q}(P) = 0$, $\Phi_P \equiv 0$, and every rule has risk $0$, so all claims hold trivially. For $k \ge 1$, \Cref{prop:psi} shows that each $\psi_a$ is convex and piecewise linear on $[0, 1]$, so $\Phi_P(t) = \sum_a \pi_a \psi_a(t)$ is convex (as a nonnegative linear combination of convex functions) and piecewise linear on $[0, 1]$ by \Cref{lem:pl-algebra}. By \Cref{lem:pl-algebra}, $\Phi_P$ attains its minimum at some $t^* \in [0, 1]$. For any demographic-parity rule $r$ with common rate $t_0 \in [0, 1]$, the decomposition~\eqref{eq:risk-decomp} gives $R(P, r) \ge \bar{q}(P) + \Phi_P(t_0) \ge \bar{q}(P) + \Phi_P(t^*)$. Conversely, assembling the optimal witnesses $\beta_{a, t^*}$ from \Cref{prop:psi} across all $a \in \mathrm{Fin}\,k$ yields a demographic-parity rule $r^*$ with common rate $t^*$ and exact risk $\bar{q}(P) + \Phi_P(t^*)$, proving $R^*_{\mathrm{DP}}(P) = \bar{q}(P) + \Phi_P(t^*)$.
+
+For part~(ii), fix $k \ge 2$ and define $P$ with $\pi_0 = \pi_1 = 1/2$, $\pi_a = 0$ for $a \ge 2$, $\mu_0 = \delta_0$, and $\mu_1 = \delta_1$ (and $\mu_a = \delta_1$ for $a \ge 2$). For any rule $r$,
+\[
+  R(P, r) \;=\; \frac{1}{2}\alpha_0(0) + \frac{1}{2}\bigl(1 - \alpha_1(1)\bigr),
+  \qquad
+  \mathrm{rate}_0(P, r) = \alpha_0(0),
+  \qquad
+  \mathrm{rate}_1(P, r) = \alpha_1(1).
+\]
+Choosing $\alpha_0 \equiv 0$ and $\alpha_a \equiv 1$ ($a \ge 1$) achieves $R(P, r) = 0$, so $R^*(P) = 0$. On the other hand, demographic parity enforces $\alpha_0(0) = \alpha_1(1)$, under which $R(P, r) = \frac{1}{2}\alpha_0(0) + \frac{1}{2}(1 - \alpha_0(0)) = 1/2$ identically for \emph{every} fair rule! Hence $R^*_{\mathrm{DP}}(P) = 1/2$ and $\mathrm{cost}(P) = 1/2 - 0 = 1/2$.
+\end{proof}
+
+\subsection{Concrete Three-Group Verification Example}
+
+To illustrate \Cref{thm:main}, consider $k = 3$ groups with weights $\pi = (0.4, 0.3, 0.3)$ and two-atom posteriors: group~$0$ has $\eta \in \{0.9, 0.2\}$ with probabilities $(0.5, 0.5)$ (marginal costs $\{-0.8, +0.6\}$), group~$1$ has $\eta \in \{0.8, 0.1\}$ with probabilities $(0.4, 0.6)$ (costs $\{-0.6, +0.8\}$), and group~$2$ has $\eta \in \{0.7, 0.3\}$ with probabilities $(0.6, 0.4)$ (costs $\{-0.4, +0.4\}$). Here $\bar{q} = 0.4(0.55) + 0.3(0.38) + 0.3(0.54) = 0.496$. Merging the breakpoints $\{0, 0.4, 0.5, 0.6, 1\}$ yields the piecewise-linear table in \Cref{tab:concrete-fair23}, showing that the unique minimum occurs at the breakpoint $t^* = 0.5$ with $R^*_{\mathrm{DP}} = 0.496 - 0.268 = 0.228$, whereas the unconstrained Bayes risk is $0.496 - 0.4(0.40) - 0.3(0.24) - 0.3(0.24) = 0.192$ (exact demographic parity cost $0.036$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact breakpoint evaluation of $\psi_a(t)$ and the aggregate convex piecewise-linear objective $\Phi_P(t) = \sum_{a=0}^2 \pi_a \psi_a(t)$ for the three-group example.}
+\label{tab:concrete-fair23}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Rate $t$ & $\psi_0(t)$ & $\psi_1(t)$ & $\psi_2(t)$ & $\Phi_P(t)$ & $R(t) = \bar{q} + \Phi_P(t)$ \\
+\midrule
+$0.0$ & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.496$ \\
+$0.4$ & $-0.320$ & $-0.240$ & $-0.160$ & $-0.248$ & $0.248$ \\
+$0.5$ & $-0.400$ & $-0.160$ & $-0.200$ & $-0.268$ & $\mathbf{0.228}$ \\
+$0.6$ & $-0.340$ & $-0.080$ & $-0.240$ & $-0.232$ & $0.264$ \\
+$1.0$ & $-0.100$ & $+0.240$ & $-0.080$ & $+0.008$ & $0.504$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+\label{sec:discussion}
+
+\Cref{thm:main} cleanly decouples the structure of multi-group demographic parity from algorithmic optimization. Given $n$ total posterior atoms across $k$ groups, sorting all atoms within each group and scanning the merged breakpoints of $\Phi_P(t)$ computes the exact optimal common acceptance rate $t^*$ and the optimal randomized classifier in $O(n \log n)$ time, matching the catalog's algorithmic complexity benchmark without iterative saddle-point approximations.
+
+Two natural open directions remain. First, while \Cref{thm:main}(ii) proves that demographic parity cost $1/2$ is attained for every $k \ge 2$, the exact worst-case supremum $\sup_P \mathrm{cost}(P)$ for $k \ge 3$ disjoint groups (and whether $1/2$ remains an upper bound for all $k \ge 3$) was deliberately left open by the \texttt{OP-A17} catalog specification and invites further investigation. Second, extending the exact convex piecewise-linear structure to \emph{overlapping} subgroup families---where acceptance constraints couple across intersections of groups---requires replacing the scalar rate $t \in [0, 1]$ by a higher-dimensional dual program over subgroup Lagrange multipliers.
+
+\section{Formal Verification and Audit Trail}
+\label{sec:audit}
+
+The complete proof is formalized in Lean~4 in \path{proofs/CS-J-FAIR-0023/Proof.lean} (1026 lines, commit \texttt{fc03e332}) against \texttt{Boundless.Problems.Fair.MultigroupOverlappingRates.Goal} (and also proves \texttt{Lower}). Cloud Comparator verification succeeded at \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51000341122} with zero \texttt{sorry}s and standard Lean~4 axioms. \Cref{tab:audit-fair23} maps the formal Lean~4 declarations to this report.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification mapping for \texttt{CS-J-FAIR-0023} (\texttt{proofs/CS-J-FAIR-0023/Proof.lean}).}
+\label{tab:audit-fair23}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean 4 Declaration & Mathematical Role & Report Reference \\
+\midrule
+\texttt{integral\_eq\_finset\_sum\_of\_supp} & Finite-support Bochner integral formula & \Cref{sec:strategy} \\
+\texttt{sum\_greedyU\_prefix}, \texttt{sum\_greedyU\_eq} & Greedy water-filling feasibility & \Cref{lem:greedy-sum} \\
+\texttt{supportLine\_le\_greedyVal}, \texttt{greedyVal\_le\_sum} & Supporting-line duality \& optimality & \Cref{lem:greedy-opt} \\
+\texttt{convexOn\_greedyVal}, \texttt{piecewiseLinearOn\_greedyVal} & Convexity \& piecewise linearity of $G_a$ & \Cref{lem:greedy-opt} \\
+\texttt{psi\_structure} & Identification $\psi_a = G_a$ \& witness rule & \Cref{prop:psi} \\
+\texttt{piecewiseLinearOn\_add}, \texttt{piecewiseLinearOn\_attains\_min} & Common-refinement closure \& attainment & \Cref{lem:pl-algebra} \\
+\texttt{goal\_true}, \texttt{BR.solution} & Multi-group demographic parity characterization & \Cref{thm:main}(i) \\
+\texttt{lower\_true} & Worst-case cost $1/2$ attainment ($k \ge 2$) & \Cref{thm:main}(ii) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

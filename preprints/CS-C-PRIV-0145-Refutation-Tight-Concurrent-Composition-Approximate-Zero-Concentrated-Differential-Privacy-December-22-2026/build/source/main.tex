@@ -1,0 +1,261 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+
+\title{Refutation of Tight Additive Concurrent Composition for Approximate Zero-Concentrated Differential Privacy}
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+\textbf{Formalization Author:} Boundless Research Platform Pre-Formalized (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} OpenAI ChatGPT / Codex (GPT-6).
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{Authorship \& IP Notice:} This technical report documents a machine-checked resolution archived on the Boundless Research OpenProblems platform and does not supersede or diminish the solution author's status as primary author or inventor in any subsequent academic publication, patent, or derivative intellectual property.}}
+\date{December 22, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked refutation of Boundless Research OpenProblem \texttt{CS-C-PRIV-0145} (posed in D.~Desfontaines's September~2023 survey on generic differential privacy composition): unlike pure differential privacy, approximate $(\varepsilon,\delta)$-differential privacy, $f$-differential privacy, R\'{e}nyi differential privacy, and exact $\rho$-zero-concentrated differential privacy ($\rho$-zCDP), \emph{approximate} $\delta$-approximate $\rho$-zCDP (in the Bun--Steinke mixture formulation) does \textbf{not} satisfy the tight additive sequential composition bound $(\sum_j \rho_j,\; \min(1, \sum_j \delta_j))$ under concurrent interactive composition. We construct an explicit counterexample consisting of two finite interactive mechanisms $A$ and $B$ on Boolean databases $D = \mathrm{Bool}$ with query space $\mathrm{Fin}\,3$, answer space $\mathrm{Fin}\,5$, state space $\mathrm{Fin}\,4$, and horizon $T = 3$ rounds, governed by rational parameters $w = 10^{-3}$ and $e = 10^{-16}$. Using exponential tilting, an exact sparse Horner jet certificate for all six canonical single-mechanism adaptive policies of $A$, and binary/ternary curvature bounds for $B$, we prove that $A$ is $(\rho_A, \delta_A)$-approximate zCDP and $B$ is $(\rho_B, \delta_B)$-approximate zCDP individually. Yet a deterministic 3-round interleaving adversary querying $A \to B \to A$ produces transcript laws that strictly violate $(\rho_A + \rho_B,\; \delta_A + \delta_B)$-approximate zCDP, witnessed by an order-$2$ variational R\'{e}nyi dual inequality. The entire refutation is formalized in Lean~4 (\texttt{proofs/CS-C-PRIV-0145.whole.lean}, 1{,}291 lines) and verified by the cloud Comparator with zero \texttt{sorry}s and standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Composition theorems are the algebraic backbone of differential privacy, allowing analysts to bound the cumulative privacy loss of complex multi-mechanism pipelines from the guarantees of individual building blocks. In modern deployments, however, an analyst rarely executes interactive mechanisms strictly one after another; instead, an adaptive adversary may run $k$ interactive mechanisms $M_1, \dots, M_k$ \emph{concurrently}, interleaving queries among them so that the next query sent to $M_1$ depends on intermediate answers already received from $M_2$~\cite{vadhan2021concurrent}.
+
+Over the past five years, a remarkable line of work proved that for nearly every standard privacy definition, concurrent composition incurs \emph{zero} additional privacy loss relative to sequential composition:
+\begin{itemize}[leftmargin=2em]
+  \item For $\varepsilon$-DP and $(\varepsilon,\delta)$-DP, Vadhan and Wang~\cite{vadhan2021concurrent}, Lyu~\cite{lyu2022composition}, and Vadhan and Zhang~\cite{vadhan2023concurrent} established that concurrent composition matches the optimal sequential composition bound identically.
+  \item For $f$-DP (including Gaussian DP), Vadhan and Zhang~\cite{vadhan2023concurrent} proved tight concurrent composition via Blackwell dominance of trade-off functions.
+  \item For R\'{e}nyi DP and exact $\rho$-zCDP, Lyu~\cite{lyu2022composition} proved tight additive concurrent composition ($\sum_j \rho_j$).
+\end{itemize}
+In his influential September~2023 taxonomy of open composition problems, Desfontaines~\cite{desfontaines2023composition} tabulated all combinations of privacy definitions and composition models and highlighted a conspicuous blank cell: \emph{concurrent composition for $\delta$-approximate $\rho$-zCDP} (introduced by Bun and Steinke~\cite{bun2016concentrated}, Definition~8.1, which enjoys sequential composition $(\sum_j \rho_j, \sum_j \delta_j)$). OpenProblem \texttt{CS-C-PRIV-0145} asks whether the tight sequential parameters $(\sum_j \rho_j,\; \min(1, \sum_j \delta_j))$ carry over to concurrent composition.
+
+\begin{table}[h]
+\centering
+\caption{Status of tight concurrent composition matching sequential parameters across differential privacy definitions.}
+\label{tab:concurrent-comp}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Privacy Definition} & \textbf{Sequential Bound} & \textbf{Tight Concurrent?} & \textbf{Reference} \\
+\midrule
+$\varepsilon$-DP and $(\varepsilon,\delta)$-DP & Optimal Kairouz--Oh--Viswanath & Yes & \cite{vadhan2021concurrent,lyu2022composition,vadhan2023concurrent} \\
+$f$-DP (Blackwell trade-off) & Tensor product $f_1 \otimes \cdots \otimes f_k$ & Yes & \cite{vadhan2023concurrent} \\
+R\'{e}nyi DP and exact $\rho$-zCDP & Additive $\sum_j \rho_j$ & Yes & \cite{lyu2022composition} \\
+$\delta$-approximate $\rho$-zCDP & Additive $(\sum_j \rho_j,\; \sum_j \delta_j)$~\cite{bun2016concentrated} & \textbf{No (Refuted)} & \textbf{This work} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Significance of the Refutation.}
+Refuting \texttt{CS-C-PRIV-0145} reveals a sharp structural phenomenon in privacy accounting: \emph{approximate} zCDP breaks the universality of tight concurrent composition! Intuitively, unlike $(\varepsilon,\delta)$-DP (which is characterized by a single hockey-stick divergence) or exact $\rho$-zCDP (which is characterized by a family of R\'{e}nyi divergences without mixture slack), $\delta$-approximate $\rho$-zCDP couples an \emph{existential} mixture decomposition $P = (1-\delta)P_0 + \delta P_1$ with a \emph{universal} quadratic R\'{e}nyi constraint $D_\alpha(P_0 \| Q_0) \le \rho\alpha$ for all $\alpha > 1$. When two mechanisms are interleaved, an adversary can correlate the choice of query to $A$ with the exact realization of $B$'s output, aligning the extreme tails of $A$'s and $B$'s privacy losses so that no single $(1 - \delta_A - \delta_B)$-weight mixture component can simultaneously absorb the joint second-order curvature within budget $\rho_A + \rho_B$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+We follow \texttt{Boundless.Problems.Curated.ApproxZcdpConcurrentComposition}. For a finite type $\Omega$, $\mathrm{Dist}\,\Omega$ denotes probability distributions on $\Omega$.
+
+\begin{definition}[Exponentiated R\'{e}nyi Divergence and Mixture Approximate zCDP]
+For $P, Q \in \mathrm{Dist}\,\Omega$, $\alpha > 1$, and $B \in \R$, write $D_\alpha(P \| Q) \le B$ (\texttt{RenyiDivergenceLe}) if $P \ll Q$ (i.e., $P(\omega) > 0 \implies Q(\omega) > 0$) and
+\[
+  \sum_{\omega : P(\omega) > 0} P(\omega)^\alpha \, Q(\omega)^{1-\alpha} \;\le\; \exp\bigl((\alpha - 1) B\bigr).
+\]
+We say $P$ and $Q$ are \emph{$\delta$-approximately $\rho$-zCDP close} (\texttt{ApproxZCDPClose}) if $\rho \ge 0$, $\delta \in [0, 1]$, and there exist $P_0, P_1, Q_0, Q_1 \in \mathrm{Dist}\,\Omega$ such that $P = (1-\delta)P_0 + \delta P_1$, $Q = (1-\delta)Q_0 + \delta Q_1$, and for every $\alpha > 1$,
+\[
+  D_\alpha(P_0 \| Q_0) \;\le\; \rho \alpha \qquad \text{and} \qquad D_\alpha(Q_0 \| P_0) \;\le\; \rho \alpha.
+\]
+\end{definition}
+
+\begin{definition}[Interactive Mechanisms and Concurrent Adversaries]
+A finite interactive mechanism $M$ on database domain $D$ with parameters $(Q, A, S)$ has initial state $s_0 \in \mathrm{Fin}\,S$ and transition kernel $\mathrm{step} : D \times \mathrm{Fin}\,S \times \mathrm{Fin}\,Q \to \mathrm{Dist}(\mathrm{Fin}\,S \times \mathrm{Fin}\,A)$. A \emph{single adversary} chooses $q_t \in \mathrm{Fin}\,Q$ deterministically from the $t$-round history, inducing transcript law $\mathrm{singleViewDist}(M, \mathrm{adv}, d, T) \in \mathrm{Dist}(\mathrm{Fin}\,T \to \mathrm{Fin}\,A)$. A \emph{concurrent adversary} interacting with $k$ mechanisms $(M_0, \dots, M_{k-1})$ chooses a pair $(j_t, q_t) \in \mathrm{Fin}\,k \times \mathrm{Fin}\,Q$ at each round $t < T$, updating only state $j_t$ and inducing $\mathrm{concurrentViewDist}(M, \mathrm{adv}, d, T)$.
+\end{definition}
+
+\begin{theorem}[Main Result --- Refutation of \texttt{ApproxZcdpConcurrentComposition.Goal}]
+\label{thm:main-priv145}
+Tight additive concurrent composition fails for $\delta$-approximate $\rho$-zCDP. Explicitly, for $D = \mathrm{Bool}$ with adjacency $d \neq d'$, $k = 2$, $Q = 3$, $A = 5$, $S = 4$, and $T = 3$ rounds, there exist two interactive mechanisms $A, B$, parameters $\rho_A, \rho_B > 0$ and $\delta_A, \delta_B \in (0, 1)$, and a deterministic 3-round concurrent adversary $\mathrm{attack}$ such that:
+\begin{enumerate}[label=(\roman*), leftmargin=2em]
+  \item $A$ is $\delta_A$-approximately $\rho_A$-zCDP and $B$ is $\delta_B$-approximately $\rho_B$-zCDP against every 3-round single-mechanism adaptive adversary; yet
+  \item the concurrent transcript distributions $\mathrm{view}(\mathsf{true})$ and $\mathrm{view}(\mathsf{false})$ under $\mathrm{attack}$ are \textbf{not} $\min(1, \delta_A + \delta_B)$-approximately $(\rho_A + \rho_B)$-zCDP close.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The counterexample is engineered around a tiny perturbation scale $e = 10^{-16}$ and rare-event weight $w = 10^{-3}$, where R\'{e}nyi divergences of all orders $\alpha > 1$ are governed cleanly by second-order variance/curvature plus an explicit tail-trimming budget $\delta$.
+
+\paragraph{1. The Two Interactive Mechanisms $A$ and $B$ and the 3-Round Interleaving Attack.}
+Let $d \in \mathrm{Bool}$ with sign $\sigma(d) = +1$ if $d = \mathsf{true}$ and $-1$ if $d = \mathsf{false}$. Define the 5-point offset vector and base distribution
+\[
+  v = \left(-1,\; 1,\; -\frac{3}{2},\; 0,\; \frac{3}{2}\right), \qquad
+  p = \left(\frac{1}{4},\; \frac{1}{4},\; \frac{1}{9},\; \frac{5}{18},\; \frac{1}{9}\right).
+\]
+Notice that $p_0 + p_1 = \frac{1}{2}$ (left branch, indices $\{0,1\}$) and $p_2 + p_3 + p_4 = \frac{1}{2}$ (right branch, indices $\{2,3,4\}$). For any offset $b \in \R$, define the 5-point conditional distribution $q(b)$ and score vector $x(b)$:
+\[
+  t(b) = \frac{8 - w b^2}{9}, \quad
+  q(b) = \left(\frac{t(b) - w b/3}{2},\; 1 - w - t(b),\; \frac{t(b) + w b/3}{2},\; \frac{w}{2},\; \frac{w}{2}\right),
+\]
+\[
+  x(b) = (-3,\; 0,\; 3,\; -9 - b,\; 9 - b),
+\]
+and the perturbed conditional law $\mathrm{finalA}(d, i)(j) = q(v_i)_j \bigl(1 + \frac{\sigma(d) e}{2} x(v_i)_j\bigr)$.
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Mechanism $A$:} On its first query (from state $0$), $A$ flips a fair coin $a \in \{0, 1\}$, revealing the branch bit $a$ and transitioning to state $1$ (if $a=0$) or $2$ (if $a=1$). On its second query $t \in \{0, 1, 2\}$, $A$ maps $(a, t)$ to an index $i = \mathrm{pick}(a, t) \in \mathrm{Fin}\,5$ (for $a=0$: $t=0 \mapsto 0$, $t \ge 1 \mapsto 1$; for $a=1$: $t \mapsto t + 2$), outputs $j \sim \mathrm{finalA}(d, i)$, and moves to absorbing state $3$.
+  \item \textbf{Mechanism $B$:} On its first query $t \in \{0,1,2\}$ (from state $0$), if $t = 0$ it samples $i \in \{0, 1\}$ from $\mathrm{left}(d)(i) = 2 p_i (1 + \frac{\sigma(d) e}{2} v_i)$; if $t \ge 1$ it samples $i \in \{2,3,4\}$ from $\mathrm{right}(d)(i) = 2 p_i (1 + \frac{\sigma(d) e}{2} v_i)$, then enters absorbing state $3$.
+  \item \textbf{Concurrent Adversary (\texttt{attack}):} Round~0 queries $A$ to learn the branch $a \in \{0,1\}$. Round~1 queries $B$ with $t = a$, obtaining an exact index $i \in \mathrm{Fin}\,5$ with marginal law $p_i(1 + \frac{\sigma(d)e}{2}v_i)$. Round~2 feeds the corresponding offset-specific query back into $A$, obtaining $j \sim \mathrm{finalA}(d, i)$!
+\end{itemize}
+Thus, under concurrent execution, the pair $(i, j)$ has joint distribution
+\[
+  \mathrm{wt}(\sigma(d), i, j) \;=\; p_i \, q(v_i)_j \left(1 + \frac{\sigma(d) e}{2} v_i\right)\left(1 + \frac{\sigma(d) e}{2} x(v_i)_j\right).
+\]
+Crucially, the extreme tail scores $x(b)_3 = -9-b$ and $x(b)_4 = 9-b$ carry probability $w/2$ each and are shifted by $-b = -v_i$, creating a \emph{negative correlation} with $v_i$ on the rare events $j \in \{3, 4\}$ that cannot be replicated by any single-mechanism adaptive adversary interacting with $A$ alone!
+
+\paragraph{2. Privacy Parameters and Order-2 Variational Dual Separation.}
+We set
+\[
+  \delta_A = 2 w e + 10^4 e^2, \qquad \delta_B = 10^4 e^2,
+\]
+\[
+  \rho_A = \frac{e^2}{2}\!\left(8 + 25 w - \frac{w}{32} + 10^{-7}\right), \qquad
+  \rho_B = \frac{e^2}{2}\!\left(1 + \frac{w}{128} + 10^{-7}\right).
+\]
+To refute $\mathrm{ApproxZCDPClose}(\mathrm{plus}, \mathrm{minus}, \rho_A + \rho_B, \delta_A + \delta_B)$, we prove a universal variational dual inequality at R\'{e}nyi order $\alpha = 2$ (\texttt{Interleave.dual}, \texttt{Interleave.witness}): for \emph{any} bounded test function $|g(\omega)| \le c$ and any $(\rho, \delta)$-approximate zCDP pair $(P, Q)$,
+\[
+  \sum_\omega \bigl(2 g(\omega)(P(\omega) - Q(\omega)) - g(\omega)^2 Q(\omega)\bigr)
+  \;\le\; (1 - \delta)\bigl(e^{2\rho} - 1\bigr) + 4 c \delta.
+\]
+Evaluating this exact rational functional on the 25-point grid $(i, j) \in \mathrm{Fin}\,5 \times \mathrm{Fin}\,5$ with witness $g(v_i, j) = (e(v_i - 3), e v_i, e(v_i + 3), -5e, 5e)$ (bounded by $c = 5e$) strictly exceeds the right-hand side (\texttt{Interleave.score}), refuting concurrent composition in one exact rational verification!
+
+\paragraph{3. Certifying $A$ and $B$ Individually via Exponential Tilting and Sparse Horner Jets.}
+Alone, $B$ only ever outputs either $\mathrm{left}(d)$ (2-point) or $\mathrm{right}(d)$ (3-point), both certified directly via Hoeffding/convexity curvature bounds (\texttt{binaryOK}, \texttt{ternaryOK}). Alone, any deterministic adaptive adversary interacting with $A$ reduces to one of just $6$ canonical policies $(s_0, s_1) \in \{0,1\} \times \{0,1,2\}$ (\texttt{Run.six}). For each of the 6 policies, we exhibit an explicit 10-atom good mixture component $U, W$ with integer weights $m(r)$ and complementary exponent vectors $a(r), b(r)$ on the grid $u = 1 + e/8$, so that $D_\alpha(U \| W) \le \rho_A \alpha$ for \emph{all} real $\alpha > 1$ reduces via exponential tilting (\texttt{Interleave.curvature}, \texttt{Interleave.fromPairs}) to proving non-negativity of a univariate polynomial $\mathrm{poly}(m, X, a, z) \ge 0$ for all $z \ge 1$. Each polynomial is certified completely inside Lean's kernel (\texttt{decide +kernel}) by a sparse 2-jet Horner evaluator (\texttt{Jet}) that tracks $(a, b, c)$ at $z = 1 + y$ ($y \ge 0$) and discards only non-negative cubic remainders $c y^3 \ge 0$!
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Order-2 Variational Dual Witness --- \texttt{Interleave.dual}, \texttt{Interleave.witness}]
+\label{lem:dual-priv145}
+Let $P, Q \in \mathrm{Dist}\,\Omega$ satisfy $\mathrm{ApproxZCDPClose}(P, Q, \rho, \delta)$, and let $g : \Omega \to \R$ satisfy $|g(\omega)| \le c$ for all $\omega \in \Omega$. Then
+\[
+  \sum_{\omega \in \Omega} \bigl(2 g(\omega)(P(\omega) - Q(\omega)) - g(\omega)^2 Q(\omega)\bigr)
+  \;\le\; (1 - \delta)\bigl(e^{2\rho} - 1\bigr) + 4 c \delta.
+\]
+\end{lemma}
+\begin{proof}
+First, for any $U, W \in \mathrm{Dist}\,\Omega$ with $D_2(U \| W) \le 2\rho$, the pointwise square $(U(\omega) - W(\omega)(g(\omega)+1))^2 \ge 0$ rearranges (whenever $W(\omega) > 0$) to
+\[
+  2 g(\omega)(U(\omega) - W(\omega)) - g(\omega)^2 W(\omega) \;\le\; \frac{U(\omega)^2}{W(\omega)} - 2 U(\omega) + W(\omega).
+\]
+Summing over $\omega \in \Omega$ gives $\sum_\omega (2g(U-W) - g^2 W) \le \sum_\omega U^2/W - 1 \le e^{2\rho} - 1$. Now write $P = (1-\delta)U + \delta V$ and $Q = (1-\delta)W + \delta X$. Pointwise, since $|g(\omega)| \le c$ and $-g(\omega)^2 \delta X(\omega) \le 0$,
+\[
+  2g(\omega)(P(\omega) - Q(\omega)) - g(\omega)^2 Q(\omega)
+  \;\le\; (1-\delta)\bigl(2g(\omega)(U(\omega) - W(\omega)) - g(\omega)^2 W(\omega)\bigr) + 2 c \delta (V(\omega) + X(\omega)).
+\]
+Summing over $\omega$ and using $\sum_\omega (V(\omega) + X(\omega)) = 2$ yields the stated inequality.
+\end{proof}
+
+\begin{lemma}[Exponential Tilting Criterion for All Orders $\alpha > 1$ --- \texttt{Interleave.curvature}, \texttt{fromPairs}]
+\label{lem:tilt-priv145}
+Let $Z(t) = \sum_i m_i e^{t X_i} > 0$ on $\R$. If for all $t \in \R$ the dispersion satisfies
+\[
+  Z(t) Z''(t) - (Z'(t))^2 \;=\; \frac{1}{2} \sum_{i,j} m_i m_j e^{t(X_i + X_j)} (X_i - X_j)^2 \;\le\; C \, Z(t)^2,
+\]
+then $(\log Z)''(t) \le C$ everywhere, so $\log Z(t) \le \log Z(0) + (\log Z)'(0) t + \frac{C}{2} t^2$. In particular, for two distributions $U, W$ with log-likelihood ratio $X_i = \log(U_i / W_i)$ proportional to integer steps on a base $z = e^t \ge 1$, the pairwise polynomial condition
+\[
+  \mathrm{poly}(m, X, k, z) \;\coloneqq\; \sum_{i,j} m_i m_j z^{k_i + k_j}\!\left(C - \frac{1}{2}(X_i - X_j)^2\right) \;\ge\; 0 \qquad (\forall z \ge 1)
+\]
+implies $D_\alpha(U \| W) \le \rho \alpha$ simultaneously for \textbf{every} real order $\alpha > 1$.
+\end{lemma}
+
+\begin{lemma}[Sparse 2-Jet Horner Certification --- \texttt{Run.Jet}, \texttt{Run.certified}]
+\label{lem:jet-priv145}
+Represent a polynomial in $x = 1 + y$ ($y \ge 0$) in sparse Horner form $\mathrm{valAt}(x, [(n_1, z_1), \dots, (n_r, z_r)])$. Maintain a 2-jet $(a, b, c) \in \Z^3$ representing the quadratic lower bound $a + b y + c y^2$. Multiplying by $x = 1 + y$ transforms
+\[
+  (a + b y + c y^2)(1 + y) \;=\; a + (a + b) y + (b + c) y^2 + c y^3 \;\ge\; a + (a + b) y + (b + c) y^2
+\]
+whenever $c \ge 0$ and $y \ge 0$. Thus, if every shift step satisfies $c \ge 0$ and the final jet satisfies $a \ge 0, b \ge 0, c \ge 0$, then $\mathrm{valAt}(x, l) \ge 0$ for all $x \ge 1$.
+\end{lemma}
+
+\begin{table}[h]
+\centering
+\caption{Summary of the counterexample parameters and verification across all components in \texttt{proofs/CS-C-PRIV-0145.whole.lean}.}
+\label{tab:params-priv145}
+\begin{tabular}{@{}p{3.6cm}p{5.5cm}p{5.1cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Exact Parameter / Specification} & \textbf{Verification Method} \\
+\midrule
+Perturbation scales & $w = 10^{-3}$, $e = 10^{-16}$, $u = 1 + e/8$ & Exact rational arithmetic \\
+Mechanism $B$ ($T=3$) & $\rho_B = \frac{e^2}{2}(1 + \frac{w}{128} + 10^{-7})$, $\delta_B = 10^4 e^2$ & \texttt{binaryOK}, \texttt{ternaryOK} \\
+Mechanism $A$ ($T=3$) & $\rho_A = \frac{e^2}{2}(8 + 25w - \frac{w}{32} + 10^{-7})$, $\delta_A = 2we + 10^4 e^2$ & 6 policies (\texttt{C00}--\texttt{C12}) via \texttt{Jet} + \texttt{decide +kernel} \\
+Concurrent budget & $\rho_A + \rho_B = \mathrm{cost}/2$, $\delta_A + \delta_B = 2we + 20000 e^2$ & Strictly violated by \texttt{Interleave.score} \\
+Dual test witness & $|g(v_i, j)| \le 5e$ on $\mathrm{Fin}\,5 \times \mathrm{Fin}\,5$ & Order-2 dual (\cref{lem:dual-priv145}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+\paragraph{Why Approximate zCDP Differs from Exact zCDP and $(\varepsilon,\delta)$-DP.}
+Exact $\rho$-zCDP satisfies tight concurrent composition~\cite{lyu2022composition} because R\'{e}nyi divergence admits a chain rule that holds uniformly across adaptive branches without requiring a global mixture truncation. Approximate $(\varepsilon,\delta)$-DP also satisfies tight concurrent composition~\cite{vadhan2023concurrent} because it is equivalent to a single hockey-stick / Blackwell trade-off dominance constraint that is closed under interactive simulation. By contrast, $\delta$-approximate $\rho$-zCDP mixes an $L^1$/total-variation truncation ($\delta$) with a continuum of R\'{e}nyi-order constraints ($\forall \alpha > 1$), and our counterexample proves that the mixture truncation cannot be pushed through adaptive interleaving without a strictly positive overhead in either $\rho$ or $\delta$.
+
+\paragraph{Open Directions: Relaxed Concurrent Bounds.}
+Our refutation settles the \emph{tight} sequential-parameter conjecture in the negative. Two natural follow-up questions remain open: (1) What is the \emph{minimal} overhead in $(\rho, \delta)$ required for a valid concurrent composition theorem for $\delta$-approximate $\rho$-zCDP (e.g., does $(\sum_j \rho_j,\; C \sum_j \delta_j)$ or $((1 + \eta)\sum_j \rho_j,\; \sum_j \delta_j)$ hold for some universal constant $C > 1$ or $\eta > 0$)? (2) Does the failure persist under \emph{fully adaptive} composition (without concurrency) where parameters $(\rho_j, \delta_j)$ are chosen adaptively, or is interleaving strictly required?
+
+\section{Formal Verification and Audit Trail}
+
+The complete refutation is formalized in Lean~4 in \texttt{proofs/CS-C-PRIV-0145.whole.lean} (1{,}291 lines, PR~\#425, promoted in PR~\#428) against \texttt{$\neg$ Boundless.Problems.Curated.ApproxZcdpConcurrentComposition.Goal}. Cloud Comparator verification succeeded with zero \texttt{sorry}s and standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[h]
+\centering
+\caption{Mapping between refutation components and Lean~4 declarations in \texttt{proofs/CS-C-PRIV-0145.whole.lean}.}
+\label{tab:audit-priv145}
+\begin{tabular}{@{}p{4.3cm}p{5.5cm}p{4.6cm}@{}}
+\toprule
+\textbf{Paper Component} & \textbf{Lean~4 Declarations} & \textbf{Role in Refutation} \\
+\midrule
+\cref{lem:dual-priv145} & \texttt{Interleave.dual}, \texttt{witness}, \texttt{score}, \texttt{defeat} & Order-2 dual violation on $\mathrm{Fin}\,5 \times \mathrm{Fin}\,5$ \\
+\cref{lem:tilt-priv145} & \texttt{Interleave.curvature}, \texttt{fromPairs}, \texttt{exponential} & All-orders $\alpha > 1$ zCDP from pair positivity \\
+Mechanisms \& attack & \texttt{Run.A}, \texttt{Run.B}, \texttt{Run.attack}, \texttt{Run.concurrent} & 2-machine, 3-round interleaving construction \\
+$B$ privacy proof & \texttt{Run.binaryOK}, \texttt{ternaryOK}, \texttt{bCertified} & Certifies $B$ is $(\rho_B, \delta_B)$-approx zCDP \\
+\cref{lem:jet-priv145} \& $A$ policies & \texttt{Run.Jet}, \texttt{Run.certified}, \texttt{Run.C00}--\texttt{C12} & Certifies all 6 policies of $A$ via kernel Horner jet \\
+\cref{thm:main-priv145} & \texttt{Run.finish}, \texttt{BR.solution}, \texttt{BR.disproof} & Complete negation of \texttt{Goal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Audit Metadata.}
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Problem ID / Track:} \texttt{CS-C-PRIV-0145} (\texttt{whole}, status: \texttt{refuted})
+  \item \textbf{Target Theorem:} \texttt{$\neg$ Boundless.Problems.Curated.ApproxZcdpConcurrentComposition.Goal}
+  \item \textbf{Axiom Footprint:} \texttt{[propext, Classical.choice, Quot.sound]}
+  \item \textbf{Cloud Comparator Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/50871289829}
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

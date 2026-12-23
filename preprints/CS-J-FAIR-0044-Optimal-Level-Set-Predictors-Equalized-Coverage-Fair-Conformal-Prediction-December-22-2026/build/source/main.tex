@@ -1,0 +1,233 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+
+\title{Optimal Level-Set Predictors and Minimum Expected Set Size for Equalized-Coverage Fair Conformal Prediction}
+\author{Boundless Research Team\thanks{\textbf{Proof / Solution Author:} Shaowei Wang (\texttt{@ShaoweiWangGZHU}). \textbf{Formalization Author:} Boundless Research Platform Pre-Formalized (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{AI / Automated Prover Disclosure:} Google Gemini. \textbf{Problem Sponsor:} None registered. \textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{Authorship \& IP Notice:} This technical report documents a machine-checked resolution archived on the Boundless Research OpenProblems platform and does not supersede or diminish the solution author's status as primary author or inventor in any subsequent academic publication, patent, or derivative intellectual property.}}
+\date{December 22, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked resolution of Boundless Research OpenProblem \texttt{CS-J-FAIR-0044} (catalog entry \texttt{OP-D7}), characterizing the minimum expected prediction-set size and exact Bayes-optimal set predictor under equalized group-conditional coverage in fair conformal prediction. Given finite feature and label spaces $X$ and $Y$, two demographic groups $a \in \{0, 1\}$ with mixing weights $\pi_a \ge 0$ ($\pi_0 + \pi_1 = 1$), group-conditional joint distributions $p_a(x, y)$, and target miscoverage level $\alpha \in [0, 1]$, we prove that the optimal weighted expected set size subject to exact equalized coverage $\mathrm{cov}_0(q) = \mathrm{cov}_1(q) = 1 - \alpha$ decomposes additively across groups:
+\[
+  \inf_{\substack{q \in \mathcal{Q}_{\mathrm{aware}} \\ \mathrm{cov}_0(q) = \mathrm{cov}_1(q) = 1 - \alpha}} \sum_{a \in \{0, 1\}} \pi_a\,\mathrm{size}_a(q)
+  \;=\; \sum_{a \in \{0, 1\}} \pi_a V_a(\alpha),
+\]
+where $V_a(\alpha) = \inf\{\mathrm{size}_a(q) : \mathrm{cov}_a(q) \ge 1 - \alpha\}$. Moreover, the optimum is attained by an explicit group-wise Neyman--Pearson posterior level-set predictor $q^*(x, a, y)$ with threshold $\lambda_a \ge 0$ and at most one fractional boundary atom per group. The entire proof is formalized in Lean~4 (\path{proofs/CS-J-FAIR-0044/Proof.lean}, 414 lines) against the target \texttt{Goal} of \texttt{FairConformalBeyondCoverage} using only standard axioms and verified by the cloud Comparator.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+\label{sec:intro}
+
+Conformal prediction provides distribution-free, finite-sample marginal coverage guarantees $\Prb[Y \in C(X)] \ge 1 - \alpha$ for arbitrary predictive models~\cite{vovk2005algorithmic}. However, marginal validity alone permits severe group-level disparities: a pooled conformal predictor can achieve $90\%$ overall coverage while systematically under-covering a minority demographic group and over-covering a majority group. To address this, Romano et al.~\cite{romano2020malice} introduced \emph{equalized coverage}, requiring group-conditional validity $\Prb[Y \in C(X, A) \mid A = a] = 1 - \alpha$ for every protected group $a$, while Jung et al.~\cite{jung2023batch} and Gibbs, Cherian, and Cand\`es~\cite{gibbs2025conformal} studied multivalid and conditional conformal guarantees across richer subgroup families.
+
+While the coverage side of fair conformal prediction is well mapped, the \emph{efficiency} side---specifically, what the exact minimum expected prediction-set size is under equalized coverage and which set-valued predictor attains it---was cataloged as Open Problem \texttt{OP-D7} (\texttt{CS-J-FAIR-0044}). In the single-group setting, Sadinle, Lei, and Wasserman~\cite{sadinle2019least} proved that the least ambiguous (minimum expected size) set-valued classifier achieving coverage $1 - \alpha$ is a level set of the posterior $p(y \mid x) \ge \lambda$. Extending this characterization cleanly to multi-group equalized coverage with \emph{exact} equality constraints $\mathrm{cov}_0(q) = \mathrm{cov}_1(q) = 1 - \alpha$ on arbitrary finite spaces---including zero-marginal features $p_a(x) = 0$ and tied posterior probabilities $p_a(y \mid x)$---requires a joint-form level-set formulation and a constructive proof that at most one fractional atom per group suffices to hit $1 - \alpha$ exactly without sacrificing size optimality.
+
+\section{Formal Setting, Notation, and Main Result}
+\label{sec:setting}
+
+\begin{definition}[Two-Group Finite Population and Randomized Set Predictors]
+Let $X$ and $Y$ be finite types. A \emph{two-group population} $P = (\pi, p)$ consists of group weights $\pi : \mathrm{Bool} \to \R_{\ge 0}$ with $\pi_0 + \pi_1 = 1$, and group-conditional joint probability mass functions $p_a : X \times Y \to \R_{\ge 0}$ satisfying $\sum_{x \in X} \sum_{y \in Y} p_a(x, y) = 1$ for each $a \in \mathrm{Bool}$. Write $p_a(x) \coloneqq \sum_{y \in Y} p_a(x, y)$ (\texttt{marg P a x}) for the feature marginal in group $a$.
+
+A \emph{group-aware randomized set predictor} $q \in \mathcal{Q}_{\mathrm{aware}}$ (\texttt{Aware X Y}) assigns to each triple $(x, a, y)$ an inclusion probability $q(x, a, y) \in [0, 1]$. Its group-$a$ coverage, group-$a$ expected set size, and weighted expected set size are
+\[
+  \mathrm{cov}_a(q) \;\coloneqq\; \sum_{x \in X} \sum_{y \in Y} p_a(x, y)\,q(x, a, y),
+  \qquad
+  \mathrm{size}_a(q) \;\coloneqq\; \sum_{x \in X} p_a(x) \sum_{y \in Y} q(x, a, y),
+\]
+\[
+  \mathrm{wsize}(q) \;\coloneqq\; \sum_{a \in \mathrm{Bool}} \pi_a\,\mathrm{size}_a(q).
+\]
+\end{definition}
+
+\begin{definition}[Group Value Functions, Equalized Optimum, and Level-Set Predictors]
+For target miscoverage level $\alpha \in [0, 1]$, define the single-group optimal size and the equalized-coverage optimal weighted size:
+\[
+  V_a(\alpha) \;\coloneqq\; \inf\bigl\{ \mathrm{size}_a(q) \;\big|\; q \in \mathcal{Q}_{\mathrm{aware}},\; \mathrm{cov}_a(q) \ge 1 - \alpha \bigr\},
+\]
+\[
+  \mathrm{equalisedValue}(P, \alpha) \;\coloneqq\; \inf\bigl\{ \mathrm{wsize}(q) \;\big|\; q \in \mathcal{Q}_{\mathrm{aware}},\; \forall a,\; \mathrm{cov}_a(q) = 1 - \alpha \bigr\}.
+\]
+A predictor $q$ is a \emph{group-wise level set with at most one fractional atom per group} (\texttt{IsLevelSet P q}) if for each $a \in \mathrm{Bool}$ there exists $\lambda_a \in \R$ such that:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item $q(x, a, y) = 1$ whenever $p_a(x, y) > \lambda_a\,p_a(x)$;
+  \item $q(x, a, y) = 0$ whenever $p_a(x, y) < \lambda_a\,p_a(x)$;
+  \item $\bigl|\{(x, y) \in X \times Y : 0 < q(x, a, y) < 1\}\bigr| \le 1$.
+\end{enumerate}
+Writing the threshold condition in joint form $p_a(x, y) \gtrless \lambda_a\,p_a(x)$ avoids division by zero whenever $p_a(x) = 0$.
+\end{definition}
+
+\begin{theorem}[Main Result --- \texttt{goal\_true} / \texttt{BR.solution}]
+\label{thm:main}
+For every finite feature space $X$, finite label space $Y$, two-group population $P$ on $X \times Y$, and target miscoverage $\alpha \in [0, 1]$:
+\[
+  \mathrm{equalisedValue}(P, \alpha) \;=\; \sum_{a \in \mathrm{Bool}} \pi_a V_a(\alpha),
+\]
+and there exists a group-aware randomized set predictor $q^* \in \mathcal{Q}_{\mathrm{aware}}$ satisfying $\mathrm{cov}_a(q^*) = 1 - \alpha$ for both $a \in \mathrm{Bool}$, $\mathrm{wsize}(q^*) = \mathrm{equalisedValue}(P, \alpha)$, and \texttt{IsLevelSet P $q^*$}.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+\label{sec:strategy}
+
+The key structural observation is that group-aware predictors decouple completely across $a \in \{0, 1\}$: choosing $q(\cdot, 0, \cdot)$ and $q(\cdot, 1, \cdot)$ independently lets us solve two separate fractional knapsack problems—one per group—minimizing $\sum_{x,y} p_a(x)\,q(x, a, y)$ subject to $\sum_{x,y} p_a(x, y)\,q(x, a, y) \ge 1 - \alpha$. Because the marginal benefit-to-cost ratio of including pair $(x, y)$ in group $a$ is precisely the conditional posterior
+\[
+  r_a(x, y) \;\coloneqq\; \begin{cases} p_a(x, y) / p_a(x), & p_a(x) > 0, \\ 0, & p_a(x) = 0, \end{cases}
+\]
+the Neyman--Pearson greedy algorithm sorts all pairs $(x, y)$ with $p_a(x, y) > 0$ in descending order of $r_a(x, y)$ and fills $q(x, a, y) = 1$ sequentially until the remaining coverage budget $t$ fits inside a single boundary atom $u = (x^*, y^*)$, where it sets $q(u) = t / p_a(u) \in (0, 1]$ and $q = 0$ for all subsequent atoms.
+
+Two clean design choices make the formal proof completely elementary and free of linear-programming machinery:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Recursive greedy prefix on descending lists (\texttt{greedy\_prefix\_exists}).} Inducting on the sorted duplicate-free list $L$ of positive-probability pairs directly constructs $g_a$ and the threshold $\lambda_a = r_a(v) > 0$ for some boundary element $v \in L$, guaranteeing exact coverage $1 - \alpha$ (not merely $\ge 1 - \alpha$) and at most one fractional atom.
+  \item \textbf{Direct Lagrange-multiplier optimality (\texttt{level\_set\_size\_le}).} For any competing feasible predictor $q'$ with $\mathrm{cov}_a(q') \ge 1 - \alpha = \mathrm{cov}_a(q)$, every pair $(x, y)$ satisfies the pointwise inequality
+  \[
+    \bigl(q'(x, a, y) - q(x, a, y)\bigr)\bigl(\lambda_a\,p_a(x) - p_a(x, y)\bigr) \;\ge\; 0.
+  \]
+  Summing over $(x, y) \in X \times Y$ immediately gives $\lambda_a(\mathrm{size}_a(q') - \mathrm{size}_a(q)) \ge \mathrm{cov}_a(q') - \mathrm{cov}_a(q) \ge 0$, and dividing by $\lambda_a > 0$ proves $\mathrm{size}_a(q) \le \mathrm{size}_a(q')$!
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+\label{sec:proof}
+
+\subsection{Greedy Neyman--Pearson Prefix Construction}
+
+\begin{lemma}[Conditional Ratio Identity --- \texttt{ratio\_mul\_marg}]
+\label{lem:ratio}
+For every $a \in \mathrm{Bool}$ and $(x, y) \in X \times Y$, $r_a(x, y)\,p_a(x) = p_a(x, y)$, and whenever $p_a(x, y) > 0$ we have $p_a(x) > 0$ and $r_a(x, y) > 0$.
+\end{lemma}
+
+\begin{proof}
+If $p_a(x) = 0$, then $0 \le p_a(x, y) \le p_a(x) = 0$ forces $p_a(x, y) = 0 = r_a(x, y) \cdot 0$. If $p_a(x) > 0$, then $r_a(x, y) p_a(x) = (p_a(x, y)/p_a(x)) p_a(x) = p_a(x, y)$.
+\end{proof}
+
+\begin{lemma}[Greedy Level-Set Prefix --- \texttt{exists\_sorted\_list}, \texttt{greedy\_prefix\_exists}]
+\label{lem:greedy}
+Let $L$ be a duplicate-free list of pairs $(x, y) \in X \times Y$ with $p_a(x, y) > 0$, sorted in non-increasing order of $r_a(x, y)$. For any $t \in \R$ with $0 < t \le \sum_{(x, y) \in L} p_a(x, y)$, there exist $g : X \times Y \to [0, 1]$ supported on $L$ and $\lambda = r_a(v) > 0$ ($v \in L$) such that:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item $\sum_{(x, y) \in L} p_a(x, y)\,g(x, y) = t$;
+  \item $g(x, y) = 1$ for all $(x, y) \in L$ with $r_a(x, y) > \lambda$, and $g(x, y) = 0$ for all $(x, y) \in L$ with $r_a(x, y) < \lambda$;
+  \item $\bigl|\{(x, y) : 0 < g(x, y) < 1\}\bigr| \le 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By structural induction on $L$. The empty list is vacuously impossible since $t > 0$. For $L = u :: L'$, let $w = p_a(u) > 0$:
+\begin{itemize}[leftmargin=2em]
+  \item If $t \le w$, set $g(u) = t / w \in (0, 1]$, $g(z) = 0$ for $z \neq u$, and $\lambda = r_a(u)$. Since $L$ is sorted non-increasingly, no element of $L$ has $r_a > r_a(u)$, all elements of $L'$ have $g = 0$, the coverage sum is $w(t/w) = t$, and at most $\{u\}$ is strictly fractional.
+  \item If $t > w$, apply the induction hypothesis to $L'$ with residual budget $t' = t - w \in (0, \sum_{z \in L'} p_a(z)]$, obtaining $(g', \lambda')$ supported on $L'$ with $\lambda' = r_a(v)$ for some $v \in L'$. Set $g(u) = 1$ and $g(z) = g'(z)$ for $z \neq u$. Because $u \notin L'$ and $r_a(u) \ge r_a(v) = \lambda'$, the pair $u$ satisfies $g(u) = 1$ without violating the upper/lower threshold rules, coverage equals $w + (t - w) = t$, and the set of strictly fractional atoms is unchanged from $g'$, hence has cardinality $\le 1$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Neyman--Pearson Optimality and Assembly of \Cref{thm:main}}
+
+\begin{lemma}[Lagrange-Multiplier Size Optimality --- \texttt{level\_set\_size\_le}]
+\label{lem:np-opt}
+Fix $a \in \mathrm{Bool}$, $\alpha \in [0, 1]$, and $\lambda > 0$. Suppose $q, q' \in \mathcal{Q}_{\mathrm{aware}}$ satisfy $\mathrm{cov}_a(q) = 1 - \alpha \le \mathrm{cov}_a(q')$, $q(x, a, y) = 1$ whenever $\lambda p_a(x) < p_a(x, y)$, and $q(x, a, y) = 0$ whenever $p_a(x, y) < \lambda p_a(x)$. Then $\mathrm{size}_a(q) \le \mathrm{size}_a(q')$.
+\end{lemma}
+
+\begin{proof}
+For every $(x, y) \in X \times Y$, consider the sign of $\Delta(x, y) \coloneqq \lambda p_a(x) - p_a(x, y)$:
+\begin{itemize}[leftmargin=2em]
+  \item If $\Delta(x, y) > 0$, then $q(x, a, y) = 0 \le q'(x, a, y)$, so $(q'(x, a, y) - q(x, a, y))\Delta(x, y) \ge 0$.
+  \item If $\Delta(x, y) < 0$, then $q(x, a, y) = 1 \ge q'(x, a, y)$, so $(q'(x, a, y) - q(x, a, y))\Delta(x, y) \ge 0$.
+  \item If $\Delta(x, y) = 0$, the product is $0$.
+\end{itemize}
+Summing this nonnegative product over all $(x, y) \in X \times Y$ gives
+\[
+  0 \;\le\; \sum_{x, y} \bigl(q'(x, a, y) - q(x, a, y)\bigr)\bigl(\lambda p_a(x) - p_a(x, y)\bigr)
+    \;=\; \lambda\bigl(\mathrm{size}_a(q') - \mathrm{size}_a(q)\bigr) - \bigl(\mathrm{cov}_a(q') - \mathrm{cov}_a(q)\bigr).
+\]
+Since $\mathrm{cov}_a(q') \ge 1 - \alpha = \mathrm{cov}_a(q)$ and $\lambda > 0$, it follows that $\mathrm{size}_a(q) \le \mathrm{size}_a(q')$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main} --- \texttt{exists\_group\_optimal}, \texttt{goal\_true}]
+For each group $a \in \mathrm{Bool}$, if $\alpha = 1$ then $1 - \alpha = 0$ and the identically zero predictor $g_a \equiv 0$ with $\lambda_a = 2$ achieves $\mathrm{cov}_a = 0$, $\mathrm{size}_a = 0 \le \mathrm{size}_a(q')$, and $0$ fractional atoms. If $\alpha < 1$, then $t = 1 - \alpha \in (0, 1] = (0, \sum_{(x,y):p_a(x,y)>0} p_a(x,y)]$; sorting the positive-probability pairs in non-increasing order of $r_a$ and invoking \Cref{lem:greedy} produces $(g_a, \lambda_a)$ with $\lambda_a > 0$, exact coverage $1 - \alpha$, at most one fractional atom, and joint-form level-set boundaries via \Cref{lem:ratio}. By \Cref{lem:np-opt}, $g_a$ minimizes $\mathrm{size}_a$ over all predictors with $\mathrm{cov}_a \ge 1 - \alpha$.
+
+Combining $q^*(x, 0, y) = g_0(x, y)$ and $q^*(x, 1, y) = g_1(x, y)$ yields $q^* \in \mathcal{Q}_{\mathrm{aware}}$ with $\mathrm{cov}_a(q^*) = 1 - \alpha$ for both $a$, $V_a(\alpha) = \mathrm{size}_a(q^*)$, and \texttt{IsLevelSet P $q^*$}. Finally, for any equalized-coverage predictor $q'$ ($\mathrm{cov}_a(q') = 1 - \alpha$), $\mathrm{size}_a(q^*) \le \mathrm{size}_a(q')$ for each $a$ implies $\mathrm{wsize}(q^*) \le \mathrm{wsize}(q')$, establishing $\mathrm{equalisedValue}(P, \alpha) = \mathrm{wsize}(q^*) = \sum_a \pi_a V_a(\alpha)$.
+\end{proof}
+
+\subsection{Concrete Two-Group Binary-Label Verification Example}
+
+Consider $|X| = 2$, $|Y| = 2$, equal group weights $\pi_0 = \pi_1 = 1/2$, uniform feature marginals $p_a(x_0) = p_a(x_1) = 1/2$, and target coverage $1 - \alpha = 0.90$ ($\alpha = 0.10$). Suppose group~$0$ is high-confidence with posteriors $p_0(y_1 \mid x_0) = 0.95$, $p_0(y_1 \mid x_1) = 0.85$, while group~$1$ is noisier with $p_1(y_1 \mid x_0) = 0.70$, $p_1(y_1 \mid x_1) = 0.60$. \Cref{tab:concrete-fair44} displays the exact greedy level-set allocations, thresholds $\lambda_a$, fractional atoms, and minimum expected set sizes.
+
+\begin{table}[ht]
+\centering
+\caption{Exact Neyman--Pearson level-set construction at $\alpha = 0.10$ ($1 - \alpha = 0.90$) for the two-group example.}
+\label{tab:concrete-fair44}
+\begin{tabular}{@{}llllrr@{}}
+\toprule
+Group $a$ & Sorted Posteriors $r_a(x, y)$ & Threshold $\lambda_a$ & Fractional Atom $q^*$ & $\mathrm{cov}_a(q^*)$ & $V_a(0.10)$ \\
+\midrule
+$a = 0$ & $0.95, 0.85, 0.15, 0.05$ & $0.85$ & None (exact at $0.475 + 0.425$) & $0.900$ & $1.000$ \\
+$a = 1$ & $0.70, 0.60, 0.40, 0.30$ & $0.30$ & $q^*(x_0, 1, y_0) = 1/3$ & $0.900$ & $1.667$ \\
+\midrule
+Weighted & $\pi_0 = \pi_1 = 0.5$ & --- & $1$ fractional atom total & $0.900$ & $1.333$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+\label{sec:discussion}
+
+\Cref{thm:main} establishes that when group membership $A$ is available at test time, enforcing exact equalized coverage $\mathrm{cov}_0 = \mathrm{cov}_1 = 1 - \alpha$ introduces \emph{zero} cross-group coordination overhead beyond solving each group's optimal Neyman--Pearson set-size problem independently, and at most a single randomized boundary atom per group is ever required.
+
+Three open directions remain beyond \texttt{Goal}. First, the companion target \texttt{Lower} (Theorem~2.2 of the catalog) compares this group-aware optimum $\sum_a \pi_a V_a(\alpha)$ against the optimal \emph{group-blind} predictor $q(x, y)$ that must still satisfy $\mathrm{cov}_a \ge 1 - \alpha$ in both groups without observing $A$; quantifying the exact group-blind size penalty and characterizing the mixture-posterior form of the optimal blind predictor are natural next steps. Second, translating these exact population-level level sets to finite-sample split conformal calibration with group-conditional finite-sample efficiency guarantees remains active. Third, online, distribution-shifted, and differentially private versions of equalized-coverage conformal prediction remain largely open.
+
+\section{Formal Verification and Audit Trail}
+\label{sec:audit}
+
+The proof is formalized in Lean~4 in \path{proofs/CS-J-FAIR-0044/Proof.lean} (414 lines, commit \texttt{16bfeaaf}) against \texttt{Boundless.Problems.Fair.FairConformalBeyondCoverage.Goal}. Cloud Comparator verification succeeded at \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51108570818} with zero \texttt{sorry}s and standard Lean~4 axioms. \Cref{tab:audit-fair44} maps the Lean~4 declarations to this report.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification mapping for \texttt{CS-J-FAIR-0044} (\texttt{proofs/CS-J-FAIR-0044/Proof.lean}).}
+\label{tab:audit-fair44}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean 4 Declaration & Mathematical Role & Report Reference \\
+\midrule
+\texttt{ratio}, \texttt{ratio\_mul\_marg} & Zero-safe conditional density ratio $r_a(x, y)$ & \Cref{lem:ratio} \\
+\texttt{exists\_sorted\_list} & Duplicate-free descending posterior sort & \Cref{lem:greedy} \\
+\texttt{greedy\_prefix\_exists} & Greedy prefix with exact coverage \& $\le 1$ atom & \Cref{lem:greedy} \\
+\texttt{level\_set\_size\_le} & Lagrange-multiplier size optimality ($\lambda > 0$) & \Cref{lem:np-opt} \\
+\texttt{exists\_group\_optimal} & Per-group optimal level set for all $\alpha \in [0, 1]$ & \Cref{sec:proof} \\
+\texttt{goal\_true}, \texttt{BR.solution} & Equalized-coverage optimum $\sum_a \pi_a V_a(\alpha)$ & \Cref{thm:main} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
