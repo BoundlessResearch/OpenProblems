@@ -26,7 +26,7 @@ also satisfies `IP`.
 - Romeo Meštrović,
   *Euclid's theorem on the infinitude of primes: a historical survey of its proofs
   (300 B.C.--2022) and another new proof*,
-  arXiv:1202.3670 (2012).
+  arXiv:1202.3670 (2012; rev. v4, 2023).
 -/
 
 namespace Boundless.Curated.CS_F_LOG_0054
