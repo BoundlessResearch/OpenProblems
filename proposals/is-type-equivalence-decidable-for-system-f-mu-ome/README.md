@@ -1,0 +1,13 @@
+# Is type equivalence decidable for System $F^\mu_\omega$ with equirecursive types at higher kinds?
+
+## Question
+
+System $F^\mu_\omega$ has kinds $\kappa::=*\mid\kappa\Rightarrow\kappa$ and types built from variables, type-level abstraction $\lambda\alpha{:}\kappa.T$, application, and the constants $\to\,:*\Rightarrow*\Rightarrow*$, records and variants, $\forall_\kappa:(\kappa\Rightarrow*)\Rightarrow*$ and $\mu_\kappa:(\kappa\Rightarrow\kappa)\Rightarrow\kappa$, with reduction $(\lambda\alpha{:}\kappa.T)U\to T[U/\alpha]$, $\mu_\kappa T\to T(\mu_\kappa T)$, and type formation requiring every application to have a weak head normal form. Type equivalence is bisimilarity on the labelled transition system of Costa et al. (weak head normalise, then observe the head constant or variable, its arguments, or the body of an abstraction). Is there an algorithm that, given closed well-formed types $T,U$ of the same kind, decides whether $T$ and $U$ are equivalent? Costa et al. conjecture that the answer is yes (also for the extensions with regular and context-free session types).
+
+## Known
+
+Costa, Mordido, Poças and Vasconcelos (System $F^\mu_\omega$ with Context-free Session Types, arXiv:2301.08659v1) define type equivalence by bisimulation on a labelled transition system for types (Section 4). With recursion restricted to proper kinds, type formation is decidable (Theorem 2) and type equivalence is decidable via bisimilarity of simple grammars (Theorem 3), and polynomial-time via finite-state automata when session types are regular (no sequential composition; Theorem 4, recovering Cai, Giarrusso and Ostermann, POPL 2016, for contractive types). For full recursion they show that type equivalence for $F^\mu_\omega$ and its session extensions is at least as hard as bisimilarity of deterministic pushdown automata, and write in Section 8: "We conjecture that these systems have the same power as deterministic pushdown automata (and hence, admit decidable type equivalence), but we do not have a construction to prove this result." Decidability of type formation itself is established only for recursion at proper kinds. A December 2026 arXiv search (abstract queries on equirecursive types and type equivalence, title query "type equivalence") and a web search found no resolution. Related but different site entries: CS-D-LANG-0030 ($F_\omega$ typability hierarchy), CS-D-LANG-0037 (definability of recursive types in System F), CS-D-SWE-0046 (recursive types versus $F_\omega$).
+
+## Sources
+
+- [System $F^\mu_\omega$ with Context-free Session Types](https://arxiv.org/abs/2301.08659)
