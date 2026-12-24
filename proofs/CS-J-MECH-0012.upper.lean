@@ -53,7 +53,7 @@ private lemma tendsto_expPart (x : ℝ) :
     Tendsto (fun N => expPart N x) atTop (nhds (Real.exp x)) := by
   have h : HasSum (fun n : ℕ => x ^ n / (n.factorial : ℝ)) (Real.exp x) := by
     rw [Real.exp_eq_exp_ℝ]
-    exact NormedSpace.expSeries_div_hasSum_exp ℝ x
+    exact NormedSpace.expSeries_div_hasSum_exp x
   simpa [expPart] using h.tendsto_sum_nat
 
 private lemma Ak_zero (k : ℕ) (hk : 1 ≤ k) : Ak k 0 = (k : ℝ) := by
