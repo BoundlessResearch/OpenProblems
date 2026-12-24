@@ -35,7 +35,7 @@ private lemma setIntegral_finset_eq_sum {μ : Measure ℝ} [IsFiniteMeasure μ]
       | empty => simp
       | insert b t _ iht =>
         rw [Finset.coe_insert, Set.insert_eq]
-        exact integrableOn_singleton.union iht
+        exact MeasureTheory.IntegrableOn.union integrableOn_singleton iht
     rw [Set.insert_eq, setIntegral_union hdisj s.measurableSet hint_a hint_s, ih,
       integral_singleton, smul_eq_mul]
 
@@ -45,7 +45,7 @@ private lemma integral_of_finset_support {μ : Measure ℝ} [IsFiniteMeasure μ]
   have h1 : ∫ x in (↑s : Set ℝ), f x ∂μ = ∫ x, f x ∂μ := by
     refine setIntegral_eq_integral_of_ae_compl_eq_zero ?_
     filter_upwards [compl_mem_ae_iff.mpr hs] with x hx
-    exact False.elim (hx.elim id)
+    exact fun h => absurd h hx
   rw [← h1]
   exact setIntegral_finset_eq_sum s f
 
