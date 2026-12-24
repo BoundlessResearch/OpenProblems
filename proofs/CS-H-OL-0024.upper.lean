@@ -4,7 +4,6 @@ import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
-namespace BR
 
 open Filter Topology Boundless.Problems.OL.ContinuumConstant
 
@@ -178,7 +177,7 @@ private lemma tendsto_c_zero : Tendsto c (𝓝[>] 0) (𝓝 1) := by
   rw [add_zero] at hsum
   exact hsum.comp h2a
 
-theorem solution : Boundless.Problems.OL.ContinuumConstant.Goal := by
+theorem BR.solution : Boundless.Problems.OL.ContinuumConstant.Goal := by
   refine ⟨?_, ?_, tendsto_c_zero⟩
   · intro α hα
     by_cases h : α = 1 / 2
@@ -192,4 +191,3 @@ theorem solution : Boundless.Problems.OL.ContinuumConstant.Goal := by
     · intro h
       rw [h, c_half]
 
-end BR
