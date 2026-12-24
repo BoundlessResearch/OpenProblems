@@ -756,7 +756,9 @@ private lemma phi_intervalIntegrable (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 
     filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs
     rw [Real.norm_eq_abs, abs_of_pos (phi_pos k hk hs.1)]
     exact (phi_lt_one k hk hs.1).le
-  exact IntervalIntegrable.of_bound haesm 1 hbound
+  have h1 : MeasureTheory.IntegrableOn (fun _ : ℝ => (1 : ℝ)) (Set.uIoc 0 L) volume :=
+    intervalIntegrable_iff.mp intervalIntegrable_const
+  exact intervalIntegrable_iff.mpr (h1.mono' haesm hbound)
 
 /-- Master integration-by-parts upper bound on L − Q_k(L) for any pointwise factor c. -/
 private lemma master_ibp_bound (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (c : ℝ)
@@ -849,7 +851,7 @@ private lemma master_ibp_bound (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (
       have h1 : IntervalIntegrable (fun _ : ℝ => (1 : ℝ)) volume ε L :=
         intervalIntegrable_const
       have hphi_int : IntervalIntegrable (phi k) volume ε L := by
-        have hsub : (fun x => phi k x) = fun x => 1 - (1 - phi k x) := by ext x; ring
+        have hsub : phi k = fun x => 1 - (1 - phi k x) := by ext x; ring
         rw [hsub]
         exact h1.sub hcont_phi.intervalIntegrable
       rw [intervalIntegral.integral_sub h1 hphi_int, intervalIntegral.integral_const, smul_eq_mul,
@@ -888,7 +890,9 @@ private lemma master_ibp_bound (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (
   have hlhs_lim : Tendsto (fun ε => (L - ε) - ∫ s in ε..L, phi k s)
       (nhdsWithin 0 (Set.Ioi 0)) (nhds (L - Q k L)) := by
     have h1 : Tendsto (fun ε : ℝ => L - ε) (nhdsWithin 0 (Set.Ioi 0)) (nhds L) := by
-      simpa using tendsto_const_nhds.sub (tendsto_id.mono_left nhdsWithin_le_nhds)
+      have hid : Tendsto (fun ε : ℝ => ε) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) :=
+        tendsto_id.mono_left nhdsWithin_le_nhds
+      simpa using (tendsto_const_nhds (x := L)).sub hid
     exact h1.sub hQ_lim
   have hup_lim : Tendsto (up k) (nhdsWithin 0 (Set.Ioi 0)) (nhds 1) := by
     have hc := (hasDerivAt_up k hk 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
@@ -926,6 +930,7 @@ private lemma rhoE_two_mul_lt (k : ℕ) (hk : 1 ≤ k) : rhoE k (2 * (k : ℝ)) 
   have hgoal : (2 + 1 / (k : ℝ)) * Ak k (2 * (k : ℝ)) < 1 := by
     by_cases hk1 : k = 1
     · subst hk1
+      simp only [Nat.cast_one]
       have hAk1 : Ak 1 (2 * (1 : ℝ)) = Real.exp (-2) := by
         unfold Ak
         simp
