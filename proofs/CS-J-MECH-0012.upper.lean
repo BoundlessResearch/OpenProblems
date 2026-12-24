@@ -11,6 +11,7 @@ import Mathlib.Analysis.Calculus.Deriv.Mul
 import Mathlib.Analysis.Calculus.Deriv.Comp
 import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+import Mathlib.Analysis.Normed.Algebra.Exponential
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Analysis.Complex.ExponentialBounds
@@ -51,8 +52,8 @@ private noncomputable def expPart (N : ℕ) (x : ℝ) : ℝ :=
 private lemma tendsto_expPart (x : ℝ) :
     Tendsto (fun N => expPart N x) atTop (nhds (Real.exp x)) := by
   have h : HasSum (fun n : ℕ => x ^ n / (n.factorial : ℝ)) (Real.exp x) := by
-    rw [Real.exp_eq_tsum]
-    exact (Real.summable_pow_div_factorial x).hasSum
+    rw [Real.exp_eq_exp_ℝ]
+    exact NormedSpace.expSeries_div_hasSum_exp ℝ x
   simpa [expPart] using h.tendsto_sum_nat
 
 private lemma Ak_zero (k : ℕ) (hk : 1 ≤ k) : Ak k 0 = (k : ℝ) := by
@@ -462,8 +463,8 @@ private lemma coeff_bound_for_m (k m : ℕ) (hk : 1 ≤ k) (hm : k ≤ m) :
           (m.factorial : ℝ) := by
         exact_mod_cast Nat.choose_mul_factorial_mul_factorial hm
       have hk_fac : (k.factorial : ℝ) = (k : ℝ) * ((k - 1).factorial : ℝ) := by
-        have h : k.factorial = k * (k - 1).factorial := Nat.mul_factorial_pred (by omega)
-        exact_mod_cast h
+        have h : k * (k - 1).factorial = k.factorial := Nat.mul_factorial_pred (by omega : k ≠ 0)
+        exact_mod_cast h.symm
       have hmk_fac : ((m - k + 1).factorial : ℝ) =
           ((m - k + 1 : ℕ) : ℝ) * ((m - k).factorial : ℝ) := by
         exact_mod_cast Nat.factorial_succ (m - k)
