@@ -1,7 +1,6 @@
 import Boundless.Problems.Fair.FairClusteringCost
 import Mathlib.Tactic
 
-namespace BR
 
 open Finset Set Boundless.Problems.Fair.FairClusteringCost
 
@@ -34,7 +33,7 @@ private lemma balanced_cost_ge (x : Fin 2 → ℝ) (c : Fin 2 → Fin 2) (m : Fi
   rw [Fin.sum_univ_two, hc]
   nlinarith [sq_nonneg (x 0 + x 1 - 2 * m (c 1))]
 
-theorem solution : Boundless.Problems.Fair.FairClusteringCost.Goal := by
+theorem BR.solution : Boundless.Problems.Fair.FairClusteringCost.Goal := by
   intro x hne
   constructor
   · unfold optCost
@@ -66,4 +65,3 @@ theorem solution : Boundless.Problems.Fair.FairClusteringCost.Goal := by
         exact balanced_cost_ge x c m hbal
     linarith
 
-end BR
