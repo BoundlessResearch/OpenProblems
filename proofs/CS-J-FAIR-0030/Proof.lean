@@ -1020,7 +1020,7 @@ private lemma piecewiseLinearOn_finset_sup_affine {ι : Type*} (S : Finset ι) (
     have htstar_eq : (c j0 - c j) * tstar = d j - d j0 := by
       dsimp only [tstar]; field_simp [sub_ne_zero.mpr hcne]
     have htstar_open : xL < tstar ∧ tstar < xR := by
-      have hmid_open : xL < mid ∧ mid < xR := ⟨by linarith, by linarith⟩
+      have hmid_open : xL < mid ∧ mid < xR := ⟨by dsimp only [mid]; linarith, by dsimp only [mid]; linarith⟩
       rcases lt_or_gt_of_ne hcne with hclt | hcgt
       · have h1 : mid ≤ tstar := by nlinarith
         have h2 : tstar < t := by nlinarith
@@ -1046,7 +1046,7 @@ private lemma piecewiseLinearOn_finset_sup_affine {ι : Type*} (S : Finset ι) (
 /-! ### Part 5: Complete proof of `Goal` -/
 
 /-- Complete proof of `Goal` for `CS-J-FAIR-0030`. -/
-theorem goal_true : Goal := by
+theorem goal_true : Boundless.Problems.Fair.DpApproximateFairnessCost.Goal := by
   intro P hfin hπ0 hπ1
   choose s hs using hfin
   have hcost_eq : ∀ γ : ℝ, 0 ≤ γ →
