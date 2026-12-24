@@ -1,0 +1,17 @@
+# Does Lloyd's $k$-means method have polynomial smoothed complexity under every Mahalanobis divergence, with a bound independent of the matrix?
+
+## Question
+
+For a symmetric positive definite $d\times d$ matrix $A$ let $d_A(x,y)=(x-y)^\top A(x-y)$. Lloyd's method under $d_A$ alternates between moving every non-empty cluster's centre to its mean (the $d_A$-optimal centre, dropping empty clusters rather than retaining previous centroids) and reassigning every point to a $d_A$-nearest centre, until the partition no longer changes. Adversarial points $x'_1,\dots,x'_n\in[0,1]^d$ are perturbed by independent Gaussian noise $N(0,\sigma^2)$ in every coordinate, $0<\sigma\le1$. Is there a polynomial $p$ such that for all $1\le k\le n$, $d\ge1$, every such $A$, every choice of $x'_i$ and every $\sigma$, the expected number of iterations of Lloyd's method from the worst initialisation is at most $p(n,d,1/\sigma)$? Since Lloyd's method under $d_A$ and $d_{tA}$ ($t>0$) is the same, the question is whether the bound can be made independent of the condition number $\lambda_{\max}(A)/\lambda_{\min}(A)$.
+
+## Known
+
+Blömer, Lammersen, Schmidt, and Sohler ("Theoretical Analysis of the k-Means Algorithm – A Survey", `arXiv:1602.08254`, section on $k$-means with Bregman divergences) write: *"It is still an open problem whether the polynomial bound of Arthur et al. on the smoothed complexity of the k-means algorithm can be generalized to Bregman divergences. Surprisingly, even for general Mahalanobis divergences this is not known. As Manthey and Röglin mention, at this point polynomial bounds on the smoothed complexity of the k-means algorithm can only be achieved for Mahalanobis divergences $d_A$ and input sets $P$, where the largest eigenvalue of $A$ is bounded by a polynomial in $|P|$."*
+
+For the squared Euclidean distance, Manthey and Röglin ("Improved Smoothed Analysis of the k-Means Method", `arXiv:0809.1715`, SODA 2009) established smoothed bounds of the forms $\mathrm{poly}(n^{\sqrt k},1/\sigma)$ and $k^{kd}\,\mathrm{poly}(n,1/\sigma)$ (plus a polynomial bound in 1D), and Arthur, Manthey, and Röglin ("k-Means has Polynomial Smoothed Complexity", `arXiv:0904.1113`, FOCS 2009) proved a bound polynomial in $n$ and $1/\sigma$. In a separate paper, Manthey and Röglin ("Worst-Case and Smoothed Analysis of k-Means Clustering with Bregman Divergences", ISAAC 2009; *Journal of Computational Geometry* 4(1):94–132, 2013) extended smoothed analysis to Bregman divergences with bounds depending polynomially on divergence-specific parameters (such as the condition number / largest eigenvalue of $A$ for Mahalanobis divergences). Writing $A=B^\top B$, Lloyd's method under $d_A$ is the Euclidean method on the points $Bx$, whose noise is Gaussian with covariance $\sigma^2 A$ (for symmetric $B = A^{1/2}$); rescaling the Euclidean bound gives a bound polynomial in $n$, $d$, $1/\sigma$, and the condition number of $A$, so the open content is uniformity in the condition number. Worst-case lower bounds: $2^{\Omega(n)}$ iterations already in the plane (Vattani). arXiv and web searches in December 2026 found no resolution. Related site entry: `CS-E-DM-0015` (worst-case iteration count of Lloyd's method on the line).
+
+## Sources
+
+- [Theoretical Analysis of the k-Means Algorithm – A Survey](https://arxiv.org/abs/1602.08254)
+- [k-Means has Polynomial Smoothed Complexity](https://arxiv.org/abs/0904.1113)
+- [Worst-Case and Smoothed Analysis of k-Means Clustering with Bregman Divergences (JoCG 2013)](https://doi.org/10.20382/jocg.v4i1a5)
