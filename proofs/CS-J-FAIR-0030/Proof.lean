@@ -711,6 +711,7 @@ private lemma bayesRelaxed_eq_sup_dual (P : Population) {s : Bool → Finset ℝ
   · refine csInf_le ?_ ⟨r, hr_feas, hr_eq⟩
     refine ⟨M, ?_⟩
     rintro _ ⟨r', hr', rfl⟩
+    change Λ.sup' hne (dualG P s γ) ≤ risk P r'
     rw [hlam_eq]
     exact weak_duality P hs hγ lam hr'
   · refine le_csInf ⟨M, r, hr_feas, hr_eq⟩ ?_
