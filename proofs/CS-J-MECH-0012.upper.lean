@@ -50,8 +50,10 @@ private noncomputable def expPart (N : ℕ) (x : ℝ) : ℝ :=
 
 private lemma tendsto_expPart (x : ℝ) :
     Tendsto (fun N => expPart N x) atTop (nhds (Real.exp x)) := by
-  have h := Real.hasSum_exp_series x
-  simpa [expPart, HasSum] using h.tendsto_sum_nat
+  have h : HasSum (fun n : ℕ => x ^ n / (n.factorial : ℝ)) (Real.exp x) := by
+    rw [Real.exp_eq_tsum]
+    exact (Real.summable_pow_div_factorial x).hasSum
+  simpa [expPart] using h.tendsto_sum_nat
 
 private lemma Ak_zero (k : ℕ) (hk : 1 ≤ k) : Ak k 0 = (k : ℝ) := by
   unfold Ak
@@ -87,7 +89,10 @@ private lemma hasDerivAt_poissonTerm (t : ℕ) (s : ℝ) :
       (-(Real.exp (-s) * s ^ t / (t.factorial : ℝ)) +
         if t = 0 then 0 else Real.exp (-s) * s ^ (t - 1) / ((t - 1).factorial : ℝ)) s := by
   have hexp : HasDerivAt (fun x => Real.exp (-x)) (-Real.exp (-s)) s := by
-    simpa using (Real.hasDerivAt_exp (-s)).comp s (hasDerivAt_neg s)
+    have hcomp : HasDerivAt (fun x => Real.exp (-x)) (Real.exp (-s) * -1) s :=
+      (Real.hasDerivAt_exp (-s)).comp s (hasDerivAt_neg s)
+    convert hcomp using 1
+    ring
   have hpow : HasDerivAt (fun x : ℝ => x ^ t) ((t : ℝ) * s ^ (t - 1)) s :=
     hasDerivAt_pow t s
   have hmul := hexp.mul hpow
@@ -96,14 +101,12 @@ private lemma hasDerivAt_poissonTerm (t : ℕ) (s : ℝ) :
   cases t with
   | zero =>
     simp
-    ring
   | succ n =>
     simp only [Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel, Nat.factorial_succ,
       Nat.cast_mul, Nat.cast_add, Nat.cast_one]
     have hfac : (n.factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)
     have hn1 : ((n : ℝ) + 1) ≠ 0 := by positivity
     field_simp [hfac, hn1]
-    ring
 
 private lemma hasDerivAt_Ak (k : ℕ) (s : ℝ) : HasDerivAt (Ak k) (-up k s) s := by
   have hfun : Ak k = fun x => ∑ t ∈ range k,
@@ -144,9 +147,8 @@ private lemma hasDerivAt_Ak (k : ℕ) (s : ℝ) : HasDerivAt (Ak k) (-up k s) s 
       rw [Finset.sum_range_succ', Finset.sum_range_succ]
       simp only [Nat.cast_zero, sub_zero, ↓reduceIte, mul_zero, add_zero, Nat.succ_ne_zero,
         Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one]
-      have hlast : (((m + 1 : ℕ) : ℝ) - (m : ℝ) - 1) *
+      have hlast : ((m : ℝ) + 1 - (m : ℝ) - 1) *
           (Real.exp (-s) * s ^ m / (m.factorial : ℝ)) = 0 := by
-        push_cast
         ring
       rw [hlast, add_zero]
       refine Finset.sum_congr rfl fun j _ => ?_
@@ -162,8 +164,10 @@ private lemma deriv_Ak (k : ℕ) (s : ℝ) : deriv (Ak k) s = -up k s :=
   (hasDerivAt_Ak k s).deriv
 
 private lemma hasDerivAt_u (k : ℕ) (s : ℝ) : HasDerivAt (u k) (up k s) s := by
-  have h := (hasDerivAt_const s (k : ℝ)).sub (hasDerivAt_Ak k s)
-  simpa [u] using h
+  have h : HasDerivAt (u k) (0 - (-up k s)) s :=
+    (hasDerivAt_const s (k : ℝ)).sub (hasDerivAt_Ak k s)
+  convert h using 1
+  ring
 
 private lemma hasDerivAt_up (k : ℕ) (hk : 1 ≤ k) (s : ℝ) : HasDerivAt (up k) (upp k s) s := by
   have hsum : HasDerivAt (up k)
@@ -219,7 +223,7 @@ private lemma exp_neg_le_up (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 ≤ s) : 
   have h0 : 0 ∈ range k := Finset.mem_range.mpr hk
   have hle : Real.exp (-s) * s ^ 0 / ((0 : ℕ).factorial : ℝ) ≤
       ∑ t ∈ range k, Real.exp (-s) * s ^ t / (t.factorial : ℝ) := by
-    refine Finset.single_le_sum (fun t _ => ?_) h0
+    refine Finset.single_le_sum (f := fun t => Real.exp (-s) * s ^ t / (t.factorial : ℝ)) (fun t _ => ?_) h0
     have h2 : 0 < (t.factorial : ℝ) := Nat.cast_pos.mpr (Nat.factorial_pos t)
     have h3 : 0 < Real.exp (-s) := Real.exp_pos (-s)
     have h4 : 0 ≤ s ^ t := pow_nonneg hs t
@@ -274,7 +278,7 @@ private lemma u_strictMonoOn (k : ℕ) (hk : 1 ≤ k) : StrictMonoOn (u k) (Set.
     exact up_pos k hk (le_of_lt hx)
 
 private lemma u_pos (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < s) : 0 < u k s := by
-  have h := u_strictMonoOn k hk Set.left_mem_Ici (le_of_lt hs) hs
+  have h := u_strictMonoOn k hk (le_refl (0 : ℝ)) (le_of_lt hs) hs
   rwa [u_zero k hk] at h
 
 private lemma u_lt_k (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < s) : u k s < (k : ℝ) := by
@@ -287,9 +291,11 @@ private lemma u_lt_self (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < s) : u k s 
     · exact fun x _ => ((hasDerivAt_id x).sub (hasDerivAt_u k x)).continuousAt.continuousWithinAt
     · intro x hx
       rw [interior_Ici] at hx
-      rw [((hasDerivAt_id x).sub (hasDerivAt_u k x)).deriv]
+      have hd : HasDerivAt (fun t => t - u k t) (1 - up k x) x :=
+        (hasDerivAt_id x).sub (hasDerivAt_u k x)
+      rw [hd.deriv]
       linarith [up_lt_one k hx]
-  have h := hmono Set.left_mem_Ici (le_of_lt hs) hs
+  have h := hmono (le_refl (0 : ℝ)) (le_of_lt hs) hs
   simp only [u_zero k hk, sub_zero] at h
   linarith
 
@@ -303,7 +309,9 @@ private lemma mul_exp_neg_one_le_u (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs0 : 0 �
         ((hasDerivAt_u k x).sub ((hasDerivAt_id x).mul_const (Real.exp (-1)))).differentiableAt.differentiableWithinAt
     · intro x hx
       rw [interior_Icc] at hx
-      rw [((hasDerivAt_u k x).sub ((hasDerivAt_id x).mul_const (Real.exp (-1)))).deriv]
+      have hd : HasDerivAt (fun t => u k t - t * Real.exp (-1)) (up k x - 1 * Real.exp (-1)) x :=
+        (hasDerivAt_u k x).sub ((hasDerivAt_id x).mul_const (Real.exp (-1)))
+      rw [hd.deriv]
       simp only [one_mul]
       have h1 : Real.exp (-1) ≤ Real.exp (-x) := Real.exp_le_exp.mpr (by linarith [hx.2])
       have h2 : Real.exp (-x) ≤ up k x := exp_neg_le_up k hk hx.1.le
@@ -317,8 +325,9 @@ private lemma mul_up_lt_u (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < s) : s * 
     intro x
     have h1 := hasDerivAt_u k x
     have h2 := (hasDerivAt_id x).mul (hasDerivAt_up k hk x)
-    convert h1.sub h2 using 1
-    simp only [id_eq]
+    have h3 : HasDerivAt (fun t => u k t - t * up k t) (up k x - (1 * up k x + x * upp k x)) x :=
+      h1.sub h2
+    convert h3 using 1
     ring
   have hmono : StrictMonoOn (fun t => u k t - t * up k t) (Set.Ici 0) := by
     refine strictMonoOn_of_deriv_pos (convex_Ici 0) ?_ ?_
@@ -335,7 +344,7 @@ private lemma mul_up_lt_u (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < s) : s * 
           x * (Real.exp (-x) * x ^ (k - 1) / ((k - 1).factorial : ℝ)) := by ring
       rw [hval]
       positivity
-  have h := hmono Set.left_mem_Ici (le_of_lt hs) hs
+  have h := hmono (le_refl (0 : ℝ)) (le_of_lt hs) hs
   simp only [u_zero k hk, zero_mul, sub_zero] at h
   linarith
 
@@ -363,9 +372,10 @@ private lemma rhoE_strictMonoOn (k : ℕ) (hk : 1 ≤ k) : StrictMonoOn (rhoE k)
       HasDerivAt (rhoE k) ((u k x - x * up k x) / (u k x) ^ 2) x := by
     intro x hx
     have hu : u k x ≠ 0 := (u_pos k hk hx).ne'
-    have h := (hasDerivAt_id x).div (hasDerivAt_u k x) hu
+    have h : HasDerivAt (rhoE k) ((1 * u k x - x * up k x) / (u k x) ^ 2) x :=
+      (hasDerivAt_id x).div (hasDerivAt_u k x) hu
     convert h using 1
-    simp only [rhoE, u, id_eq, one_mul]
+    ring
   refine strictMonoOn_of_deriv_pos (convex_Ioi 0) ?_ ?_
   · exact fun x hx => (hderiv x hx).continuousAt.continuousWithinAt
   · intro x hx
@@ -427,7 +437,8 @@ private lemma coeff_bound_for_m (k m : ℕ) (hk : 1 ≤ k) (hm : k ≤ m) :
     have hfmj : ((m - j).factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero (m - j))
     rw [Nat.cast_mul, Nat.cast_sub hjk]
     field_simp [hfj, hfmj]
-    linarith [hchoose]
+    rw [← hchoose]
+    ring
   have hrhs_eq :
       (min (m - (k - 1)) k : ℝ) / (((k - 1).factorial : ℝ) * ((m - (k - 1)).factorial : ℝ)) *
         (m.factorial : ℝ) =
@@ -451,7 +462,7 @@ private lemma coeff_bound_for_m (k m : ℕ) (hk : 1 ≤ k) (hm : k ≤ m) :
           (m.factorial : ℝ) := by
         exact_mod_cast Nat.choose_mul_factorial_mul_factorial hm
       have hk_fac : (k.factorial : ℝ) = (k : ℝ) * ((k - 1).factorial : ℝ) := by
-        have h : k.factorial = k * (k - 1).factorial := Nat.mul_factorial_pred hk
+        have h : k.factorial = k * (k - 1).factorial := Nat.mul_factorial_pred (by omega)
         exact_mod_cast h
       have hmk_fac : ((m - k + 1).factorial : ℝ) =
           ((m - k + 1 : ℕ) : ℝ) * ((m - k).factorial : ℝ) := by
