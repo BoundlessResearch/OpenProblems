@@ -434,7 +434,15 @@ private lemma coeff_bound_for_m (k m : ℕ) (hk : 1 ≤ k) (hm : k ≤ m) :
       ((k * m.choose r : ℕ) : ℝ) := by
     by_cases hcase : m ≤ 2 * k - 2
     · have hr_val : r = m - k := by omega
-      have hmin_val : min (m - (k - 1)) k = m - k + 1 := by omega
+      have hmin_val : min ((m : ℝ) - ((k : ℝ) - 1)) (k : ℝ) = ((m - k + 1 : ℕ) : ℝ) := by
+        rw [min_eq_left (by
+          have h1 : (m : ℝ) ≤ ((2 * k - 2 : ℕ) : ℝ) := Nat.cast_le.mpr hcase
+          have h2 : (2 * k - 2) + 2 = 2 * k := by omega
+          have h3 : ((2 * k - 2 : ℕ) : ℝ) + 2 = 2 * (k : ℝ) := by exact_mod_cast h2
+          linarith)]
+        have hsub : m - k + 1 + k = m + 1 := by omega
+        have hsubr : ((m - k + 1 : ℕ) : ℝ) + (k : ℝ) = (m : ℝ) + 1 := by exact_mod_cast hsub
+        linarith
       have hsub_val : m - (k - 1) = m - k + 1 := by omega
       rw [hr_val, hmin_val, hsub_val]
       have hchoose_sym : m.choose (m - k) = m.choose k := Nat.choose_symm hm
@@ -458,7 +466,11 @@ private lemma coeff_bound_for_m (k m : ℕ) (hk : 1 ≤ k) (hm : k ≤ m) :
       rw [← hchoose, hk_fac, hmk_fac]
       ring
     · have hr_val : r = k - 1 := by omega
-      have hmin_val : min (m - (k - 1)) k = k := by omega
+      have hmin_val : min ((m : ℝ) - ((k : ℝ) - 1)) (k : ℝ) = (k : ℝ) := min_eq_right (by
+        have h1 : ((2 * k - 1 : ℕ) : ℝ) ≤ (m : ℝ) := Nat.cast_le.mpr (by omega)
+        have h2 : (2 * k - 1) + 1 = 2 * k := by omega
+        have h3 : ((2 * k - 1 : ℕ) : ℝ) + 1 = 2 * (k : ℝ) := by exact_mod_cast h2
+        linarith)
       rw [hr_val, hmin_val]
       have hk1_le_m : k - 1 ≤ m := by omega
       have hchoose : (m.choose (k - 1) : ℝ) * ((k - 1).factorial : ℝ) *
@@ -471,7 +483,7 @@ private lemma coeff_bound_for_m (k m : ℕ) (hk : 1 ≤ k) (hm : k ≤ m) :
       rw [Nat.cast_mul]
       field_simp [hfk1, hfmk1]
       linarith [hchoose]
-  rw [hlhs_eq, hrhs_eq]
+  rw [mul_comm (m.factorial : ℝ), mul_comm (m.factorial : ℝ), hlhs_eq, hrhs_eq]
   exact_mod_cast binom_weighted_sum_le k m r hrk hrm
 
 /-- Finite polynomial version of the pointwise upper bound (1 − u_k'(s)) A_k(s) ≤ (−u_k''(s)) u_k(s). -/
@@ -507,7 +519,7 @@ private lemma pointwise_poly_bound (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < 
       simp only [Nat.cast_zero, zero_mul, zero_div, zero_add]
       refine Finset.sum_congr rfl fun t ht => ?_
       have htk : t ≤ k := (Finset.mem_Ico.mp ht).2.le
-      rw [min_eq_left htk]
+      rw [min_eq_left (Nat.cast_le.mpr htk)]
     have htail :
         ∑ n ∈ Ico k N, (k : ℝ) * (s ^ n / (n.factorial : ℝ)) =
         ∑ t ∈ Ico k N, (min t k : ℝ) * s ^ t / (t.factorial : ℝ) := by
