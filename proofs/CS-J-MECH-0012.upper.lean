@@ -1275,7 +1275,7 @@ private lemma k2_integrand_bound {s : ℝ} (hs : 0 < s) :
     norm_num [Nat.factorial]
     ring
   have hu2 : u 2 s = 2 - (2 + s) * Real.exp (-s) := by
-    unfold u; rw [hAk2]
+    unfold u; rw [hAk2]; norm_num
   have hup2 : up 2 s = (1 + s) * Real.exp (-s) := by
     unfold up
     rw [Finset.sum_range_succ, Finset.sum_range_one]
@@ -1284,6 +1284,7 @@ private lemma k2_integrand_bound {s : ℝ} (hs : 0 < s) :
   have hupp2 : -upp 2 s = s * Real.exp (-s) := by
     unfold upp
     norm_num [Nat.factorial]
+    ring
   have hstep2 : (1 - up 2 s) * (((2 : ℝ) / u 2 s - ((2 : ℝ) / u 2 s)⁻¹) / 2) ≤
       (3 / 4 : ℝ) * (-upp 2 s) := by
     have h4u : 0 < 4 * u 2 s := by linarith
@@ -1356,6 +1357,7 @@ private lemma upper_k2 {L : ℝ} (hL : 0 < L) (hQ : Q 2 L = 2) : rhoE 2 L < 2.46
   have hu_gt : (709 / 368 : ℝ) < 2 - Ak 2 (19 / 4) := by linarith
   have hrho_194 : rhoE 2 (19 / 4) < 2.469087894 := by
     unfold rhoE
+    simp only [Nat.cast_ofNat]
     have hden_pos : (0 : ℝ) < 2 - Ak 2 (19 / 4) := by linarith
     rw [div_lt_iff₀ hden_pos]
     norm_num
@@ -1366,6 +1368,6 @@ end UpperProof
 
 /-- Complete proof of `Upper` for `CS-J-MECH-0012` (`Boundless.Problems.MD.RhoOneMonotonicity`). -/
 theorem upper_true : Upper :=
-  ⟨fun k hk L hL hQ => upper_general k hk hL hQ, fun L hL hQ => upper_k2 hL hQ⟩
+  ⟨fun k hk _ hL hQ => upper_general k hk hL hQ, fun _ hL hQ => upper_k2 hL hQ⟩
 
 theorem BR.solution : Boundless.Problems.MD.RhoOneMonotonicity.Upper := upper_true
