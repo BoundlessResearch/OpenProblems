@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 70"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 71"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 68"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,226 problems · 2,791 Lean 4 stated (53.4%) · 70 merged proofs · 68 preprints · 226 curated bundles · 153 `.lean` modules
+**Overall:** 5,226 problems · 2,791 Lean 4 stated (53.4%) · 71 merged proofs · 68 preprints · 226 curated bundles · 153 `.lean` modules
 
-**Status breakdown:** 4,957 open · 4 partial · 165 claimed · 31 known · 40 solved · 26 refuted · 3 retired
+**Status breakdown:** 4,956 open · 5 partial · 165 claimed · 31 known · 40 solved · 26 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -58,7 +58,7 @@
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 615 | 574 | 177 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 229 | 201 | 123 | `█████░░░░░` 53.7% |
-| `math.NT` Number theory | Mathematics | 2 | 199 | 183 | 184 | `█████████░` 92.5% |
+| `math.NT` Number theory | Mathematics | 2 | 199 | 182 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 221 | 214 | 146 | `███████░░░` 66.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 120 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 151 | 135 | 118 | `████████░░` 78.1% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**70 community-verified proof(s) merged** · **40** solved · **4** partial · **26** refuted · **68** PDF preprint(s)
+**71 community-verified proof(s) merged** · **40** solved · **5** partial · **26** refuted · **68** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-NT-AC-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0039) | The smallest set in $\mathbb Z/p\mathbb Z$ with no unique sum: is $m(p)\gg(\log p)^2$? (Green'… | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-AC-0039.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51493609717) |
 | [`CS-H-OL-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0017) | The optimal swap regret for experts and finite-arm learners | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0017.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51487523186) |
 | [`CS-H-RS-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RS-0004) | The ε-Floor: Separating Information-Theoretic Impossibility from Statistical-Computational Obs… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-RS-0004/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51346560074) · [PDF](preprints/CS-H-RS-0004-Exact-Huber-Contamination-Indistinguishability-Threshold-Gaussian-Mean-December-23-2026/article.pdf) |
 | [`CS-J-FAIR-0026`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0026) | Lower bounds for federated fairness | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0026/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51341703200) · [PDF](preprints/CS-J-FAIR-0026-Sub-Gaussian-Upper-Bound-Plug-In-Worst-Client-Risk-Bias-Federated-Fairness-December-23-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-CPLX-0362`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0362) | Is there a $2n$ probabilistic algebraic communication lower bound for the inner-product proble… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0362.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51250742229) · [PDF](preprints/CS-F-CPLX-0362-Exact-2n-Algebraic-Communication-Lower-Bounds-Inner-Product-December-23-2026/article.pdf) |
 | [`CS-J-MECH-0134`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0134) | Are weighted envy-freeability and $\mathrm{WEF}(1,1)$ compatible for $n\ge 3$ additive agents? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0134.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51217021582) · [PDF](preprints/CS-J-MECH-0134-Incompatibility-Weighted-Envy-Freeability-WEF11-Three-Agents-December-23-2026/article.pdf) |
 | [`CS-F-LOG-0157`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0157) | Does van Benthem's preservation theorem for surjective bounded morphisms fail over finite fram… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0157.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51216349165) · [PDF](preprints/CS-F-LOG-0157-Failure-van-Benthem-Preservation-Surjective-Bounded-Morphisms-Finite-Frames-December-23-2026/article.pdf) |
-| [`CS-H-FL-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0009) | Delayed Gradient Descent: Exact Spectral Characterisation, Optimal Stepsize, and the Cost of S… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51203096449) · [PDF](preprints/CS-H-FL-0009-Exact-Stability-Threshold-Delayed-Gradient-Descent-December-23-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
