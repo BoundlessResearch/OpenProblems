@@ -1,5 +1,6 @@
 import Boundless.Problems.Fair.DpApproximateFairnessCost
 import Mathlib.Analysis.Convex.Function
+import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.Data.Finset.Sort
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
@@ -58,7 +59,7 @@ private lemma sum_finset_weight_eq_one {μ : Measure ℝ} [IsProbabilityMeasure 
 private lemma risk_eq_sum_groupRisk (P : Population) (r : Rule) :
     risk P r = (1 - P.π) * groupRisk P r false + P.π * groupRisk P r true := by
   unfold risk groupRisk Population.weight
-  simp [Finset.sum_bool]
+  simp [Fintype.sum_bool]
   ring
 
 private lemma rate_finset (P : Population) {s : Bool → Finset ℝ}
@@ -528,9 +529,10 @@ private lemma exists_complementary_rule (P : Population) {s : Bool → Finset �
       · exact measurable_of_finset_indicator A1m A1e (1 - θ)
     mem := fun a x => by
       cases a <;> dsimp only <;> split_ifs <;>
-        (try constructor <;> norm_num) <;>
-        (try exact hθ) <;>
-        (try exact ⟨by linarith [hθ.2], by linarith [hθ.1]⟩)
+        first
+        | exact ⟨by norm_num, by norm_num⟩
+        | exact hθ
+        | exact ⟨by linarith [hθ.2], by linarith [hθ.1]⟩
   }
   have hdiff_r : rMax P s lam - rMin P s lam =
       (∑ x ∈ A0e, (P.μ false).real {x}) + (∑ x ∈ A1e, (P.μ true).real {x}) := by
@@ -622,7 +624,7 @@ private lemma exists_complementary_rule (P : Population) {s : Bool → Finset �
     simp only [Finset.mem_filter, hx, true_and]
     split_ifs with hlt heq
     · rw [min_eq_right (le_of_lt hlt)]; ring
-    · rw [heq, min_self]; linarith
+    · rw [heq, min_self]; linear_combination ((P.μ false).real {x} * θ) * heq
     · rw [min_eq_left (le_of_not_ge fun h => by rcases lt_or_eq_of_le h with h1 | h2 <;> contradiction)]; ring
   have h1 :
       P.π * (∑ x ∈ s true, (P.μ true).real {x} * (1 - 2 * x) * r.α true x) -
@@ -634,7 +636,7 @@ private lemma exists_complementary_rule (P : Population) {s : Bool → Finset �
     simp only [Finset.mem_filter, hx, true_and]
     split_ifs with hlt heq
     · rw [min_eq_right (le_of_lt hlt)]; ring
-    · rw [heq, min_self]; linarith
+    · rw [heq, min_self]; linear_combination ((P.μ true).real {x} * (1 - θ)) * heq
     · rw [min_eq_left (le_of_not_ge fun h => by rcases lt_or_eq_of_le h with h1 | h2 <;> contradiction)]; ring
   linarith
 
