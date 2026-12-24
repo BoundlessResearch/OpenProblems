@@ -1107,14 +1107,14 @@ theorem goal_true : Boundless.Problems.Fair.DpApproximateFairnessCost.Goal := by
         unfold dualG; linarith
       · refine Finset.sup'_le (critSet_nonempty P s) _ fun lam hlam => ?_
         have h1 := Finset.le_sup' (dualG P s t) hlam
-        unfold dualG; linarith
+        unfold dualG at h1; linarith
     rw [hshift]
     exact haff t ht
   · -- 4. costRelaxed P 0 = cost P
     unfold costRelaxed cost bayesRelaxed bayesDP
     congr 2
     ext r
-    simp only [mem_setOf_eq, Rule.DP, abs_nonpos_iff, sub_eq_zero]
+    simp only [Rule.DP, abs_nonpos_iff, sub_eq_zero]
   · -- 5. ∀ γ ≥ 0, costRelaxed P γ = 0 ↔ rateGap P ≤ γ
     intro γ hγ
     rw [hcost_eq γ hγ, bayes_eq_dualD_zero P hs hπ0 hπ1, rateGap_eq_max P hs]
@@ -1175,11 +1175,11 @@ theorem goal_true : Boundless.Problems.Fair.DpApproximateFairnessCost.Goal := by
         rw [hrMin0, hrMax0]
         have hL0 : optL P s false ≤ optU P s false :=
           Finset.sum_le_sum_of_subset_of_nonneg
-            (Finset.filter_subset_filter _ fun x (hx : 1 - 2 * x < 0) => le_of_lt hx)
+            (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
             fun _ _ _ => measureReal_nonneg
         have hL1 : optL P s true ≤ optU P s true :=
           Finset.sum_le_sum_of_subset_of_nonneg
-            (Finset.filter_subset_filter _ fun x (hx : 1 - 2 * x < 0) => le_of_lt hx)
+            (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
             fun _ _ _ => measureReal_nonneg
         linarith
       set z := max (-γ) (rMin P s 0)
@@ -1194,7 +1194,8 @@ theorem goal_true : Boundless.Problems.Fair.DpApproximateFairnessCost.Goal := by
         exact weak_duality P hs hγ lam (by rw [hr_diff]; exact hzγ)
       have hle_sup : dualD P s 0 ≤ (critSet P s).sup' (critSet_nonempty P s) (dualG P s γ) := by
         have h0 := Finset.le_sup' (dualG P s γ) (zero_mem_critSet P s)
-        simpa [dualG] using h0
+        simp only [dualG, abs_zero, zero_mul, sub_zero] at h0
+        exact h0
       linarith
 
 end Proof
