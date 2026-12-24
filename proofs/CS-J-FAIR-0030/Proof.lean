@@ -783,10 +783,10 @@ private lemma bayes_eq_dualD_zero (P : Population) {s : Bool → Finset ℝ}
   have hsub : rMin P s 0 ≤ rMax P s 0 := by
     unfold rMin rMax
     have h0 := Finset.sum_le_sum_of_subset_of_nonneg
-      (Finset.filter_subset_filter (s false) fun x (hx : (1 - P.π) * (1 - 2 * x) + 0 < 0) => le_of_lt hx)
+      (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
       fun _ _ _ => measureReal_nonneg
     have h1 := Finset.sum_le_sum_of_subset_of_nonneg
-      (Finset.filter_subset_filter (s true) fun x (hx : P.π * (1 - 2 * x) - 0 < 0) => le_of_lt hx)
+      (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
       fun _ _ _ => measureReal_nonneg
     linarith
   rcases exists_complementary_rule P hs 0 (rMin P s 0) le_rfl hsub with ⟨r0, _, hr0⟩
@@ -867,7 +867,7 @@ private lemma optRates_eq_Icc (P : Population) {s : Bool → Finset ℝ}
       α := fun _ x => if x ∈ Am then 1 else if x ∈ Ae then θ else 0
       meas := fun _ => measurable_of_finset_indicator Am Ae θ
       mem := fun _ x => by
-        dsimp only; split_ifs <;> (try constructor <;> norm_num) <;> exact hθ
+        split_ifs <;> (try constructor <;> norm_num) <;> exact hθ
     }
     have hdiff : optU P s a - optL P s a = ∑ x ∈ Ae, (P.μ a).real {x} := by
       unfold optU optL
@@ -917,7 +917,7 @@ private lemma rateGap_eq_max (P : Population) {s : Bool → Finset ℝ}
   set G := max 0 (max (optL P s false - optU P s true) (optL P s true - optU P s false))
   have hLU : ∀ a, optL P s a ≤ optU P s a := fun a =>
     Finset.sum_le_sum_of_subset_of_nonneg
-      (Finset.filter_subset_filter _ fun x (hx : 1 - 2 * x < 0) => le_of_lt hx)
+      (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
       fun _ _ _ => measureReal_nonneg
   have hle : ∀ d ∈ {d | ∃ t₀ ∈ optRates P false, ∃ t₁ ∈ optRates P true, d = |t₀ - t₁|}, G ≤ d := by
     rintro d ⟨t₀, ht₀, t₁, ht₁, rfl⟩
@@ -997,7 +997,7 @@ private lemma piecewiseLinearOn_finset_sup_affine {ι : Type*} (S : Finset ι) (
   intro i
   set xL := e i.castSucc
   set xR := e i.succ
-  have hxLR : xL < xR := e.strictMono (Fin.castSucc_lt_succ i)
+  have hxLR : xL < xR := e.strictMono Fin.castSucc_lt_succ
   set mid := (xL + xR) / 2
   rcases Finset.exists_mem_eq_sup' hS (fun j => c j * mid + d j) with ⟨j0, hj0, hmid_eq⟩
   refine ⟨c j0, d j0, ?_⟩
@@ -1061,7 +1061,6 @@ theorem goal_true : Boundless.Problems.Fair.DpApproximateFairnessCost.Goal := by
     have hxy : 0 ≤ a * x + b * y := add_nonneg (mul_nonneg ha hx) (mul_nonneg hb hy)
     simp only [smul_eq_mul]
     rw [hcost_eq x hx, hcost_eq y hy, hcost_eq (a * x + b * y) hxy]
-    simp only [smul_eq_mul]
     have hsup : (critSet P s).sup' (critSet_nonempty P s) (dualG P s (a * x + b * y)) ≤
         a * (critSet P s).sup' (critSet_nonempty P s) (dualG P s x) +
         b * (critSet P s).sup' (critSet_nonempty P s) (dualG P s y) := by
@@ -1108,7 +1107,8 @@ theorem goal_true : Boundless.Problems.Fair.DpApproximateFairnessCost.Goal := by
         unfold dualG; linarith
       · refine Finset.sup'_le (critSet_nonempty P s) _ fun lam hlam => ?_
         have h1 := Finset.le_sup' (dualG P s t) hlam
-        unfold dualG at h1; linarith
+        change dualD P s lam - |lam| * t ≤ (critSet P s).sup' (critSet_nonempty P s) (dualG P s t) at h1
+        linarith
     rw [hshift]
     exact haff t ht
   · -- 4. costRelaxed P 0 = cost P
