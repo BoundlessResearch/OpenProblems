@@ -1,8 +1,8 @@
-# Is the geometric 2-WL test complete for point clouds in $\mathbb R^4$ (and $\mathbb R^5$)?
+# Is the geometric 2-WL test complete for point clouds in $\mathbb R^4$?
 
 ## Question
 
-For a finite set $S\subset\mathbb R^d$, run the folklore 2-dimensional Weisfeiler-Leman test on ordered pairs: the initial colour of $(x_1,x_2)$ is $\|x_1-x_2\|$, and each round replaces the colour of $(x_1,x_2)$ by the old colour together with the multiset of pairs of old colours of $(y,x_2)$ and $(x_1,y)$ over $y\in S$. Is 2-WL complete in $\mathbb R^4$, i.e. are any two finite point clouds in $\mathbb R^4$ whose colour multisets agree at every round isometric? The same question is open in $\mathbb R^5$.
+For a finite set $S\subset\mathbb R^d$, run the folklore 2-dimensional Weisfeiler-Leman test on ordered pairs: the initial colour of $(x_1,x_2)$ is $\|x_1-x_2\|$, and each round replaces the colour of $(x_1,x_2)$ by the old colour together with the multiset of pairs of old colours of $(y,x_2)$ and $(x_1,y)$ over $y\in S$. Is 2-WL complete in $\mathbb R^4$, i.e. are any two finite point clouds in $\mathbb R^4$ whose colour multisets agree at every round isometric (i.e., related by a distance-preserving bijection, including reflections)? The companion question in $\mathbb R^5$ is also open (not covered by the formal target, which states the $d=4$ case only; completeness in $\mathbb R^5$ implies completeness in $\mathbb R^4$, so a counterexample in $\mathbb R^4$ settles both).
 
 ## Known
 

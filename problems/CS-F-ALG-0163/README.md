@@ -2,7 +2,7 @@
 
 ## Question
 
-Let $V$ be a ground set of $n$ elements and $f:2^V\to\mathbb R$ symmetric ($f(S)=f(V\setminus S)$) and submodular ($f(S\cup T)+f(S\cap T)\le f(S)+f(T)$). An algorithm may query any pair $S,T\subseteq V$ and learns only the outcome of comparing $f(S)$ with $f(T)$ ($<$, $=$ or $>$); it must output a nontrivial minimizer, i.e. a set $S\notin\{\emptyset,V\}$ minimizing $f$ among such sets. Is there a constant $c>1$ such that every (deterministic) comparison algorithm needs $\Omega(n^c)$ queries in the worst case?
+Let $V$ be a ground set of $n$ elements and $f:2^V\to\mathbb R$ symmetric ($f(S)=f(V\setminus S)$) and submodular ($f(S\cup T)+f(S\cap T)\le f(S)+f(T)$). An algorithm may query any pair of nontrivial sets $S,T\subseteq V\setminus\{\emptyset,V\}$ (forbidding the trivial minimizers $\emptyset,V$, which leaves worst-case query complexity over all real-valued symmetric submodular functions unchanged since lowering $f(\emptyset)=f(V)$ by $1$ preserves symmetry, submodularity, and all comparisons among nontrivial sets) and learns only the outcome of comparing $f(S)$ with $f(T)$ ($<$, $=$ or $>$); it must output a nontrivial minimizer, i.e. a set $S\notin\{\emptyset,V\}$ minimizing $f$ among such sets. Is there a constant $c>1$ such that every (deterministic) comparison algorithm needs $\Omega(n^c)$ queries in the worst case?
 
 ## Known
 
