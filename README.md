@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,213 problems · 2,782 Lean 4 stated (53.4%) · 70 merged proofs · 68 preprints · 213 curated bundles · 144 `.lean` modules
+**Overall:** 5,214 problems · 2,782 Lean 4 stated (53.4%) · 70 merged proofs · 68 preprints · 214 curated bundles · 144 `.lean` modules
 
-**Status breakdown:** 4,944 open · 4 partial · 165 claimed · 31 known · 40 solved · 26 refuted · 3 retired
+**Status breakdown:** 4,945 open · 4 partial · 165 claimed · 31 known · 40 solved · 26 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,7 +53,7 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 444 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 368 | 357 | 215 | `██████░░░░` 58.4% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 318 | 298 | 127 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,714 | 1,645 | 924 | `█████░░░░░` 53.9% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,715 | 1,646 | 924 | `█████░░░░░` 53.9% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 614 | 573 | 176 | `███░░░░░░░` 28.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
