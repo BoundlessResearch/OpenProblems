@@ -1,7 +1,6 @@
 import Boundless.Problems.Fair.CostOfGroupBlindness
 import Mathlib.Tactic
 
-namespace BR
 
 open Finset Boundless.Problems.Fair.CostOfGroupBlindness
 
@@ -9,7 +8,7 @@ private def u0 : Fin 4 → ℝ := ![4, 3, 2, 1]
 
 private def prot0 : Finset (Fin 4) := {2}
 
-theorem solution : Boundless.Problems.Fair.CostOfGroupBlindness.Goal := by
+theorem BR.solution : Boundless.Problems.Fair.CostOfGroupBlindness.Goal := by
   refine ⟨u0, prot0, ?_, ?_⟩
   · refine ⟨({0, 2} : Finset (Fin 4)), ?_, ?_⟩
     · decide
@@ -48,4 +47,3 @@ theorem solution : Boundless.Problems.Fair.CostOfGroupBlindness.Goal := by
     have h3 : ({0, 1, 2} : Finset (Fin 4)).card = 3 := by decide
     omega
 
-end BR
