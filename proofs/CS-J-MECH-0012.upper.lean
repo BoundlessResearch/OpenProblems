@@ -1073,9 +1073,7 @@ private lemma upper_general (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (hQ 
     have hcoef_gt : (k : ℝ) < L - ((k : ℝ) - Ak k L) := by linarith
     have hprod_lt :
         (L - ((k : ℝ) - Ak k L)) * Real.log (((k : ℝ) - Ak k L) / (k : ℝ)) < -Ak k L := by
-      have hneg : -Ak k L / (k : ℝ) < 0 := by
-        rw [div_lt_zero_iff]
-        exact Or.inr ⟨by linarith, hkpos⟩
+      have hneg : -Ak k L / (k : ℝ) < 0 := div_neg_of_neg_of_pos (by linarith) hkpos
       have h1 : (L - ((k : ℝ) - Ak k L)) * Real.log (((k : ℝ) - Ak k L) / (k : ℝ)) ≤
           (L - ((k : ℝ) - Ak k L)) * (-Ak k L / (k : ℝ)) :=
         mul_le_mul_of_nonneg_left hlog_le (by linarith)
@@ -1091,14 +1089,14 @@ private lemma upper_general (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (hQ 
       have hcomb : 2 * Ak k L + Ak k L / (k : ℝ) = (2 + 1 / (k : ℝ)) * Ak k L := by ring
       linarith
     unfold rhoE
-    rw [div_lt_iff₀ hu]
+    rw [div_lt_iff₀ (show 0 < (k : ℝ) - Ak k L from hu)]
     have hmul : (2 + 1 / (k : ℝ)) * ((k : ℝ) - Ak k L) =
         2 * (k : ℝ) + 1 - (2 + 1 / (k : ℝ)) * Ak k L := by
       field_simp [hkpos.ne']
       ring
     linarith
   · push Not at hL2k
-    have hmono := rhoE_strictMonoOn k hk hL (by positivity) hL2k
+    have hmono := rhoE_strictMonoOn k hk hL (by linarith) hL2k
     exact hmono.trans (rhoE_two_mul_lt k hk)
 
 /-- Elementary logarithmic bound: log y ≤ (y − y⁻¹) / 2 for all y ≥ 1. -/
@@ -1109,8 +1107,10 @@ private lemma log_le_half_sub_inv {y : ℝ} (hy : 1 ≤ y) : Real.log y ≤ (y -
     have hx0 : x ≠ 0 := by linarith [Set.mem_Ici.mp hx]
     have h1 : HasDerivAt (fun t : ℝ => t - t⁻¹) (1 + (x ^ 2)⁻¹) x := by
       have hi := hasDerivAt_inv hx0
-      convert (hasDerivAt_id x).sub hi using 1
-      ring
+      have hsub : HasDerivAt (fun t : ℝ => t - t⁻¹) (1 - -(x ^ 2)⁻¹) x :=
+        (hasDerivAt_id x).sub hi
+      have hval : 1 - -(x ^ 2)⁻¹ = 1 + (x ^ 2)⁻¹ := by ring
+      rwa [hval] at hsub
     have h2 := (h1.div_const 2).sub (Real.hasDerivAt_log hx0)
     convert h2 using 1
     field_simp [hx0]
@@ -1122,7 +1122,7 @@ private lemma log_le_half_sub_inv {y : ℝ} (hy : 1 ≤ y) : Real.log y ≤ (y -
     · intro x hx
       rw [(hderiv x (interior_subset hx)).deriv]
       positivity
-  have h := hmono Set.left_mem_Ici hy hy
+  have h := hmono (le_refl (1 : ℝ)) hy hy
   simp only [inv_one, sub_self, zero_div, Real.log_one] at h
   linarith
 
@@ -1171,7 +1171,7 @@ private lemma xsq_mul_expPart (x : ℝ) (N : ℕ) (hN : 2 ≤ N) :
     cases M with
     | zero => omega
     | succ K =>
-      simp only [Nat.add_sub_cancel]
+      rw [show K + 1 + 1 - 2 = K by omega]
       unfold expPart
       rw [Finset.mul_sum, Finset.sum_range_succ', Finset.sum_range_succ']
       simp only [Nat.cast_zero, zero_mul, zero_div, add_zero, Nat.cast_one, sub_self, mul_zero]
@@ -1211,8 +1211,7 @@ private lemma k2_exp_poly_nonneg {s : ℝ} (hs : 0 ≤ s) :
     have h5 := (((tendsto_expPart s).comp hshift2).const_mul (s ^ 2)).const_mul 2
     have hall := ((((h1.sub h2).add h3).add h4).add h5).sub (tendsto_const_nhds (x := 4 + 8 * s + 5 * s ^ 2 + s ^ 3))
     convert hall using 1
-    · funext x; dsimp [Hpart]; ring
-    · congr 1; ring
+    congr 1; ring
   have hev : ∀ᶠ N in atTop, 0 ≤ Hpart N := by
     filter_upwards [Filter.eventually_ge_atTop 4] with N hN
     have hpoly :
