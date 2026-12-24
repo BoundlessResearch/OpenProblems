@@ -1,0 +1,292 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\empR}{\widehat{R}}
+
+\title{\textbf{Sub-Gaussian Upper Bound on the Plug-In Worst-Client Risk Bias in Client-Level Fair Federated Learning}}
+
+\author{Boundless Research Team\thanks{%
+Proof and Lean~4 formal solution authored by \texttt{@ShaoweiWangGZHU}.
+Formal problem statement (\texttt{Boundless.Problems.Fair.FederatedFairnessLowerBounds}, track \texttt{upper}) is a pre-existing platform formalization by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+No AI assistance was disclosed by the proof author in the submission record.
+No external problem sponsor is associated with \texttt{CS-J-FAIR-0026}.
+Machine verification and technical report compilation by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This technical report is a verification and archival record and does not supersede or alter the primary authorship, inventorship, or intellectual property rights of the contributing author in any subsequent publication, patent, or derivative work.}}
+
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-verified proof of the finite-sample sub-Gaussian upper bound on the plug-in worst-client risk estimation bias in client-level fair federated learning, resolving the \texttt{upper} track (status: \texttt{partial}) of Boundless Research problem \texttt{CS-J-FAIR-0026} (Algorithmic Fairness Catalog \texttt{OP-C6}). Consider $K \ge 1$ federated clients, each holding $n \ge 1$ independent local loss samples $X_{k,1}, \dots, X_{k,n}$ whose centered deviations $X_{k,i} - R_k$ are sub-Gaussian with variance proxy $\sigma^2 \ge 0$, without requiring statistical independence across clients. Letting $\empR_k = \frac{1}{n}\sum_{i=1}^n X_{k,i}$ denote the empirical risk of client $k$, we prove that the expected optimism bias of the plug-in minimax (worst-client) risk estimator satisfies
+\[
+  \E\!\left[\max_{1 \le k \le K} \empR_k\right] - \max_{1 \le k \le K} R_k \;\le\; \sigma\sqrt{\frac{2\log K}{n}}.
+\]
+Our proof reduces the worst-client bias to the expected maximum of $K$ zero-mean sub-Gaussian averages of variance proxy $\sigma^2/n$, establishes integrability and a self-contained exponential Jensen inequality without external convexity assumptions, applies a moment-generating-function union bound, and optimizes the Chernoff parameter $t > 0$ across all regimes including the boundary cases $K = 1$ and $\sigma = 0$. All steps are formally verified in Lean~4 against Mathlib's \texttt{HasSubgaussianMGF} framework.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In federated learning, a central server coordinates training across $K$ heterogeneous clients (such as mobile devices or hospitals) without centralizing raw data \cite{mcmahan2017communication}. Standard empirical risk minimization minimizes the average loss across clients, which can yield unacceptably poor performance on minority or under-represented clients. To address client-level fairness, Mohri, Sivek, and Suresh \cite{mohri2019agnostic} introduced Agnostic Federated Learning (AFL), which optimizes the worst-case (minimax) client risk $\max_{1 \le k \le K} R_k(\theta)$. Related formulations include $q$-Fair Federated Learning ($q$-FFL) by Li et al.\ \cite{li2020fair}, min-max optimization guarantees by Zhang et al.\ \cite{zhang2020fair}, and online/regret analyses by Hahn, Kim, and Lee \cite{hahn2022fair}, who established regret upper bounds of $\mathcal{O}(\sqrt{T \log K})$ in the cross-device setting and $\mathcal{O}(K \log T)$ in the cross-silo setting.
+
+Evaluating or optimizing the client-fair objective $\max_{1 \le k \le K} R_k$ from finite local datasets introduces a fundamental statistical phenomenon: the \emph{winner's curse} (or plug-in optimism bias). Because the maximum is a convex function, Jensen's inequality guarantees that the plug-in estimator $\max_{1 \le k \le K} \empR_k$ is always upwardly biased in expectation:
+\[
+  \E\!\left[\max_{1 \le k \le K} \empR_k\right] - \max_{1 \le k \le K} R_k \;\ge\; 0.
+\]
+Quantifying how large this bias can be as a function of the number of clients $K$, the per-client sample size $n$, and the local noise scale $\sigma$ is essential for sample-size planning, validation of worst-client performance, and establishing sharp minimax statistical rates for fair federated learning.
+
+Problem \texttt{CS-J-FAIR-0026} (Catalog \texttt{OP-C6}) targets the statistical limits of client-level fair federated learning. Its formalized \texttt{upper} track establishes the exact non-asymptotic sub-Gaussian upper bound $\sigma\sqrt{2\log K / n}$ on the plug-in worst-client bias under minimal assumptions: independence is required only \emph{within} each client's $n$ samples, while arbitrary dependence across the $K$ clients (such as shared environmental shocks, correlated features, or overlapping user populations) is fully permitted.
+
+\begin{table}[ht]
+\centering
+\caption{Context of \texttt{CS-J-FAIR-0026} (\texttt{upper} track) within client-level fair federated learning theory.}
+\label{tab:fl-lit}
+\small\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Formulation & Cross-Client Assumption & Primary Bound \\
+\midrule
+Mohri et al.\ \cite{mohri2019agnostic} & Minimax AFL & Independent clients & Generalization via Rademacher complexity \\
+Li et al.\ \cite{li2020fair} & $q$-FFL & Independent clients & Convergence rate for $\ell_q$ risk \\
+Hahn--Kim--Lee \cite{hahn2022fair} & Online fair FL & Stochastic feedback & Regret $\mathcal{O}(\sqrt{T\log K})$ / $\mathcal{O}(K\log T)$ \\
+\textbf{This work (\texttt{CS-J-FAIR-0026})} & \textbf{Plug-in $\max_k \empR_k$} & \textbf{Arbitrary dependence} & \textbf{Exact bias $\le \sigma\sqrt{2\log K / n}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $(\Omega, \mathcal{F}, \mu)$ be a probability space, and let $K \ge 1$ and $n \ge 1$ be positive integers denoting the number of clients and the number of local samples per client, respectively. For each client $k \in \{0, \dots, K-1\}$ (represented by \texttt{Fin K}) and sample index $i \in \{0, \dots, n-1\}$ (\texttt{Fin n}), let $X_{k,i} : \Omega \to \R$ be the observed local loss and $R_k \in \R$ be the true population risk of client $k$.
+
+\begin{definition}[Sub-Gaussian Moment Generating Function]
+A real-valued random variable $Y : \Omega \to \R$ is \emph{sub-Gaussian with variance proxy} $v \ge 0$ (Mathlib's \texttt{HasSubgaussianMGF Y v $\mu$}) if for every $\lambda \in \R$, $e^{\lambda Y}$ is $\mu$-integrable and
+\[
+  \E[e^{\lambda Y}] = \int_{\Omega} e^{\lambda Y(\omega)}\,d\mu(\omega) \;\le\; \exp\!\left(\frac{v\lambda^2}{2}\right).
+\]
+\end{definition}
+
+\begin{definition}[Plug-In Client Risk and Centered Deviations]
+For each client $k \in \mathrm{Fin}\,K$, define the \emph{empirical (plug-in) risk}, \emph{centered sum}, and \emph{centered empirical risk} by
+\[
+  \empR_k(\omega) \coloneqq \frac{1}{n}\sum_{i=1}^n X_{k,i}(\omega), \qquad
+  S_k(\omega) \coloneqq \sum_{i=1}^n \bigl(X_{k,i}(\omega) - R_k\bigr), \qquad
+  Z_k(\omega) \coloneqq \frac{1}{n} S_k(\omega) = \empR_k(\omega) - R_k.
+\]
+\end{definition}
+
+\begin{table}[ht]
+\centering
+\caption{Summary of notation and Lean~4 counterparts for \texttt{CS-J-FAIR-0026}.}
+\label{tab:notation-fl}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Meaning & Lean~4 Identifier \\
+\midrule
+$K, n \ge 1$ & Number of clients and samples per client & \texttt{K n :} $\mathbb{N}$, \texttt{hK}, \texttt{hn} \\
+$\sigma \in \R_{\ge 0}$ & Per-sample sub-Gaussian scale & $\sigma : \R_{\ge 0}$ \\
+$\empR_k(\omega)$ & Empirical risk of client $k$ & \texttt{empRisk X k} $\omega$ \\
+$S_k(\omega),\, Z_k(\omega)$ & Centered sum and centered average & \texttt{centeredSum}, \texttt{centeredRisk} \\
+$M, Z_{\max}(\omega)$ & $\max_k R_k$ and $\max_k Z_k(\omega)$ & \texttt{M}, \texttt{Zmax} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Result — \texttt{FederatedFairnessLowerBounds.Goal}, Track \texttt{upper}]
+\label{thm:main}
+Let $(\Omega, \mathcal{F}, \mu)$ be a probability space, $K \ge 1$, $n \ge 1$, $\sigma \in \R_{\ge 0}$, $R : \mathrm{Fin}\,K \to \R$, and $X : \mathrm{Fin}\,K \to \mathrm{Fin}\,n \to \Omega \to \R$. Suppose that:
+\begin{enumerate}[leftmargin=1.8em]
+  \item For every client $k \in \mathrm{Fin}\,K$, the random variables $(X_{k,i})_{i \in \mathrm{Fin}\,n}$ are mutually independent under $\mu$ (\texttt{iIndepFun (X k)} $\mu$);
+  \item For every client $k$ and sample $i$, the centered deviation $X_{k,i} - R_k$ is sub-Gaussian with variance proxy $\sigma^2$ (\texttt{HasSubgaussianMGF (fun} $\omega$ \texttt{=> X k i} $\omega$ \texttt{- R k)} $(\sigma^2)\,\mu$).
+\end{enumerate}
+Then the plug-in worst-client risk bias satisfies
+\[
+  \E\!\left[\max_{k \in \mathrm{Fin}\,K} \empR_k\right] - \max_{k \in \mathrm{Fin}\,K} R_k \;\le\; \sigma\sqrt{\frac{2\log K}{n}}.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof follows the classical Cram\'er--Chernoff / Pisier maximal inequality method \cite{boucheron2013concentration,wainwright2019high}, adapted with full measure-theoretic rigor so that every integrability condition is discharged constructively and every boundary regime ($K = 1$ or $\sigma = 0$) is handled without division by zero. The argument decomposes into four steps:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Reduction to Centered Maximum.} For every $\omega \in \Omega$ and every $k$, $\empR_k(\omega) = Z_k(\omega) + R_k \le Z_{\max}(\omega) + M$, where $M = \max_k R_k$ and $Z_{\max}(\omega) = \max_k Z_k(\omega)$. Taking the maximum over $k$ and integrating reduces the plug-in bias to $\E[Z_{\max}]$ (\Cref{lem:reduce}).
+  \item \textbf{Within-Client Sub-Gaussian Aggregation.} Shifting independent random variables by constants preserves independence, so by Mathlib's \texttt{HasSubgaussianMGF.sum\_of\_iIndepFun}, each client's centered sum $S_k$ is sub-Gaussian with variance proxy $n\sigma^2$. Rescaling by $1/n$ implies that $Z_k$ has variance proxy $v \coloneqq \sigma^2 / n$ (\Cref{lem:mgf-client}).
+  \item \textbf{Self-Contained Exponential Jensen and Union Bound.} Rather than invoking a general convex Jensen theorem (which would require extra verification of convexity and domain conditions on $\R$), we prove $\exp(\E[f]) \le \E[\exp(f)]$ in six elementary lines from the tangent inequality $x + 1 \le e^x$ applied to $x = f(\omega) - \E[f]$ (\Cref{lem:jensen}). Combining this with the pointwise bound $\exp(t Z_{\max}) \le \sum_{k=1}^K \exp(t Z_k)$, integrating term-by-term, and taking logarithms yields the parametric family of upper bounds $\E[Z_{\max}] \le \frac{\log K}{t} + \frac{v t}{2}$ for all $t > 0$ (\Cref{lem:parametric}).
+  \item \textbf{Chernoff Parameter Optimization.} When $K > 1$ and $\sigma > 0$, substituting the exact minimizer $t^\star = \sqrt{2\log K / v}$ yields $\sigma\sqrt{2\log K / n}$. When $K = 1$ (so $\log K = 0$) or $\sigma = 0$ (so $v = 0$), sending $t \to 0^+$ or $t \to +\infty$ respectively proves $\E[Z_{\max}] \le 0$ (\Cref{lem:opt-t}).
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Integrability of Finite Maxima and Bias Reduction]
+\label{lem:reduce}
+If $f_1, \dots, f_K : \Omega \to \R$ are $\mu$-integrable, then $\max_{1 \le k \le K} f_k$ is $\mu$-integrable. Under the hypotheses of \Cref{thm:main}, both $Z_{\max}$ and $\max_k \empR_k$ are $\mu$-integrable, and
+\[
+  \E\!\left[\max_{k} \empR_k\right] - \max_k R_k \;\le\; \E[Z_{\max}].
+\]
+\end{lemma}
+
+\begin{proof}
+For any two integrable functions $f, g$, the identity $\max(f, g) = \tfrac{1}{2}(f + g + |f - g|)$ implies integrability of $\max(f, g)$, and finite induction over nonempty \texttt{Finset}s gives integrability of $\max_{k} f_k$. Since $X_{k,i} - R_k$ is sub-Gaussian and $(X_{k,i} - R_k)_{i=1}^n$ are mutually independent, $S_k$ is sub-Gaussian with variance proxy $\sum_{i=1}^n \sigma^2 = n\sigma^2$, hence integrable; therefore $Z_k = \tfrac{1}{n} S_k$ and $\empR_k = Z_k + R_k$ are integrable for every $k$, and so are $Z_{\max}$ and $\max_k \empR_k$. Pointwise, for every $\omega \in \Omega$ and every $k \in \mathrm{Fin}\,K$,
+\[
+  \empR_k(\omega) = Z_k(\omega) + R_k \le Z_{\max}(\omega) + M,
+\]
+so $\max_k \empR_k(\omega) - M \le Z_{\max}(\omega)$. Integrating both sides over the probability measure $\mu$ yields the claim.
+\end{proof}
+
+\begin{lemma}[Per-Client Moment Generating Function Bound]
+\label{lem:mgf-client}
+Let $v \coloneqq \sigma^2 / n$. For every client $k \in \mathrm{Fin}\,K$ and every $t \in \R$, the random variable $\exp(t Z_k)$ is $\mu$-integrable and satisfies
+\[
+  \E\!\left[e^{t Z_k}\right] \;\le\; \exp\!\left(\frac{v t^2}{2}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+Because $t Z_k(\omega) = (t/n) S_k(\omega)$ and $S_k$ satisfies \texttt{HasSubgaussianMGF} with variance proxy $n\sigma^2$, evaluating the MGF definition at $\lambda = t/n$ gives integrability of $\exp((t/n) S_k) = \exp(t Z_k)$ together with
+\[
+  \E\!\left[e^{t Z_k}\right] \le \exp\!\left(\frac{n\sigma^2 (t/n)^2}{2}\right) = \exp\!\left(\frac{(\sigma^2 / n)\, t^2}{2}\right) = \exp\!\left(\frac{v t^2}{2}\right). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Elementary Exponential Jensen Inequality]
+\label{lem:jensen}
+Let $(\Omega, \mathcal{F}, \mu)$ be a probability space, and suppose $f$ and $e^f$ are $\mu$-integrable. Then
+\[
+  \exp\!\left(\int_\Omega f\,d\mu\right) \;\le\; \int_\Omega e^f\,d\mu.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $m \coloneqq \int_\Omega f\,d\mu$. By the elementary inequality $u + 1 \le e^u$ applied to $u = f(\omega) - m$, we have
+\[
+  f(\omega) - m + 1 \;\le\; e^{f(\omega) - m} = e^{-m}\,e^{f(\omega)} \qquad (\forall \omega \in \Omega).
+\]
+Both sides are $\mu$-integrable; integrating gives $1 = \int (f - m + 1)\,d\mu \le e^{-m}\int e^f\,d\mu$. Multiplying both sides by $e^m > 0$ yields $e^m \le \int e^f\,d\mu$.
+\end{proof}
+
+\begin{lemma}[Parametric Maximal Bound]
+\label{lem:parametric}
+For every $t > 0$,
+\[
+  \E[Z_{\max}] \;\le\; \frac{\log K}{t} + \frac{v t}{2}.
+\]
+\end{lemma}
+
+\begin{proof}
+For every $\omega \in \Omega$, there exists $k_0 \in \mathrm{Fin}\,K$ achieving $Z_{\max}(\omega) = Z_{k_0}(\omega)$, and since every term $e^{t Z_k(\omega)}$ is positive,
+\[
+  e^{t Z_{\max}(\omega)} = e^{t Z_{k_0}(\omega)} \;\le\; \sum_{k \in \mathrm{Fin}\,K} e^{t Z_k(\omega)}.
+\]
+By \Cref{lem:mgf-client}, the finite sum on the right is $\mu$-integrable, so by domination $e^{t Z_{\max}}$ is also $\mu$-integrable. Applying \Cref{lem:jensen} to $t Z_{\max}$, then integrating the union bound and applying \Cref{lem:mgf-client} to each summand, we obtain
+\[
+  e^{t\,\E[Z_{\max}]}
+  = e^{\E[t Z_{\max}]}
+  \le \E\!\left[e^{t Z_{\max}}\right]
+  \le \sum_{k \in \mathrm{Fin}\,K} \E\!\left[e^{t Z_k}\right]
+  \le K \exp\!\left(\frac{v t^2}{2}\right).
+\]
+Since $K > 0$ and $e^{v t^2 / 2} > 0$, taking natural logarithms gives $t\,\E[Z_{\max}] \le \log K + v t^2 / 2$. Dividing by $t > 0$ completes the proof.
+\end{proof}
+
+\begin{lemma}[Optimization Over $t > 0$ Including Boundary Regimes]
+\label{lem:opt-t}
+Let $K \ge 1$, $n \ge 1$, $\sigma \in \R_{\ge 0}$, $v = \sigma^2 / n$, and $E \in \R$. If $E \le \frac{\log K}{t} + \frac{v t}{2}$ for all $t > 0$, then
+\[
+  E \;\le\; \sigma\sqrt{\frac{2\log K}{n}}.
+\]
+\end{lemma}
+
+\begin{proof}
+We distinguish three exhaustive cases:
+\begin{itemize}[leftmargin=1.8em]
+  \item \emph{Case $K = 1$}: Here $\log K = 0$ and the right-hand side is $0$. For any $\varepsilon > 0$, choosing $t = \varepsilon / (v + 1) > 0$ gives $E \le \tfrac{v\varepsilon}{2(v+1)} \le \varepsilon$. Since $\varepsilon > 0$ is arbitrary, $E \le 0$.
+  \item \emph{Case $K > 1$ and $\sigma = 0$}: Here $v = 0$ and the right-hand side is $0$. For any $\varepsilon > 0$, choosing $t = (\log K + 1)/\varepsilon > 0$ gives $E \le \frac{\log K}{\log K + 1}\varepsilon \le \varepsilon$. Thus $E \le 0$.
+  \item \emph{Case $K > 1$ and $\sigma > 0$}: Then $\log K > 0$ and $v > 0$. Setting $t^\star \coloneqq \sqrt{2\log K / v} > 0$, we have $v (t^\star)^2 = 2\log K$, so
+  \[
+    \frac{\log K}{t^\star} + \frac{v t^\star}{2} = \frac{2\log K}{t^\star} = \sqrt{2 v \log K} = \sigma\sqrt{\frac{2\log K}{n}}. \qedhere
+  \]
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Combine \Cref{lem:reduce}, \Cref{lem:parametric}, and \Cref{lem:opt-t}.
+\end{proof}
+
+\Cref{tab:scaling} tabulates the resulting worst-client bias ceiling $\sigma\sqrt{2\log K / n}$ across realistic cross-silo and cross-device federated learning scales with unit noise ($\sigma = 1$).
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative values of the verified bias upper bound $\sigma\sqrt{2\log K / n}$ for $\sigma = 1$.}
+\label{tab:scaling}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Clients $K$ & $\sqrt{2\log K}$ & $n = 100$ & $n = 1{,}000$ & $n = 10{,}000$ \\
+\midrule
+$1$ & $0.0000$ & $0.0000$ & $0.0000$ & $0.0000$ \\
+$10$ (cross-silo) & $2.1460$ & $0.2146$ & $0.0679$ & $0.0215$ \\
+$100$ & $3.0349$ & $0.3035$ & $0.0960$ & $0.0303$ \\
+$10{,}000$ (cross-device) & $4.2919$ & $0.4292$ & $0.1357$ & $0.0429$ \\
+$1{,}000{,}000$ & $5.2565$ & $0.5257$ & $0.1662$ & $0.0526$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+This result formally pins down the exact non-asymptotic upper bound for the plug-in worst-client estimator in client-fair federated learning and clarifies two important operational aspects:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Robustness to Cross-Client Correlation.} Because the union bound uses only linearity of expectation across the $K$ clients, the bound $\sigma\sqrt{2\log K / n}$ holds even when clients share common covariates, temporal trends, or correlated label noise.
+  \item \textbf{Tightness at Ties and Remaining Lower-Bound Track.} When all $K$ clients have identical true risks ($R_1 = \dots = R_K$) and independent Gaussian losses $X_{k,i} \sim \mathcal{N}(R_k, \sigma^2)$, classical extreme-value theory shows that $\E[\max_k \empR_k] - \max_k R_k = (1 - o(1))\,\sigma\sqrt{2\log K / n}$ as $K \to \infty$, proving that the constant $\sqrt{2}$ in \Cref{thm:main} is asymptotically sharp. Formally proving matching minimax lower bounds for client-level fair federated learning (the complementary lower-bound direction of \texttt{CS-J-FAIR-0026}, matching the regret rates of \cite{hahn2022fair}) and extending the analysis to unequal per-client sample sizes $n_1, \dots, n_K$ remain open directions.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of the \texttt{upper} track is formalized in Lean~4 in \texttt{proofs/CS-J-FAIR-0026/Proof.lean} (278 lines) targeting \texttt{Boundless.Problems.Fair.FederatedFairnessLowerBounds.Goal} and passed cloud verification by the Boundless Research Comparator (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51341703200}{Comparator run 51341703200}). No custom axioms or \texttt{sorry} placeholders are used. \Cref{tab:audit-fl} maps each lemma in this report to its verified Lean~4 declaration.
+
+\begin{table}[ht]
+\centering
+\caption{Audit mapping between mathematical lemmas and Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0026/Proof.lean}.}
+\label{tab:audit-fl}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{lem:reduce} & \texttt{integrable\_sup'\_finset}, \texttt{hReduce} & Integrability \& centered reduction \\
+\Cref{lem:mgf-client} & \texttt{hS}, \texttt{hMGF} & Within-client sub-Gaussian MGF \\
+\Cref{lem:jensen} & \texttt{exp\_integral\_le\_integral\_exp} & Self-contained exponential Jensen \\
+\Cref{lem:parametric} & \texttt{exp\_mul\_sup'\_le\_sum\_exp}, \texttt{hBound} & Union bound \& log inversion \\
+\Cref{lem:opt-t} & \texttt{subgaussian\_max\_bound} & Optimal $t > 0$ \& boundary cases \\
+\Cref{thm:main} & \texttt{goal\_true}, \texttt{BR.solution} & Complete verification of \texttt{Goal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

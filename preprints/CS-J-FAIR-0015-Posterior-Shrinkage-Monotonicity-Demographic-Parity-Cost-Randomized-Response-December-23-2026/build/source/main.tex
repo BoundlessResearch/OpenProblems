@@ -1,0 +1,337 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\cost}{\operatorname{cost}}
+\newcommand{\bayes}{\operatorname{bayes}}
+\newcommand{\bayesDP}{\operatorname{bayes}_{\mathrm{DP}}}
+\newcommand{\risk}{\operatorname{risk}}
+\newcommand{\rate}{\operatorname{rate}}
+\newcommand{\rr}{\phi_p}
+
+\title{\textbf{Posterior Shrinkage and Monotonicity of Demographic Parity Cost Under Label-Level Randomized Response Differential Privacy}}
+
+\author{Boundless Research Team\thanks{%
+Proof and Lean~4 formal solution authored by Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formal problem statement (\texttt{Boundless.Problems.Fair.FairnessDpJointMinimax}) is a pre-existing platform formalization by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+Disclosed AI assistance: Google Gemini.
+No external problem sponsor is associated with \texttt{CS-J-FAIR-0015}.
+Machine verification and technical report compilation by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This technical report is a verification and archival record and does not supersede or alter the primary authorship, inventorship, or intellectual property rights of the contributing author in any subsequent publication, patent, or derivative work.}}
+
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-verified analysis of the interaction between group demographic parity and label-level local differential privacy in binary classification under $0$--$1$ loss, resolving Boundless Research problem \texttt{CS-J-FAIR-0015} (Algorithmic Fairness Catalog \texttt{OP-C1}). When binary labels are released through a randomized response mechanism with keep probability $p \in [1/2, 1]$ (corresponding to $\varepsilon$-local differential privacy via $p = e^\varepsilon / (1 + e^\varepsilon)$), the posterior probability $\eta = \PP(Y = 1 \mid X, A)$ undergoes an exact affine contraction $\phi_p(\eta) = p\eta + (1-p)(1-\eta) = \tfrac{1}{2} + (2p - 1)(\eta - \tfrac{1}{2})$. We prove that for every two-group population $P$ and every randomized group-aware decision rule, pushing the group posterior laws forward by $\phi_p$ induces an exact affine transformation of both the unconstrained Bayes risk and the demographic-parity-constrained Bayes risk with slope $2p - 1$ centered at $1/2$. Consequently, the exact demographic parity cost satisfies the scaling law $\cost(Q_p) = (2p - 1)\cost(P)$. Because $\cost(P) \ge 0$ and $R^\star(P) \le 1/2$ universally, increasing privacy noise (decreasing $p$) monotonically lowers the demographic parity cost while monotonically raising the unconstrained Bayes risk. All results are formally verified in Lean~4 without axioms beyond standard Mathlib foundations.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Deploying machine learning systems in high-stakes domains such as healthcare triage, credit underwriting, and public-benefit allocation increasingly requires simultaneous compliance with two structural desiderata: \emph{algorithmic fairness} across protected demographic groups and \emph{differential privacy} (DP) protecting individual training records \cite{dwork2006calibrating,dwork2012fairness}. Understanding whether these two constraints reinforce or compete with one another has become a central theoretical question in trustworthy machine learning. Early algorithmic studies by Jagielski et al.\ \cite{jagielski2019differentially} established differentially private learners satisfying equalized odds and identified an empirical and sample-complexity three-way trade-off among accuracy, privacy, and fairness. Subsequent work by Cummings et al.\ \cite{cummings2019compatibility} demonstrated exact impossibility barriers for simultaneously achieving differential privacy and exact fairness on finite samples, while Sanyal, Hu, and Yang \cite{sanyal2022how} proved existence lower bounds showing that private and accurate learners can suffer amplified accuracy disparities across subpopulations. In the constrained group-objective setting, Alabi \cite{alabi2022fairness} derived matched sample-complexity bounds in the number of groups, privacy budget $\varepsilon$, and sample size $n$.
+
+Despite this substantial body of finite-sample and algorithmic work, the \emph{population-level} geometry of the joint cost of fairness and privacy—specifically, how label-level privacy noise alters the intrinsic Bayes-optimal price of demographic parity $R^\star_{\mathrm{DP}} - R^\star$—remained less sharply characterized. Under local label differential privacy \cite{warner1965randomized,ghazi2021deep}, each binary label $Y \in \{0,1\}$ is independently retained with probability $p \in [1/2, 1]$ and flipped with probability $1 - p$, yielding a released label $\widetilde{Y}$ satisfying $\varepsilon$-label-DP with $\varepsilon = \ln\bigl(p / (1-p)\bigr)$. Intuitively, injecting symmetric label noise pushes every conditional probability $\eta = \PP(Y = 1 \mid X, A)$ closer to $1/2$, degrading the Bayes-optimal classification accuracy. Yet how this contraction affects the \emph{excess risk} incurred by enforcing exact demographic parity across protected groups is a priori subtle: demographic parity couples the two group posterior distributions through a shared acceptance-rate constraint $\PP(\widehat{Y} = 1 \mid A = 0) = \PP(\widehat{Y} = 1 \mid A = 1)$, and non-linear threshold shifts could in principle either attenuate or amplify the parity gap.
+
+Problem \texttt{CS-J-FAIR-0015} (Catalog \texttt{OP-C1}) asks for a rigorous, machine-verified proof of the exact population-level effect of label-level randomized response on both Bayes risk and demographic parity cost. The verified theorem establishes a remarkably clean structural law: not only does the released-label posterior satisfy the exact contraction identity $\tilde{\eta} = \tfrac{1}{2} + (2p - 1)(\eta - \tfrac{1}{2})$, but the entire feasible risk spectrum—both unconstrained and demographic-parity-constrained—contracts affinely around $1/2$ by the exact factor $2p - 1$. As an immediate consequence, for \emph{every} two-group population $P$ (without any continuity, density, or moment assumptions on the posterior laws), the parity cost scales linearly as $\cost(Q_p) = (2p - 1)\cost(P)$, proving that stronger label privacy monotonically decreases the demographic parity cost while monotonically increasing the Bayes risk.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of prior literature on joint fairness--privacy trade-offs with the exact population-level scaling theorem verified for \texttt{CS-J-FAIR-0015}.}
+\label{tab:literature}
+\small\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Privacy Model & Fairness Notion & Primary Result \\
+\midrule
+Jagielski et al.\ \cite{jagielski2019differentially} & Central $(\varepsilon,\delta)$-DP & Equalized odds & Private learners; 3-way trade-off \\
+Cummings et al.\ \cite{cummings2019compatibility} & Central $(\varepsilon,0)$-DP & Exact fairness & Finite-sample incompatibility \\
+Sanyal--Hu--Yang \cite{sanyal2022how} & Central $(\varepsilon,\delta)$-DP & Group accuracy & Existence lower bound on disparity \\
+Alabi \cite{alabi2022fairness} & Central $\varepsilon$-DP & Group objectives & Sample complexity in $(K, \varepsilon, n)$ \\
+\textbf{This work (\texttt{CS-J-FAIR-0015})} & \textbf{Label RR ($p \in [\tfrac{1}{2}, 1]$)} & \textbf{Demographic parity} & \textbf{Exact scaling $\cost(Q_p) = (2p-1)\cost(P)$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+
+We work in the measure-theoretic population and decision-rule framework of \texttt{Boundless.Problems.Fair.DemographicParityCost} \cite{menon2018cost,chzhen2019leveraging}. A binary-group classification problem is completely summarized by the group prior weight and the conditional posterior distributions of $Y = 1$ within each group.
+
+\begin{definition}[Two-Group Population]
+A \emph{population} $P = (\pi, \mu_0, \mu_1)$ consists of a group prevalence $\pi \in [0,1]$ defining group weights $w_P(\mathrm{true}) = \pi$ and $w_P(\mathrm{false}) = 1 - \pi$, together with two Borel probability measures $\mu_a = P.\mu(a)$ on $\R$ ($a \in \mathrm{Bool} = \{\mathrm{false}, \mathrm{true}\}$) supported almost surely on $[0,1]$, i.e., $\mu_a([0,1]^c) = 0$.
+\end{definition}
+
+\begin{definition}[Randomized Group-Aware Decision Rule, Risk, and Demographic Parity]
+A \emph{decision rule} $r$ is a pair of Borel-measurable functions $\alpha_r(a, \cdot) : \R \to [0,1]$ ($a \in \mathrm{Bool}$), where $\alpha_r(a, \eta)$ denotes the probability of predicting $\widehat{Y} = 1$ given group $a$ and posterior value $\eta$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item The \emph{group-$a$ acceptance rate} of $r$ under $P$ is $\rate_P(r, a) \coloneqq \int_{\R} \alpha_r(a, t)\,d\mu_a(t)$.
+  \item The rule $r$ satisfies \emph{exact demographic parity} on $P$, written $r \in \mathcal{R}_{\mathrm{DP}}(P)$, if $\rate_P(r, \mathrm{false}) = \rate_P(r, \mathrm{true})$.
+  \item The \emph{$0$--$1$ misclassification risk} of $r$ under $P$ is
+  \[
+    \risk_P(r) \coloneqq \sum_{a \in \mathrm{Bool}} w_P(a) \int_{\R} \bigl[\alpha_r(a, t)(1 - t) + (1 - \alpha_r(a, t))\,t\bigr]\,d\mu_a(t).
+  \]
+  \item The \emph{unconstrained Bayes risk}, \emph{demographic-parity-constrained Bayes risk}, and \emph{cost of demographic parity} are defined respectively by
+  \[
+    \bayes(P) \coloneqq \inf_{r} \risk_P(r), \qquad
+    \bayesDP(P) \coloneqq \inf_{r \in \mathcal{R}_{\mathrm{DP}}(P)} \risk_P(r), \qquad
+    \cost(P) \coloneqq \bayesDP(P) - \bayes(P).
+  \]
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Randomized Response Posterior Map and Privatised Population]
+For any keep probability $p \in \R$, define the \emph{randomized response posterior map} $\rr : \R \to \R$ by
+\[
+  \rr(\eta) \coloneqq p\eta + (1 - p)(1 - \eta).
+\]
+A population $Q$ is \emph{$p$-privatised} from $P$, written $\mathrm{IsPrivatised}(P, p, Q)$, if $Q.\pi = P.\pi$ and $Q.\mu(a) = (P.\mu(a)) \circ \rr^{-1}$ (the pushforward measure $(P.\mu(a)).\mathrm{map}(\rr)$) for every $a \in \mathrm{Bool}$.
+\end{definition}
+
+Table~\ref{tab:notation} summarizes the key objects and their correspondence to the Lean~4 formalization.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of mathematical notation and Lean~4 counterparts for \texttt{CS-J-FAIR-0015}.}
+\label{tab:notation}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Meaning & Lean~4 Identifier \\
+\midrule
+$P = (\pi, \mu_0, \mu_1)$ & Two-group posterior population & \texttt{Population} \\
+$\alpha_r(a, t) \in [0,1]$ & Randomized group-aware classifier & \texttt{Rule} \\
+$\rr(\eta) = p\eta + (1-p)(1-\eta)$ & Released-label posterior map & \texttt{rrPosterior p} $\eta$ \\
+$\phi_p^{-1}(s) = \tfrac{1}{2} + \tfrac{s - 1/2}{2p - 1}$ & Affine inverse ($p \neq 1/2$) & \texttt{rrInv p s} \\
+$\mathrm{pull}_p(r),\, \mathrm{push}_p(r)$ & Rule pullback and pushforward & \texttt{pullRule}, \texttt{pushRule} \\
+$\bayes(P),\, \bayesDP(P),\, \cost(P)$ & Unconstrained, DP Bayes risk, and cost & \texttt{bayes}, \texttt{bayesDP}, \texttt{cost} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We can now state the main theorem verified in \texttt{proofs/CS-J-FAIR-0015/Proof.lean}.
+
+\begin{theorem}[Main Result — \texttt{FairnessDpJointMinimax.Goal}]
+\label{thm:main}
+The following two statements hold:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \emph{(Exact Posterior Shrinkage)} For all $p, \eta \in \R$,
+  \[
+    \rr(\eta) = \frac{1}{2} + (2p - 1)\left(\eta - \frac{1}{2}\right).
+  \]
+  \item \emph{(Monotonicity of Parity Cost and Bayes Risk)} For every population $P$, all keep probabilities $1/2 \le p \le p' \le 1$, and all populations $Q, Q'$ satisfying $\mathrm{IsPrivatised}(P, p, Q)$ and $\mathrm{IsPrivatised}(P, p', Q')$,
+  \[
+    \cost(Q) \le \cost(Q') \qquad\text{and}\qquad \bayes(Q') \le \bayes(Q).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+A direct attempt to prove \Cref{thm:main} by computing optimal group-specific Bayes thresholds on $Q$ and $Q'$ runs into significant measure-theoretic technicalities: arbitrary posterior laws $\mu_a$ may contain atoms, Cantor-type singular parts, or disconnected supports, requiring randomized tie-breaking at threshold quantiles and delicate dual-variable comparisons. Our proof bypasses threshold characterizations altogether by lifting the affine posterior contraction directly to the \emph{space of all measurable decision rules}.
+
+The architecture of the proof rests on four interlocking pillars:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Pullback--Pushforward Correspondence on Rules.} Because $\rr$ is a measurable affine map on $\R$, composing any rule $r$ on $Q$ with $\rr$ produces a valid measurable rule $\mathrm{pull}_p(r)$ on $P$. Whenever $p > 1/2$, the slope $2p - 1$ is strictly positive, so $\rr$ admits a measurable affine inverse $\phi_p^{-1}(s) = \tfrac{1}{2} + \tfrac{s - 1/2}{2p - 1}$, and the pushforward map $\mathrm{push}_p(r)(a, s) \coloneqq r(a, \phi_p^{-1}(s))$ is a right inverse to $\mathrm{pull}_p$ (\Cref{lem:pull-push}).
+  \item \textbf{Exact Rate Invariance and Affine Risk Identity.} By the change-of-variables formula for pushforward measures (\texttt{integral\_map}), evaluating the group-$a$ acceptance rate of $r$ on $Q$ equals the exact acceptance rate of $\mathrm{pull}_p(r)$ on $P$ (\Cref{lem:rate-dp}). Hence $r$ is demographic-parity-feasible on $Q$ if and only if $\mathrm{pull}_p(r)$ is feasible on $P$. Simultaneously, substituting $\rr(\eta) = \tfrac{1}{2} + (2p - 1)(\eta - \tfrac{1}{2})$ into the $0$--$1$ loss integrand reveals that the integrand itself transforms affinely around $1/2$ with slope $2p - 1$, yielding $\risk_Q(r) = \tfrac{1}{2} + (2p - 1)(\risk_P(\mathrm{pull}_p(r)) - \tfrac{1}{2})$ (\Cref{lem:risk-aff}).
+  \item \textbf{Exact Infimum Scaling.} For $p > 1/2$, the pullback--pushforward surjectivity implies that the sets of achievable risks (both unconstrained and DP-constrained) on $Q$ are the exact images of the corresponding risk sets on $P$ under the strictly increasing affine map $x \mapsto \tfrac{1}{2} + (2p - 1)(x - \tfrac{1}{2})$. Commuting the infimum with a strictly increasing affine map (\Cref{lem:sinf-aff}) yields exact scaling identities for both $\bayes(Q)$ and $\bayesDP(Q)$, and handling the degenerate boundary $p = 1/2$ directly (where every rule has constant risk $1/2$) closes all $p \in [1/2, 1]$.
+  \item \textbf{Universal Sign Bounds and Monotonicity.} Subtracting the two scaling formulas cancels the $1/2$ offset and gives $\cost(Q) = (2p - 1)\cost(P)$ (\Cref{cor:cost-scale}). Combining this with the universal inequalities $\cost(P) \ge 0$ (since $\mathcal{R}_{\mathrm{DP}}(P) \subseteq \mathcal{R}$) and $\bayes(P) \le 1/2$ (witnessed by the constant coin-flip rule $\alpha \equiv 1/2$) immediately yields both monotonicity inequalities for $1/2 \le p \le p' \le 1$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+We now present the complete sequence of lemmas mirroring the formal Lean~4 proof structure.
+
+\begin{lemma}[Affine Contraction and Rule Inversion]
+\label{lem:pull-push}
+For all $p, \eta \in \R$, $\rr(\eta) = \tfrac{1}{2} + (2p - 1)(\eta - \tfrac{1}{2})$, and $\rr$ is Borel measurable. If $2p - 1 \neq 0$, then $\phi_p^{-1}(s) \coloneqq \tfrac{1}{2} + \tfrac{s - 1/2}{2p - 1}$ is Borel measurable, satisfies $\phi_p^{-1}(\rr(\eta)) = \eta$ for all $\eta \in \R$, and the induced rule operators
+\[
+  (\mathrm{pull}_p r)(a, \eta) \coloneqq r(a, \rr(\eta)), \qquad
+  (\mathrm{push}_p r)(a, s) \coloneqq r(a, \phi_p^{-1}(s))
+\]
+preserve measurability and $[0,1]$-valuedness and satisfy $\mathrm{pull}_p(\mathrm{push}_p(r)) = r$ for every rule $r$.
+\end{lemma}
+
+\begin{proof}
+Expanding the right-hand side gives $\tfrac{1}{2} + (2p - 1)\eta - p + \tfrac{1}{2} = p\eta + (1 - p)(1 - \eta) = \rr(\eta)$. When $2p - 1 \neq 0$,
+\[
+  \phi_p^{-1}(\rr(\eta)) = \frac{1}{2} + \frac{(2p - 1)(\eta - 1/2)}{2p - 1} = \eta.
+\]
+Measurability of $\mathrm{pull}_p r$ and $\mathrm{push}_p r$ follows by composition of Borel-measurable maps, and since $\alpha_r(a, \cdot)$ maps all of $\R$ into $[0,1]$, both compositions remain $[0,1]$-valued. For every $a \in \mathrm{Bool}$ and $\eta \in \R$, $(\mathrm{pull}_p(\mathrm{push}_p r))(a, \eta) = r(a, \phi_p^{-1}(\rr(\eta))) = r(a, \eta)$.
+\end{proof}
+
+\begin{lemma}[Integrability, Nonnegativity, and Constant-Rule Benchmarks]
+\label{lem:benchmarks}
+For every population $P$ and every rule $r$, the risk integrand $g_{r,a}(t) \coloneqq \alpha_r(a,t)(1-t) + (1-\alpha_r(a,t))t$ is measurable, takes values in $[0,1]$ for $t \in [0,1]$, and is $\mu_a$-integrable. Moreover:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $\risk_P(r) \ge 0$, so both $\{\risk_P(r)\}$ and $\{\risk_P(r) : r \in \mathcal{R}_{\mathrm{DP}}(P)\}$ are bounded below by $0$.
+  \item For any $c \in [0,1]$, the constant rule $r_c$ with $\alpha_{r_c}(a, t) \equiv c$ satisfies $\rate_P(r_c, a) = c$ and hence $r_c \in \mathcal{R}_{\mathrm{DP}}(P)$.
+  \item $\risk_P(r_{1/2}) = 1/2$, whence $\bayes(P) \le 1/2$.
+  \item $\cost(P) = \bayesDP(P) - \bayes(P) \ge 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For $t \in [0,1]$ and $\alpha \in [0,1]$, $g_{r,a}(t)$ is a convex combination of $1-t \in [0,1]$ and $t \in [0,1]$, so $0 \le g_{r,a}(t) \le 1$. Because $\mu_a$ is a probability measure supported almost surely on $[0,1]$, $g_{r,a}$ is dominated almost everywhere by the integrable constant $1$ and has nonnegative integral; since $w_P(a) \ge 0$ and $\sum_a w_P(a) = 1$, $\risk_P(r) \ge 0$. For $r_c$, $\int c\,d\mu_a = c$ gives equal rates across groups. At $c = 1/2$, $g_{r_{1/2}, a}(t) = \tfrac{1}{2}(1-t) + \tfrac{1}{2}t = \tfrac{1}{2}$, so $\risk_P(r_{1/2}) = \sum_a w_P(a)\cdot \tfrac{1}{2} = \tfrac{1}{2}$, implying $\bayes(P) \le \tfrac{1}{2}$. Finally, $\{r : r \in \mathcal{R}_{\mathrm{DP}}(P)\}$ is nonempty (containing $r_0$) and a subset of all rules, so $\bayes(P) \le \bayesDP(P)$ and $\cost(P) \ge 0$.
+\end{proof}
+
+\begin{lemma}[Acceptance Rate and Demographic Parity Preservation]
+\label{lem:rate-dp}
+If $\mathrm{IsPrivatised}(P, p, Q)$, then for every rule $r$ and every $a \in \mathrm{Bool}$,
+\[
+  \rate_Q(r, a) = \rate_P(\mathrm{pull}_p r, a).
+\]
+Consequently, $r \in \mathcal{R}_{\mathrm{DP}}(Q)$ if and only if $\mathrm{pull}_p r \in \mathcal{R}_{\mathrm{DP}}(P)$.
+\end{lemma}
+
+\begin{proof}
+By definition of $\mathrm{IsPrivatised}(P, p, Q)$, $Q.\mu(a) = (P.\mu(a)).\mathrm{map}(\rr)$. Since $\rr$ and $\alpha_r(a, \cdot)$ are Borel measurable, the change-of-variables formula for pushforward measures gives
+\[
+  \rate_Q(r, a) = \int_{\R} \alpha_r(a, s)\,d\bigl((P.\mu(a)).\mathrm{map}(\rr)\bigr)(s)
+  = \int_{\R} \alpha_r(a, \rr(\eta))\,d(P.\mu(a))(\eta)
+  = \rate_P(\mathrm{pull}_p r, a).
+\]
+Applying this identity to $a = \mathrm{false}$ and $a = \mathrm{true}$ yields the equivalence for demographic parity.
+\end{proof}
+
+\begin{lemma}[Exact Affine Risk Identity]
+\label{lem:risk-aff}
+If $\mathrm{IsPrivatised}(P, p, Q)$, then for every rule $r$,
+\[
+  \risk_Q(r) = \frac{1}{2} + (2p - 1)\left(\risk_P(\mathrm{pull}_p r) - \frac{1}{2}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+For any $\alpha, \eta, p \in \R$, direct polynomial expansion verifies the pointwise identity
+\begin{align*}
+  \alpha\bigl(1 - \rr(\eta)\bigr) + (1 - \alpha)\rr(\eta)
+  &= \frac{1}{2} + (2p - 1)\left(\alpha(1 - \eta) + (1 - \alpha)\eta - \frac{1}{2}\right).
+\end{align*}
+Indeed, writing $g(\alpha, \eta) = \alpha(1-\eta) + (1-\alpha)\eta = \tfrac{1}{2} + (1 - 2\alpha)(\eta - \tfrac{1}{2})$, substituting $\rr(\eta) - \tfrac{1}{2} = (2p - 1)(\eta - \tfrac{1}{2})$ immediately yields $g(\alpha, \rr(\eta)) = \tfrac{1}{2} + (2p - 1)(g(\alpha, \eta) - \tfrac{1}{2})$. Applying \texttt{integral\_map} to $Q.\mu(a) = (P.\mu(a)).\mathrm{map}(\rr)$ and using $\mu_a$-integrability of $g_{\mathrm{pull}_p r, a}$ (\Cref{lem:benchmarks}) together with $\mu_a(\R) = 1$, we obtain for each $a \in \mathrm{Bool}$:
+\[
+  \int_{\R} g_{r,a}(s)\,d(Q.\mu(a))(s) = \frac{1}{2} + (2p - 1)\left(\int_{\R} g_{\mathrm{pull}_p r, a}(\eta)\,d(P.\mu(a))(\eta) - \frac{1}{2}\right).
+\]
+Since $Q.\pi = P.\pi$ implies $w_Q(a) = w_P(a)$ and $\sum_{a} w_P(a) = 1$, taking the weighted sum over $a \in \mathrm{Bool}$ yields the stated identity.
+\end{proof}
+
+\begin{lemma}[Commutation of Infimum with Strictly Increasing Affine Maps]
+\label{lem:sinf-aff}
+Let $S \subseteq \R$ be nonempty and bounded below, and let $c > 0$. Then
+\[
+  \inf\bigl\{ \tfrac{1}{2} + c(x - \tfrac{1}{2}) : x \in S \bigr\} = \frac{1}{2} + c\left(\inf S - \frac{1}{2}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+Write $T = \{ \tfrac{1}{2} + c(x - \tfrac{1}{2}) : x \in S \}$. If $m$ is a lower bound for $S$, then $\tfrac{1}{2} + c(m - \tfrac{1}{2})$ is a lower bound for $T$ because $c > 0$. For every $x \in S$, $\inf S \le x$ implies $\tfrac{1}{2} + c(\inf S - \tfrac{1}{2}) \le \tfrac{1}{2} + c(x - \tfrac{1}{2})$, so $\tfrac{1}{2} + c(\inf S - \tfrac{1}{2}) \le \inf T$. Conversely, for every $x \in S$, $\inf T \le \tfrac{1}{2} + c(x - \tfrac{1}{2})$, so $(\inf T - \tfrac{1}{2})/c + \tfrac{1}{2} \le x$. Taking the infimum over $x \in S$ gives $(\inf T - \tfrac{1}{2})/c + \tfrac{1}{2} \le \inf S$, and multiplying by $c > 0$ yields $\inf T \le \tfrac{1}{2} + c(\inf S - \tfrac{1}{2})$.
+\end{proof}
+
+\begin{proposition}[Exact Scaling of Unconstrained Bayes Risk, Constrained Bayes Risk, and Parity Cost]
+\label{cor:cost-scale}
+Let $P, Q$ be populations and $p \ge 1/2$ satisfy $\mathrm{IsPrivatised}(P, p, Q)$. Then:
+\begin{align*}
+  \bayes(Q) &= \frac{1}{2} + (2p - 1)\left(\bayes(P) - \frac{1}{2}\right), \\
+  \bayesDP(Q) &= \frac{1}{2} + (2p - 1)\left(\bayesDP(P) - \frac{1}{2}\right), \\
+  \cost(Q) &= (2p - 1)\cost(P).
+\end{align*}
+\end{proposition}
+
+\begin{proof}
+We consider two cases. If $p = 1/2$, then $2p - 1 = 0$, so \Cref{lem:risk-aff} implies $\risk_Q(r) = 1/2$ for every rule $r$. Since both the unconstrained and DP-constrained rule sets are nonempty (containing $r_0$), their risk images equal the singleton $\{1/2\}$, giving $\bayes(Q) = \bayesDP(Q) = 1/2$ and $\cost(Q) = 0$, which agrees with all three formulas.
+
+If $p > 1/2$, then $c \coloneqq 2p - 1 > 0$. By \Cref{lem:risk-aff}, every $y = \risk_Q(r)$ lies in the affine image of $\{\risk_P(r')\}$ via $r' = \mathrm{pull}_p r$. Conversely, given any rule $r'$ on $P$, setting $r = \mathrm{push}_p r'$ satisfies $\mathrm{pull}_p r = r'$ (\Cref{lem:pull-push}), so $\risk_Q(r) = \tfrac{1}{2} + c(\risk_P(r') - \tfrac{1}{2})$. Furthermore, by \Cref{lem:rate-dp}, $r' \in \mathcal{R}_{\mathrm{DP}}(P)$ holds if and only if $\mathrm{push}_p r' \in \mathcal{R}_{\mathrm{DP}}(Q)$. Therefore both the unconstrained and DP-constrained risk sets of $Q$ are the exact images of the corresponding sets of $P$ under $x \mapsto \tfrac{1}{2} + c(x - \tfrac{1}{2})$. Applying \Cref{lem:sinf-aff} (with nonemptiness and lower boundedness from \Cref{lem:benchmarks}) yields the exact identities for $\bayes(Q)$ and $\bayesDP(Q)$. Subtracting them cancels $\tfrac{1}{2}$ and gives $\cost(Q) = (2p - 1)\cost(P)$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Part~(1) is \Cref{lem:pull-push}. For Part~(2), let $1/2 \le p \le p' \le 1$ and suppose $\mathrm{IsPrivatised}(P, p, Q)$ and $\mathrm{IsPrivatised}(P, p', Q')$. Then $1/2 \le p'$ by transitivity, so \Cref{cor:cost-scale} applies to both $(p, Q)$ and $(p', Q')$. Since $0 \le 2p - 1 \le 2p' - 1$, $\cost(P) \ge 0$, and $\bayes(P) - \tfrac{1}{2} \le 0$ (\Cref{lem:benchmarks}), we conclude
+\[
+  \cost(Q) = (2p - 1)\cost(P) \le (2p' - 1)\cost(P) = \cost(Q'),
+\]
+and
+\[
+  \bayes(Q') - \bayes(Q) = 2(p' - p)\left(\bayes(P) - \frac{1}{2}\right) \le 0,
+\]
+so $\bayes(Q') \le \bayes(Q)$.
+\end{proof}
+
+To illustrate the exact linear trade-off numerically, \Cref{tab:numeric} evaluates a concrete two-group population with deterministic labels $p_0 = 0.2$, $p_1 = 0.8$, equal group weights $\pi = 0.5$ (so $\bayes(P) = 0$ and $\cost(P) = 0.5 |0.8 - 0.2| = 0.30$) across privacy budgets $\varepsilon \in \{0, 0.5, 1.0, 2.0, \infty\}$.
+
+\begin{table}[ht]
+\centering
+\caption{Numerical verification of exact scaling ($\bayes(P) = 0$, $\cost(P) = 0.30$) under $\varepsilon$-label randomized response with $p = e^\varepsilon / (1 + e^\varepsilon)$ and slope $2p - 1 = \tanh(\varepsilon / 2)$.}
+\label{tab:numeric}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\varepsilon$ & $p = e^\varepsilon / (1 + e^\varepsilon)$ & $2p - 1 = \tanh(\varepsilon / 2)$ & $\bayes(Q_p)$ & $\bayesDP(Q_p)$ & $\cost(Q_p)$ \\
+\midrule
+$0$ & $0.5000$ & $0.0000$ & $0.5000$ & $0.5000$ & $0.0000$ \\
+$0.5$ & $0.6225$ & $0.2449$ & $0.3775$ & $0.4510$ & $0.0735$ \\
+$1.0$ & $0.7311$ & $0.4621$ & $0.2689$ & $0.4076$ & $0.1386$ \\
+$2.0$ & $0.8808$ & $0.7616$ & $0.1192$ & $0.3477$ & $0.2285$ \\
+$\infty$ & $1.0000$ & $1.0000$ & $0.0000$ & $0.3000$ & $0.3000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The exact scaling law $\cost(Q_p) = (2p - 1)\cost(P) = \tanh(\varepsilon/2)\,\cost(P)$ clarifies an apparent tension in the fairness--privacy literature. When evaluated on the privatised prediction task $\widetilde{Y}$, stronger label privacy does \emph{not} inflate the demographic parity penalty; on the contrary, it shrinks the parity cost by the exact signal-attenuation factor $\tanh(\varepsilon/2)$ while raising the irreducible Bayes risk by $\tfrac{1}{2}(1 - \tanh(\varepsilon/2))(1 - 2\bayes(P))$. Crucially, however, this reduction in parity cost is accompanied by an overall deterioration in utility: the ratio of parity cost to Bayes-optimal excess accuracy above random guessing, $\cost(Q_p) / (\tfrac{1}{2} - \bayes(Q_p))$, remains invariant for all $p > 1/2$.
+
+Several natural extensions remain open for future formalization:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{True-label risk of privatised learners.} While \texttt{CS-J-FAIR-0015} characterizes the population cost on the released label $\widetilde{Y}$, evaluating a learner trained on $n$ noisy samples against the \emph{clean} distribution $P$ introduces a statistical estimation error of order $\Theta\bigl((2p - 1)^{-1} n^{-1/2}\bigr)$ that diverges as $\varepsilon \to 0$. Formalizing the exact finite-sample minimax rate in $(n, \varepsilon, \delta, \Delta)$ remains an open challenge.
+  \item \textbf{Asymmetric and group-dependent privacy noise.} When different demographic groups experience different label-flip rates $p_0 \neq p_1$, the affine cancellation across groups breaks down and the parity cost need no longer be monotone in $(p_0, p_1)$.
+  \item \textbf{Extension to equalized odds and multi-group settings.} Extending the pullback--pushforward invariance argument to $K > 2$ groups is immediate for demographic parity, whereas equalized odds conditions on $Y$ directly and requires tracking posterior-dependent confusion matrices under randomized response.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is formalized in Lean~4 in \texttt{proofs/CS-J-FAIR-0015/Proof.lean} (334 lines) against target \texttt{Boundless.Problems.Fair.FairnessDpJointMinimax.Goal} and passed automated cloud verification by the Boundless Research Comparator (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51336449202}{Comparator run 51336449202}). The proof uses only standard Mathlib measure-theoretic foundations (no \texttt{sorry}, no custom axioms). \Cref{tab:audit} maps each mathematical lemma in this report to its verified Lean~4 declaration.
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0015/Proof.lean}.}
+\label{tab:audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{lem:pull-push} & \texttt{rrPosterior\_eq}, \texttt{pull\_push\_eq} & Shrinkage identity \& rule inversion \\
+\Cref{lem:benchmarks} & \texttt{bayes\_le\_half}, \texttt{cost\_nonneg} & Universal sign bounds \\
+\Cref{lem:rate-dp} & \texttt{rate\_privatised}, \texttt{dp\_privatised\_iff} & Exact DP invariance under pullback \\
+\Cref{lem:risk-aff} & \texttt{risk\_privatised} & Exact affine $0$--$1$ risk scaling \\
+\Cref{lem:sinf-aff} & \texttt{sInf\_affine\_image} & Infimum--affine commutation \\
+\Cref{cor:cost-scale} & \texttt{bayes\_privatised\_eq}, \texttt{cost\_privatised\_eq} & Exact Bayes \& parity cost scaling \\
+\Cref{thm:main} & \texttt{goal\_true}, \texttt{BR.solution} & Complete verification of \texttt{Goal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
