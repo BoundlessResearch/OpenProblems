@@ -529,10 +529,7 @@ private lemma exists_complementary_rule (P : Population) {s : Bool → Finset �
       · exact measurable_of_finset_indicator A1m A1e (1 - θ)
     mem := fun a x => by
       cases a <;> dsimp only <;> split_ifs <;>
-        first
-        | exact ⟨by norm_num, by norm_num⟩
-        | exact hθ
-        | exact ⟨by linarith [hθ.2], by linarith [hθ.1]⟩
+        exact ⟨by linarith [hθ.1, hθ.2], by linarith [hθ.1, hθ.2]⟩
   }
   have hdiff_r : rMax P s lam - rMin P s lam =
       (∑ x ∈ A0e, (P.μ false).real {x}) + (∑ x ∈ A1e, (P.μ true).real {x}) := by
