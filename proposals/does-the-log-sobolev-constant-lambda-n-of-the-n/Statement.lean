@@ -1,5 +1,5 @@
 /-
-Boundless Curated MATH-AN-PR-0056: does the `N`-particle log-Sobolev constant of a mean-field
+Mean-field log-Sobolev limit conjecture: does the `N`-particle log-Sobolev constant of a mean-field
 Gibbs measure converge to the mean-field Polyak–Łojasiewicz constant (`lim λ_N = λ`)?
 
 Question (Delgadino, Gvalani, Pavliotis and Smith, "Phase transitions, logarithmic Sobolev
@@ -27,14 +27,14 @@ Hypotheses (DGPS Assumptions 2.1 and 2.2, plus `C¹` regularity):
 * `V` is `C¹`, bounded below and `K_V`-convex (`V - K_V |x|²/2` convex), and `V(x) ≥ |x|^δ` for
   `|x| > R₀`, for some `δ > 0`.
 * `W` is `C¹` on `ℝ^d × ℝ^d`, bounded below, `K_W`-convex on `ℝ^{2d}`, symmetric, zero on the
-  diagonal, and `|∇₁W(x,y)| ≤ C (1 + |W(x,y)| + V(x) + V(y))`.
+  diagonal, and `|∇₁W(x,y)| ≤ C (1 + |W(x,y)| + |V(x)| + |V(y)|)`.
 DGPS only assume lower semicontinuity and semiconvexity. The `C¹` assumption makes `∇V` and `∇₁W`
 classical gradients. So `Goal` is the conjecture restricted to `C¹` potentials. A counterexample
 within this class would refute the conjecture.
 
 Modelling choices (all quantities `[0, ∞]`-valued where junk could otherwise arise):
 * Both constants are defined as the largest constant in the inequality,
-  `λ^N = sup {λ : ∀ μ, λ · H(μ | M_N) ≤ β⁻¹ I(μ | M_N)}`, and similarly for `λ^∞`. This is the
+  `λ^N = sup {λ : ∀ μ, λ · H(μ | M_N) ≤ β⁻¹ I(μ | M_N)}` (quantifying over all unrestricted probability measures `μ` on `(ℝ^d)^N`, matching DGPS arXiv:2112.06304v1), and similarly for `λ^∞`. This is the
   infimum of the ratio with the usual conventions. `H` is Mathlib's `klDiv` (`∞` unless `μ ≪ M_N`
   with integrable log-likelihood ratio).
 * Fisher information: `I(μ | M) = 4 ∫ |∇√f|² dM` with `f = dμ/dM`. Here `∇√f` is a weak gradient,
@@ -107,7 +107,7 @@ structure Assumptions {d : ℕ} (m : Model d) : Prop where
   W_symm : ∀ x y, m.W x y = m.W y x
   W_diag : ∀ x, m.W x x = 0
   W_growth : ∃ C : ℝ, ∀ x y : Pos d,
-    ‖gradient (fun x' => m.W x' y) x‖ ≤ C * (1 + |m.W x y| + m.V x + m.V y)
+    ‖gradient (fun x' => m.W x' y) x‖ ≤ C * (1 + |m.W x y| + |m.V x| + |m.V y|)
 
 variable {d : ℕ}
 
