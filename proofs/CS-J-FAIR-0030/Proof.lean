@@ -867,7 +867,10 @@ private lemma optRates_eq_Icc (P : Population) {s : Bool → Finset ℝ}
       α := fun _ x => if x ∈ Am then 1 else if x ∈ Ae then θ else 0
       meas := fun _ => measurable_of_finset_indicator Am Ae θ
       mem := fun _ x => by
-        split_ifs <;> (try constructor <;> norm_num) <;> exact hθ
+        split_ifs
+        · exact ⟨by norm_num, by norm_num⟩
+        · exact hθ
+        · exact ⟨by norm_num, by norm_num⟩
     }
     have hdiff : optU P s a - optL P s a = ∑ x ∈ Ae, (P.μ a).real {x} := by
       unfold optU optL
@@ -927,14 +930,16 @@ private lemma rateGap_eq_max (P : Population) {s : Bool → Finset ℝ}
     · exact le_trans (by linarith [ht₀.1, ht₁.2]) (le_abs_self (t₀ - t₁))
     · exact le_trans (by linarith [ht₁.1, ht₀.2]) (neg_le_abs (t₀ - t₁))
   have hmem : G ∈ {d | ∃ t₀ ∈ optRates P false, ∃ t₁ ∈ optRates P true, d = |t₀ - t₁|} := by
-    rw [mem_setOf_eq]
+    change ∃ t₀ ∈ optRates P false, ∃ t₁ ∈ optRates P true, G = |t₀ - t₁|
     by_cases h1 : optU P s true < optL P s false
     · refine ⟨optL P s false, ?_, optU P s true, ?_, ?_⟩
       · rw [optRates_eq_Icc P hs false]; exact ⟨le_rfl, hLU false⟩
       · rw [optRates_eq_Icc P hs true]; exact ⟨hLU true, le_rfl⟩
       · have hG : G = optL P s false - optU P s true := by
           dsimp only [G]
-          rw [max_eq_left (by linarith [hLU false, hLU true]), max_eq_right (by linarith)]
+          have hinner : max (optL P s false - optU P s true) (optL P s true - optU P s false) =
+              optL P s false - optU P s true := max_eq_left (by linarith [hLU false, hLU true])
+          rw [hinner, max_eq_right (by linarith)]
         rw [hG, abs_of_pos (by linarith)]
     · by_cases h2 : optU P s false < optL P s true
       · refine ⟨optU P s false, ?_, optL P s true, ?_, ?_⟩
@@ -942,7 +947,9 @@ private lemma rateGap_eq_max (P : Population) {s : Bool → Finset ℝ}
         · rw [optRates_eq_Icc P hs true]; exact ⟨le_rfl, hLU true⟩
         · have hG : G = optL P s true - optU P s false := by
             dsimp only [G]
-            rw [max_eq_right (by linarith [hLU false, hLU true]), max_eq_right (by linarith)]
+            have hinner : max (optL P s false - optU P s true) (optL P s true - optU P s false) =
+                optL P s true - optU P s false := max_eq_right (by linarith [hLU false, hLU true])
+            rw [hinner, max_eq_right (by linarith)]
           rw [hG, abs_of_neg (by linarith)]; ring
       · set t := max (optL P s false) (optL P s true)
         refine ⟨t, ?_, t, ?_, ?_⟩
