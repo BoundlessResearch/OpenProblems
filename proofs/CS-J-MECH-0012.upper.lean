@@ -662,8 +662,9 @@ private lemma general_integrand_bound (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0
   have hlog : Real.log ((k : ℝ) / u k s) ≤ Ak k s / u k s := by
     have h1 := Real.log_le_sub_one_of_pos (div_pos hkpos hu)
     have h2 : (k : ℝ) / u k s - 1 = Ak k s / u k s := by
+      have hu' : (k : ℝ) - Ak k s ≠ 0 := hu.ne'
       unfold u
-      field_simp [hu.ne']
+      field_simp [hu']
       ring
     linarith
   have h1up : 0 ≤ 1 - up k s := sub_nonneg.mpr (up_lt_one k hs).le
@@ -686,6 +687,8 @@ private lemma hasDerivAt_F (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < s) :
     convert h using 1
     field_simp [hu, hk_ne]
   have h3 := (h1.mul h2).add (hasDerivAt_u k s)
+  have heq_f : F k = ((fun x => x - u k x) * fun x => Real.log (u k x / (k : ℝ))) + u k := rfl
+  rw [heq_f]
   convert h3 using 1
   field_simp [hu]
   ring
@@ -708,8 +711,9 @@ private lemma tendsto_F_zero (k : ℕ) (hk : 1 ≤ k) :
         simpa using hid.mul_const (Real.log ((k : ℝ) * Real.exp 1))
       have h2 : Tendsto (fun s : ℝ => s * Real.log s)
           (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
+        have hcont : Continuous (fun s : ℝ => s * Real.log s) := Real.continuous_mul_log
         have hc : Tendsto (fun s : ℝ => s * Real.log s) (nhdsWithin 0 (Set.Ioi 0)) (nhds (0 * Real.log 0)) :=
-          (Real.continuous_mul_log.continuousAt (x := (0 : ℝ))).tendsto.mono_left nhdsWithin_le_nhds
+          hcont.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
         simpa using hc
       have h3 := h1.sub h2
       simpa [mul_sub] using h3
