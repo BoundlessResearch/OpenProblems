@@ -686,8 +686,12 @@ private lemma bayesRelaxed_eq_sup_dual (P : Population) {s : Bool → Finset ℝ
           have hsub1 : (s true).filter (fun x => P.π * (1 - 2 * x) - 0 < 0) ⊆
               (s true).filter (fun x => P.π * (1 - 2 * x) - 0 ≤ 0) :=
             fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩
-          have s0 := Finset.sum_le_sum_of_subset_of_nonneg hsub0 fun _ _ _ => measureReal_nonneg
-          have s1 := Finset.sum_le_sum_of_subset_of_nonneg hsub1 fun _ _ _ => measureReal_nonneg
+          have s0 : ∑ x ∈ (s false).filter (fun x => (1 - P.π) * (1 - 2 * x) + 0 < 0), (P.μ false).real {x} ≤
+              ∑ x ∈ (s false).filter (fun x => (1 - P.π) * (1 - 2 * x) + 0 ≤ 0), (P.μ false).real {x} :=
+            Finset.sum_le_sum_of_subset_of_nonneg hsub0 fun _ _ _ => measureReal_nonneg
+          have s1 : ∑ x ∈ (s true).filter (fun x => P.π * (1 - 2 * x) - 0 < 0), (P.μ true).real {x} ≤
+              ∑ x ∈ (s true).filter (fun x => P.π * (1 - 2 * x) - 0 ≤ 0), (P.μ true).real {x} :=
+            Finset.sum_le_sum_of_subset_of_nonneg hsub1 fun _ _ _ => measureReal_nonneg
           linarith
         exact this), ?_, by simp⟩
       rw [abs_le]
