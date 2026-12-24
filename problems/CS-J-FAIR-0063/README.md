@@ -14,10 +14,11 @@ Following his August 2026 announcement, Nisarg Shah publicly posted and Lean 4 v
 - **Theorem 3 (similar measures):** For fixed $K \ge 1$ and $b = O(n/\log n)$ arbitrary agents, the manuscript states $O(n)$ cuts and $O(n\log n)$ evaluations while the Lean README certifies $O(n\log n\log\log n)$ evaluations (and $O(n\log n)$ when $b = 0$ and $K \le 1 + (\log n)^{-c}$).
 - **Theorem 5 (randomized):** On hungry measures, $O(n)$ cuts on every execution and $O(n\log n)$ evaluations in expectation.
 
-An $\Omega(n\log n)$ randomized lower bound (`arXiv:2605.21829`) concerns the paper's Open Question 1. arXiv and web searches in December 2026 found no deterministic $O(n)$-cut, $O(n\log n)$-evaluation protocol for exact proportionality. Related site entries: `CS-J-FAIR-0052` (deterministic envy-free cake cutting with polynomially many queries), `CS-J-MECH-0018` (query complexity of envy-free cake cutting).
+For Open Question 1 (randomized complexity), `arXiv:2605.21829` proves an $\Omega(n\log n)$ expected-query lower bound for connected pieces in the restricted Woeginger–Sgall model; the December 2026 companion manuscript *Proportional Cake Cutting in Linear Expected Queries* (AI-written, Lean 4 verified, hosted by Nisarg Shah) gives an $O(n)$ expected-query randomized protocol when disconnected pieces are allowed, and extends the $\Omega(n\log n)$ lower bound unconditionally to connected randomized protocols and all deterministic protocols (removing the output restrictions of Edmonds–Pruhs and Farhadi–Hajiaghayi). arXiv and web searches in December 2026 found no deterministic $O(n)$-cut, $O(n\log n)$-evaluation protocol for exact proportionality. Related site entries: `CS-J-FAIR-0052` (deterministic envy-free cake cutting with polynomially many queries), `CS-J-MECH-0018` (query complexity of envy-free cake cutting).
 
 ## Sources
 
 - [No, Cake Cutting Really is a Piece of Cake (arXiv:2606.07238)](https://arxiv.org/abs/2606.07238)
 - [Proportional Cake Cutting With Linear Cuts and Near-Linear Evaluations (Shah, Dec 2026)](https://www.cs.toronto.edu/~nisarg/papers/cut-eval-tradeoff.pdf)
 - [Lean 4 Certificate: nisarg89/Lean manuscripts/CutEvalTradeoff](https://github.com/nisarg89/Lean/tree/main/manuscripts/CutEvalTradeoff)
+- [Proportional Cake Cutting in Linear Expected Queries (Shah, Dec 2026)](https://www.cs.toronto.edu/~nisarg/papers/randomized-proportional-cake.pdf)
