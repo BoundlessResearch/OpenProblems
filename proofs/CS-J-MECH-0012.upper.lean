@@ -513,10 +513,10 @@ private lemma pointwise_poly_bound (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < 
         ∑ t ∈ Ico k N, (min t k : ℝ) * s ^ t / (t.factorial : ℝ) := by
       refine Finset.sum_congr rfl fun t ht => ?_
       have hkt : k ≤ t := (Finset.mem_Ico.mp ht).1
-      rw [min_eq_right hkt]
+      rw [min_eq_right (Nat.cast_le.mpr hkt)]
       ring
     rw [hhead, htail, Finset.sum_Ico_consecutive _ hk hN]
-  rw [hrhs, Finset.mul_sum]
+  rw [hrhs]
   have hrhs_reindex :
       ∑ t ∈ Ico 1 N, (s ^ (k - 1) / ((k - 1).factorial : ℝ)) *
         ((min t k : ℝ) * s ^ t / (t.factorial : ℝ)) =
@@ -536,12 +536,15 @@ private lemma pointwise_poly_bound (k : ℕ) (hk : 1 ≤ k) {s : ℝ} (hs : 0 < 
       simp only [Finset.mem_Ico] at ht
       have hsub : t + (k - 1) - (k - 1) = t := Nat.add_sub_cancel t (k - 1)
       rw [hsub]
+      have hcast : ((t + (k - 1) : ℕ) : ℝ) - ((k : ℝ) - 1) = (t : ℝ) := by
+        rw [Nat.cast_add, Nat.cast_sub hk, Nat.cast_one]; ring
+      rw [hcast]
       have hpow : s ^ (k - 1) * s ^ t = s ^ (t + (k - 1)) := by
         rw [← pow_add, add_comm]
       calc (s ^ (k - 1) / ((k - 1).factorial : ℝ)) * ((min t k : ℝ) * s ^ t / (t.factorial : ℝ))
           = (min t k : ℝ) / (((k - 1).factorial : ℝ) * (t.factorial : ℝ)) * (s ^ (k - 1) * s ^ t) := by ring
         _ = (min t k : ℝ) / (((k - 1).factorial : ℝ) * (t.factorial : ℝ)) * s ^ (t + (k - 1)) := by rw [hpow]
-  rw [hrhs_reindex, Finset.sum_mul_sum, ← Finset.sum_product']
+  rw [Finset.sum_mul_sum, ← Finset.sum_product', Finset.mul_sum, hrhs_reindex]
   have hlhs_group :
       ∑ p ∈ (Ico k N) ×ˢ (range k),
         (s ^ p.1 / (p.1.factorial : ℝ)) * (((k : ℝ) - p.2) * s ^ p.2 / (p.2.factorial : ℝ)) =
@@ -711,10 +714,32 @@ private lemma tendsto_F_zero (k : ℕ) (hk : 1 ≤ k) :
         simpa using hid.mul_const (Real.log ((k : ℝ) * Real.exp 1))
       have h2 : Tendsto (fun s : ℝ => s * Real.log s)
           (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-        have hcont : Continuous (fun s : ℝ => s * Real.log s) := Real.continuous_mul_log
-        have hc : Tendsto (fun s : ℝ => s * Real.log s) (nhdsWithin 0 (Set.Ioi 0)) (nhds (0 * Real.log 0)) :=
-          hcont.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-        simpa using hc
+        have hsqrt : Tendsto (fun s : ℝ => 2 * Real.sqrt s) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
+          have hc : Tendsto (fun s : ℝ => 2 * Real.sqrt s) (nhdsWithin 0 (Set.Ioi 0)) (nhds (2 * Real.sqrt 0)) :=
+            (continuous_const.mul Real.continuous_sqrt).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+          simpa using hc
+        refine squeeze_zero_norm' ?_ hsqrt
+        filter_upwards [Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with s hs
+        have hs0 : 0 < s := hs.1
+        have hsq_pos : 0 < Real.sqrt s := Real.sqrt_pos.mpr hs0
+        have hlog_neg : Real.log s < 0 := Real.log_neg hs0 hs.2
+        rw [Real.norm_eq_abs, abs_mul, abs_of_pos hs0, abs_of_neg hlog_neg]
+        have hsq : Real.sqrt s * Real.sqrt s = s := Real.mul_self_sqrt hs0.le
+        have hlog_inv : -Real.log s = 2 * Real.log (1 / Real.sqrt s) := by
+          have h1 : Real.log s = 2 * Real.log (Real.sqrt s) := by
+            conv_lhs => rw [← hsq]
+            rw [Real.log_mul hsq_pos.ne' hsq_pos.ne']
+            ring
+          rw [Real.log_div one_ne_zero hsq_pos.ne', Real.log_one, zero_sub, h1]
+          ring
+        rw [hlog_inv]
+        have hle := Real.log_le_sub_one_of_pos (div_pos one_pos hsq_pos)
+        have hmul : s * (2 * Real.log (1 / Real.sqrt s)) ≤ s * (2 * (1 / Real.sqrt s - 1)) :=
+          mul_le_mul_of_nonneg_left (by linarith) hs0.le
+        have hsimp : s * (2 * (1 / Real.sqrt s - 1)) = 2 * Real.sqrt s - 2 * s := by
+          field_simp [hsq_pos.ne']
+          nlinarith [hsq]
+        linarith
       have h3 := h1.sub h2
       simpa [mul_sub] using h3
     refine squeeze_zero_norm' ?_ hbound
