@@ -88,7 +88,6 @@ private lemma history_eq_of_avoids {n : ℕ} (L : Learner n) (aStar : Fin n) :
           intro heq
           exact hav (a, lossOne t a) (by rw [heq]; simp) ha
         simp only [hne1, hne2, ↓reduceIte]
-      simp only [tsum_zero, mul_zero]
       · have hloss : lossStar aStar t a = lossOne t a := by
           simp [lossStar, lossOne, ha]
         rw [hloss]
@@ -102,7 +101,7 @@ private lemma history_eq_of_avoids {n : ℕ} (L : Learner n) (aStar : Fin n) :
         apply h0av
         intro p hp
         exact hav p (by rw [heq]; exact List.mem_append_left _ hp)
-      simp only [hne1, hne2, ↓reduceIte]
+      simp [hne1, hne2]
 
 /-! ### Section 3: Swap-Gap Evaluation for the Constant Swap Map `φ ≡ aStar` -/
 
