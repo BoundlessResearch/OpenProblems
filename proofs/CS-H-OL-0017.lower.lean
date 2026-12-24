@@ -88,6 +88,7 @@ private lemma history_eq_of_avoids {n : ℕ} (L : Learner n) (aStar : Fin n) :
           intro heq
           exact hav (a, lossOne t a) (by rw [heq]; simp) ha
         simp only [hne1, hne2, ↓reduceIte]
+      simp only [tsum_zero, mul_zero]
       · have hloss : lossStar aStar t a = lossOne t a := by
           simp [lossStar, lossOne, ha]
         rw [hloss]
@@ -156,7 +157,6 @@ private lemma card_avoided_ge {n T : ℕ} (h : List (Fin n × ℝ)) (hlen : h.le
     rw [Finset.mem_filter, Finset.mem_sdiff]
     simp only [Finset.mem_univ, true_and, visited, List.mem_toFinset, List.mem_map, not_exists,
       not_and, Avoids]
-    exact ⟨fun hav p hp hpa => hav p hp hpa, fun hnot p hp hpa => hnot p hp hpa⟩
   rw [hfilter_eq, Finset.card_sdiff, Finset.inter_univ, Finset.card_univ, Fintype.card_fin]
   omega
 
