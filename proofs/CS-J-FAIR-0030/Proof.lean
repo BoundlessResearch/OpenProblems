@@ -674,16 +674,17 @@ private lemma bayesRelaxed_eq_sup_dual (P : Population) {s : Bool → Finset ℝ
       have h2 : -γ ≤ rMax P s 0 := by
         unfold dualG at hneg_step
         rw [zero_sub, abs_zero, abs_neg, abs_of_pos hδ] at hneg_step
+        rw [zero_sub] at hd_neg
         nlinarith
       refine ⟨max (-γ) (rMin P s 0), le_max_right _ _, max_le h2 (by
         have : rMin P s 0 ≤ rMax P s 0 := by
           unfold rMin rMax
           have hsub0 : (s false).filter (fun x => (1 - P.π) * (1 - 2 * x) + 0 < 0) ⊆
               (s false).filter (fun x => (1 - P.π) * (1 - 2 * x) + 0 ≤ 0) :=
-            Finset.filter_subset_filter _ fun x hx => le_of_lt hx
+            fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩
           have hsub1 : (s true).filter (fun x => P.π * (1 - 2 * x) - 0 < 0) ⊆
               (s true).filter (fun x => P.π * (1 - 2 * x) - 0 ≤ 0) :=
-            Finset.filter_subset_filter _ fun x hx => le_of_lt hx
+            fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩
           have s0 := Finset.sum_le_sum_of_subset_of_nonneg hsub0 fun _ _ _ => measureReal_nonneg
           have s1 := Finset.sum_le_sum_of_subset_of_nonneg hsub1 fun _ _ _ => measureReal_nonneg
           linarith
@@ -706,6 +707,7 @@ private lemma bayesRelaxed_eq_sup_dual (P : Population) {s : Bool → Finset ℝ
   rcases exists_complementary_rule P hs lam z hz1 hz2 with ⟨r, hr_diff, hr_risk⟩
   have hr_feas : |rate P r false - rate P r true| ≤ γ := by rw [hr_diff]; exact hzγ
   have hr_eq : risk P r = M := by
+    change risk P r = Λ.sup' hne (dualG P s γ)
     rw [hlam_eq]; unfold dualG; linarith
   apply le_antisymm
   · refine csInf_le ?_ ⟨r, hr_feas, hr_eq⟩
