@@ -694,7 +694,8 @@ private lemma tendsto_F_zero (k : ℕ) (hk : 1 ≤ k) :
     Tendsto (F k) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
   unfold F
   have hu0 : Tendsto (u k) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-    have hc := (hasDerivAt_u k 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+    have hc : Tendsto (u k) (nhdsWithin 0 (Set.Ioi 0)) (nhds (u k 0)) :=
+      (hasDerivAt_u k 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
     rwa [u_zero k hk] at hc
   have hprod : Tendsto (fun s => (s - u k s) * Real.log (u k s / (k : ℝ)))
       (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
@@ -702,11 +703,14 @@ private lemma tendsto_F_zero (k : ℕ) (hk : 1 ≤ k) :
         (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
       have h1 : Tendsto (fun s : ℝ => s * Real.log ((k : ℝ) * Real.exp 1))
           (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-        simpa using (tendsto_id.mono_left nhdsWithin_le_nhds).mul_const
-          (Real.log ((k : ℝ) * Real.exp 1))
+        have hid : Tendsto (fun s : ℝ => s) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) :=
+          tendsto_id.mono_left nhdsWithin_le_nhds
+        simpa using hid.mul_const (Real.log ((k : ℝ) * Real.exp 1))
       have h2 : Tendsto (fun s : ℝ => s * Real.log s)
           (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-        simpa using Real.continuous_mul_log.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+        have hc : Tendsto (fun s : ℝ => s * Real.log s) (nhdsWithin 0 (Set.Ioi 0)) (nhds (0 * Real.log 0)) :=
+          (Real.continuous_mul_log.continuousAt (x := (0 : ℝ))).tendsto.mono_left nhdsWithin_le_nhds
+        simpa using hc
       have h3 := h1.sub h2
       simpa [mul_sub] using h3
     refine squeeze_zero_norm' ?_ hbound
@@ -725,7 +729,11 @@ private lemma tendsto_F_zero (k : ℕ) (hk : 1 ≤ k) :
         rw [div_le_div_iff₀ (mul_pos hk_pos (Real.exp_pos 1)) hk_pos]
         have h1 : s = s * Real.exp (-1) * Real.exp 1 := by
           rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-        nlinarith [Real.exp_pos 1]
+        have h2 : s * (k : ℝ) = (s * Real.exp (-1)) * ((k : ℝ) * Real.exp 1) := by
+          calc s * (k : ℝ) = (s * Real.exp (-1) * Real.exp 1) * (k : ℝ) := by rw [← h1]
+            _ = (s * Real.exp (-1)) * ((k : ℝ) * Real.exp 1) := by ring
+        rw [h2]
+        exact mul_le_mul_of_nonneg_right hlow (mul_pos hk_pos (Real.exp_pos 1)).le
       have hlog_mono := Real.log_le_log (div_pos hs0 (mul_pos hk_pos (Real.exp_pos 1))) hdiv_ge
       rwa [Real.log_div hs0.ne' (mul_pos hk_pos (Real.exp_pos 1)).ne'] at hlog_mono
     rw [Real.norm_eq_abs, abs_mul, abs_of_pos (sub_pos.mpr hu_lt_s), abs_of_neg hlog_neg]
@@ -895,7 +903,8 @@ private lemma master_ibp_bound (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (
       simpa using (tendsto_const_nhds (x := L)).sub hid
     exact h1.sub hQ_lim
   have hup_lim : Tendsto (up k) (nhdsWithin 0 (Set.Ioi 0)) (nhds 1) := by
-    have hc := (hasDerivAt_up k hk 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+    have hc : Tendsto (up k) (nhdsWithin 0 (Set.Ioi 0)) (nhds (up k 0)) :=
+      (hasDerivAt_up k hk 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
     rwa [up_zero k hk] at hc
   have hrhs_lim : Tendsto (fun ε => F k L - F k ε + c * (up k ε - up k L))
       (nhdsWithin 0 (Set.Ioi 0)) (nhds (F k L + c * (1 - up k L))) := by
