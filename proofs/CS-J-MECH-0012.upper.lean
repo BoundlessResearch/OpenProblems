@@ -1211,7 +1211,8 @@ private lemma k2_exp_poly_nonneg {s : ℝ} (hs : 0 ≤ s) :
     have h5 := (((tendsto_expPart s).comp hshift2).const_mul (s ^ 2)).const_mul 2
     have hall := ((((h1.sub h2).add h3).add h4).add h5).sub (tendsto_const_nhds (x := 4 + 8 * s + 5 * s ^ 2 + s ^ 3))
     convert hall using 1
-    ring
+    · funext x; dsimp [Hpart]; ring
+    · congr 1; ring
   have hev : ∀ᶠ N in atTop, 0 ≤ Hpart N := by
     filter_upwards [Filter.eventually_ge_atTop 4] with N hN
     have hpoly :
