@@ -670,6 +670,7 @@ private lemma bayesRelaxed_eq_sup_dual (P : Population) {s : Bool → Finset ℝ
       have h1 : rMin P s 0 ≤ γ := by
         unfold dualG at hpos_step
         rw [zero_add, abs_zero, abs_of_pos hδ] at hpos_step
+        rw [zero_add] at hd_pos
         nlinarith
       have h2 : -γ ≤ rMax P s 0 := by
         unfold dualG at hneg_step
