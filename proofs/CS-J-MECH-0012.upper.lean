@@ -1035,11 +1035,10 @@ private lemma rhoE_two_mul_lt (k : ℕ) (hk : 1 ≤ k) : rhoE k (2 * (k : ℝ)) 
             exact mul_le_mul hcoeff_le h1 h2 (by norm_num)
         _ < 1 := by norm_num
   unfold rhoE
-  rw [div_lt_iff₀ hu]
+  rw [div_lt_iff₀ (show 0 < (k : ℝ) - Ak k (2 * (k : ℝ)) from hu)]
   have h1 : (2 + 1 / (k : ℝ)) * ((k : ℝ) - Ak k (2 * (k : ℝ))) =
       2 * (k : ℝ) + 1 - (2 + 1 / (k : ℝ)) * Ak k (2 * (k : ℝ)) := by
     field_simp [hkpos.ne']
-    ring
   linarith
 
 /-- General k ≥ 1 upper bound: L − 2k < 1 and ρ_E(k, L) < 2 + 1/k at any positive root of Q_k(L) = k. -/
@@ -1093,10 +1092,9 @@ private lemma upper_general (k : ℕ) (hk : 1 ≤ k) {L : ℝ} (hL : 0 < L) (hQ 
     have hmul : (2 + 1 / (k : ℝ)) * ((k : ℝ) - Ak k L) =
         2 * (k : ℝ) + 1 - (2 + 1 / (k : ℝ)) * Ak k L := by
       field_simp [hkpos.ne']
-      ring
     linarith
   · push Not at hL2k
-    have hmono := rhoE_strictMonoOn k hk hL (by linarith) hL2k
+    have hmono := rhoE_strictMonoOn k hk (Set.mem_Ioi.mpr hL) (Set.mem_Ioi.mpr (by linarith : (0 : ℝ) < 2 * (k : ℝ))) hL2k
     exact hmono.trans (rhoE_two_mul_lt k hk)
 
 /-- Elementary logarithmic bound: log y ≤ (y − y⁻¹) / 2 for all y ≥ 1. -/
@@ -1174,7 +1172,7 @@ private lemma xsq_mul_expPart (x : ℝ) (N : ℕ) (hN : 2 ≤ N) :
       rw [show K + 1 + 1 - 2 = K by omega]
       unfold expPart
       rw [Finset.mul_sum, Finset.sum_range_succ', Finset.sum_range_succ']
-      simp only [Nat.cast_zero, zero_mul, zero_div, add_zero, Nat.cast_one, sub_self, mul_zero]
+      simp only [zero_add, Nat.cast_zero, zero_mul, zero_div, add_zero, Nat.cast_one, sub_self, mul_zero]
       refine Finset.sum_congr rfl fun n _ => ?_
       have hfac : ((n + 2).factorial : ℝ) =
           ((n + 2 : ℕ) : ℝ) * ((n + 1 : ℕ) : ℝ) * (n.factorial : ℝ) := by
@@ -1210,8 +1208,13 @@ private lemma k2_exp_poly_nonneg {s : ℝ} (hs : 0 ≤ s) :
     have h4 := (((tendsto_expPart s).comp hshift1).const_mul s).const_mul 10
     have h5 := (((tendsto_expPart s).comp hshift2).const_mul (s ^ 2)).const_mul 2
     have hall := ((((h1.sub h2).add h3).add h4).add h5).sub (tendsto_const_nhds (x := 4 + 8 * s + 5 * s ^ 2 + s ^ 3))
-    convert hall using 1
-    congr 1; ring
+    have hval :
+        (2 * s * Real.exp (2 * s) - 8 * Real.exp (2 * s) + 12 * Real.exp s +
+          10 * (s * Real.exp s) + 2 * (s ^ 2 * Real.exp s) -
+          (4 + 8 * s + 5 * s ^ 2 + s ^ 3)) =
+        ((2 * s - 8) * Real.exp (2 * s) + (12 + 10 * s + 2 * s ^ 2) * Real.exp s -
+          (4 + 8 * s + 5 * s ^ 2 + s ^ 3)) := by ring
+    rwa [hval] at hall
   have hev : ∀ᶠ N in atTop, 0 ≤ Hpart N := by
     filter_upwards [Filter.eventually_ge_atTop 4] with N hN
     have hpoly :
