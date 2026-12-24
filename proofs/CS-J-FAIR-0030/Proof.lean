@@ -715,6 +715,7 @@ private lemma bayesRelaxed_eq_sup_dual (P : Population) {s : Bool → Finset ℝ
     exact weak_duality P hs hγ lam hr'
   · refine le_csInf ⟨M, r, hr_feas, hr_eq⟩ ?_
     rintro _ ⟨r', hr', rfl⟩
+    change Λ.sup' hne (dualG P s γ) ≤ risk P r'
     rw [hlam_eq]
     exact weak_duality P hs hγ lam hr'
 
@@ -730,7 +731,7 @@ private lemma groupRisk_min_eq (P : Population) {s : Bool → Finset ℝ}
   have hle : ∀ r : Rule, val ≤ groupRisk P r a := by
     intro r
     rw [groupRisk_finset P hs r a]
-    refine add_le_add_left (Finset.sum_le_sum fun x _ => ?_) _
+    refine add_le_add le_rfl (Finset.sum_le_sum fun x _ => ?_)
     have hw : 0 ≤ (P.μ a).real {x} := measureReal_nonneg
     have hm := mul_le_mul_of_nonneg_left (min_zero_le_mul_alpha (c := 1 - 2 * x) (r.mem a x)) hw
     linarith [show (P.μ a).real {x} * ((1 - 2 * x) * r.α a x) = (P.μ a).real {x} * (1 - 2 * x) * r.α a x by ring]
@@ -782,12 +783,16 @@ private lemma bayes_eq_dualD_zero (P : Population) {s : Bool → Finset ℝ}
     simpa [dualG] using hw
   have hsub : rMin P s 0 ≤ rMax P s 0 := by
     unfold rMin rMax
-    have h0 := Finset.sum_le_sum_of_subset_of_nonneg
-      (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
-      fun _ _ _ => measureReal_nonneg
-    have h1 := Finset.sum_le_sum_of_subset_of_nonneg
-      (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
-      fun _ _ _ => measureReal_nonneg
+    have h0 : ∑ x ∈ (s false).filter (fun x => (1 - P.π) * (1 - 2 * x) + 0 < 0), (P.μ false).real {x} ≤
+        ∑ x ∈ (s false).filter (fun x => (1 - P.π) * (1 - 2 * x) + 0 ≤ 0), (P.μ false).real {x} :=
+      Finset.sum_le_sum_of_subset_of_nonneg
+        (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
+        fun _ _ _ => measureReal_nonneg
+    have h1 : ∑ x ∈ (s true).filter (fun x => P.π * (1 - 2 * x) - 0 < 0), (P.μ true).real {x} ≤
+        ∑ x ∈ (s true).filter (fun x => P.π * (1 - 2 * x) - 0 ≤ 0), (P.μ true).real {x} :=
+      Finset.sum_le_sum_of_subset_of_nonneg
+        (fun x hx => by simp only [Finset.mem_filter] at hx ⊢; exact ⟨hx.1, le_of_lt hx.2⟩)
+        fun _ _ _ => measureReal_nonneg
     linarith
   rcases exists_complementary_rule P hs 0 (rMin P s 0) le_rfl hsub with ⟨r0, _, hr0⟩
   simp only [zero_mul, add_zero] at hr0
