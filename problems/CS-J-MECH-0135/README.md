@@ -6,11 +6,11 @@ For a connected graph $G$ and a given valuation class, the $\mathrm{EF1}^{\mathr
 
 ## Known
 
-Nicolas Bousquet, Frank Connor, Agnès Totschnig, and Sébastien Zeitoun ("Fair Division of Graphs: Beyond Traceability", arXiv:2608.29902v1, 30 August 2026) record this as Conjecture 1, attributed to Jiehua Chen and William S. Zwicker ("Cutsets and EF1 Fair Division of Graphs", arXiv:2402.05884, 8 February 2024; extended abstract at AAMAS '24, May 2024, pp. 2192–2194): *"The EF1^outer spectrum of any connected graph must be composed of an initial yes string, followed by a (possibly empty) no string, followed by an infinite string of yes."* Immediately afterward, Bousquet et al. write: *"They give some examples to support this conjecture and define a notion of generalized cutset, whose presence in a graph ensures the contiguity of the no string."*
-
-Bousquet et al. establish several special cases and complexity results: Conjecture 1 holds for common binary additive valuations on trees (Theorem 7), a tree threshold of at least $(1 - C/\ell)n$ (Theorem 21), a universal guarantee on double suns for common monotone valuations (Theorem 5), and $\mathsf{NP}$-completeness of deciding existence for binary additive valuations (Theorem 30). This general conjecture is distinct from, and cross-referenced with, the double-sun heterogeneous special case studied in the same paper (site entry CS-J-MECH-0038). arXiv and web searches through December 2026 found no resolution.
+The Chen–Zwicker conjecture (arXiv:2402.05884, AAMAS 2024; also Bousquet et al., arXiv:2608.29902, Conjecture 1) asserted that the $\mathrm{EF1}^{\mathrm{outer}}$ spectrum of any connected graph is contiguous (a yes prefix, a no interval, and an infinite yes suffix). The conjecture was refuted by Salem Levinstein ("An Eight-Vertex Counterexample to the Chen–Zwicker EF1_outer Spectrum Conjecture", 25 November 2026, DOI 10.5281/zenodo.24536131), exhibiting an 8-vertex graph whose spectrum contains 3 but neither 2 nor 4 across all valuation classes between common binary additive and heterogeneous monotone valuations. Further 8-vertex counterexamples for common additive/monotone valuations were provided by Tomás Correia (10 December 2026, DOI 10.5281/zenodo.25053334).
 
 ## Sources
 
+- [Salem Levinstein, An Eight-Vertex Counterexample to the Chen–Zwicker EF1_outer Spectrum Conjecture (2026)](https://doi.org/10.5281/zenodo.24536131)
+- [Tomás Correia, Counterexamples to the Chen-Zwicker EF1_outer Spectrum Conjecture (2026)](https://doi.org/10.5281/zenodo.25053334)
 - [Fair Division of Graphs: Beyond Traceability](https://arxiv.org/abs/2608.29902)
 - [Cutsets and EF1 Fair Division of Graphs (AAMAS 2024)](https://arxiv.org/abs/2402.05884)
