@@ -1,0 +1,13 @@
+# In bounded-proof open-source game theory, what is the outcome of $\mathrm{CUPOD}(k)$ versus $\mathrm{CIMCIC}(k)$ in the prisoner's dilemma for all large $k$?
+
+## Question
+
+In open-source game theory two agents play the one-shot prisoner's dilemma with access to each other's source code and to a formal proof system (Peano arithmetic extended with the agents' codes), acting on theorems provable within a proof-length bound $k$. $\mathrm{CUPOD}(k)$ ("cooperate unless proof of defection") cooperates unless within bound $k$ it proves the opponent defects against it; $\mathrm{CIMCIC}(k)$ ("cooperate if mutual cooperation is provable") cooperates iff within bound $k$ it proves that its own cooperation entails the opponent's cooperation. Write $\mathrm{outcome}(\mathrm{CUPOD}(k),\mathrm{CIMCIC}(k))\in\{C,D\}^2$. Critch et al. (2022) ruled out $(D,C)$ because $\mathrm{CUPOD}$ never exploits, leaving $(C,C)$, $(C,D)$ and $(D,D)$. Question (Duclaux et al. 2026, Open Problem 5): is the outcome mutual cooperation $(C,C)$ for all sufficiently large $k$ — equivalently, does the "hinge" $G_k$ (that $\mathrm{CIMCIC}(k)$ proves within length $k$ that its cooperating implies $\mathrm{CUPOD}(k)$'s cooperating) hold for all large $k$?
+
+## Known
+
+The three proof-based prisoner's-dilemma outcomes and the agents $\mathrm{CUPOD}$ (a.k.a. $\mathrm{CupodBot}$) and $\mathrm{CIMCIC}$ are from A. Critch, M. Dennis and S. Russell, "Cooperative and uncooperative institution designs: Surprises and problems in open-source game theory" (arXiv:2208.07006, 2022), which rules out $(D,C)$ and leaves the other three open. Duclaux, Formenti, Cobben, Zhang, Schölkopf and Jin, "Formalization, Transparency, and Collusion in Open-Source Game Theory" (arXiv:2611.33193v2, 15 Nov 2026), Appendix B.3.2 "Progress on Some Open Problems", Open Problem 5, prove for all large $k$ that $G_k$ gives $(C,C)$, $\lnot G_k\land U_k$ gives $(D,D)$, and $\lnot G_k\land\lnot U_k$ gives $(C,D)$ — "exactly Critch's three cases, so the open problem is not closed but reduced" — and show each hinge is at least as hard as a bounded-consistency statement ("a hinge found within $k$ makes [the system] prove its own consistency up to $k-O(\log k)$ within $k+O((\log k)^2)$"). The problem therefore remains open. These proof-based cooperation results rest on Löb's theorem. arXiv and web searches in December 2026 found the reduction above but no determination of the outcome. Related site entry: CS-J-MECH-0074 (another open-source / rendezvous game-theory problem).
+
+## Sources
+
+- [Formalization, Transparency, and Collusion in Open-Source Game Theory](https://arxiv.org/abs/2611.33193)
