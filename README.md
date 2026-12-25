@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 187"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 189"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 124"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,18 +42,18 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 187 merged proofs · 124 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 189 merged proofs · 124 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,886 open · 90 partial · 159 claimed · 33 known · 52 solved · 46 refuted · 3 retired
+**Status breakdown:** 4,884 open · 91 partial · 159 claimed · 33 known · 52 solved · 47 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 235 | 143 | `██████░░░░` 57.0% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 190 | 143 | `███████░░░` 68.4% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 442 | 211 | `█████░░░░░` 45.8% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 441 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 355 | 221 | `██████░░░░` 59.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,641 | 950 | `█████░░░░░` 54.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,640 | 950 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 565 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
@@ -110,10 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**187 community-verified proof(s) merged** · **52** solved · **90** partial · **46** refuted · **124** PDF preprint(s)
+**189 community-verified proof(s) merged** · **52** solved · **91** partial · **47** refuted · **124** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-CG-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0006) | What is the sharp asymptotic order of planar unit distances? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CG-0006.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51823789498) |
+| [`CS-C-CRYP-0198`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0198) | Stănică's conjecture: does the swapped inverse function on $\mathbb F_{2^n}$, $n\ge4$, have $c… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0198.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51823151158) |
 | [`CS-D-LANG-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0148) | Is every fixed-point combinator in the pure $\lambda$-calculus a least fixed-point combinator? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-LANG-0148.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51818647469) |
 | [`CS-B-ROUT-0016`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0016) | Li–Lu–Yang conjecture: only rotations need $n-1$ matching steps on a cycle | `regime-even-n` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0016.regime-even-n.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51817568612) |
 | [`CS-F-INFO-0021`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0021) | Maximum length of Singleton-optimal locally repairable codes | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-INFO-0021.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51816953769) |
@@ -122,8 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-OPT-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0017) | Is the integrality gap of asymmetric TSP equal to two? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-OPT-0017.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51814876163) |
 | [`CS-F-CG-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0018) | Is the page number of upward planar graphs bounded? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CG-0018.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51814159433) |
 | [`CS-F-LOG-0015`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0015) | The Madlener–Otto conjecture: are groups with finite complete length-reducing rewriting system… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0015.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51813425464) |
-| [`CS-B-NET-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0012) | The optimal competitive ratio of oblivious routing in directed graphs | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-NET-0012.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51812840824) |
-| [`CS-H-OL-0055`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0055) | The optimal randomized competitive ratio for list update | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0055.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51811898254) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
