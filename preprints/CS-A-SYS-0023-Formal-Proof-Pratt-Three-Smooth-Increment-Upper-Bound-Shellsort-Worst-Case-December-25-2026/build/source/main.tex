@@ -1,0 +1,204 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Formal Proof of Pratt's Three-Smooth Increment Upper Bound for the Worst-Case Complexity of Shellsort}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the Boundless Research Lean~4 cloud Comparator.
+This technical report documents the formal verification record and does not supersede or diminish the solution author's primary authorship, inventorship, or derivative intellectual property rights in subsequent publications or patents.}}
+
+\date{December 25, 2026}
+
+\interfootnotelinepenalty=10000
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 proof of the upper-bound track (\texttt{upper}, status: \texttt{partial}) for Boundless Research Open Problem \texttt{CS-A-SYS-0023}, which asks whether the worst-case comparison complexity $S(N)$ of Shellsort over all increment sequences is $\Theta(N (\log N)^2)$. We formalize Vaughan Pratt's landmark 1972 theorem showing that the $3$-smooth increment sequence $\{2^a 3^b \le N\}$ in descending order sorts every $N$-element input in worst-case comparison cost at most $(8 / (\ln 2)^2) N (\ln N)^2 \approx 16.651\, N (\ln N)^2 = O(N (\log N)^2)$. The $943$-line formalization proves from first principles: (i) that $h$-insertion sort establishes $h$-sortedness (\texttt{insertionPairs\_sorted}); (ii) that $h$-insertion sort preserves $k$-sortedness for every $k \in \mathbb{N}$ via threshold-count monotonicity (\texttt{insertionPairs\_preserves\_k\_sorted}); (iii) that any array that is simultaneously $2h$-sorted and $3h$-sorted has every $h$-step inversion confined to adjacent residue positions, bounding the $h$-inversion count by $N$ (\texttt{invCount\_le\_of\_two\_three}) and the pass comparison cost by $2N$; and (iv) that $|\{2^a 3^b \le N\}| \le (\lfloor \log_2 N \rfloor + 1)(\lfloor \log_3 N \rfloor + 1) \le (4 / (\ln 2)^2) (\ln N)^2$. All results are verified in Lean~4 without custom axioms.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Invented by Donald Shell~\cite{shell1959high} in 1959, \emph{Shellsort} is one of the oldest and most practically influential comparison-based sorting algorithms. Given an input array $v$ of length $N$ and a strictly decreasing sequence of positive integer increments $h_1 > h_2 > \cdots > h_m = 1$, Shellsort performs $m$ passes: in the $t$-th pass, it applies insertion sort independently to each of the $h_t$ interleaved sublists of indices congruent modulo $h_t$ (an \emph{$h_t$-sort}). Because $h_m = 1$, the final pass is ordinary insertion sort, guaranteeing correctness for every admissible increment sequence.
+
+Despite the algorithm's simplicity, determining the optimal asymptotic worst-case comparison complexity $S(N)$ over \emph{all} increment sequences remains one of the most famous open problems in the analysis of algorithms~\cite{knuth1998taocp3,sedgewick1996analysis}. In his 1972 Stanford dissertation, Vaughan Pratt~\cite{pratt1972shellsort} proved that the $3$-smooth increment sequence $H_{\mathrm{Pratt}}(N) = \{2^a 3^b \le N : a, b \in \mathbb{N}\}$ achieves worst-case running time $O(N (\log N)^2)$---and remarkably, no increment sequence with $o(N (\log N)^2)$ worst-case complexity has been discovered in over fifty years! On the lower-bound side, Plaxton, Poonen, and Suel~\cite{plaxton1992shellsort} proved the strongest known general lower bound $S(N) = \Omega\bigl(N (\log N / \log\log N)^2\bigr)$, leaving a stubborn $(\log\log N)^2$ gap.
+
+\begin{table}[h]
+\centering
+\caption{Landmark worst-case complexity bounds for Shellsort increment sequences~\cite{shell1959high,pratt1972shellsort,plaxton1992shellsort,knuth1998taocp3}.}
+\label{tab:shellsort-history}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Increment Family / Result & Worst-Case Cost & Reference \\
+\midrule
+Shell's original $\lfloor N / 2^k \rfloor$ & $\Theta(N^2)$ & Shell (1959) \\
+Hibbard $2^k - 1$ & $\Theta(N^{3/2})$ & Knuth (1998) \\
+Sedgewick $4^k + 3\cdot 2^{k-1} + 1$ & $O(N^{4/3})$ & Sedgewick (1996) \\
+Pratt $3$-smooth $\{2^a 3^b \le N\}$ & $O(N (\log N)^2)$ (certified here) & Pratt (1972) \\
+General Lower Bound (all sequences) & $\Omega(N (\log N / \log\log N)^2)$ & Plaxton--Poonen--Suel (1992) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Boundless Research Open Problem \texttt{CS-A-SYS-0023} asks whether $S(N) = \Theta(N (\log N)^2)$. This report documents the complete Lean~4 formalization of the upper-bound track $S(N) \le C \cdot N (\ln N)^2$ with explicit constant $C = 8 / (\ln 2)^2$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $v : \mathbb{N} \to \mathbb{N}$ represent an array of length $N$ on indices $\{0, 1, \dots, N-1\}$. A sequence of increments $H$ is \emph{admissible} (\texttt{Admissible H}) if every $h \in H$ satisfies $h \ge 1$ and the last element of $H$ is $1$.
+
+\begin{definition}[$h$-Sortedness, $h$-Inversions, and Pratt's Sequence]\label{def:shell-defs}
+\begin{enumerate}[nosep]
+  \item An array $v$ is \emph{$h$-sorted} on $[0, N)$, written $\mathrm{HSorted}(N, h, v)$, if $v(i) \le v(i + h)$ for all $i$ with $i + h < N$.
+  \item The \emph{$h$-inversion count} of $v$ on $[0, N)$ is
+  \[
+    \mathrm{invCount}(N, h, v) \;:=\; \bigl|\{\, (i, j) \in [0, N)^2 : i < j,\; i \equiv j \pmod{h},\; v(j) < v(i) \,\}\bigr|.
+  \]
+  \item For $N \ge 2$, Pratt's $3$-smooth increment sequence \texttt{smoothSeq N} is the deduplicated, strictly decreasing list of all integers $2^a 3^b \le N$ with $0 \le a \le \lfloor \log_2 N \rfloor$ and $0 \le b \le \lfloor \log_3 N \rfloor$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Result --- Pratt's Upper Bound for Shellsort]\label{thm:main-shellsort}
+Let $C = 8 / (\ln 2)^2 \approx 16.651$. For every $N \ge 2$, the sequence $H = \mathrm{smoothSeq}(N)$ is admissible, and for every input array $v : \mathbb{N} \to \mathbb{N}$, the total Shellsort comparison cost satisfies
+\[
+  \mathrm{shellCost}(N, H, v) \;\le\; \frac{8}{(\ln 2)^2}\, N (\ln N)^2.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Pratt's proof rests on a celebrated synergy between two elementary combinatorial invariants---the \emph{persistence of $k$-sortedness} and the \emph{Frobenius coin problem for $\{2, 3\}$}---both of which are formalized completely from scratch:
+
+\begin{enumerate}
+  \item \textbf{Preservation of $k$-Sortedness via Threshold Counting.} The most delicate theorem in Shellsort theory is that $h$-sorting a $k$-sorted array never destroys $k$-sortedness! The formal proof (\texttt{insertionPairs\_preserves\_k\_sorted}) avoids subtle permutation-tracking arguments by using \emph{threshold counts}: for any residue class $r < h$ and threshold $T \in \mathbb{N}$, define
+  \[
+    \mathrm{countLE}(N, h, r, T, v) \;=\; \bigl|\{\, i < N : i \equiv r \pmod{h} \text{ and } v(i) \le T \,\}\bigr|.
+  \]
+  Because $h$-insertion sort only swaps elements within the same residue class modulo $h$, it preserves $\mathrm{countLE}(N, h, r, T, \cdot)$ for every $r, T$ (\texttt{countLE\_insertionPairs}). Since an array is $k$-sorted iff for every $r, T$ the number of elements $\le T$ in residue class $r$ dominates the shifted count in residue class $(r + k) \bmod h$ (adjusted for boundary indices), sorting each residue class into non-decreasing order preserves $k$-sortedness automatically!
+
+  \item \textbf{Frobenius $\{2, 3\}$ Lemma and Linear Per-Pass Cost.} Every integer $m \ge 2$ can be written as $m = 2p + 3q$ with $p, q \in \mathbb{N}$ (indeed, $2 = 2\cdot 1$, $3 = 3\cdot 1$, and $m \ge 4$ follows by adding $2$ inductively). Consequently, if $v$ is simultaneously $2h$-sorted and $3h$-sorted, then $v(i) \le v(i + mh)$ for \emph{all} $m \ge 2$ (\texttt{hsorted\_two\_three\_ge2})! The only possible $h$-inversions $(i, i + mh)$ are therefore adjacent pairs with $m = 1$ ($j = i + h$). There are at most $N$ such pairs, so $\mathrm{invCount}(N, h, v) \le N$ (\texttt{invCount\_le\_of\_two\_three}). Because each comparison-exchange during $h$-insertion sort either terminates an inner loop (at most $N$ non-swapping comparisons total) or swaps an adjacent inverted pair (decreasing $\mathrm{invCount}$ by strictly $1$, \texttt{invCount\_compareExchange\_adj}), the entire $h$-sort pass executes at most $N + \mathrm{invCount}(N, h, v) \le 2N$ comparisons!
+
+  \item \textbf{Counting $3$-Smooth Increments.} Because \texttt{smoothSeq N} is sorted in strictly decreasing order, whenever an increment $h = 2^a 3^b \le N$ is processed, both $2h$ (if $\le N$; otherwise $2h$-sortedness holds vacuously via \texttt{HSorted\_of\_ge}) and $3h$ (likewise) have \emph{already} been processed and preserved! Summing $2N$ over all $|H| \le (\lfloor \log_2 N \rfloor + 1)(\lfloor \log_3 N \rfloor + 1)$ increments yields $\mathrm{shellCost} \le 2N \cdot (4 / (\ln 2)^2)(\ln N)^2 = (8 / (\ln 2)^2) N (\ln N)^2$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Correctness and $k$-Sortedness Preservation of $h$-Insertion Sort}
+
+\begin{lemma}[Correctness and Preservation of $k$-Sortedness]\label{lem:hsort-pres}
+Let $h \ge 1$, $k \ge 1$, and let $v' = \mathrm{run}(N, \mathrm{insertionPairs}(N, h), v)$ be the result of $h$-insertion sort on $v$. Then:
+\begin{enumerate}[nosep]
+  \item $\mathrm{HSorted}(N, h, v')$ holds (\texttt{insertionPairs\_sorted});
+  \item if $\mathrm{HSorted}(N, k, v)$ holds, then $\mathrm{HSorted}(N, k, v')$ also holds (\texttt{insertionPairs\_preserves\_k\_sorted}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (1), the loop invariant \texttt{InsertStepInv h M t w} tracks that the prefix $[0, M)$ is $h$-sorted except possibly at the active bubbling index $t$, which decreases by $h$ on each swap (\texttt{insertStep\_run}). Inducting $M$ from $0$ to $N$ establishes $\mathrm{HSorted}(N, h, v')$.
+
+For (2), every comparator in $\mathrm{insertionPairs}(N, h)$ acts on indices $(i, j)$ with $i \equiv j \pmod{h}$, so it acts as a bijection within each residue class modulo $h$ and leaves $\mathrm{countLE}(N, h, r, T, \cdot)$ invariant (\texttt{countLE\_insertionPairs}). Suppose $i + k < N$ and set $T = v'(i + k)$. Since $v'$ is $h$-sorted, the indices $j < N$ in residue class $r_2 = (i + k) \bmod h$ with $v'(j) \le T$ include every index $\le i + k$ in class $r_2$. For each such index $j$ with $j \ge k$, the pre-sortedness $\mathrm{HSorted}(N, k, v)$ injects $j \mapsto j - k$ into elements $\le T$ of residue class $r_1 = i \bmod h$ in $v$, forcing $\mathrm{countLE}(N, h, r_1, T, v') = \mathrm{countLE}(N, h, r_1, T, v)$ to be at least the rank of $i$ in class $r_1$. Because class $r_1$ is sorted in $v'$, this forces $v'(i) \le T = v'(i + k)$.
+\end{proof}
+
+\subsection{Frobenius $\{2, 3\}$ Inversion Bound and Pass Cost}
+
+\begin{lemma}[Frobenius $\{2, 3\}$ Bound and Per-Pass Cost]\label{lem:frob-cost}
+Suppose $h \ge 1$ and $v$ satisfies both $\mathrm{HSorted}(N, 2h, v)$ and $\mathrm{HSorted}(N, 3h, v)$. Then:
+\begin{enumerate}[nosep]
+  \item for every $m \ge 2$ and $i$ with $i + mh < N$, $v(i) \le v(i + mh)$ (\texttt{hsorted\_two\_three\_ge2});
+  \item $\mathrm{invCount}(N, h, v) \le N$ (\texttt{invCount\_le\_of\_two\_three});
+  \item the $h$-insertion sort pass uses at most $N + \mathrm{invCount}(N, h, v) \le 2N$ comparisons (\texttt{runCount\_snd\_le\_invCount}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (1), write $m = 2q + 3r$ (explicitly: if $m$ is even, $r = 0, q = m/2$; if $m \ge 3$ is odd, $r = 1, q = (m - 3)/2$) and apply transitivity via \texttt{HSorted\_mul} for $2h$ and $3h$. For (2), any $h$-inversion $(i, j)$ satisfies $j = i + mh$ with $m \ge 1$ and $v(j) < v(i)$; by (1), $m$ cannot be $\ge 2$, so $j = i + h$, giving at most $N$ inverted pairs. For (3), every swapping comparison strictly decreases $\mathrm{invCount}$ by $1$ (\texttt{invCount\_compareExchange\_adj}), while at most $N$ non-swapping comparisons occur (one per insertion step), yielding total cost $\le N + N = 2N$.
+\end{proof}
+
+\begin{table}[h]
+\centering
+\caption{Growth of Pratt's $3$-smooth increment count $|\mathrm{smoothSeq}(N)|$ versus the formal upper bound $(4 / (\ln 2)^2)(\ln N)^2$ and per-element worst-case bound.}
+\label{tab:pratt-growth}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Input Size $N$ & $|\mathrm{smoothSeq}(N)|$ & $(\lfloor \log_2 N \rfloor + 1)(\lfloor \log_3 N \rfloor + 1)$ & $(4/(\ln 2)^2)(\ln N)^2$ & Formal Cost / $N$ \\
+\midrule
+$16$ & $9$ & $15$ & $64.0$ & $\le 128.0$ \\
+$64$ & $17$ & $28$ & $144.0$ & $\le 288.0$ \\
+$256$ & $27$ & $54$ & $256.0$ & $\le 512.0$ \\
+$1{,}024$ & $40$ & $77$ & $400.0$ & $\le 800.0$ \\
+$65{,}536$ & $91$ & $187$ & $1{,}024.0$ & $\le 2{,}048.0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-shellsort}]
+By \texttt{smoothSeq\_admissible}, $H = \mathrm{smoothSeq}(N)$ is strictly decreasing (\texttt{smoothSeq\_pairwise\_gt}) and ends in $1$ (\texttt{smoothSeq\_getLast}). Inducting over prefixes of $H$ (\texttt{shellCost\_split\_bound}): before each pass $h \in H$, Lemma~\ref{lem:hsort-pres} guarantees that $v$ is $k$-sorted for every previously executed $k > h$ in $H$, and in particular for $2h$ and $3h$ (either because $2h, 3h \in H$ appear earlier, or because $2h > N$ / $3h > N$ so sortedness holds vacuously via \texttt{HSorted\_of\_ge}). Thus Lemma~\ref{lem:frob-cost} bounds each pass by $2N$, giving $\mathrm{shellCost}(N, H, v) \le 2N \cdot |H|$.
+
+Finally, $|H| \le (\lfloor \log_2 N \rfloor + 1)(\lfloor \log_3 N \rfloor + 1)$ (\texttt{smoothSeq\_length\_le}). For $N \ge 2$, $\ln N / \ln 2 \ge 1$ and $\ln 3 \ge \ln 2$, so $\lfloor \log_2 N \rfloor + 1 \le 2 \ln N / \ln 2$ and $\lfloor \log_3 N \rfloor + 1 \le 2 \ln N / \ln 2$. Multiplying gives $|H| \le (4 / (\ln 2)^2)(\ln N)^2$, and therefore $\mathrm{shellCost}(N, H, v) \le (8 / (\ln 2)^2) N (\ln N)^2$ (\texttt{upper\_proof}).
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+The formalization establishes Pratt's theorem cleanly with explicit constant $8 / (\ln 2)^2 \approx 16.651$. Note that the triangular region $\{a \ln 2 + b \ln 3 \le \ln N\}$ actually has area $\frac{(\ln N)^2}{2 \ln 2 \ln 3} \approx 0.656 (\ln N)^2$, so the true leading constant of Pratt's algorithm is $\approx 1.31\, N (\ln N)^2$; bounding the triangle by its enclosing rectangle $(\lfloor \log_2 N \rfloor + 1)(\lfloor \log_3 N \rfloor + 1)$ trades a small constant factor for a completely elementary real-analytic finish.
+
+The open lower-bound half of \texttt{CS-A-SYS-0023}---closing the gap between Plaxton--Poonen--Suel's $\Omega(N (\log N / \log\log N)^2)$ and Pratt's $O(N (\log N)^2)$---remains one of the crown jewels of algorithm analysis. Either removing the $(\log\log N)^2$ denominator from the lower bound or constructing a non-smooth increment sequence achieving $o(N (\log N)^2)$ would resolve a $54$-year-old open question.
+
+\section{Formal Verification and Audit Trail}
+
+The upper-bound proof was verified in Lean~4 by the Boundless Research cloud Comparator without custom axioms, \texttt{sorry}, or \texttt{native\_decide}. Table~\ref{tab:audit-shell} records the verification metadata.
+
+\begin{table}[h]
+\centering
+\caption{Formal verification audit trail for \texttt{CS-A-SYS-0023} (\texttt{upper} track).}
+\label{tab:audit-shell}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-A-SYS-0023} / \texttt{upper} / \texttt{partial} \\
+Target Module & \texttt{Boundless.Problems.Curated.ShellsortWorstCase} \\
+Target Theorem & \texttt{BR.solution : ShellsortWorstCase.Upper} \\
+Proof Source File & \texttt{proofs/CS-A-SYS-0023.upper.lean} ($943$ lines) \\
+Proof Author / Commit & \texttt{@tonerio} / \texttt{ae8362b05e4b548aaf322823e6c1adaa56080a86} \\
+Key Lemmas & \texttt{insertionPairs\_sorted}, \texttt{insertionPairs\_preserves\_k\_sorted}, \\
+ & \texttt{hsorted\_two\_three\_ge2}, \texttt{invCount\_le\_of\_two\_three}, \\
+ & \texttt{runCount\_snd\_le\_invCount}, \texttt{smoothSeq\_length\_le}, \texttt{upper\_proof} \\
+Axiom Check & Standard Lean~4 axioms only (no \texttt{sorry}, no \texttt{native\_decide}) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51770010495} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank \texttt{@tonerio} for contributing the Lean~4 formalization of Pratt's $3$-smooth Shellsort upper bound. No external problem sponsor is registered for \texttt{CS-A-SYS-0023}. Verification infrastructure is maintained by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

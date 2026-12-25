@@ -1,0 +1,214 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Kernel-Certified One-Hundred-Ninety-One-Edge Snake-in-the-Box Code in the Nine-Dimensional Hypercube}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} Shaowei Wang (\texttt{@ShaoweiWangGZHU}, GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the Boundless Research Lean~4 cloud Comparator.
+This technical report documents the formal verification record and does not supersede or diminish the solution author's primary authorship, inventorship, or derivative intellectual property rights in subsequent publications or patents.}}
+
+\date{December 25, 2026}
+
+\interfootnotelinepenalty=10000
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 proof of the lower-bound track (\texttt{lower}, status: \texttt{partial}) for Boundless Research Open Problem \texttt{CS-F-INFO-0020}, which asks for the maximum number of edges $s(9)$ of a snake-in-the-box (induced path) in the $9$-dimensional binary hypercube $Q_9$, and specifically whether $s(9) = 191$. We formalize an explicit $192$-vertex ($191$-edge) snake $v_0, v_1, \dots, v_{191} \in \{0, 1\}^9$ starting at $0 = 000000000_2$ and ending at $247 = 011110111_2$ (Hamming distance $7$). Rather than checking all $\binom{192}{2} = 18{,}336$ vertex pairs directly, the proof introduces an inverse position lookup table \texttt{pos2D} over all $512$ vertices of $Q_9$ and verifies only the $192 \times 9 = 1{,}728$ hypercube-neighbor incidences (partitioned into $16$ row checks of $12$ vertices each via kernel \texttt{decide}). Combined with an algebraic proof that Hamming distance $1$ is characterized by single-bit XOR (\texttt{decode\_flipBit}) and bijection between $\mathrm{Fin}\,9 \to \mathrm{Bool}$ and $\{0, \dots, 511\}$ (\texttt{encode\_decode}), this certifies $s(9) \ge 191$ without custom axioms or \texttt{native\_decide}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Introduced by Kautz~\cite{kautz1958unit} in 1958 to design error-detecting unit-distance codes for analog-to-digital conversion, a \emph{snake-in-the-box} (or simply \emph{snake}) of length $L$ in the $n$-dimensional binary hypercube $Q_n = (\{0, 1\}^n, E_n)$ is an induced path $w_0, w_1, \dots, w_L$ of $L + 1$ distinct binary words such that consecutive words differ in exactly one coordinate ($d_H(w_i, w_{i+1}) = 1$) while every pair of non-consecutive words differs in at least two coordinates ($d_H(w_i, w_j) \ge 2$ whenever $|i - j| \ge 2$). In coding theory, this chordless-path condition guarantees that any single-bit transmission error on a codeword $w_i$ either moves to an adjacent codeword $w_{i\pm 1}$ (a minimal quantization perturbation) or lands outside the code altogether (immediately detectable).
+
+Let $s(n)$ denote the maximum number of edges $L$ of a snake in $Q_n$. Determining exact values of $s(n)$ is a classic hard benchmark in combinatorial optimization, coding theory, and heuristic search~\cite{abbott1991snakes,casella2005using,kinny2012new}. Exact values are known only up to $n = 8$, where $s(8) = 98$ was settled by exhaustive branch-and-bound search. For $n = 9$, Kinny~\cite{kinny2012new} discovered a record snake of length $191$ (comprising $192$ vertices out of $512$), while the best known upper bounds remain above $191$.
+
+\begin{table}[h]
+\centering
+\caption{Known exact values and record lower bounds for the maximum snake length $s(n)$ in $Q_n$~\cite{abbott1991snakes,kinny2012new}.}
+\label{tab:snake-history}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Dimension $n$ & Vertices $|Q_n| = 2^n$ & Best Known $s(n)$ & Vertices in Snake & Status \\
+\midrule
+$5$ & $32$ & $13$ & $14$ & Exact \\
+$6$ & $64$ & $26$ & $27$ & Exact \\
+$7$ & $128$ & $50$ & $51$ & Exact \\
+$8$ & $256$ & $98$ & $99$ & Exact \\
+$9$ & $512$ & $191$ (certified here) & $192$ & Open ($s(9) \ge 191$) \\
+$10$ & $1{,}024$ & $373$ & $374$ & Open \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Boundless Research Open Problem \texttt{CS-F-INFO-0020} asks whether $s(9) = 191$. This report documents the formal verification of the lower-bound track $s(9) \ge 191$ in Lean~4, turning the $192$-vertex witness into an axiom-free, $O(n \cdot L)$ kernel-certified theorem.
+
+\section{Formal Setting, Notation, and Main Result}
+
+We identify vertices of the $9$-cube $Q_9$ with Boolean functions $w : \mathrm{Fin}\,9 \to \mathrm{Bool}$, equipped with Hamming distance
+\[
+  d_H(u, v) \;:=\; \bigl|\{\, k \in \mathrm{Fin}\,9 : u(k) \ne v(k) \,\}\bigr|.
+\]
+To enable fast integer arithmetic in the kernel, we define the bit-encoding and decoding maps between $\{0, \dots, 511\}$ and $\mathrm{Fin}\,9 \to \mathrm{Bool}$:
+\[
+  \mathrm{decode}(m)(k) \;:=\; \bigl((m / 2^k) \bmod 2 == 1\bigr),
+  \qquad
+  \mathrm{encode}(w) \;:=\; \sum_{k=0}^{8} \mathbf{1}_{w(k)} \cdot 2^k,
+\]
+along with single-bit flip $\mathrm{flipBit}(m, k) := m \oplus 2^k$ (\texttt{flipBit n k}).
+
+\begin{definition}[Witness Snake and Inverse Position Table]\label{def:snake9}
+The $192$ vertices of the witness snake are stored in a $16 \times 12$ table \texttt{verts2D}, indexed by $\mathrm{getV}(i) := \texttt{verts2D}[i / 12][i \bmod 12] \in \{0, \dots, 511\}$ for $0 \le i < 192$. The complementary $16 \times 32$ inverse lookup table \texttt{pos2D} defines $\mathrm{getPos}(x) := \texttt{pos2D}[x / 32][x \bmod 32]$ for $0 \le x < 512$, storing $i$ if $x = \mathrm{getV}(i)$ and the sentinel value $999$ if $x$ does not lie on the snake.
+\end{definition}
+
+\begin{table}[h]
+\centering
+\caption{Verified coordinate-transition distribution across the $9$ dimensions of the $191$-edge witness snake in $Q_9$ (start vertex $v_0 = 0$, end vertex $v_{191} = 247$, $d_H(v_0, v_{191}) = 7$).}
+\label{tab:snake9-dims}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Coordinate $k$ & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & Total \\
+\midrule
+Edge Flips & $29$ & $33$ & $25$ & $52$ & $19$ & $21$ & $7$ & $3$ & $2$ & $191$ \\
+Share (\%) & $15.2$ & $17.3$ & $13.1$ & $27.2$ & $9.9$ & $11.0$ & $3.7$ & $1.6$ & $1.0$ & $100.0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Result --- Lower Bound for $s(9)$]\label{thm:main-snake9}
+The sequence $f : \mathrm{Fin}\,192 \to (\mathrm{Fin}\,9 \to \mathrm{Bool})$ defined by $f(i) = \mathrm{decode}(\mathrm{getV}(i))$ satisfies:
+\begin{enumerate}[nosep]
+  \item $d_H(f(i), f(i + 1)) = 1$ for every $0 \le i < 191$;
+  \item $d_H(f(i), f(j)) \ge 2$ for every $i, j \in \mathrm{Fin}\,192$ with $i + 2 \le j$.
+\end{enumerate}
+Consequently, $s(9) \ge 191$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+A naive verification of the induced-path property over $192$ vertices requires checking $\binom{192}{2} = 18{,}336$ pairwise Hamming distances. The proof reduces this quadratic check by more than an order of magnitude to a linear $O(n \cdot L)$ check ($192 \times 9 = 1{,}728$ neighbor lookups) using an inverse-table certificate:
+
+\begin{enumerate}
+  \item \textbf{Bijective Bit-Vector Encoding.} The lemmas \texttt{encode\_decode}, \texttt{flipBit\_lt}, \texttt{decode\_flipBit}, and \texttt{hamming\_decode} establish that \texttt{decode} is a bijection between $\{0, \dots, 511\}$ and $\mathrm{Fin}\,9 \to \mathrm{Bool}$ that intertwines bitwise XOR with single-coordinate negation and maps integer Hamming distance \texttt{distNat} to exact Finset-filter Hamming distance.
+
+  \item \textbf{Linear-Time Inverse-Table Certification (\texttt{checkRow}).} For each of the $16$ rows $r \in \{0, \dots, 15\}$ (covering $12$ consecutive snake vertices $i = 12r + c$ each), the Boolean predicate \texttt{checkRow r} verifies four invariants simultaneously:
+  \begin{itemize}[nosep]
+    \item $v_i < 512$ (valid vertex in $Q_9$);
+    \item $\mathrm{getPos}(v_i) = i$ (which immediately proves injectivity: $v_i = v_j \implies i = j$);
+    \item if $i < 191$, then $\mathrm{distNat}(v_i, v_{i+1}) = 1$ (valid path step);
+    \item for every coordinate $k \in \mathrm{Fin}\,9$, the $k$-th hypercube neighbor $u = \mathrm{flipBit}(v_i, k)$ satisfies either $\mathrm{getPos}(u) = 999$ (not on the snake) or $|\mathrm{getPos}(u) - i| \le 1$ (only consecutive snake vertices can be adjacent in $Q_9$!).
+  \end{itemize}
+  Splitting the $192$ checks into $16$ separate \texttt{decide} lemmas (\texttt{h\_row\_0} through \texttt{h\_row\_15}) keeps every kernel reduction goal tiny and fast.
+
+  \item \textbf{From Neighbor Non-Adjacency to $d_H \ge 2$.} For any $i + 2 \le j$, if $d_H(f(i), f(j)) < 2$, then either $d_H = 0$ (contradicting injectivity from $\mathrm{getPos}(v_i) = i$) or $d_H = 1$. In the latter case, the unique differing coordinate $k$ satisfies $f(j) = \mathrm{decode}(\mathrm{flipBit}(v_i, k))$, hence $v_j = \mathrm{flipBit}(v_i, k)$ by \texttt{encode\_decode}, and the fourth invariant forces $|j - i| \le 1$, contradicting $i + 2 \le j$!
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Hypercube Encoding and Single-Bit Flip Algebra}
+
+\begin{lemma}[Encoding Soundness and Hamming-Distance Equivalence]\label{lem:enc-ham}
+For all $a, b, m < 512$ and $k, i \in \mathrm{Fin}\,9$:
+\begin{enumerate}[nosep]
+  \item $\mathrm{encode}(\mathrm{decode}(m)) = m$ (\texttt{encode\_decode});
+  \item $\mathrm{flipBit}(m, k) < 512$ (\texttt{flipBit\_lt}) and $\mathrm{decode}(\mathrm{flipBit}(m, k))(i) = \text{if } i = k \text{ then } \neg\mathrm{decode}(m)(i) \text{ else } \mathrm{decode}(m)(i)$ (\texttt{decode\_flipBit});
+  \item $\mathrm{distNat}(a, b) = \bigl|\{\, k \in \mathrm{Fin}\,9 : \mathrm{decode}(a)(k) \ne \mathrm{decode}(b)(k) \,\}\bigr|$ (\texttt{hamming\_decode}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Items (1) and (3) follow by expanding the $9$-term sum over $\mathrm{Fin}\,9$ and applying \texttt{bitNat\_mod2} and \texttt{omega} on binary base-$2$ digits. Item (2) follows from \texttt{decode\_eq\_testBit} ($\mathrm{decode}(m)(j) = m.\mathrm{testBit}(j)$) together with \texttt{Nat.testBit\_xor} and the identity $(2^k).\mathrm{testBit}(i) = (i == k)$.
+\end{proof}
+
+\subsection{Row-Partitioned Kernel Certification and Main Theorem}
+
+\begin{lemma}[Unified Vertex Properties]\label{lem:row-props}
+For every $i < 192$, the following four properties hold simultaneously (\texttt{row\_props}):
+\begin{enumerate}[nosep]
+  \item $\mathrm{getV}(i) < 512$;
+  \item $\mathrm{getPos}(\mathrm{getV}(i)) = i$;
+  \item if $i < 191$, then $\mathrm{distNat}(\mathrm{getV}(i), \mathrm{getV}(i + 1)) = 1$;
+  \item for every $k \in \mathrm{Fin}\,9$, letting $p = \mathrm{getPos}(\mathrm{flipBit}(\mathrm{getV}(i), k))$, either $p = 999$, $p = i + 1$, or $p + 1 = i$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Writing $i = 12r + c$ with $r = \lfloor i / 12 \rfloor < 16$ and $c = i \bmod 12 < 12$, the $16$ kernel lemmas \texttt{h\_row\_0}--\texttt{h\_row\_15} assemble via \texttt{interval\_cases} into $\forall r < 16,\; \mathrm{checkRow}(r) = \mathrm{true}$ (\texttt{h\_checkRow}). Unpacking the nested \texttt{List.all} checks over $c \in \{0, \dots, 11\}$ and $k \in \{0, \dots, 8\}$ yields all four conjuncts.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-snake9}]
+First, for any $i < 191$, Lemma~\ref{lem:row-props}(3) and Lemma~\ref{lem:enc-ham}(3) give $d_H(f(i), f(i+1)) = \mathrm{distNat}(\mathrm{getV}(i), \mathrm{getV}(i+1)) = 1$.
+
+Second, let $i, j \in \mathrm{Fin}\,192$ with $i + 2 \le j$, and suppose for contradiction that $d_H(f(i), f(j)) < 2$.
+\begin{itemize}[nosep]
+  \item \emph{Case $d_H = 0$:} Then $f(i) = f(j)$ pointwise, so applying \texttt{encode} and Lemma~\ref{lem:enc-ham}(1) gives $\mathrm{getV}(i) = \mathrm{getV}(j)$. Applying \texttt{getPos} and Lemma~\ref{lem:row-props}(2) forces $i = j$, contradicting $i + 2 \le j$.
+  \item \emph{Case $d_H = 1$:} The filter $\{k \in \mathrm{Fin}\,9 : f(i)(k) \ne f(j)(k)\}$ is a singleton $\{k\}$. By Lemma~\ref{lem:enc-ham}(2), $f(j) = \mathrm{decode}(\mathrm{flipBit}(\mathrm{getV}(i), k))$, and applying \texttt{encode} yields $\mathrm{getV}(j) = \mathrm{flipBit}(\mathrm{getV}(i), k)$. Evaluating \texttt{getPos} on both sides and combining Lemma~\ref{lem:row-props}(2) and (4) gives $j \in \{999, i + 1, i - 1\}$. Since $j < 192$ and $i + 2 \le j$, all three cases are impossible (\texttt{lower\_proof}).
+\end{itemize}
+Hence $d_H(f(i), f(j)) \ge 2$ for all non-consecutive indices, proving $s(9) \ge 191$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+Table~\ref{tab:snake9-dims} highlights an intriguing structural asymmetry of the $191$-edge witness snake: coordinates $0$--$5$ absorb $179$ of the $191$ transitions ($93.7\%$), while dimensions $6, 7, 8$ are flipped only $7$, $3$, and $2$ times respectively---reflecting the hierarchical ``subcube-gluing'' structure characteristic of long snakes in high dimensions~\cite{kinny2012new}.
+
+The complementary upper-bound question for \texttt{CS-F-INFO-0020}---proving $s(9) \le 191$ or finding a $192$-edge snake---remains open. Because every vertex of a snake has degree $2$ inside the snake and $n - 2 = 7$ forbidden neighbors outside it, double-counting edges between the snake and its complement yields only the coarse upper bound $s(9) \le 255$; tightening this to $191$ requires deep symmetry-broken branch-and-bound or SAT/ILP encodings over $Q_9$.
+
+\section{Formal Verification and Audit Trail}
+
+The lower-bound proof was verified in Lean~4 by the Boundless Research cloud Comparator without custom axioms, \texttt{sorry}, or \texttt{native\_decide}. Table~\ref{tab:audit-snake9} summarizes the verification audit trail.
+
+\begin{table}[h]
+\centering
+\caption{Formal verification audit trail for \texttt{CS-F-INFO-0020} (\texttt{lower} track).}
+\label{tab:audit-snake9}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-F-INFO-0020} / \texttt{lower} / \texttt{partial} \\
+Target Module & \texttt{Boundless.Problems.Curated.SnakeInTheBoxNine} \\
+Target Theorem & \texttt{BR.solution : SnakeInTheBoxNine.Lower} \\
+Proof Source File & \texttt{proofs/CS-F-INFO-0020.lower.lean} ($286$ lines) \\
+Proof Author / Commit & Shaowei Wang (\texttt{@ShaoweiWangGZHU}) / \texttt{3ae985d33ed9bffb65d5ecc9df9dba7cbf48dcc6} \\
+Key Lemmas & \texttt{encode\_decode}, \texttt{flipBit\_lt}, \texttt{decode\_flipBit}, \texttt{hamming\_decode}, \\
+ & \texttt{h\_row\_0}--\texttt{h\_row\_15}, \texttt{h\_checkRow}, \texttt{row\_props}, \texttt{lower\_proof} \\
+Axiom Check & Standard Lean~4 axioms only (no \texttt{sorry}, no \texttt{native\_decide}) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51766987508} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank Shaowei Wang (\texttt{@ShaoweiWangGZHU}) for contributing the Lean~4 formalization of the $191$-edge $Q_9$ snake-in-the-box witness and its linear-time inverse-table certificate. No external problem sponsor is registered for \texttt{CS-F-INFO-0020}. Verification infrastructure is maintained by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

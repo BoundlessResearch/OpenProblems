@@ -1,0 +1,198 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Bitmask-Certified Six-Color Sum-Free Partition Establishing That the Sixth Schur Number Is at Least Five Hundred Thirty-Seven}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the Boundless Research Lean~4 cloud Comparator.
+This technical report documents the formal verification record and does not supersede or diminish the solution author's primary authorship, inventorship, or derivative intellectual property rights in subsequent publications or patents.}}
+
+\date{December 25, 2026}
+
+\interfootnotelinepenalty=10000
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 proof of the lower-bound track (\texttt{lower}, status: \texttt{partial}) for Boundless Research Open Problem \texttt{MATH-CO-RAM-0026}, which asks for the sixth Schur number $S(6)$---the largest positive integer $n$ such that $\{1, \dots, n\}$ can be partitioned into six sum-free sets---and specifically whether $S(6) = 537$. We formalize an explicit palindromic $6$-coloring of $\{1, \dots, 537\}$ into six sum-free color classes of sizes $(76, 76, 88, 70, 76, 151)$. Rather than checking all $O(n^2) \approx 1.4 \times 10^5$ monochromatic pairs $(x, y)$ directly, the proof packs each color class into a $538$-bit natural-number bitmask \texttt{maskVal k} and certifies sum-freeness in $O(n)$ bitwise operations via the shift-and-mask identity $(M_k \gg x) \mathbin{\&} M_k = 0$ for every $x \in M_k$. Using a balanced binary-tree universal quantifier \texttt{allPow2} of depth $10$, both \texttt{checkMasks} and \texttt{checkColors} are certified by kernel \texttt{decide} in $146$ lines without custom axioms or \texttt{native\_decide}, proving $S(6) \ge 537$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In 1916, Issai Schur~\cite{schur1916kongruenz} proved that for every positive integer $r$, there exists a largest integer $S(r)$---the $r$-th \emph{Schur number}---such that $\{1, 2, \dots, S(r)\}$ can be partitioned into $r$ \emph{sum-free} sets $C_0, \dots, C_{r-1}$ (sets containing no triple $x, y, x + y$, with $x = y$ allowed). Originally introduced to study Fermat's Last Theorem modulo primes, Schur's theorem became one of the foundational pillars of Ramsey theory, tightly linked to multicolor triangle Ramsey numbers via the inequality $R_r(3) \ge S(r) + 2$~\cite{exoo1994lower}.
+
+Computing exact Schur numbers is extraordinarily difficult. The first four values $S(1) = 1$, $S(2) = 4$, $S(3) = 13$, and $S(4) = 44$ were established by 1961~\cite{baumert1965sum}, whereas $S(5) = 160$ resisted resolution for over fifty years until Marijn Heule~\cite{heule2018schur} settled it in 2018 with a $2$-petabyte DRAT SAT proof! For $r = 6$, Fredricksen and Sweet~\cite{fredricksen2000symmetric} established $S(6) \ge 536$ via symmetric sum-free partitions, and a recent refinement pushed the constructive lower bound to $S(6) \ge 537$ (referenced in the proof header as Z.~Chen, L.~Zhu, and F.~Long, 2026).
+
+\begin{table}[h]
+\centering
+\caption{Known exact values and lower bounds for the Schur numbers $S(r)$~\cite{baumert1965sum,fredricksen2000symmetric,heule2018schur}.}
+\label{tab:schur-history}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Colors $r$ & Best Known $S(r)$ & Recursive Bound $3 S(r-1) + 1$ & Status \\
+\midrule
+$1$ & $1$ & --- & Exact \\
+$2$ & $4$ & $4$ & Exact \\
+$3$ & $13$ & $13$ & Exact \\
+$4$ & $44$ & $40$ & Exact \\
+$5$ & $160$ & $133$ & Exact (Heule 2018) \\
+$6$ & $537$ (certified here) & $481$ & Open ($S(6) \ge 537$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Boundless Research Open Problem \texttt{MATH-CO-RAM-0026} asks whether $S(6) = 537$. This report documents the complete, axiom-free Lean~4 certification of $S(6) \ge 537$ via a bitmask shift-intersection verifier.
+
+\section{Formal Setting, Notation, and Main Result}
+
+The formal lower-bound target \texttt{SchurSix.Lower} asks for a coloring $c : \mathbb{N} \to \mathrm{Fin}\,6$ such that for all $x, y \in \mathbb{N}$ with $1 \le x$, $1 \le y$, and $x + y \le 537$, we do not have $c(x) = c(y) = c(x + y)$.
+
+\begin{definition}[Bit-Packed Coloring and Class Bitmasks]\label{def:schur6}
+The coloring $c : \mathbb{N} \to \mathrm{Fin}\,6$ is encoded in nine $180$-bit chunks \texttt{colChunk 0}--\texttt{colChunk 8} ($60$ integers per chunk, $3$ bits per integer):
+\[
+  \mathrm{colNat}(x) \;:=\; \bigl(\mathrm{colChunk}(\lfloor x / 60 \rfloor) \gg (3 \cdot (x \bmod 60))\bigr) \mathbin{\&} 7,
+\]
+with $\mathrm{colorFn}(x) := \langle \mathrm{colNat}(x), h \rangle$ when $\mathrm{colNat}(x) < 6$ (and $0$ otherwise). Independently, six $538$-bit natural numbers $M_0, \dots, M_5$ (\texttt{maskVal k}) encode the indicator bitmasks of the six color classes on $\{1, \dots, 537\}$.
+\end{definition}
+
+Table~\ref{tab:schur6-classes} displays the verified structural profile of the six color classes. Notably, the partition exhibits exact palindromic endpoint symmetry around $538$ ($\min C_k + \max C_k = 538$ for every $k \in \{0, \dots, 5\}$), with the central class $C_5$ spanning $[151, 387]$ and containing $151$ elements!
+
+\begin{table}[h]
+\centering
+\caption{Verified structural profile of the six sum-free color classes partitioning $\{1, \dots, 537\}$.}
+\label{tab:schur6-classes}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Color Class $k$ & Cardinality $|C_k|$ & $\min C_k$ & $\max C_k$ & First Five Elements \\
+\midrule
+$0$ & $76$ & $1$ & $537$ & $1, 5, 12, 15, 19$ \\
+$1$ & $76$ & $2$ & $536$ & $2, 6, 7, 17, 18$ \\
+$2$ & $88$ & $3$ & $535$ & $3, 8, 9, 14, 20$ \\
+$3$ & $70$ & $4$ & $534$ & $4, 10, 11, 13, 16$ \\
+$4$ & $76$ & $38$ & $500$ & $38, 44, 48, 50, 52$ \\
+$5$ & $151$ & $151$ & $387$ & $151, 175, 178, 183, 184$ \\
+\midrule
+\textbf{Total} & $\mathbf{537}$ & $1$ & $537$ & Partition of $\{1, \dots, 537\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Result --- Lower Bound for $S(6)$]\label{thm:main-schur6}
+There exists a $6$-coloring $\mathrm{colorFn} : \mathbb{N} \to \mathrm{Fin}\,6$ such that for all $x, y \in \mathbb{N}$ with $1 \le x$, $1 \le y$, and $x + y \le 537$, $\neg\bigl(\mathrm{colorFn}(x) = \mathrm{colorFn}(y) \land \mathrm{colorFn}(y) = \mathrm{colorFn}(x + y)\bigr)$. Consequently, $S(6) \ge 537$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Directly verifying sum-freeness over all $\approx 144{,}000$ pairs $(x, y)$ with $x + y \le 537$ inside the Lean~4 kernel would be slow. The proof reduces the check from $O(n^2)$ to $O(n)$ big-integer word operations via three clean ideas:
+
+\begin{enumerate}
+  \item \textbf{Bitmask Shift-Intersection Characterization.} Suppose $M_k$ is a bitmask whose $z$-th bit is $1$ whenever $z \in C_k$. For any fixed $x \in C_k$, the right-shifted bitmask $M_k \gg x$ has its $y$-th bit equal to $M_k.\mathrm{testBit}(x + y)$. Therefore,
+  \[
+    (M_k \gg x) \mathbin{\&} M_k \;=\; 0
+  \]
+  asserts simultaneously for \emph{all} $y \in \mathbb{N}$ that $M_k.\mathrm{testBit}(x + y)$ and $M_k.\mathrm{testBit}(y)$ cannot both be \texttt{true}! Checking this single big-integer equality for each $x \in \{1, \dots, 537\}$ with $M_k.\mathrm{testBit}(x) = \mathrm{true}$ verifies sum-freeness of $C_k$ in just $|C_k|$ word operations (only $537$ total shift-and-mask operations across all $6$ classes!).
+
+  \item \textbf{Balanced Binary-Tree Quantifier (\texttt{allPow2}).} Instead of a linear loop of depth $537$ (which can stress kernel stack depth), the recursive combinator
+  \[
+    \mathrm{allPow2}(p, 0, a) = p(a), \qquad
+    \mathrm{allPow2}(p, d + 1, a) = \mathrm{allPow2}(p, d, a) \land \mathrm{allPow2}(p, d, a + 2^d)
+  \]
+  checks $p(x)$ on $[0, 2^{10}) = [0, 1024)$ with recursion depth only $10$! Its soundness theorem \texttt{allPow2\_true} is proved in $10$ lines by induction on $d$.
+
+  \item \textbf{Decoupled Consistency + Sum-Freeness Certificates.} Two single-line \texttt{decide} lemmas certify everything: \texttt{checkColors\_ok} confirms that every $x \in \{1, \dots, 537\}$ has $\mathrm{colNat}(x) < 6$ and bit $x$ set in $M_{\mathrm{colNat}(x)}$, while \texttt{checkMasks\_ok} confirms $(M_k \gg x) \mathbin{\&} M_k = 0$ for every $k < 6$ and $x \in \{1, \dots, 537\}$ with bit $x$ set in $M_k$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Binary-Tree Quantifier Soundness]\label{lem:allpow2}
+For any Boolean predicate $p : \mathbb{N} \to \mathrm{Bool}$ and all $d, a, x \in \mathbb{N}$: if $\mathrm{allPow2}(p, d, a) = \mathrm{true}$ and $a \le x < a + 2^d$, then $p(x) = \mathrm{true}$ (\texttt{allPow2\_true}).
+\end{lemma}
+\begin{proof}
+By induction on $d$. For $d = 0$, $a \le x < a + 1$ forces $x = a$, and $\mathrm{allPow2}(p, 0, a) = p(a) = \mathrm{true}$. For $d + 1$, splitting at the midpoint $a + 2^d$ applies the induction hypothesis to the left half $[a, a + 2^d)$ when $x < a + 2^d$ and to the right half $[a + 2^d, a + 2^{d+1})$ when $x \ge a + 2^d$.
+\end{proof}
+
+\begin{lemma}[Bitmask Sum-Freeness and Coloring Membership]\label{lem:mask-sf}
+\begin{enumerate}[nosep]
+  \item For every $x \in \{1, \dots, 537\}$, $\mathrm{colNat}(x) < 6$ and $M_{\mathrm{colNat}(x)}.\mathrm{testBit}(x) = \mathrm{true}$ (\texttt{color\_mem\_mask}).
+  \item For every $k < 6$, $x \in \{1, \dots, 537\}$, and $y \in \mathbb{N}$, it is impossible for $M_k.\mathrm{testBit}(x)$, $M_k.\mathrm{testBit}(y)$, and $M_k.\mathrm{testBit}(x + y)$ to all be \texttt{true} (\texttt{mask\_sum\_free}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Item (1) follows immediately from \texttt{checkColors\_ok} and Lemma~\ref{lem:allpow2} with $d = 10$, $a = 0$. For item (2), applying Lemma~\ref{lem:allpow2} to \texttt{checkMasks\_ok} yields $(M_k \gg x) \mathbin{\&} M_k = 0$ whenever $M_k.\mathrm{testBit}(x) = \mathrm{true}$. Testing bit $y$ on both sides via \texttt{Nat.testBit\_and} and \texttt{Nat.testBit\_shiftRight} gives
+\[
+  \mathrm{false} \;=\; 0.\mathrm{testBit}(y) \;=\; \bigl((M_k \gg x) \mathbin{\&} M_k\bigr).\mathrm{testBit}(y) \;=\; M_k.\mathrm{testBit}(x + y) \land M_k.\mathrm{testBit}(y),
+\]
+which contradicts $M_k.\mathrm{testBit}(y) = \mathrm{true}$ and $M_k.\mathrm{testBit}(x + y) = \mathrm{true}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-schur6}]
+Suppose $1 \le x$, $1 \le y$, $x + y \le 537$, and $\mathrm{colorFn}(x) = \mathrm{colorFn}(y) = \mathrm{colorFn}(x + y)$. Since $x, y, x + y \in \{1, \dots, 537\}$, Lemma~\ref{lem:mask-sf}(1) gives a common color index $k = \mathrm{colNat}(x) = \mathrm{colNat}(y) = \mathrm{colNat}(x + y) < 6$ such that $M_k$ has bits $x$, $y$, and $x + y$ all set to \texttt{true}. This contradicts Lemma~\ref{lem:mask-sf}(2) (\texttt{lower\_proof}), establishing $S(6) \ge 537$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+The bitmask shift-intersection method proved here is remarkably compact ($146$ lines total) and scales cleanly to higher Schur numbers $S(7)$ and weak Schur numbers $WS(r)$ (where $x \ne y$ is required). Note also the striking structure of Table~\ref{tab:schur6-classes}: the largest class $C_5$ lies entirely in the middle third $[151, 387]$ (where $151 + 151 = 302 \le 387$, so $C_5$ is not merely a trivial interval $(n/2, n]$, but a carefully punctured symmetric sum-free set of density $151/237 \approx 0.637$ inside $[151, 387]$).
+
+Resolving \texttt{MATH-CO-RAM-0026} completely---determining whether $S(6) = 537$ or $S(6) \ge 538$---remains far beyond current SAT solvers, given that proving $S(5) = 160$ already required a $2$-petabyte proof~\cite{heule2018schur}.
+
+\section{Formal Verification and Audit Trail}
+
+The lower-bound proof was verified in Lean~4 by the Boundless Research cloud Comparator without custom axioms, \texttt{sorry}, or \texttt{native\_decide}. Table~\ref{tab:audit-schur6} records the verification metadata.
+
+\begin{table}[h]
+\centering
+\caption{Formal verification audit trail for \texttt{MATH-CO-RAM-0026} (\texttt{lower} track).}
+\label{tab:audit-schur6}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{MATH-CO-RAM-0026} / \texttt{lower} / \texttt{partial} \\
+Target Module & \texttt{Boundless.Problems.Curated.SchurSix} \\
+Target Theorem & \texttt{BR.solution : SchurSix.Lower} \\
+Proof Source File & \texttt{proofs/MATH-CO-RAM-0026.lower.lean} ($146$ lines) \\
+Proof Author / Commit & \texttt{@tonerio} / \texttt{dbbebbf6b9fc05cbae5d610fffbaa602ea7128f9} \\
+Key Lemmas & \texttt{allPow2\_true}, \texttt{checkMasks\_ok}, \texttt{checkColors\_ok}, \\
+ & \texttt{mask\_sum\_free}, \texttt{color\_mem\_mask}, \texttt{lower\_proof} \\
+Axiom Check & Standard Lean~4 axioms only (no \texttt{sorry}, no \texttt{native\_decide}) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51769999501} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank \texttt{@tonerio} for contributing the Lean~4 formalization of the $537$-element $6$-color sum-free partition and its bitmask shift verifier. No external problem sponsor is registered for \texttt{MATH-CO-RAM-0026}. Verification infrastructure is maintained by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
