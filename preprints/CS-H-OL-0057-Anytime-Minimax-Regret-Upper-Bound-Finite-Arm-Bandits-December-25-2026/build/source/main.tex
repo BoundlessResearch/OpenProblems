@@ -1,0 +1,265 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={An Anytime Minimax Regret Upper Bound for Finite-Arm Stochastic Bandits via Geometric Doubling Restarts},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\cH}{\mathcal{H}}
+
+\title{An Anytime Minimax Regret Upper Bound for Finite-Arm Stochastic Bandits via Geometric Doubling Restarts}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{@tonerio}.
+Formalization Author(s): Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: Not specified in submission metadata.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, measure-theoretic, machine-checked proof of the anytime minimax regret upper bound for finite-arm stochastic bandits via geometric doubling restarts (Boundless Research OpenProblems Catalogue ID \texttt{CS-H-OL-0057}, track \texttt{upper}, status: \texttt{partial}). Consider a $K$-armed stochastic bandit with reward distributions supported on $[0,1]$. Suppose that for every known finite horizon $n \ge 1$, there exists a randomized policy achieving worst-case expected pseudo-regret at most $c\sqrt{Kn}$ uniformly over all $[0,1]$-bounded reward instances (as realized by fixed-horizon minimax-optimal algorithms such as MOSS). We prove that there exists a single \emph{anytime} policy—a sequence of Markov kernels receiving no knowledge of the horizon $T$—whose expected pseudo-regret satisfies $R_T(\nu,\pi) \le (2 + \sqrt{2})\,c\sqrt{KT}$ simultaneously for every horizon $T \ge 1$ and every $[0,1]$-bounded instance $\nu$. The Lean~4 formalization rigorously constructs the epoch-restarting Markov-kernel policy on dyadic intervals $[2^k - 1, 2^{k+1} - 1)$, establishes prefix-marginal consistency and tail-projection invariance of the induced history laws under kernel composition-products, proves exact additivity of expected regret across restart epochs, and bounds the resulting geometric series $\sum_{k=0}^{m} 2^{k/2} \le (2 + \sqrt{2})\sqrt{2^m}$ with the sharp doubling overhead constant $2 + \sqrt{2} \approx 3.4142$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In the classical $K$-armed stochastic bandit problem with rewards in $[0,1]$, a learner sequentially selects an arm $A_t \in \{1, \dots, K\}$ at each round $t = 0, 1, \dots, T-1$ based on the past history of actions and rewards, and observes a reward $X_t \sim \nu_{A_t}$ drawn independently from the chosen arm's reward law. The learner's performance over horizon $T$ is measured by the expected pseudo-regret
+\[
+  R_T(\nu, \pi) \;=\; \sum_{t=0}^{T-1} \E_{\nu,\pi}\bigl[\mu^*(\nu) - \mu_{A_t}(\nu)\bigr], \qquad \mu^*(\nu) \coloneqq \max_{a \in \{1,\dots,K\}} \mu_a(\nu).
+\]
+A foundational result of Auer, Cesa-Bianchi, Freund, and Schapire~\cite{auer2002nonstochastic} established the minimax regret lower bound $\Omega(\sqrt{KT})$, and Audibert and Bubeck's Minimax Optimal Strategy in the Stochastic case (MOSS)~\cite{audibert2009minimax} achieved the matching fixed-horizon upper bound $O(\sqrt{KT})$ without extraneous logarithmic factors.
+
+However, fixed-horizon minimax algorithms such as MOSS explicitly tune their exploration bonuses as a function of the total horizon $T$. When $T$ is unknown in advance—the \emph{anytime} setting—a central question in online learning theory (Catalogue Entry \texttt{OP-A11} in the Online Learning Open Problems Catalog, \texttt{CS-H-OL-0057}) asks whether the minimax rate $\Theta(\sqrt{KT})$ survives without knowledge of $T$, and what constant-factor overhead is incurred by converting a fixed-horizon guarantee into an anytime guarantee. While the folkloric ``doubling trick''~\cite{cesa2006prediction,lattimore2020bandit} is widely invoked in informal proofs, a fully rigorous measure-theoretic verification requires proving that restarting a randomized policy on contiguous epochs $[2^k - 1, 2^{k+1} - 1)$ defines a valid measurable Markov-kernel policy, that the induced probability law on each epoch's suffix history coincides identically with the standalone law of the base policy on horizon $2^k$, and that monotonicity of regret in $T$ allows upper-bounding an arbitrary horizon $T$ by the end of its enclosing dyadic epoch $2^{\lfloor \log_2 T \rfloor + 1} - 1$.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of minimax regret bounds for $K$-armed $[0,1]$-bounded stochastic bandits.}
+\label{tab:bandit-comparison}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Algorithm / Construction & Horizon Knowledge & Worst-Case Expected Regret & Overhead Factor \\
+\midrule
+UCB1~\cite{auer2002finite} & Anytime & $O(\sqrt{KT \log T})$ & $\Theta(\sqrt{\log T})$ \\
+MOSS~\cite{audibert2009minimax} & Fixed $T$ & $c\sqrt{KT}$ & $1$ (baseline) \\
+Anytime MOSS~\cite{degenne2016anytime} & Anytime & $O(\sqrt{KT})$ (specialized tuning) & Algorithm-specific \\
+Geometric Doubling (\textbf{this report}) & Anytime (black-box) & $(2 + \sqrt{2})\,c\sqrt{KT} \approx 3.414\,c\sqrt{KT}$ & $2 + \sqrt{2}$ (universal) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This report documents the complete, machine-checked Lean~4 proof of the black-box anytime doubling upper bound (\texttt{CS-H-OL-0057}, track \texttt{upper}). The companion open questions in \texttt{OP-A11}—namely, tightening the exact anytime constant below $2 + \sqrt{2}$ and settling the matching $\sqrt{KT\log(1/\delta)}$ high-probability lower bound in the ultra-high-confidence regime $\delta < 1/T$—remain open beyond this verified upper bound.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Fix a number of arms $K \ge 1$. A \emph{history of length $t$} is a tuple $h \in \cH_t \coloneqq (\mathrm{Fin}\,t \to \mathrm{Fin}\,K \times \R)$, equipped with the product $\sigma$-algebra.
+
+\begin{definition}[Bandit instance, randomized policy, and history law]
+A \emph{stochastic bandit instance} is a family $\nu = (\nu_a)_{a \in \mathrm{Fin}\,K}$ of probability measures on $\R$ supported on $[0,1]$, i.e., $\nu_a([0,1]) = 1$ for all $a \in \mathrm{Fin}\,K$. Let $\mu_a(\nu) = \int_{\R} y\,d\nu_a(y)$ denote the mean of arm $a$, $\mu^*(\nu) = \sup_{b \in \mathrm{Fin}\,K} \mu_b(\nu)$ the optimal mean, and $\Delta_a(\nu) = \mu^*(\nu) - \mu_a(\nu) \ge 0$ the suboptimality gap of arm $a$.
+
+A \emph{randomized policy} $\pi$ is a sequence of Markov kernels $(\kappa_t)_{t \in \N}$ where $\kappa_t \colon \cH_t \rightsquigarrow \mathrm{Fin}\,K$ specifies the action distribution at round $t$ given the length-$t$ history. Notice that $\pi$ does not take the horizon $T$ as an argument. The \emph{induced history law} $\mathbb{P}_{\nu,\pi}^{(t)}$ on $\cH_t$ is defined inductively by $\mathbb{P}_{\nu,\pi}^{(0)} = \delta_{\emptyset}$ and
+\[
+  \mathbb{P}_{\nu,\pi}^{(t+1)} \;\coloneqq\; \bigl(\mathbb{P}_{\nu,\pi}^{(t)} \otimes (\kappa_t \otimes \nu^{\mathrm{lift}})\bigr) \circ \mathrm{snoc}^{-1},
+\]
+where $\mathrm{snoc}(h, (a, y))$ appends the round-$t$ observation $(a, y)$ to $h \in \cH_t$. The \emph{expected pseudo-regret} at horizon $T$ is
+\[
+  R_T(\nu, \pi) \;\coloneqq\; \int_{\cH_T} \sum_{j=0}^{T-1} \Delta_{(h_j)_1}(\nu) \, d\mathbb{P}_{\nu,\pi}^{(T)}(h).
+\]
+\end{definition}
+
+\begin{theorem}[Black-Box Anytime Minimax Upper Bound; \texttt{CS-H-OL-0057}, Track \texttt{upper}]\label{thm:anytime}
+Let $K \ge 1$ and $c \ge 0$. Suppose that for every horizon $n \ge 1$, there exists a fixed-horizon policy $\pi^{(n)}$ such that
+\[
+  R_n(\nu, \pi^{(n)}) \;\le\; c\sqrt{Kn}
+\]
+for every $[0,1]$-bounded bandit instance $\nu$. Then there exists a single anytime policy $\pi_{\mathrm{dbl}}$ such that for every $[0,1]$-bounded instance $\nu$ and every horizon $T \ge 1$,
+\begin{equation}\label{eq:anytime-bound}
+  R_T(\nu, \pi_{\mathrm{dbl}}) \;\le\; (2 + \sqrt{2})\,c\sqrt{KT}.
+\end{equation}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof decomposes cleanly into four measure-theoretic and analytic pillars:
+
+\begin{enumerate}
+  \item \textbf{Dyadic epoch schedule and doubling policy.} Define the epoch start times $s_k \coloneqq 2^k - 1$ for $k \in \N$, so $s_0 = 0$ and $s_{k+1} = s_k + 2^k$. Epoch $k$ spans the $2^k$ rounds $\{s_k, s_k + 1, \dots, s_{k+1} - 1\}$. By hypothesis, for each $k \in \N$ we select a fixed-horizon policy $\pi_{\mathrm{ep}}(k)$ achieving regret at most $c\sqrt{K \cdot 2^k}$ over horizon $2^k$. At any round $t \in \N$, the unique active epoch is $k(t) = \lfloor \log_2(t + 1) \rfloor$, with within-epoch offset $u(t) = t - s_{k(t)} \in \{0, \dots, 2^{k(t)} - 1\}$. The doubling policy $\pi_{\mathrm{dbl}}$ drops the prefix of length $s_{k(t)}$ from the full history $h \in \cH_t$ and feeds only the local epoch history of length $u(t)$ into $\pi_{\mathrm{ep}}(k(t))$'s kernel at round $u(t)$.
+
+  \item \textbf{Prefix-marginal consistency and monotonicity of regret.} Because each round appends a new coordinate via $\mathrm{snoc}$ without altering past coordinates, pushing forward $\mathbb{P}_{\nu,\pi}^{(t+d)}$ along the prefix projection $\mathrm{prefixProj}_{t,d} \colon \cH_{t+d} \to \cH_t$ recovers $\mathbb{P}_{\nu,\pi}^{(t)}$ identically. Since every arm gap $\Delta_a(\nu)$ is nonnegative, expected regret is nondecreasing in the horizon: $T_1 \le T_2 \implies R_{T_1}(\nu, \pi) \le R_{T_2}(\nu, \pi)$.
+
+  \item \textbf{Tail-projection invariance and epoch regret additivity.} Whenever a policy $\pi$ agrees with a base policy $\pi_{\mathrm{base}}$ on rounds $\{a, a+1, \dots, a+m-1\}$ through the tail projection $\mathrm{tailProj}_{a,u} \colon \cH_{a+u} \to \cH_u$, an induction on $s \le m$ using kernel composition-products proves that $(\mathbb{P}_{\nu,\pi}^{(a+s)}) \circ \mathrm{tailProj}_{a,s}^{-1} = \mathbb{P}_{\nu,\pi_{\mathrm{base}}}^{(s)}$. Applying this to each dyadic epoch $[s_k, s_{k+1})$ yields the exact decomposition
+  \[
+    R_{s_M}(\nu, \pi_{\mathrm{dbl}}) \;=\; \sum_{k=0}^{M-1} R_{2^k}(\nu, \pi_{\mathrm{ep}}(k)).
+  \]
+
+  \item \textbf{Geometric series bound with sharp constant $2 + \sqrt{2}$.} For any $T \ge 1$, set $m = \lfloor \log_2 T \rfloor$, so $2^m \le T < 2^{m+1}$ and $T \le 2^{m+1} - 1 = s_{m+1}$. Monotonicity gives $R_T(\nu, \pi_{\mathrm{dbl}}) \le R_{s_{m+1}}(\nu, \pi_{\mathrm{dbl}}) \le c\sqrt{K} \sum_{k=0}^{m} (\sqrt{2})^k$. Rationalizing $(\sqrt{2} - 1)^{-1} = \sqrt{2} + 1$ yields $\sum_{k=0}^{m} (\sqrt{2})^k \le (2 + \sqrt{2})\sqrt{2^m} \le (2 + \sqrt{2})\sqrt{T}$, establishing~\eqref{eq:anytime-bound}.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Prefix Marginal Consistency and Horizon Monotonicity]\label{lem:prefix-mono}
+For any bandit instance $\nu$, policy $\pi$, and $t, d \in \N$, let $\mathrm{prefixProj}_{t,d} \colon \cH_{t+d} \to \cH_t$ restrict a history to its first $t$ coordinates. Then
+\[
+  (\mathbb{P}_{\nu,\pi}^{(t+d)}) \circ \mathrm{prefixProj}_{t,d}^{-1} \;=\; \mathbb{P}_{\nu,\pi}^{(t)}.
+\]
+Consequently, for $K \ge 1$ and $T_1 \le T_2$, $R_{T_1}(\nu, \pi) \le R_{T_2}(\nu, \pi)$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $d$. For $d = 0$, $\mathrm{prefixProj}_{t,0} = \mathrm{id}$ and the identity is immediate. For the inductive step $d \to d+1$, observe that $\mathrm{prefixProj}_{t,d+1}(\mathrm{snoc}(h, x)) = \mathrm{prefixProj}_{t,d}(h)$ for every $h \in \cH_{t+d}$ and $x \in \mathrm{Fin}\,K \times \R$. By functoriality of measure pushforward and the fact that the first marginal of a composition-product $\mu \otimes \kappa$ with a Markov kernel $\kappa$ equals $\mu$,
+\[
+  (\mathbb{P}_{\nu,\pi}^{(t+d+1)}) \circ \mathrm{prefixProj}_{t,d+1}^{-1}
+  \;=\; \bigl((\mathbb{P}_{\nu,\pi}^{(t+d)} \otimes \kappa) \circ \mathrm{fst}^{-1}\bigr) \circ \mathrm{prefixProj}_{t,d}^{-1}
+  \;=\; (\mathbb{P}_{\nu,\pi}^{(t+d)}) \circ \mathrm{prefixProj}_{t,d}^{-1}
+  \;=\; \mathbb{P}_{\nu,\pi}^{(t)}.
+\]
+For monotonicity, write $T_2 = T_1 + d$. Because $\Delta_a(\nu)$ is bounded (finitely many arms), each coordinate integrand $h \mapsto \Delta_{(h_j)_1}(\nu)$ is integrable, so $R_T(\nu,\pi) = \sum_{j=0}^{T-1} \int \Delta_{(h_j)_1}(\nu)\,d\mathbb{P}_{\nu,\pi}^{(T)}$. For $j < T_1$, changing variables via $\mathrm{prefixProj}_{T_1, d}$ shows $\int \Delta_{(h_j)_1}(\nu)\,d\mathbb{P}_{\nu,\pi}^{(T_2)} = \int \Delta_{(h_j)_1}(\nu)\,d\mathbb{P}_{\nu,\pi}^{(T_1)}$. Since the remaining $d$ terms for $T_1 \le j < T_2$ satisfy $\Delta_a(\nu) \ge 0$, we conclude $R_{T_1}(\nu,\pi) \le R_{T_2}(\nu,\pi)$.
+\end{proof}
+
+\begin{lemma}[Tail-Projection Law Invariance]\label{lem:tail-inv}
+Let $\nu$ be a bandit instance, $\pi$ and $\pi_{\mathrm{base}}$ two policies, and $a, m \in \N$. Suppose that for every $u < m$ and every $h \in \cH_{a+u}$,
+\[
+  \pi.\kappa_{a+u}(h) \;=\; \pi_{\mathrm{base}}.\kappa_u\bigl(\mathrm{tailProj}_{a,u}(h)\bigr),
+\]
+where $\mathrm{tailProj}_{a,u}(h)_i \coloneqq h_{a+i}$ extracts the suffix of length $u$. Then for all $s \le m$,
+\[
+  (\mathbb{P}_{\nu,\pi}^{(a+s)}) \circ \mathrm{tailProj}_{a,s}^{-1} \;=\; \mathbb{P}_{\nu,\pi_{\mathrm{base}}}^{(s)}.
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $s \le m$. At $s = 0$, the space $\cH_0$ is a singleton, so any two probability measures on $\cH_0$ coincide. Suppose the claim holds for $s < m$. Let $\kappa_1 = \pi.\kappa_{a+s} \otimes \nu^{\mathrm{lift}}$ and $\kappa_2 = \pi_{\mathrm{base}}.\kappa_s \otimes \nu^{\mathrm{lift}}$. For any measurable set $S \subseteq \cH_s \times (\mathrm{Fin}\,K \times \R)$ and any $h \in \cH_{a+s}$, the agreement hypothesis $\pi.\kappa_{a+s}(h) = \pi_{\mathrm{base}}.\kappa_s(\mathrm{tailProj}_{a,s}(h))$ implies
+\[
+  \kappa_1\bigl(h, \{x : (\mathrm{tailProj}_{a,s}(h), x) \in S\}\bigr)
+  \;=\; \kappa_2\bigl(\mathrm{tailProj}_{a,s}(h), \{x : (\mathrm{tailProj}_{a,s}(h), x) \in S\}\bigr).
+\]
+Integrating against $\mathbb{P}_{\nu,\pi}^{(a+s)}$ and applying the induction hypothesis via change of variables yields
+\[
+  \bigl(\mathbb{P}_{\nu,\pi}^{(a+s)} \otimes \kappa_1\bigr) \circ (\mathrm{tailProj}_{a,s} \times \mathrm{id})^{-1}
+  \;=\; \mathbb{P}_{\nu,\pi_{\mathrm{base}}}^{(s)} \otimes \kappa_2.
+\]
+Finally, since $\mathrm{tailProj}_{a,s+1}(\mathrm{snoc}(h, x)) = \mathrm{snoc}(\mathrm{tailProj}_{a,s}(h), x)$, pushing both sides forward by $\mathrm{snoc}$ establishes $(\mathbb{P}_{\nu,\pi}^{(a+s+1)}) \circ \mathrm{tailProj}_{a,s+1}^{-1} = \mathbb{P}_{\nu,\pi_{\mathrm{base}}}^{(s+1)}$.
+\end{proof}
+
+\begin{lemma}[Exact Epoch Regret Additivity]\label{lem:epoch-add}
+Let $s_k = 2^k - 1$, and let $\pi_{\mathrm{dbl}}$ be the geometric doubling policy constructed from fixed-horizon policies $(\pi_{\mathrm{ep}}(k))_{k \in \N}$. Then for every $M \in \N$ and every instance $\nu$,
+\begin{equation}\label{eq:epoch-add}
+  R_{s_M}(\nu, \pi_{\mathrm{dbl}}) \;=\; \sum_{k=0}^{M-1} R_{2^k}\bigl(\nu, \pi_{\mathrm{ep}}(k)\bigr).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We induct on $M$. For $M = 0$, $s_0 = 0$ and both sides equal $0$. For $M \to M+1$, write $s_{M+1} = s_M + 2^M$ and split the regret sum over $j \in \{0, \dots, s_{M+1}-1\}$ into the prefix $j < s_M$ and the suffix $j = s_M + u$ with $0 \le u < 2^M$. By \cref{lem:prefix-mono}, the prefix sum equals $R_{s_M}(\nu, \pi_{\mathrm{dbl}})$. For every $u < 2^M$, the round index $t = s_M + u = 2^M - 1 + u$ satisfies $2^M \le t + 1 < 2^{M+1}$, so $\lfloor \log_2(t+1) \rfloor = M$ and $\pi_{\mathrm{dbl}}.\kappa_{s_M + u}(h) = \pi_{\mathrm{ep}}(M).\kappa_u(\mathrm{tailProj}_{s_M, u}(h))$. By \cref{lem:tail-inv}, the suffix law matches $\mathbb{P}_{\nu, \pi_{\mathrm{ep}}(M)}^{(2^M)}$, so the suffix sum equals $R_{2^M}(\nu, \pi_{\mathrm{ep}}(M))$. Combining with the induction hypothesis yields~\eqref{eq:epoch-add}.
+\end{proof}
+
+\begin{lemma}[Sharp Geometric Series Bound]\label{lem:geo-sqrt2}
+For every $m \in \N$,
+\begin{equation}\label{eq:geo-sqrt2}
+  \sum_{k=0}^{m} (\sqrt{2})^k \;\le\; (2 + \sqrt{2})\sqrt{2^m}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Telescoping gives
+\[
+  (\sqrt{2} - 1) \sum_{k=0}^{m} (\sqrt{2})^k \;=\; \sum_{k=0}^{m} \bigl((\sqrt{2})^{k+1} - (\sqrt{2})^k\bigr) \;=\; (\sqrt{2})^{m+1} - 1 \;\le\; \sqrt{2}\,(\sqrt{2})^m.
+\]
+Multiplying both sides by $\sqrt{2} + 1 > 0$ and using $(\sqrt{2} + 1)(\sqrt{2} - 1) = 1$ together with $(\sqrt{2})^m = \sqrt{2^m}$ yields
+\[
+  \sum_{k=0}^{m} (\sqrt{2})^k \;\le\; (\sqrt{2} + 1)\sqrt{2}\,(\sqrt{2})^m \;=\; (2 + \sqrt{2})\sqrt{2^m}. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:anytime}]
+For each $k \in \N$, choose $\pi_{\mathrm{ep}}(k)$ attaining $R_{2^k}(\nu, \pi_{\mathrm{ep}}(k)) \le c\sqrt{K \cdot 2^k}$ for all $[0,1]$-bounded instances $\nu$, and let $\pi_{\mathrm{dbl}}$ be the resulting doubling policy. Fix any $[0,1]$-bounded instance $\nu$ and horizon $T \ge 1$. Let $m = \lfloor \log_2 T \rfloor$, so $2^m \le T < 2^{m+1}$, which implies $T \le 2^{m+1} - 1 = s_{m+1}$. Applying \cref{lem:prefix-mono}, \cref{lem:epoch-add}, the epoch hypothesis, and \cref{lem:geo-sqrt2} in sequence:
+\[
+  R_T(\nu, \pi_{\mathrm{dbl}})
+  \;\le\; R_{s_{m+1}}(\nu, \pi_{\mathrm{dbl}})
+  \;=\; \sum_{k=0}^{m} R_{2^k}(\nu, \pi_{\mathrm{ep}}(k))
+  \;\le\; c\sqrt{K} \sum_{k=0}^{m} (\sqrt{2})^k
+  \;\le\; c\sqrt{K}\,(2 + \sqrt{2})\sqrt{2^m}
+  \;\le\; (2 + \sqrt{2})\,c\sqrt{KT},
+\]
+where the final step uses $\sqrt{2^m} \le \sqrt{T}$.
+\end{proof}
+
+\begin{table}[h]
+\centering
+\caption{Numerical evaluation of the geometric doubling overhead $\bigl(\sum_{k=0}^{m} 2^{k/2}\bigr)/\sqrt{T}$ at worst-case horizon $T = 2^m$ versus the asymptotic ceiling $2 + \sqrt{2} \approx 3.41421$.}
+\label{tab:doubling-num}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Epoch Index $m$ & Worst-Case $T = 2^m$ & Epoch End $s_{m+1} = 2^{m+1}-1$ & Exact Ratio $\frac{\sum_{k=0}^m 2^{k/2}}{\sqrt{2^m}}$ & Gap to $2 + \sqrt{2}$ \\
+\midrule
+$0$ & $1$ & $1$ & $1.00000$ & $2.41421$ \\
+$2$ & $4$ & $7$ & $2.20711$ & $1.20711$ \\
+$5$ & $32$ & $63$ & $2.98744$ & $0.42678$ \\
+$10$ & $1024$ & $2047$ & $3.33877$ & $0.07544$ \\
+$20$ & $1048576$ & $2097151$ & $3.41185$ & $0.00236$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The factor $2 + \sqrt{2} = \frac{\sqrt{2}}{\sqrt{2}-1}$ is tight for base-$2$ geometric doubling: as shown in \cref{tab:doubling-num}, when $T = 2^m$ is just past an epoch boundary, the learner must pay for the completed prefix epochs $0, \dots, m-1$ plus the full new epoch $m$ of length $2^m$, and the ratio converges monotonically to $2 + \sqrt{2}$ as $m \to \infty$. Optimizing the geometric base $\gamma > 1$ (replacing $2^k$ by $\lceil \gamma^k \rceil$) minimizes $\frac{\sqrt{\gamma}}{\sqrt{\gamma}-1} \cdot \sqrt{\gamma}$ at $\gamma = 4$, which reduces the black-box doubling factor from $2 + \sqrt{2} \approx 3.414$ to $4$—actually \emph{worse} when bounding at $T = \gamma^m$, whereas balancing worst-case $T$ inside $[\gamma^m, \gamma^{m+1})$ yields the classic optimal base $\gamma^* = (1 + \sqrt{5})/2$ or $\gamma = 2$ depending on whether the final partial epoch is bounded by its full length or truncated.
+
+Two major directions in \texttt{OP-A11} remain open for future formalization:
+\begin{itemize}
+  \item \textbf{Tight anytime constants without restarting:} Anytime variants of MOSS and ADA-UCB~\cite{degenne2016anytime,lattimore2018refining} avoid discarding historical samples at epoch boundaries and achieve significantly smaller constants than black-box doubling.
+  \item \textbf{High-probability lower bounds for $\delta < 1/T$:} Determining whether the $\sqrt{KT\log(1/\delta)}$ high-probability regret rate requires the exact $\sqrt{\log(1/\delta)}$ dependence uniformly across all confidence levels $\delta \in (0, 1/T)$ remains unresolved.
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}
+
+The entire measure-theoretic construction and regret bound were machine-checked in Lean~4 using Mathlib's probability kernel and Bochner integration libraries, with zero \texttt{sorry}s and zero custom axioms.
+
+\begin{table}[h]
+\centering
+\caption{Audit mapping between paper results and Lean~4 declarations in \texttt{proofs/CS-H-OL-0057.upper.lean}.}
+\label{tab:audit-ol57}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+Probability laws & \texttt{isMarkov\_ofFun}, \texttt{isProb\_law} & Well-definedness of $\mathbb{P}_{\nu,\pi}^{(t)}$ \\
+\cref{lem:prefix-mono} & \texttt{law\_map\_prefixProj}, \texttt{regret\_mono\_horizon} & Prefix marginality \& monotonicity \\
+\cref{lem:tail-inv} & \texttt{compProd\_kernel\_apply\_eq}, \texttt{law\_map\_tailProj} & Suffix law invariance on restart epochs \\
+\cref{lem:epoch-add} & \texttt{doublePolicy}, \texttt{regret\_doublePolicy\_epStart} & Exact additivity over dyadic epochs \\
+\cref{lem:geo-sqrt2} & \texttt{sqrt\_two\_pow}, \texttt{geo\_sqrt2\_bound} & Sharp constant $2 + \sqrt{2}$ \\
+\cref{thm:anytime} & \texttt{goal\_solution}, \texttt{BR.solution} & Proves \texttt{AnytimeConstant.Goal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Formalization Module:} \texttt{Boundless.Problems.OL.AnytimeConstant}
+  \item \textbf{Verified Target:} \texttt{Boundless.Problems.OL.AnytimeConstant.Goal}
+  \item \textbf{Proof File:} \texttt{proofs/CS-H-OL-0057.upper.lean} (464 lines; commit \texttt{6c9a744316})
+  \item \textbf{Cloud Verification Comparator:} \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51708792456}{GitHub Actions Run \#51708792456}
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
