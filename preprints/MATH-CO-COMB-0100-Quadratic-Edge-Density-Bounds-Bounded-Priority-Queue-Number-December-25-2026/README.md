@@ -1,0 +1,18 @@
+# [Quadratic Edge-Density Bounds for Finite Graphs of Bounded Priority-Queue Number](article.pdf)
+
+Boundless Research Team  
+December 25, 2026
+
+> Automated verification preprint for `MATH-CO-COMB-0100` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
+
+## Citation
+
+```bibtex
+@misc{BR:MATH-CO-COMB-0100-Quadratic-Edge-Density-Bounds-Bounded-Priority-Queue-Number-December-25-2026,
+  author = {{Boundless Research Team}},
+  title = {{Quadratic Edge-Density Bounds for Finite Graphs of Bounded Priority-Queue Number}},
+  howpublished = {Boundless Research OpenProblems Technical Report
+                  \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-CO-COMB-0100-Quadratic-Edge-Density-Bounds-Bounded-Priority-Queue-Number-December-25-2026/article.pdf}{BR:MATH-CO-COMB-0100-Quadratic-Edge-Density-Bounds-Bounded-Priority-Queue-Number-December-25-2026}},
+  year = {2026}
+}
+```
