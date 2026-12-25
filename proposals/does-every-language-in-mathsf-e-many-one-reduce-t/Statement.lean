@@ -19,13 +19,15 @@ Modelling choices:
   time budget and all `2^{O(n)}` reachable memory cells have distinct addresses. The original
   version hard-coded `w = Θ(log n)`, which caps the addressable memory at `poly(n)` cells and makes
   `InClassE` a strict subclass of `E` (exponential time but only polynomial space), weakening the
-  question. Larger words never restrict the polynomial-time reduction (it touches only `poly(n)`
-  cells), so `PolyManyOneReduces` uses the same linear word size harmlessly.
+  question. `PolyManyOneReduces` uses logarithmic word width `stdWordBits` (`max 64 (2 * (log2(len+2) + 1))`)
+  and `WordRAMOutputsList` enforces `out.length ≤ T` so polynomial-time reductions cannot encode
+  arbitrary strings into an exponential output length.
 * `E`: on input `x` the machine runs for `2^{c(|x|+1)}` steps and outputs nonzero iff `L x`,
   halting on every input (total, uniform program).
 * DNF family: polynomial size `c·(m+1)^d` over `m` variables, non-uniform (one formula per length).
 -/
 import Mathlib.Data.List.FinRange
+import Mathlib.Data.Nat.Log
 
 namespace Boundless.Problems.Curated.EManyOneReducesPolyDNF
 
@@ -134,9 +136,13 @@ addresses the full exponential-time memory of `E`. -/
 def linWordBits (c len : Nat) : Nat := max 64 (c * (len + 1))
 
 /-- The program outputs the list `out` into memory cells `0..|out|-1` and halts within `T` steps. -/
+/-- Standard logarithmic word size for polynomial-time reductions. -/
+def stdWordBits (len : Nat) : Nat := max 64 (2 * (Nat.log2 (len + 2) + 1))
+
+/-- The program outputs `out` (of length at most `T`) into memory cells `0..|out|-1` and halts within `T` steps. -/
 def WordRAMOutputsList (prog : WordRAMProg) (w : Nat) (inp out : List Nat) (T : Nat) : Prop :=
   let st := runWordRAM w prog T inp
-  st.halted = true ∧ st.output = out.length ∧
+  st.halted = true ∧ out.length ≤ T ∧ st.output = out.length ∧
     ∀ (i : Nat) (hi : i < out.length), st.mem i = out.get ⟨i, hi⟩
 
 /-! ### DNF formulas and the classes -/
@@ -175,7 +181,7 @@ def PolyManyOneReduces (L L' : List Bool → Prop) : Prop :=
   ∃ (R : WordRAMProg) (c d : Nat), 1 ≤ c ∧ 1 ≤ d ∧
     ∀ x : List Bool,
       let inp := x.map (fun b => if b then 1 else 0)
-      let w := linWordBits c inp.length
+      let w := stdWordBits inp.length
       let T := c * (x.length + 2) ^ d
       ∃ y : List Bool,
         let out := y.map (fun b => if b then 1 else 0)
