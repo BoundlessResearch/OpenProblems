@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 89"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 97"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 72"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,23 +42,23 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,226 problems · 2,791 Lean 4 stated (53.4%) · 89 merged proofs · 72 preprints · 226 curated bundles · 153 `.lean` modules
+**Overall:** 5,226 problems · 2,792 Lean 4 stated (53.4%) · 97 merged proofs · 72 preprints · 226 curated bundles · 154 `.lean` modules
 
-**Status breakdown:** 4,938 open · 11 partial · 165 claimed · 31 known · 44 solved · 34 refuted · 3 retired
+**Status breakdown:** 4,931 open · 15 partial · 165 claimed · 31 known · 47 solved · 34 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 244 | 145 | `██████░░░░` 57.8% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 195 | 144 | `███████░░░` 68.9% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 444 | 212 | `█████░░░░░` 46.0% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 443 | 212 | `█████░░░░░` 46.0% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 368 | 356 | 215 | `██████░░░░` 58.4% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 318 | 297 | 127 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,720 | 1,647 | 929 | `█████░░░░░` 54.0% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,720 | 1,646 | 930 | `█████░░░░░` 54.1% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 615 | 570 | 177 | `███░░░░░░░` 28.8% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 615 | 567 | 177 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 229 | 195 | 123 | `█████░░░░░` 53.7% |
-| `math.NT` Number theory | Mathematics | 2 | 199 | 182 | 184 | `█████████░` 92.5% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 229 | 194 | 123 | `█████░░░░░` 53.7% |
+| `math.NT` Number theory | Mathematics | 2 | 199 | 181 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 221 | 213 | 146 | `███████░░░` 66.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 119 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 151 | 135 | 118 | `████████░░` 78.1% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**89 community-verified proof(s) merged** · **44** solved · **11** partial · **34** refuted · **72** PDF preprint(s)
+**97 community-verified proof(s) merged** · **47** solved · **15** partial · **34** refuted · **72** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-OL-0062`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0062) | Best-of-both worlds for linear bandits: two-armed bounds | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0062.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51710968295) |
+| [`MATH-NT-NUM-0053`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0053) | Is there always a sum of two squares between $X-\frac1{10}X^{1/4}$ and $X$? (Green's Problem 6… | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-NUM-0053.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51711002891) |
+| [`CS-H-OL-0118`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0118) | Can a randomized online MAX-SAT algorithm with full clause information beat competitive ratio… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0118.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51709522963) |
+| [`CS-C-PRIV-0105`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0105) | Differentially Private Continual Counting: Factorization Bounds and Constants | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-PRIV-0105.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51708777550) |
+| [`CS-H-OL-0062`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0062) | Best-of-both worlds for linear bandits: two-armed bounds | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0062.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51708805581) |
+| [`CS-J-FAIR-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0037) | Fair matching: statistical rates and group-blind guarantees | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-FAIR-0037.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51708788804) |
+| [`CS-H-OL-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0057) | High-probability and anytime guarantees for the finite-arm row | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0057.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51708792456) |
+| [`CS-F-INFO-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0052) | Linear Boolean classification: does avoiding an annulus of weights asymptotically reduce to co… | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0052.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51699141459) |
 | [`CS-D-LANG-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0010) | Worst-case state complexity of separating two binary words | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0010.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51692800066) |
 | [`CS-E-DB-0127`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0127) | Meyer–Starke conjecture: is a digraph strictly above st-Con exactly when its CSP is solved by… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0127.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51687493682) |
-| [`CS-H-NLP-0032`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0032) | Grytczuk–Pawlik–Pleszczyński conjecture: does every $k$-ary tangram have a $(k{+}1)$-factor cu… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-NLP-0032.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51683781107) |
-| [`CS-F-QC-0123`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0123) | Are 2n T gates necessary for an informationally complete single-setting measurement of n qubit… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-QC-0123.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51677585955) |
-| [`MATH-CO-COMB-0145`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0145) | Do all betweenness-uniform graphs with betweenness centrality below $1$ have centrality $\ell/… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0145.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51647994912) |
-| [`CS-F-CG-0117`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0117) | Does every filtration of flag complexes on $n$ vertices have at most $\beta_k(X(\mathcal T_{n,… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CG-0117.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51643989241) |
-| [`CS-F-SCI-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0045) | Does every quadratization of the cyclic ODE system $\dot x_i=x_{i+1}^2+\prod_j x_j^2$ need exp… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-SCI-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51644007793) |
-| [`MATH-GE-DG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0126) | Does the chordal graph polytope satisfy the rhombus criterion: is every pair of its vertices a… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0126.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51643973667) |
-| [`CS-J-FAIR-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0013) | A unified price of incompatibility across fairness definitions | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0013.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51582813708) |
-| [`CS-H-OL-0024`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0024) | The Tight Minimax Rate for Continuum Bandits | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0024.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51564232659) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
