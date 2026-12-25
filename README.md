@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 195"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 136"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 197"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 140"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 195 merged proofs · 136 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 197 merged proofs · 140 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,878 open · 96 partial · 159 claimed · 34 known · 52 solved · 47 refuted · 3 retired
+**Status breakdown:** 4,877 open · 98 partial · 158 claimed · 34 known · 52 solved · 47 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -60,7 +60,7 @@
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 190 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 175 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 204 | 147 | `███████░░░` 65.9% |
-| `math.GE` Geometry | Mathematics | 1 | 123 | 113 | 97 | `████████░░` 78.9% |
+| `math.GE` Geometry | Mathematics | 1 | 123 | 112 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 139 | 122 | `████████░░` 77.7% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
 
@@ -110,10 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**195 community-verified proof(s) merged** · **52** solved · **96** partial · **47** refuted · **136** PDF preprint(s)
+**197 community-verified proof(s) merged** · **52** solved · **98** partial · **47** refuted · **140** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-SCI-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0002) | Crouzeix's conjecture | `regime-size-up-to-2` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-SCI-0002.regime-size-up-to-2.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51853266835) |
+| [`MATH-GE-DG-0008`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0008) | Dudeney's no-three-in-line problem: can $2n$ points always be placed? | `regime-grids-up-to-60` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0008.regime-grids-up-to-60.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51852262594) |
 | [`CS-C-CRYP-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0014) | Maximum nonlinearity of balanced Boolean functions in an even number of variables | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0014.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51832919854) |
 | [`MATH-NT-AC-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0009) | The lonely runner conjecture | `regime-n-up-to-6` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0009.regime-n-up-to-6.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51831540785) |
 | [`CS-B-ROUT-0028`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0028) | Is the integrality ratio of the standard LP relaxation for metric $s$-$t$ path TSP equal to $3… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0028.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51830686705) |
@@ -122,8 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-AN-PR-0034`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0034) | Sylvester's problem in dimension $d\ge3$: do simplices maximise the expected volume of a rando… | `regime-low-dimension` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-PR-0034.regime-low-dimension.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51824474120) |
 | [`CS-F-CG-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0006) | What is the sharp asymptotic order of planar unit distances? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CG-0006.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51823789498) |
 | [`CS-C-CRYP-0198`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0198) | Stănică's conjecture: does the swapped inverse function on $\mathbb F_{2^n}$, $n\ge4$, have $c… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0198.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51823151158) |
-| [`CS-D-LANG-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0148) | Is every fixed-point combinator in the pure $\lambda$-calculus a least fixed-point combinator? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-LANG-0148.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51818647469) |
-| [`CS-B-ROUT-0016`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0016) | Li–Lu–Yang conjecture: only rotations need $n-1$ matching steps on a cycle | `regime-even-n` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0016.regime-even-n.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51817568612) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
