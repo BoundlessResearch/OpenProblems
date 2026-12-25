@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 162"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 172"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 112"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,27 +42,27 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 162 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 172 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,914 open · 70 partial · 161 claimed · 30 known · 52 solved · 39 refuted · 3 retired
+**Status breakdown:** 4,903 open · 78 partial · 160 claimed · 31 known · 53 solved · 41 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 235 | 143 | `██████░░░░` 57.0% |
-| `cs.B` Computer Networks | Computer Science | 3 | 209 | 193 | 143 | `███████░░░` 68.4% |
+| `cs.B` Computer Networks | Computer Science | 3 | 209 | 191 | 143 | `███████░░░` 68.4% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 442 | 211 | `█████░░░░░` 45.8% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 359 | 221 | `██████░░░░` 59.2% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 358 | 221 | `██████░░░░` 59.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,651 | 950 | `█████░░░░░` 54.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,649 | 950 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 568 | 178 | `███░░░░░░░` 28.8% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 566 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 193 | 125 | `█████░░░░░` 53.6% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 191 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 178 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 205 | 147 | `███████░░░` 65.9% |
-| `math.GE` Geometry | Mathematics | 1 | 123 | 115 | 97 | `████████░░` 78.9% |
+| `math.GE` Geometry | Mathematics | 1 | 123 | 114 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 140 | 122 | `████████░░` 77.7% |
-| `math.AL` Algebra | Mathematics | 1 | 109 | 97 | 90 | `████████░░` 82.6% |
+| `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
 
 </details>
 <!-- STATS:END -->
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**162 community-verified proof(s) merged** · **52** solved · **70** partial · **39** refuted · **112** PDF preprint(s)
+**172 community-verified proof(s) merged** · **53** solved · **78** partial · **41** refuted · **112** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-ALGC-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALGC-0004) | Valiant's conjecture: does the determinantal complexity of the permanent grow superpolynomiall… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-ALGC-0004.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789580073) |
-| [`CS-F-QC-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0012) | Are there seven mutually unbiased bases in $\mathbb C^6$? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-QC-0012.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789561797) |
-| [`CS-F-CPLX-0056`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0056) | Is block sensitivity at most quadratic in sensitivity? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0056.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51797391623) |
-| [`CS-I-VIS-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-VIS-0019) | Is the rectilinear crossing number of $K_{28}$ equal to $7234$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-VIS-0019.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790658983) |
-| [`CS-I-UBI-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0019) | Does every unit-disk graph have average degree at most $4\omega$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-UBI-0019.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790766821) |
-| [`CS-G-GR-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-GR-0025) | Packing unit squares in a large square: is the wasted area $O(x^{1/2+\varepsilon})$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-G-GR-0025.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790733076) |
-| [`MATH-GE-DG-0067`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0067) | Must $n\ge5$ points in the plane determine, besides the diameter, a second distance occurring… | `regime-small` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0067.regime-small.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790704443) |
-| [`CS-F-OPT-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0043) | Is the integrality gap of the natural LP for weighted $k$-matroid intersection at most $k-1$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-OPT-0043.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790743500) |
-| [`MATH-GE-DG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0057) | Do weak $\varepsilon$-nets for convex sets in the plane have size $(1/\varepsilon)^{1+o(1)}$? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0057.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790761734) |
-| [`CS-G-MM-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-MM-0010) | Is there a Barker sequence longer than 13? | `regime-odd-lengths` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-G-MM-0010.regime-odd-lengths.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790615242) |
+| [`CS-H-RS-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RS-0040) | Maximum simplicial depth: is the optimal First Selection Lemma constant $(d+1)^{-(d+1)}$ in ev… | `regime-low-dim` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-RS-0040.regime-low-dim.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51805442054) |
+| [`CS-B-ROUT-0003`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0003) | Do $p$ demand pairs always admit a distance preserver with $O(n^{2/3}p^{2/3}+n)$ edges? | `regime-few-pairs` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0003.regime-few-pairs.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51804685108) |
+| [`CS-F-GRPH-0512`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0512) | The Okrasa–Rzążewski (Larose–Tardif) conjecture: is a connected non-trivial core projective if… | `regime-at-most-seven-vertices` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0512.regime-at-most-seven-vertices.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51803922240) |
+| [`CS-J-FAIR-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0020) | Do allocations that are envy-free up to a random good (EFR) always exist? | `regime-small-n` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-FAIR-0020.regime-small-n.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51803314130) |
+| [`MATH-GE-DG-0053`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0053) | Bang's affine plank conjecture: do planks covering a convex body have total relative width at… | `regime-symmetric` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0053.regime-symmetric.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51802550110) |
+| [`MATH-CO-RAM-0005`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0005) | Hindman's conjecture: monochromatic $\{x,y,x+y,xy\}$ in every finite colouring | `regime-two-colours` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-RAM-0005.regime-two-colours.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51801925828) |
+| [`MATH-AL-ALGB-0110`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0110) | The Campbell–Shank–Wehlau conjecture: is the ring of invariants of every three-dimensional mod… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AL-ALGB-0110.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51801100898) |
+| [`CS-D-OS-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-OS-0010) | Is every open-shop instance schedulable within $3/2$ of the trivial lower bound? | `regime-few-machines` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-OS-0010.regime-few-machines.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51800476432) |
+| [`CS-J-MECH-0137`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0137) | Is there a deterministic truthful, EF1 and Pareto-optimal mechanism for bi-valued goods? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0137.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51799532421) |
+| [`CS-H-OL-0056`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0056) | The optimal ratio for edge-weighted online bipartite matching | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0056.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51798111431) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
