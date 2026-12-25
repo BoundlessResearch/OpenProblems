@@ -221,15 +221,14 @@ def isDlogtimeUniform (depth : Nat) (width : Nat -> Nat)
   ∃ (U : DetTM3) (cu : Nat),
     ∀ (N : Nat), 1 ≤ N ->
       let budget := cu * (Nat.log2 (N + 1) + 1)
-      (∀ (l : Fin (depth + 1)) (i : Fin (width N)),
-        (gateKindCode ((C N).gateKind l i)).2 < 2 * N ^ 3) ∧
+      let inputLen := 2 * N ^ 3
       (∀ (l : Fin (depth + 1)) (i : Fin (width N)) (tag arg : Nat),
-        tag < 6 -> arg < 2 * N ^ 3 ->
-        let q := encodeNatList [0, N, l.val, i.val, tag, arg]
+        tag < 6 -> arg < inputLen ->
+        let q := encodeNatList [0, N, inputLen, l.val, i.val, tag, arg]
         U.haltsIn q budget ∧
         (U.acceptsIn q budget ↔ gateKindCode ((C N).gateKind l i) = (tag, arg))) ∧
       (∀ (l : Fin depth) (i j : Fin (width N)),
-        let q := encodeNatList [1, N, l.val, i.val, j.val]
+        let q := encodeNatList [1, N, inputLen, l.val, i.val, j.val]
         U.haltsIn q budget ∧
         (U.acceptsIn q budget ↔ (C N).wire l i j = true))
 
