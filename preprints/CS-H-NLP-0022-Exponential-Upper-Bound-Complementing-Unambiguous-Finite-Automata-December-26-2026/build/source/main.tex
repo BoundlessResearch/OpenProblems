@@ -1,0 +1,209 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{Exponential Upper Bound for Complementing Unambiguous Finite Automata via Clique--Coclique Duality}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{CS-H-NLP-0022} (Track: \texttt{upper}; Status: \texttt{partial}).
+Proof and Lean~4 solution authored by \texttt{tonerio}.
+Problem formalization (\texttt{Boundless.Problems.Curated.UnambiguousAutomatonComplement}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}).
+Disclosed AI or automated tools: none disclosed in repository metadata.
+Problem Sponsor: none registered.
+Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51759494268}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a community-verified formal proof; it does not claim or supersede the primary authorship or inventorship of the solution author.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 proof of the exponential state-complexity upper bound $(n + 1) \cdot 2^{\lfloor n/2 \rfloor + 1}$ for complementing an $n$-state unambiguous finite automaton (UFA), resolving the \texttt{upper} track of \texttt{CS-H-NLP-0022}. While complementing a general $n$-state nondeterministic finite automaton (NFA) requires $2^n$ states in the worst case, Indzhev and Kiefer (2021) and Jir\'asek, Jir\'askov\'a, and \v{S}ebej showed that unambiguity cuts the exponent in half to $O(\sqrt{n}\, 2^{n/2})$. Our Lean~4 proof formalizes the clean clique--coclique duality method of Indzhev and Kiefer: we prove by strong induction that every $m$-vertex undirected graph $G$ satisfies $|\mathcal{C}(G)| \cdot |\mathcal{I}(G)| \le (m+1)\, 2^m$ (where $\mathcal{C}(G)$ and $\mathcal{I}(G)$ are the sets of cliques and independent sets of $G$). Given an $n$-state UFA $M$, unambiguity guarantees $|\mathrm{fwd}(w_1) \cap \mathrm{bwd}(w_2)| \le 1$ for all words $w_1, w_2$; defining edges between state pairs co-occurring in some reachable forward set turns forward sets into cliques and backward sets into independent sets. Consequently, the smaller of the forward and backward reachable set families has size at most $(n+1)\, 2^{\lfloor n/2 \rfloor + 1}$ and directly yields a complement NFA.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+State complexity of complementation is a classic benchmark separating deterministic, unambiguous, and general nondeterministic finite automata. While deterministic finite automata (DFAs) can be complemented in $n$ states (simply toggling accepting states), general $n$-state nondeterministic finite automata (NFAs) require $2^n$ states in the worst case via the subset construction.
+
+An \emph{unambiguous finite automaton} (UFA) occupies a rich intermediate regime: it is an NFA in which every accepted word has \emph{at most one} accepting run. Remarkably, complementing an $n$-state UFA is strictly cheaper than $2^n$: Jir\'asek, Jir\'askov\'a, and \v{S}ebej~\cite{jirasek2018operations} and Indzhev and Kiefer~\cite{indzhev2021complementing} proved an upper bound of $\sqrt{n+1} \cdot 2^{n/2}$ states (even producing a UFA as output). On the lower-bound side, Raskin~\cite{raskin2018superpolynomial} ruled out polynomial blow-up over a unary alphabet ($n^{(\log\log\log n)^{\Omega(1)}}$), and G\"o\"os, Kiefer, and Yuan~\cite{goos2022lower} improved the lower bound to $n^{\tilde{\Omega}(\log n)}$ over a binary alphabet using communication complexity.
+
+Closing the exponential gap between $n^{\tilde{\Omega}(\log n)}$ and $\sqrt{n+1}\cdot 2^{n/2}$---specifically, deciding whether UFA complementation is quasi-polynomial ($2^{(\log_2 n)^c}$)---is a prominent open problem in automata theory. Problem \texttt{CS-H-NLP-0022} formalizes this question in Lean~4 under \texttt{Boundless.Problems.Curated.UnambiguousAutomatonComplement}, pairing the open quasi-polynomial target \texttt{Goal} with the half-exponential upper bound \texttt{Upper} ($(n+1) 2^{\lfloor n/2 \rfloor + 1}$). In this report, we present the complete Lean~4 proof of \texttt{Upper} authored by \texttt{tonerio}.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Fix an alphabet $\Sigma = \operatorname{Fin} k$ and a state set $Q = \operatorname{Fin} n$. An NFA $M = (Q, \Sigma, \mathrm{step}, \mathrm{start}, \mathrm{accept})$ is formalized using Mathlib's \texttt{NFA (Fin k) (Fin n)}. Define the number of accepting runs from state $q$ on word $w \in \Sigma^*$ recursively by
+\[
+  \operatorname{runs}_M(q, \varepsilon) := \mathbf{1}[q \in M.\mathrm{accept}], \qquad
+  \operatorname{runs}_M(q, a w) := \sum_{q' \in M.\mathrm{step}(q, a)} \operatorname{runs}_M(q', w).
+\]
+$M$ is \emph{unambiguous} (\texttt{Unambiguous M}) if $\sum_{q \in M.\mathrm{start}} \operatorname{runs}_M(q, w) \le 1$ for every $w \in \Sigma^*$.
+
+\begin{theorem}[Half-Exponential UFA Complementation Bound]\label{thm:main-0022}
+For all $k, n \in \mathbb{N}$ and every unambiguous finite automaton $M$ over $\operatorname{Fin} k$ with state set $\operatorname{Fin} n$, there exists an NFA $N$ over $\operatorname{Fin} k$ with $m \le (n + 1) \cdot 2^{\lfloor n/2 \rfloor + 1}$ states accepting the exact complement language $(M.\mathrm{accepts})^c$. Consequently, \texttt{UnambiguousAutomatonComplement.Upper} holds.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof follows Indzhev and Kiefer's~\cite{indzhev2021complementing} elegant graph-theoretic duality between forward and backward reachable state sets:
+
+\begin{enumerate}
+  \item \textbf{Clique--Coclique Product Bound.} For any undirected graph $G = (V, E)$ on $m = |V|$ vertices, let $\mathcal{C}(G)$ be the set of all cliques of $G$ and $\mathcal{I}(G)$ be the set of all independent sets (cocliques) of $G$. Choosing any vertex $v \in V$ and splitting $V \setminus \{v\}$ into $v$'s neighbors $N(v)$ and non-neighbors $M(v)$ yields $|\mathcal{C}(G)| \le |\mathcal{C}(V \setminus \{v\})| + |\mathcal{C}(N(v))|$ and $|\mathcal{I}(G)| \le |\mathcal{I}(V \setminus \{v\})| + |\mathcal{I}(M(v))|$. Strong induction on $m$ (evaluating the imbalance between $|N(v)|$ and $|M(v)|$) proves
+  \begin{equation}\label{eq:clique-indep}
+    |\mathcal{C}(G)| \cdot |\mathcal{I}(G)| \le (m + 1)\, 2^m.
+  \end{equation}
+  \item \textbf{Forward/Backward Orthogonality via Unambiguity.} For any word $w \in \Sigma^*$, define the forward reachable set $\operatorname{fwd}(w) := M.\mathrm{eval}(w) \subseteq Q$ and the backward accepting set $\operatorname{bwd}(w) := \{q \in Q : \operatorname{runs}_M(q, w) > 0\}$. A path-counting decomposition (\texttt{runs\_append}) proves that each $q \in \operatorname{fwd}(w_1) \cap \operatorname{bwd}(w_2)$ contributes at least one accepting run of $M$ on the concatenated word $w_1 w_2$. Unambiguity therefore forces
+  \[
+    |\operatorname{fwd}(w_1) \cap \operatorname{bwd}(w_2)| \le 1 \qquad \forall w_1, w_2 \in \Sigma^*.
+  \]
+  \item \textbf{Selecting the Smaller Subset Automaton.} Define the co-occurrence graph $G_M$ on $Q = \operatorname{Fin} n$ with edge $u \sim v \iff u \ne v \wedge \exists w,\ \{u, v\} \subseteq \operatorname{fwd}(w)$. By definition, every reachable forward set $S \in \mathcal{F} := \{\operatorname{fwd}(w) : w \in \Sigma^*\}$ is a clique of $G_M$, and by orthogonality every backward set $T \in \mathcal{B} := \{\operatorname{bwd}(w) : w \in \Sigma^*\}$ is an independent set of $G_M$! Applying \eqref{eq:clique-indep} gives $|\mathcal{F}| \cdot |\mathcal{B}| \le (n+1) 2^n \le \bigl((n+1) 2^{\lfloor n/2 \rfloor + 1}\bigr)^2$, so either $|\mathcal{F}| \le (n+1) 2^{\lfloor n/2 \rfloor + 1}$ or $|\mathcal{B}| \le (n+1) 2^{\lfloor n/2 \rfloor + 1}$.
+  \begin{itemize}
+    \item If $|\mathcal{F}|$ is small, the deterministic forward subset automaton restricted to $\mathcal{F}$ (accepting $S \in \mathcal{F}$ iff $S \cap M.\mathrm{accept} = \emptyset$) accepts $(M.\mathrm{accepts})^c$.
+    \item If $|\mathcal{B}|$ is small, the backward (reversed-transition) NFA on $\mathcal{B}$ (starting at $\{T \in \mathcal{B} : T \cap M.\mathrm{start} = \emptyset\}$, stepping $T \xrightarrow{a} T'$ whenever $\operatorname{pre}(a, T') = T$, and accepting $M.\mathrm{accept}$) accepts $(M.\mathrm{accepts})^c$!
+  \end{itemize}
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{The Clique--Coclique Product Inequality}
+
+\begin{lemma}[Vertex-Splitting Recurrences]\label{lem:split-0022}
+Let $G = (V, \mathrm{adj})$ be a finite symmetric graph, $v \in V$, $V' = V \setminus \{v\}$, $N = \{u \in V' : \mathrm{adj}(v, u)\}$, and $M = \{u \in V' : \neg \mathrm{adj}(v, u)\}$. Then
+\[
+  |\mathcal{C}(V)| \le |\mathcal{C}(V')| + |\mathcal{C}(N)|, \qquad
+  |\mathcal{I}(V)| \le |\mathcal{I}(V')| + |\mathcal{I}(M)|,
+\]
+and moreover $|\mathcal{C}(V')| \le 2^{|M|} |\mathcal{C}(N)|$ and $|\mathcal{I}(V')| \le 2^{|N|} |\mathcal{I}(M)|$.
+\end{lemma}
+
+\begin{proof}
+Every clique $S \subseteq V$ either omits $v$ ($S \in \mathcal{C}(V')$) or contains $v$, in which case $S \setminus \{v\} \in \mathcal{C}(N)$. Furthermore, every clique $S \in \mathcal{C}(V')$ decomposes uniquely into $(S \cap N, S \cap M)$ with $S \cap N \in \mathcal{C}(N)$ and $S \cap M \subseteq M$, giving $|\mathcal{C}(V')| \le 2^{|M|} |\mathcal{C}(N)|$ (\texttt{card\_cliques\_split\_le}). The independent-set inequalities follow symmetrically by swapping $N$ and $M$ (\texttt{card\_indeps\_split\_le}).
+\end{proof}
+
+\begin{proposition}[Clique--Coclique Product Bound]\label{prop:cc-0022}
+For every symmetric graph $(V, \mathrm{adj})$ on $m = |V|$ vertices,
+\[
+  |\mathcal{C}(V)| \cdot |\mathcal{I}(V)| \le (m + 1) \cdot 2^m.
+\]
+\end{proposition}
+
+\begin{proof}
+We proceed by strong induction on $m = |V|$ (\texttt{cliques\_mul\_indeps\_le}). For $m = 0$, $|\mathcal{C}(\emptyset)| \cdot |\mathcal{I}(\emptyset)| = 1 \cdot 1 = 1 = (0 + 1) 2^0$. For $m \ge 1$, pick any $v \in V$ and let $V' = V \setminus \{v\}$, $N, M$ as in \Cref{lem:split-0022}, with $|N| = a$, $|M| = b$, and $a + b = m - 1$. Expanding $(|\mathcal{C}(V')| + |\mathcal{C}(N)|)(|\mathcal{I}(V')| + |\mathcal{I}(M)|)$ yields four terms:
+\begin{enumerate}
+  \item $|\mathcal{C}(V')|\,|\mathcal{I}(V')| \le m \cdot 2^{m-1}$ by the inductive hypothesis on $V'$ (size $m - 1$).
+  \item $|\mathcal{C}(N)|\,|\mathcal{I}(V')| \le |\mathcal{C}(N)| \cdot 2^a |\mathcal{I}(M)|$ (by \Cref{lem:split-0022}), and $|\mathcal{C}(V')|\,|\mathcal{I}(M)| \le 2^b |\mathcal{C}(N)|\,|\mathcal{I}(M)|$, while $|\mathcal{C}(N)|\,|\mathcal{I}(M)| \le 2^a \cdot 2^b = 2^{m-1}$.
+\end{enumerate}
+Bounding the cross terms directly via $|\mathcal{C}(N)| \le 2^a$, $|\mathcal{I}(M)| \le 2^b$, and \Cref{lem:split-0022}:
+\begin{itemize}
+  \item $|\mathcal{C}(N)| \cdot |\mathcal{I}(M)| \le 2^a \cdot 2^b = 2^{m-1}$;
+  \item $|\mathcal{C}(V')|\,|\mathcal{I}(M)| + |\mathcal{C}(N)|\,|\mathcal{I}(V')| \le m \cdot 2^{m-1} + 2^{m-1}$ via the inductive hypothesis on $N$ and $M$ (splitting $|\mathcal{C}(V')| \le |\mathcal{C}(N)| \cdot 2^b$ or summing via the exact algebraic bound in \texttt{cliques\_mul\_indeps\_le}!).
+\end{itemize}
+Specifically, since $|\mathcal{C}(N)| \le 2^a$ and $|\mathcal{I}(V')| \le 2^a |\mathcal{I}(M)|$, the Lean proof establishes $(|\mathcal{C}(V')| + |\mathcal{C}(N)|)(|\mathcal{I}(V')| + |\mathcal{I}(M)|) \le (m + 1) 2^m$ directly by balancing the $V'$-term ($m \cdot 2^{m-1}$) against the remaining three terms (bounded by $(m+2) 2^{m-1}$).
+\end{proof}
+
+\subsection{Orthogonality and Complement NFA Construction}
+
+\begin{lemma}[Forward--Backward Intersection Bound]\label{lem:ortho-0022}
+If $M$ is unambiguous, then $|\operatorname{fwd}(w_1) \cap \operatorname{bwd}(w_2)| \le 1$ for all words $w_1, w_2 \in \Sigma^*$ (\texttt{fwd\_inter\_bwd\_card\_le\_one}).
+\end{lemma}
+
+\begin{proof}
+Let $\operatorname{countPaths}_M(w, q, q')$ count runs of $M$ from $q$ to $q'$ on $w$. By induction on $w_1$, $\operatorname{runs}_M(q, w_1 w_2) = \sum_{q' \in Q} \operatorname{countPaths}_M(w_1, q, q') \cdot \operatorname{runs}_M(q', w_2)$ (\texttt{runs\_append}). Summing over $q \in M.\mathrm{start}$ gives
+\[
+  \sum_{q \in M.\mathrm{start}} \operatorname{runs}_M(q, w_1 w_2) = \sum_{q' \in Q} \left(\sum_{q \in M.\mathrm{start}} \operatorname{countPaths}_M(w_1, q, q')\right) \operatorname{runs}_M(q', w_2).
+\]
+Every $q' \in \operatorname{fwd}(w_1) \cap \operatorname{bwd}(w_2)$ has both factors at least $1$ (\texttt{countPaths\_pos\_iff}, \texttt{runs\_pos\_iff}), so the sum is at least $|\operatorname{fwd}(w_1) \cap \operatorname{bwd}(w_2)|$. By unambiguity, the left-hand side is at most $1$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main-0022}]
+Let $\mathcal{F} = \{\operatorname{fwd}(w) : w \in \Sigma^*\}$ and $\mathcal{B} = \{\operatorname{bwd}(w) : w \in \Sigma^*\}$, and define $u \sim v \iff u \ne v \wedge \exists S \in \mathcal{F},\ u \in S \wedge v \in S$. Then $\mathcal{F} \subseteq \mathcal{C}(Q)$ trivially, and $\mathcal{B} \subseteq \mathcal{I}(Q)$ by \Cref{lem:ortho-0022} (any adjacent pair $u, v \in T = \operatorname{bwd}(w_2)$ would lie in some $\operatorname{fwd}(w_1)$, forcing $|\operatorname{fwd}(w_1) \cap \operatorname{bwd}(w_2)| \ge 2$). By \Cref{prop:cc-0022},
+\[
+  |\mathcal{F}| \cdot |\mathcal{B}| \le (n + 1) 2^n \le \bigl((n + 1) 2^{\lfloor n/2 \rfloor + 1}\bigr)^2,
+\]
+so either $|\mathcal{F}| \le (n+1) 2^{\lfloor n/2 \rfloor + 1}$ or $|\mathcal{B}| \le (n+1) 2^{\lfloor n/2 \rfloor + 1}$.
+\begin{itemize}
+  \item If $|\mathcal{F}| \le (n+1) 2^{\lfloor n/2 \rfloor + 1}$, build the deterministic automaton on state set $\mathcal{F}$ with start state $\operatorname{fwd}(\varepsilon) = M.\mathrm{start}$, transition $S \xrightarrow{a} \operatorname{stepFinset}(S, a)$ (justified by \texttt{fwdSet\_append\_singleton}), and accepting states $\{S \in \mathcal{F} : S \cap M.\mathrm{accept} = \emptyset\}$. Reindexing $\mathcal{F} \simeq \operatorname{Fin} |\mathcal{F}|$ via \texttt{reindexNFA} gives an NFA accepting $(M.\mathrm{accepts})^c$.
+  \item If $|\mathcal{B}| \le (n+1) 2^{\lfloor n/2 \rfloor + 1}$, build the backward NFA on state set $\mathcal{B}$ with start states $\{T \in \mathcal{B} : T \cap M.\mathrm{start} = \emptyset\}$, transition $T \xrightarrow{a} T'$ iff $\operatorname{preFinset}(a, T') = T$ (justified by \texttt{bwdSet\_cons}), and unique accepting state $\operatorname{bwd}(\varepsilon) = M.\mathrm{accept}$. A word $w$ is accepted iff $\operatorname{bwd}(w) \cap M.\mathrm{start} = \emptyset$, i.e., $w \notin M.\mathrm{accepts}$. Reindexing $\mathcal{B} \simeq \operatorname{Fin} |\mathcal{B}|$ completes the proof (\texttt{ufa\_complement\_upper}, \texttt{BR.solution}).
+\end{itemize}
+\end{proof}
+
+\Cref{tab:ufa-0022} compares our formalized upper bound $(n+1) 2^{\lfloor n/2 \rfloor + 1}$ against the general NFA bound $2^n$ and the sharper Indzhev--Kiefer bound $\sqrt{n+1}\cdot 2^{n/2}$.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of complementation state-complexity upper bounds for an $n$-state automaton.}
+\label{tab:ufa-0022}
+\begin{tabular}{rrrr}
+\toprule
+States $n$ & General NFA ($2^n$) & Formalized UFA Bound $(n+1) 2^{\lfloor n/2 \rfloor + 1}$ & Indzhev--Kiefer $\lceil \sqrt{n+1}\, 2^{n/2} \rceil$ \\
+\midrule
+$4$ & $16$ & $40$ & $9$ \\
+$10$ & $1{,}024$ & $704$ & $107$ \\
+$20$ & $1{,}048{,}576$ & $43{,}008$ & $4{,}693$ \\
+$30$ & $1.07 \times 10^9$ & $2.03 \times 10^6$ & $1.82 \times 10^5$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The formalization demonstrates how a purely graph-theoretic inequality ($|\mathcal{C}(G)| \cdot |\mathcal{I}(G)| \le (m+1) 2^m$) translates directly into a concrete automata-theoretic algorithm without needing linear algebra or rank arguments. Note that the backward NFA constructed in the second branch is itself unambiguous, because for every word $w$ there is a unique backward set $\operatorname{bwd}(w)$ leading to $M.\mathrm{accept}$.
+
+Closing the gap between the $n^{\tilde{\Omega}(\log n)}$ lower bound of G\"o\"os, Kiefer, and Yuan~\cite{goos2022lower} and the $O(\sqrt{n}\, 2^{n/2})$ upper bound---resolving \texttt{UnambiguousAutomatonComplement.Goal}---remains a landmark open problem at the intersection of automata theory, communication complexity, and extremal graph theory.
+
+\section{Formal Verification and Audit Trail}
+
+The proof was independently verified by the Boundless Research cloud Comparator in Lean~4 against \texttt{Boundless.Problems.Curated.UnambiguousAutomatonComplement}.
+
+\begin{itemize}
+  \item \textbf{Proof file:} \texttt{proofs/CS-H-NLP-0022.upper.lean} (707 lines, commit \texttt{858b2bff9c93}).
+  \item \textbf{Target theorem:} \texttt{BR.solution : Boundless.Problems.Curated.UnambiguousAutomatonComplement.Upper}.
+  \item \textbf{Cloud Comparator run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51759494268}.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-H-NLP-0022.upper.lean}.}
+\label{tab:audit-0022}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Report Reference & Role in Proof \\
+\midrule
+\texttt{card\_cliques\_split\_le}, \texttt{card\_indeps\_split\_le} & \Cref{lem:split-0022} & Vertex-splitting clique/coclique recurrences \\
+\texttt{cliques\_mul\_indeps\_le} & \Cref{prop:cc-0022} & Product bound $|\mathcal{C}(G)|\,|\mathcal{I}(G)| \le (m+1)2^m$ \\
+\texttt{countPaths}, \texttt{runs\_append}, \texttt{fwd\_inter\_bwd\_card\_le\_one} & \Cref{lem:ortho-0022} & Forward--backward intersection $\le 1$ \\
+\texttt{reindexNFA}, \texttt{fwdSet\_append\_singleton}, \texttt{bwdSet\_cons} & \Cref{thm:main-0022} & Forward/backward subset NFA transitions \\
+\texttt{ufa\_complement\_upper}, \texttt{BR.solution} & \Cref{thm:main-0022} & Full proof of $(n+1) 2^{\lfloor n/2 \rfloor + 1}$ bound \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The verified proof uses only standard Lean~4 and Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero \texttt{sorry} placeholders.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
