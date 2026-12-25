@@ -1,0 +1,209 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{A Formalized Breadth-First Layer-Counting Proof of the Moore Upper Bound for Degree Four and Diameter Three}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{CS-A-ARCH-0006} (Track: \texttt{upper}; Status: \texttt{partial}).
+Proof and Lean~4 solution authored by \texttt{tonerio}.
+Problem formalization (\texttt{Boundless.Problems.Curated.DegreeDiameterFourThree}) authored by the Boundless Research platform (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}).
+Disclosed AI or automated tools: none disclosed in repository metadata.
+Problem sponsor: no external sponsor registered.
+Cloud verification and technical report compilation by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51720019800}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a machine-checked solution and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the solution author.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked proof of the classical Moore upper bound $n(4, 3) \le 53$ for the degree/diameter problem at maximum degree $\Delta = 4$ and diameter $D = 3$, settling the upper-bound track (\texttt{Upper}) of \texttt{CS-A-ARCH-0006}. For any simple undirected graph $G$ on $m$ vertices with maximum degree at most~$4$ and diameter at most~$3$, fixing an arbitrary root vertex $v_0$ and decomposing the vertex set into four breadth-first distance layers $L_0, L_1, L_2, L_3$—where each vertex in $L_2$ and $L_3$ excludes at least one parent neighbor in the preceding layer—yields $|L_0| = 1$, $|L_1| \le 4$, $|L_2| \le 12$, and $|L_3| \le 36$. Exhaustive walk-length case analysis shows that $V(G) \subseteq L_0 \cup L_1 \cup L_2 \cup L_3$, forcing $m \le 1 + 4 + 12 + 36 = 53$ and hence ruling out all $m \ge 54$. All steps are formally verified in Lean~4 against \texttt{Boundless.Problems.Curated.DegreeDiameterFourThree.Upper}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The degree/diameter problem—motivated by the design of low-latency, bounded-fanout interconnection networks in computer architecture and parallel computing~\cite{miller2013moore}—asks for the largest possible number of vertices $n(\Delta, D)$ in a simple undirected graph of maximum degree at most $\Delta$ and diameter at most $D$. Expanding a breadth-first spanning tree from any root vertex yields the universal \emph{Moore bound}
+\begin{equation}\label{eq:moore-general}
+n(\Delta, D) \le M(\Delta, D) \coloneqq 1 + \Delta \sum_{i=0}^{D-1} (\Delta - 1)^i.
+\end{equation}
+For $(\Delta, D) = (4, 3)$, the Moore bound evaluates to $M(4, 3) = 1 + 4 + 12 + 36 = 53$. By the classical non-existence theorem of Damerell (1973) and Bannai--Ito (1973), no Moore graph of diameter $D \ge 3$ and degree $\Delta \ge 3$ exists, tightening the upper bound to $n(4, 3) \le 52$~\cite{miller2013moore}. Meanwhile, the largest known graph with $\Delta = 4$ and $D = 3$ has $41$ vertices, constructed by Allwright in 1992~\cite{wiki_ddtable}. Whether $n(4, 3) = 41$ or whether a graph on $42$ to $52$ vertices exists remains a prominent open problem in extremal graph theory and network topology.
+
+In the Boundless Research OpenProblems catalog, \texttt{CS-A-ARCH-0006} formalizes the open optimality question $n(4, 3) = 41$ (\texttt{Goal}) alongside the constructive lower bound $n(4, 3) \ge 41$ (\texttt{Lower}) and the Moore upper bound $n(4, 3) \le 53$ (\texttt{Upper}). This report documents the clean, self-contained Lean~4 proof of \texttt{Upper} authored by \texttt{tonerio}.
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Curated.DegreeDiameterFourThree}, a graph of order $m$ is a Mathlib \texttt{SimpleGraph (Fin m)}.
+
+\begin{definition}[Degree/Diameter Feasibility — \texttt{DegDiam}]
+For $m, \Delta, D \in \mathbb{N}$, the predicate $\operatorname{DegDiam}(m, \Delta, D)$ holds iff there exists a simple graph $G$ on $\operatorname{Fin} m$ such that:
+\begin{enumerate}
+\item $\forall v \in \operatorname{Fin} m,\ |N_G(v)| \le \Delta$ (formalized via \texttt{Set.ncard} of \texttt{G.neighborSet v}); and
+\item $\forall u, v \in \operatorname{Fin} m$, there exists a walk $p : G.\mathrm{Walk}\ u\ v$ of length $p.\mathrm{length} \le D$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Moore Upper Bound for $(4, 3)$ — \texttt{DegreeDiameterFourThree.Upper}]\label{thm:moore-4-3}
+For every $m \ge 54$, $\neg \operatorname{DegDiam}(m, 4, 3)$ holds; equivalently, every graph of maximum degree at most~$4$ and diameter at most~$3$ has at most $53$ vertices.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Rather than invoking general graph-distance or shortest-path libraries, the proof operates directly on explicit finite sets (\texttt{Finset (Fin m)}) and pattern matching on walks of length at most~$3$:
+
+\begin{enumerate}
+\item \textbf{Finite neighborhood conversion.} Convert the \texttt{Set.ncard} degree bound into a \texttt{Finset} cardinality bound $|N(v)| \le 4$ where $N(v) \coloneqq \{w \in \operatorname{Fin} m \mid G.\mathrm{Adj}\ v\ w\}$ (\texttt{deg\_finset\_le}).
+\item \textbf{Explicit four-layer breadth-first decomposition.} Since $m \ge 54 > 0$, fix the root vertex $v_0 = 0 \in \operatorname{Fin} m$ and define:
+\begin{align*}
+L_0 &\coloneqq \{v_0\}, \\
+L_1 &\coloneqq N(v_0), \\
+L_2 &\coloneqq \bigcup_{u \in L_1} \bigl(N(u) \setminus \{v_0\}\bigr), \\
+L_3 &\coloneqq \bigcup_{w \in L_2} \operatorname{step}_3(w),
+\end{align*}
+where for each $w \in L_2$, $\operatorname{step}_3(w) \coloneqq N(w) \setminus \{\mathrm{parent}(w)\}$ erases a chosen neighbor $\mathrm{parent}(w) \in L_1$ of $w$ (guaranteed to exist by definition of $L_2$).
+\item \textbf{Layer cardinality bounds.} Since $v_0 \in N(u)$ for every $u \in L_1$ (by symmetry of adjacency), $|N(u) \setminus \{v_0\}| = |N(u)| - 1 \le 3$, giving $|L_2| \le 3|L_1| \le 12$. Similarly, $\mathrm{parent}(w) \in N(w)$ for every $w \in L_2$ gives $|\operatorname{step}_3(w)| \le 3$, yielding $|L_3| \le 3|L_2| \le 36$.
+\item \textbf{Walk-length coverage.} For any vertex $x \in \operatorname{Fin} m$, take a walk $p$ from $v_0$ to $x$ of length $\ell \in \{0, 1, 2, 3\}$. Case analysis on the $0, 1, 2, 3$ edges of $p$ shows $x \in L_0 \cup L_1 \cup L_2 \cup L_3$ (carefully handling backtracking steps such as $v_0 - u - v_0$ or $v_0 - u - w - \mathrm{parent}(w)$, which land back in $L_0$ or $L_1$). Summing the four layer bounds gives $m \le 1 + 4 + 12 + 36 = 53$, contradicting $m \ge 54$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Finset Degree Bound — \texttt{deg\_finset\_le}]\label{lem:deg-finset}
+If $G$ is a simple graph on $\operatorname{Fin} m$ with $(G.\mathrm{neighborSet}\ v).\mathrm{ncard} \le 4$ for all $v$, then $N(v) \coloneqq \{w \in \operatorname{Fin} m \mid G.\mathrm{Adj}\ v\ w\}$ satisfies $|N(v)| \le 4$.
+\end{lemma}
+
+\begin{proof}
+The coercion of $N(v)$ to $\mathrm{Set}(\operatorname{Fin} m)$ equals $G.\mathrm{neighborSet}\ v$, so \texttt{Set.ncard\_coe\_finset} identifies $|N(v)|$ with $(G.\mathrm{neighborSet}\ v).\mathrm{ncard} \le 4$.
+\end{proof}
+
+\begin{lemma}[Layer Cardinality Bounds]\label{lem:layers}
+With $L_0, L_1, L_2, L_3$ defined from $v_0 \in \operatorname{Fin} m$, we have $|L_0| = 1$, $|L_1| \le 4$, $|L_2| \le 12$, and $|L_3| \le 36$.
+\end{lemma}
+
+\begin{proof}
+$|L_0| = 1$ is immediate, and $|L_1| = |N(v_0)| \le 4$ by \Cref{lem:deg-finset}. For every $u \in L_1$, symmetry of $G.\mathrm{Adj}$ gives $v_0 \in N(u)$, so $|N(u) \setminus \{v_0\}| = |N(u)| - 1 \le 3$; summing over $u \in L_1$ yields $|L_2| \le \sum_{u \in L_1} 3 = 3|L_1| \le 12$. For every $w \in L_2$, by definition of $L_2$ there exists $u \in L_1$ adjacent to $w$. Letting $u^* = \mathrm{parent}(w) \in L_1$ be the witness chosen by \texttt{Classical.choose}, symmetry gives $u^* \in N(w)$, so $|\operatorname{step}_3(w)| = |N(w) \setminus \{u^*\}| = |N(w)| - 1 \le 3$, and summing over $w \in L_2$ yields $|L_3| \le 3|L_2| \le 36$.
+\end{proof}
+
+\begin{lemma}[Exhaustive Coverage by Four Layers — \texttt{hcover}]\label{lem:cover}
+Every vertex $x \in \operatorname{Fin} m$ belongs to $L_0 \cup L_1 \cup L_2 \cup L_3$.
+\end{lemma}
+
+\begin{proof}
+By the diameter hypothesis, there exists a walk $p$ from $v_0$ to $x$ of length $\ell \le 3$.
+\begin{itemize}
+\item $\ell = 0$: $x = v_0 \in L_0$.
+\item $\ell = 1$: $G.\mathrm{Adj}\ v_0\ x$, so $x \in N(v_0) = L_1$.
+\item $\ell = 2$: $v_0 \sim u \sim x$ with $u \in L_1$. If $x = v_0$ then $x \in L_0$; otherwise $x \in N(u) \setminus \{v_0\} \subseteq L_2$.
+\item $\ell = 3$: $v_0 \sim u \sim w \sim x$ with $u \in L_1$. If $w = v_0$ then $x \in N(v_0) = L_1$. Otherwise $w \in N(u) \setminus \{v_0\} \subseteq L_2$, so $\mathrm{parent}(w) \in L_1$ is well-defined. If $x = \mathrm{parent}(w)$ then $x \in L_1$; otherwise $x \in N(w) \setminus \{\mathrm{parent}(w)\} = \operatorname{step}_3(w) \subseteq L_3$.
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:moore-4-3}]
+Suppose $m \ge 54$ and $\operatorname{DegDiam}(m, 4, 3)$ holds. Combining \Cref{lem:cover} and \Cref{lem:layers} via finite union subadditivity gives
+\[
+m = |\operatorname{Fin} m| \le |L_0 \cup L_1 \cup L_2 \cup L_3| \le |L_0| + |L_1| + |L_2| + |L_3| \le 1 + 4 + 12 + 36 = 53,
+\]
+contradicting $m \ge 54$.
+\end{proof}
+
+\subsection{Layer-by-Layer Comparison Across Degree/Diameter Benchmarks}
+
+\Cref{tab:moore-compare} compares the verified $(4, 3)$ layer decomposition against neighboring $(\Delta, 3)$ degree/diameter instances~\cite{wiki_ddtable}.
+
+\begin{table}[h]
+\centering
+\caption{Breadth-first layer sizes, Moore bounds $M(\Delta, 3)$, and largest known graph orders for diameter $D = 3$.}
+\label{tab:moore-compare}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$\Delta$ & $|L_0|$ & $|L_1|$ & $|L_2|$ & $|L_3|$ & Moore $M(\Delta, 3)$ & Largest known $n(\Delta, 3)$ \\
+\midrule
+$3$ & $1$ & $3$ & $6$ & $12$ & $22$ & $20$ (optimal) \\
+$4$ & $1$ & $4$ & $12$ & $36$ & $53$ (\textbf{verified here}) & $41$ (Allwright, 1992; open) \\
+$5$ & $1$ & $5$ & $20$ & $80$ & $106$ & $72$ (open) \\
+$6$ & $1$ & $6$ & $30$ & $150$ & $187$ & $111$ (open) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Backtracking Mechanics and Tightness Conditions}
+
+Inspecting the proof of \Cref{lem:cover} reveals the exact structural conditions under which equality $m = 53$ could be attained. For the union bound
+\[
+m \le |L_0| + |L_1| + |L_2| + |L_3| \le 1 + 4 + 12 + 36 = 53
+\]
+to hold with equality, \emph{every} inequality in the chain must be tight simultaneously for \emph{every} choice of root $v_0 \in V(G)$:
+\begin{enumerate}
+\item The graph $G$ must be $4$-regular: every vertex has degree exactly $4$.
+\item The layers $L_0, L_1, L_2, L_3$ must be pairwise disjoint, and every union inside $L_2 = \bigcup_{u \in L_1} (N(u) \setminus \{v_0\})$ and $L_3 = \bigcup_{w \in L_2} \operatorname{step}_3(w)$ must be disjoint.
+\item Equivalently, $G$ must contain no cycles of length $3, 4, 5$, or $6$—i.e., $G$ must have girth at least $7$ (a \emph{Moore graph} of degree $4$ and diameter $3$).
+\end{enumerate}
+
+By the classical spectral theorem of Damerell and Bannai--Ito~\cite{miller2013moore}, any putative $4$-regular Moore graph of diameter~$3$ has adjacency matrix $A$ satisfying the distance-regular polynomial relation
+\[
+I + A + (A^2 - 4I) + (A^3 - 7A) = J,
+\]
+where $J$ is the $53 \times 53$ all-ones matrix. On the $52$-dimensional subspace orthogonal to the all-ones eigenvector (eigenvalue $4$), every eigenvalue $\lambda$ of $A$ must be a root of the irreducible cubic polynomial
+\[
+p(\lambda) \coloneqq \lambda^3 + \lambda^2 - 6\lambda - 3 = 0.
+\]
+Since $p(\lambda)$ has three distinct irrational real roots $\lambda_1, \lambda_2, \lambda_3$ and no rational roots, the multiplicity of each eigenvalue is determined by $\operatorname{tr}(A) = 0$ and $\operatorname{tr}(A^2) = 4 \cdot 53 = 212$, which forces non-integral multiplicities—a contradiction. Thus $n(4, 3) \le 52$, one vertex sharper than the pure breadth-first Moore bound $n(4, 3) \le 53$ formalized in \Cref{thm:moore-4-3}.
+
+\section{Discussion, Implications, and Open Directions}
+
+The formalized proof establishes the foundational Moore ceiling $n(4, 3) \le 53$ in just $129$ lines of elementary Lean~4. Closing the remaining gap between Allwright's $41$-vertex graph ($n(4,3) \ge 41$) and the Moore bound ($n(4,3) \le 53$) involves two distinct tiers of difficulty:
+\begin{enumerate}
+\item \textbf{Tightening $53 \to 52$ via spectral non-existence of Moore graphs.} Formalizing the Damerell / Bannai--Ito theorem for $(\Delta, D) = (4, 3)$ requires showing that the adjacency matrix of a putative $53$-vertex $4$-regular graph of girth~$7$ would have irrational eigenvalues whose multiplicities fail to be integers.
+\item \textbf{Resolving $n(4, 3) = 41$ (\texttt{Goal}).} Narrowing $41 \le n(4, 3) \le 52$ to an exact determination remains open; even for $n(4, 3) \le 50$, current techniques require heavy structural case analysis on short cycles ($C_4, C_5, C_6$) combined with exhaustive computer search.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The proof was formally verified in Lean~4 by the Boundless Research cloud Comparator (run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51720019800}) against \texttt{Boundless.Problems.Curated.DegreeDiameterFourThree.Upper}. The proof resides in \texttt{proofs/CS-A-ARCH-0006.upper.lean} (129 lines, commit \texttt{fd009e9cd05dcc64168a52dcd2b78a4d6cdfadd2}).
+
+\begin{table}[h]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \texttt{proofs/CS-A-ARCH-0006.upper.lean}.}
+\label{tab:lean-0006}
+\begin{tabular}{@{}llp{6.5cm}@{}}
+\toprule
+Lean~4 Declaration & Report Ref. & Verified Role \\
+\midrule
+\texttt{deg\_finset\_le} & \Cref{lem:deg-finset} & Converts \texttt{Set.ncard} degree bound to \texttt{Finset} cardinality $\le 4$ \\
+\texttt{hL}$_0$, \texttt{hL}$_1$, \texttt{hL}$_2$, \texttt{hL}$_3$ & \Cref{lem:layers} & Layer cardinality bounds $1, 4, 12, 36$ \\
+\texttt{hcover} & \Cref{lem:cover} & Walk-length $\le 3$ coverage $\mathrm{univ} \subseteq L_0 \cup L_1 \cup L_2 \cup L_3$ \\
+\texttt{not\_degDiam\_4\_3}, \texttt{BR.solution} & \Cref{thm:moore-4-3} & Full proof of \texttt{Upper} ($\forall m \ge 54,\ \neg\operatorname{DegDiam}(m, 4, 3)$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The proof uses only standard Lean~4 and Mathlib foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}). No \texttt{sorry} or custom axioms are used.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,202 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{A Machine-Checked Breakpoint-Pruning Lower Bound Establishing Twenty-Two Flips for Twenty Pancakes}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{CS-J-CB-0016} (Track: \texttt{lower}; Status: \texttt{partial}).
+Proof and Lean~4 solution authored by \texttt{ShaoweiWangGZHU}.
+Problem formalization (\texttt{Boundless.Problems.Curated.PancakeNumberTwenty}) authored by the Boundless Research platform (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}).
+Disclosed AI or automated tools: none disclosed in repository metadata.
+Problem sponsor: no external sponsor registered.
+Cloud verification and technical report compilation by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51717006308}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a machine-checked solution and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the solution author.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked proof of the lower-bound track (\texttt{Lower}) for the $20$-pancake sorting problem (\texttt{CS-J-CB-0016}), proving that the pancake number satisfies $P(20) \ge 22$. Specifically, we exhibit an explicit permutation explicit $20$-element witness permutation $s_0$ of $\{1,\dots,20\}$ attaining the maximum possible breakpoint count $\mathrm{gapsL}(s_0) = 20$, and prove inside Lean~4 that $s_0$ cannot be sorted in $21$ or fewer prefix reversals. The formalization proves the admissibility of the gap heuristic ($\mathrm{gapsL}(s) \le m$ whenever $s$ is sortable in $m$ flips), verifies the soundness of a gap-pruned recursive search procedure (\texttt{search}), and decomposes the refutation of $21$-flip sortability into a $1{,}141$-node branch-and-bound certificate tree whose leaves are discharged directly by Lean's kernel reducer. All claims are verified against \texttt{Boundless.Problems.Curated.PancakeNumberTwenty.Lower}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The pancake sorting problem, introduced by Jacob Goodman (under the pseudonym Harry Dweighter) in 1975 and famously analyzed by Gates and Papadimitriou~\cite{gates1979bounds}, asks for the minimum number of prefix reversals $P(n)$ required in the worst case to sort any permutation of $\{1, \dots, n\}$. Beyond its origins in recreational combinatorics, sorting by prefix reversals serves as a canonical model for genome rearrangement in computational biology (where chromosomal inversions correspond to substring reversals) and for diameter analysis of pancake interconnection networks~\cite{chitturi2009upper,oeisA058986}.
+
+Asymptotically, the best known bounds are $\frac{15}{14}n \le P(n) \le \frac{18}{11}n + O(1)$~\cite{chitturi2009upper}. Exact values of $P(n)$ are known only for $n \le 19$ (OEIS~\texttt{A058986}~\cite{oeisA058986}), culminating in $P(18) = 20$ and $P(19) = 22$, established by Cibulka~\cite{cibulka2011average} and independently confirmed by J\"ager and Peczarski via branch-and-bound search. Since removing the largest pancake from any sorting sequence gives $P(n) \le P(n+1)$ and moving the largest pancake to the bottom takes at most two flips ($P(n+1) \le P(n) + 2$), the exact value of $P(20)$ is known to lie in $\{22, 23, 24\}$, while determining whether $P(20) = 22$ remains open.
+
+In the Boundless Research OpenProblems catalog, \texttt{CS-J-CB-0016} formalizes the open conjecture $P(20) = 22$ (\texttt{Goal}) alongside the elementary upper bound $P(20) \le 24$ (\texttt{Upper}) and lower bound $P(20) \ge 22$ (\texttt{Lower}). Certifying $P(20) \ge 22$ directly inside Lean~4's kernel—without trusting an external solver—requires proving that a specific $20$-element permutation has distance at least $22$ from the identity in the $20!$-vertex pancake Cayley graph. This report documents the verified Lean~4 proof of \texttt{Lower} authored by \texttt{ShaoweiWangGZHU}.
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Curated.PancakeNumberTwenty}, a stack of $n$ pancakes is represented as a list $s : \mathrm{List}\ \mathbb{N}$ (top pancake first) that is a permutation of $\operatorname{sorted}(n) \coloneqq [1, 2, \dots, n]$.
+
+\begin{definition}[Prefix Reversal and $m$-Flip Sortability]
+For $k \in \mathbb{N}$ and $s : \mathrm{List}\ \mathbb{N}$, the $k$-th prefix reversal is
+\[
+\operatorname{flip}(k, s) \coloneqq (\operatorname{take}(k, s))^{\mathrm{rev}} \mathbin{+\!\!+} \operatorname{drop}(k, s).
+\]
+The inductive predicate $\operatorname{SortableIn}(n, m, s)$ holds iff $s$ can be transformed into $\operatorname{sorted}(n)$ in at most $m$ flips with $1 \le k \le n$:
+\begin{align*}
+\operatorname{SortableIn}(n, 0, s) &\iff s = \operatorname{sorted}(n), \\
+\operatorname{SortableIn}(n, m+1, s) &\iff s = \operatorname{sorted}(n) \;\vee\; \exists k \in \{1,\dots,n\},\ \operatorname{SortableIn}(n, m, \operatorname{flip}(k, s)).
+\end{align*}
+\end{definition}
+
+\begin{theorem}[Pancake Number Lower Bound — \texttt{PancakeNumberTwenty.Lower}]\label{thm:pancake-lower}
+Not every stack of $20$ pancakes is sortable in at most $21$ flips; equivalently, $P(20) \ge 22$. Explicitly, the valid $20$-pancake stack
+\[
+s_0 \coloneqq [9, 15, 13, 5, 11, 3, 14, 12, 2, 16, 8, 20, 18, 6, 1, 10, 4, 17, 7, 19]
+\]
+satisfies $\neg \operatorname{SortableIn}(20, 21, s_0)$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+A naive $21$-ply search from $s_0$ has branching factor $19$ (ignoring the trivial $1$-flip) and $19^{21} \approx 7 \times 10^{26}$ nodes, completely out of reach. The proof achieves an exponential collapse of the search space using the \emph{gap (breakpoint) heuristic}~\cite{helmert2010landmark}:
+
+\begin{enumerate}
+\item \textbf{Breakpoint count $\mathrm{gapsL}(s)$.} Append a virtual table sentinel $21$ to the bottom of any $20$-pancake stack $s$, and count the number of adjacent pairs $(a, b)$ in $s \mathbin{+\!\!+} [21]$ with $|a - b| \ne 1$:
+\[
+\operatorname{bad}(a, b) \coloneqq \mathbf{1}_{|a - b| \ne 1}, \qquad \operatorname{gapsL}(s) \coloneqq \operatorname{cg}(s \mathbin{+\!\!+} [21]).
+\]
+The sorted stack $[1, 2, \dots, 20]$ has $\operatorname{gapsL}(\operatorname{sorted}(20)) = 0$, whereas our witness $s_0$ has $\operatorname{gapsL}(s_0) = 20$ (all $20$ adjacent pairs in $s_0 \mathbin{+\!\!+} [21]$ are breakpoints).
+\item \textbf{Admissibility ($\mathrm{gapsL}(s) \le m$).} Because reversing a prefix $A$ preserves all internal breakpoints of $A$ ($\operatorname{cg}(A^{\mathrm{rev}}) = \operatorname{cg}(A)$) and alters only the single boundary pair between the end of $A$ and the head of the remainder $B$, every prefix flip changes $\operatorname{gapsL}$ by at most~$1$ (\texttt{gapsL\_flip}). By induction on $m$, any $m$-flip sortable stack satisfies $\operatorname{gapsL}(s) \le m$ (\texttt{gap\_bound}).
+\item \textbf{Gap-pruned recursive checker \texttt{search} and soundness.} For any state $(m, s)$ with gap count $g = \operatorname{gapsL}(s)$, if $g > m$ then $s$ is immediately certified unsortable in $m$ flips! Notice that at the root $(21, s_0)$, the slack $m - g = 21 - 20 = 1$ is only~$1$: along any hypothetical $21$-flip sorting path from $s_0$, \emph{at most one} flip may fail to decrease $\operatorname{gapsL}$ by $1$! Every other flip must strictly reduce $\operatorname{gapsL}$ by $1$, drastically restricting the branching factor at every depth.
+\item \textbf{Structured $1{,}141$-node certificate tree.} To keep every Lean kernel reduction fast, the top levels of the proof tree are expanded explicitly into $1{,}141$ named theorems (\texttt{c0} through \texttt{c1140}) connected via the $20$-way branching lemma \texttt{not\_sortable\_succ20}, while each leaf theorem applies \texttt{leaf} backed by \texttt{decide +kernel} on \texttt{search m s (gapsL s) = false}.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Reversal Invariance of Breakpoints — \texttt{cg\_reverse}]\label{lem:cg-rev}
+For every list $A : \mathrm{List}\ \mathbb{N}$, $\operatorname{cg}(A^{\mathrm{rev}}) = \operatorname{cg}(A)$.
+\end{lemma}
+
+\begin{proof}
+By structural induction on $A$. Lists of length $0$ or $1$ have $\operatorname{cg} = 0$. For $x :: y :: A'$, the midpoint splitting identity \texttt{cg\_mid} gives $\operatorname{cg}((A')^{\mathrm{rev}} \mathbin{+\!\!+} [y, x]) = \operatorname{cg}((A')^{\mathrm{rev}} \mathbin{+\!\!+} [y]) + \operatorname{bad}(y, x)$. By symmetry $\operatorname{bad}(y, x) = \operatorname{bad}(x, y)$ and the inductive hypothesis, this equals $\operatorname{bad}(x, y) + \operatorname{cg}(y :: A') = \operatorname{cg}(x :: y :: A')$.
+\end{proof}
+
+\begin{lemma}[Single-Flip Gap Variation — \texttt{cg\_flip}, \texttt{gapsL\_flip}]\label{lem:gaps-flip}
+For every list $s$ and every $k$ with $1 \le k \le |s|$,
+\[
+\operatorname{gapsL}(s) \le \operatorname{gapsL}(\operatorname{flip}(k, s)) + 1.
+\]
+\end{lemma}
+
+\begin{proof}
+Write $s \mathbin{+\!\!+} [21] = A \mathbin{+\!\!+} (b :: B)$ where $A = \operatorname{take}(k, s) \ne []$ and $b :: B = \operatorname{drop}(k, s) \mathbin{+\!\!+} [21]$. Splitting $\operatorname{cg}$ at the boundary between $A$ and $b :: B$ (\texttt{cg\_app}) gives
+\[
+\operatorname{gapsL}(s) = \operatorname{cg}(A) + \operatorname{bad}(\operatorname{last}(A), b) + \operatorname{cg}(b :: B),
+\]
+while after flipping $A$,
+\[
+\operatorname{gapsL}(\operatorname{flip}(k, s)) = \operatorname{cg}(A^{\mathrm{rev}}) + \operatorname{bad}(\operatorname{last}(A^{\mathrm{rev}}), b) + \operatorname{cg}(b :: B).
+\]
+By \Cref{lem:cg-rev}, $\operatorname{cg}(A^{\mathrm{rev}}) = \operatorname{cg}(A)$, and since $0 \le \operatorname{bad}(\cdot, \cdot) \le 1$, the difference is at most $1$.
+\end{proof}
+
+\begin{proposition}[Admissibility and Search Soundness — \texttt{gap\_bound}, \texttt{sound2}, \texttt{leaf}]\label{prop:sound}
+For every $m \in \mathbb{N}$ and every length-$20$ list $s$:
+\begin{enumerate}
+\item If $\operatorname{SortableIn}(20, m, s)$, then $\operatorname{gapsL}(s) \le m$.
+\item If $\operatorname{SortableIn}(20, m, s)$, then $\operatorname{search}(m, s, \operatorname{gapsL}(s)) = \mathrm{true}$.
+\item Consequently, if $\operatorname{search}(m, s, \operatorname{gapsL}(s)) = \mathrm{false}$, then $\neg \operatorname{SortableIn}(20, m, s)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Induction on $m$: for $m = 0$, $s = \operatorname{sorted}(20)$ has $\operatorname{gapsL}(s) = 0$; for $m + 1$, if $s \ne \operatorname{sorted}(20)$ then some $\operatorname{flip}(k, s)$ is sortable in $m$ flips, so $\operatorname{gapsL}(s) \le \operatorname{gapsL}(\operatorname{flip}(k, s)) + 1 \le m + 1$ by \Cref{lem:gaps-flip}.
+(2) Induction on $m$ using \texttt{scan\_complete}: at each step, \texttt{scan} iterates incrementally over all prefix lengths $k \in \{1,\dots,20\}$, maintaining the exact updated gap count $g'$ in $O(1)$ per prefix extension; if any child $\operatorname{flip}(k, s)$ is sortable in $m-1$ flips, the inductive hypothesis ensures $\operatorname{search}(m-1, \operatorname{flip}(k, s), g') = \mathrm{true}$, forcing \texttt{scan} to return $\mathrm{true}$.
+(3) Immediate contrapositive of (2).
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:pancake-lower}]
+Direct verification (\texttt{s0\_stack}) confirms that $s_0$ is a permutation of $[1, \dots, 20]$. Applying the $20$-way branching lemma \texttt{not\_sortable\_succ20} at the root \texttt{c0} reduces $\neg \operatorname{SortableIn}(20, 21, s_0)$ to $20$ subgoals for $\operatorname{flip}(k, s_0)$ ($1 \le k \le 20$) at depth $20$, which expand recursively across $1{,}141$ verified theorems (\texttt{c0}--\texttt{c1140}) whose leaves are closed by \Cref{prop:sound}(3) via \texttt{decide +kernel}.
+\end{proof}
+
+\subsection{Quantitative Profile of the Witness $s_0$ and Known Pancake Numbers}
+
+\Cref{tab:pancake-profile} places our verified lower bound $P(20) \ge 22$ alongside the exact sequence $P(n)$ for $15 \le n \le 19$ from OEIS~\texttt{A058986}~\cite{oeisA058986} and summarizes the exact structural metrics of the witness $s_0$.
+
+\begin{table}[h]
+\centering
+\caption{Exact pancake numbers $P(n)$ for $15 \le n \le 19$ and verified lower bound metrics for $n = 20$.}
+\label{tab:pancake-profile}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Stack size $n$ & Exact / Known range $P(n)$ & Max gaps $n$ & Witness gap slack $P_{\text{lb}} - 1 - g$ & Status \\
+\midrule
+$15$ & $17$ & $15$ & $1$ & Exact (OEIS~\texttt{A058986}) \\
+$16$ & $18$ & $16$ & $1$ & Exact (OEIS~\texttt{A058986}) \\
+$17$ & $19$ & $17$ & $1$ & Exact (OEIS~\texttt{A058986}) \\
+$18$ & $20$ & $18$ & $1$ & Exact (Cibulka~\cite{cibulka2011average}) \\
+$19$ & $22$ & $19$ & $2$ & Exact (Cibulka~\cite{cibulka2011average}) \\
+$20$ & $22 \le P(20) \le 24$ & $20$ & $1$ ($\mathrm{gapsL}(s_0) = 20$, $m=21$) & \texttt{Lower} verified in Lean~4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The formalization demonstrates that the gap heuristic—originally introduced by Helmert~\cite{helmert2010landmark} for heuristic search—also serves as an extraordinarily effective \emph{formal proof compression} mechanism inside Lean~4. Because $\operatorname{gapsL}(s_0) = 20$ leaves a slack of only $1$ at budget $m = 21$, the entire $20!$-state search space collapses to $1{,}141$ formally verified tree lemmas.
+
+Two major problems remain open for \texttt{CS-J-CB-0016}:
+\begin{enumerate}
+\item \textbf{Determining $P(20) \in \{22, 23, 24\}$ (\texttt{Goal}).} Resolving whether every $20$-pancake stack is sortable in $22$ flips (or finding a witness requiring $23$ flips, where the gap slack increases from $1$ to $2$) remains open.
+\item \textbf{Formalizing the upper bound $P(20) \le 24$ (\texttt{Upper}).} Proving \texttt{Upper} in Lean~4 can be achieved either by formalizing $P(19) \le 22$ plus the $2$-flip reduction $P(n+1) \le P(n) + 2$, or by formalizing an explicit $24$-flip sorting algorithm for $n = 20$.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The proof was formally verified in Lean~4 by the Boundless Research cloud Comparator (run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51717006308}) against \texttt{Boundless.Problems.Curated.PancakeNumberTwenty.Lower}. The proof file is \texttt{proofs/CS-J-CB-0016.lower.lean} (3,730 lines, commit \texttt{71de4e82062c1210c0ad37b75794ffe8885fe027}).
+
+\begin{table}[h]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \texttt{proofs/CS-J-CB-0016.lower.lean}.}
+\label{tab:lean-0016}
+\begin{tabular}{@{}llp{6.5cm}@{}}
+\toprule
+Lean~4 Declaration & Report Ref. & Verified Role \\
+\midrule
+\texttt{bad}, \texttt{cg}, \texttt{gapsL} & Section~3 & Breakpoint / gap count on $s \mathbin{+\!\!+} [21]$ \\
+\texttt{cg\_reverse}, \texttt{cg\_flip}, \texttt{gapsL\_flip} & \Cref{lem:cg-rev,lem:gaps-flip} & Single-flip gap variation bound $\Delta \operatorname{gapsL} \ge -1$ \\
+\texttt{gap\_bound} & \Cref{prop:sound} & Admissibility: $\operatorname{SortableIn}(20, m, s) \implies \operatorname{gapsL}(s) \le m$ \\
+\texttt{scan}, \texttt{search}, \texttt{sound2}, \texttt{leaf} & \Cref{prop:sound} & Gap-pruned search engine and soundness theorem \\
+\texttt{s0}, \texttt{s0\_stack} & \Cref{thm:pancake-lower} & Explicit $20$-pancake witness with $\operatorname{gapsL}(s_0) = 20$ \\
+\texttt{c0}--\texttt{c1140}, \texttt{s0\_hard}, \texttt{BR.solution} & \Cref{thm:pancake-lower} & $1{,}141$-node certificate tree proving $P(20) \ge 22$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The proof uses only standard Lean~4 foundations (\texttt{propext}, \texttt{Quot.sound}) and kernel reduction via \texttt{decide +kernel}. No \texttt{sorry} or external axioms are present.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
