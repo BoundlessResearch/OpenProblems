@@ -1,0 +1,15 @@
+# Do $s$-rectangular robust MDPs satisfy subgradient dominance, so that projected subgradient descent finds globally optimal robust policies?
+
+## Question
+
+A tabular robust MDP has finite state and action sets $\mathcal S,\mathcal A$, an initial distribution $\mu$ with $\mu(s)>0$ for all $s$, a discount $\gamma\in[0,1)$, a cost $c:\mathcal S\times\mathcal A\to[0,1]$ and a compact $s$-rectangular set of transition kernels $\mathcal P=\prod_s\mathcal P_s$, $\mathcal P_s\subseteq\Delta(\mathcal S)^{\mathcal A}$. For a policy $\pi\in\Pi$ let $J_{\mathcal P}(\pi)=\max_{P\in\mathcal P}J_{c,P}(\pi)$, let $\partial J_{\mathcal P}(\pi)=\operatorname{conv}\{\nabla J_{c,P}(\pi):P\in\arg\max_{\mathcal P}J_{c,\cdot}(\pi)\}$ with $\nabla J_{c,P}(\pi)(s,a)=\bar d^\pi_P(s)Q^\pi_{c,P}(s,a)/(1-\gamma)$, and let $G(\pi)=\min_{g\in\partial J_{\mathcal P}(\pi)}\max_{\pi'\in\Pi}\sum_{s,a}(\pi(a|s)-\pi'(a|s))g(s,a)$. Is there, for every such instance, a constant $D>0$ (possibly depending on the instance) with $J_{\mathcal P}(\pi)-J_{\mathcal P}(\pi^\star)\le D\,G(\pi)$ for all policies $\pi,\pi^\star$?
+
+## Known
+
+Kitamura, Ghosh, Ayoub, Chu and Szepesvári ("Revisiting Subgradient Dominance in Robust MDPs: Counterexamples, Hardness, and Sufficient Conditions", arXiv:2604.21177v2, October 2026) define subgradient dominance (Definition 3.1), give a non-rectangular counterexample in which projected subgradient descent converges to a strict local minimum, prove NP-hardness of approximate optimisation for finite non-rectangular sets, prove dominance under their Assumptions 4.1 or 4.2 (covering $sa$- and $r$-rectangular sets, regularised and cost-robust MDPs), and list $s$-rectangular RMDPs as "Open problem" in Table 1. In Section 5 they write: "whether PSD converges to globally optimal policies remains open. We conjecture that s-rectangular RMDPs satisfy the subgradient dominance property". The constant $D$ may depend on the instance; the source notes that in its NP-hard classes no polynomially bounded constant can exist unless P = NP. The sets $\mathcal P_s$ are compact but not necessarily convex, as in the source. Earlier related work: Wang, Ho and Petrik (arXiv:2212.10439) claimed global convergence of a robust policy gradient method, and the source (Appendix B.1) identifies an error in that argument; Satheesh, Chen, Huang and Huang (arXiv:2602.11387) give projected-gradient sample-complexity results for $s$-rectangular sets that predate the source and rely on the kind of argument it disputes. arXiv and web searches in December 2026 found no resolution. Nearest site entry CS-H-RL-0054 ($s$-rectangular distributionally robust RL lower bounds) is a different question.
+
+## Sources
+
+- [Revisiting Subgradient Dominance in Robust MDPs: Counterexamples, Hardness, and Sufficient Conditions](https://arxiv.org/abs/2604.21177)
+- [Policy Gradient in Robust MDPs with Global Convergence Guarantee](https://arxiv.org/abs/2212.10439)
+- [Provably Efficient Algorithms for S- and Non-Rectangular Robust MDPs with General Parameterization](https://arxiv.org/abs/2602.11387)
