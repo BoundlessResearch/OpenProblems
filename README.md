@@ -44,21 +44,21 @@
 
 **Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 187 merged proofs · 124 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,891 open · 90 partial · 159 claimed · 32 known · 52 solved · 42 refuted · 3 retired
+**Status breakdown:** 4,886 open · 90 partial · 159 claimed · 33 known · 52 solved · 46 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 235 | 143 | `██████░░░░` 57.0% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 190 | 143 | `███████░░░` 68.4% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 442 | 211 | `█████░░░░░` 45.8% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 357 | 221 | `██████░░░░` 59.2% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 355 | 221 | `██████░░░░` 59.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,642 | 950 | `█████░░░░░` 54.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,641 | 950 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 565 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 191 | 125 | `█████░░░░░` 53.6% |
-| `math.NT` Number theory | Mathematics | 2 | 199 | 177 | 184 | `█████████░` 92.5% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 190 | 125 | `█████░░░░░` 53.6% |
+| `math.NT` Number theory | Mathematics | 2 | 199 | 176 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 204 | 147 | `███████░░░` 65.9% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 114 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 140 | 122 | `████████░░` 77.7% |
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**187 community-verified proof(s) merged** · **52** solved · **90** partial · **42** refuted · **124** PDF preprint(s)
+**187 community-verified proof(s) merged** · **52** solved · **90** partial · **46** refuted · **124** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
