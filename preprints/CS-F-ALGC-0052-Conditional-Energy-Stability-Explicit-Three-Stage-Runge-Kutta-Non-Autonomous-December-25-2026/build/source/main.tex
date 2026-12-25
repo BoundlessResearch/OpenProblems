@@ -1,0 +1,254 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{Conditional Energy Stability of an Explicit Three-Stage Runge--Kutta Method for Non-Autonomous Linear Semibounded Problems}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{CS-F-ALGC-0052} (Track: \texttt{whole}; Status: \texttt{solved}).
+Proof and Lean~4 solution authored by \texttt{tonerio}.
+Problem formalization (\texttt{Boundless.Problems.Curated.IsThereAnExplicitRungeKuttaMethodThatIsC}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}).
+Disclosed AI or automated tools: none disclosed in repository metadata.
+Problem Sponsor: none registered.
+Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51729215984}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a community-verified formal proof; it does not claim or supersede the primary authorship or inventorship of the solution author.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 resolution of the open question posed by Ranocha and Ketcheson (2020) on the existence of an explicit Runge--Kutta method that is conditionally energy stable for all non-autonomous linear semibounded problems $u'(t) = L(t)u(t)$ in real Hilbert spaces (\texttt{CS-F-ALGC-0052}). We construct an explicit three-stage confluent Runge--Kutta tableau $(A, b, c)$ with abscissae $c = (0, 1, 1)$, weights $b = (0, \tfrac{1}{2}, \tfrac{1}{2})$, and strictly lower-triangular matrix $A = [[0, 0, 0], [1, 0, 0], [-1, 2, 0]]$. One step of size $h > 0$ from $u_0$ at $t = 0$ simplifies exactly to $u_+ = u_0 + h L(h) u_0 + h^2 L(h)^2 u_0 + h^3 L(h)^2 L(0) u_0$. Using a Hilbert-space symmetric-part inequality $\|S u\|^2 \le M(-\langle u, T u\rangle)$ for bounded semibounded operators and a three-way trichotomy on $L(0) u_0$ (vanishing, strictly dissipative, or nonzero skew-adjoint), we prove that for every bounded Lipschitz semibounded family $L : \mathbb{R} \to \mathcal{B}(H)$ and every initial state $u_0 \in H$, there exists $\Delta t_{\max} > 0$ such that $\|u_+\|^2 \le \|u_0\|^2$ for all $0 < h \le \Delta t_{\max}$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Energy stability---preserving the monotone non-increase of the Hilbert-space energy $\|u(t)\|^2$---is a fundamental structural requirement in the numerical integration of hyperbolic and parabolic partial differential equations. For an autonomous linear semibounded system $u'(t) = L u(t)$ ($\langle u, L u \rangle \le 0$ for all $u \in H$), classical results of Tadmor, Sun and Shu~\cite{sun2019strong}, and Ranocha and Ketcheson~\cite{ranocha2020energy} show that standard three-stage, third-order explicit Runge--Kutta methods (such as SSPRK(3,3)) are conditionally energy stable: $\|u_+\|^2 \le \|u_0\|^2$ for sufficiently small step sizes $h > 0$.
+
+For \emph{non-autonomous} linear semibounded systems $u'(t) = L(t) u(t)$, however, the picture is dramatically subtler. Ranocha and Ketcheson~\cite{ranocha2020energy} proved that standard explicit Runge--Kutta methods with distinct quadrature nodes can fail \emph{uniform} energy stability, and left open in Section~6 the foundational question of Definition~2.3: \emph{does there exist any explicit Runge--Kutta method that is conditionally energy stable for all non-autonomous linear semibounded problems (with $\Delta t_{\max} > 0$ allowed to depend on $L$, $u_0$, and the method)?}
+
+Problem \texttt{CS-F-ALGC-0052} formalizes this exact question in Lean~4 as \texttt{ExplicitRKEnergyStableNonautonomous.Goal}. In this technical report, we present the complete affirmative proof authored by \texttt{tonerio}, which constructs an explicit 3-stage confluent tableau whose algebraic cancellation isolates the time-dependent operator $L(h)$ from $L(0)$ up to third order.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $H$ be a real Hilbert space with inner product $\langle \cdot, \cdot \rangle$ and norm $\|\cdot\|$, and let $\mathcal{B}(H) = (H \to_L[\mathbb{R}] H)$ denote the space of bounded linear operators on $H$.
+
+\begin{definition}[Explicit Runge--Kutta Tableau and One-Step Map]
+An \emph{explicit $s$-stage Runge--Kutta tableau} $(A, b, c)$ consists of $A \in \mathbb{R}^{s \times s}$ strictly lower triangular ($a_{ij} = 0$ for $i \le j$), $c_i = \sum_{j=0}^{s-1} a_{ij}$ (row-sum condition), and $\sum_{i=0}^{s-1} b_i = 1$ (consistency). Given $L : \mathbb{R} \to \mathcal{B}(H)$, $h > 0$, and $u_0 \in H$, the stages $u_i$ and next step $u_+ = \operatorname{rkStep}(A, b, c; L, h, u_0)$ starting at $t = 0$ are defined by
+\[
+  u_i = u_0 + h \sum_{j < i} a_{ij} L(c_j h) u_j \quad (0 \le i < s), \qquad
+  u_+ = u_0 + h \sum_{i=0}^{s-1} b_i L(c_i h) u_i.
+\]
+\end{definition}
+
+\begin{definition}[Semibounded Bounded-Lipschitz Families]
+A family $L : \mathbb{R} \to \mathcal{B}(H)$ is \emph{semibounded} (\texttt{IsSemibounded}) if $\langle u, L(t) u \rangle \le 0$ for all $t \in \mathbb{R}$ and $u \in H$. It is \emph{bounded and Lipschitz} (\texttt{IsBoundedLipschitz}) if there exist constants $M, K \in \mathbb{R}$ such that $\|L(t)\| \le M$ and $\|L(t_1) - L(t_2)\| \le K |t_1 - t_2|$ for all $t, t_1, t_2 \in \mathbb{R}$.
+\end{definition}
+
+\begin{theorem}[Existence of a Conditionally Energy Stable Explicit RK Method]\label{thm:main-0052}
+Let $\mathrm{rk}_3$ be the explicit $3$-stage confluent Runge--Kutta tableau defined by
+\[
+  A = \begin{pmatrix} 0 & 0 & 0 \\ 1 & 0 & 0 \\ -1 & 2 & 0 \end{pmatrix}, \qquad
+  b = \begin{pmatrix} 0 \\ \tfrac{1}{2} \\ \tfrac{1}{2} \end{pmatrix}, \qquad
+  c = \begin{pmatrix} 0 \\ 1 \\ 1 \end{pmatrix}.
+\]
+Then for every real Hilbert space $H$, every semibounded bounded-Lipschitz family $L : \mathbb{R} \to \mathcal{B}(H)$, and every $u_0 \in H$, there exists $\Delta t_{\max} > 0$ such that
+\[
+  \|\operatorname{rkStep}(\mathrm{rk}_3; L, h, u_0)\|^2 \le \|u_0\|^2 \qquad \forall h \in (0, \Delta t_{\max}].
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Why do naive explicit methods fail for non-autonomous semibounded problems? For a skew-adjoint family $L(t)^* = -L(t)$, the first-order term $2h \langle u_0, L(c_i h) u_0 \rangle$ vanishes identically, and the $O(h^2)$ energy change is governed by $\langle u_0, (L(c_i h) L(c_j h) + \dots) u_0 \rangle + \| \sum b_i L(c_i h) u_0 \|^2$. If two distinct nonzero abscissae interact at $O(h^2)$, the commutator $[L(c_i h), L(c_j h)]$ can inject $O(h^3)$ positive energy that overwhelms the $O(h^4)$ dissipation!
+
+The tableau $\mathrm{rk}_3$ defeats this obstruction by a remarkable confluence design:
+\begin{enumerate}
+  \item \textbf{Exact $L(0)$-Cancellation through Second Order.} Because $c = (0, 1, 1)$ and $b = (0, \tfrac{1}{2}, \tfrac{1}{2})$, the stage update $u_1 = u_0 + h L(0) u_0$ and $u_2 = u_0 - h L(0) u_0 + 2h L(h)(u_0 + h L(0) u_0)$ combine in $b_1 L(h) u_1 + b_2 L(h) u_2$ so that the $\pm h L(0) u_0$ terms \emph{cancel identically} at $O(h^2)$! The exact update is
+  \begin{equation}\label{eq:rk3-closed}
+    u_+ = u_0 + h L(h) u_0 + h^2 L(h)^2 u_0 + h^3 L(h)^2 L(0) u_0.
+  \end{equation}
+  Notice that at $O(h)$ and $O(h^2)$, \emph{only the single frozen operator $T := L(h)$ appears}---behaving like the autonomous operator $I + hT + h^2 T^2$, whose energy expansion has a strictly negative quartic leading term when $T$ is skew-adjoint!
+  \item \textbf{Symmetric-Part Coercivity Lemma.} For any bounded semibounded operator $T$ with $\|T\| \le M$, its symmetric part $S = \tfrac{1}{2}(T + T^*)$ satisfies $\|S u\|^2 \le M(-\langle u, T u \rangle)$. This controls the non-skew part of $T u$ directly in terms of the available dissipation $-\langle u, T u \rangle$.
+  \item \textbf{Three-Way Trichotomy on $L(0) u_0$.} Fix $M \ge \max(\sup_t \|L(t)\|, 1)$ and $K \ge \max(\operatorname{Lip}(L), 0)$, and branch on the initial velocity $L(0) u_0$:
+  \begin{itemize}
+    \item \textbf{Case 1 ($L(0) u_0 = 0$):} The $h^3$ term in \eqref{eq:rk3-closed} vanishes identically, reducing $u_+ = u_0 + h T u_0 + h^2 T^2 u_0$ to a pure frozen-operator expansion where $\|u_+\|^2 - \|u_0\|^2 \le 0$ for all $0 < h \le \frac{1}{4M}$ (in fact, even more cleanly via the symmetric-part lemma!).
+    \item \textbf{Case 2 ($\langle u_0, L(0) u_0 \rangle < 0$):} Strict dissipation $-\langle u_0, L(0) u_0 \rangle = \delta > 0$ at $t = 0$ persists by Lipschitz continuity for small $h$: $2h \langle u_0, L(h) u_0 \rangle \le -2h\delta + 2 K h^2 \|u_0\|^2$, which dominates all $O(h^2)$ and higher terms for sufficiently small $h > 0$.
+    \item \textbf{Case 3 ($L(0) u_0 \ne 0$ and $\langle u_0, L(0) u_0 \rangle = 0$):} Here $L(0)$ acts skew-symmetrically on $u_0$, so $\|T u_0\|^2 \approx \|L(0) u_0\|^2 > 0$. Expanding $\|u_0 + h T u_0 + h^2 T^2 u_0 + h^3 T^2 L(0) u_0\|^2 - \|u_0\|^2$ reveals that the $O(h^2)$ term satisfies $2\langle u_0, T^2 u_0 \rangle + \|T u_0\|^2 = 4\langle S u_0, T u_0 \rangle - \|T u_0\|^2$. That negative $-\|T u_0\|^2 h^2$ term (coming from the coefficient $+1$ on $h^2 T^2$ instead of $+1/2$!) gives \emph{quadratic} dissipation $-h^2 \|T u_0\|^2$, dominating the $O(h^3)$ perturbation cleanly!
+  \end{itemize}
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Closed-Form Step Identity and Symmetric-Part Bound}
+
+\begin{lemma}[Closed-Form Update of $\mathrm{rk}_3$]\label{lem:rk3-step}
+For every $L : \mathbb{R} \to \mathcal{B}(H)$, $h \in \mathbb{R}$, and $u_0 \in H$, the tableau $\mathrm{rk}_3$ satisfies the row-sum and consistency axioms and produces
+\[
+  \operatorname{rkStep}(\mathrm{rk}_3; L, h, u_0) = u_0 + h L(h) u_0 + h^2 L(h)^2 u_0 + h^3 L(h)^2 L(0) u_0.
+\]
+\end{lemma}
+
+\begin{proof}
+Direct evaluation of the three stages gives $u_0^{(0)} = u_0$, $u_1 = u_0 + h L(0) u_0$, and
+\[
+  u_2 = u_0 + h \bigl(-L(0) u_0 + 2 L(h)(u_0 + h L(0) u_0)\bigr) = u_0 - h L(0) u_0 + 2h L(h) u_0 + 2h^2 L(h) L(0) u_0.
+\]
+Substituting into $u_+ = u_0 + \frac{h}{2} L(h) u_1 + \frac{h}{2} L(h) u_2 = u_0 + \frac{h}{2} L(h)(u_1 + u_2)$ and noting that $u_1 + u_2 = 2 u_0 + 2h L(h) u_0 + 2h^2 L(h) L(0) u_0$ cancels $h L(0) u_0$ identically and yields \eqref{eq:rk3-closed} (\texttt{rkStep\_rk3}).
+\end{proof}
+
+\begin{lemma}[Symmetric-Part Coercivity for Semibounded Operators]\label{lem:sympart}
+Let $T \in \mathcal{B}(H)$ satisfy $\langle x, T x \rangle \le 0$ for all $x \in H$ and $\|T\| \le M$ ($M > 0$). Let $S := \frac{1}{2}(T + T^*)$ be the self-adjoint symmetric part of $T$. Then for every $u \in H$,
+\[
+  \|S u\|^2 \le M \bigl(-\langle u, T u \rangle\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Since $S$ is self-adjoint and negative semidefinite ($\langle x, S x \rangle = \langle x, T x \rangle \le 0$ for all $x \in H$), the bilinear form $B(x, y) := -\langle x, S y \rangle$ is symmetric and positive semidefinite. By Cauchy--Schwarz for $B$,
+\[
+  \|S u\|^4 = \bigl(-\langle u, S(-S u) \rangle\bigr)^2 = B(u, -Su)^2 \le B(u, u)\, B(Su, Su) = (-\langle u, S u \rangle)(-\langle S u, S^2 u \rangle).
+\]
+Because $\|S\| \le \frac{1}{2}(\|T\| + \|T^*\|) = \|T\| \le M$, we have $-\langle Su, S^2 u \rangle \le \|S\| \cdot \|Su\|^2 \le M \|Su\|^2$. Thus $\|Su\|^4 \le M(-\langle u, T u \rangle)\|Su\|^2$. Dividing by $\|Su\|^2$ (or noting the bound is trivial when $Su = 0$) completes the proof (\texttt{symPart\_norm\_sq\_le}).
+\end{proof}
+
+\subsection{The Key Quadratic Dissipation Identity}
+
+Before splitting into cases, observe the fundamental frozen-operator energy identity for $T = L(h)$ and $S = \frac{1}{2}(T + T^*)$:
+\begin{align}
+  2\langle u_0, T^2 u_0 \rangle + \|T u_0\|^2
+  &= 2\langle T^* u_0, T u_0 \rangle + \langle T u_0, T u_0 \rangle \nonumber\\
+  &= 2\langle 2 S u_0 - T u_0, T u_0 \rangle + \|T u_0\|^2 \nonumber\\
+  &= 4\langle S u_0, T u_0 \rangle - \|T u_0\|^2. \label{eq:quad-diss}
+\end{align}
+This identity is the heart of the proof: whereas standard second-order methods have coefficient $\frac{1}{2}$ on $h^2 T^2 u_0$ (which cancels $\|T u_0\|^2$ to zero), $\mathrm{rk}_3$ has coefficient $+1$ on $h^2 T^2 u_0$, producing a \emph{strictly negative} $-\|T u_0\|^2$ term at $O(h^2)$!
+
+\subsection{Three-Case Energy Stability Analysis}
+
+\begin{lemma}[Case 1: $L(0) u_0 = 0$]\label{lem:case-zero}
+If $L(0) u_0 = 0$, then $\|u_+\|^2 \le \|u_0\|^2$ for all $0 < h \le \Delta t_{\max}$ with an explicit $\Delta t_{\max} = \Delta t_{\max}(M) > 0$.
+\end{lemma}
+
+\begin{proof}
+When $L(0) u_0 = 0$, \Cref{lem:rk3-step} reduces to $u_+ = u_0 + h T u_0 + h^2 T^2 u_0$ where $T = L(h)$. Expanding $\|u_+\|^2 - \|u_0\|^2$ and applying \eqref{eq:quad-diss}:
+\[
+  \|u_+\|^2 - \|u_0\|^2 = 2h \langle u_0, T u_0 \rangle + h^2\bigl(4\langle S u_0, T u_0 \rangle - \|T u_0\|^2\bigr) + 2h^3 \langle T u_0, T^2 u_0 \rangle + h^4 \|T^2 u_0\|^2.
+\]
+Using Young's inequality $4h^2 \langle S u_0, T u_0 \rangle \le \frac{1}{2} h^2 \|T u_0\|^2 + 8 h^2 \|S u_0\|^2$, \Cref{lem:sympart} ($8 h^2 \|S u_0\|^2 \le 8 M h^2 (-\langle u_0, T u_0 \rangle)$), and $\|T^2 u_0\| \le M \|T u_0\|$:
+\[
+  \|u_+\|^2 - \|u_0\|^2 \le h(2 - 8Mh)\langle u_0, T u_0 \rangle - h^2\left(\frac{1}{2} - 2Mh - M^2 h^2\right) \|T u_0\|^2.
+\]
+For $0 < h \le \frac{1}{8M}$, both $2 - 8Mh \ge 1 > 0$ (multiplying $\langle u_0, T u_0 \rangle \le 0$) and $\frac{1}{2} - 2Mh - M^2 h^2 \ge \frac{1}{2} - \frac{1}{4} - \frac{1}{64} > 0$, yielding $\|u_+\|^2 \le \|u_0\|^2$ (\texttt{rk3\_case\_zero}).
+\end{proof}
+
+\begin{lemma}[Case 2: Strict Dissipation $\langle u_0, L(0) u_0 \rangle < 0$]\label{lem:case-neg}
+If $\delta := -\langle u_0, L(0) u_0 \rangle > 0$, then there exists $\Delta t_{\max} > 0$ such that $\|u_+\|^2 \le \|u_0\|^2$ for all $0 < h \le \Delta t_{\max}$.
+\end{lemma}
+
+\begin{proof}
+By Lipschitz continuity, $\langle u_0, L(h) u_0 \rangle \le -\delta + K h \|u_0\|^2$. Writing $u_+ = u_0 + h L(h) u_0 + h^2 r(h)$ where $\|r(h)\| \le (M^2 + h M^3)\|u_0\|$, every term in $\|u_+\|^2 - \|u_0\|^2$ beyond $2h \langle u_0, L(0) u_0 \rangle = -2h\delta$ is $O(h^2)$ with an explicit bound in terms of $M, K, \|u_0\|$. Choosing $\Delta t_{\max} > 0$ small enough makes $\|u_+\|^2 - \|u_0\|^2 \le -h\delta < 0$ (\texttt{rk3\_case\_neg}).
+\end{proof}
+
+\begin{lemma}[Case 3: Skew-Adjoint Direction $L(0) u_0 \ne 0$ and $\langle u_0, L(0) u_0 \rangle = 0$]\label{lem:case-skew}
+If $L(0) u_0 \ne 0$ and $\langle u_0, L(0) u_0 \rangle = 0$, then there exists $\Delta t_{\max} > 0$ such that $\|u_+\|^2 \le \|u_0\|^2$ for all $0 < h \le \Delta t_{\max}$.
+\end{lemma}
+
+\begin{proof}
+Set $v_0 := L(0) u_0 \ne 0$, so $\|v_0\| > 0$. By Lipschitz continuity, for $h$ small enough so that $K h \|u_0\| \le \frac{1}{2}\|v_0\|$, we have $\|T u_0\| \ge \|v_0\| - \|(L(h) - L(0)) u_0\| \ge \frac{1}{2}\|v_0\| > 0$. Expanding $\|u_+\|^2 - \|u_0\|^2$ from \eqref{eq:rk3-closed} with $T = L(h)$ and applying \eqref{eq:quad-diss} plus \Cref{lem:sympart}:
+\begin{align*}
+  \|u_+\|^2 - \|u_0\|^2
+  &= 2h\langle u_0, T u_0 \rangle + h^2\bigl(4\langle S u_0, T u_0 \rangle - \|T u_0\|^2\bigr) \\
+  &\quad + 2h^3 \langle u_0, T^2 v_0 \rangle + 2h^3 \langle T u_0, T^2 u_0 \rangle + O(h^4).
+\end{align*}
+Using $4h^2 \langle S u_0, T u_0 \rangle \le \frac{1}{2} h^2 \|T u_0\|^2 + 8 M h^2 (-\langle u_0, T u_0 \rangle)$, the $O(h)$ term remains $\le 0$ for $h \le \frac{1}{8M}$, while the $O(h^2)$ term contributes at most $-\frac{1}{2} h^2 \|T u_0\|^2 \le -\frac{1}{8} h^2 \|v_0\|^2 < 0$. All $O(h^3)$ and higher terms are bounded by $C(M, \|u_0\|) h^3$, so choosing $\Delta t_{\max} > 0$ sufficiently small forces $\|u_+\|^2 - \|u_0\|^2 \le 0$ (\texttt{rk3\_case\_skew}).
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main-0052}]
+Combining \Cref{lem:case-zero}, \Cref{lem:case-neg}, and \Cref{lem:case-skew} covers all possible initial states $u_0 \in H$ (\texttt{rk3\_goal}, \texttt{BR.solution}).
+\end{proof}
+
+\Cref{tab:cases-0052} summarizes the dominating dissipative mechanism in each of the three exhaustive regimes.
+
+\begin{table}[ht]
+\centering
+\caption{Dominating energy-dissipation mechanism of $\mathrm{rk}_3$ across the three regimes of $L(0) u_0$.}
+\label{tab:cases-0052}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Regime on $L(0) u_0$ & Leading Dissipation & Perturbation Order & Lean Lemma \\
+\midrule
+$L(0) u_0 = 0$ & $2h\langle u_0, T u_0\rangle - \frac{1}{2}h^2\|T u_0\|^2$ & $O(h^3 \|T u_0\|^2)$ & \texttt{rk3\_case\_zero} \\
+$\langle u_0, L(0) u_0 \rangle < 0$ & $-2h\delta$ ($\delta = -\langle u_0, L(0)u_0\rangle$) & $O(h^2)$ & \texttt{rk3\_case\_neg} \\
+$L(0)u_0 \ne 0,\ \langle u_0, L(0)u_0\rangle = 0$ & $-\frac{1}{2}h^2\|T u_0\|^2 \le -\frac{1}{8}h^2\|L(0)u_0\|^2$ & $O(h^3)$ & \texttt{rk3\_case\_skew} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The tableau $\mathrm{rk}_3$ is first-order accurate (since $b^\top c = 1 \ne \frac{1}{2}$, its local truncation error is $O(h^2)$), and its stability polynomial on autonomous problems is $R(z) = 1 + z + z^2 + z^3$. Crucially, the choice of coefficient $+1$ rather than $+\frac{1}{2}$ on $z^2$ is what creates the $O(h^2)$ quadratic damping $-\|T u_0\|^2 h^2$ along skew-adjoint directions---precisely bypassing the $O(h^3)$ non-autonomous commutator obstruction identified in~\cite{ranocha2020energy}.
+
+Two natural open questions arise:
+\begin{itemize}
+  \item \textbf{Higher-Order Conditionally Energy Stable Methods.} Does there exist a \emph{second-order} or \emph{third-order} explicit Runge--Kutta method that is conditionally energy stable for all non-autonomous linear semibounded problems?
+  \item \textbf{Nonlinear Semibounded Problems.} Does $\mathrm{rk}_3$ (or a higher-stage confluent modification) extend to nonlinear monotone/dissipative operators $u'(t) = f(t, u(t))$ with $\langle u, f(t, u) \rangle \le 0$?
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}
+
+The proof was independently verified by the Boundless Research cloud Comparator in Lean~4 against \texttt{Boundless.Problems.Curated.IsThereAnExplicitRungeKuttaMethodThatIsC}.
+
+\begin{itemize}
+  \item \textbf{Proof file:} \texttt{proofs/CS-F-ALGC-0052.whole.lean} (540 lines, commit \texttt{3bb89dc89f4d}).
+  \item \textbf{Target theorem:} \texttt{BR.solution : Boundless.Problems.Curated.ExplicitRKEnergyStableNonautonomous.Goal}.
+  \item \textbf{Cloud Comparator run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51729215984}.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-F-ALGC-0052.whole.lean}.}
+\label{tab:audit-0052}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Report Reference & Role in Proof \\
+\midrule
+\texttt{rk3}, \texttt{rkStep\_rk3} & \Cref{lem:rk3-step} & 3-stage confluent tableau and closed-form update \\
+\texttt{symPart\_norm\_sq\_le} & \Cref{lem:sympart} & Symmetric-part bound $\|Su\|^2 \le M(-\langle u, Tu\rangle)$ \\
+\texttt{rk3\_case\_zero} & \Cref{lem:case-zero} & Energy stability when $L(0) u_0 = 0$ \\
+\texttt{rk3\_case\_neg} & \Cref{lem:case-neg} & Energy stability when $\langle u_0, L(0) u_0 \rangle < 0$ \\
+\texttt{rk3\_case\_skew} & \Cref{lem:case-skew} & Energy stability when $L(0) u_0 \ne 0$ is skew \\
+\texttt{rk3\_goal}, \texttt{BR.solution} & \Cref{thm:main-0052} & Complete resolution of Ranocha--Ketcheson problem \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The verified proof uses only standard Lean~4 and Mathlib foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero \texttt{sorry} placeholders.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
