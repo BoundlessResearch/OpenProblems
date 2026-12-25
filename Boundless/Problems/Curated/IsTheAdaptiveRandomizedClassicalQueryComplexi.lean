@@ -1,5 +1,5 @@
 /-
-Boundless Curated CS-F-QC-0116 (literature; Curated Formal Open Problems (Drive), B162db-TC905):
+Boundless Curated CS-F-QC-0125 (literature; Curated Formal Open Problems (Drive), B162db-TC905):
 the adaptive randomized classical query lower bound for `k`-cyclic Forrelation.
 
 Question: for every fixed integer `k ≥ 4`, does every adaptive randomized classical query
@@ -90,7 +90,7 @@ structure RandAdaptiveQueryAlg (n k q : Nat) where
   tree : Fin randCount → AdaptiveQueryTree n k q
 
 /--
-**CS-F-QC-0116 (arXiv:2610.41694; Ji et al., FOCS 2026 conjecture).**
+**CS-F-QC-0125 (arXiv:2610.41694; Ji et al., FOCS 2026 conjecture).**
 For every fixed integer `k ≥ 4`, does every adaptive randomized classical query algorithm that
 estimates the `k`-cyclic Forrelation `T_k(f_1, …, f_k)` within additive error `1/4` with probability
 `≥ 2/3` require `Ω̃(N^{1 − 2/k})` queries (`N = 2ⁿ`)?

@@ -1,5 +1,5 @@
 /-
-Boundless Curated CS-F-GRPH-0598 (literature; Curated Formal Open Problems (Drive), B162db-TC906):
+Boundless Curated CS-F-GRPH-0608 (literature; Curated Formal Open Problems (Drive), B162db-TC906):
 do the optimal asymptotic weighted edge-coloring coefficients for general and bipartite multigraphs
 coincide?
 
@@ -27,7 +27,7 @@ Formalisation choices / caveats:
 * `IsAsympBipBound α` / `IsAsympGenBound α`: for every `ε > 0` there is `B0` such that every graph
   (bipartite, resp. arbitrary loopless) with `bp(G) ≤ B` and `B ≥ B0` is `k`-colorable for some
   `k ≤ (α + ε)·B`. `Goal` asks these two predicates to be equivalent on `α ≥ 1`. Since each is
-  downward-closed in nothing but defines exactly the valid coefficients, equivalence of the
+  an upper-closed ray that defines exactly the valid coefficients, equivalence of the
   predicates for all `α ≥ 1` is equivalent to the equality of the optimal coefficients `c_gen = c_bip`.
 * Distinct from site entry CS-B-NET-0079, which — from the SAME paper — states the Chung–Ross exact
   conjecture `χ'_w(G) ≤ 2·bp(G) − 1` for bipartite multigraphs. That is an exact (non-asymptotic)
@@ -85,7 +85,7 @@ def IsAsympGenBound (alpha : Real) : Prop :=
       ∃ k : Nat, (k : Real) ≤ (alpha + eps) * (B : Real) ∧ G.Colorable k
 
 /--
-**CS-F-GRPH-0598 (arXiv:2611.03190, Section 6.2).**
+**CS-F-GRPH-0608 (arXiv:2611.03190, Section 6.2).**
 Do the optimal asymptotic weighted edge-coloring coefficients for general loopless multigraphs and
 for bipartite multigraphs coincide (`c_gen = c_bip`), i.e. is every asymptotic upper bound `α ≥ 1`
 valid for bipartite multigraphs also valid for all loopless multigraphs (and conversely)?

@@ -2,7 +2,7 @@
 
 ## Question
 
-Max-ILP is the following decision problem. Input: a multiset $C$ of linear inequalities with integer coefficients over a set $V$ of $p$ variables, together with positive integers $d$ and $k$ (encoded in unary). Question: is there an allocation $V\to\{0,1,\dots,d\}$ of the variables under which all but at most $k$ of the inequalities in $C$ are satisfied? (There is no objective function; the task is to minimize, below the threshold $k$, the number of violated inequalities over a bounded integer domain.) Is Max-ILP fixed-parameter tractable when parameterized by the number of variables $p$: is there a computable function $f$ and a constant $e$ such that every instance can be decided in time $f(p)\cdot |I|^{e}$, where $|I|$ is the input size?
+Max-ILP is the following decision problem. Input: a multiset $C$ of linear inequalities with integer coefficients over a set $V$ of $p$ variables, together with positive integers $d$ and $k$ (encoded in unary). Question: is there an allocation $V\to\{0,1,\dots,d\}$ of the variables under which all but at most $k$ of the inequalities in $C$ are satisfied? (There is no objective function; the task is to minimize, at most $k$, the number of violated inequalities over a bounded integer domain.) Is Max-ILP fixed-parameter tractable when parameterized by the number of variables $p$: is there a computable function $f$ and a constant $e$ such that every instance can be decided in time $f(p)\cdot |I|^{e}$, where $|I|$ is the input size?
 
 ## Known
 

@@ -1,9 +1,9 @@
 /-
-Boundless Curated CS-F-CPLX-0353: the corrected dense-core conjecture with an explicit
+Boundless Curated CS-F-CPLX-0378: the corrected dense-core conjecture with an explicit
 `O(log n)` loss for the Karchmer–Wigderson composition `U_m ◇ KW_g`.
 
-Source: A. Chukhin, A. S. Kulikov, I. Mihajlin and A. Smal, "Dense cores and the
-Karchmer–Wigderson composition" (arXiv:2611.36230v1, 26 Nov 2026). Theorem 1.8 refutes the
+Source: N. Chukhin, A. S. Kulikov, I. Mihajlin and A. Smal, "Solving One of Many Instances Is Almost as Hard as Solving One"
+(arXiv:2611.36230v1, 26 Nov 2026). Theorem 1.8 refutes the
 uniform formulation of the Dinur–Meir dense-core conjecture [DM16, Conjecture 9.4], and
 Section 7.3 (Question 7.3, "A corrected dense-core conjecture") asks whether an explicit
 `O(log n)` loss repairs it. This file formalises Question 7.3.

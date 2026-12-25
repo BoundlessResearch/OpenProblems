@@ -2,7 +2,7 @@
 
 ## Question
 
-A computation-friendly factorization of an $m\times n$ Boolean matrix $A$ is $A=P(I-Q)^{-1}T+T' $ over $\mathbb Z$, where $Q$ is strictly upper-triangular (so $(I-Q)^{-1}=\sum_{t\ge0}Q^t$ is a finite sum) and the size is the total number of nonzeros $\mathrm{nnz}(P)+\mathrm{nnz}(Q)+\mathrm{nnz}(T)+\mathrm{nnz}(T')$. Can the decision problem "does $A$ admit such a factorization of size at most $k$?" (equivalently, computing the minimum size) be solved in polynomial time, or is it intractable?
+A computation-friendly factorization of an $m\times n$ Boolean matrix $A$ is $A=P(I-Q)^{-1}T+T'$ over $\mathbb Z$, where $Q$ is strictly upper-triangular (so $(I-Q)^{-1}=\sum_{t\ge0}Q^t$ is a finite sum) and the size is the total number of nonzeros $\mathrm{nnz}(P)+\mathrm{nnz}(Q)+\mathrm{nnz}(T)+\mathrm{nnz}(T')$. Can the decision problem "does $A$ admit such a factorization of size at most $k$?" (equivalently, computing the minimum size) be solved in polynomial time, or is it intractable?
 
 ## Known
 

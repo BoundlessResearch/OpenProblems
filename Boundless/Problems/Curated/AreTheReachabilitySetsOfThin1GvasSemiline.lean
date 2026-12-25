@@ -109,7 +109,7 @@ def DenoteSemilin (rep : SemilinRep1) (x : Nat) : Prop :=
 def IsSemilinearSet1 (S : Nat → Prop) : Prop :=
   ∃ rep : SemilinRep1, ∀ x, S x ↔ DenoteSemilin rep x
 
-/-- Injective non-negative encoding of an integer (`z ↦ 2z` for `z ≥ 0`, `z ↦ -2z-1` for `z < 0`). -/
+/-- Injective non-negative encoding of an integer (`z ↦ 2z` for `z ≥ 0`, `z ↦ -2z+1` for `z < 0`). -/
 def encInt (z : Int) : Nat := if 0 ≤ z then 2 * z.toNat else 2 * (-z).toNat + 1
 
 /-- Self-delimiting encoding of a rule (first word is the rule tag, fixing the block length). -/
