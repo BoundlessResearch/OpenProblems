@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 172"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 173"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 112"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 172 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 173 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,903 open · 78 partial · 160 claimed · 31 known · 53 solved · 41 refuted · 3 retired
+**Status breakdown:** 4,902 open · 79 partial · 160 claimed · 33 known · 51 solved · 41 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -58,7 +58,7 @@
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 566 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 191 | 125 | `█████░░░░░` 53.6% |
-| `math.NT` Number theory | Mathematics | 2 | 199 | 178 | 184 | `█████████░` 92.5% |
+| `math.NT` Number theory | Mathematics | 2 | 199 | 177 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 205 | 147 | `███████░░░` 65.9% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 114 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 140 | 122 | `████████░░` 77.7% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**172 community-verified proof(s) merged** · **53** solved · **78** partial · **41** refuted · **112** PDF preprint(s)
+**173 community-verified proof(s) merged** · **51** solved · **79** partial · **41** refuted · **112** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-NT-AC-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0057) | Is there, for every $r\ge2$, a basis of order $r$ with $\sum_{n\le x}f_r(n)^2\ll x$? (Erdős Pr… | `regime-order-two` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0057.regime-order-two.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51806406623) |
 | [`CS-H-RS-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RS-0040) | Maximum simplicial depth: is the optimal First Selection Lemma constant $(d+1)^{-(d+1)}$ in ev… | `regime-low-dim` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-RS-0040.regime-low-dim.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51805442054) |
 | [`CS-B-ROUT-0003`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0003) | Do $p$ demand pairs always admit a distance preserver with $O(n^{2/3}p^{2/3}+n)$ edges? | `regime-few-pairs` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0003.regime-few-pairs.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51804685108) |
 | [`CS-F-GRPH-0512`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0512) | The Okrasa–Rzążewski (Larose–Tardif) conjecture: is a connected non-trivial core projective if… | `regime-at-most-seven-vertices` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0512.regime-at-most-seven-vertices.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51803922240) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-AL-ALGB-0110`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0110) | The Campbell–Shank–Wehlau conjecture: is the ring of invariants of every three-dimensional mod… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AL-ALGB-0110.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51801100898) |
 | [`CS-D-OS-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-OS-0010) | Is every open-shop instance schedulable within $3/2$ of the trivial lower bound? | `regime-few-machines` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-OS-0010.regime-few-machines.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51800476432) |
 | [`CS-J-MECH-0137`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0137) | Is there a deterministic truthful, EF1 and Pareto-optimal mechanism for bi-valued goods? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0137.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51799532421) |
-| [`CS-H-OL-0056`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0056) | The optimal ratio for edge-weighted online bipartite matching | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0056.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51798111431) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->

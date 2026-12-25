@@ -4,6 +4,8 @@ Boundless Research Team
 December 25, 2026
 
 > Automated verification preprint for `MATH-CO-COMB-0145` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
+>
+> **Prior-literature erratum (Dec 25, 2026; Issue #1068):** Prior to PR #886 (Dec 25, 2026), Myeongjin Kang proved this characterization on November 23, 2026 in *"An averaging obstruction for low-betweenness uniform graphs"* ([DOI: 10.5281/zenodo.24453983](https://doi.org/10.5281/zenodo.24453983)). PR #886 independently provides a verified Lean 4 proof.
 
 ## Citation
 

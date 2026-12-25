@@ -4,6 +4,8 @@ Boundless Research Team
 December 25, 2026
 
 > Automated verification preprint for `CS-F-CG-0117` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
+>
+> **Prior-literature erratum (Dec 25, 2026; Issue #1069):** Prior to PR #885 (Dec 25, 2026), a written proof of the Beers–Botnan conjecture was recorded on December 1, 2026 in the repository [`FlareZ123/sniper`](https://github.com/FlareZ123/sniper/blob/be6e21e751a7d2b4d85b7f42a5c56b12d14ac2db/problems/flag-betti-extremal-joins/im-results/persistent-symmetrization-agent25.md). PR #885 independently provides the first machine-checked Lean 4 proof.
 
 ## Citation
 
