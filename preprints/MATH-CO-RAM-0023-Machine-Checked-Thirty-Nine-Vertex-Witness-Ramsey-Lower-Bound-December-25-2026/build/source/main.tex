@@ -1,0 +1,199 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{A Machine-Checked Thirty-Nine-Vertex Witness Establishing the Ramsey Lower Bound $R(3, 10) \ge 40$}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{MATH-CO-RAM-0023} (Track: \texttt{lower}; Status: \texttt{partial}).
+Proof and Lean~4 solution authored by \texttt{ShaoweiWangGZHU}.
+Problem formalization (\texttt{Boundless.Problems.Curated.RamseyThreeTen}) authored by the Boundless Research platform (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}).
+Disclosed AI or automated tools: none disclosed in repository metadata.
+Problem sponsor: no external sponsor registered.
+Cloud verification and technical report compilation by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51716979086}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a machine-checked solution and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the solution author.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked proof of the classical Ramsey lower bound $R(3, 10) \ge 40$, settling the lower-bound track (\texttt{Lower}) of \texttt{MATH-CO-RAM-0023}. To establish $R(3,10) > 39$, we exhibit an explicit simple undirected graph $G_{39}$ on $39$ vertices with $167$ edges (having one vertex of degree~$6$, $14$ vertices of degree~$8$, and $24$ vertices of degree~$9$) encoded as a table of $39$-bit adjacency masks. We verify irreflexivity, symmetry, and triangle-freeness directly via bitwise intersection ($\mathrm{nb}(a) \mathbin{\&} \mathrm{nb}(b) = 0$ for every edge $\{a,b\}$), and certify that the independence number satisfies $\alpha(G_{39}) \le 9$ through a formally verified bitmask branch-and-bound checker \texttt{ok} whose soundness lemma (\texttt{ok\_false}) converts a $415$-node bottom-up proof tree into a kernel-checked refutation of any $10$-element independent set. All claims are verified in Lean~4 against \texttt{Boundless.Problems.Curated.RamseyThreeTen.Lower}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+For positive integers $s, t$, the two-color graph Ramsey number $R(s, t)$ is the smallest integer $n$ such that every simple graph on $n$ vertices contains either a clique of size $s$ or an independent set of size $t$. In the triangle-free regime $s = 3$, exact values of $R(3, t)$ are notoriously difficult to determine and are currently known only up to $t = 9$: $R(3,3)=6$, $R(3,4)=9$, $R(3,5)=14$, $R(3,6)=18$, $R(3,7)=23$, $R(3,8)=28$, and $R(3,9)=36$~\cite{radziszowski2021small}.
+
+For $t = 10$, the exact value of $R(3, 10)$ remains one of the most prominent open problems in small Ramsey theory. For decades, the known interval stood at $40 \le R(3, 10) \le 42$, with the lower bound established by explicit $39$-vertex $(3, 10)$-Ramsey graphs (triangle-free graphs with independence number at most~$9$). In 2024, Angeltveit~\cite{angeltveit2024r310} improved the upper bound to $R(3, 10) \le 41$, narrowing the possibilities to $R(3, 10) \in \{40, 41\}$, while Pandey and Ravi~\cite{pandey2026structural} investigated structural constraints on hypothetical critical graphs.
+
+In the Boundless Research OpenProblems catalog, \texttt{MATH-CO-RAM-0023} formalizes the open question $R(3,10) = 40$ (\texttt{Goal}) together with the upper-bound (\texttt{Upper}) and lower-bound (\texttt{Lower}) tracks. While proving $R(3,10) \ge 40$ on paper amounts to exhibiting a $39$-vertex graph, certifying $\alpha(G_{39}) \le 9$ inside a proof assistant kernel without trusting an external SAT/clique solver poses a substantial engineering and mathematical challenge: naively enumerating $\binom{39}{10} = 635{,}745{,}396$ vertex subsets is completely intractable inside Lean's kernel. This report documents the verified bitmask branch-and-bound proof of \texttt{Lower} authored by \texttt{ShaoweiWangGZHU}.
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Curated.RamseyThreeTen}, a simple graph on $n$ vertices is represented as an irreflexive, symmetric binary relation $\operatorname{adj} : \operatorname{Fin} n \to \operatorname{Fin} n \to \mathrm{Prop}$.
+
+\begin{definition}[$(3,10)$-Ramsey Witness — \texttt{Good}]
+For $n \in \mathbb{N}$, the predicate $\operatorname{Good}(n)$ asserts the existence of $\operatorname{adj} : \operatorname{Fin} n \to \operatorname{Fin} n \to \mathrm{Prop}$ satisfying:
+\begin{enumerate}
+\item \textbf{Irreflexivity:} $\forall i \in \operatorname{Fin} n,\ \neg \operatorname{adj}(i, i)$.
+\item \textbf{Symmetry:} $\forall i, j \in \operatorname{Fin} n,\ \operatorname{adj}(i, j) \to \operatorname{adj}(j, i)$.
+\item \textbf{Triangle-freeness:} $\forall a, b, c \in \operatorname{Fin} n,\ \neg(\operatorname{adj}(a,b) \wedge \operatorname{adj}(b,c) \wedge \operatorname{adj}(a,c))$.
+\item \textbf{No $10$-independent set:} For every injective map $f : \operatorname{Fin} 10 \to \operatorname{Fin} n$, there exist $i, j \in \operatorname{Fin} 10$ such that $\operatorname{adj}(f(i), f(j))$.
+\end{enumerate}
+\end{definition}
+
+By definition, $R(3, 10) > n$ if and only if $\operatorname{Good}(n)$ holds.
+
+\begin{theorem}[Ramsey Lower Bound — \texttt{RamseyThreeTen.Lower}]\label{thm:r310-lower}
+$\operatorname{Good}(39)$ holds; equivalently, $R(3, 10) \ge 40$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+To verify $\operatorname{Good}(39)$ cleanly and rapidly inside Lean~4's kernel, the proof uses a \emph{reflection-by-bitmask-pruning} architecture:
+
+\begin{enumerate}
+\item \textbf{Bitmask adjacency representation.} Each vertex $v \in \{0, \dots, 38\}$ is assigned a $39$-bit natural number $\mathrm{nb}(v) \in [0, 2^{39}-1]$ whose $u$-th bit is $1$ iff $\{v, u\} \in E(G_{39})$. Setting $M_{39} \coloneqq 2^{39} - 1 = 549{,}755{,}813{,}887$, the non-neighborhood bitmask of vertex $v$ is $M_{39} \oplus \mathrm{nb}(v)$.
+\item \textbf{Bitwise verification of graph axioms.} Irreflexivity is verified by checking $\mathrm{testBit}(\mathrm{nb}(i), i) = \mathrm{false}$ for all $i < 39$; symmetry by $\mathrm{testBit}(\mathrm{nb}(i), j) = \mathrm{testBit}(\mathrm{nb}(j), i)$; and triangle-freeness by checking $\mathrm{nb}(a) \mathbin{\&} \mathrm{nb}(b) = 0$ whenever $\mathrm{testBit}(\mathrm{nb}(a), b) = \mathrm{true}$—which directly rules out any common neighbor $c$ of $a$ and $b$.
+\item \textbf{Recursive branch-and-bound checker \texttt{ok}.} Define the Boolean function $\mathrm{ok}(r, \mathrm{pos}, \mathrm{cand}, k)$ that tests whether no $k$-element independent set exists among the $r$ remaining vertices $\{\mathrm{pos}, \mathrm{pos}+1, \dots, \mathrm{pos}+r-1\}$ restricted to the candidate bitmask $\mathrm{cand}$:
+\begin{equation}\label{eq:ok-rec}
+\mathrm{ok}(r, \mathrm{pos}, \mathrm{cand}, k) = \begin{cases}
+(k \ne 0) & \text{if } r = 0, \\
+\mathrm{false} & \text{if } r > 0,\ k = 0, \\
+\mathrm{true} & \text{if } r > 0,\ k > 0,\ r < k, \\
+\mathrm{ok}(r{-}1, \mathrm{pos}{+}1, \mathrm{cand} \mathbin{\&} (M_{39} \oplus \mathrm{nb}(\mathrm{pos})), k{-}1) \\
+\quad \wedge\ \mathrm{ok}(r{-}1, \mathrm{pos}{+}1, \mathrm{cand}, k) & \text{if } \mathrm{testBit}(\mathrm{cand}, \mathrm{pos}) = \mathrm{true}, \\
+\mathrm{ok}(r{-}1, \mathrm{pos}{+}1, \mathrm{cand}, k) & \text{otherwise.}
+\end{cases}
+\end{equation}
+\item \textbf{Soundness lemma (\texttt{ok\_false}) and structured certificate tree.} First, we prove inductively that if \emph{any} $k$-element independent set $L$ lies inside $\{\mathrm{pos}, \dots, \mathrm{pos}+r-1\} \cap \mathrm{cand}$, then $\mathrm{ok}(r, \mathrm{pos}, \mathrm{cand}, k) = \mathrm{false}$. Second, rather than evaluating $\mathrm{ok}(39, 0, M_{39}, 10)$ in a single monolithic kernel reduction, the proof splits the upper levels of the search tree into $415$ named sub-lemmas (\texttt{t0} through \texttt{t414}) glued together by two one-step branching lemmas (\texttt{ok\_in} and \texttt{ok\_out}), with leaf subtrees small enough for instant \texttt{decide} evaluation.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Interval Cardinality Bound — \texttt{len\_le}]\label{lem:len-le}
+If a duplicate-free list $L$ of natural numbers satisfies $a \le x < a + r$ for all $x \in L$, then $|L| \le r$.
+\end{lemma}
+
+\begin{proof}
+By induction on $r$. For $r = 0$, the interval $[a, a)$ is empty, so $L$ must be empty. For $r + 1$, erasing $a$ from $L$ produces a duplicate-free list $L'$ in $[a+1, a+1+r)$ with $|L'| \le r$ by the inductive hypothesis, and $|L| \le |L'| + 1 \le r + 1$.
+\end{proof}
+
+\begin{lemma}[Soundness of Bitmask Branch-and-Bound — \texttt{ok\_false}]\label{lem:ok-false}
+Let $r, \mathrm{pos}, \mathrm{cand}, k \in \mathbb{N}$, and let $L$ be a duplicate-free list of vertices such that:
+\begin{enumerate}
+\item every $x \in L$ satisfies $\mathrm{pos} \le x < \mathrm{pos} + r$, $x < 39$, and $\mathrm{testBit}(\mathrm{cand}, x) = \mathrm{true}$;
+\item for all $x, y \in L$, $\mathrm{testBit}(\mathrm{nb}(x), y) = \mathrm{false}$ (so $L$ is an independent set);
+\item $k \le |L|$.
+\end{enumerate}
+Then $\mathrm{ok}(r, \mathrm{pos}, \mathrm{cand}, k) = \mathrm{false}$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $r$. If $r = 0$, then $L$ must be empty (since no $x$ satisfies $\mathrm{pos} \le x < \mathrm{pos}$), forcing $k = 0$ and $\mathrm{ok}(0, \mathrm{pos}, \mathrm{cand}, 0) = (0 \ne 0) = \mathrm{false}$.
+
+For the inductive step $r + 1$, \Cref{lem:len-le} implies $|L| \le r + 1$, hence $k \le r + 1$, so the pruning branch $r + 1 < k$ is not taken. If $k = 0$, the definition returns $\mathrm{false}$ immediately. Assume $k \ge 1$ and split on whether $\mathrm{pos} \in L$:
+\begin{itemize}
+\item \textbf{Case 1: $\mathrm{pos} \in L$.} Then $\mathrm{testBit}(\mathrm{cand}, \mathrm{pos}) = \mathrm{true}$. Consider $L' = L.\mathrm{erase}(\mathrm{pos})$, which has length $|L| - 1 \ge k - 1$ and lies in $[\mathrm{pos}+1, \mathrm{pos}+1+r)$. For every $x \in L'$, since $L$ is independent, $\mathrm{testBit}(\mathrm{nb}(\mathrm{pos}), x) = \mathrm{false}$, and since $x < 39$, $\mathrm{testBit}(M_{39}, x) = \mathrm{true}$ (\texttt{M\_bit}). Thus
+\[
+\mathrm{testBit}\bigl(\mathrm{cand} \mathbin{\&} (M_{39} \oplus \mathrm{nb}(\mathrm{pos})), x\bigr) = \mathrm{true} \wedge (\mathrm{true} \oplus \mathrm{false}) = \mathrm{true}.
+\]
+By the inductive hypothesis applied to $L'$, the include-branch evaluates to $\mathrm{false}$, so the conjunction returns $\mathrm{false}$.
+\item \textbf{Case 2: $\mathrm{pos} \notin L$.} Then every $x \in L$ satisfies $\mathrm{pos} + 1 \le x < \mathrm{pos} + 1 + r$. By the inductive hypothesis applied to $L$ with the same $\mathrm{cand}$ and $k$, the exclude-branch evaluates to $\mathrm{false}$, so regardless of $\mathrm{testBit}(\mathrm{cand}, \mathrm{pos})$, $\mathrm{ok}(r+1, \mathrm{pos}, \mathrm{cand}, k) = \mathrm{false}$.
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:r310-lower}]
+Define $\operatorname{adj}(i, j) \coloneqq (\mathrm{testBit}(\mathrm{nb}(i), j) = \mathrm{true})$ on $\operatorname{Fin} 39$. Irreflexivity (\texttt{irr}) and symmetry (\texttt{symm}) hold by finite decision over $\operatorname{Fin} 39$. For triangle-freeness, if $\operatorname{adj}(a, b)$, $\operatorname{adj}(b, c)$, and $\operatorname{adj}(a, c)$ all held, then $\mathrm{testBit}(\mathrm{nb}(a) \mathbin{\&} \mathrm{nb}(b), c) = \mathrm{true}$, contradicting the finite check $\mathrm{nb}(a) \mathbin{\&} \mathrm{nb}(b) = 0$ (\texttt{tri}).
+
+Finally, suppose toward a contradiction that an injective map $f : \operatorname{Fin} 10 \to \operatorname{Fin} 39$ had no edges in its image. Then the $10$-element list $L = [f(0), f(1), \dots, f(9)]$ is duplicate-free, lies in $[0, 39)$ with every bit set in $M_{39}$, and satisfies $\mathrm{testBit}(\mathrm{nb}(x), y) = \mathrm{false}$ for all $x, y \in L$. Applying \Cref{lem:ok-false} with $(r, \mathrm{pos}, \mathrm{cand}, k) = (39, 0, M_{39}, 10)$ yields $\mathrm{ok}(39, 0, M_{39}, 10) = \mathrm{false}$. However, the verified branch-and-bound certificate tree (\texttt{ok\_main}) establishes $\mathrm{ok}(39, 0, M_{39}, 10) = \mathrm{true}$, a contradiction.
+\end{proof}
+
+\subsection{Structural Invariants of the 39-Vertex Witness Graph $G_{39}$}
+
+\Cref{tab:g39-stats} summarizes the verified combinatorial invariants of $G_{39}$ extracted directly from \texttt{R310T.nbrs} in \texttt{proofs/MATH-CO-RAM-0023.lower.lean}. Notably, every vertex $v$ of a triangle-free graph has an independent neighborhood $N(v)$, so $\alpha(G_{39}) \le 9$ automatically imposes the maximum-degree ceiling $\Delta(G_{39}) \le 9$; our witness attains this ceiling at $24$ of its $39$ vertices.
+
+\begin{table}[h]
+\centering
+\caption{Exact structural invariants of the $39$-vertex witness graph $G_{39}$ certifying $R(3,10) \ge 40$.}
+\label{tab:g39-stats}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Graph Invariant & Verified Value for $G_{39}$ \\
+\midrule
+Number of vertices $|V(G_{39})|$ & $39$ \\
+Number of edges $|E(G_{39})|$ & $167$ \\
+Average degree $2|E|/|V|$ & $334/39 \approx 8.564$ \\
+Minimum / Maximum degree $(\delta, \Delta)$ & $(6, 9)$ \\
+Degree distribution & $1 \times (\deg 6),\; 14 \times (\deg 8),\; 24 \times (\deg 9)$ \\
+Triangles $K_3$ & $0$ (verified by $\mathrm{nb}(a) \mathbin{\&} \mathrm{nb}(b) = 0$) \\
+Independence number $\alpha(G_{39})$ & $\le 9$ (exact $= 9$, since $\Delta = 9$ and $G_{39}$ is $K_3$-free) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The formalization of $R(3,10) \ge 40$ demonstrates a reusable blueprint for machine-checking Ramsey lower bounds in Lean~4: encoding adjacency lists as fixed-width bitmasks, proving a short general soundness theorem (\texttt{ok\_false}) once, and factoring the search tree into balanced sub-lemmas (\texttt{ok\_in}/\texttt{ok\_out}) so that each kernel reduction stays lightweight and fast.
+
+Two major challenges remain open for \texttt{MATH-CO-RAM-0023}:
+\begin{enumerate}
+\item \textbf{Resolving $R(3,10) \in \{40, 41\}$ (\texttt{Goal}).} Determining whether a $40$-vertex triangle-free graph with $\alpha \le 9$ exists (which would give $R(3,10) = 41$) or whether no such graph exists (giving $R(3,10) = 40$) remains open. By the degree constraint $\Delta \le 9$ and minimum-degree bounds derived from $R(3,9) = 36$, any $40$-vertex witness must be tightly constrained in degree sequence and edge density~\cite{angeltveit2024r310,pandey2026structural}.
+\item \textbf{Formalizing the upper bound $R(3,10) \le 41$ (\texttt{Upper}).} Certifying Angeltveit's 2024 upper bound inside Lean~4 would require formalizing flag-algebra / linear-programming or exhaustive $(3,9)$-gluing certificates, a substantially larger verification effort than the single-witness lower bound.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The proof was formally verified in Lean~4 by the Boundless Research cloud Comparator (run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51716979086}) against \texttt{Boundless.Problems.Curated.RamseyThreeTen}. The target is \texttt{Lower}, and the proof file is \texttt{proofs/MATH-CO-RAM-0023.lower.lean} (1,234 lines, commit \texttt{4cb78f819a2c985dc0e87a12b7b683b9f87f1e55}).
+
+\begin{table}[h]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \texttt{proofs/MATH-CO-RAM-0023.lower.lean}.}
+\label{tab:lean-0023}
+\begin{tabular}{@{}llp{6.5cm}@{}}
+\toprule
+Lean~4 Declaration & Report Ref. & Verified Role \\
+\midrule
+\texttt{R310T.nbrs}, \texttt{R310T.nb} & Section~3 & $39$-bit adjacency mask table for $G_{39}$ \\
+\texttt{R310T.ok} & \eqref{eq:ok-rec} & Bitmask branch-and-bound independence checker \\
+\texttt{R310T.len\_le}, \texttt{R310T.M\_bit} & \Cref{lem:len-le} & Interval cardinality bound and $39$-bit mask property \\
+\texttt{R310T.ok\_false} & \Cref{lem:ok-false} & Soundness: any $k$-independent set forces \texttt{ok = false} \\
+\texttt{R310T.ok\_in}, \texttt{R310T.ok\_out} & Section~3 & Tree-composition rules for branching on \texttt{pos} \\
+\texttt{R310T.ok\_main} (\texttt{t0}--\texttt{t414}) & \Cref{thm:r310-lower} & Verified proof that \texttt{ok 39 0 549755813887 10 = true} \\
+\texttt{R310T.irr}, \texttt{symm}, \texttt{tri} & \Cref{thm:r310-lower} & Kernel checks of irreflexivity, symmetry, $K_3$-freeness \\
+\texttt{BR.solution} & \Cref{thm:r310-lower} & Full proof of \texttt{Good 39} ($R(3,10) \ge 40$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The proof uses only standard Lean~4 foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) together with kernel reduction via \texttt{decide}. No \texttt{sorry}, external oracles, or custom axioms are used.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

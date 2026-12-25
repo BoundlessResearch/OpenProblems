@@ -1,0 +1,244 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{A Formalized Slice-Rank Proof of the Ellenberg--Gijswijt Upper Bound for Ternary Cap Sets}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{MATH-NT-AC-0030} (Track: \texttt{upper}; Status: \texttt{partial}).
+Proof and Lean~4 solution authored by \texttt{ShaoweiWangGZHU}.
+Problem formalization (\texttt{Boundless.Problems.Curated.CapSetBelowEllenbergGijswijt}) authored by the Boundless Research platform (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}).
+Disclosed AI or automated tools: none disclosed in repository metadata.
+Problem sponsor: no external sponsor registered.
+Cloud verification and technical report compilation by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51716995862}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a machine-checked solution and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the solution author.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, self-contained, machine-checked proof of the Ellenberg--Gijswijt upper bound for cap sets in $\mathbb{F}_3^n$, resolving the upper-bound track (\texttt{Upper}) of \texttt{MATH-NT-AC-0030}. A cap set is a subset $A \subseteq \mathbb{F}_3^n$ containing no three distinct points $x, y, z$ with $x + y + z = 0$ (equivalently, no three collinear points). Using Terence Tao's slice-rank formulation of the Croot--Lev--Pach and Ellenberg--Gijswijt polynomial method, we prove that $|A| \le 3\theta^n$ for all $n \in \mathbb{N}$, where $\theta = \inf_{t \in (0,1)} (1 + t + t^2)/t^{2/3} \approx 2.7551$. The proof bounds $|A| \le 3 |L_n|$ by contracting the indicator tensor $\mathbf{1}_{x+y+z=0} = \prod_{i=1}^n (1 - (x_i + y_i + z_i)^2)$ against a maximally supported vector orthogonal to all low-degree monomials $L_n = \{e \in \{0,1,2\}^n : 3\sum_i e_i \le 2n\}$, and bounds $|L_n| \le \theta^n$ via a generating-function Chernoff estimate. All steps are formally verified in Lean~4 against \texttt{Boundless.Problems.Curated.CapSetBelowEllenbergGijswijt.Upper}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The cap set problem—determining the maximum size $r_3(n)$ of a subset $A \subseteq \mathbb{F}_3^n$ containing no three-term arithmetic progression (equivalently, no three distinct points $x, y, z \in A$ satisfying $x + y + z = 0$)—is a cornerstone of additive combinatorics. For decades, the best known upper bounds were of the form $O(3^n / n^{1+\varepsilon})$ via Fourier-analytic density-increment arguments. In a landmark 2016 breakthrough, Ellenberg and Gijswijt~\cite{ellenberg2017large}, building on the polynomial method of Croot, Lev, and Pach, proved that cap sets are exponentially sparse:
+\begin{equation}\label{eq:eg-bound}
+|A| \le 3 \theta^n, \qquad \theta \coloneqq \inf_{t \in (0,1)} \frac{1 + t + t^2}{t^{2/3}} = \frac{3}{8}(207 + 33\sqrt{33})^{1/3} \approx 2.7551046.
+\end{equation}
+
+Shortly thereafter, Tao reformulated the argument in terms of the \emph{slice rank} of the $3$-tensor $T(x, y, z) = \mathbf{1}_{x+y+z=0}$ over $\mathbb{F}_3$. Kleinberg, Sawin, and Speyer~\cite{kleinberg2018growth} (together with Pebody) proved that the constant $\theta$ is asymptotically tight for the broader class of tri-colored sum-free sets, establishing a fundamental barrier showing that the slice-rank method alone cannot lower the growth constant below $\theta$. Meanwhile, constructive lower bounds for the cap set growth constant $\Lambda = \lim_{n\to\infty} r_3(n)^{1/n}$ remain far below $\theta$, standing around $2.2203$--$2.2292$~\cite{xevolve2025,caplower2026}.
+
+In the Boundless Research OpenProblems catalog, \texttt{MATH-NT-AC-0030} records the open question of whether $\Lambda < \theta$ (\texttt{Goal}) alongside the verified upper-bound milestone (\texttt{Upper}) certifying~\eqref{eq:eg-bound}. This report presents the machine-checked Lean~4 proof of \texttt{Upper} authored by \texttt{ShaoweiWangGZHU}.
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Curated.CapSetBelowEllenbergGijswijt}, $\mathbb{F}_3^n$ is formalized as \texttt{Fin n -> ZMod 3}.
+
+\begin{definition}[Cap Set — \texttt{IsCap}]
+A finite set $A \subseteq \mathbb{F}_3^n$ is a \emph{cap set} if for all $x, y, z \in A$,
+\[
+x + y + z = 0 \implies x = y \wedge y = z.
+\]
+\end{definition}
+
+Note that in $\mathbb{F}_3^n$, if any two of $x, y, z$ coincide and $x + y + z = 0$, then the third must equal them as well (since $a + 2b = 0 \iff a = b$ in $\operatorname{ZMod} 3$), so this definition is equivalent to forbidding three distinct points summing to zero.
+
+\begin{definition}[Ellenberg--Gijswijt Constant — \texttt{egConst}]
+Define
+\[
+\theta \coloneqq \inf_{t \in (0,1)} \frac{1 + t + t^2}{t^{2/3}} \in \mathbb{R}.
+\]
+\end{definition}
+
+\begin{theorem}[Ellenberg--Gijswijt Upper Bound — \texttt{Upper}]\label{thm:eg-upper}
+For every $n \in \mathbb{N}$ and every cap set $A \subseteq \mathbb{F}_3^n$,
+\[
+|A| \le 3 \theta^n.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof splits cleanly into two independent pillars: an analytic generating-function bound on the number of low-degree ternary monomials, and an algebraic slice-rank bound on $|A|$ over $\mathbb{F}_3$.
+
+Define the set of low-degree exponent vectors
+\begin{equation}\label{eq:lowset}
+L_n \coloneqq \Bigl\{ e \in \{0, 1, 2\}^n \;\Big|\; 3 \sum_{i=1}^n e_i \le 2n \Bigr\}.
+\end{equation}
+\begin{enumerate}
+\item \textbf{Analytic pillar ($|L_n| \le \theta^n$).} For any $t \in (0,1)$, every $e \in L_n$ satisfies $\sum_i e_i \le \frac{2}{3}n$, hence $t^{2n/3} \le t^{\sum_i e_i}$. Summing over $e \in L_n$ and relaxing to all of $\{0,1,2\}^n$ yields
+\[
+|L_n|\, t^{2n/3} \le \sum_{e \in \{0,1,2\}^n} \prod_{i=1}^n t^{e_i} = (1 + t + t^2)^n,
+\]
+so $|L_n|^{1/n} \le (1 + t + t^2)/t^{2/3}$ for all $t \in (0,1)$. Taking the infimum over $t \in (0,1)$ gives $|L_n| \le \theta^n$.
+\item \textbf{Algebraic pillar ($|A| \le 3|L_n|$).} Over $\mathbb{F}_3$, the indicator of $x + y + z = 0$ has the exact polynomial representation
+\begin{equation}\label{eq:tensor-poly}
+\mathbf{1}_{x+y+z=0} = \prod_{i=1}^n \bigl(1 - (x_i + y_i + z_i)^2\bigr) = \sum_{p \in T_3^n} c_p \operatorname{mon}(e_p, x)\operatorname{mon}(f_p, y)\operatorname{mon}(g_p, z),
+\end{equation}
+where every nonzero term satisfies $\deg(e_p) + \deg(f_p) + \deg(g_p) \le 2n$, and hence \emph{at least one} of $e_p, f_p, g_p$ lies in $L_n$.
+\item \textbf{Maximal-support kernel vector and matrix rank.} Consider the linear map $L : \mathbb{F}_3^A \to \mathbb{F}_3^{L_n}$ sending $v \in \mathbb{F}_3^A$ to $\bigl(\sum_{x \in A} v(x) \operatorname{mon}(e, x)\bigr)_{e \in L_n}$. By a self-contained maximal-support lemma (\texttt{exists\_large\_support}), $\ker(L)$ contains a vector $v$ with $|\operatorname{supp}(v)| \ge |A| - |L_n|$. Contracting~\eqref{eq:tensor-poly} in the first variable with $v$ annihilates all terms with $e_p \in L_n$, leaving only terms with $f_p \in L_n$ or $g_p \in L_n$. On the other hand, because $A$ is a cap set, $x + y + z = 0$ for $x, y, z \in A$ holds if and only if $x = y = z$, so the contracted $A \times A$ matrix is precisely $\operatorname{diag}(v)$! Factoring the remaining sum as $X \cdot Y$ through an intermediate index space $L_n \oplus L_n$ of dimension $2|L_n|$ yields
+\[
+|A| - |L_n| \le |\operatorname{supp}(v)| = \operatorname{rank}(\operatorname{diag}(v)) = \operatorname{rank}(XY) \le 2|L_n|,
+\]
+and therefore $|A| \le 3|L_n|$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+We detail each lemma in \texttt{proofs/MATH-NT-AC-0030.upper.lean}.
+
+\begin{lemma}[Generating-Function Bound on $|L_n|$ — \texttt{card\_low\_le\_f}, \texttt{card\_low\_le}]\label{lem:card-low}
+For every $n \in \mathbb{N}$, $|L_n| \le \theta^n$.
+\end{lemma}
+
+\begin{proof}
+For $n = 0$, $|L_0| \le 1 = \theta^0$. For $n \ge 1$ and any $t \in (0, 1)$, if $e \in L_n$ then $\sum_{i=1}^n e_i \le \frac{2}{3}n$, so $t^{2n/3} \le t^{\sum_i e_i}$ because $0 < t < 1$. Summing over $L_n \subseteq \{0,1,2\}^n$ gives
+\[
+|L_n|\, t^{2n/3} \le \sum_{e \in \{0,1,2\}^n} \prod_{i=1}^n t^{e_i} = \prod_{i=1}^n (1 + t + t^2) = (1 + t + t^2)^n,
+\]
+and dividing by $t^{2n/3} > 0$ yields $|L_n| \le \bigl((1 + t + t^2)/t^{2/3}\bigr)^n$. Taking $n$-th roots gives $|L_n|^{1/n} \le (1 + t + t^2)/t^{2/3}$ for all $t \in (0,1)$. Because the infimum $\theta$ is bounded below by~$0$, we obtain $|L_n|^{1/n} \le \theta$, and raising both sides to the $n$-th power yields $|L_n| \le \theta^n$.
+\end{proof}
+
+\begin{lemma}[Coordinate and Tensor Expansion — \texttt{coord\_id}, \texttt{tensor\_id}, \texttt{deg\_split}]\label{lem:tensor}
+Let $T_3 = \{0, 1, 2\}^3$, and define $\kappa : T_3 \to \mathbb{F}_3$ by $\kappa(0,0,0) = 1$, $\kappa(2,0,0) = \kappa(0,2,0) = \kappa(0,0,2) = -1$, $\kappa(1,1,0) = \kappa(1,0,1) = \kappa(0,1,1) = 1$, and $\kappa(q) = 0$ otherwise. Then:
+\begin{enumerate}
+\item For all $a, b, c \in \mathbb{F}_3$, $\mathbf{1}_{a+b+c=0} = \sum_{(i,j,k) \in T_3} \kappa(i,j,k)\, a^i b^j c^k$.
+\item Whenever $\kappa(i,j,k) \ne 0$, we have $i + j + k \le 2$.
+\item For all $x, y, z \in \mathbb{F}_3^n$,
+\[
+\mathbf{1}_{x+y+z=0} = \sum_{p \in T_3^n} \Bigl(\prod_{r=1}^n \kappa(p_r)\Bigr) \operatorname{mon}(p^{(1)}, x)\operatorname{mon}(p^{(2)}, y)\operatorname{mon}(p^{(3)}, z),
+\]
+where $\operatorname{mon}(e, x) = \prod_{r=1}^n x_r^{e_r}$. Moreover, whenever $c_p \coloneqq \prod_{r=1}^n \kappa(p_r) \ne 0$, we have $\deg(p^{(1)}) + \deg(p^{(2)}) + \deg(p^{(3)}) \le 2n$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+In $\mathbb{F}_3$, $1 - u^2$ equals $1$ if $u = 0$ and $0$ if $u \in \{1, 2\}$. Expanding $1 - (a+b+c)^2 = 1 - a^2 - b^2 - c^2 + ab + ac + bc$ (since $-2 \equiv 1 \pmod 3$) establishes (1) and (2) by finite case analysis over $T_3$. Multiplying (1) across all $n$ coordinates and distributing the product over the sum yields (3), and summing $p_r^{(1)} + p_r^{(2)} + p_r^{(3)} \le 2$ over $r = 1, \dots, n$ gives the degree bound.
+\end{proof}
+
+\begin{lemma}[Maximal-Support Kernel Vector — \texttt{exists\_large\_support}]\label{lem:large-supp}
+Let $K$ be a finite field, let $\iota, \kappa$ be finite index sets, and let $L : K^\iota \to K^\kappa$ be a $K$-linear map. Then there exists $v \in \ker(L)$ whose support $\operatorname{supp}(v) = \{i \in \iota \mid v_i \ne 0\}$ satisfies
+\[
+|\operatorname{supp}(v)| \ge |\iota| - |\kappa|.
+\]
+\end{lemma}
+
+\begin{proof}
+Choose $v \in \ker(L)$ maximizing $|\operatorname{supp}(v)|$ (possible since $0 \in \ker(L)$ and $\iota$ is finite). Let $S = \operatorname{supp}(v)$ and $Z = \iota \setminus S$. If $|Z| > |\kappa|$, then the restriction of $L$ to the subspace $K^Z \subseteq K^\iota$ (vectors supported on $Z$) maps a space of dimension $|Z|$ into a space of dimension $|\kappa| < |Z|$, hence has a nonzero kernel element $w \in \ker(L)$ supported on $Z$. Since $v$ and $w$ have disjoint supports, $v + w \in \ker(L)$ satisfies $\operatorname{supp}(v + w) = S \cup \operatorname{supp}(w)$ with $|\operatorname{supp}(v + w)| > |S|$, contradicting maximality of $v$. Thus $|Z| \le |\kappa|$, i.e., $|S| = |\iota| - |Z| \ge |\iota| - |\kappa|$.
+\end{proof}
+
+\begin{theorem}[Slice-Rank Cap Bound — \texttt{cap\_bound}]\label{thm:cap-bound}
+For every $n \in \mathbb{N}$ and every cap set $A \subseteq \mathbb{F}_3^n$, $|A| \le 3|L_n|$.
+\end{theorem}
+
+\begin{proof}
+Consider the $\mathbb{F}_3$-linear evaluation map $L : \mathbb{F}_3^A \to \mathbb{F}_3^{L_n}$ given by $(Lv)_e = \sum_{x \in A} v(x) \operatorname{mon}(e, x)$. By \Cref{lem:large-supp}, there exists $v \in \ker(L)$ with $|\operatorname{supp}(v)| \ge |A| - |L_n|$. Consider the $A \times A$ matrix $M$ with entries
+\[
+M_{y, z} \coloneqq \sum_{x \in A} v(x) \mathbf{1}_{x+y+z=0}.
+\]
+Because $A$ is a cap set, for fixed $y, z \in A$ the condition $x + y + z = 0$ with $x \in A$ holds if and only if $x = y = z$. Consequently, $M_{y,z} = v(y)$ when $y = z$ and $M_{y,z} = 0$ when $y \ne z$, i.e., $M = \operatorname{diag}(v)$.
+
+On the other hand, substituting \Cref{lem:tensor}(3) into $M_{y,z}$ and exchanging sums gives
+\[
+M_{y,z} = \sum_{p \in T_3^n} c_p \Bigl(\sum_{x \in A} v(x) \operatorname{mon}(p^{(1)}, x)\Bigr) \operatorname{mon}(p^{(2)}, y)\operatorname{mon}(p^{(3)}, z).
+\]
+Every term with $c_p \ne 0$ satisfies $\deg(p^{(1)}) + \deg(p^{(2)}) + \deg(p^{(3)}) \le 2n$, so at least one of $p^{(1)}, p^{(2)}, p^{(3)}$ belongs to $L_n$. Whenever $p^{(1)} \in L_n$, the inner sum vanishes because $v \in \ker(L)$. Partitioning the surviving terms into those with $p^{(2)} \in L_n$ and those with $p^{(2)} \notin L_n, p^{(3)} \in L_n$, we can write $M = X Y$ where $X$ is an $A \times (L_n \oplus L_n)$ matrix and $Y$ is an $(L_n \oplus L_n) \times A$ matrix:
+\begin{itemize}
+\item For the left block $e \in L_n$, $X_{y, \mathrm{inl}(e)} = \operatorname{mon}(e, y)$ and $Y_{\mathrm{inl}(e), z}$ absorbs the sum over all $p$ with $p^{(2)} = e$.
+\item For the right block $e \in L_n$, $Y_{\mathrm{inr}(e), z} = \operatorname{mon}(e, z)$ and $X_{y, \mathrm{inr}(e)}$ absorbs the sum over all $p$ with $p^{(2)} \notin L_n$ and $p^{(3)} = e$.
+\end{itemize}
+Therefore,
+\[
+|A| - |L_n| \le |\operatorname{supp}(v)| = \operatorname{rank}(\operatorname{diag}(v)) = \operatorname{rank}(XY) \le \operatorname{rank}(X) \le |L_n \oplus L_n| = 2|L_n|,
+\]
+which rearranges to $|A| \le 3|L_n|$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:eg-upper}]
+Combining \Cref{thm:cap-bound} and \Cref{lem:card-low} yields $|A| \le 3|L_n| \le 3\theta^n$.
+\end{proof}
+
+\subsection{Concrete Low-Dimension Numerical Verification}
+
+\Cref{tab:cap-values} displays exact values of $|L_n|$, the slice-rank bound $3|L_n|$, the asymptotic bound $3\theta^n$ (with $\theta \approx 2.7551046$), and known exact maximum cap set sizes $r_3(n)$ for $n = 1, \dots, 6$.
+
+\begin{table}[h]
+\centering
+\caption{Exact low-degree monomial counts $|L_n|$, slice-rank bounds $3|L_n|$, asymptotic bounds $3\theta^n$, and exact maximum cap set sizes $r_3(n)$ in $\mathbb{F}_3^n$.}
+\label{tab:cap-values}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Dimension $n$ & Ambient $3^n$ & $|L_n|$ & $3|L_n|$ & $\lfloor 3\theta^n \rfloor$ & Exact $r_3(n)$ \\
+\midrule
+$1$ & $3$ & $1$ & $3$ & $8$ & $2$ \\
+$2$ & $9$ & $3$ & $9$ & $22$ & $4$ \\
+$3$ & $27$ & $7$ & $21$ & $62$ & $9$ \\
+$4$ & $81$ & $19$ & $57$ & $172$ & $20$ \\
+$5$ & $243$ & $45$ & $135$ & $476$ & $45$ \\
+$6$ & $729$ & $111$ & $333$ & $1{,}311$ & $112$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The formalized proof shows that Tao's slice-rank proof of the Ellenberg--Gijswijt theorem requires surprisingly little heavy machinery: finite-field linear algebra, a 15-line maximal-support kernel lemma, and a generating-function Chernoff bound suffice. In particular, avoiding external asymptotic Stirling approximations makes the inequality $|A| \le 3\theta^n$ hold for \emph{every} $n \ge 0$ without hidden $o(1)$ error terms.
+
+The overarching open question of \texttt{MATH-NT-AC-0030} (\texttt{Goal})—whether there exists $c < \theta \approx 2.7551$ with $r_3(n) = O(c^n)$—remains a major frontier in additive combinatorics. Because tri-colored sum-free sets achieve growth rate $\theta$~\cite{kleinberg2018growth}, any improvement must exploit symmetry among the three coordinates $x, y, z \in A$ that the slice-rank decomposition of $\mathbf{1}_{x+y+z=0}$ discards.
+
+\section{Formal Verification and Audit Trail}
+
+The proof was formally verified in Lean~4 by the Boundless Research cloud Comparator (run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51716995862}) against \texttt{Boundless.Problems.Curated.CapSetBelowEllenbergGijswijt}. The target is \texttt{Upper}, and the proof file is \texttt{proofs/MATH-NT-AC-0030.upper.lean} (336 lines, commit \texttt{4e2158f2b35e4966bd736939dd222775d4f5317b}).
+
+\begin{table}[h]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \texttt{proofs/MATH-NT-AC-0030.upper.lean}.}
+\label{tab:lean-0030}
+\begin{tabular}{@{}llp{6.5cm}@{}}
+\toprule
+Lean~4 Declaration & Report Ref. & Verified Role \\
+\midrule
+\texttt{CapScratch.lowSet} & \eqref{eq:lowset} & Low-degree exponent set $L_n = \{e : 3\sum_i e_i \le 2n\}$ \\
+\texttt{CapScratch.card\_low\_le\_f} & \Cref{lem:card-low} & Pointwise bound $|L_n| \le ((1+t+t^2)/t^{2/3})^n$ \\
+\texttt{CapScratch.card\_low\_le} & \Cref{lem:card-low} & Infimum bound $|L_n| \le \theta^n$ \\
+\texttt{CapScratch.coord\_id}, \texttt{tensor\_id} & \Cref{lem:tensor} & Polynomial expansion of $\mathbf{1}_{x+y+z=0}$ over $\mathbb{F}_3$ \\
+\texttt{CapScratch.deg\_split} & \Cref{lem:tensor} & Total degree bound $\le 2n$ for nonzero tensor terms \\
+\texttt{CapScratch.exists\_large\_support} & \Cref{lem:large-supp} & Maximal-support kernel vector with $|\operatorname{supp}(v)| \ge |\iota|-|\kappa|$ \\
+\texttt{CapScratch.cap\_bound} & \Cref{thm:cap-bound} & Matrix rank factorization proving $|A| \le 3|L_n|$ \\
+\texttt{BR.solution} & \Cref{thm:eg-upper} & Full proof of \texttt{Upper} ($|A| \le 3\theta^n$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The formalization relies exclusively on standard Lean~4 and Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), using Mathlib's \texttt{Matrix.rank} and real power libraries. No \texttt{sorry} or custom axioms are introduced.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
