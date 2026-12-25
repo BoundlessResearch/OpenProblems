@@ -1,0 +1,447 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{softbg}{RGB}{245,248,252}
+\definecolor{accentborder}{RGB}{70,110,155}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{
+  pdftitle={Hidden-Arm Lower Bound on Minimax Swap Regret for Multi-Armed Bandit Learners under Oblivious Adversaries},
+  pdfauthor={Boundless Research Team}
+}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\renewcommand{\P}{\mathbb P}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\SR}{SR}
+\DeclareMathOperator{\Avoids}{Avoids}
+
+\title{Hidden-Arm Lower Bound on Minimax Swap Regret for Multi-Armed Bandit Learners under Oblivious Adversaries}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research Platform (contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: Google Gemini.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 24, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained exposition and machine-checked Lean~4 proof of the hidden-arm minimax lower bound on expected swap regret for randomized multi-armed bandit learners facing oblivious adversaries in the many-arm regime $n > T$ (Boundless Research Open Problem \texttt{CS-H-OL-0017}, lower-bound track). Specifically, for every finite action set of cardinality $n$, every time horizon $T < n$, and every randomized bandit learner $L$ that maps histories of played arms and observed scalar losses to probability distributions over actions, there exists a deterministic bounded oblivious loss sequence $\ell : \N \times [n] \to [0,1]$ on which the expected swap regret satisfies $\SR_T(L, \ell) \ge T(n - T)/n$. Because every $[0,1]$-bounded loss sequence obeys the trivial upper bound $\SR_T(L, \ell) \le T$, this lower bound is tight up to a factor of at most $2$ throughout the regime $n \ge 2T$ and asymptotically exact as $T/n \to 0$. The proof avoids information-theoretic inequalities such as Pinsker's inequality or KL-divergence chain rules; instead, it relies on an exact trajectory-level avoidance coupling between a family of $n$ hidden-arm loss environments and an all-ones reference environment, combined with a constant swap-map evaluation, Fubini-style double-sum exchange over finite history supports, and an averaging (pigeonhole) step. The complete formalization has been verified in Lean~4 without \texttt{sorry} or non-standard axioms under the module \texttt{Boundless.Problems.OL.SwapRegretHiddenArm}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+Swap regret is one of the foundational performance measures in online learning and algorithmic game theory. Whereas external regret compares an online learner's cumulative loss against the best single fixed action in hindsight, swap regret compares the learner's cumulative loss against the best post-processing map $\varphi : [n] \to [n]$ applied simultaneously to every round in which each action was selected. Formally, when an adversary fixes a sequence of losses $\ell_0, \ell_1, \dots, \ell_{T-1} : [n] \to [0,1]$ and a randomized learner plays actions $a_0, \dots, a_{T-1} \in [n]$, the expected swap regret over horizon $T$ is
+\begin{equation}\label{eq:intro-sr}
+  \SR_T(L, \ell)
+  \;=\;
+  \sup_{\varphi : [n] \to [n]}
+  \E\left[ \sum_{t=0}^{T-1} \bigl(\ell_t(a_t) - \ell_t(\varphi(a_t))\bigr) \right].
+\end{equation}
+The significance of swap regret stems in large part from its exact correspondence with correlated equilibria in repeated normal-form games: when every player in an $m$-player finite game runs a no-swap-regret algorithm with swap regret $o(T)$, the empirical distribution of joint plays converges to the set of correlated equilibria, whereas vanishing external regret guarantees convergence only to the strictly larger set of coarse correlated equilibria~\cite{blum2007external}.
+
+Despite this centrality, pinpointing the exact minimax swap regret $\SR^\star_{n,T}$ across the full parameter plane $(n, T)$ remains a major open problem in online learning (cataloged as \texttt{CS-H-OL-0017} / \texttt{OP-N1} in the Boundless Research OpenProblems catalog). In the full-information (experts) setting, classical reductions due to Blum and Mansour~\cite{blum2007external} achieve $O(\sqrt{n T \log n})$ swap regret, while Ito~\cite{ito2020tight} established matching $\Omega(\sqrt{n T \log n})$ lower bounds in the small-$n$ regime. Breakthrough work by Peng and Rubinstein~\cite{peng2024fast} and Dagan, Daskalakis, Fishelson, and Golowich~\cite{dagan2024external} revealed that when $n$ grows relative to $T$, swap regret can be reduced to external regret on a stochastic-memory problem, yielding $\tilde{O}(\sqrt{nT})$ for $n \le T^{1/2}$ and a polynomial-time $\tilde{O}(T^{2/3})$ bound for all $n$. Yet characterizing the exact transition between $\tilde{\Theta}(\sqrt{nT})$ and $\tilde{\Theta}(T^{2/3})$ across $1 \le n \le T$, and settling the minimax rate under \emph{bandit feedback} even for $K = 2$ arms, remain open.
+
+In the complementary \emph{many-arm bandit regime} $n > T$, however, an elementary yet striking phenomenon occurs: a bandit learner only observes the loss of the single arm it plays in each round, so over $T$ rounds it can inspect at most $T$ distinct arms. At least $n - T$ arms remain completely unobserved along every realized trajectory. If an oblivious adversary hides a single zero-loss arm $a^\star \in [n]$ while assigning loss $1$ to all other arms, any trajectory that never selects $a^\star$ receives identical bandit feedback (a constant stream of loss $1$) as it would under an all-ones loss environment. Consequently, the learner cannot distinguish the hidden-arm environment from the uninformative all-ones baseline until it actually pulls $a^\star$.
+
+The contribution documented in this report is a completely rigorous, machine-checked Lean~4 proof of this hidden-arm lower bound in the Boundless Research OpenProblems formalization (\texttt{CS-H-OL-0017}, \texttt{lower} track). Rather than relying on approximate divergence bounds or asymptotic notation, the proof establishes the exact non-asymptotic inequality $\SR_T(L, \ell) \ge T(n-T)/n$ for every $T < n$ and every randomized bandit learner $L$. Combined with the trivial bound $\SR_T(L, \ell) \le T$, this nails down the minimax bandit swap regret to within a factor of $2$ whenever $n \ge 2T$, and establishes a formal foundation inside \texttt{Boundless.Problems.OL.SwapRegretHiddenArm} for future work on the harder $n \le T$ and finite-arm bandit regimes.
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We mirror the exact mathematical definitions encoded in the Lean~4 specification module \texttt{Boundless.Problems.OL.SwapRegretHiddenArm}. Let $n, T \in \N$ denote the number of arms and the time horizon, respectively, and write $[n] = \mathrm{Fin}\,n = \{0, 1, \dots, n-1\}$.
+
+\begin{definition}[Randomized Bandit Learner and History Law]\label{def:learner}
+A \emph{randomized bandit learner} on $n$ arms is a function
+\[
+  L : \mathrm{List}([n] \times \R) \longrightarrow \mathrm{PMF}([n]),
+\]
+mapping any finite history $h = [(a_0, y_0), \dots, (a_{t-1}, y_{t-1})]$ of past played arms and observed scalar losses (ordered oldest first) to a discrete probability mass function over $[n]$. Given an oblivious loss sequence $\ell : \N \times [n] \to \R$, the \emph{law of the length-$t$ history} $H_t(L, \ell) \in \mathrm{PMF}(\mathrm{List}([n] \times \R))$ is defined recursively by
+\begin{align*}
+  H_0(L, \ell) &\;=\; \delta_{[\,]}, \\
+  H_{t+1}(L, \ell) &\;=\; H_t(L, \ell) \gg\!\!= \bigl(h \mapsto \mathrm{map}\,(a \mapsto h \mathbin{+\!\!+} [(a, \ell_t(a))])\,(L(h))\bigr),
+\end{align*}
+where $\delta_{[\,]}$ is the point mass on the empty list, $\gg\!\!=$ denotes monadic bind on $\mathrm{PMF}$, and $h \mathbin{+\!\!+} [(a, y)]$ appends the round-$t$ outcome $(a, y)$ to $h$.
+\end{definition}
+
+Note that bandit feedback is built structurally into \Cref{def:learner}: at round $t$, the history is extended solely by the pair $(a, \ell_t(a))$, so the learner never observes $\ell_t(b)$ for any unplayed arm $b \ne a$.
+
+\begin{definition}[Bounded Losses, Swap Gap, and Expected Swap Regret]\label{def:sr}
+An oblivious loss sequence $\ell : \N \times [n] \to \R$ is \emph{bounded} if $0 \le \ell_t(a) \le 1$ for all $t \in \N$ and all $a \in [n]$. For a swap map $\varphi : [n] \to [n]$ and a history $h = [(a_0, y_0), \dots, (a_{k-1}, y_{k-1})]$ of length $k$, the \emph{realized swap gap} is
+\begin{equation}\label{eq:swapgap}
+  \mathrm{swapGap}(\ell, \varphi, h)
+  \;=\;
+  \sum_{t=0}^{k-1} \bigl(\ell_t(a_t) - \ell_t(\varphi(a_t))\bigr).
+\end{equation}
+The \emph{expected swap regret} of learner $L$ against loss sequence $\ell$ over horizon $T$ is
+\begin{equation}\label{eq:swapregret}
+  \SR_T(L, \ell)
+  \;=\;
+  \sup_{\varphi : [n] \to [n]}
+  \sum_{h \in \mathrm{List}([n] \times \R)}
+  H_T(L, \ell)(h) \cdot \mathrm{swapGap}(\ell, \varphi, h),
+\end{equation}
+where the inner sum is an unconditional sum over the countable/finite support of $H_T(L, \ell)$ (formalized in Lean~4 via \texttt{tsum} over $\R$ with real weights $(H_T(L, \ell)(h)).\mathrm{toReal}$).
+\end{definition}
+
+Because $[n]$ is finite, the set of all swap maps $\varphi : [n] \to [n]$ has finite cardinality $n^n$, so the supremum in \eqref{eq:swapregret} is automatically attained and bounded above. Furthermore, as we prove in \Cref{lem:support}, $H_T(L, \ell)$ has finite support consisting exclusively of lists of length $T$, so the inner \texttt{tsum} reduces identically to a finite sum over $\supp(H_T(L, \ell))$.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-OL-0017}, Lower-Bound Track]\label{thm:main}
+For all integers $n, T \in \N$ satisfying $T < n$ and every randomized bandit learner $L : \mathrm{List}([n] \times \R) \to \mathrm{PMF}([n])$, there exists a bounded oblivious loss sequence $\ell : \N \times [n] \to [0,1]$ such that
+\begin{equation}\label{eq:main-bound}
+  \SR_T(L, \ell) \;\ge\; \frac{T(n - T)}{n}.
+\end{equation}
+\end{theorem}
+
+\begin{corollary}[Factor-of-Two Tightness for $n \ge 2T$]\label{cor:tight}
+Whenever $n \ge 2T$, every randomized bandit learner $L$ satisfies
+\[
+  \frac{T}{2} \;\le\; \frac{T(n - T)}{n} \;\le\; \sup_{\ell \text{ bounded}} \SR_T(L, \ell) \;\le\; T.
+\]
+In particular, $\inf_L \sup_\ell \SR_T(L, \ell) = \Theta(T)$ for $n \ge 2T$, and $\lim_{T/n \to 0} \frac{1}{T} \inf_L \sup_\ell \SR_T(L, \ell) = 1$.
+\end{corollary}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+Standard bandit lower bounds in the $n \le T$ regime (such as the $\Omega(\sqrt{nT})$ external regret bound of Auer et al.~\cite{auer2002nonstochastic} or the exposition in Lattimore and Szepesv\'ari~\cite{lattimore2020bandit}) perturb arm losses by $\Theta(\sqrt{n/T})$ and apply Pinsker's inequality together with a KL-divergence chain rule across rounds. When $n > T$, however, a much sharper and purely algebraic argument is available: the adversary does not need small perturbations at all, because a \emph{macroscopic} gap of $1$ between a single hidden zero-loss arm and $n-1$ unit-loss arms remains completely invisible on every trajectory that avoids the hidden arm.
+
+Our proof constructs a family of $n$ deterministic loss environments $\{\ell^{(a^\star)}\}_{a^\star \in [n]}$ alongside a single uninformative reference environment $\ell^{\mathbf{1}}$:
+\begin{equation}\label{eq:loss-family}
+  \ell^{(a^\star)}_t(a) \;=\; \mathbf{1}[a \ne a^\star],
+  \qquad
+  \ell^{\mathbf{1}}_t(a) \;=\; 1
+  \qquad (\forall t \in \N,\; a \in [n]).
+\end{equation}
+For any arm $a^\star \in [n]$ and any history $h$, we define the \emph{avoidance predicate}
+\[
+  \Avoids(a^\star, h) \;\Longleftrightarrow\; \forall (a, y) \in h,\; a \ne a^\star.
+\]
+The proof then proceeds through four clean stages, illustrated in \Cref{fig:pipeline}:
+\begin{enumerate}
+  \item \textbf{Finite Support and Constant Length.} By induction on $t$, $\supp(H_t(L, \ell))$ is finite, every $h \in \supp(H_t(L, \ell))$ has length $t$, and the real probabilities over $\supp(H_T(L, \ell))$ sum to $1$.
+  \item \textbf{Exact Avoidance Coupling.} For every $a^\star \in [n]$, every $t \in \N$, and every history $h$ satisfying $\Avoids(a^\star, h)$, the exact probability identity $H_t(L, \ell^{(a^\star)})(h) = H_t(L, \ell^{\mathbf{1}})(h)$ holds. This is proved by induction on $t$ directly from the monadic definition of $H_t$, with zero measure-theoretic overhead.
+  \item \textbf{Constant Swap-Map Lower Bound.} Restricting the supremum in $\SR_T(L, \ell^{(a^\star)})$ to the constant swap map $\varphi_{a^\star}(a) \equiv a^\star$ yields non-negative realized swap gap on \emph{every} history $h$, and exact swap gap $T$ on every length-$T$ history avoiding $a^\star$. Dropping the non-negative contribution of trajectories that visit $a^\star$ and applying the avoidance coupling gives
+  \[
+    \SR_T(L, \ell^{(a^\star)}) \;\ge\; T \cdot \P_{\ell^{\mathbf{1}}}\bigl[\Avoids(a^\star, h)\bigr].
+  \]
+  \item \textbf{Double-Counting and Pigeonhole Averaging.} Summing over all $a^\star \in [n]$ and interchanging the finite sums over $a^\star$ and $h \in \supp(H_T(L, \ell^{\mathbf{1}}))$ converts the sum of avoidance probabilities into the expected number of avoided arms under $H_T(L, \ell^{\mathbf{1}})$. Since every length-$T$ history visits at most $T$ distinct arms, it avoids at least $n - T$ arms deterministically. Hence $\sum_{a^\star \in [n]} \SR_T(L, \ell^{(a^\star)}) \ge T(n - T)$, and by averaging over the $n > 0$ environments at least one $a^\star \in [n]$ satisfies $\SR_T(L, \ell^{(a^\star)}) \ge T(n-T)/n$.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={draw=accentborder, fill=softbg, rounded corners=3pt, thick,
+              text width=4.0cm, align=center, inner sep=6pt, font=\small},
+  arrow/.style={-{Stealth[length=2.4mm]}, thick, color=accentborder}
+]
+  \node[box] (ref) {\textbf{All-Ones Baseline $\ell^{\mathbf{1}}$}\\
+    Finite support $S_1 = \supp(H_T(L,\ell^{\mathbf{1}}))$\\
+    Every $h \in S_1$ has $|h| = T$};
+  \node[box, right=1.3cm of ref] (coup) {\textbf{Exact Avoidance Coupling}\\
+    $\Avoids(a^\star, h) \implies$\\
+    $H_T(L,\ell^{(a^\star)})(h) = H_T(L,\ell^{\mathbf{1}})(h)$};
+  \node[box, below=0.95cm of coup] (swap) {\textbf{Constant Swap Map $\varphi \equiv a^\star$}\\
+    $\mathrm{swapGap} \ge 0$ everywhere;\\
+    $= T$ on $\Avoids(a^\star, h)$};
+  \node[box, below=0.95cm of ref] (count) {\textbf{Double Sum \& Counting}\\
+    $|\{a^\star : \Avoids(a^\star, h)\}| \ge n - T$\\
+    $\sum_{a^\star} \SR_T(L,\ell^{(a^\star)}) \ge T(n-T)$};
+  \node[box, below=0.95cm of $(count)!0.5!(swap)$, text width=7.2cm, fill=white, draw=linkblue] (final)
+    {\textbf{Pigeonhole / Averaging Step ($n > T \ge 0 \implies n > 0$)}\\
+    $\exists\, a^\star \in [n]$ such that $\SR_T(L, \ell^{(a^\star)}) \ge \dfrac{T(n-T)}{n}$};
+
+  \draw[arrow] (ref) -- node[above, font=\scriptsize] {induction on $t$} (coup);
+  \draw[arrow] (coup) -- node[right, font=\scriptsize, align=left] {subset sum\\($\mathrm{swapGap} \ge 0$)} (swap);
+  \draw[arrow] (swap) -- node[above, font=\scriptsize] {sum over $a^\star \in [n]$} (count);
+  \draw[arrow] (ref) -- node[left, font=\scriptsize, align=right] {$\sum_{h \in S_1} p(h) = 1$} (count);
+  \draw[arrow] (count.south) -- ++(0,-0.32) -| (final.north);
+\end{tikzpicture}
+\caption{Architecture of the hidden-arm swap-regret lower bound proof. Every arrow corresponds to an exact algebraic or combinatorial identity verified in \texttt{proofs/CS-H-OL-0017.lower.lean} without asymptotic approximations or divergence inequalities.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+We now present the complete proof of \Cref{thm:main}, preserving the exact logical decomposition and edge-case discipline of the formal Lean~4 development.
+
+\subsection{Finite Support, Trajectory Length, and Probability Normalization}\label{subsec:support}
+
+\begin{lemma}[Finite Support and Exact History Length]\label{lem:support}
+For every $n \in \N$, every learner $L$, every loss sequence $\ell : \N \times [n] \to \R$, and every $t \in \N$:
+\begin{enumerate}
+  \item $\supp(H_t(L, \ell))$ is finite;
+  \item every $h \in \supp(H_t(L, \ell))$ satisfies $\mathrm{length}(h) = t$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $t$. For $t = 0$, $H_0(L, \ell) = \delta_{[\,]}$, whose support is the singleton $\{[\,]\}$; this set is finite and its sole element has length $0$.
+
+For the inductive step $t \mapsto t + 1$, suppose $\supp(H_t(L, \ell))$ is finite and every $h \in \supp(H_t(L, \ell))$ has length $t$. By the characterization of support under monadic bind and map on $\mathrm{PMF}$, any $h' \in \supp(H_{t+1}(L, \ell))$ arises as $h' = h \mathbin{+\!\!+} [(a, \ell_t(a))]$ for some $h \in \supp(H_t(L, \ell))$ and some $a \in \supp(L(h)) \subseteq [n]$. Thus
+\[
+  \supp(H_{t+1}(L, \ell))
+  \;\subseteq\;
+  \bigcup_{h \in \supp(H_t(L, \ell))} \mathrm{range}\bigl(a \mapsto h \mathbin{+\!\!+} [(a, \ell_t(a))]\bigr).
+\]
+Since $[n]$ is finite, each range is finite; since $\supp(H_t(L, \ell))$ is finite by the induction hypothesis, the finite union is finite, and so is its subset $\supp(H_{t+1}(L, \ell))$. Moreover, for every such $h' = h \mathbin{+\!\!+} [(a, \ell_t(a))]$, we have $\mathrm{length}(h') = \mathrm{length}(h) + 1 = t + 1$.
+\end{proof}
+
+\begin{lemma}[Real-Valued Probability Sum Normalization]\label{lem:norm}
+Let $S = \supp(H_T(L, \ell))$ viewed as a finite set. Then
+\[
+  \sum_{h \in S} \bigl(H_T(L, \ell)(h)\bigr)_{\R} \;=\; 1,
+\]
+where $(x)_\R$ denotes the coercion \texttt{ENNReal.toReal} from $[0, \infty]$ to $\R$.
+\end{lemma}
+
+\begin{proof}
+Because $H_T(L, \ell)$ is a probability mass function, $\sum'_{h} H_T(L, \ell)(h) = 1$ in $\R_{\ge 0} \cup \{\infty\}$. Every $h \notin S$ satisfies $H_T(L, \ell)(h) = 0$, so the unconditional sum equals the finite sum $\sum_{h \in S} H_T(L, \ell)(h) = 1$. Since every term of a $\mathrm{PMF}$ is finite ($H_T(L, \ell)(h) \ne \infty$), \texttt{ENNReal.toReal} commutes with the finite sum over $S$ and maps $1$ to $1$.
+\end{proof}
+
+\subsection{Hidden-Arm Loss Family and Exact Avoidance Coupling}\label{subsec:coupling}
+
+Fix $a^\star \in [n]$ and recall the loss sequences $\ell^{(a^\star)}$ and $\ell^{\mathbf{1}}$ from \eqref{eq:loss-family}. Clearly $\ell^{(a^\star)}_t(a) \in \{0, 1\} \subseteq [0, 1]$ for all $t \in \N$ and $a \in [n]$, so $\ell^{(a^\star)}$ is bounded.
+
+\begin{lemma}[Exact Avoidance Coupling]\label{lem:coupling}
+For every learner $L$, every $a^\star \in [n]$, every $t \in \N$, and every history $h \in \mathrm{List}([n] \times \R)$ satisfying $\Avoids(a^\star, h)$,
+\begin{equation}\label{eq:coupling}
+  H_t(L, \ell^{(a^\star)})(h) \;=\; H_t(L, \ell^{\mathbf{1}})(h).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $t$. For $t = 0$, both sides equal $\delta_{[\,]}(h)$ identically.
+
+For the inductive step $t \mapsto t + 1$, let $h$ satisfy $\Avoids(a^\star, h)$. Expanding the monadic bind and map formulas for $H_{t+1}$ gives
+\[
+  H_{t+1}(L, \ell)(h)
+  \;=\;
+  \sum'_{h_0} H_t(L, \ell)(h_0) \cdot
+  \sum'_{a \in [n]} \mathbf{1}\bigl[h = h_0 \mathbin{+\!\!+} [(a, \ell_t(a))]\bigr] \cdot L(h_0)(a).
+\]
+We show that the summands for $\ell = \ell^{(a^\star)}$ and $\ell = \ell^{\mathbf{1}}$ coincide term-by-term for every prefix $h_0$:
+\begin{itemize}
+  \item \emph{Case 1: $\Avoids(a^\star, h_0)$ holds.} By the induction hypothesis, $H_t(L, \ell^{(a^\star)})(h_0) = H_t(L, \ell^{\mathbf{1}})(h_0)$. It remains to compare the inner summand for each $a \in [n]$. If $a = a^\star$, then because $\Avoids(a^\star, h)$ forbids any pair with first coordinate $a^\star$ from occurring in $h$, we have both $h \ne h_0 \mathbin{+\!\!+} [(a, \ell^{(a^\star)}_t(a))]$ and $h \ne h_0 \mathbin{+\!\!+} [(a, \ell^{\mathbf{1}}_t(a))]$, so both indicator terms are $0$. If $a \ne a^\star$, then $\ell^{(a^\star)}_t(a) = 1 = \ell^{\mathbf{1}}_t(a)$, so the two indicator terms are identical.
+  \item \emph{Case 2: $\Avoids(a^\star, h_0)$ fails.} Then $h_0$ contains some pair $p$ with $p.1 = a^\star$. Because any list $h_0 \mathbin{+\!\!+} [(a, y)]$ also contains $p$, the hypothesis $\Avoids(a^\star, h)$ implies $h \ne h_0 \mathbin{+\!\!+} [(a, \ell^{(a^\star)}_t(a))]$ and $h \ne h_0 \mathbin{+\!\!+} [(a, \ell^{\mathbf{1}}_t(a))]$ for all $a \in [n]$. Hence both inner sums vanish identically.
+\end{itemize}
+Thus every term of the outer sum agrees, completing the induction.
+\end{proof}
+
+\subsection{Constant Swap-Map Evaluation and Counting Avoided Arms}\label{subsec:swap-counting}
+
+Consider the constant swap map $\varphi_{a^\star} : [n] \to [n]$ defined by $\varphi_{a^\star}(a) = a^\star$ for all $a \in [n]$.
+
+\begin{lemma}[Swap Gap Under the Constant Map $\varphi_{a^\star}$]\label{lem:swapgap}
+For every $a^\star \in [n]$ and every history $h \in \mathrm{List}([n] \times \R)$:
+\begin{enumerate}
+  \item $\mathrm{swapGap}(\ell^{(a^\star)}, \varphi_{a^\star}, h) \ge 0$;
+  \item if $\Avoids(a^\star, h)$ holds, then $\mathrm{swapGap}(\ell^{(a^\star)}, \varphi_{a^\star}, h) = \mathrm{length}(h)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For every round index $t$ and played arm $a$, $\ell^{(a^\star)}_t(a^\star) = 0$, so each round contributes
+\[
+  \ell^{(a^\star)}_t(a) - \ell^{(a^\star)}_t(a^\star)
+  \;=\;
+  \mathbf{1}[a \ne a^\star] \;\in\; \{0, 1\}.
+\]
+Summing non-negative terms over the zipped list of round indices and history entries yields (1). When $\Avoids(a^\star, h)$ holds, every entry satisfies $a \ne a^\star$, so every term equals $1$ and the sum equals $\mathrm{length}(h)$, proving (2).
+\end{proof}
+
+\begin{lemma}[Deterministic Lower Bound on Avoided Arms]\label{lem:counting}
+For every $n, T \in \N$ and every history $h \in \mathrm{List}([n] \times \R)$ with $\mathrm{length}(h) = T$,
+\[
+  \bigl|\{a^\star \in [n] : \Avoids(a^\star, h)\}\bigr| \;\ge\; n - T.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $V(h) = \{p.1 : p \in h\} \subseteq [n]$ be the finite set of distinct arms played in $h$. Its cardinality satisfies $|V(h)| \le \mathrm{length}(h) = T$. Moreover, an arm $a^\star \in [n]$ satisfies $\Avoids(a^\star, h)$ if and only if $a^\star \in [n] \setminus V(h)$. Therefore
+\[
+  \bigl|\{a^\star \in [n] : \Avoids(a^\star, h)\}\bigr|
+  \;=\;
+  |[n] \setminus V(h)|
+  \;=\;
+  n - |V(h)|
+  \;\ge\;
+  n - T. \qedhere
+\]
+\end{proof}
+
+\subsection{Completion of the Proof of Theorem~\ref{thm:main}}\label{subsec:completion}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Fix $n, T \in \N$ with $T < n$ (so $n > 0$) and any randomized bandit learner $L$. Let $S_1 = \supp(H_T(L, \ell^{\mathbf{1}}))$ and, for each $a^\star \in [n]$, let $S_{a^\star} = \supp(H_T(L, \ell^{(a^\star)}))$, both viewed as finite sets via \Cref{lem:support}.
+
+\medskip
+\noindent\textbf{Step 1: Per-environment lower bound via $\varphi_{a^\star}$.}
+Fix $a^\star \in [n]$. Because the range of $\varphi \mapsto \sum'_h (H_T(L, \ell^{(a^\star)})(h))_\R \cdot \mathrm{swapGap}(\ell^{(a^\star)}, \varphi, h)$ over the finite function space $[n]^{[n]}$ is finite and hence bounded above, evaluating the supremum at $\varphi_{a^\star}$ yields
+\[
+  \SR_T(L, \ell^{(a^\star)})
+  \;\ge\;
+  \sum_{h \in S_{a^\star}} \bigl(H_T(L, \ell^{(a^\star)})(h)\bigr)_\R \cdot \mathrm{swapGap}(\ell^{(a^\star)}, \varphi_{a^\star}, h),
+\]
+where the unconditional sum collapses to $S_{a^\star}$ since $H_T(L, \ell^{(a^\star)})(h) = 0$ outside $S_{a^\star}$. Now let $A_{a^\star} = \{h \in S_1 : \Avoids(a^\star, h)\}$. For every $h \in A_{a^\star}$, \Cref{lem:coupling} implies $H_T(L, \ell^{(a^\star)})(h) = H_T(L, \ell^{\mathbf{1}})(h) \ne 0$, so $A_{a^\star} \subseteq S_{a^\star}$. Since every summand over $S_{a^\star}$ is non-negative by \Cref{lem:swapgap}(1), restricting the sum from $S_{a^\star}$ to $A_{a^\star}$ and applying \Cref{lem:coupling}, \Cref{lem:swapgap}(2), and \Cref{lem:support}(2) ($\mathrm{length}(h) = T$) gives
+\begin{align}
+  \SR_T(L, \ell^{(a^\star)})
+  &\;\ge\;
+  \sum_{h \in A_{a^\star}} \bigl(H_T(L, \ell^{(a^\star)})(h)\bigr)_\R \cdot \mathrm{swapGap}(\ell^{(a^\star)}, \varphi_{a^\star}, h) \nonumber \\
+  &\;=\;
+  T \sum_{h \in A_{a^\star}} \bigl(H_T(L, \ell^{\mathbf{1}})(h)\bigr)_\R. \label{eq:step1}
+\end{align}
+
+\medskip
+\noindent\textbf{Step 2: Double-sum exchange and counting.}
+Summing \eqref{eq:step1} over all $a^\star \in [n]$ and swapping the order of the two finite sums over $a^\star \in [n]$ and $h \in S_1$, we obtain
+\begin{align}
+  \sum_{a^\star \in [n]} \SR_T(L, \ell^{(a^\star)})
+  &\;\ge\;
+  T \sum_{a^\star \in [n]} \sum_{h \in S_1} \mathbf{1}[\Avoids(a^\star, h)] \cdot \bigl(H_T(L, \ell^{\mathbf{1}})(h)\bigr)_\R \nonumber \\
+  &\;=\;
+  T \sum_{h \in S_1} \bigl(H_T(L, \ell^{\mathbf{1}})(h)\bigr)_\R \cdot \bigl|\{a^\star \in [n] : \Avoids(a^\star, h)\}\bigr|. \label{eq:step2}
+\end{align}
+By \Cref{lem:support}(2), every $h \in S_1$ has length $T$, so \Cref{lem:counting} guarantees $|\{a^\star \in [n] : \Avoids(a^\star, h)\}| \ge n - T$ (with real coercion $n - T \ge 0$ since $T < n$). Substituting this pointwise bound into \eqref{eq:step2} and invoking \Cref{lem:norm} yields
+\begin{equation}\label{eq:step2-final}
+  \sum_{a^\star \in [n]} \SR_T(L, \ell^{(a^\star)})
+  \;\ge\;
+  T(n - T) \sum_{h \in S_1} \bigl(H_T(L, \ell^{\mathbf{1}})(h)\bigr)_\R
+  \;=\;
+  T(n - T).
+\end{equation}
+
+\medskip
+\noindent\textbf{Step 3: Averaging (pigeonhole) over $a^\star \in [n]$.}
+Suppose for contradiction that for every bounded loss sequence $\ell$, $\SR_T(L, \ell) < T(n-T)/n$. In particular, this strict inequality holds for $\ell^{(a^\star)}$ for every $a^\star \in [n]$. Since $n > T \ge 0$, the finite set $[n]$ is nonempty, so summing strictly over $a^\star \in [n]$ gives
+\[
+  \sum_{a^\star \in [n]} \SR_T(L, \ell^{(a^\star)})
+  \;<\;
+  \sum_{a^\star \in [n]} \frac{T(n - T)}{n}
+  \;=\;
+  n \cdot \frac{T(n - T)}{n}
+  \;=\;
+  T(n - T),
+\]
+contradicting \eqref{eq:step2-final}. Therefore there exists $a^\star \in [n]$ such that $\ell = \ell^{(a^\star)}$ is bounded and satisfies $\SR_T(L, \ell) \ge T(n - T)/n$.
+\end{proof}
+
+\subsection{Quantitative Regime Evaluation}\label{subsec:regimes}
+
+To illustrate the sharpness of \Cref{thm:main} across parameter regimes, \Cref{tab:regimes} evaluates the guaranteed lower bound $T(n-T)/n$ and its normalized ratio $1 - T/n$ relative to the trivial upper bound $T$. Notice that even for $n = 2T$, the hidden-arm bound captures $50\%$ of the worst-case horizon $T$, and for $n = 10T$ it captures $90\%$ of $T$.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative comparison of the proved hidden-arm lower bound $T(n-T)/n$ against the trivial upper bound $T$ across representative $(n, T)$ configurations with $n > T$.}
+\label{tab:regimes}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Arms $n$ & Horizon $T$ & Ratio $n/T$ & Lower Bound $\frac{T(n-T)}{n}$ & Upper Bound $T$ & Tightness Ratio $\frac{\mathrm{LB}}{\mathrm{UB}} = 1 - \frac{T}{n}$ \\
+\midrule
+$11$ & $10$ & $1.10$ & $0.909$ & $10$ & $0.091$ \\
+$15$ & $10$ & $1.50$ & $3.333$ & $10$ & $0.333$ \\
+$20$ & $10$ & $2.00$ & $5.000$ & $10$ & $0.500$ \\
+$100$ & $25$ & $4.00$ & $18.750$ & $25$ & $0.750$ \\
+$1{,}000$ & $100$ & $10.00$ & $90.000$ & $100$ & $0.900$ \\
+$10{,}000$ & $100$ & $100.00$ & $99.000$ & $100$ & $0.990$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\paragraph{External versus swap regret in the hidden-arm regime.}
+It is instructive to observe that the proof of \Cref{thm:main} only evaluates $\SR_T(L, \ell^{(a^\star)})$ at the \emph{constant} swap map $\varphi_{a^\star}(a) \equiv a^\star$. Because constant swap maps correspond precisely to fixed single-action comparators, the same argument simultaneously proves the identical lower bound $\mathrm{ER}_T(L, \ell) \ge T(n-T)/n$ for \emph{external} regret under bandit feedback when $n > T$. In this sense, the linear-in-$T$ barrier for $n \ge 2T$ is already an information-theoretic exploration barrier: no bandit learner can even identify a single good arm in fewer than $\Omega(n)$ rounds, let alone hedge against arbitrary non-constant swap permutations.
+
+\paragraph{What remains open in \texttt{CS-H-OL-0017}.}
+The Boundless Research catalog classifies \texttt{CS-H-OL-0017} as \texttt{partial} because \Cref{thm:main} settles the many-arm bandit regime $n > T$, while two major frontiers of the broader open problem remain unresolved:
+\begin{enumerate}
+  \item \emph{Full-information swap regret for $1 \le n \le T$.} While recent stochastic-memory reductions~\cite{peng2024fast,dagan2024external} achieve $\tilde{O}(\sqrt{nT})$ for $n \le T^{1/2}$ and $\tilde{O}(T^{2/3})$ for all $n$, closing the polynomial gap between upper and lower bounds across the transition window $T^{1/3} \lesssim n \lesssim T$ remains open.
+  \item \emph{Finite-arm bandit swap regret for $K \le T$.} Even for $K = 2$ or $K = 3$ arms under bandit feedback, determining whether the minimax swap regret strictly exceeds the external regret rate $\Theta(\sqrt{KT})$ or matches it up to logarithmic factors (and designing efficient algorithms for $K \ge 3$) remains an active open question.
+\end{enumerate}
+
+\paragraph{Strengths of the formalization approach.}
+From a formal-verification standpoint, the proof in \texttt{proofs/CS-H-OL-0017.lower.lean} demonstrates a valuable design pattern for probabilistic lower bounds in Lean~4: whenever an adversarial indistinguishability argument can be phrased as an exact coupling on a finite-support discrete \texttt{PMF} rather than via continuous-measure Radon--Nikodym derivatives or KL divergence, the entire proof stays elementary, constructive up to classical decidability of the avoidance filter, and completely free of measure-theoretic boilerplate.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The formal proof of \Cref{thm:main} was submitted in \texttt{proofs/CS-H-OL-0017.lower.lean} (276 lines) and passed automated cloud verification by the Boundless Research Lean~4 Comparator without \texttt{sorry}, \texttt{admit}, or custom axioms. \Cref{tab:audit} summarizes the verification metadata, and \Cref{tab:mapping} maps every mathematical component in \Cref{sec:proof} to its exact Lean~4 declaration.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and audit summary for \texttt{CS-H-OL-0017} (\texttt{lower} track).}
+\label{tab:audit}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}lp{10.5cm}@{}}
+\toprule
+Audit Field & Verified Record \\
+\midrule
+Problem Identifier & \texttt{CS-H-OL-0017} (\texttt{OP-N1-swap-regret-hidden-arm}), Status: \texttt{partial} \\
+Lean~4 Target Module & \texttt{Boundless.Problems.OL.SwapRegretHiddenArm} \\
+Target Proposition & \texttt{Boundless.Problems.OL.SwapRegretHiddenArm.Lower} \\
+Entry-Point Theorem & \texttt{BR.solution} (alias for \texttt{lower\_true}) \\
+Proof File & \texttt{proofs/CS-H-OL-0017.lower.lean} (276 lines) \\
+Proof Commit SHA & \texttt{78571db9621265e5958b2132c168c0dfe95a3a24} (2026-12-24) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51487523186}{GitHub Actions Run \#51487523186} (verified PASS) \\
+Axiom Footprint & Standard Lean~4 / Mathlib axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}); zero \texttt{sorry} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{One-to-one mapping between lemmas in this report and verified declarations in \texttt{proofs/CS-H-OL-0017.lower.lean}.}
+\label{tab:mapping}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{5.6cm}p{2.6cm}p{6.4cm}@{}}
+\toprule
+Lean~4 Declaration & Report Reference & Formal Role \\
+\midrule
+\texttt{history\_support\_finite\_and\_len} & \Cref{lem:support} & Proves finiteness of $\supp(H_t(L,\ell))$ and $\mathrm{length}(h)=t$ by induction on $t$. \\
+\texttt{sum\_toReal\_history\_eq\_one} & \Cref{lem:norm} & Converts \texttt{PMF.tsum\_coe} into $\sum_{h \in S} (H_T(L,\ell)(h))_\R = 1$. \\
+\texttt{lossStar}, \texttt{lossOne}, \texttt{bounded\_lossStar} & \Cref{sec:strategy}, \Cref{subsec:coupling} & Defines hidden-arm and all-ones loss sequences and proves $[0,1]$-boundedness. \\
+\texttt{Avoids}, \texttt{history\_eq\_of\_avoids} & \Cref{lem:coupling} & Proves exact trajectory coupling $H_t(L,\ell^{(a^\star)})(h) = H_t(L,\ell^{\mathbf{1}})(h)$ when $\Avoids(a^\star, h)$. \\
+\texttt{foldr\_indicator\_nonneg}, \texttt{swapGap\_const\_nonneg} & \Cref{lem:swapgap}(1) & Establishes $\mathrm{swapGap}(\ell^{(a^\star)}, \varphi_{a^\star}, h) \ge 0$ for all histories $h$. \\
+\texttt{foldr\_indicator\_of\_avoids}, \texttt{swapGap\_const\_of\_avoids} & \Cref{lem:swapgap}(2) & Evaluates $\mathrm{swapGap}(\ell^{(a^\star)}, \varphi_{a^\star}, h) = \mathrm{length}(h)$ on avoiding histories. \\
+\texttt{card\_avoided\_ge} & \Cref{lem:counting} & Proves $|\{a^\star : \Avoids(a^\star, h)\}| \ge n - T$ for any length-$T$ history $h$. \\
+\texttt{lower\_true}, \texttt{BR.solution} & \Cref{thm:main} & Combines per-arm bound, \texttt{Finset.sum\_comm} double-sum swap, and averaging to prove \texttt{Lower}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
