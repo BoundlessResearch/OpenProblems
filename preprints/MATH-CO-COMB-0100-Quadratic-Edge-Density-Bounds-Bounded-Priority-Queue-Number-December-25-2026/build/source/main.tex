@@ -1,0 +1,322 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Quadratic Edge-Density Bounds for Finite Graphs of Bounded Priority-Queue Number},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\DeclareMathOperator{\pqn}{pqn}
+\DeclareMathOperator{\qn}{qn}
+\DeclareMathOperator{\sn}{sn}
+
+\title{Quadratic Edge-Density Bounds for Finite Graphs of Bounded Priority-Queue Number}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Formalization Author(s): Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: Not specified in submission metadata.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve the open linear edge-density problem for graphs of bounded priority-queue number (\texttt{MATH-CO-COMB-0100}, whole-problem track, status: \texttt{solved}) by proving in Lean~4 that every finite simple undirected graph $G = (V, E)$ with priority-queue number $\pqn(G) \le k$ satisfies $|E(G)| \le (k+1)^2 |V(G)|$.
+Unlike classical stack layouts (book embeddings) and queue layouts, where fixed-order combinatorial patterns forbid nested or crossing edge pairs independently of edge weights, a priority-queue layout must accommodate every real edge weighting, while allowing both the vertex ordering and the page assignment to adapt to the weighting.
+This quantifier alternation---universal over all edge weightings, existential over both linear vertex orderings and $k$-page partitions---makes standard Tur\'an-type or fixed-ordering counting arguments inapplicable.
+Our proof circumvents this difficulty by first extracting a density-maximizing induced subgraph $U \subseteq V(G)$ via a Hall marriage reduction, which assigns to every vertex $u \in U$ a pairwise disjoint family of $(k+1)^2$ incident edges inside $G[U]$, structured into $k+1$ color classes of multiplicity $k+1$ each.
+Setting an adversarial edge weighting $w(e) = -\operatorname{col}(e)$ forces any valid priority-queue layout to assign the rightmost $k+1$ vertices of $U$ pairwise distinct pages for their cross-edges entering from outside those $k+1$ vertices, yielding a direct pigeonhole contradiction against $k$ pages.
+All steps have been formally verified in Lean~4 against the problem statement in \texttt{Boundless.Problems.ReserveLean.W45GraphicsPqLinearDensity}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:intro}
+
+Linear layouts of graphs organize the vertices of a finite graph $G = (V, E)$ along a total order $\pi : V \xrightarrow{\sim} \{0, \dots, n-1\}$ and partition its edge set $E$ into $k$ pages so that the edges assigned to each page can be processed by a prescribed abstract data structure during a single left-to-right sweep of the vertices.
+The two foundational models in this literature are \emph{stack layouts} (also known as book embeddings), introduced by Ollmann~\cite{ollmann1973} and Bernhart and Kainen~\cite{bernhart1979}, in which edges on the same page follow a last-in, first-out (LIFO) discipline and therefore cannot cross, and \emph{queue layouts}, introduced by Heath and Rosenberg~\cite{heath1992}, in which edges on the same page follow a first-in, first-out (FIFO) discipline and therefore cannot nest.
+Both models enjoy sharp linear edge-density bounds: a graph with stack number $\sn(G) \le k$ has at most $(k+1)|V| - 3k$ edges (for $k=1$, outerplanar graphs have at most $2n-3$ edges), and a graph with queue number $\qn(G) \le k$ has at most $2k|V| - k(2k+1)$ edges~\cite{heath1992,dujmovic2004}.
+These linear sparsity bounds are fundamental to graph drawing, VLSI routing, fault-tolerant processor arrays, and structural graph theory, where bounded queue number is intimately connected to bounded treewidth, planar graphs, and product structure theorems~\cite{dujmovic2020}.
+
+A natural generalization, studied in the graph-drawing and data-structure layout literature (including the WADS~2025 open density question formalized in \texttt{MATH-CO-COMB-0100}), replaces the rigid LIFO or FIFO page discipline with a \emph{priority queue}~\cite{dujmovic2004,bekos2025}.
+In a $k$-page priority-queue layout of a weighted graph $(G, w)$, as the sweep advances through vertices in order $\pi$, all active edges terminating at the current vertex are removed before any edges starting at that vertex are inserted, and every removed edge must attain the minimum weight among all currently active edges on its page.
+The \emph{priority-queue number} $\pqn(G)$ is the smallest integer $k \ge 0$ such that \emph{every} real edge weighting $w : E(G) \to \R$ admits a valid $k$-page priority-queue layout $(\pi_w, p_w)$, where crucially both the vertex ordering $\pi_w$ and the page assignment $p_w$ may depend on $w$.
+
+Because a single priority queue can simulate either a stack (by assigning decreasing weights to edges as their left endpoints increase) or a queue (by assigning increasing weights), for any fixed weighting a priority-queue layout is strictly more flexible than a stack or queue layout.
+More subtly, allowing the vertex ordering $\pi_w$ to adapt to the adversary's weighting $w$ breaks standard fixed-order forbidden-configuration counting: even if a weighting forbids a particular conflict under one ordering, the layout may permute the vertices to eliminate that conflict.
+Whether bounded priority-queue number nevertheless enforces linear edge density---that is, whether there exists a function $f : \N \to \N$ such that $|E(G)| \le f(k)|V(G)|$ whenever $\pqn(G) \le k$---remained an open question.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of linear edge-density bounds across classical linear layout parameters for $n$-vertex simple graphs with page bound $k \ge 1$.}\label{tab:comparison}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Layout Parameter & Page Discipline & Edge-Density Upper Bound & Vertex Order Dependence \\
+\midrule
+Stack number $\sn(G) \le k$ & LIFO (no crossings) & $(k+1)n - 3k$~\cite{bernhart1979} & Unweighted (fixed order) \\
+Queue number $\qn(G) \le k$ & FIFO (no nestings) & $2kn - k(2k+1)$~\cite{heath1992} & Unweighted (fixed order) \\
+Priority-queue number $\pqn(G) \le k$ & Min-heap (all weightings) & $(k+1)^2 n$ (Theorem~\ref{thm:main}) & Adaptive to weighting $w$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In this report, we present a complete, self-contained, and machine-checked affirmative resolution of \texttt{MATH-CO-COMB-0100} with the explicit quadratic bound $f(k) = (k+1)^2$.
+Table~\ref{tab:comparison} summarizes how our bound compares with classical linear layout invariants.
+The proof is purely combinatorial, avoids all heavy graph-minor or separator machinery, and requires only Hall's marriage theorem and two applications of the pigeonhole principle.
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We adopt the exact definitions formalized in the Lean~4 module \texttt{Boundless.Problems.ReserveLean.W45GraphicsPqLinearDensity}.
+For any $n \in \N$, let $[n] = \{0, 1, \dots, n-1\}$ denote \texttt{Fin n}.
+An undirected edge on $[n]$ is an ordered pair $e = (u, v) \in [n] \times [n]$ with $u < v$; we write $\mathcal{E}_n$ for the set of all such edges.
+A finite simple undirected graph on $n$ vertices is a finite subset $G \subseteq \mathcal{E}_n$.
+Given a bijection (vertex ordering) $\pi : [n] \xrightarrow{\sim} [n]$ and an edge $e = (u, v) \in \mathcal{E}_n$, its ordered endpoints are
+\[
+  \ell_\pi(e) \coloneqq \min(\pi(u), \pi(v)), \qquad r_\pi(e) \coloneqq \max(\pi(u), \pi(v)).
+\]
+Note that $\ell_\pi(e) < r_\pi(e)$ for every $e \in \mathcal{E}_n$ because $u < v$ and $\pi$ is injective.
+
+\begin{definition}[Valid Priority-Queue Layout]\label{def:pqvalid}
+Let $G \subseteq \mathcal{E}_n$ be a finite graph, $k \in \N$, $w : G \to \R$ an edge weighting, $\pi : [n] \xrightarrow{\sim} [n]$ a vertex ordering, and $p : G \to [k]$ a page assignment.
+The pair $(\pi, p)$ is a \emph{valid $k$-page priority-queue layout} for $(G, w)$, written $\mathsf{PQValid}(w, \pi, p)$, if for all $e, f \in G$ with $p(e) = p(f)$,
+\begin{equation}\label{eq:pqvalid}
+  \neg\bigl(w(f) < w(e) \;\wedge\; r_\pi(e) < r_\pi(f) \;\wedge\; \ell_\pi(f) < r_\pi(e)\bigr).
+\end{equation}
+\end{definition}
+
+Intuitively, condition~\eqref{eq:pqvalid} encodes the exact min-heap invariant at the moment vertex $r_\pi(e)$ is swept: if an edge $f$ on the same page as $e$ starts strictly before $r_\pi(e)$ (so $\ell_\pi(f) < r_\pi(e)$) and terminates strictly after $r_\pi(e)$ (so $r_\pi(e) < r_\pi(f)$), then $f$ is strictly active in the priority queue when $e$ is extracted.
+Therefore $f$ cannot have strictly smaller weight than $e$; equal weights and shared left or right endpoints remain permitted.
+
+\begin{definition}[Bounded Priority-Queue Number]\label{def:pqatmost}
+A graph $G \subseteq \mathcal{E}_n$ satisfies $\pqn(G) \le k$, written $\mathsf{PQAtMost}(G, k)$, if for every edge weighting $w : G \to \R$ there exist a vertex ordering $\pi : [n] \xrightarrow{\sim} [n]$ and a page assignment $p : G \to [k]$ satisfying $\mathsf{PQValid}(w, \pi, p)$.
+\end{definition}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{MATH-CO-COMB-0100}]\label{thm:main}
+Let $f(k) = (k+1)^2$. For every $n, k \in \N$ and every finite simple undirected graph $G \subseteq \mathcal{E}_n$, if $\pqn(G) \le k$, then
+\[
+  |E(G)| \le (k+1)^2 n.
+\]
+In particular, the proposition $\mathsf{PriorityQueueLinearDensity}$ holds: there exists $f : \N \to \N$ such that every finite simple graph $G$ with $\pqn(G) \le k$ satisfies $|E(G)| \le f(k) |V(G)|$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+The central obstacle in bounding $|E(G)|$ from $\pqn(G) \le k$ is that the adversary must choose a \emph{single} weighting $w : E(G) \to \R$ \emph{before} seeing the vertex ordering $\pi$ or the page assignment $p$.
+If we could force $k+1$ edges $e_0, e_1, \dots, e_k$ to satisfy simultaneously
+\begin{enumerate}[label=(\roman*)]
+  \item $r_\pi(e_0) < r_\pi(e_1) < \dots < r_\pi(e_k)$,
+  \item $\ell_\pi(e_j) < r_\pi(e_i)$ for all $0 \le i < j \le k$, and
+  \item $w(e_0) > w(e_1) > \dots > w(e_k)$,
+\end{enumerate}
+then condition~\eqref{eq:pqvalid} would forbid any two of $e_0, \dots, e_k$ from sharing a page, immediately contradicting the existence of a $k$-page assignment $p : G \to [k]$.
+
+The difficulty is ensuring (iii) without knowing $\pi$ in advance.
+Our solution uses an \emph{edge-coloring pre-allocation} powered by Hall's marriage theorem on a density-maximizing induced subgraph:
+\begin{enumerate}[label=\textbf{Step~\arabic*.},leftmargin=*,align=left]
+  \item \textbf{Density-maximizing subgraph.} Assume for contradiction that $|E(G)| > (k+1)^2 n$. Choose a vertex subset $U \subseteq [n]$ maximizing the surplus $\Phi(W) = |E(G[W])| - (k+1)^2 |W|$. Since $\Phi([n]) > 0$, we have $|E(G[U])| > (k+1)^2 |U|$, which in turn forces $|U| \ge k+1$.
+  \item \textbf{Hall allocation of colored incident edges.} Maximality of $\Phi(U)$ implies that every subset $S \subseteq U$ is incident to at least $(k+1)^2 |S|$ edges of $G[U]$. Applying Hall's marriage theorem to the bipartite incidence system between $U \times [k+1] \times [k+1]$ and $E(G[U])$ yields an injection $F : U \times [k+1] \times [k+1] \hookrightarrow E(G[U])$ such that $F(u, c, s)$ is incident to $u$. Thus every vertex $u \in U$ owns $(k+1)$ pairwise distinct edges of each color $c \in \{0, \dots, k\}$, and every edge of $G[U]$ has at most one owner and hence a well-defined color $\operatorname{col}(e) \in \{0, \dots, k\}$.
+  \item \textbf{Adversarial weighting.} Define $w(e) = -\operatorname{col}(e)$ (assigning weight $0$ to unallocated edges). Invoke $\pqn(G) \le k$ to obtain a valid layout $(\pi, p)$ for $(G, w)$.
+  \item \textbf{Extracting the rightmost $k+1$ vertices.} Let $Z \subseteq U$ consist of the $k+1$ vertices of $U$ with the largest $\pi$-ranks. Each $z \in Z$ has a rank-position $\operatorname{pos}(z) \in \{0, \dots, k\}$ within $Z$ strictly increasing with $\pi(z)$.
+  \item \textbf{Pigeonhole escape to $U \setminus Z$.} For each $z \in Z$, examine its $k+1$ owned edges $\{F(z, \operatorname{pos}(z), s) : s \in [k+1]\}$ of color $\operatorname{pos}(z)$. Since $F$ is injective and $G$ is simple, their other endpoints are $k+1$ pairwise distinct vertices of $U \setminus \{z\}$. Because $|Z \setminus \{z\}| = k < k+1$, at least one such edge $g(z)$ has its other endpoint $x(z) \in U \setminus Z$.
+  \item \textbf{Pigeonhole contradiction on pages.} Because $Z$ consists of the top $k+1$ vertices of $U$ under $\pi$, every $x(z) \in U \setminus Z$ satisfies $\pi(x(z)) < \pi(a)$ for all $a \in Z$. Hence for any $a, b \in Z$ with $\pi(a) < \pi(b)$, the edges $g(a)$ and $g(b)$ satisfy $w(g(b)) = -\operatorname{pos}(b) < -\operatorname{pos}(a) = w(g(a))$, $r_\pi(g(a)) = \pi(a) < \pi(b) = r_\pi(g(b))$, and $\ell_\pi(g(b)) = \pi(x(b)) < \pi(a) = r_\pi(g(a))$. Thus $p(g(a)) \ne p(g(b))$ for all distinct $a, b \in Z$, contradicting $|Z| = k+1 > k$.
+\end{enumerate}
+
+Notice how elegantly the two factors of $(k+1)$ in $f(k) = (k+1)^2$ play distinct roles: one factor of $(k+1)$ supplies all possible rank positions $c \in \{0, \dots, k\}$ inside the unknown top subset $Z$, and the second factor of $(k+1)$ supplies enough distinct neighbors of each color so that at least one edge escapes $Z$ into $U \setminus Z$.
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+For any subset $W \subseteq [n]$, denote the induced edge set by
+\[
+  E(G[W]) \coloneqq \{ e = (u, v) \in G \mid u \in W \text{ and } v \in W \}.
+\]
+We decompose the proof into four clean structural lemmas corresponding directly to the formalization in \texttt{proofs/MATH-CO-COMB-0100/Proof.lean}.
+
+\begin{lemma}[Top-$m$ Subset Extraction]\label{lem:top_subset}
+Let $\pi : [n] \xrightarrow{\sim} [n]$ be a bijection and $U \subseteq [n]$ a finite subset. For every $m \le |U|$, there exists a subset $Z \subseteq U$ with $|Z| = m$ such that $\pi(a) < \pi(b)$ for all $a \in U \setminus Z$ and all $b \in Z$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $m$. For $m = 0$, take $Z = \emptyset$. For the inductive step from $m$ to $m+1 \le |U|$, the induction hypothesis supplies $Z \subseteq U$ of size $m$ with $\pi(a) < \pi(b)$ for all $a \in U \setminus Z$ and $b \in Z$. Since $|U \setminus Z| = |U| - m \ge 1$, the set $U \setminus Z$ is nonempty and therefore contains a vertex $c \in U \setminus Z$ maximizing $\pi(c)$. Set $Z' = Z \cup \{c\}$. Then $|Z'| = m+1$ and $Z' \subseteq U$. For any $a \in U \setminus Z'$ and $b \in Z'$, either $b \in Z$ (so $\pi(a) < \pi(b)$ by the induction hypothesis) or $b = c$, in which case $\pi(a) \le \pi(c)$ by maximality of $c$ and $\pi(a) \ne \pi(c)$ because $a \ne c$ and $\pi$ is injective.
+\end{proof}
+
+\begin{lemma}[Hall Marriage Allocation on a Density-Maximizing Subgraph]\label{lem:hall}
+Let $G \subseteq \mathcal{E}_n$, let $\beta$ be a finite index type of cardinality $|\beta|$, and suppose $U \subseteq [n]$ maximizes the integer potential
+\[
+  \Phi_\beta(W) \coloneqq |E(G[W])| - |\beta| \cdot |W|
+\]
+over all $W \subseteq [n]$. Then there exists an injection $F : U \times \beta \hookrightarrow E(G[U])$ such that for every $(u, b) \in U \times \beta$, the edge $F(u, b)$ is incident to $u$.
+\end{lemma}
+
+\begin{proof}
+For each $x = (u, b) \in U \times \beta$, let $T(x) \subseteq E(G[U])$ denote the set of edges in $G[U]$ incident to $u$. By Hall's marriage theorem for finite sets (\texttt{Finset.all\_card\_le\_biUnion\_card\_iff\_exists\_injective}), it suffices to verify that $|s| \le \bigl|\bigcup_{x \in s} T(x)\bigr|$ for every $s \subseteq U \times \beta$.
+
+Fix $s \subseteq U \times \beta$ and let $S = \{ u \in U \mid \exists b \in \beta,\, (u, b) \in s \} \subseteq U$ be its projection onto $U$. Because each fiber $\{b \in \beta \mid (u, b) \in s\}$ has cardinality at most $|\beta|$, we have
+\begin{equation}\label{eq:hall-fiber}
+  |s| \le |\beta| \cdot |S|.
+\end{equation}
+On the other hand, every edge $e \in E(G[U])$ either has at least one endpoint in $S$---in which case $e \in \bigcup_{x \in s} T(x)$---or has both endpoints in $U \setminus S$, in which case $e \in E(G[U \setminus S])$. Hence
+\begin{equation}\label{eq:hall-cover}
+  |E(G[U])| \le \Bigl|\bigcup_{x \in s} T(x)\Bigr| + |E(G[U \setminus S])|.
+\end{equation}
+By maximality of $U$, we have $\Phi_\beta(U \setminus S) \le \Phi_\beta(U)$, that is,
+\[
+  |E(G[U \setminus S])| - |\beta| (|U| - |S|) \le |E(G[U])| - |\beta| |U|,
+\]
+which rearranges to $|\beta| |S| \le |E(G[U])| - |E(G[U \setminus S])|$. Combining this with~\eqref{eq:hall-fiber} and~\eqref{eq:hall-cover} yields
+\[
+  |s| \le |\beta| |S| \le |E(G[U])| - |E(G[U \setminus S])| \le \Bigl|\bigcup_{x \in s} T(x)\Bigr|,
+\]
+completing the verification of Hall's condition.
+\end{proof}
+
+\begin{lemma}[Ordered Endpoints and Opposite-Endpoint Injectivity]\label{lem:endpoints}
+Let $e, e' \in \mathcal{E}_n$ and $z \in [n]$.
+\begin{enumerate}[label=(\alph*)]
+  \item If $e$ has endpoints $\{x, z\}$ and $\pi(x) < \pi(z)$, then $\ell_\pi(e) = \pi(x)$ and $r_\pi(e) = \pi(z)$.
+  \item If $e$ and $e'$ are both incident to $z$ and have the same opposite endpoint (that is, the endpoint of $e$ distinct from $z$ equals the endpoint of $e'$ distinct from $z$), then $e = e'$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(a) follows immediately from the definitions $\ell_\pi(e) = \min(\pi(u), \pi(v))$ and $r_\pi(e) = \max(\pi(u), \pi(v))$.
+For part~(b), write $e = (u_1, v_1)$ with $u_1 < v_1$ and $e' = (u_2, v_2)$ with $u_2 < v_2$.
+If $u_1 = z$ and $v_2 = z$, then equal opposite endpoints would give $v_1 = u_2$, forcing $z = u_1 < v_1 = u_2 < v_2 = z$, a contradiction.
+The symmetric case $v_1 = z$ and $u_2 = z$ is equally impossible.
+Hence either $u_1 = u_2 = z$ (with $v_1 = v_2$) or $v_1 = v_2 = z$ (with $u_1 = u_2$), so $e = e'$ in both remaining cases.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Assume toward a contradiction that $G \subseteq \mathcal{E}_n$ satisfies $\pqn(G) \le k$ and $|E(G)| > (k+1)^2 n$.
+Set $\beta = [k+1] \times [k+1]$, so $|\beta| = (k+1)^2$.
+Since the power set of $[n]$ is finite and nonempty, choose $U \subseteq [n]$ maximizing $\Phi_\beta(W) = |E(G[W])| - (k+1)^2 |W|$.
+Comparing $U$ against $W = [n]$ gives
+\[
+  |E(G[U])| - (k+1)^2 |U| \ge |E(G)| - (k+1)^2 n > 0,
+\]
+so $|E(G[U])| > (k+1)^2 |U|$.
+We first verify that $|U| \ge k+1$. Indeed, since every edge $e \in E(G[U])$ is an ordered pair in $U \times U$, we have $|E(G[U])| \le |U|^2$. If $|U| \le k$, then $|E(G[U])| \le |U|^2 \le k|U| \le (k+1)^2 |U|$, contradicting $|E(G[U])| > (k+1)^2 |U|$. Thus $|U| \ge k+1$.
+
+By Lemma~\ref{lem:hall}, there exists an injection $F : U \times [k+1] \times [k+1] \hookrightarrow E(G[U])$ such that $F(u, c, s)$ is incident to $u$ for all $u \in U$ and $c, s \in [k+1]$.
+Define the edge coloring $\operatorname{col} : \mathcal{E}_n \to \N$ by setting $\operatorname{col}(e) = c$ whenever $e = F(u, c, s)$ for some (necessarily unique, by injectivity of $F$) triple $(u, c, s)$, and $\operatorname{col}(e) = 0$ otherwise.
+Define the adversarial edge weighting $w : G \to \R$ by
+\[
+  w(e) \coloneqq -(\operatorname{col}(e) : \R).
+\]
+Since $\pqn(G) \le k$, there exist a vertex ordering $\pi : [n] \xrightarrow{\sim} [n]$ and a page assignment $p : G \to [k]$ satisfying $\mathsf{PQValid}(w, \pi, p)$.
+
+Because $|U| \ge k+1$, Lemma~\ref{lem:top_subset} produces a subset $Z \subseteq U$ of cardinality $|Z| = k+1$ such that $\pi(x) < \pi(z)$ for every $x \in U \setminus Z$ and every $z \in Z$.
+For each $z \in Z$, define its rank position within $Z$ by
+\[
+  \operatorname{pos}(z) \coloneqq \bigl|\{ z' \in Z \mid \pi(z') < \pi(z) \}\bigr|.
+\]
+Clearly $0 \le \operatorname{pos}(z) \le |Z| - 1 = k$ (since $z \notin \{z' \in Z \mid \pi(z') < \pi(z)\}$), and whenever $a, b \in Z$ satisfy $\pi(a) < \pi(b)$, the inclusion $\{z' \in Z \mid \pi(z') < \pi(a)\} \subsetneq \{z' \in Z \mid \pi(z') < \pi(b)\}$ (witnessed by $a$) implies $\operatorname{pos}(a) < \operatorname{pos}(b)$.
+
+We now claim that for every $z \in Z$, there exists an edge $g(z) \in G$ of color $\operatorname{col}(g(z)) = \operatorname{pos}(z)$ connecting $z$ to some vertex $x(z) \in U \setminus Z$.
+To prove this, consider the $k+1$ edges $E_z(s) = F(z, \operatorname{pos}(z), s) \in E(G[U])$ for $s \in [k+1]$, and let $\operatorname{oth}_z(s) \in U \setminus \{z\}$ be the endpoint of $E_z(s)$ opposite to $z$.
+If $\operatorname{oth}_z(s) \in Z$ held for every $s \in [k+1]$, then $\operatorname{oth}_z$ would map the $(k+1)$-element set $[k+1]$ into the $k$-element set $Z \setminus \{z\}$.
+By the pigeonhole principle, there would exist $s \ne s'$ with $\operatorname{oth}_z(s) = \operatorname{oth}_z(s')$.
+Lemma~\ref{lem:endpoints}(b) would then force $E_z(s) = E_z(s')$, contradicting the injectivity of $F$.
+Therefore, some index $s \in [k+1]$ satisfies $x(z) \coloneqq \operatorname{oth}_z(s) \in U \setminus Z$.
+Setting $g(z) \coloneqq E_z(s)$ gives $g(z) \in G$, $\operatorname{col}(g(z)) = \operatorname{pos}(z)$, and endpoints $\{x(z), z\}$.
+
+Finally, consider the map $z \mapsto p(g(z))$ from the $(k+1)$-element set $Z$ into the $k$-element set $[k]$.
+By the pigeonhole principle, there exist distinct $a, b \in Z$ such that $p(g(a)) = p(g(b))$.
+Since $\pi$ is injective, swapping $a$ and $b$ if necessary we may assume $\pi(a) < \pi(b)$.
+Because $x(a), x(b) \in U \setminus Z$ and $a, b \in Z$, the top-subset property of $Z$ yields
+\[
+  \pi(x(a)) < \pi(a), \qquad \pi(x(b)) < \pi(a) < \pi(b).
+\]
+By Lemma~\ref{lem:endpoints}(a), we obtain
+\[
+  r_\pi(g(a)) = \pi(a), \qquad \ell_\pi(g(b)) = \pi(x(b)), \qquad r_\pi(g(b)) = \pi(b).
+\]
+Consequently,
+\[
+  w(g(b)) = -\operatorname{pos}(b) < -\operatorname{pos}(a) = w(g(a)), \qquad
+  r_\pi(g(a)) = \pi(a) < \pi(b) = r_\pi(g(b)), \qquad
+  \ell_\pi(g(b)) = \pi(x(b)) < \pi(a) = r_\pi(g(a)).
+\]
+Since $p(g(a)) = p(g(b))$, this directly violates $\mathsf{PQValid}(w, \pi, p)$ in~\eqref{eq:pqvalid}. This contradiction establishes $|E(G)| \le (k+1)^2 n$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\paragraph{Numerical profile and small-$k$ specialization.}
+Table~\ref{tab:smallk} displays the explicit edge-density upper bound $(k+1)^2 n$ across small page budgets $k \in \{0, 1, 2, 3, 4\}$ alongside the corresponding Hall allocation size $|\beta| = (k+1)^2$.
+For $k = 0$, a $0$-page layout admits no edges at all because $\operatorname{Fin} 0$ is empty, so $|E(G)| = 0 \le n$ holds vacuously; our theorem smoothly covers $k = 0$ without a separate case split.
+For $k = 1$, Theorem~\ref{thm:main} gives $|E(G)| \le 4n$, immediately implying that every graph with $\pqn(G) \le 1$ has average degree at most $8$ and degeneracy at most $8$.
+
+\begin{table}[ht]
+\centering
+\caption{Explicit edge-density upper bounds from Theorem~\ref{thm:main} for small priority-queue page budgets $k$.}\label{tab:smallk}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Page bound $k$ & Hall multiplicity $|\beta| = (k+1)^2$ & Top subset $|Z| = k+1$ & Edge bound $|E(G)| \le f(k)n$ & Average degree bound \\
+\midrule
+$0$ & $1$ & $1$ & $n$ (exact: $0$) & $2$ (exact: $0$) \\
+$1$ & $4$ & $2$ & $4n$ & $8$ \\
+$2$ & $9$ & $3$ & $9n$ & $18$ \\
+$3$ & $16$ & $4$ & $16n$ & $32$ \\
+$4$ & $25$ & $5$ & $25n$ & $50$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Tightness and linear-versus-quadratic dependence on $k$.}
+A natural follow-up question is whether the optimal constant $f(k)$ grows linearly in $k$ (matching stack number $k+1$ and queue number $2k$) or genuinely requires quadratic growth $\Theta(k^2)$.
+Because our proof uses the adversary's coloring to prepare for every possible rank position $c \in \{0, \dots, k\}$ independently at each vertex, it naturally pays a factor of $(k+1)$ for the number of colors and another factor of $(k+1)$ to escape $Z$.
+Notice that the second factor can already be tightened slightly in prose: since $|Z \setminus \{z\}| = k$, only $k+1$ edges per color are needed, whereas for the very first vertex in $Z$ or via an asymmetric color budget one might shave lower-order terms.
+Whether $f(k) = O(k)$ holds for all $k$, or whether there exist dense expanders with $\pqn(G) \le k$ and $\omega(k) n$ edges, remains an attractive open direction.
+Similarly, understanding the exact relationship between $\pqn(G)$, $\sn(G)$, and $\qn(G)$---for instance, whether bounded $\pqn(G)$ implies bounded $\qn(G)$ or bounded arboricity with linear dependence on $k$---warrants further investigation.
+
+\paragraph{Structural consequences.}
+Because Theorem~\ref{thm:main} applies to every induced subgraph $H$ of $G$ (restricting a weighting on $H$ by extending arbitrarily to $G$ shows $\pqn(H) \le \pqn(G)$), every graph with $\pqn(G) \le k$ is $2(k+1)^2$-degenerate and hence $(2(k+1)^2 + 1)$-colorable and has arboricity at most $(k+1)^2 + 1$.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof is formalized in Lean~4 in \texttt{proofs/MATH-CO-COMB-0100/Proof.lean} (273 lines) against the unmodified statement module \texttt{Boundless.Problems.ReserveLean.W45GraphicsPqLinearDensity}, with theorem \texttt{BR.solution : PriorityQueueLinearDensity}.
+Verification was performed by the automated Boundless Research Comparator (commit \texttt{f85090d59400c10e8fc224134e25908e6b8d718a}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51716998690}{GitHub Actions run 51716998690}) with zero \texttt{sorry}, zero custom axioms, and only standard Lean/Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+Table~\ref{tab:audit} maps each mathematical component in Section~\ref{sec:proof} to its formal Lean~4 counterpart.
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/MATH-CO-COMB-0100/Proof.lean}.}\label{tab:audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Component & Lean~4 Declaration & Role in Proof \\
+\midrule
+Induced edge set $E(G[W])$ & \texttt{BRPQ.inside} & Filters edges with both endpoints in $W$ \\
+Lemma~\ref{lem:top_subset} & \texttt{BRPQ.top\_subset} & Extracts $m$ highest-ranked vertices of $U$ \\
+Lemma~\ref{lem:hall} & \texttt{BRPQ.hall\_step} & Hall marriage injection $U \times \beta \hookrightarrow E(G[U])$ \\
+Lemma~\ref{lem:endpoints}(a) & \texttt{BRPQ.endpoints\_lr} & Computes $\ell_\pi(e), r_\pi(e)$ from endpoint order \\
+Lemma~\ref{lem:endpoints}(b) & \texttt{BRPQ.other\_inj} & Opposite-endpoint injectivity for simple edges \\
+Theorem~\ref{thm:main} & \texttt{BR.solution} & Proves \texttt{PriorityQueueLinearDensity} with $(k+1)^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
