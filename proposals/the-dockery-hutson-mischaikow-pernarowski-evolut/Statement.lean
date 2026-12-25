@@ -43,6 +43,7 @@ namespace Boundless.Problems.Curated.DockeryMultispeciesDispersal
 `L > 0`, `m` takes two different interior values, and `m` is somewhere positive. -/
 def IsNonConstantResource (L : ℝ) (m : ℝ → ℝ) : Prop :=
   0 < L ∧
+  ContinuousOn m (Set.Icc 0 L) ∧
   (∃ x₁ x₂ : ℝ, 0 < x₁ ∧ x₁ < L ∧ 0 < x₂ ∧ x₂ < L ∧ m x₁ ≠ m x₂) ∧
   (∃ x₀ : ℝ, 0 < x₀ ∧ x₀ < L ∧ 0 < m x₀)
 
@@ -69,6 +70,9 @@ def IsCompDiffSolution {N : ℕ} (L : ℝ) (m : ℝ → ℝ) (d : Fin N → ℝ)
       HasDerivAt (fun y => S.u i t y) (S.ux i t x) x ∧
       HasDerivAt (fun y => S.ux i t y) (S.uxx i t x) x ∧
       S.ut i t x = d i * S.uxx i t x + S.u i t x * (m x - ∑ j : Fin N, S.u j t x)) ∧
+  (∀ i : Fin N,
+      ContinuousOn (fun p : ℝ × ℝ => S.ut i p.1 p.2) (Set.Ioi 0 ×ˢ Set.Ioo 0 L) ∧
+      ContinuousOn (fun p : ℝ × ℝ => S.uxx i p.1 p.2) (Set.Ioi 0 ×ˢ Set.Ioo 0 L)) ∧
   (∀ (i : Fin N) (t : ℝ), 0 ≤ t →
       HasDerivAt (fun y => S.u i t y) 0 0 ∧ HasDerivAt (fun y => S.u i t y) 0 L)
 
