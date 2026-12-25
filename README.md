@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 156"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 159"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 108"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 156 merged proofs · 108 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 159 merged proofs · 108 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,917 open · 64 partial · 164 claimed · 30 known · 52 solved · 39 refuted · 3 retired
+**Status breakdown:** 4,914 open · 67 partial · 164 claimed · 30 known · 52 solved · 39 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -54,9 +54,9 @@
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 359 | 221 | `██████░░░░` 59.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,651 | 950 | `█████░░░░░` 54.7% |
-| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 90 | 49 | `█████░░░░░` 50.0% |
+| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 568 | 178 | `███░░░░░░░` 28.8% |
-| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
+| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 193 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 178 | 184 | `█████████░` 92.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 205 | 147 | `███████░░░` 65.9% |
@@ -110,10 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**156 community-verified proof(s) merged** · **52** solved · **64** partial · **39** refuted · **108** PDF preprint(s)
+**159 community-verified proof(s) merged** · **52** solved · **67** partial · **39** refuted · **108** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-I-VIS-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-VIS-0019) | Is the rectilinear crossing number of $K_{28}$ equal to $7234$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-VIS-0019.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790658983) |
+| [`CS-I-UBI-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0019) | Does every unit-disk graph have average degree at most $4\omega$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-UBI-0019.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790766821) |
+| [`CS-G-GR-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-GR-0025) | Packing unit squares in a large square: is the wasted area $O(x^{1/2+\varepsilon})$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-G-GR-0025.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790733076) |
 | [`MATH-GE-DG-0067`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0067) | Must $n\ge5$ points in the plane determine, besides the diameter, a second distance occurring… | `regime-small` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0067.regime-small.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790704443) |
 | [`CS-F-OPT-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0043) | Is the integrality gap of the natural LP for weighted $k$-matroid intersection at most $k-1$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-OPT-0043.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790743500) |
 | [`MATH-GE-DG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0057) | Do weak $\varepsilon$-nets for convex sets in the plane have size $(1/\varepsilon)^{1+o(1)}$? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0057.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790761734) |
@@ -121,9 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-C-PRIV-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0018) | Factorizing the continual-counting workload | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-PRIV-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790575016) |
 | [`CS-E-DM-0016`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0016) | Is the integrality gap of the standard LP for correlation clustering on complete graphs exactl… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DM-0016.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790145782) |
 | [`CS-J-FAIR-0034`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0034) | The optimal core approximation in proportionally fair clustering | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-FAIR-0034.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790144485) |
-| [`CS-A-PAR-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-PAR-0011) | Is 45 the minimum size of a 13-input sorting network? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-A-PAR-0011.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790121055) |
-| [`MATH-CO-RAM-0064`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0064) | Short monochromatic odd cycles: is the Erdős–Graham function $L(k)$ for $K_{2^k+1}$ subexponen… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-RAM-0064.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789603388) |
-| [`MATH-NT-AC-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0044) | Littlewood's cosine-zeros problem: must $\sum_{n\in A}\cos(nt)$ have $/A/^c$ zeros in a period… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0044.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789565507) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
