@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 173"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 112"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 174"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 116"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 173 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 174 merged proofs · 116 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,902 open · 79 partial · 160 claimed · 33 known · 51 solved · 41 refuted · 3 retired
+**Status breakdown:** 4,901 open · 80 partial · 160 claimed · 33 known · 51 solved · 41 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,7 +53,7 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 442 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 358 | 221 | `██████░░░░` 59.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,649 | 950 | `█████░░░░░` 54.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,648 | 950 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 566 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**173 community-verified proof(s) merged** · **51** solved · **79** partial · **41** refuted · **112** PDF preprint(s)
+**174 community-verified proof(s) merged** · **51** solved · **80** partial · **41** refuted · **116** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-SCI-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0019) | Is the critical exponent of generalized doubly nonnegative matrices equal to $2(n-2)$? | `regime-dim-three` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-SCI-0019.regime-dim-three.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51807301907) |
 | [`MATH-NT-AC-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0057) | Is there, for every $r\ge2$, a basis of order $r$ with $\sum_{n\le x}f_r(n)^2\ll x$? (Erdős Pr… | `regime-order-two` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0057.regime-order-two.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51806406623) |
 | [`CS-H-RS-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RS-0040) | Maximum simplicial depth: is the optimal First Selection Lemma constant $(d+1)^{-(d+1)}$ in ev… | `regime-low-dim` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-RS-0040.regime-low-dim.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51805442054) |
 | [`CS-B-ROUT-0003`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0003) | Do $p$ demand pairs always admit a distance preserver with $O(n^{2/3}p^{2/3}+n)$ edges? | `regime-few-pairs` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0003.regime-few-pairs.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51804685108) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-CO-RAM-0005`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0005) | Hindman's conjecture: monochromatic $\{x,y,x+y,xy\}$ in every finite colouring | `regime-two-colours` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-RAM-0005.regime-two-colours.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51801925828) |
 | [`MATH-AL-ALGB-0110`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0110) | The Campbell–Shank–Wehlau conjecture: is the ring of invariants of every three-dimensional mod… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AL-ALGB-0110.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51801100898) |
 | [`CS-D-OS-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-OS-0010) | Is every open-shop instance schedulable within $3/2$ of the trivial lower bound? | `regime-few-machines` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-OS-0010.regime-few-machines.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51800476432) |
-| [`CS-J-MECH-0137`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0137) | Is there a deterministic truthful, EF1 and Pareto-optimal mechanism for bi-valued goods? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0137.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51799532421) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
