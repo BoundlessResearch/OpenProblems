@@ -1,0 +1,18 @@
+# [Infinite Price of Exact Group Balance in Two-Cluster One-Dimensional K-Means Clustering](article.pdf)
+
+Boundless Research Team  
+December 25, 2026
+
+> Automated verification preprint for `CS-J-FAIR-0025` (`lower`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
+
+## Citation
+
+```bibtex
+@misc{BR:CS-J-FAIR-0025-Infinite-Price-of-Exact-Balance-in-Clustering-December-25-2026,
+  author = {{Boundless Research Team}},
+  title = {{Infinite Price of Exact Group Balance in Two-Cluster One-Dimensional K-Means Clustering}},
+  howpublished = {Boundless Research OpenProblems Technical Report
+                  \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-J-FAIR-0025-Infinite-Price-of-Exact-Balance-in-Clustering-December-25-2026/article.pdf}{BR:CS-J-FAIR-0025-Infinite-Price-of-Exact-Balance-in-Clustering-December-25-2026}},
+  year = {2026}
+}
+```
