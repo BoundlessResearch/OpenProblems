@@ -1,0 +1,279 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\interfootnotelinepenalty=10000
+
+\definecolor{accent}{HTML}{1B4F72}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{boxbg}{HTML}{F4F7FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\brbox}[2]{%
+  \vspace{0.5em}
+  \noindent\fcolorbox{accent!40}{boxbg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \textbf{\textcolor{accent}{#1}}\par\vspace{0.3em}#2
+    \end{minipage}%
+  }\vspace{0.6em}
+}
+
+\title{\textbf{A Machine-Checked Depth-Eleven Sorting Network on Eighteen Wires via Mirrored Prefix Decomposition and Binary Search Tree Contraction}}
+\author{Boundless Research Technical Report Series\thanks{%
+\textbf{Problem ID:} \texttt{CS-A-PAR-0010} (Status: \texttt{partial}; Target: \texttt{upper}).
+\textbf{Proof Author:} \texttt{@tonerio} (commit \texttt{7ded8a63fe9761dae92d84be11041b952e7a3128}, file \texttt{proofs/CS-A-PAR-0010.upper.lean}).
+\textbf{Cloud Verification:} Verified by the Boundless Research Comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51775203476}).
+\textbf{Formalization Attribution:} Boundless Research platform formalization.
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Sponsorship:} No external sponsor registered for this problem.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained, machine-checked upper bound on the minimum parallel depth $d(18)$ of an $18$-input comparator sorting network, establishing $d(18) \le 11$ in Lean~4. The constructive witness is an explicit $18$-wire network consisting of $11$ parallel layers of pairwise disjoint standard comparators and $87$ comparators in total. Rather than checking all $2^{18} = 262{,}144$ Boolean input vectors directly by brute-force evaluation inside the proof kernel, the verification exploits a mirrored $9+9$ prefix decomposition: the first three layers act independently on the lower half (wires $0$ through $8$) and the mirrored upper half (wires $9$ through $17$), collapsing each $512$-state half-space to exactly $47$ reachable $9$-bit states. Layer~3 applies a bitwise cross-half matching $(i, i+9)$ for $0 \le i \le 8$, compressing the $47 \times 47 = 2{,}209$ state pairs into $1{,}018$ reachable $18$-bit states. The remaining seven layers contract the reachable set step by step through balanced binary search trees ($1{,}018 \to 513 \to 254 \to 140 \to 70 \to 41 \to 28 \to 19$), terminating in the $19$ sorted $18$-bit vectors. A formalized Zero-One Principle lifts correctness from Boolean vectors to arbitrary natural-number inputs $v : \mathrm{Fin}\,18 \to \mathbb{N}$. Together with the known lower bound $d(18) \ge 10$, this narrows the open problem of determining $d(18)$ to deciding whether a depth-$10$ network exists.
+\end{abstract}
+
+\section{Introduction and Problem Context}
+
+Oblivious sorting networks are foundational models of parallel computation introduced by Batcher~\cite{batcher1968sorting} and systematically analyzed by Knuth~\cite{knuth1998taocp3}. An $n$-wire comparator network consists of a fixed sequence of compare-exchange operations $(i, j)$ with $0 \le i < j < n$; when comparators are grouped into parallel layers of pairwise disjoint wires, the number of layers is the \emph{depth} of the network, while the total number of comparators is its \emph{size}. Let $d(n)$ denote the minimum depth of any sorting network on $n$ wires. Because every comparison is data-independent, low-depth sorting networks are directly applicable to hardware sorters, graphics-processor bitonic pipelines, oblivious routing, and cryptographic multi-party computation circuits.
+
+Despite decades of algorithmic and SAT-based progress, exact values of $d(n)$ are known only up to $n = 17$. Bundala and Z\'{a}vodn\'{y}~\cite{bundala2014optimal} proved $d(11) = d(12) = 8$ and $d(13) = d(14) = d(15) = d(16) = 9$, and Ehlers and M\"{u}ller~\cite{ehlers2015new} subsequently established $d(17) = 10$ alongside new upper bounds for larger $n$, including $d(18) \le 11$. Because any $18$-input sorting network contains a $17$-input sorting network upon deleting one wire (or fixing its value to $+\infty$), monotonicity yields $d(18) \ge d(17) = 10$. Consequently, the exact optimal depth for $n = 18$ satisfies $10 \le d(18) \le 11$, and the central open question posed in Boundless Research problem \texttt{CS-A-PAR-0010} asks whether an $18$-input sorting network of depth $10$ exists.
+
+\brbox{Main Contribution of This Technical Report}{%
+This report documents the cloud-verified Lean~4 solution to the \texttt{upper} sub-target of \texttt{CS-A-PAR-0010}. It provides a fully formal, zero-axiom proof that $d(18) \le 11$ via an explicit $11$-layer, $87$-comparator network, together with a reusable state-space contraction methodology that keeps kernel verification time compact without relying on external SAT certificates or unchecked decision procedures.}
+
+Verifying an $18$-wire sorting network inside an interactive theorem prover poses a nontrivial engineering challenge. By the Zero-One Principle, it suffices to verify sorting on all $2^{18} = 262{,}144$ binary inputs. Evaluating $87$ comparators across $262{,}144$ inputs naively inside the Lean~4 kernel would execute over $2.2 \times 10^7$ comparator reductions, which exceeds practical kernel heartbeat budgets. The contribution analyzed here overcomes this bottleneck by factoring the state space structurally: mirroring the first three layers reduces the initial enumeration from $2^{18}$ to $2 \times 2^9 = 1{,}024$ evaluations, and encoding intermediate reachable sets as balanced binary search trees (\texttt{NatTree}) enables logarithmic-time membership certificates at every subsequent layer.
+
+\section{Formal Specification and Definitions}
+
+We recall the exact mathematical formulation underlying the Boundless Research specification module for $18$-wire depth-bounded sorting networks.
+
+\begin{definition}[Comparator, Parallel Layer, and Network]
+Let $n = 18$ and let $\mathrm{Fin}\,18 = \{0, 1, \dots, 17\}$. A \emph{standard comparator} is an ordered pair $c = (i, j) \in \mathrm{Fin}\,18 \times \mathrm{Fin}\,18$ with $i < j$. Its action on a vector $v : \mathrm{Fin}\,18 \to \mathbb{N}$ is defined pointwise by
+\[
+  (\mathcal{C}_{i,j} v)(k) =
+  \begin{cases}
+    \min(v(i), v(j)) & \text{if } k = i, \\
+    \max(v(i), v(j)) & \text{if } k = j, \\
+    v(k)             & \text{otherwise.}
+  \end{cases}
+\]
+Two comparators $(i_1, j_1)$ and $(i_2, j_2)$ are \emph{disjoint} if $\{i_1, j_1\} \cap \{i_2, j_2\} = \emptyset$. A finite list $L$ of comparators is a valid \emph{parallel layer} if every $c \in L$ satisfies $c.1 < c.2$ and all pairs of distinct elements of $L$ are pairwise disjoint. A \emph{layered network} $\mathcal{N} = [L_0, L_1, \dots, L_{D-1}]$ of depth $D$ acts on $v$ by sequential left-fold composition of its layers:
+\[
+  \mathcal{N}(v) = (L_{D-1} \circ \dots \circ L_1 \circ L_0)(v).
+\]
+\end{definition}
+
+\begin{definition}[Sorting Network and Upper-Bound Target]
+A layered network $\mathcal{N}$ on $18$ wires is a \emph{sorting network} if for every input vector $v : \mathrm{Fin}\,18 \to \mathbb{N}$, the output $\mathcal{N}(v)$ is monotone non-decreasing, i.e., $k_1 \le k_2 \implies \mathcal{N}(v)(k_1) \le \mathcal{N}(v)(k_2)$. The \texttt{upper} target of \texttt{CS-A-PAR-0010} asks for an explicit proof of the existential statement:
+\[
+  \exists \mathcal{N},\; |\mathcal{N}| \le 11 \;\land\; (\forall L \in \mathcal{N},\; \mathrm{IsLayer}(L)) \;\land\; (\forall v : \mathrm{Fin}\,18 \to \mathbb{N},\; \mathrm{Monotone}(\mathcal{N}(v))).
+\]
+\end{definition}
+
+To connect integer-valued execution with bit-vector arithmetic, we also define Boolean and packed-bit representations of comparator networks. On Boolean vectors $b : \mathrm{Fin}\,18 \to \{0, 1\}$, a comparator $(i, j)$ replaces wire $i$ by $b(i) \land b(j)$ and wire $j$ by $b(i) \lor b(j)$. Identifying $b$ with the $18$-bit natural number $x = \sum_{k=0}^{17} b(k) 2^k < 2^{18}$, a comparator $(i, j)$ leaves $x$ unchanged unless bit $i$ is $1$ and bit $j$ is $0$, in which case it swaps bits $i$ and $j$ via bitwise clearing and setting.
+
+\section{Main Theorem and Constructive Proof}
+
+\begin{theorem}[Depth-Eleven Upper Bound for Eighteen Wires]
+\label{thm:main-par10}
+There exists an explicit $18$-wire sorting network $\mathcal{N}_{11}$ of depth $11$ and total size $87$ comparators that sorts every input $v : \mathrm{Fin}\,18 \to \mathbb{N}$. In particular, $d(18) \le 11$.
+\end{theorem}
+
+\subsection{Explicit Network Specification}
+
+The witness network $\mathcal{N}_{11} = [L_0, L_1, \dots, L_{10}]$ is constructed in three architectural phases: a symmetric $9+9$ three-layer prefix ($L_0, L_1, L_2$), a full cross-half matching layer ($L_3$), and a seven-layer merging and cleanup suffix ($L_4, \dots, L_{10}$). Table~\ref{tab:par10-layers} lists every comparator in each of the $11$ layers together with its comparator count and exact reachable Boolean state count after execution.
+
+\begin{table}[t]
+\centering
+\caption{Layer-by-layer specification of the $18$-wire, depth-$11$, size-$87$ sorting network $\mathcal{N}_{11}$ and the exact size of the reachable Boolean state set after each layer.}
+\label{tab:par10-layers}
+\small
+\begin{tabular}{@{}cclcc@{}}
+\toprule
+Layer & Phase & Comparators $(i, j)$ & Size & Reachable States \\
+\midrule
+Input & --- & All $18$-bit vectors $\{0,1\}^{18}$ & --- & $262{,}144$ \\
+$L_0$ & Prefix & $(0,1),(2,3),(4,5),(6,7),\,(16,17),(14,15),(12,13),(10,11)$ & $8$ & --- \\
+$L_1$ & Prefix & $(0,2),(1,3),(4,6),(7,8),\,(15,17),(14,16),(11,13),(9,10)$ & $8$ & --- \\
+$L_2$ & Prefix & $(0,4),(1,5),(2,6),(3,8),\,(13,17),(12,16),(11,15),(9,14)$ & $8$ & $47 \times 47 = 2{,}209$ \\
+$L_3$ & Cross & $(0,9),(1,10),(2,11),(3,12),(4,13),(5,14),(6,15),(7,16),(8,17)$ & $9$ & $1{,}018$ \\
+$L_4$ & Merge & $(1,2),(3,9),(5,12),(6,7),(8,14),(10,11),(15,16)$ & $7$ & $513$ \\
+$L_5$ & Merge & $(1,3),(2,15),(4,6),(5,9),(7,10),(8,12),(11,13),(14,16)$ & $8$ & $254$ \\
+$L_6$ & Merge & $(1,5),(2,9),(3,4),(6,7),(8,15),(10,11),(12,16),(13,14)$ & $8$ & $140$ \\
+$L_7$ & Merge & $(0,3),(2,4),(5,6),(7,9),(8,10),(11,12),(13,15),(14,17)$ & $8$ & $70$ \\
+$L_8$ & Merge & $(1,3),(2,5),(4,7),(6,8),(9,11),(10,13),(12,15),(14,16)$ & $8$ & $41$ \\
+$L_9$ & Cleanup & $(3,5),(4,6),(7,8),(9,10),(11,13),(12,14)$ & $6$ & $28$ \\
+$L_{10}$ & Cleanup & $(0,1),(2,3),(4,5),(6,7),(8,9),(10,11),(12,13),(14,15),(16,17)$ & $9$ & $19$ (sorted) \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Total}} & \textbf{87} & \textbf{19 sorted outputs} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Observe that every layer $L_r$ consists of strictly ordered pairs $i < j$ whose endpoints are mutually disjoint. Thus $\mathcal{N}_{11}$ has depth $11$ and total size $8+8+8+9+7+8+8+8+8+6+9 = 87$.
+
+\subsection{Formalized Zero-One Principle and Bit-Packed Semantics}
+
+To reduce arbitrary natural-number sorting to Boolean sorting, we define for each threshold $t \in \mathbb{N}$ the indicator function $\tau_t(x) = \mathbf{1}[t \le x] \in \{0, 1\}$.
+
+\begin{lemma}[Threshold Commutation]
+\label{lem:thresh-par10}
+For every threshold $t \in \mathbb{N}$ and all $a, b \in \mathbb{N}$,
+\[
+  \tau_t(\min(a, b)) = \tau_t(a) \land \tau_t(b), \qquad
+  \tau_t(\max(a, b)) = \tau_t(a) \lor \tau_t(b).
+\]
+Consequently, for any layered network $\mathcal{N}$ and any input $v : \mathrm{Fin}\,18 \to \mathbb{N}$,
+\[
+  \tau_t \circ \mathcal{N}(v) = \mathcal{N}_{\mathrm{Bool}}(\tau_t \circ v).
+\]
+\end{lemma}
+
+\begin{proof}
+The identities follow by case analysis on $t \le a$ and $t \le b$: $t \le \min(a, b)$ holds if and only if both $t \le a$ and $t \le b$ hold, while $t \le \max(a, b)$ holds if and only if at least one of $t \le a$ or $t \le b$ holds. Structural induction over comparators within a layer and over layers in $\mathcal{N}$ yields commutation with the entire network.
+\end{proof}
+
+Next, we establish bit-level equivalence between $\mathcal{N}_{\mathrm{Bool}}$ acting on functions $\mathrm{Fin}\,18 \to \{0, 1\}$ and the packed-integer evaluator $\mathcal{N}_{\mathrm{bits}}$ acting on $x \in [0, 2^{18})$. Writing $\mathrm{bit}(x, k)$ for the $k$-th binary digit of $x$, each standard comparator $(i, j)$ preserves all bits $k \notin \{i, j\}$ while updating bit $i$ to $\mathrm{bit}(x, i) \land \mathrm{bit}(x, j)$ and bit $j$ to $\mathrm{bit}(x, i) \lor \mathrm{bit}(x, j)$. By induction over the comparator list, for every Boolean vector $b$ with encoding $x = \sum_{k=0}^{17} b(k) 2^k < 2^{18}$, we have $\mathrm{bit}(\mathcal{N}_{\mathrm{bits}}(x), k) = \mathcal{N}_{\mathrm{Bool}}(b)(k)$ for all $k \in \mathrm{Fin}\,18$.
+
+\subsection{Mirrored Half-Space Factorization and Cross-Half Compression}
+
+Every $18$-bit state $x < 2^{18}$ uniquely decomposes as $x = a + 512 b$ with $a = x \bmod 512 < 512$ (wires $0$ through $8$) and $b = \lfloor x / 512 \rfloor < 512$ (wires $9$ through $17$). Because $L_0, L_1, L_2$ split cleanly into lower-half sublayers $L_r^{\mathrm{lo}}$ supported on $\{0, \dots, 8\}$ and upper-half sublayers $L_r^{\mathrm{hi}}$ supported on $\{9, \dots, 17\}$, the two halves never interact during the first three layers.
+
+\begin{proposition}[Prefix Split and Bitwise Cross-Half Identity]
+\label{prop:split-par10}
+Let $P_{\mathrm{lo}} = L_0^{\mathrm{lo}} \Vert L_1^{\mathrm{lo}} \Vert L_2^{\mathrm{lo}}$ and let $P_{\mathrm{hi}}^{\mathrm{rel}}$ be the shift-down by $9$ of $L_0^{\mathrm{hi}} \Vert L_1^{\mathrm{hi}} \Vert L_2^{\mathrm{hi}}$. For all $a, b < 512$:
+\begin{enumerate}[leftmargin=2em]
+  \item Executing $(L_0, L_1, L_2)$ on $a + 512 b$ yields $a' + 512 b'$, where $a' = P_{\mathrm{lo}}(a) < 512$ and $b' = P_{\mathrm{hi}}^{\mathrm{rel}}(b) < 512$.
+  \item Executing the cross-half matching layer $L_3 = \{(i, i+9) : 0 \le i \le 8\}$ on $a' + 512 b'$ equals the single bitwise expression
+  \[
+    L_3(a' + 512 b') = (a' \,\&\, b') + 512\,(a' \,\mid\, b'),
+  \]
+  where $\&$ and $\mid$ denote bitwise conjunction and disjunction on $9$-bit integers.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For part (1), any comparator $(i, j)$ with $0 \le i < j < 9$ modifies only bits below position $9$, leaving the quotient $b$ unchanged and maintaining $a' < 512$; symmetrically, any comparator $(i+9, j+9)$ modifies only bits at positions $\ge 9$, leaving the remainder $a$ unchanged. Inducting across the three layers proves that the lower and upper sub-networks commute and factor independently. For part (2), wire $i$ and wire $i+9$ are paired disjointly in $L_3$, so bit $i$ becomes $\mathrm{bit}(a', i) \land \mathrm{bit}(b', i)$ and bit $i+9$ becomes $\mathrm{bit}(a', i) \lor \mathrm{bit}(b', i)$, which agrees bit-for-bit with $(a' \,\&\, b') + 512(a' \,\mid\, b')$.
+\end{proof}
+
+Exhaustive recursive checking on $[0, 512)$ shows that $P_{\mathrm{lo}}$ maps all $512$ lower states into a $47$-element set $S_{\mathrm{lo}}$ (stored as a balanced binary search tree \texttt{sLoTree}), and $P_{\mathrm{hi}}^{\mathrm{rel}}$ maps all $512$ upper states into a $47$-element mirrored set $S_{\mathrm{hi}}$ (\texttt{sHiList}). Evaluating $(a' \,\&\, b') + 512(a' \,\mid\, b')$ across all $47 \times 47 = 2{,}209$ pairs $(a', b') \in S_{\mathrm{lo}} \times S_{\mathrm{hi}}$ shows that every output belongs to a $1{,}018$-element balanced binary search tree $T_4$.
+
+\subsection{Balanced Binary Search Tree Contraction and Completion}
+
+For each subsequent layer $r \in \{4, 5, 6, 7, 8, 9\}$, let $T_r$ be the balanced binary search tree storing the reachable $18$-bit states entering layer $L_r$. The proof certifies the inclusion
+\[
+  \forall x \in T_r, \quad L_r(x) \in T_{r+1}
+\]
+by verifying a Boolean traversal predicate \texttt{allP} over $T_r$ whose soundness lemma guarantees pointwise membership in $T_{r+1}$. To prevent term-size blowup during kernel reduction, large trees (such as $T_4$ of size $1{,}018$ and $T_5$ of size $513$) are partitioned hierarchically into balanced subtrees (e.g., $64$ subtrees for $T_4$ and $32$ for $T_5$), each discharged independently by \texttt{decide} and reassembled via a single tree-conjunction lemma. Finally, for $T_{10}$ (size $28$), the proof certifies that for every $x \in T_{10}$, the output $y = L_{10}(x)$ satisfies the sortedness predicate
+\[
+  \mathrm{isSorted}_{18}(y) \iff \forall k \in \{0, \dots, 16\},\; \mathrm{bit}(y, k) = 1 \implies \mathrm{bit}(y, k+1) = 1,
+\]
+which holds for all $19$ sorted $18$-bit strings $0^m 1^{18-m}$ ($0 \le m \le 18$).
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-par10}]
+Let $v : \mathrm{Fin}\,18 \to \mathbb{N}$ be arbitrary and suppose $k_1 \le k_2$ in $\mathrm{Fin}\,18$. Set $t = (\mathcal{N}_{11}(v))(k_1)$. By Lemma~\ref{lem:thresh-par10}, the thresholded output $\tau_t \circ \mathcal{N}_{11}(v)$ equals $\mathcal{N}_{11,\mathrm{Bool}}(\tau_t \circ v)$. Encoding $b = \tau_t \circ v$ as $x = a + 512 b < 2^{18}$, Proposition~\ref{prop:split-par10} places the output after $L_3$ inside $T_4$, and chaining the seven tree-contraction certificates places $y = \mathcal{N}_{11,\mathrm{bits}}(x)$ inside the sorted $18$-bit set. Since $\mathrm{bit}(y, k_1) = \tau_t((\mathcal{N}_{11}(v))(k_1)) = 1$ and $k_1 \le k_2$, monotonicity of $\mathrm{bit}(y, \cdot)$ gives $\mathrm{bit}(y, k_2) = 1$, hence $t = (\mathcal{N}_{11}(v))(k_1) \le (\mathcal{N}_{11}(v))(k_2)$. Thus $\mathcal{N}_{11}(v)$ is monotone for every $v$.
+\end{proof}
+
+\section{Proof Architecture and Machine-Checked Verification}
+
+The Lean~4 formalization (\texttt{proofs/CS-A-PAR-0010.upper.lean}, $2{,}395$ lines) is self-contained, depends only on the problem statement module and core Lean/Mathlib primitives, and introduces zero custom axioms or \texttt{sorry} placeholders. Figure~\ref{fig:par10-pipeline} summarizes the verification pipeline.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=accent!70, fill=boxbg, rounded corners=3pt, minimum height=0.85cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, accent}
+]
+  \node[box, text width=2.8cm] (in) {All Inputs\\$v : \mathrm{Fin}\,18 \to \mathbb{N}$};
+  \node[box, right=0.6cm of in, text width=2.9cm] (zo) {Zero-One Principle\\$2^{18} = 262{,}144$ bits};
+  \node[box, right=0.6cm of zo, text width=3.1cm] (split) {Mirrored Prefix $L_0$--$L_2$\\$512 \to 47$ per half};
+  \node[box, right=0.6cm of split, text width=2.8cm] (cross) {Cross-Half $L_3$\\$2{,}209 \to 1{,}018$ ($T_4$)};
+  \node[box, below=0.8cm of cross, text width=4.6cm] (bst) {BST Contraction $L_4$--$L_9$\\$1{,}018 \to 513 \to 254 \to 140 \to 70 \to 41 \to 28$};
+  \node[box, left=0.8cm of bst, text width=3.6cm] (final) {Cleanup Layer $L_{10}$\\$28 \to 19$ sorted states};
+  \node[box, left=0.8cm of final, text width=3.1cm] (qed) {\texttt{BR.solution}\\$d(18) \le 11$ Verified};
+
+  \draw[arr] (in) -- (zo);
+  \draw[arr] (zo) -- (split);
+  \draw[arr] (split) -- (cross);
+  \draw[arr] (cross) -- (bst);
+  \draw[arr] (bst) -- (final);
+  \draw[arr] (final) -- (qed);
+\end{tikzpicture}
+\caption{End-to-end Lean~4 verification architecture for \texttt{CS-A-PAR-0010} (\texttt{upper}).}
+\label{fig:par10-pipeline}
+\end{figure}
+
+Three design choices make kernel checking fast and deterministic:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Divide-and-Conquer Interval Checks:} Membership of all $512$ states of each $9$-wire half in $S_{\mathrm{lo}}$ and $S_{\mathrm{hi}}$ is split into four blocks of $128$ integers using a recursive binary-interval checker (\texttt{checkPow2Lo}, \texttt{checkPow2Hi}) of depth $7$, avoiding linear list traversal.
+  \item \textbf{Balanced Search Trees for $O(\log |T|)$ Membership:} Storing reachable sets $T_4, \dots, T_{10}$ as explicit balanced binary search trees reduces each membership test from $O(|T|)$ to at most $10$ integer comparisons inside the kernel.
+  \item \textbf{Subtree Decomposition:} Partitioning $T_4$ into $64$ subtrees and $T_5$ into $32$ subtrees keeps every individual \texttt{decide} goal small enough to elaborate and check well within default kernel limits.
+\end{enumerate}
+
+The Boundless Research cloud Comparator verified that the proof compiles cleanly against the canonical problem definition, uses no disallowed axioms, and matches the target type \texttt{SortingNetworkDepthEighteen.Upper} (GitHub Actions run \texttt{51775203476}).
+
+\section{Quantitative Analysis and Literature Context}
+
+To situate the $d(18) \le 11$ bound within the broader sorting-network literature, Table~\ref{tab:par10-context} compares optimal and best-known depths $d(n)$ for $n \in \{14, \dots, 20\}$.
+
+\begin{table}[t]
+\centering
+\caption{Known bounds on minimum parallel depth $d(n)$ for $14 \le n \le 20$~\cite{knuth1998taocp3,bundala2014optimal,ehlers2015new}.}
+\label{tab:par10-context}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Wires $n$ & Known Lower Bound & Known Upper Bound & Status & Primary Reference \\
+\midrule
+$14$ & $9$ & $9$ & Optimal & Bundala--Z\'{a}vodn\'{y}~\cite{bundala2014optimal} \\
+$15$ & $9$ & $9$ & Optimal & Bundala--Z\'{a}vodn\'{y}~\cite{bundala2014optimal} \\
+$16$ & $9$ & $9$ & Optimal & Green / Bundala--Z\'{a}vodn\'{y}~\cite{bundala2014optimal} \\
+$17$ & $10$ & $10$ & Optimal & Ehlers--M\"{u}ller~\cite{ehlers2015new} \\
+$18$ & $10$ & $\mathbf{11}$ (verified here) & \textbf{Open ($10$ vs.\ $11$)} & Ehlers--M\"{u}ller~\cite{ehlers2015new}; this report \\
+$19$ & $10$ & $11$ & Open & Ehlers--M\"{u}ller~\cite{ehlers2015new} \\
+$20$ & $10$ & $11$ & Open & Ehlers--M\"{u}ller~\cite{ehlers2015new} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+It is instructive to examine the contraction ratio of $\mathcal{N}_{11}$. From $262{,}144$ total Boolean inputs down to $19$ sorted outputs, the network achieves an overall state-space reduction factor of $13{,}797\times$. Layers $L_0$--$L_2$ alone eliminate $99.16\%$ of all binary inputs ($262{,}144 \to 2{,}209$), while the cross-half layer $L_3$ halves the remaining states ($2{,}209 \to 1{,}018$). Layers $L_4$ through $L_8$ maintain a steady contraction factor of roughly $1.7\times$--$2.0\times$ per layer ($1{,}018 \to 513 \to 254 \to 140 \to 70 \to 41$), followed by the final two cleanup layers ($41 \to 28 \to 19$). In terms of total comparator count, $87$ comparators is also reasonably lean compared to the best known size-optimal $18$-wire networks (size $77$, which require greater depth).
+
+\section{Open Gap, Limitations, and Future Directions}
+
+Because \texttt{CS-A-PAR-0010} asks whether an $18$-input sorting network of depth $10$ exists, proving $d(18) \le 11$ resolves only the \texttt{upper} half of the problem and leaves the problem status as \texttt{partial}. Closing the remaining gap requires either:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Constructive Resolution ($d(18) = 10$):} Discovering an explicit $10$-layer sorting network on $18$ wires (for instance, via symmetry-breaking SAT search or evolutionary search over $2$-layer and $3$-layer prefixes) and certifying it with the same prefix-factorization and BST-contraction pipeline.
+  \item \textbf{Impossibility Resolution ($d(18) = 11$):} Proving that no $10$-layer sorting network exists on $18$ wires. Following Bundala--Z\'{a}vodn\'{y}~\cite{bundala2014optimal} and Codish et al.~\cite{codish2016sorting}, such a lower bound would require enumerating all non-redundant, symmetry-reduced $2$-layer or $3$-layer prefixes on $18$ wires, subsumption-pruning their output sets, and discharging unsatisfiability of the remaining depth-$7$ or depth-$8$ completion queries via a formally checked DRAT/LRAT proof inside Lean~4.
+\end{itemize}
+
+The mirrored prefix-splitting and balanced-tree contraction methodology formalized in this proof transfers directly to other open depth and size benchmarks for $n \in [17, 22]$, providing a clean blueprint for machine-checked constructive bounds in parallel algorithms.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

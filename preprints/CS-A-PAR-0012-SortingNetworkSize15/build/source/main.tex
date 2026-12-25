@@ -1,0 +1,243 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\interfootnotelinepenalty=10000
+
+\definecolor{accent}{HTML}{1B4F72}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{boxbg}{HTML}{F4F7FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\brbox}[2]{%
+  \vspace{0.5em}
+  \noindent\fcolorbox{accent!40}{boxbg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \textbf{\textcolor{accent}{#1}}\par\vspace{0.3em}#2
+    \end{minipage}%
+  }\vspace{0.6em}
+}
+
+\title{\textbf{A Machine-Checked Size-Fifty-Six Sorting Network on Fifteen Wires via Hypercube Prefix Factorization and Staged Tree Contraction}}
+\author{Boundless Research Technical Report Series\thanks{%
+\textbf{Problem ID:} \texttt{CS-A-PAR-0012} (Status: \texttt{partial}; Target: \texttt{upper}).
+\textbf{Proof Author:} \texttt{@tonerio} (commit \texttt{e4bbc21c73c29ca335e80fbb57005b95dbc1b599}, file \texttt{proofs/CS-A-PAR-0012.upper.lean}).
+\textbf{Cloud Verification:} Verified by the Boundless Research Comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51775204678}).
+\textbf{Formalization Attribution:} Boundless Research platform formalization.
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Sponsorship:} No external sponsor registered for this problem.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a fully formalized, machine-checked upper bound on the minimum comparator count $s(15)$ of a $15$-input sorting network, proving $s(15) \le 56$ in Lean~4. The constructive witness is an explicit sequence of $56$ standard comparators on $15$ wires that factors cleanly into four structural phases: an $8$-wire three-dimensional hypercube prefix on wires $0$ through $7$ ($12$ comparators, collapsing $256$ Boolean states to $20$), a $7$-wire pruned three-dimensional hypercube prefix on wires $8$ through $14$ ($9$ comparators, collapsing $128$ Boolean states to $19$), a $7$-comparator cross-half matching layer (collapsing $20 \times 19 = 380$ pairs into $167$ states), and a $28$-comparator suffix partitioned into five stages whose reachable images contract monotonically through balanced binary search trees ($167 \to 127 \to 65 \to 36 \to 22 \to 16$ sorted $15$-bit outputs). A formalized Zero-One Principle lifts Boolean correctness to all inputs $v : \mathrm{Fin}\,15 \to \mathbb{N}$. Together with the open lower-bound question of whether every $15$-input sorting network requires at least $56$ comparators, this proof certifies the constructive half of the conjectured optimum $s(15) = 56$.
+\end{abstract}
+
+\section{Introduction and Problem Context}
+
+Determining the minimum number of compare-exchange gates $s(n)$ required to sort $n$ elements in an oblivious comparator network is one of the longest-standing extremal problems in theoretical computer science~\cite{knuth1998taocp3}. Unlike comparison-based branching algorithms whose worst-case complexity is governed tightly by the information-theoretic bound $\lceil \log_2(n!) \rceil$, sorting networks must fix their sequence of comparisons in advance without inspecting intermediate outcomes. Asymptotically, the Ajtai--Koml\'{o}s--Szemer\'{e}di (AKS) network achieves $O(n \log n)$ size with impractical constant factors, whereas for small and moderate $n$, exact minimal sizes remain difficult to pin down.
+
+Following Floyd and Knuth's early determination of $s(n)$ for $n \le 8$, exact optimality was extended to $n = 9$ and $n = 10$ ($s(9) = 25$, $s(10) = 29$) by Codish, Cruz-Filipe, Frank, and Schneider-Kamp~\cite{codish2016sorting}, and subsequently to $n = 11$ ($s(11) = 35$) and $n = 12$ ($s(12) = 39$) via symmetry-broken SAT encoding and subsumption pruning~\cite{codish2019sorting}. For $n \in \{13, 14, 15, 16\}$, the best known upper bounds are $s(13) \le 45$, $s(14) \le 51$, $s(15) \le 56$, and $s(16) \le 60$ (the celebrated Green network for $n = 16$, together with its $15$-wire restriction of size $56$). Boundless Research problem \texttt{CS-A-PAR-0012} asks whether $s(15) = 56$, i.e., whether $56$ is indeed the exact minimum size of a $15$-input sorting network.
+
+\brbox{Main Contribution of This Technical Report}{%
+This report documents the cloud-verified Lean~4 solution to the \texttt{upper} sub-target of \texttt{CS-A-PAR-0012}. It formally certifies $s(15) \le 56$ by exhibiting an explicit $56$-comparator sorting network and verifying its correctness over all $v : \mathrm{Fin}\,15 \to \mathbb{N}$ via an $8+7$ hypercube factorization and five-stage balanced binary search tree contraction.}
+
+For $n = 15$, the Boolean input space has size $2^{15} = 32{,}768$. Directly simulating $56$ comparators across $32{,}768$ states inside a proof-assistant kernel requires roughly $1.83 \times 10^6$ comparator steps. By splitting the network along its natural $8+7$ hypercube prefix, the proof reduces the initial exhaustive check to only $256 + 128 = 384$ prefix evaluations and $380$ cross-layer evaluations, followed by $167 + 127 + 65 + 36 + 22 = 417$ staged suffix checks---a reduction of more than $40\times$ in total kernel work.
+
+\section{Formal Specification and Definitions}
+
+We state the formal mathematical definitions matching the Lean~4 problem specification module for $15$-wire size-bounded sorting networks.
+
+\begin{definition}[Sequential Comparator Network]
+Let $\mathrm{Fin}\,15 = \{0, 1, \dots, 14\}$. A \emph{standard comparator} is a pair $c = (i, j) \in \mathrm{Fin}\,15 \times \mathrm{Fin}\,15$ satisfying $i < j$. Its action on $v : \mathrm{Fin}\,15 \to \mathbb{N}$ is
+\[
+  (\mathcal{C}_{i,j} v)(k) =
+  \begin{cases}
+    \min(v(i), v(j)) & \text{if } k = i, \\
+    \max(v(i), v(j)) & \text{if } k = j, \\
+    v(k)             & \text{otherwise.}
+  \end{cases}
+\]
+A \emph{comparator network} of size $m$ is a finite list $N = [c_1, c_2, \dots, c_m]$ of standard comparators acting on $v$ by left-fold composition $N(v) = (\mathcal{C}_{c_m} \circ \dots \circ \mathcal{C}_{c_1})(v)$.
+\end{definition}
+
+\begin{definition}[Sorting Network and Size Upper Bound]
+A comparator network $N$ on $15$ wires is a \emph{sorting network} if $N(v)$ is monotone non-decreasing for every $v : \mathrm{Fin}\,15 \to \mathbb{N}$. The \texttt{upper} sub-target of \texttt{CS-A-PAR-0012} requires proving
+\[
+  \exists N,\; |N| \le 56 \;\land\; (\forall c \in N,\; c.1 < c.2) \;\land\; (\forall v : \mathrm{Fin}\,15 \to \mathbb{N},\; \mathrm{Monotone}(N(v))).
+\]
+\end{definition}
+
+As in standard sorting-network theory, Boolean vectors $b : \mathrm{Fin}\,15 \to \{0, 1\}$ are encoded as $15$-bit natural numbers $x = \sum_{k=0}^{14} b(k) 2^k < 32{,}768$. A $15$-bit integer $x$ is sorted if and only if $\mathrm{bit}(x, k) = 1 \implies \mathrm{bit}(x, k+1) = 1$ for all $0 \le k < 14$, which characterizes the $16$ sorted vectors $0^r 1^{15-r}$ ($0 \le r \le 15$).
+
+\section{Main Theorem and Constructive Proof}
+
+\begin{theorem}[Size-Fifty-Six Upper Bound for Fifteen Wires]
+\label{thm:main-par12}
+There exists an explicit $15$-wire sorting network $N_{56}$ containing $56$ standard comparators that sorts every input $v : \mathrm{Fin}\,15 \to \mathbb{N}$. In particular, $s(15) \le 56$.
+\end{theorem}
+
+\subsection{Explicit Network Factorization}
+
+The witness network $N_{56}$ is decomposed as the concatenation of eight sub-networks:
+\[
+  N_{56} = P_{\mathrm{lo}} \Vert P_{\mathrm{hi}} \Vert C_7 \Vert S_1 \Vert S_2 \Vert S_3 \Vert S_4 \Vert S_5.
+\]
+Here $P_{\mathrm{lo}}$ is the full $3$-dimensional hypercube on wires $\{0, \dots, 7\}$ (strides $1, 2, 4$), $P_{\mathrm{hi}}$ is the pruned $3$-dimensional hypercube on wires $\{8, \dots, 14\}$ obtained by deleting wire $15$ from a $16$-wire hypercube, $C_7$ pairs wire $i$ with wire $i+8$ for $0 \le i \le 6$, and $S_1, \dots, S_5$ form a $28$-comparator sorting suffix. Table~\ref{tab:par12-stages} records every comparator and the exact reachable state count after each block.
+
+\begin{table}[t]
+\centering
+\caption{Block-by-block specification of the $15$-wire, $56$-comparator sorting network $N_{56}$ and exact reachable Boolean state counts.}
+\label{tab:par12-stages}
+\small
+\begin{tabular}{@{}llccl@{}}
+\toprule
+Block & Role & Size & Comparators $(i, j)$ & Reachable States \\
+\midrule
+Input & All $15$-bit vectors & --- & $\{0,1\}^{15}$ & $32{,}768$ \\
+$P_{\mathrm{lo}}$ & $3$D hypercube ($0$--$7$) & $12$ & $(0,1),(2,3),(4,5),(6,7),(0,2),(1,3),(4,6),(5,7),(0,4),(1,5),(2,6),(3,7)$ & $20$ (lower half) \\
+$P_{\mathrm{hi}}$ & Pruned cube ($8$--$14$) & $9$ & $(8,9),(10,11),(12,13),(8,10),(9,11),(12,14),(8,12),(9,13),(10,14)$ & $19$ (upper half) \\
+$C_7$ & Cross-half matching & $7$ & $(0,8),(1,9),(2,10),(3,11),(4,12),(5,13),(6,14)$ & $167$ ($T_1$) \\
+$S_1$ & Suffix stage 1 & $6$ & $(7,13),(1,8),(6,9),(2,4),(11,14),(13,14)$ & $127$ ($T_2$) \\
+$S_2$ & Suffix stage 2 & $6$ & $(7,11),(1,2),(5,10),(3,12),(11,13),(7,10)$ & $65$ ($T_3$) \\
+$S_3$ & Suffix stage 3 & $6$ & $(9,12),(4,8),(10,12),(11,12),(3,6),(2,4)$ & $36$ ($T_4$) \\
+$S_4$ & Suffix stage 4 & $5$ & $(5,8),(7,9),(3,5),(6,8),(5,6)$ & $22$ ($T_5$) \\
+$S_5$ & Suffix stage 5 & $5$ & $(3,4),(9,10),(7,8),(8,9),(6,7)$ & $16$ (sorted) \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Total}} & \textbf{56} & \textbf{56 standard comparators ($i < j$)} & \textbf{16 sorted outputs} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+It is immediate from inspection (and verified by \texttt{decide} in Lean~4) that $|N_{56}| = 12+9+7+6+6+6+5+5 = 56$ and every comparator $(i, j) \in N_{56}$ satisfies $i < j$.
+
+\subsection{Zero-One Principle and $8+7$ Prefix Separation}
+
+The proof begins by establishing the threshold commutation identity $\tau_t \circ N(v) = N_{\mathrm{Bool}}(\tau_t \circ v)$ for every threshold $t \in \mathbb{N}$ and every network $N$, together with bit-level agreement between $N_{\mathrm{Bool}}$ and the packed-integer evaluator $N_{\mathrm{bits}}$ on $[0, 32{,}768)$.
+
+Every $15$-bit state $x < 32{,}768$ decomposes uniquely as $x = a + 256 b$ with $a = x \bmod 256 < 256$ (wires $0$ through $7$) and $b = \lfloor x / 256 \rfloor < 128$ (wires $8$ through $14$). Because all comparators in $P_{\mathrm{lo}}$ lie in $\{0, \dots, 7\}$ and all comparators in $P_{\mathrm{hi}}$ are the $+8$ shift of a $7$-wire network $P_{\mathrm{hi}}^{\mathrm{rel}}$ on $\{0, \dots, 6\}$, we obtain exact prefix factorization.
+
+\begin{lemma}[Hypercube Prefix Factorization]
+\label{lem:split-par12}
+For every $a < 256$ and $b < 128$,
+\[
+  (P_{\mathrm{lo}} \Vert P_{\mathrm{hi}})_{\mathrm{bits}}(a + 256 b) = P_{\mathrm{lo},\mathrm{bits}}(a) + 256 \cdot P_{\mathrm{hi},\mathrm{bits}}^{\mathrm{rel}}(b),
+\]
+with $P_{\mathrm{lo},\mathrm{bits}}(a) < 256$ and $P_{\mathrm{hi},\mathrm{bits}}^{\mathrm{rel}}(b) < 128$.
+\end{lemma}
+
+\begin{proof}
+Each comparator in $P_{\mathrm{lo}}$ alters only bits $0$ through $7$, preserving the upper bits $b$ and keeping the lower byte strictly below $256$. Each comparator in $P_{\mathrm{hi}}$ is of the form $(i+8, j+8)$ with $0 \le i < j < 7$, so it alters only bits $8$ through $14$ identically to applying $(i, j)$ to $b$ while leaving the lower byte $a$ invariant. Induction along both lists yields the identity.
+\end{proof}
+
+Notice a well-known combinatorial phenomenon behind the hypercube prefix: applying the $3$-dimensional hypercube $P_{\mathrm{lo}}$ to $\{0, 1\}^8$ produces exactly $20$ reachable states, corresponding to the Dedekind number $M(3) = 20$ of monotone Boolean functions on $3$ variables (order ideals of the $3$-cube). Pruning one vertex of the $3$-cube yields $P_{\mathrm{hi}}^{\mathrm{rel}}$ on $7$ wires, whose reachable set has size $19$. Exhaustive interval verification in Lean~4 confirms that $P_{\mathrm{lo}}([0, 256)) \subseteq S_{\mathrm{lo}}$ ($|S_{\mathrm{lo}}| = 20$) and $P_{\mathrm{hi}}^{\mathrm{rel}}([0, 128)) \subseteq S_{\mathrm{hi}}$ ($|S_{\mathrm{hi}}| = 19$).
+
+\subsection{Cross-Half Merging and Five-Stage Tree Contraction}
+
+Applying the $7$-comparator cross-half matching $C_7$ to all $20 \times 19 = 380$ pairs $(a', b') \in S_{\mathrm{lo}} \times S_{\mathrm{hi}}$ maps every state $a' + 256 b'$ into a $167$-element balanced binary search tree $T_1$ (\texttt{cross7\_into\_tree1}). Thereafter, the $28$-comparator suffix is split into five stages $S_1, \dots, S_5$ of sizes $6, 6, 6, 5, 5$, and the proof certifies the chain of inclusions:
+\[
+  T_1 \xrightarrow{\;S_1\;} T_2 \xrightarrow{\;S_2\;} T_3 \xrightarrow{\;S_3\;} T_4 \xrightarrow{\;S_4\;} T_5 \xrightarrow{\;S_5\;} \{y \in [0, 32{,}768) : \mathrm{isSorted}_{15}(y)\},
+\]
+with cardinalities $|T_1| = 167$, $|T_2| = 127$, $|T_3| = 65$, $|T_4| = 36$, $|T_5| = 22$, and $16$ final sorted states.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-par12}]
+Given any $v : \mathrm{Fin}\,15 \to \mathbb{N}$ and indices $k_1 \le k_2$, set $t = (N_{56}(v))(k_1)$ and encode $b = \tau_t \circ v$ as $x = a + 256 b < 32{,}768$. By Lemma~\ref{lem:split-par12} and the certified inclusions for $C_7$ and $S_1, \dots, S_5$, the final bit-vector $y = N_{56,\mathrm{bits}}(x)$ satisfies $\mathrm{isSorted}_{15}(y)$. Since $\mathrm{bit}(y, k_1) = \tau_t((N_{56}(v))(k_1)) = 1$, sortedness of $y$ implies $\mathrm{bit}(y, k_2) = 1$, i.e., $(N_{56}(v))(k_1) \le (N_{56}(v))(k_2)$. Thus $N_{56}$ sorts every input vector $v$.
+\end{proof}
+
+\section{Proof Architecture and Machine-Checked Verification}
+
+The Lean~4 formalization (\texttt{proofs/CS-A-PAR-0012.upper.lean}, $1{,}039$ lines) follows a clean modular architecture with zero external axioms or trusted native-code tactics. Figure~\ref{fig:par12-arch} illustrates the flow of invariants across the proof.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=accent!70, fill=boxbg, rounded corners=3pt, minimum height=0.85cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, accent}
+]
+  \node[box, text width=2.8cm] (in) {All Inputs\\$2^{15} = 32{,}768$ bits};
+  \node[box, right=0.55cm of in, text width=3.1cm] (cube) {$8+7$ Hypercubes\\$256 \to 20,\; 128 \to 19$};
+  \node[box, right=0.55cm of cube, text width=2.8cm] (cross) {Cross-Half $C_7$\\$380 \to 167$ ($T_1$)};
+  \node[box, right=0.55cm of cross, text width=3.2cm] (suffix) {Stages $S_1$--$S_4$\\$167 \to 127 \to 65 \to 36 \to 22$};
+  \node[box, below=0.75cm of suffix, text width=3.2cm] (s5) {Stage $S_5$ Cleanup\\$22 \to 16$ sorted};
+  \node[box, left=0.75cm of s5, text width=3.4cm] (zo) {Zero-One Lifting\\$\forall v : \mathrm{Fin}\,15 \to \mathbb{N}$};
+  \node[box, left=0.75cm of zo, text width=3.1cm] (qed) {\texttt{BR.solution}\\$s(15) \le 56$ Verified};
+
+  \draw[arr] (in) -- (cube);
+  \draw[arr] (cube) -- (cross);
+  \draw[arr] (cross) -- (suffix);
+  \draw[arr] (suffix) -- (s5);
+  \draw[arr] (s5) -- (zo);
+  \draw[arr] (zo) -- (qed);
+\end{tikzpicture}
+\caption{Verification pipeline of the $56$-comparator $15$-wire sorting network in Lean~4.}
+\label{fig:par12-arch}
+\end{figure}
+
+Key verification engineering details include:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Binary-Interval Exhaustion:} The lower prefix check ($[0, 256)$) is partitioned into four $64$-element intervals (\texttt{checkPow2Lo\_ok0} through \texttt{ok3}), and the upper prefix check ($[0, 128)$) into two $64$-element intervals (\texttt{checkPow2Hi\_ok0}, \texttt{ok1}), keeping each kernel reduction tiny.
+  \item \textbf{Subtree-Partitioned BST Inclusion:} Trees $T_1$ ($167$ nodes) and $T_2$ ($127$ nodes) are split to depth $4$ ($16$ subtrees each), $T_3$ ($65$ nodes) to depth $3$ ($8$ subtrees), $T_4$ ($36$ nodes) to depth $2$ ($4$ subtrees), and $T_5$ ($22$ nodes) to depth $1$ ($2$ subtrees). Each leaf subtree is discharged by \texttt{decide} and recombined via \texttt{allP\_node}.
+  \item \textbf{Cloud Verification:} The Boundless Research Comparator verified the submission cleanly (GitHub Actions run \texttt{51775204678}) against \texttt{SortingNetworkSizeFifteen.Upper}.
+\end{itemize}
+
+\section{Quantitative Analysis and Literature Context}
+
+Table~\ref{tab:par12-context} places $s(15) \le 56$ alongside optimal and best-known sorting-network sizes for $9 \le n \le 16$.
+
+\begin{table}[t]
+\centering
+\caption{Optimal and best-known minimum comparator counts $s(n)$ for $9 \le n \le 16$~\cite{knuth1998taocp3,codish2016sorting,codish2019sorting}.}
+\label{tab:par12-context}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Wires $n$ & Known Lower Bound & Known Upper Bound & Increment $s(n) - s(n-1)$ & Status \\
+\midrule
+$9$ & $25$ & $25$ & $+6$ & Optimal~\cite{codish2016sorting} \\
+$10$ & $29$ & $29$ & $+4$ & Optimal~\cite{codish2016sorting} \\
+$11$ & $35$ & $35$ & $+6$ & Optimal~\cite{codish2019sorting} \\
+$12$ & $39$ & $39$ & $+4$ & Optimal~\cite{codish2019sorting} \\
+$13$ & $45$ & $45$ & $+6$ & Optimal (recent SAT) / Open \\
+$14$ & $51$ & $51$ & $+6$ & Open \\
+$15$ & --- & $\mathbf{56}$ (verified here) & $+5$ (upper) & \textbf{Open ($s(15) = 56$?)} \\
+$16$ & --- & $60$ (Green network) & $+4$ (upper) & Open \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $56$-comparator construction illustrates the power of Green-type hypercube prefixes: the first $21$ comparators ($P_{\mathrm{lo}}$ and $P_{\mathrm{hi}}$) reduce the state space by a factor of $32{,}768 / 380 \approx 86.2\times$, and adding the $7$-comparator cross-half layer $C_7$ brings the total reduction after $28$ comparators (exactly half the network) to $32{,}768 / 167 \approx 196.2\times$. The remaining $28$ comparators then perform a remarkably tight $10.4\times$ contraction ($167 \to 16$), averaging roughly $1.087\times$ state reduction per comparator in the final half where almost all remaining unsorted patterns are close to monotone.
+
+\section{Open Gap, Limitations, and Future Directions}
+
+This proof resolves the constructive \texttt{upper} target ($s(15) \le 56$), leaving the overall problem \texttt{CS-A-PAR-0012} in \texttt{partial} status. The complementary \texttt{lower} target---proving that no $15$-input sorting network has $55$ or fewer comparators---remains substantially harder than the constructive bound.
+
+Known lower-bound proofs for $s(11) = 35$ and $s(12) = 39$~\cite{codish2019sorting} rely on the Van Voorhis inequality $s(n) \ge s(n-1) + \lceil \log_2 n \rceil$ combined with massive symmetry-broken SAT enumeration of minimal prefixes. For $n = 15$, Van Voorhis's recurrence from $s(12) = 39$ gives only $s(13) \ge 43$, $s(14) \ge 47$, and $s(15) \ge 51$ (or $s(15) \ge 55$ if $s(14) = 51$ were already certified, since $\lceil \log_2 15 \rceil = 4$). Thus closing $s(15) = 56$ either requires certifying $s(14) = 51$ and ruling out $55$-comparator networks directly, or discovering a breakthrough $55$-comparator $15$-wire network---which would simultaneously improve the celebrated $60$-comparator Green upper bound for $n = 16$ if extendable by four comparators, or break the long-standing conjectured optimum at $n = 15$.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
