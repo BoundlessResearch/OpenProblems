@@ -1,0 +1,223 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Formal Proof of the Logarithmic $L_1$-Distortion Upper Bound for Embedding the Ulam Metric via Inverse-Gap Coordinates}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the Boundless Research Lean~4 cloud Comparator.
+This technical report documents the formal verification record and does not supersede or diminish the solution author's primary authorship, inventorship, or derivative intellectual property rights in subsequent publications or patents.}}
+
+\date{December 25, 2026}
+
+\interfootnotelinepenalty=10000
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 proof of the upper-bound track (\texttt{upper}, status: \texttt{partial}) for Boundless Research Open Problem \texttt{CS-E-IR-0023}, which asks whether the minimum $\ell_1$-distortion $c_1(n)$ of the Ulam metric on $S_n$ is $\Theta(\log n)$. We formalize the landmark $O(\log n)$ embedding of Charikar and Krauthgamer (2006) into $\mathbb{R}^{n^2}$, defined on unordered symbol pairs $a < b$ by $\Phi(\sigma)_{a,b} = 12 / (\sigma^{-1}(b) - \sigma^{-1}(a))$. The $2{,}210$-line formalization proves both sides of the bi-Lipschitz inequality from first principles: (i) the \emph{expansion bound} $\|\Phi(\sigma) - \Phi(\tau)\|_1 \le 72(1/\ln 2 + 1) \ln n \cdot d_{\mathrm{Ulam}}(\sigma, \tau)$, proved by decomposing the longest common subsequence via single-element deletion telescoping (\texttt{embedList\_eraseIdx}) and the harmonic inequality $H_n \le 1 + \ln n$; and (ii) the \emph{contraction bound} $d_{\mathrm{Ulam}}(\sigma, \tau) \le \|\Phi(\sigma) - \Phi(\tau)\|_1$, proved by padding to a power of two $M = 2^k$, introducing the dyadic weight $w(d) = 6 / 2^{\lfloor \log_2 d \rfloor} \le 12/d$, and inducting via a randomized dyadic pair-splitting averaging argument (\texttt{lis\_split\_avg\_bound}, \texttt{gap\_le\_sum\_weight}). All proofs are verified in Lean~4 without custom axioms.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The \emph{Ulam metric} on the symmetric group $S_n$ measures the minimum number of single-character move (delete-and-reinsert) operations required to transform one permutation $\sigma \in S_n$ into another $\tau \in S_n$~\cite{ulam1972some}. Equivalently,
+\[
+  d_{\mathrm{Ulam}}(\sigma, \tau) \;=\; n - \mathrm{LCS}(\sigma, \tau) \;=\; n - \mathrm{LIS}(\tau^{-1} \circ \sigma),
+\]
+where $\mathrm{LCS}$ denotes the length of a longest common subsequence and $\mathrm{LIS}$ denotes the length of a longest increasing subsequence. The Ulam metric is the permutation restriction of edit distance (Levenshtein distance) and plays a central role in information retrieval, nearest-neighbor search, rank aggregation, and sketching algorithms~\cite{indyk2004low,andoni2010polylogarithmic}.
+
+Low-distortion embeddings of the Ulam metric into $\ell_1$ enable sublinear-space sketching and locality-sensitive hashing for edit distance on non-repetitive strings. In 2006, Charikar and Krauthgamer~\cite{charikar2006embedding} constructed an explicit deterministic embedding into $\ell_1$ of distortion $O(\log n)$. On the lower-bound side, Andoni and Krauthgamer~\cite{andoni2010polylogarithmic} (building on Krauthgamer--Rabani~\cite{krauthgamer2009improved}) established that any $\ell_1$-embedding of the Ulam metric requires distortion $\Omega(\log n / \log\log n)$.
+
+\begin{table}[h]
+\centering
+\caption{Known $\ell_1$-distortion bounds $c_1(n)$ for the Ulam metric on $S_n$~\cite{charikar2006embedding,andoni2010polylogarithmic}.}
+\label{tab:ulam-history}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Direction & Bound on $c_1(n)$ & Reference \\
+\midrule
+Upper Bound & $c_1(n) \le O(\log n)$ (certified here: $72(1/\ln 2 + 1)\ln n$) & Charikar--Krauthgamer (2006) \\
+Lower Bound & $c_1(n) \ge \Omega(\log n / \log\log n)$ & Andoni--Krauthgamer (2010) \\
+Status & Open ($\log\log n$ gap) & \texttt{CS-E-IR-0023} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Boundless Research Open Problem \texttt{CS-E-IR-0023} asks whether $c_1(n) = \Theta(\log n)$. This report documents the complete, self-contained Lean~4 formalization of the upper-bound track $c_1(n) \le 72(1/\ln 2 + 1) \ln n$ for all $n \ge 2$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+For $n \ge 2$, represent permutations as $\sigma, \tau \in \mathrm{Equiv.Perm}(\mathrm{Fin}\,n)$, with $\ell_1$-distance on $\mathbb{R}^{n^2}$ given by $\mathrm{l1}(u, v) = \sum_{p \in \mathrm{Fin}(n^2)} |u(p) - v(p)|$.
+
+\begin{definition}[Charikar--Krauthgamer Inverse-Gap Embedding]\label{def:ck-embed}
+For $n \ge 1$, define $\Phi_n : S_n \to \mathbb{R}^{n^2}$ (\texttt{embed n}) by indexing $p \in \mathrm{Fin}(n^2)$ as $(a, b) = (\lfloor p/n \rfloor, p \bmod n) \in (\mathrm{Fin}\,n)^2$ and setting
+\[
+  \Phi_n(\sigma)_{a, b} \;:=\;
+  \begin{cases}
+    \dfrac{12}{\sigma^{-1}(b) - \sigma^{-1}(a)}, & \text{if } a < b, \\[8pt]
+    0, & \text{otherwise}.
+  \end{cases}
+\]
+Here $\sigma^{-1}(x) \in \{0, \dots, n-1\}$ is the position of symbol $x$ in $\sigma$, so $\sigma^{-1}(b) - \sigma^{-1}(a) \in \mathbb{Z} \setminus \{0\}$ is the signed positional gap from $a$ to $b$.
+\end{definition}
+
+Observe that $\Phi_n(\sigma)_{a, b}$ is positive when $a$ precedes $b$ in $\sigma$ and negative when $b$ precedes $a$; thus whenever $(a, b)$ is an \emph{inversion} between $\sigma$ and $\tau$, the two terms have \emph{opposite signs}, so their absolute difference is the \emph{sum} of their magnitudes!
+
+\begin{theorem}[Main Result --- $O(\log n)$ $\ell_1$-Distortion Upper Bound]\label{thm:main-ulam}
+Let $D_0 = 72(1/\ln 2 + 1) \approx 175.87$. For every $n \ge 2$ and all $\sigma, \tau \in S_n$, the map $\Phi_n : S_n \to \mathbb{R}^{n^2}$ satisfies
+\[
+  d_{\mathrm{Ulam}}(\sigma, \tau) \;\le\; \bigl\|\Phi_n(\sigma) - \Phi_n(\tau)\bigr\|_1 \;\le\; \bigl(D_0 \ln n\bigr)\, d_{\mathrm{Ulam}}(\sigma, \tau).
+\]
+Consequently, $c_1(n) = O(\log n)$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof splits cleanly into two independent, highly nontrivial theorems---the expansion bound (\texttt{expansion\_bound}) and the contraction bound (\texttt{contraction\_bound}):
+
+\begin{enumerate}
+  \item \textbf{Expansion Bound via Single-Element Deletion Telescoping.} To upper-bound $\|\Phi_n(\sigma) - \Phi_n(\tau)\|_1$ in terms of $d_{\mathrm{Ulam}}(\sigma, \tau) = n - \mathrm{LCS}(\sigma, \tau)$, the proof extends $\Phi_n$ to arbitrary duplicate-free lists $L$ over $\mathrm{Fin}\,n$ (\texttt{embedList}). Let $A$ be a longest common subsequence of $\sigma$ and $\tau$, of length $k = \mathrm{LCS}(\sigma, \tau)$. By the triangle inequality (\texttt{l1\_triangle}),
+  \[
+    \|\Phi_n(\sigma) - \Phi_n(\tau)\|_1 \;\le\; \|\Phi_n(\sigma) - \Phi_n(A)\|_1 + \|\Phi_n(\tau) - \Phi_n(A)\|_1.
+  \]
+  Each term is obtained by deleting $n - k = d_{\mathrm{Ulam}}(\sigma, \tau)$ elements one at a time (\texttt{l1\_embedList\_sublist}). When a single element at index $i$ is deleted from a list $L$ of length $m \le n$, its own coordinates contribute at most $24 H_m$, while for every remaining pair $(u, v)$ straddling $i$, the gap shrinks from $d$ to $d - 1$, contributing $12\bigl(\frac{1}{d-1} - \frac{1}{d}\bigr)$ which telescopes across pairs to at most $12 H_m$ (\texttt{embedList\_eraseIdx})! Summing over $2 d_{\mathrm{Ulam}}(\sigma, \tau)$ deletions and applying $H_n \le 1 + \ln n \le (1/\ln 2 + 1) \ln n$ for $n \ge 2$ yields $72(1/\ln 2 + 1) \ln n \cdot d_{\mathrm{Ulam}}(\sigma, \tau)$.
+
+  \item \textbf{Contraction Bound via Dyadic Random-Splitting Induction.} Let $Q(i) = \tau^{-1}(\sigma(i))$, so $d_{\mathrm{Ulam}}(\sigma, \tau) = n - \mathrm{LIS}(Q)$. Whenever $i < j$ is an inversion of $Q$ (i.e., $Q(j) < Q(i)$), the unordered symbol pair $\{\sigma(i), \sigma(j)\}$ has opposite order in $\sigma$ and $\tau$, so its coordinate in $\|\Phi_n(\sigma) - \Phi_n(\tau)\|_1$ contributes at least $12 / (j - i)$. It therefore suffices to prove the pure sequence inequality: for any injective sequence $Q : \mathrm{Fin}\,N \to \mathbb{N}$,
+  \[
+    N - \mathrm{LIS}(Q) \;\le\; \sum_{\substack{i < j \\ Q(j) < Q(i)}} w(j - i),
+    \qquad w(d) \;:=\; \frac{6}{2^{\lfloor \log_2 d \rfloor}} \;\le\; \frac{12}{d}.
+  \]
+  Pad $Q$ by appending strictly increasing sentinel values to length $M = 2^k \ge n$ (\texttt{padFun}, preserving $M - \mathrm{LIS} = n - \mathrm{LIS}$ and adding no inversions, \texttt{ulam\_eq\_pad\_gap}). On length $2K$, partition indices into $K$ adjacent pairs $(2t, 2t+1)$ and consider all $2^K$ binary choices $c : \mathrm{Fin}\,K \to \mathrm{Bool}$ splitting $Q$ into two half-length subsequences \texttt{split0 Q c} and \texttt{split1 Q c} (placing one element of each pair into \texttt{split0} and the other into \texttt{split1}). Averaging over all $c \in \{0, 1\}^K$:
+  \begin{itemize}[nosep]
+    \item Every non-adjacent pair $(i, j)$ with $\lfloor i/2 \rfloor < \lfloor j/2 \rfloor$ falls into the same half with probability $1/2$, while its distance halves from $j - i$ to $\lfloor j/2 \rfloor - \lfloor i/2 \rfloor$, doubling its weight $w$ (\texttt{half\_weight\_halved\_le})!
+    \item Adjacent inverted pairs $(2t, 2t+1)$ (the \emph{descent set} \texttt{descentSet Q}) are accounted for directly via the merging inequality $\mathrm{LIS}(Q) \ge \frac{1}{2^K}\sum_c (\mathrm{LIS}(\mathrm{split0}) + \mathrm{LIS}(\mathrm{split1})) - |\mathrm{descentSet}(Q)|$ (\texttt{lis\_split\_avg\_bound})!
+  \end{itemize}
+  Induction on $k$ (\texttt{gap\_le\_sum\_weight}) proves $M - \mathrm{LIS}(Q) \le \sum_{(i, j) \in \mathrm{invPairs}(Q)} w(j - i) \le \sum_{(i, j) \in \mathrm{invPairs}(Q)} 12/(j - i) \le \|\Phi_n(\sigma) - \Phi_n(\tau)\|_1$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Harmonic Bound and Single-Deletion Telescoping}
+
+\begin{lemma}[Harmonic Bound and Single-Deletion Sensitivity]\label{lem:erase-telesc}
+Let $H_n = \sum_{k=0}^{n-1} \frac{1}{k+1}$. For all $n \ge 1$:
+\begin{enumerate}[nosep]
+  \item $H_n \le 1 + \ln n$ (\texttt{harmonic\_le\_one\_add\_log});
+  \item for any duplicate-free list $L$ over $\mathrm{Fin}\,n$ of length $|L| \le n$ and any index $i < |L|$,
+  \[
+    \bigl\|\mathrm{embedList}(n, L) - \mathrm{embedList}(n, L.\mathrm{eraseIdx}\; i)\bigr\|_1 \;\le\; 36\, H_n
+  \]
+  (\texttt{embedList\_eraseIdx}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Item (1) follows by induction on $n$ from $\frac{1}{m+1} \le \ln(m+1) - \ln m$ (\texttt{one\_div\_succ\_le\_log\_diff}). For item (2), deleting $x = L[i]$ affects coordinates $(a, b)$ in two ways: (i) pairs involving $x$ itself drop from $12 / |\mathrm{pos}(b) - \mathrm{pos}(a)|$ to $0$, summing over elements before and after $i$ to at most $12(H_i + H_{|L|-1-i}) \le 24 H_n$; (ii) pairs $(u, v)$ with $\mathrm{pos}(u) < i < \mathrm{pos}(v)$ have their gap shrink from $d$ to $d - 1$, contributing $\frac{12}{d-1} - \frac{12}{d}$. Summing over all straddling pairs telescopes cleanly (\texttt{sum\_diff\_inv\_le}, \texttt{sum\_rev\_harmonic\_le}) to at most $12 H_n$, giving $24 H_n + 12 H_n = 36 H_n$.
+\end{proof}
+
+\subsection{Dyadic Splitting Induction and Main Theorem}
+
+\begin{lemma}[Dyadic Splitting Average and Weighted Inversion Bound]\label{lem:dyadic-split}
+Let $Q : \mathrm{Fin}(2^k) \to \mathbb{N}$ be injective and $\mathrm{invPairs}(Q) = \{(i, j) : i < j \land Q(j) < Q(i)\}$. Then
+\[
+  2^k - \mathrm{LIS}(Q) \;\le\; \sum_{(i, j) \in \mathrm{invPairs}(Q)} w(j - i)
+\]
+where $w(d) = 6 / 2^{\lfloor \log_2 d \rfloor} \le 12 / d$ (\texttt{weight\_le\_twelve\_div}, \texttt{gap\_le\_sum\_weight}).
+\end{lemma}
+\begin{proof}
+By induction on $k$. For $k = 0$, $2^0 - \mathrm{LIS}(Q) = 1 - 1 = 0$. For $k + 1$ with $K = 2^k$, \texttt{lis\_split\_avg\_bound} establishes that averaging over all $2^K$ pair-assignment vectors $c : \mathrm{Fin}\,K \to \mathrm{Bool}$ bounds $2K - \mathrm{LIS}(Q)$ in terms of the average of $(K - \mathrm{LIS}(\mathrm{split0}\, Q\, c)) + (K - \mathrm{LIS}(\mathrm{split1}\, Q\, c))$ plus the adjacent descent term $6 |\mathrm{descentSet}(Q)|$ (note $w(1) = 6$). Applying the induction hypothesis to both halves for every $c$ and swapping the sum over $c$ with the sum over pairs $(i, j)$ (\texttt{sum\_bool\_two\_coords}), each non-adjacent inversion $(i, j)$ appears in exactly half of the $2^K$ splits across the two halves with new gap $\lfloor j/2 \rfloor - \lfloor i/2 \rfloor$, and \texttt{half\_weight\_halved\_le} gives $\frac{1}{2} w(\lfloor j/2 \rfloor - \lfloor i/2 \rfloor) \le w(j - i)$ (actually $2 \cdot \frac{1}{4} = \frac{1}{2}$ per half, summing to $\frac{1}{2} \cdot 2 = 1$ copy of $\frac{1}{2} w(\lfloor j/2 \rfloor - \lfloor i/2 \rfloor) \le w(j - i)$). Combining adjacent and non-adjacent inversions completes the induction.
+\end{proof}
+
+\begin{table}[h]
+\centering
+\caption{Quantitative comparison of dyadic weight $w(d) = 6 / 2^{\lfloor \log_2 d \rfloor}$ against the coordinate contribution $12 / d$ across separation scales $d$.}
+\label{tab:weight-compare}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+Gap $d$ & $1$ & $2$ & $3$ & $4$ & $7$ & $8$ & $15$ \\
+\midrule
+$w(d) = 6 / 2^{\lfloor \log_2 d \rfloor}$ & $6.00$ & $3.00$ & $3.00$ & $1.50$ & $1.50$ & $0.75$ & $0.75$ \\
+$12 / d$ & $12.00$ & $6.00$ & $4.00$ & $3.00$ & $1.71$ & $1.50$ & $0.80$ \\
+Ratio $(12/d) / w(d)$ & $2.00$ & $2.00$ & $1.33$ & $2.00$ & $1.14$ & $2.00$ & $1.07$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-ulam}]
+For contraction (\texttt{contraction\_bound}): let $Q(i) = \tau^{-1}(\sigma(i))$ padded to $M = 2^{\lceil \log_2 n \rceil}$. By \texttt{ulam\_eq\_pad\_gap} and Lemma~\ref{lem:dyadic-split},
+\[
+  d_{\mathrm{Ulam}}(\sigma, \tau) \;=\; M - \mathrm{LIS}(\mathrm{pad}(Q)) \;\le\; \sum_{(i, j) \in \mathrm{invPairs}(Q)} w(j - i) \;\le\; \sum_{(i, j) \in \mathrm{invPairs}(Q)} \frac{12}{j - i}.
+\]
+For each inversion $(i, j)$ of $Q$, the symbols $u = \sigma(i), v = \sigma(j)$ appear in opposite order in $\sigma$ and $\tau$, so $\Phi_n(\sigma)$ and $\Phi_n(\tau)$ have opposite signs at coordinate $(\min(u, v), \max(u, v))$, making their difference at least $12 / (j - i)$. Since $(i, j) \mapsto (\min(u, v), \max(u, v))$ is injective on $\mathrm{invPairs}(Q)$, summing over all coordinates gives $d_{\mathrm{Ulam}}(\sigma, \tau) \le \|\Phi_n(\sigma) - \Phi_n(\tau)\|_1$.
+
+For expansion (\texttt{expansion\_bound}): taking an optimal common subsequence $A$ of $\sigma$ and $\tau$ of length $\mathrm{LCS}(\sigma, \tau)$, Lemma~\ref{lem:erase-telesc} applied $n - \mathrm{LCS}(\sigma, \tau) = d_{\mathrm{Ulam}}(\sigma, \tau)$ times to each of $\sigma$ and $\tau$ yields
+\[
+  \|\Phi_n(\sigma) - \Phi_n(\tau)\|_1 \;\le\; 2 \cdot 36 H_n \cdot d_{\mathrm{Ulam}}(\sigma, \tau) \;\le\; 72(1 + \ln n)\, d_{\mathrm{Ulam}}(\sigma, \tau) \;\le\; 72\Bigl(\frac{1}{\ln 2} + 1\Bigr)\ln n \cdot d_{\mathrm{Ulam}}(\sigma, \tau)
+\]
+for all $n \ge 2$ (\texttt{upper\_proof}).
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+The $2{,}210$-line formalization is a tour de force of metric-embedding verification: it turns a subtle probabilistic dyadic-splitting proof into a completely constructive finite-averaging induction over $\mathrm{Fin}\,K \to \mathrm{Bool}$ without requiring measure-theoretic probability machinery. Resolving the remaining $\log\log n$ gap in \texttt{CS-E-IR-0023}---determining whether $c_1(n) = \Theta(\log n)$ or $o(\log n)$---remains a central open problem in metric geometry and theoretical computer science~\cite{andoni2010polylogarithmic}.
+
+\section{Formal Verification and Audit Trail}
+
+The upper-bound proof was verified in Lean~4 by the Boundless Research cloud Comparator without custom axioms, \texttt{sorry}, or \texttt{native\_decide}. Table~\ref{tab:audit-ulam} records the verification metadata.
+
+\begin{table}[h]
+\centering
+\caption{Formal verification audit trail for \texttt{CS-E-IR-0023} (\texttt{upper} track).}
+\label{tab:audit-ulam}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-E-IR-0023} / \texttt{upper} / \texttt{partial} \\
+Target Module & \texttt{Boundless.Problems.Curated.UlamL1Distortion} \\
+Target Theorem & \texttt{BR.solution : UlamL1Distortion.Upper} \\
+Proof Source File & \texttt{proofs/CS-E-IR-0023.upper.lean} ($2{,}210$ lines) \\
+Proof Author / Commit & \texttt{@tonerio} / \texttt{da07abacb904e882eb02e8dd06cbec094d2f6e7a} \\
+Key Lemmas & \texttt{harmonic\_le\_one\_add\_log}, \texttt{embedList\_eraseIdx}, \texttt{expansion\_bound}, \\
+ & \texttt{ulam\_eq\_pad\_gap}, \texttt{weight\_le\_twelve\_div}, \texttt{lis\_split\_avg\_bound}, \\
+ & \texttt{gap\_le\_sum\_weight}, \texttt{contraction\_bound}, \texttt{upper\_proof} \\
+Axiom Check & Standard Lean~4 axioms only (no \texttt{sorry}, no \texttt{native\_decide}) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51770013436} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank \texttt{@tonerio} for contributing the Lean~4 formalization of the Charikar--Krauthgamer $O(\log n)$ $\ell_1$-embedding of the Ulam metric. No external problem sponsor is registered for \texttt{CS-E-IR-0023}. Verification infrastructure is maintained by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
