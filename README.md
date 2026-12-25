@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 73"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="184" height="28" alt="Verified Proofs: 89"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="137" height="28" alt="Preprints: 72"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,25 +42,25 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,226 problems · 2,791 Lean 4 stated (53.4%) · 73 merged proofs · 72 preprints · 226 curated bundles · 153 `.lean` modules
+**Overall:** 5,226 problems · 2,791 Lean 4 stated (53.4%) · 89 merged proofs · 72 preprints · 226 curated bundles · 153 `.lean` modules
 
-**Status breakdown:** 4,954 open · 5 partial · 165 claimed · 31 known · 40 solved · 28 refuted · 3 retired
+**Status breakdown:** 4,938 open · 11 partial · 165 claimed · 31 known · 44 solved · 34 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 244 | 145 | `██████░░░░` 57.8% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 195 | 144 | `███████░░░` 68.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 444 | 212 | `█████░░░░░` 46.0% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 368 | 357 | 215 | `██████░░░░` 58.4% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 318 | 298 | 127 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,720 | 1,651 | 929 | `█████░░░░░` 54.0% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 368 | 356 | 215 | `██████░░░░` 58.4% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 318 | 297 | 127 | `████░░░░░░` 39.9% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,720 | 1,647 | 929 | `█████░░░░░` 54.0% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 91 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 615 | 573 | 177 | `███░░░░░░░` 28.8% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 615 | 570 | 177 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 154 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 229 | 200 | 123 | `█████░░░░░` 53.7% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 229 | 195 | 123 | `█████░░░░░` 53.7% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 182 | 184 | `█████████░` 92.5% |
-| `math.CO` Combinatorics | Mathematics | 2 | 221 | 214 | 146 | `███████░░░` 66.1% |
-| `math.GE` Geometry | Mathematics | 1 | 123 | 120 | 97 | `████████░░` 78.9% |
+| `math.CO` Combinatorics | Mathematics | 2 | 221 | 213 | 146 | `███████░░░` 66.1% |
+| `math.GE` Geometry | Mathematics | 1 | 123 | 119 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 151 | 135 | 118 | `████████░░` 78.1% |
 | `math.AL` Algebra | Mathematics | 1 | 106 | 96 | 87 | `████████░░` 82.1% |
 
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**73 community-verified proof(s) merged** · **40** solved · **5** partial · **28** refuted · **72** PDF preprint(s)
+**89 community-verified proof(s) merged** · **44** solved · **11** partial · **34** refuted · **72** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-CR-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0033) | If the family of possible perturbation graphs has Littlestone dimension l, and every member gi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0033/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51495201853) · [PDF](preprints/CS-H-CR-0033-Refutation-Polynomial-Mistake-Bounds-Perturbation-Graph-Littlestone-Dimension-December-24-2026/article.pdf) |
-| [`CS-J-MECH-0102`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0102) | Is there a 2-balanced sequence of permutations for every $n$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0102/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51495164686) · [PDF](preprints/CS-J-MECH-0102-Refutation-Two-Balanced-Permutation-Sequences-Riesz-Product-Discrepancy-December-24-2026/article.pdf) |
-| [`MATH-NT-AC-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0039) | The smallest set in $\mathbb Z/p\mathbb Z$ with no unique sum: is $m(p)\gg(\log p)^2$? (Green'… | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-NT-AC-0039.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51493609717) · [PDF](preprints/MATH-NT-AC-0039-Logarithmic-Lower-Bound-No-Unique-Sums-Prime-Cyclic-Groups-December-24-2026/article.pdf) |
-| [`CS-H-OL-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0017) | The optimal swap regret for experts and finite-arm learners | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0017.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51487523186) · [PDF](preprints/CS-H-OL-0017-Hidden-Arm-Lower-Bound-Swap-Regret-Bandit-Feedback-December-24-2026/article.pdf) |
-| [`CS-H-RS-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RS-0004) | The ε-Floor: Separating Information-Theoretic Impossibility from Statistical-Computational Obs… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-RS-0004/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51346560074) · [PDF](preprints/CS-H-RS-0004-Exact-Huber-Contamination-Indistinguishability-Threshold-Gaussian-Mean-December-23-2026/article.pdf) |
-| [`CS-J-FAIR-0026`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0026) | Lower bounds for federated fairness | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0026/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51341703200) · [PDF](preprints/CS-J-FAIR-0026-Sub-Gaussian-Upper-Bound-Plug-In-Worst-Client-Risk-Bias-Federated-Fairness-December-23-2026/article.pdf) |
-| [`CS-J-FAIR-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0017) | The general-$\Delta$ cost function of demographic parity | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0017/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51336467735) · [PDF](preprints/CS-J-FAIR-0017-Exact-Closed-Form-Cost-Demographic-Parity-Two-Point-Populations-December-23-2026/article.pdf) |
-| [`CS-J-FAIR-0015`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0015) | Joint minimax rate for fairness and differential privacy | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0015/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51336449202) · [PDF](preprints/CS-J-FAIR-0015-Posterior-Shrinkage-Monotonicity-Demographic-Parity-Cost-Randomized-Response-December-23-2026/article.pdf) |
-| [`CS-H-FL-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-FL-0018) | The Noise Floor of Delayed, Partially Participating Minibatch SGD under Heterogeneous Compute | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-FL-0018/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51287010087) · [PDF](preprints/CS-H-FL-0018-Exact-H2-Noise-Floor-Finiteness-Threshold-Delayed-Minibatch-SGD-December-23-2026/article.pdf) |
-| [`CS-F-CPLX-0362`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0362) | Is there a $2n$ probabilistic algebraic communication lower bound for the inner-product proble… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0362.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51250742229) · [PDF](preprints/CS-F-CPLX-0362-Exact-2n-Algebraic-Communication-Lower-Bounds-Inner-Product-December-23-2026/article.pdf) |
+| [`CS-D-LANG-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0010) | Worst-case state complexity of separating two binary words | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0010.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51692800066) |
+| [`CS-E-DB-0127`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0127) | Meyer–Starke conjecture: is a digraph strictly above st-Con exactly when its CSP is solved by… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0127.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51687493682) |
+| [`CS-H-NLP-0032`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0032) | Grytczuk–Pawlik–Pleszczyński conjecture: does every $k$-ary tangram have a $(k{+}1)$-factor cu… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-NLP-0032.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51683781107) |
+| [`CS-F-QC-0123`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0123) | Are 2n T gates necessary for an informationally complete single-setting measurement of n qubit… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-QC-0123.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51677585955) |
+| [`MATH-CO-COMB-0145`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0145) | Do all betweenness-uniform graphs with betweenness centrality below $1$ have centrality $\ell/… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0145.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51647994912) |
+| [`CS-F-CG-0117`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0117) | Does every filtration of flag complexes on $n$ vertices have at most $\beta_k(X(\mathcal T_{n,… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CG-0117.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51643989241) |
+| [`CS-F-SCI-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0045) | Does every quadratization of the cyclic ODE system $\dot x_i=x_{i+1}^2+\prod_j x_j^2$ need exp… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-SCI-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51644007793) |
+| [`MATH-GE-DG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0126) | Does the chordal graph polytope satisfy the rhombus criterion: is every pair of its vertices a… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0126.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51643973667) |
+| [`CS-J-FAIR-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0013) | A unified price of incompatibility across fairness definitions | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-FAIR-0013.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51582813708) |
+| [`CS-H-OL-0024`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0024) | The Tight Minimax Rate for Continuum Bandits | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-OL-0024.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51564232659) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
