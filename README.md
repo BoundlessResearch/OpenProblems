@@ -44,7 +44,7 @@
 
 **Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 201 merged proofs · 148 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,871 open · 102 partial · 158 claimed · 35 known · 52 solved · 48 refuted · 3 retired
+**Status breakdown:** 4,870 open · 100 partial · 158 claimed · 38 known · 52 solved · 48 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -55,7 +55,7 @@
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,635 | 950 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 565 | 178 | `███░░░░░░░` 28.8% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 564 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 190 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 175 | 184 | `█████████░` 92.5% |
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**201 community-verified proof(s) merged** · **52** solved · **102** partial · **48** refuted · **148** PDF preprint(s)
+**201 community-verified proof(s) merged** · **52** solved · **100** partial · **48** refuted · **148** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
