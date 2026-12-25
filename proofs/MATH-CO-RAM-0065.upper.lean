@@ -2,7 +2,7 @@ import Boundless.Problems.Curated.ErdosMoserTournamentRamsey
 import Mathlib.Data.Fin.Tuple.Basic
 import Mathlib.Data.Finset.Card
 
-namespace BR
+namespace MATH_CO_RAM_0065_Upper
 
 open Boundless.Problems.Curated.ErdosMoserTournamentRamsey
 
@@ -130,7 +130,7 @@ private lemma hasTT_finset {n : ℕ} (t : Fin n → Fin n → Bool) (ht : IsTour
 
 /-- Erdos-Moser upper bound: every tournament on 2^(k-1) vertices contains a transitive
 subtournament of size k. -/
-theorem solution : Boundless.Problems.Curated.ErdosMoserTournamentRamsey.Upper := by
+private theorem solution_proof : Boundless.Problems.Curated.ErdosMoserTournamentRamsey.Upper := by
   intro k hk
   have hhas : HasTT (2 ^ (k - 1)) k := by
     intro t ht
@@ -145,4 +145,7 @@ theorem solution : Boundless.Problems.Curated.ErdosMoserTournamentRamsey.Upper :
       exact hf_arc (Fin.cast hk_eq.symm a) (Fin.cast hk_eq.symm b) hab
   exact Nat.sInf_le hhas
 
-end BR
+end MATH_CO_RAM_0065_Upper
+
+theorem BR.solution : Boundless.Problems.Curated.ErdosMoserTournamentRamsey.Upper :=
+  MATH_CO_RAM_0065_Upper.solution_proof
