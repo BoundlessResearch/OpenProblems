@@ -139,12 +139,17 @@ def WordRAMDecidesInTime (prog : WordRAMProg) (wordBits : Nat → Nat) (timeBoun
     let st := runWordRAM w prog t x
     st.halted = true ∧ (L x ↔ st.output ≠ 0)
 
-/-- A language on `List Nat` is in `P` on the word-RAM. -/
-def WordRAMInP (L : List Nat → Prop) : Prop :=
+/-- A language on `List Bool` is in `P` on the word-RAM (quantifying only over valid `0`/`1` bit inputs). -/
+def WordRAMInPBits (L : List Bool → Prop) : Prop :=
   ∃ (prog : WordRAMProg) (c d : Nat), c ≥ 1 ∧ d ≥ 1 ∧
-    WordRAMDecidesInTime prog stdWordWidth (fun n => c * (n + 1) ^ d) L
+    ∀ x : List Bool,
+      let inp := x.map (fun b => if b then 1 else 0)
+      let st := runWordRAM (stdWordWidth inp.length) prog (c * (inp.length + 1) ^ d) inp
+      st.halted = true ∧ (L x ↔ st.output ≠ 0)
 
-/-! ### FNC¹: non-uniform log-depth polynomial-size Boolean circuit families -/
+/-! ### FNC¹: non-uniform log-depth polynomial-size Boolean circuit families
+(Note: arXiv:2611.10711 studies DLOGTIME-uniform `FNC¹`; `InFNC1` below formalizes non-uniform
+`FNC¹/poly`, a stronger unrelativized separation target.) -/
 
 /-- Fan-in-2 Boolean circuit over `n` input bits. -/
 inductive BoolCircuit (n : Nat) : Type where
@@ -200,18 +205,11 @@ def InFNC1 (f : List Bool → List Bool) : Prop :=
 def bitsToWords (bs : List Bool) : List Nat :=
   bs.map (fun b => if b then 1 else 0)
 
-/-- All bit-strings of length `m`. -/
-def allBitStrings : Nat → List (List Bool)
-  | 0 => [[]]
-  | m + 1 =>
-      let prev := allBitStrings m
-      prev.map (false :: ·) ++ prev.map (true :: ·)
-
 /-- The `k`-th level of the counting hierarchy `CH_k` on `List Bool`:
 `CH_0 = P`; `CH_{k+1} = PP^{CH_k}` is a majority-threshold count over polynomial-length witness
 strings decided by a `CH_k` predicate `R(x ++ w)`. -/
 def InCHLevel : Nat → (List Bool → Prop) → Prop
-  | 0, L => WordRAMInP (fun w => ∃ x : List Bool, w = bitsToWords x ∧ L x)
+  | 0, L => WordRAMInPBits L
   | k + 1, L =>
       ∃ (R : List Bool → Prop) (c d : Nat),
         c ≥ 1 ∧ d ≥ 1 ∧
@@ -232,6 +230,7 @@ def encodeBitQuery (x : List Bool) (i : Nat) (b : Bool) : List Bool :=
 and its bit-graph lies in some counting-hierarchy level `CH_k`. -/
 def InFCH (f : List Bool → List Bool) : Prop :=
   ∃ (k c d : Nat), c ≥ 1 ∧ d ≥ 1 ∧
+    (∀ x y : List Bool, x.length = y.length → (f x).length = (f y).length) ∧
     (∀ x : List Bool, (f x).length ≤ c * (x.length + 1) ^ d) ∧
     InCHLevel k (fun q =>
       ∃ (x : List Bool) (i : Nat) (b : Bool),
