@@ -3,12 +3,12 @@ import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
-namespace BR
+namespace MATH_NT_NUM_0053_Upper
 
 open Boundless.Problems.Curated.TwoSquaresShortInterval
 
 /-- Bambah-Chowla greedy upper bound for sums of two squares in short intervals. -/
-theorem solution : Boundless.Problems.Curated.TwoSquaresShortInterval.Upper := by
+private theorem solution_proof : Boundless.Problems.Curated.TwoSquaresShortInterval.Upper := by
   refine ⟨5, fun X hX => ?_⟩
   have hX0 : (0 : ℝ) ≤ X := by linarith
   have hsqrtX_nn : 0 ≤ Real.sqrt X := Real.sqrt_nonneg X
@@ -43,4 +43,7 @@ theorem solution : Boundless.Problems.Curated.TwoSquaresShortInterval.Upper := b
   · push_cast
     linarith
 
-end BR
+end MATH_NT_NUM_0053_Upper
+
+theorem BR.solution : Boundless.Problems.Curated.TwoSquaresShortInterval.Upper :=
+  MATH_NT_NUM_0053_Upper.solution_proof
