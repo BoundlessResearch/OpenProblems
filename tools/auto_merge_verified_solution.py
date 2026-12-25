@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -183,6 +184,15 @@ def _wait_verify_pr_runs(repo: str, expected_sha: str, max_wait_sec: int = 45) -
         time.sleep(5)
 
 
+def _write_outputs(path: str, kv: dict[str, str]) -> None:
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as fh:
+        for k, v in kv.items():
+            clean = str(v).replace("\r", " ").replace("\n", " ").strip()
+            fh.write(f"{k}={clean}\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="SHA-locked auto-merge for verified solution PRs.")
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "BoundlessResearch/OpenProblems"))
@@ -192,6 +202,7 @@ def main() -> int:
     ap.add_argument("--track", default="whole")
     ap.add_argument("--proof-file", default="")
     ap.add_argument("--disproof", default="false")
+    ap.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -234,13 +245,16 @@ def main() -> int:
     print(json.dumps({"pr": pr_num, "sha": sha7, **res}, ensure_ascii=False))
 
     if res["decision"] == "skip_competing":
+        _write_outputs(args.github_output, {"merged": "false"})
         print(f"SKIP_COMPETING_PR: {res['reason']}")
         return 0
     if res["decision"] != "merge":
+        _write_outputs(args.github_output, {"merged": "false"})
         print(f"ABORT_MERGE: {res['reason']}", file=sys.stderr)
         return 1
 
     if args.dry_run:
+        _write_outputs(args.github_output, {"merged": "false"})
         print(f"DRY_RUN_WOULD_MERGE pr={pr_num} sha={sha7}")
         return 0
 
@@ -287,11 +301,33 @@ def main() -> int:
         print(f"RETRY_MERGE attempt={attempt} pr={pr_num} sha={sha7}: transient merge race, sleeping 4s", file=sys.stderr)
         time.sleep(4)
     if merge_proc is None or merge_proc.returncode != 0:
+        _write_outputs(args.github_output, {"merged": "false"})
         msg = f"{merge_proc.stderr or merge_proc.stdout}" if merge_proc else "no merge attempt executed"
         print(f"MERGE_FAILED: {msg}", file=sys.stderr)
         return 1
 
+    merge_sha = expected_sha
+    try:
+        merge_json = json.loads(merge_proc.stdout) if merge_proc.stdout.strip() else {}
+        if isinstance(merge_json, dict) and str(merge_json.get("sha") or "").strip():
+            merge_sha = str(merge_json["sha"]).strip().lower()
+    except json.JSONDecodeError:
+        pass
+    author_login = str(((pr_obj.get("user") or {}).get("login")) or "").strip()
+    merged_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
     comp_url = res.get("comparator_run_url") or ""
+    _write_outputs(
+        args.github_output,
+        {
+            "merged": "true",
+            "author_login": author_login,
+            "comparator_url": comp_url,
+            "merge_sha": merge_sha,
+            "merged_date": merged_date,
+        },
+    )
+
     marker = f"<!-- BR_FAST_AUTO_MERGE pr={pr_num} sha={expected_sha} problem={args.problem_id} track={args.track} -->"
     kind_word = "disproof" if str(args.disproof).lower() == "true" else "solution"
     body_lines = [
@@ -301,14 +337,14 @@ def main() -> int:
     ]
     if comp_url:
         body_lines.append(f"- **Cloud Comparator Verification**: {comp_url}")
-    body_lines.append("- **Next steps**: Catalogue stats, live desk, and PDF technical report will sync automatically on the next scheduled cycle.")
+    body_lines.append("- **Next steps**: Catalogue stats and the live GitHub Pages site are updating automatically now; the PDF technical report will follow on the next cycle.")
     body = "\n".join(body_lines)
 
     c_check = _gh_api(f"repos/{args.repo}/issues/{pr_num}/comments", ["--paginate", "--jq", ".[].body"])
     if c_check.returncode != 0 or marker not in c_check.stdout:
         subprocess.run(["gh", "pr", "comment", str(pr_num), "-R", args.repo, "--body", body], check=False)
 
-    print(f"AUTO_MERGED_SOLUTION pr={pr_num} sha={sha7} problem={args.problem_id} track={args.track}")
+    print(f"AUTO_MERGED_SOLUTION pr={pr_num} sha={sha7} problem={args.problem_id} track={args.track} merge_sha={merge_sha[:7]}")
     return 0
 
 

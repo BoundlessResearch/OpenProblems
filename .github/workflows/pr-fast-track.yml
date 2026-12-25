@@ -83,6 +83,12 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+      author_login: ${{ steps.merge.outputs.author_login }}
+      comparator_url: ${{ steps.merge.outputs.comparator_url }}
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
+      merged_date: ${{ steps.merge.outputs.merged_date }}
     steps:
       # Security: ALWAYS check out default trusted main ref, NEVER untrusted PR code
       - uses: actions/checkout@v4
@@ -90,6 +96,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: SHA-locked auto-merge verified solution PR
+        id: merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -107,7 +114,106 @@ jobs:
             --problem-id "${PROBLEM_ID}" \
             --track "${TRACK}" \
             --proof-file "${PROOF_FILE}" \
+            --disproof "${DISPROOF}" \
+            --github-output "${GITHUB_OUTPUT}"
+
+  promote-solution-catalog:
+    needs: [instant-triage, auto-merge-solution]
+    if: ${{ needs.auto-merge-solution.outputs.merged == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: main-catalog-write
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    outputs:
+      promoted: ${{ steps.promote.outputs.promoted }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 10
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Register verified solution in site/data and push to main
+        id: promote
+        env:
+          PROBLEM_ID: ${{ needs.instant-triage.outputs.problem_id }}
+          TRACK: ${{ needs.instant-triage.outputs.track }}
+          PROOF_FILE: ${{ needs.instant-triage.outputs.proof_file }}
+          DISPROOF: ${{ needs.instant-triage.outputs.disproof }}
+          PR_NUMBER: ${{ needs.instant-triage.outputs.pr_number }}
+          AUTHOR_LOGIN: ${{ needs.auto-merge-solution.outputs.author_login }}
+          COMPARATOR_URL: ${{ needs.auto-merge-solution.outputs.comparator_url }}
+          MERGE_SHA: ${{ needs.auto-merge-solution.outputs.merge_sha }}
+          MERGED_DATE: ${{ needs.auto-merge-solution.outputs.merged_date }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git reset --hard origin/main
+          python3 tools/promote_verified_solution.py \
+            --problem "${PROBLEM_ID}" \
+            --track "${TRACK}" \
+            --file "${PROOF_FILE}" \
+            --handle "${AUTHOR_LOGIN}" \
+            --commit "${MERGE_SHA}" \
+            --date "${MERGED_DATE}" \
+            --comparator-url "${COMPARATOR_URL}" \
             --disproof "${DISPROOF}"
+          python3 tools/validate_problem.py
+          git add -- site/data
+          if [ -f "problems/${PROBLEM_ID}/problem.yaml" ]; then
+            git add -- "problems/${PROBLEM_ID}/problem.yaml"
+          fi
+          if git diff --cached --quiet; then
+            echo "promoted=false" >> "${GITHUB_OUTPUT}"
+            echo "CATALOG_ALREADY_UP_TO_DATE"
+            exit 0
+          fi
+          git commit -m "chore(catalog): auto-register verified solution for ${PROBLEM_ID} (${TRACK}) [PR #${PR_NUMBER}]"
+          for attempt in 1 2 3 4; do
+            if git push origin HEAD:main; then
+              echo "promoted=true" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "Push raced on attempt ${attempt}; re-fetching and re-applying promotion..."
+            git fetch origin main
+            git reset --hard origin/main
+            python3 tools/promote_verified_solution.py \
+              --problem "${PROBLEM_ID}" \
+              --track "${TRACK}" \
+              --file "${PROOF_FILE}" \
+              --handle "${AUTHOR_LOGIN}" \
+              --commit "${MERGE_SHA}" \
+              --date "${MERGED_DATE}" \
+              --comparator-url "${COMPARATOR_URL}" \
+              --disproof "${DISPROOF}"
+            git add -- site/data
+            if [ -f "problems/${PROBLEM_ID}/problem.yaml" ]; then
+              git add -- "problems/${PROBLEM_ID}/problem.yaml"
+            fi
+            if git diff --cached --quiet; then
+              echo "promoted=false" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            git commit -m "chore(catalog): auto-register verified solution for ${PROBLEM_ID} (${TRACK}) [PR #${PR_NUMBER}]"
+            sleep 3
+          done
+          echo "Failed to push catalog promotion after 4 attempts" >&2
+          exit 1
+
+  deploy-pages:
+    needs: [promote-solution-catalog]
+    if: ${{ needs.promote-solution-catalog.outputs.promoted == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
 
   cloud-lean-verify:
     needs: instant-triage
