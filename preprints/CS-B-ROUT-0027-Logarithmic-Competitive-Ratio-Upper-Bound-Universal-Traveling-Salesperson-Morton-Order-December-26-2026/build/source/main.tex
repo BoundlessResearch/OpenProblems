@@ -1,0 +1,264 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\setlist[itemize]{itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{itemsep=2pt,topsep=4pt}
+
+\title{Logarithmic Competitive Ratio Upper Bound for the Universal Traveling Salesperson Problem via Morton Space-Filling Order}
+\author{Boundless Research Team\thanks{\textbf{Attribution and Provenance.} Problem ID: \texttt{CS-B-ROUT-0027} (Track: \texttt{upper}; Status: \texttt{partial}). Proof and Lean~4 solution authored by \texttt{tonerio}. Problem formalization (\texttt{Boundless.Problems.Curated.UniversalTspBertsimasGrigni}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Disclosed AI or automated tools: none disclosed in repository metadata. Problem Sponsor: none registered. Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51776503994}. \textbf{Intellectual Property Notice.} This technical report documents and communicates a community-verified formal proof; it does not claim or supersede the primary authorship or inventorship of the solution author.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 proof resolving the \texttt{upper} track of the Bertsimas--Grigni universal traveling salesperson problem (\texttt{CS-B-ROUT-0027}). A \emph{universal traveling salesperson order} fixes a single strict total order $\prec$ on the Euclidean unit square $[0,1]^2$ in advance and visits any finite demand set $S \subseteq [0,1]^2$ in the induced linear order, incurring path length $\mathrm{cost}_\prec(S)$. We formalize an explicit strict total order based on dyadic Morton (Z-order) bit-interleaving and prove that its competitive ratio against the optimal traveling salesperson path $\mathrm{OPT}(S)$ is at most $81 \ln n$ for every $n \ge 2$ and every subset $S \subseteq [0,1]^2$ of size at most $n$. Our Lean~4 proof avoids continuous space-filling curve parametrizations altogether: it defines the Morton order directly via infinite quadrant-digit sequences, establishes a cell-contiguity property for dyadic boxes, and bounds the $j$-th longest tour edge by $27\,\mathrm{OPT}(S)/(j+1)$ via a $9$-coloring modulo-$3$ cell-separation packing argument before summing with Mathlib's harmonic-number inequality.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In the \emph{universal traveling salesperson problem} (UTSP) on the Euclidean unit square $[0,1]^2$, an algorithm must commit to a single master linear order $\prec$ on $[0,1]^2$ without knowing which finite subset of points $S \subseteq [0,1]^2$ will later require service. When a demand set $S$ of size $m \le n$ arrives, the tour simply visits the points of $S$ in the order induced by $\prec$, avoiding the computational overhead of re-solving an NP-hard routing instance from scratch.
+
+The quality of a universal order $\prec$ is measured by its worst-case \emph{competitive ratio}
+\[
+  \rho_n(\prec) \coloneqq \sup_{\substack{S \subseteq [0,1]^2 \\ |S| \le n}} \frac{\mathrm{cost}_\prec(S)}{\mathrm{OPT}(S)},
+\]
+where $\mathrm{cost}_\prec(S)$ is the Euclidean length of the polygonal path visiting $S$ in $\prec$-order and $\mathrm{OPT}(S)$ is the minimum Euclidean length of any path through $S$.
+
+Platzman and Bartholdi~\cite{platzman1989} introduced the celebrated space-filling curve heuristic, proving that the order $\prec_{\mathrm{BP}}$ induced by the Sierpi\'nski space-filling curve satisfies $\rho_n(\prec_{\mathrm{BP}}) = O(\log n)$. Shortly afterward, Bertsimas and Grigni~\cite{bertsimas1989} proved that $\rho_n(\prec_{\mathrm{BP}}) = \Omega(\log n)$ and formulated the influential \textbf{Bertsimas--Grigni conjecture}: \emph{every} linear order $\prec$ on $[0,1]^2$ has competitive ratio $\rho_n(\prec) = \Omega(\log n)$.
+
+Over nearly four decades, steady progress has been made on lower bounds for arbitrary orders, yet the full conjecture remains open:
+\begin{itemize}
+  \item Hajiaghayi, Kleinberg, and Leighton~\cite{hkl2006} proved the first super-constant lower bound $\rho_n(\prec) = \Omega\bigl((\log n / \log\log n)^{1/6}\bigr)$ for all linear orders on $[0,1]^2$.
+  \item Eades and Mestre~\cite{eades2020} established the tight $\Omega(\log n)$ lower bound for the restricted class of \emph{hierarchical} orders.
+  \item Kravaris~\cite{kravaris2026} recently improved the general lower bound to $\rho_n(\prec) = \Omega\bigl(\sqrt{\log n / \log\log n}\bigr)$ and identified the exponent $1/2$ as a natural barrier of current methods.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Competitive ratio bounds for the universal traveling salesperson problem on $[0,1]^2$.}
+\label{tab:utsp-landscape}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Result / Source & Competitive Ratio $\rho_n(\prec)$ & Scope & Status \\
+\midrule
+Platzman--Bartholdi~\cite{platzman1989} & $\rho_n(\prec_{\mathrm{BP}}) = O(\log n)$ & Sierpi\'nski order & Classical upper \\
+Bertsimas--Grigni~\cite{bertsimas1989} & $\rho_n(\prec_{\mathrm{BP}}) = \Omega(\log n)$ & Sierpi\'nski order & Tight for BP \\
+Hajiaghayi--Kleinberg--Leighton~\cite{hkl2006} & $\Omega((\log n/\log\log n)^{1/6})$ & All linear orders & Superseded \\
+Kravaris~\cite{kravaris2026} & $\Omega(\sqrt{\log n / \log\log n})$ & All linear orders & Best general lower \\
+\texttt{CS-B-ROUT-0027} (\texttt{upper}) & $\rho_n(\prec_{\mathrm{Morton}}) \le 81 \ln n$ & Dyadic Morton order & Formalized here \\
+Bertsimas--Grigni Conjecture (\texttt{whole}) & $\rho_n(\prec) = \Omega(\log n)$? & All linear orders & Open \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This report documents the complete Lean~4 proof of the \texttt{upper} track (\texttt{Boundless.Problems.Curated.UniversalTspBertsimasGrigni.Upper}), authored by \texttt{tonerio}. Rather than formalizing the topological Sierpi\'nski curve, the proof works directly with the discrete dyadic Morton (Z-order) lexicographic order on $\mathbb{R}^2$, yielding a completely elementary, self-contained proof of the explicit bound $\rho_n(\prec_{\mathrm{Morton}}) \le 81 \ln n$ for all $n \ge 2$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $P \coloneqq \mathrm{Fin}\,2 \to \mathbb{R}$ denote the Euclidean plane $\mathbb{R}^2$ equipped with the standard Euclidean metric $\mathrm{dist}(p, q) = \sqrt{(p_0 - q_0)^2 + (p_1 - q_1)^2}$, and let $\mathrm{InSquare}(p)$ denote the predicate $0 \le p_0 \le 1 \wedge 0 \le p_1 \le 1$.
+
+\begin{definition}[Path length and sorted sequences]
+For any sequence $s : \mathrm{Fin}\,m \to P$, its \emph{path length} is
+\[
+  \mathrm{pathLength}(s) \coloneqq \sum_{i = 0}^{m - 2} \mathrm{dist}\bigl(s(i),\, s(i+1)\bigr)
+\]
+(defined as $0$ when $m \le 1$). Given a strict total order $\prec$ on $P$, a sequence $s : \mathrm{Fin}\,m \to P$ is \emph{sorted by $\prec$} (written $\mathrm{SortedBy}\,\prec\,s$) if $i < j \implies s(i) \prec s(j)$ for all $i, j \in \mathrm{Fin}\,m$.
+\end{definition}
+
+\begin{definition}[Dyadic cells and Morton order]
+For each scale $k \in \mathbb{N}$ and coordinate $x \in \mathbb{R}$, define the dyadic cell coordinate, $2$D cell, binary bit, and quadrant digit by
+\[
+  \mathrm{cellCoord}_k(x) \coloneqq \lfloor 2^k (x/2) \rfloor \in \mathbb{Z}, \qquad \mathrm{cell}_k(p) \coloneqq \bigl(\mathrm{cellCoord}_k(p_0),\, \mathrm{cellCoord}_k(p_1)\bigr),
+\]
+\[
+  \mathrm{bit}_k(x) \coloneqq \bigl(\mathrm{cellCoord}_{k+1}(x) \bmod 2\bigr) \in \{0, 1\}, \qquad \mathrm{dig}_k(p) \coloneqq 2\,\mathrm{bit}_k(p_0) + \mathrm{bit}_k(p_1) \in \{0, 1, 2, 3\}.
+\]
+The \emph{Morton order} $p \prec_{\mathrm{M}} q$ holds if either $\mathrm{cell}_0(p) <_{\mathrm{lex}} \mathrm{cell}_0(q)$, or $\mathrm{cell}_0(p) = \mathrm{cell}_0(q)$ and at the least scale $k \in \mathbb{N}$ where $\mathrm{dig}_k(p) \ne \mathrm{dig}_k(q)$, we have $\mathrm{dig}_k(p) < \mathrm{dig}_k(q)$.
+\end{definition}
+
+Note that dividing by $2$ in $\mathrm{cellCoord}_k(x) = \lfloor 2^k (x/2) \rfloor$ places the entire closed unit square $[0,1]^2$ inside the single coarse cell $\mathrm{cell}_0(p) = (0, 0)$ (except points with $p_i = 1$, which lie in $\{0\}$ since $1/2 < 1$! Indeed, for all $x \in [0,1]$, $0 \le x/2 \le 1/2 < 1$, so $\mathrm{cellCoord}_0(x) = 0$ identically on $[0,1]^2$).
+
+\begin{theorem}[Explicit $81 \ln n$ competitive ratio for Morton order]\label{thm:main-utsp}
+The relation $\prec_{\mathrm{M}}$ is a strict total order on $P = \mathbb{R}^2$. Moreover, for every integer $n \ge 2$, every $m \le n$, every sequence $s : \mathrm{Fin}\,m \to [0,1]^2$ sorted by $\prec_{\mathrm{M}}$, and every permutation $\sigma \in \mathrm{Sym}(\mathrm{Fin}\,m)$,
+\[
+  \mathrm{pathLength}(s) \le 81 \ln(n) \cdot \mathrm{pathLength}(s \circ \sigma).
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof follows a clean rank-based edge-charging argument pioneered by Platzman--Bartholdi and streamlined here for dyadic Morton cells:
+
+\begin{enumerate}
+  \item \textbf{Strict total order and dyadic cell contiguity.} Because $\mathrm{cellCoord}_{k+1}(x) = 2\,\mathrm{cellCoord}_k(x) + \mathrm{bit}_k(x)$, two points lie in the same scale-$k$ cell $\mathrm{cell}_k(p) = \mathrm{cell}_k(q)$ if and only if $\mathrm{cell}_0(p) = \mathrm{cell}_0(q)$ and $\mathrm{dig}_j(p) = \mathrm{dig}_j(q)$ for all $j < k$. This implies both injectivity of the digit key (giving trichotomy and strict total order of $\prec_{\mathrm{M}}$) and \emph{cell contiguity}: if $p_1 \prec_{\mathrm{M}} p_2 \prec_{\mathrm{M}} p_3$ and $\mathrm{cell}_k(p_1) = \mathrm{cell}_k(p_3)$, then $\mathrm{cell}_k(p_2) = \mathrm{cell}_k(p_1)$. Consequently, along any $\prec_{\mathrm{M}}$-sorted sequence $s$, whenever a step $(s(i), s(i+1))$ exits a scale-$k$ cell, the tour never returns to $\mathrm{cell}_k(s(i))$, so the cells $\{\mathrm{cell}_k(s(i))\}$ of all cross-cell jumps are pairwise distinct!
+  \item \textbf{Descending edge sorting and scale matching.} Sort the $m' = m - 1$ tour edge lengths $e_i = \mathrm{dist}(s(i), s(i+1))$ in non-increasing order $e(\tau_0) \ge e(\tau_1) \ge \dots \ge e(\tau_{m'-1})$. For any rank $j \in \{0, \dots, m'-1\}$ with $e(\tau_j) > 0$, since all points lie in $[0,1]^2$ we have $e(\tau_j) \le \sqrt{2} < 3$, so there exists a unique integer scale $k \ge 0$ with
+  \[
+    \frac{3}{2^k} \le e(\tau_j) < \frac{6}{2^k}.
+  \]
+  Any two points in the same scale-$k$ cell lie at Euclidean distance $< \frac{2\sqrt{2}}{2^k} < \frac{3}{2^k}$. Hence all $j + 1$ top edges $\tau_0, \dots, \tau_j$ (each of length $\ge 3/2^k$) must be cross-cell jumps at scale $k$, so their starting endpoints lie in $j + 1$ \emph{pairwise distinct} scale-$k$ cells!
+  \item \textbf{Modulo-$3$ cell coloring and separation packing.} Partition the $j+1$ distinct cells into $9$ residue classes according to $(\mathrm{cellCoord}_k(p_0) \bmod 3,\, \mathrm{cellCoord}_k(p_1) \bmod 3) \in \mathrm{Fin}\,3 \times \mathrm{Fin}\,3$. By the pigeonhole principle, some residue class $B$ contains at least $\lceil (j+1)/9 \rceil$ distinct cells. Any two distinct cells in the same mod-$3$ class differ by at least $3$ in at least one coordinate, so any two points in them are separated by Euclidean distance at least $4 / 2^k$.
+  \item \textbf{Charging to $\mathrm{OPT}$ and harmonic summation.} Any path visiting $|B|$ points pairwise at distance $\ge 4/2^k$ has length at least $(|B| - 1) \cdot 4/2^k$ (and at least $e(\tau_j) \ge 3/2^k$ whenever $|B| \ge 1$ and $e(\tau_j) > 0$). Combining the two cases gives $e(\tau_j) \le \frac{27}{j+1}\,\mathrm{pathLength}(s \circ \sigma)$. Summing over $j = 0, \dots, m'-1$ gives $\mathrm{pathLength}(s) \le 27 H_{m'}\,\mathrm{OPT} \le 27(1 + \ln n)\,\mathrm{OPT} \le 81 \ln(n)\,\mathrm{OPT}$ for $n \ge 2$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Dyadic Cells and Contiguity of the Morton Order}
+
+\begin{lemma}[Dyadic prefix equivalence and injectivity]\label{lem:prefix}
+For all $k \in \mathbb{N}$ and $p, q \in P$:
+\begin{enumerate}
+  \item $\mathrm{cell}_k(p) = \mathrm{cell}_k(q) \iff \mathrm{cell}_0(p) = \mathrm{cell}_0(q) \wedge \forall j < k,\; \mathrm{dig}_j(p) = \mathrm{dig}_j(q)$.
+  \item If $\mathrm{cell}_k(p) = \mathrm{cell}_k(q)$, then $|p_i - q_i| < 2 / 2^k$ for $i \in \{0, 1\}$, and therefore $\mathrm{dist}(p, q) < 3 / 2^k$.
+  \item If $\mathrm{cell}_0(p) = \mathrm{cell}_0(q)$ and $\mathrm{dig}_k(p) = \mathrm{dig}_k(q)$ for all $k \in \mathbb{N}$, then $p = q$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Part~(1) follows by induction on $k$ from $\mathrm{cellCoord}_{k+1}(x) = 2\,\mathrm{cellCoord}_k(x) + (\mathrm{cellCoord}_{k+1}(x) \bmod 2)$ and the bijection between pairs of bits in $\{0,1\}^2$ and digits in $\{0,1,2,3\}$. For~(2), $\mathrm{cellCoord}_k(p_i) = \mathrm{cellCoord}_k(q_i) = a$ implies $a \le 2^k(p_i/2) < a+1$ and $a \le 2^k(q_i/2) < a+1$, so $|p_i - q_i| < 2/2^k$; hence $\mathrm{dist}(p, q)^2 < 8 / 4^k < 9 / 4^k = (3/2^k)^2$. Part~(3) follows immediately from~(2) since $2/2^k \to 0$ as $k \to \infty$.
+\end{proof}
+
+\begin{lemma}[Strict total order and cell contiguity]\label{lem:contiguity}
+The relation $\prec_{\mathrm{M}}$ is a strict total order on $P$. Moreover, if $p_1 \prec_{\mathrm{M}} p_2 \prec_{\mathrm{M}} p_3$ and $\mathrm{cell}_k(p_1) = \mathrm{cell}_k(p_3)$, then $\mathrm{cell}_k(p_2) = \mathrm{cell}_k(p_1)$. Consequently, for any $\prec_{\mathrm{M}}$-sorted sequence $s : \mathrm{Fin}(m+1) \to P$, the map $i \mapsto \mathrm{cell}_k(s(i))$ is injective on the set of cross-cell jump indices $\{i : \mathrm{cell}_k(s(i)) \ne \mathrm{cell}_k(s(i+1))\}$.
+\end{lemma}
+\begin{proof}
+Irreflexivity, transitivity, and trichotomy follow directly from the lexicographic comparison on $\mathrm{cell}_0(p)$ followed by the least differing index $k$ of $\mathrm{dig}_k(p)$ (using \Cref{lem:prefix}(3)). For contiguity, $\mathrm{cell}_0(p_1) \le_{\mathrm{lex}} \mathrm{cell}_0(p_2) \le_{\mathrm{lex}} \mathrm{cell}_0(p_3) = \mathrm{cell}_0(p_1)$ forces $\mathrm{cell}_0(p_2) = \mathrm{cell}_0(p_1)$. If $\mathrm{dig}_j(p_2) \ne \mathrm{dig}_j(p_1)$ for some $j < k$, let $j_0 < k$ be minimal; then $p_1 \prec_{\mathrm{M}} p_2$ forces $\mathrm{dig}_{j_0}(p_1) < \mathrm{dig}_{j_0}(p_2)$, while $p_2 \prec_{\mathrm{M}} p_3$ and $\mathrm{dig}_j(p_3) = \mathrm{dig}_j(p_1)$ for all $j < k$ force $\mathrm{dig}_{j_0}(p_2) < \mathrm{dig}_{j_0}(p_1)$, a contradiction.
+
+For injectivity on jumps, if $i_1 < i_2$ were two jump indices with $\mathrm{cell}_k(s(i_1)) = \mathrm{cell}_k(s(i_2))$, then $i_1 + 1 \le i_2$ implies either $s(i_1 + 1) = s(i_2)$ (giving $\mathrm{cell}_k(s(i_1+1)) = \mathrm{cell}_k(s(i_1))$, contradicting that $i_1$ is a jump) or $s(i_1) \prec_{\mathrm{M}} s(i_1 + 1) \prec_{\mathrm{M}} s(i_2)$, where contiguity again forces $\mathrm{cell}_k(s(i_1+1)) = \mathrm{cell}_k(s(i_1))$, contradiction.
+\end{proof}
+
+\subsection{Modulo-$3$ Separation and Rank-Based Edge Bound}
+
+\begin{lemma}[Separation of congruent cells and subpath lower bound]\label{lem:sep}
+Let $k \in \mathbb{N}$. If $p, q \in P$ satisfy $\mathrm{cell}_k(p) \ne \mathrm{cell}_k(q)$ and $\mathrm{cell}_k(p) \equiv \mathrm{cell}_k(q) \pmod{3}$ componentwise, then $\mathrm{dist}(p, q) \ge 4 / 2^k$. Moreover, for any sequence $u : \mathrm{Fin}(m+1) \to P$ and any subset $B \subseteq \mathrm{Fin}(m+1)$ whose points are pairwise at distance at least $r \ge 0$,
+\[
+  (|B| - 1)\, r \le \mathrm{pathLength}(u).
+\]
+\end{lemma}
+\begin{proof}
+Since $\mathrm{cell}_k(p) \ne \mathrm{cell}_k(q)$ and both coordinates agree modulo $3$, in at least one coordinate $i \in \{0,1\}$ we have $|\mathrm{cellCoord}_k(p_i) - \mathrm{cellCoord}_k(q_i)| \ge 3$. Since $a \le 2^k(x/2) < a+1$ and $b \le 2^k(y/2) < b+1$ with $|a - b| \ge 3$ implies $|2^k(x/2) - 2^k(y/2)| \ge 2$, we obtain $|p_i - q_i| \ge 4/2^k$, and hence $\mathrm{dist}(p, q) \ge 4/2^k$.
+
+For the subpath bound, list the elements of $B$ in strictly increasing order $b_0 < b_1 < \dots < b_{|B|-1}$. By the triangle inequality, $\mathrm{dist}(u(b_t), u(b_{t+1}))$ is at most the length of the subpath of $u$ from $b_t$ to $b_{t+1}$. Summing over $t = 0, \dots, |B|-2$ covers disjoint edge intervals of $u$, yielding $(|B|-1)r \le \mathrm{pathLength}(u)$.
+\end{proof}
+
+\begin{lemma}[Per-rank edge bound]\label{lem:rank-bound}
+Let $s : \mathrm{Fin}(m'+1) \to [0,1]^2$ be $\prec_{\mathrm{M}}$-sorted, let $\sigma \in \mathrm{Sym}(\mathrm{Fin}(m'+1))$, let $e_i = \mathrm{dist}(s(i), s(i+1))$, and let $\tau = \mathrm{Tuple.sortDesc}(e)$. Then for every $j \in \mathrm{Fin}(m'+1)$ (with $0$-indexed value $j$),
+\[
+  e(\tau_j) \le \frac{27}{j + 1}\,\mathrm{pathLength}(s \circ \sigma).
+\]
+\end{lemma}
+\begin{proof}
+If $e(\tau_j) = 0$, the inequality holds trivially. Otherwise $0 < e(\tau_j) \le \sqrt{2} < 3$, so choose $k \in \mathbb{N}$ with $3/2^k \le e(\tau_j) < 6/2^k$. Every index $r \le j$ satisfies $e(\tau_r) \ge e(\tau_j) \ge 3/2^k$, so by \Cref{lem:prefix}(2), $\tau_r$ is a cross-cell jump at scale $k$. By \Cref{lem:contiguity}, the $j+1$ starting points $\{s(\tau_r) : r \le j\}$ lie in $j+1$ distinct scale-$k$ cells.
+
+Mapping each index $r \le j$ to the residue pair $(\mathrm{cell}_k(s(\tau_r)) \bmod 3) \in \mathrm{Fin}\,3 \times \mathrm{Fin}\,3$, the pigeonhole principle yields a subset $B$ of indices with $9|B| \ge j + 1$ whose points all lie in distinct, pairwise mod-$3$-congruent scale-$k$ cells. By \Cref{lem:sep}, pulling $B$ back through $\sigma^{-1}$ into the optimal path $u = s \circ \sigma$ gives $(|B| - 1)\cdot (4/2^k) \le \mathrm{OPT}$, where $\mathrm{OPT} = \mathrm{pathLength}(s \circ \sigma)$.
+\begin{itemize}
+  \item \textbf{Case $|B| = 1$:} Then $j + 1 \le 9$. Since $s(\tau_j)$ and $s(\tau_j + 1)$ both appear in $u$, $\mathrm{OPT} \ge e(\tau_j)$, so $(j+1) e(\tau_j) \le 9\,\mathrm{OPT} \le 27\,\mathrm{OPT}$.
+  \item \textbf{Case $|B| \ge 2$:} Then $2(|B| - 1) \ge |B|$, so $j + 1 \le 9|B| \le 18(|B| - 1)$. Multiplying by $6/2^k > e(\tau_j)$ gives
+  \[
+    (j + 1)\,e(\tau_j) \le 18(|B| - 1) \cdot \frac{6}{2^k} = 27 \cdot (|B| - 1) \cdot \frac{4}{2^k} \le 27\,\mathrm{OPT}.
+  \]
+\end{itemize}
+Dividing by $j + 1$ completes the proof.
+\end{proof}
+
+\subsection{Completion of the Proof of \Cref{thm:main-utsp}}
+
+\begin{proof}[Proof of \Cref{thm:main-utsp}]
+If $m \le 1$, $\mathrm{pathLength}(s) = 0$ and the bound is trivial. Write $m = m' + 1 \ge 2$ with $m' + 1 \le n$. Reindexing by $\tau = \mathrm{Tuple.sortDesc}(e)$ and applying \Cref{lem:rank-bound},
+\[
+  \mathrm{pathLength}(s) = \sum_{j = 0}^{m'-1} e(\tau_j) \le 27\,\mathrm{OPT} \sum_{j = 0}^{m'-1} \frac{1}{j+1} = 27\,H_{m'}\,\mathrm{OPT}.
+\]
+By Mathlib's harmonic-number bound (\texttt{harmonic\_le\_one\_add\_log}), $H_{m'} \le 1 + \ln(m') \le 1 + \ln n$. Since $n \ge 2$, we have $\ln n \ge \ln 2 > 1/2$ (\texttt{Real.log\_two\_gt\_d9}), whence $1 + \ln n \le 3 \ln n$. Therefore $\mathrm{pathLength}(s) \le 27 \cdot (3 \ln n)\,\mathrm{OPT} = 81 \ln(n)\,\mathrm{OPT}$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative comparison of harmonic bound $27 H_{n-1}$ and the formalized bound $81 \ln n$.}
+\label{tab:utsp-values}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Number of points $n$ & Harmonic number $H_{n-1}$ & Tighter $27 H_{n-1}$ & Formalized $81 \ln n$ \\
+\midrule
+$2$ & $1.000$ & $27.0$ & $56.1$ \\
+$10$ & $2.829$ & $76.4$ & $186.5$ \\
+$100$ & $5.177$ & $139.8$ & $373.0$ \\
+$1{,}000$ & $7.484$ & $202.1$ & $559.5$ \\
+$10^6$ & $14.393$ & $388.6$ & $1{,}119.1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The Morton-order formalization highlights an instructive trade-off between algorithmic elegance and formalization economy: while the Sierpi\'nski curve order of Platzman--Bartholdi achieves a smaller leading constant (because adjacent cells share edges rather than jumping across Z-order corners), the dyadic Morton order achieves the same asymptotic $O(\log n)$ competitive ratio using only integer floor arithmetic and base-$4$ digit comparisons, avoiding all recursive curve geometry.
+
+The constant $81$ in \Cref{thm:main-utsp} is deliberately conservative: tightening the cell-diameter ratio from $3/2^k$ to $2\sqrt{2}/2^k$, improving the mod-$3$ grid coloring to a $2$-separated packing, and using $H_{n-1} \le \ln n + \gamma$ would reduce the leading constant substantially without changing the $\Theta(\log n)$ scaling. Meanwhile, the core Bertsimas--Grigni conjecture---closing the gap between Kravaris's $\Omega(\sqrt{\log n / \log\log n})$ lower bound and the $O(\log n)$ upper bound for \emph{arbitrary} linear orders on $[0,1]^2$---remains a major open problem in combinatorial optimization and geometric algorithms.
+
+\section{Formal Verification and Audit Trail}
+
+The formal proof was submitted in \texttt{proofs/CS-B-ROUT-0027.upper.lean} (670 lines, commit \texttt{d62e1b5fcbf82067da0298c55ed4c10881352b26}) and verified by the Boundless Research cloud Comparator against \texttt{Boundless.Problems.Curated.UniversalTspBertsimasGrigni.Upper}.
+
+\begin{table}[ht]
+\centering
+\caption{Audit map between paper results and Lean~4 declarations in \texttt{CS-B-ROUT-0027.upper.lean}.}
+\label{tab:utsp-audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{lem:prefix} & \texttt{cell\_eq\_iff\_prefix}, \texttt{dist\_lt\_of\_cell\_eq} & Dyadic prefix \& diameter $< 3/2^k$ \\
+\Cref{lem:contiguity} & \texttt{isStrictTotalOrder\_mortonLt}, \texttt{cell\_injOn\_jumps} & Strict total order \& jump injectivity \\
+\Cref{lem:sep} & \texttt{dist\_ge\_of\_same\_mod3}, \texttt{subset\_sep\_le\_pathLength} & Mod-$3$ separation $\ge 4/2^k$ \\
+\Cref{lem:rank-bound} & \texttt{sorted\_edge\_bound} & $e(\tau_j) \le 27\,\mathrm{OPT}/(j+1)$ \\
+\Cref{thm:main-utsp} & \texttt{BR.solution} & Target \texttt{UniversalTspBertsimasGrigni.Upper} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Formalization module:} \texttt{Boundless.Problems.Curated.UniversalTspBertsimasGrigni}
+  \item \textbf{Verified target:} \texttt{Boundless.Problems.Curated.UniversalTspBertsimasGrigni.Upper}
+  \item \textbf{Proof file \& commit:} \texttt{proofs/CS-B-ROUT-0027.upper.lean} (\texttt{d62e1b5fcbf82067da0298c55ed4c10881352b26})
+  \item \textbf{Axiom hygiene:} Standard Lean~4/Mathlib axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}); zero \texttt{sorry} or custom axioms.
+  \item \textbf{Cloud Comparator run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51776503994}
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{bertsimas1989}
+D.~J.~Bertsimas and M.~Grigni, \emph{Worst-case examples for the spacefilling curve heuristic for the Euclidean traveling salesman problem}, Operations Research Letters \textbf{8} (1989), 241--244.
+
+\bibitem{eades2020}
+P.~Eades and J.~Mestre, \emph{An optimal lower bound for hierarchical universal TSP}, Proceedings of COCOON 2020, LNCS \textbf{12273} (2020), 217--229.
+
+\bibitem{hkl2006}
+M.~T.~Hajiaghayi, R.~Kleinberg, and T.~Leighton, \emph{Improved lower and upper bounds for universal TSP in planar metrics}, Proceedings of SODA 2006, 649--658.
+
+\bibitem{kravaris2026}
+C.~Kravaris, \emph{Lower bounds for the universal TSP on the plane}, arXiv:2412.16448 (revised June 2026), \url{https://arxiv.org/abs/2412.16448}.
+
+\bibitem{platzman1989}
+L.~K.~Platzman and J.~J.~Bartholdi~III, \emph{Spacefilling curves and the planar travelling salesman problem}, Journal of the ACM \textbf{36} (1989), 719--737.
+\end{thebibliography}
+
+\end{document}
