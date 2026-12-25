@@ -1,0 +1,15 @@
+# Guo–Wang–Zhang conjecture: do Hörmander-type oscillatory integral operators satisfying Bourgain's condition obey the Fourier restriction bounds $\|T_Nf\|_q\lesssim N^{-n/q}\|f\|_\infty$ for all $q>\frac{2n}{n-1}$?
+
+## Question
+
+Let $n\ge3$, let $\varphi$ be a smooth real phase on $B^n\times B^{n-1}$ and $a$ a smooth amplitude supported in $B^n\times B^{n-1}$. Assume (H1) $\operatorname{rank}\nabla_x\nabla_\xi\varphi=n-1$ everywhere and (H2) $\det\nabla^2_\xi\langle\nabla_x\varphi(x;\xi),G_0(x;\xi_0)\rangle|_{\xi=\xi_0}\ne0$ on $\operatorname{supp}a$, where $G_0=\bigwedge_{j=1}^{n-1}\partial_{\xi_j}\nabla_x\varphi$. Write $V=G_0$ and say that Bourgain's condition holds at $(x_0;\xi_0)$ if $((V\cdot\nabla_x)^2\nabla^2_\xi\varphi)(x_0;\xi_0)$ is a scalar multiple of $((V\cdot\nabla_x)\nabla^2_\xi\varphi)(x_0;\xi_0)$. Let $T_Nf(x)=\int e^{iN\varphi(x;\xi)}f(\xi)a(x;\xi)\,d\xi$. If Bourgain's condition holds at every point of $\operatorname{supp}a$, is it true that for every $q>\frac{2n}{n-1}$ there is $C=C(\varphi,a,q)$ with $\|T_Nf\|_{L^q(\mathbb R^n)}\le CN^{-n/q}\|f\|_{L^\infty}$ for all $N\ge1$ and all $f$?
+
+## Known
+
+Guo, Wang and Zhang (arXiv:2210.05851, Invent. Math. 2024) introduced Bourgain's condition (originally phrased through normal forms; their Theorem 2.1 gives the intrinsic form used above), proved that if it fails at some point of $\operatorname{supp}a$ then the bound may fail for every $q<q_{n,1}=\frac{2(2n^2+n-1)}{2n^2-n-2}$ (extending Bourgain's three-dimensional counterexample), proved under the condition the bound for a range of $q$ extending the Hickman–Zahl range for the restriction problem, and wrote: "We conjecture that for Hörmander-type oscillatory integral operators satisfying Bourgain's condition, they satisfy the same $L^p$ bounds as in the Fourier Restriction Conjecture." For general phases satisfying (H1) and positive-definite (H2) the sharp range is $q>q_{n,\mathrm{GHI}}$ (Guth, Hickman and Iliopoulou). For $n=2$ every Hörmander phase satisfies the bound for $q>4$ (Carleson–Sjölin, Hörmander). Nadjimzadah (arXiv:2511.10918) reduced the sticky case of the associated curved Kakeya problem to the sticky case of classical Kakeya, describing this as support for the conjecture, and constructed phases satisfying Bourgain's condition whose curve families cannot be straightened; Guo, Guth, Nadjimzadah, Shen and Zhang (arXiv:2607.27629) and Nadjimzadah (arXiv:2609.06299) study the curved Kakeya side. The paraboloid phase $\langle x',\xi\rangle+t|\xi|^2$ satisfies all hypotheses, so the conjecture implies the Fourier restriction conjecture (MATH-AN-AN-0078 for $d\ge4$); it also implies the Bochner–Riesz conjecture. arXiv and web searches in December 2026 found no resolution.
+
+## Sources
+
+- [A dichotomy for Hörmander-type oscillatory integral operators (Guo, Wang, Zhang)](https://arxiv.org/abs/2210.05851)
+- [Bourgain's condition, sticky Kakeya, and new examples (Nadjimzadah)](https://arxiv.org/abs/2511.10918)
+- [Curved Kakeya problems and the projective geometry of paths (Guo, Guth, Nadjimzadah, Shen, Zhang)](https://arxiv.org/abs/2607.27629)
