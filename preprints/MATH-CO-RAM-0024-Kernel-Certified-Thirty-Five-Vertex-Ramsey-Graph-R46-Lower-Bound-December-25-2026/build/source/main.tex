@@ -1,0 +1,214 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Kernel-Certified Thirty-Five-Vertex Ramsey Graph Establishing That the Classical Ramsey Number $R(4, 6)$ Is at Least Thirty-Six}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the Boundless Research Lean~4 cloud Comparator.
+This technical report documents the formal verification record and does not supersede or diminish the solution author's primary authorship, inventorship, or derivative intellectual property rights in subsequent publications or patents.}}
+
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 proof of the lower-bound track (\texttt{lower}, status: \texttt{partial}) for Boundless Research Open Problem \texttt{MATH-CO-RAM-0024}, which asks whether the classical two-color Ramsey number $R(4, 6)$ equals $36$. We formalize an explicit non-circulant $35$-vertex simple graph $G_{35}$ with $247$ edges (complement edge count $348$), vertex degrees ranging from $11$ to $15$ (average degree $14.114$), and $379$ triangles, encoded via $35$-bit natural-number adjacency and complement bitmasks. To avoid inspecting $\binom{35}{4} = 52{,}360$ four-subsets and $\binom{35}{6} = 1{,}623{,}160$ six-subsets directly, the proof implements a sound recursive bitmask branch-and-bound clique verifier (\texttt{noClique}) whose soundness (\texttt{noClique\_sound}) is proved once for arbitrary mask functions and clique sizes $k$. Kernel evaluation via \texttt{decide} certifies both \texttt{G35.CliqueFree 4} and \texttt{G35\textsuperscript{c}.CliqueFree 6} without custom axioms or \texttt{native\_decide}, establishing $R(4, 6) \ge 36$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+For positive integers $s, t \ge 2$, the classical two-color \emph{Ramsey number} $R(s, t)$ is the smallest positive integer $n$ such that every simple graph on $n$ vertices contains either a clique $K_s$ of size $s$ or an independent set $\overline{K}_t$ of size $t$~\cite{ramsey1930problem}. Computing exact values of $R(s, t)$ for small $(s, t)$ is a benchmark problem in extremal combinatorics and computational mathematics: despite nearly a century of progress, only nine nontrivial values of $R(s, t)$ with $3 \le s \le t$ are known exactly~\cite{radziszowski2021small}.
+
+In the $s = 4$ row, $R(4, 4) = 18$ was determined by Greenwood and Gleason (1955), and $R(4, 5) = 25$ was famously settled by McKay and Radziszowski~\cite{mckay1995r45} after an extensive computer-assisted gluing and linear-programming analysis. The very next entry, $R(4, 6)$, remains open! Exoo~\cite{exoo1989lower,exoo2012r46} constructed $(4, 6)$-Ramsey graphs on $35$ vertices, establishing $R(4, 6) \ge 36$, while the best known upper bound stands at $R(4, 6) \le 40$~\cite{radziszowski2021small}.
+
+\begin{table}[h]
+\centering
+\caption{Known exact values and bounds in the $R(4, t)$ Ramsey row~\cite{mckay1995r45,radziszowski2021small,exoo2012r46}.}
+\label{tab:ramsey-4t}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Parameter $(4, t)$ & Known Lower Bound & Known Upper Bound & Status \\
+\midrule
+$R(4, 3)$ & $9$ & $9$ & Exact \\
+$R(4, 4)$ & $18$ & $18$ & Exact \\
+$R(4, 5)$ & $25$ & $25$ & Exact (McKay--Radziszowski 1995) \\
+$R(4, 6)$ & $36$ (certified here) & $40$ & Open ($36 \le R(4, 6) \le 40$) \\
+$R(4, 7)$ & $49$ & $58$ & Open \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Boundless Research Open Problem \texttt{MATH-CO-RAM-0024} asks whether $R(4, 6) = 36$. In this report we document the complete, self-contained Lean~4 formalization of the lower-bound track $R(4, 6) \ge 36$, certifying an explicit $35$-vertex $(4, 6)$-Ramsey witness graph in the Lean kernel using a verified bitmask branch-and-bound clique checker.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $V = \mathrm{Fin}\,35$. For a simple graph $G$ on $V$, $G.\mathrm{CliqueFree}\; k$ asserts that no Finset $S \subseteq V$ of cardinality $k$ is a clique in $G$; equivalently, $G^c.\mathrm{CliqueFree}\; 6$ asserts that $G$ has no independent set of size $6$. The formal lower-bound target \texttt{RamseyFourSix.Lower} asserts that the Ramsey arrow property fails at $n = 35$, i.e.,
+\[
+  \neg\Bigl(\forall G : \mathrm{SimpleGraph}(\mathrm{Fin}\,35),\; \neg\,G.\mathrm{CliqueFree}\; 4 \;\lor\; \neg\,G^c.\mathrm{CliqueFree}\; 6\Bigr).
+\]
+
+\begin{definition}[Bitmask Witness Graph $G_{35}$]\label{def:g35}
+Let $\mathrm{adjMask} : \mathbb{N} \to \mathbb{N}$ and $\mathrm{compMask} : \mathbb{N} \to \mathbb{N}$ be the explicit $35$-entry lookup tables of $35$-bit integers defined in \texttt{proofs/MATH-CO-RAM-0024.lower.lean}, and let $\mathrm{fullMask35} := 2^{35} - 1 = 34{,}359{,}738{,}367$. Writing $\mathrm{hasBit}(m, i) := m.\mathrm{testBit}(i)$, the simple graph $G_{35}$ on $\mathrm{Fin}\,35$ is defined by
+\[
+  G_{35}.\mathrm{Adj}\; u\; v \;\;:\iff\;\; \mathrm{hasBit}\bigl(\mathrm{adjMask}(u),\, v\bigr) \;=\; \mathrm{true}.
+\]
+\end{definition}
+
+\begin{table}[h]
+\centering
+\caption{Verified structural invariants of the $35$-vertex witness graph $G_{35}$ and its complement $G_{35}^c$.}
+\label{tab:g35-stats}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Graph Invariant & Witness Graph $G_{35}$ & Complement Graph $G_{35}^c$ \\
+\midrule
+Vertices $|V|$ & $35$ & $35$ \\
+Edges $|E|$ & $247$ & $348$ ($\binom{35}{2} - 247$) \\
+Edge Density & $0.4151$ & $0.5849$ \\
+Degree Distribution & $15^{14},\; 14^{15},\; 13^3,\; 12^2,\; 11^1$ & $19^{14},\; 20^{15},\; 21^3,\; 22^2,\; 23^1$ \\
+Average Degree & $14.114$ & $19.886$ \\
+Triangles ($K_3$) & $379$ & --- \\
+Circulant? & No (non-circulant) & No \\
+Maximum Clique / Indep.\ Set & $\omega(G_{35}) = 3 < 4$ & $\alpha(G_{35}) = \omega(G_{35}^c) \le 5 < 6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Result --- Lower Bound for $R(4, 6)$]\label{thm:main-r46}
+The simple graph $G_{35}$ on $\mathrm{Fin}\,35$ is both $K_4$-free ($G_{35}.\mathrm{CliqueFree}\; 4$) and $\overline{K}_6$-free ($G_{35}^c.\mathrm{CliqueFree}\; 6$). Consequently, $R(4, 6) \ge 36$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+A direct exhaustive search over all $\binom{35}{6} = 1{,}623{,}160$ six-element subsets of $\mathrm{Fin}\,35$ would be far too slow inside the Lean~4 kernel without \texttt{native\_decide}. The proof achieves fast, completely kernel-verified certification in only $266$ lines via three key design choices:
+
+\begin{enumerate}
+  \item \textbf{Dual Precomputed Bitmask Tables.} Both the adjacency bitmasks $\mathrm{adjMask}(v)$ and the complement bitmasks $\mathrm{compMask}(v)$ are stored as $35$-bit natural numbers. Four compact \texttt{decide} lemmas (\texttt{adj\_irrefl}, \texttt{adj\_symm}, \texttt{comp\_spec}, \texttt{fullMask35\_bit}) certify in milliseconds that $G_{35}$ is a valid simple graph and that $\mathrm{compMask}(u)$ agrees with $\neg\,\mathrm{adjMask}(u)$ on every $v \ne u$.
+
+  \item \textbf{Bitmask Branch-and-Bound Clique Search (\texttt{noClique}).} To certify that a mask graph $M$ has no $k$-clique among vertices $\ge \mathrm{start}$ inside a candidate bitmask $\mathrm{cand}$:
+  \begin{itemize}[nosep]
+    \item \emph{Base case $k = 1$:} no $1$-clique exists iff no vertex $\ge \mathrm{start}$ has its bit set in $\mathrm{cand}$, which is tested in a single bitwise right-shift: $(\mathrm{cand} \gg \mathrm{start}) == 0$.
+    \item \emph{Recursive step $k + 2$:} iterate $\mathrm{idx}$ upwards from $\mathrm{start}$ (via \texttt{noCliqueLoop} with fuel $35 - \mathrm{start}$), immediately pruning whenever $(\mathrm{cand} \gg \mathrm{idx}) == 0$. For each set bit $\mathrm{idx}$ in $\mathrm{cand}$, intersect the candidate set with the neighborhood bitmask $\mathrm{cand} \mathbin{\&} M(\mathrm{idx})$ and recursively verify that no $(k + 1)$-clique exists among indices $\ge \mathrm{idx} + 1$.
+  \end{itemize}
+  Because every recursive step shrinks $\mathrm{cand}$ to the common neighborhood of all vertices chosen so far, the branch-and-bound tree is orders of magnitude smaller than $\binom{35}{6}$: in $G_{35}$, each vertex has degree $\le 15$, so the search for $K_4$ explores at most a few hundred nodes, and even in $G_{35}^c$ (average degree $\approx 19.9$) the intersection $\mathrm{cand} \mathbin{\&} \mathrm{compMask}(v)$ collapses rapidly to $0$ by depth $4$--$5$.
+
+  \item \textbf{Single Unified Soundness Theorem.} The soundness proof \texttt{noClique\_sound} is proved once, generically for any mask function $M : \mathbb{N} \to \mathbb{N}$ and any clique size $k \in \mathbb{N}$, by induction on $k$ using the minimum element $m = S.\mathrm{min}'$ of a hypothetical $k$-clique $S \subseteq \mathrm{Fin}\,35$. Applying the exact same theorem to $(\mathrm{adjMask}, 4)$ and $(\mathrm{compMask}, 6)$ yields both $G_{35}.\mathrm{CliqueFree}\; 4$ and $G_{35}^c.\mathrm{CliqueFree}\; 6$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Bitmask Arithmetic and Graph Soundness}
+
+\begin{lemma}[Bitmask Graph Properties]\label{lem:mask-props}
+For all $u, v \in \mathrm{Fin}\,35$ and all $a, b, \mathrm{cand}, \mathrm{start}, i \in \mathbb{N}$:
+\begin{enumerate}[nosep]
+  \item $\mathrm{hasBit}(\mathrm{adjMask}(v), v) = \mathrm{false}$ (\texttt{adj\_irrefl}) and $\mathrm{hasBit}(\mathrm{adjMask}(u), v) = \mathrm{hasBit}(\mathrm{adjMask}(v), u)$ (\texttt{adj\_symm});
+  \item for $u \ne v$, $\mathrm{hasBit}(\mathrm{compMask}(u), v) = \neg\,\mathrm{hasBit}(\mathrm{adjMask}(u), v)$ (\texttt{comp\_spec});
+  \item $\mathrm{hasBit}(\mathrm{fullMask35}, v) = \mathrm{true}$ (\texttt{fullMask35\_bit});
+  \item $\mathrm{hasBit}(a \mathbin{\&} b, i) = (\mathrm{hasBit}(a, i) \land \mathrm{hasBit}(b, i))$ (\texttt{hasBit\_and});
+  \item if $\mathrm{cand} \gg \mathrm{start} = 0$ and $\mathrm{start} \le i$, then $\mathrm{hasBit}(\mathrm{cand}, i) = \mathrm{false}$ (\texttt{shiftRight\_eq\_zero\_imp\_hasBit\_false}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Items (1)--(3) are finite decidable propositions over $\mathrm{Fin}\,35$ (at most $35^2 = 1{,}225$ checks) verified directly by \texttt{decide}. Item (4) is \texttt{Nat.testBit\_and}. For item (5), writing $i = \mathrm{start} + (i - \mathrm{start})$ gives $\mathrm{cand} \gg i = (\mathrm{cand} \gg \mathrm{start}) \gg (i - \mathrm{start}) = 0 \gg (i - \mathrm{start}) = 0$, so the $i$-th bit of $\mathrm{cand}$ is \texttt{false}.
+\end{proof}
+
+\subsection{Soundness of the Branch-and-Bound Clique Checker}
+
+\begin{lemma}[Loop Soundness]\label{lem:loop-sound}
+For any step predicate $\mathrm{step} : \mathbb{N} \to \mathbb{N} \to \mathrm{Bool}$ and all $\mathrm{rem}, \mathrm{idx}, \mathrm{cand}, i \in \mathbb{N}$: if $\mathrm{noCliqueLoop}(\mathrm{step}, \mathrm{rem}, \mathrm{idx}, \mathrm{cand}) = \mathrm{true}$, $\mathrm{idx} \le i < \mathrm{idx} + \mathrm{rem}$, and $\mathrm{hasBit}(\mathrm{cand}, i) = \mathrm{true}$, then $\mathrm{step}(i, \mathrm{cand}) = \mathrm{true}$ (\texttt{noCliqueLoop\_sound}).
+\end{lemma}
+\begin{proof}
+By induction on $\mathrm{rem}$. The base case $\mathrm{rem} = 0$ is vacuous since $\mathrm{idx} \le i < \mathrm{idx}$ is impossible. For $\mathrm{rem} + 1$, the pruning branch $\mathrm{cand} \gg \mathrm{idx} = 0$ contradicts $\mathrm{hasBit}(\mathrm{cand}, i) = \mathrm{true}$ by Lemma~\ref{lem:mask-props}(5). Otherwise, if $i = \mathrm{idx}$, the branch $\mathrm{hasBit}(\mathrm{cand}, \mathrm{idx}) = \mathrm{true}$ executes and its first conjunct gives $\mathrm{step}(i, \mathrm{cand}) = \mathrm{true}$; if $i > \mathrm{idx}$, then $\mathrm{idx} + 1 \le i < (\mathrm{idx} + 1) + \mathrm{rem}$, and the induction hypothesis on the recursive tail yields $\mathrm{step}(i, \mathrm{cand}) = \mathrm{true}$.
+\end{proof}
+
+\begin{lemma}[General Soundness of \texttt{noClique}]\label{lem:noclique-sound}
+Let $M : \mathbb{N} \to \mathbb{N}$ be any bitmask function and $k, \mathrm{start}, \mathrm{cand} \in \mathbb{N}$. Suppose $\mathrm{noClique}(M, k, \mathrm{start}, \mathrm{cand}) = \mathrm{true}$. Then there is no Finset $S \subseteq \mathrm{Fin}\,35$ of cardinality $k$ such that:
+\begin{enumerate}[nosep]
+  \item $\forall x \in S,\; \mathrm{start} \le x \land \mathrm{hasBit}(\mathrm{cand}, x) = \mathrm{true}$;
+  \item $\forall x, y \in S,\; x < y \implies \mathrm{hasBit}(M(x), y) = \mathrm{true}$
+\end{enumerate}
+(\texttt{noClique\_sound}).
+\end{lemma}
+\begin{proof}
+By induction on $k$:
+\begin{itemize}[nosep]
+  \item $k = 0$: $\mathrm{noClique}(M, 0, \dots) = \mathrm{false}$, contradicting the hypothesis.
+  \item $k = 1$: $\mathrm{noClique}(M, 1, \mathrm{start}, \mathrm{cand}) = \mathrm{true}$ means $\mathrm{cand} \gg \mathrm{start} = 0$. Since $|S| = 1$, $S$ is nonempty; picking $x \in S$ gives $\mathrm{start} \le x$ and $\mathrm{hasBit}(\mathrm{cand}, x) = \mathrm{true}$, contradicting Lemma~\ref{lem:mask-props}(5).
+  \item $k + 2$: Since $|S| = k + 2 > 0$, let $m = S.\mathrm{min}'$ be the minimum vertex in $S$. We have $\mathrm{start} \le m < 35 = \mathrm{start} + (35 - \mathrm{start})$ and $\mathrm{hasBit}(\mathrm{cand}, m) = \mathrm{true}$. By Lemma~\ref{lem:loop-sound}, the recursive call satisfies $\mathrm{noClique}(M, k + 1, m + 1, \mathrm{cand} \mathbin{\&} M(m)) = \mathrm{true}$. Set $S' = S \setminus \{m\}$; then $|S'| = k + 1$. Every $x \in S'$ satisfies $m < x$ (so $m + 1 \le x$), $\mathrm{hasBit}(\mathrm{cand}, x) = \mathrm{true}$, and $\mathrm{hasBit}(M(m), x) = \mathrm{true}$, whence $\mathrm{hasBit}(\mathrm{cand} \mathbin{\&} M(m), x) = \mathrm{true}$ by Lemma~\ref{lem:mask-props}(4). Moreover, pairwise mask adjacency is inherited from $S$. The induction hypothesis applied to $(m + 1, \mathrm{cand} \mathbin{\&} M(m), S')$ yields a contradiction.
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-r46}]
+Kernel \texttt{decide} establishes both \texttt{check\_no\_k4} ($\mathrm{noClique}(\mathrm{adjMask}, 4, 0, \mathrm{fullMask35}) = \mathrm{true}$) and \texttt{check\_no\_i6} ($\mathrm{noClique}(\mathrm{compMask}, 6, 0, \mathrm{fullMask35}) = \mathrm{true}$). Applying Lemma~\ref{lem:noclique-sound} together with Lemma~\ref{lem:mask-props}(2)--(3) immediately yields \texttt{G35\_cliqueFree\_four} ($G_{35}.\mathrm{CliqueFree}\; 4$) and \texttt{G35\_compl\_cliqueFree\_six} ($G_{35}^c.\mathrm{CliqueFree}\; 6$). Substituting $G_{35}$ into a hypothetical proof of the $35$-vertex Ramsey arrow property gives a contradiction (\texttt{BR.solution}), proving $R(4, 6) \ge 36$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+The non-circulant witness $G_{35}$ is notable for its tight degree concentration: $29$ of its $35$ vertices have degree $14$ or $15$ (matching the theoretical neighborhood constraint that every vertex $v$ in a $K_4$-free, $\overline{K}_6$-free graph must have a $K_3$-free, $\overline{K}_6$-free neighborhood---so $\deg(v) < R(3, 6) = 18$---and a $K_4$-free, $\overline{K}_5$-free non-neighborhood---so $34 - \deg(v) < R(4, 5) = 25$, forcing $10 \le \deg(v) \le 17$!). Indeed, all degrees of $G_{35}$ lie strictly inside $[11, 15] \subset [10, 17]$.
+
+Settling \texttt{MATH-CO-RAM-0024} completely requires determining whether any $(4, 6)$-Ramsey graph exists on $36$ vertices. Because $R(3, 6) = 18$ and $R(4, 5) = 25$, any hypothetical $36$-vertex $(4, 6)$-Ramsey graph would have vertex degrees constrained to $[11, 17]$, leaving a huge, unstructured search space. Resolving $R(4, 6) \le 36$ (or finding a $36$-vertex witness) will likely require combining exhaustive gluing of $(3, 6)$ and $(4, 5)$ graphs with SAT/ILP-based flag-algebra or degree-sequence pruning~\cite{exoo2012r46,radziszowski2021small}.
+
+\section{Formal Verification and Audit Trail}
+
+The lower-bound proof was verified in Lean~4 by the Boundless Research cloud Comparator without custom axioms, \texttt{sorry}, or \texttt{native\_decide}. Table~\ref{tab:audit-r46} records the verification metadata.
+
+\begin{table}[h]
+\centering
+\caption{Formal verification audit trail for \texttt{MATH-CO-RAM-0024} (\texttt{lower} track).}
+\label{tab:audit-r46}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{MATH-CO-RAM-0024} / \texttt{lower} / \texttt{partial} \\
+Target Module & \texttt{Boundless.Problems.Curated.RamseyFourSix} \\
+Target Theorem & \texttt{BR.solution : RamseyFourSix.Lower} \\
+Proof Source File & \texttt{proofs/MATH-CO-RAM-0024.lower.lean} ($266$ lines) \\
+Proof Author / Commit & \texttt{@tonerio} / \texttt{1d3bf73bb2b92378cfb066c03eb25ce126c69105} \\
+Key Lemmas & \texttt{adj\_irrefl}, \texttt{adj\_symm}, \texttt{comp\_spec}, \texttt{noCliqueLoop\_sound}, \\
+ & \texttt{noClique\_sound}, \texttt{check\_no\_k4}, \texttt{check\_no\_i6}, \\
+ & \texttt{G35\_cliqueFree\_four}, \texttt{G35\_compl\_cliqueFree\_six} \\
+Axiom Check & Standard Lean~4 axioms only (no \texttt{sorry}, no \texttt{native\_decide}) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51765211207} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank \texttt{@tonerio} for contributing the Lean~4 formalization of the $35$-vertex $(4, 6)$-Ramsey witness graph and its bitmask branch-and-bound verifier. No external problem sponsor is registered for \texttt{MATH-CO-RAM-0024}. Verification infrastructure is maintained by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

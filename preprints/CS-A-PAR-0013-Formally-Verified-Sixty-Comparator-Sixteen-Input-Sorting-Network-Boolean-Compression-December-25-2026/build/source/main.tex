@@ -1,0 +1,221 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Formally Verified Sixty-Comparator Sixteen-Input Sorting Network via Layered Boolean State-Space Compression}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof / Solution Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Automated Prover Disclosure:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} None registered.
+\textbf{Verification \& Report Compilation:} Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the Boundless Research Lean~4 cloud Comparator.
+This technical report documents the formal verification record and does not supersede or diminish the solution author's primary authorship, inventorship, or derivative intellectual property rights in subsequent publications or patents.}}
+
+\date{December 25, 2026}
+
+\interfootnotelinepenalty=10000
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a machine-checked Lean~4 proof of the upper-bound track (\texttt{upper}, status: \texttt{partial}) for Boundless Research Open Problem \texttt{CS-A-PAR-0013}, which asks whether the minimum size $s(16)$ of a $16$-input sorting network equals $60$. We formalize M.~W.~Green's classic $60$-comparator, $16$-wire sorting network \texttt{net60}---composed of a $32$-comparator $4$-dimensional hypercube prefix followed by $28$ comparators organized into six refinement stages---and prove that it sorts every input vector $v : \mathrm{Fin}\,16 \to \mathbb{N}$ into monotone non-decreasing order. Rather than evaluating all $2^{16} = 65{,}536$ Boolean inputs directly inside the Lean kernel, the proof pairs a formalized threshold-homomorphism \emph{Zero-One Principle} with an exact algebraic decomposition of the hypercube prefix ($256 \to 20$ per $8$-wire half, yielding $20 \times 20 = 400$ pairs collapsed via bitwise \texttt{AND}/\texttt{OR} into $168$ reachable $16$-bit masks) and layered binary-search-tree (\texttt{NatTree}) state-space invariants tracking the exact compression funnel $65{,}536 \to 5{,}120 \to 400 \to 168 \to 134 \to 60 \to 41 \to 26 \to 21 \to 17$. The entire proof is verified in Lean~4 without custom axioms or \texttt{native\_decide}, certifying $s(16) \le 60$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+A \emph{sorting network} on $n$ wires is a fixed, data-oblivious sequence of compare-and-exchange gates (\emph{comparators}) $(i, j)$ with $0 \le i < j < n$ that transforms every input sequence $v \in \mathbb{N}^n$ into sorted non-decreasing order. Because their control flow is independent of input values, sorting networks are central to parallel hardware sorting, GPU bitonic/odd-even mergesort kernels, oblivious RAM, and cryptographic secure multi-party computation~\cite{knuth1998taocp3,batcher1968sorting}.
+
+Two fundamental complexity measures govern sorting networks on $n$ inputs: the minimum \emph{depth} $d(n)$ (number of parallel comparator layers) and the minimum \emph{size} $s(n)$ (total number of comparators). Determining exact values of $s(n)$ is notoriously difficult because the search space of comparator sequences grows doubly exponentially. Knuth~\cite{knuth1998taocp3} recorded exact values for $n \le 8$; four decades later, SAT-based symmetry breaking by Bundala--Z\'avodn\'y~\cite{bundala2014optimal} and Codish et~al.~\cite{codish2016twenty,codish2019sorting} established $s(9) = 25$, $s(10) = 29$, $s(11) = 35$, and $s(12) = 39$. For $n = 16$, Batcher's odd-even merge and bitonic sort require $63$ comparators, whereas M.~W.~Green (1969, reported in Knuth~\cite{knuth1998taocp3}) discovered a remarkable $60$-comparator network that has resisted improvement for over half a century.
+
+\begin{table}[h]
+\centering
+\caption{Known optimal size $s(n)$ and bounds for small sorting networks~\cite{knuth1998taocp3,codish2016twenty,codish2019sorting}.}
+\label{tab:sortnet-history}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Wires $n$ & Known Lower Bound & Known Upper Bound & Exact Status \\
+\midrule
+$8$ & $19$ & $19$ & $s(8) = 19$ \\
+$9$ & $25$ & $25$ & $s(9) = 25$ \\
+$10$ & $29$ & $29$ & $s(10) = 29$ \\
+$11$ & $35$ & $35$ & $s(11) = 35$ \\
+$12$ & $39$ & $39$ & $s(12) = 39$ \\
+$16$ & $53$ & $60$ (Green 1969, certified here) & Open ($53 \le s(16) \le 60$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Boundless Research Open Problem \texttt{CS-A-PAR-0013} asks whether $s(16) = 60$. This report documents the formal verification of the upper-bound track $s(16) \le 60$ in Lean~4, demonstrating a general, kernel-efficient methodology for formally certifying large sorting networks via algebraic prefix splitting and staged binary-search-tree invariants.
+
+\section{Formal Setting, Notation, and Main Result}
+
+A comparator on $16$ wires is a pair $c = (a, b) \in \mathrm{Fin}\,16 \times \mathrm{Fin}\,16$ with $a < b$. Its action on a natural-number vector $v : \mathrm{Fin}\,16 \to \mathbb{N}$ replaces $(v(a), v(b))$ by $(\min(v(a), v(b)), \max(v(a), v(b)))$ while leaving all other wires unchanged. A comparator network $N : \mathrm{List}(\mathrm{Fin}\,16 \times \mathrm{Fin}\,16)$ acts by left-folding single comparator steps, denoted $\mathrm{applyNetwork}(N, v)$.
+
+\begin{definition}[Green's $60$-Comparator Network \texttt{net60}]\label{def:net60}
+The network $\texttt{net60}$ is the concatenation of nine comparator lists:
+\[
+  \texttt{net60} \;=\; \texttt{cube8Lo} \mathbin{\Vert} \texttt{cube8Hi} \mathbin{\Vert} \texttt{cross8} \mathbin{\Vert} \texttt{stage2} \mathbin{\Vert} \texttt{stage3} \mathbin{\Vert} \texttt{stage4} \mathbin{\Vert} \texttt{stage5} \mathbin{\Vert} \texttt{stage6} \mathbin{\Vert} \texttt{stage7},
+\]
+whose exact comparator lists and counts are given in Table~\ref{tab:net60-stages}.
+\end{definition}
+
+\begin{table}[h]
+\centering
+\caption{Exact stage-by-stage specification and verified Boolean state-space compression funnel of \texttt{net60}.}
+\label{tab:net60-stages}
+\begin{tabular}{@{}lclp{6.8cm}@{}}
+\toprule
+Stage & Comps & Reachable States & Comparator Pairs $(a, b)$ \\
+\midrule
+Input & --- & $65{,}536$ & All $2^{16}$ Boolean vectors on $\mathrm{Fin}\,16$ \\
+\texttt{cube8Lo} & $12$ & $5{,}120$ & $(0,1),(2,3),(4,5),(6,7),(0,2),(1,3),(4,6),(5,7),(0,4),(1,5),(2,6),(3,7)$ \\
+\texttt{cube8Hi} & $12$ & $400$ & $(8,9),(10,11),(12,13),(14,15),(8,10),(9,11),(12,14),(13,15),(8,12),(9,13),(10,14),(11,15)$ \\
+\texttt{cross8} & $8$ & $168$ & $(0,8),(1,9),(2,10),(3,11),(4,12),(5,13),(6,14),(7,15)$ \\
+\texttt{stage2} & $5$ & $134$ & $(1,2),(13,14),(3,12),(4,8),(7,11)$ \\
+\texttt{stage3} & $6$ & $60$ & $(1,4),(11,14),(5,10),(6,9),(2,8),(7,13)$ \\
+\texttt{stage4} & $4$ & $41$ & $(5,8),(7,10),(3,6),(9,12)$ \\
+\texttt{stage5} & $6$ & $26$ & $(3,5),(10,12),(6,8),(7,9),(2,4),(11,13)$ \\
+\texttt{stage6} & $3$ & $21$ & $(7,8),(5,6),(9,10)$ \\
+\texttt{stage7} & $4$ & $17$ & $(6,7),(8,9),(3,4),(11,12)$ \\
+\midrule
+\textbf{Total} & $\mathbf{60}$ & $\mathbf{17}$ (sorted) & All $17$ monotone $16$-bit masks $0^{16-k}1^k$ ($0 \le k \le 16$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Main Result --- Upper Bound for $s(16)$]\label{thm:main-s16}
+The $60$-comparator network \texttt{net60} satisfies $|\texttt{net60}| \le 60$, every comparator $(a, b) \in \texttt{net60}$ satisfies $a < b$, and for every input vector $v : \mathrm{Fin}\,16 \to \mathbb{N}$, the output $\mathrm{applyNetwork}(\texttt{net60}, v)$ is monotone non-decreasing. Consequently, $s(16) \le 60$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Naively running \texttt{decide} over all $65{,}536$ Boolean inputs through $60$ comparators inside the Lean~4 kernel would perform nearly $4 \times 10^6$ bit-manipulation steps and exceed standard kernel reduction budgets. The proof achieves fast, fully kernel-verified certification via a four-tier architecture:
+
+\begin{enumerate}
+  \item \textbf{Threshold Homomorphism (Zero-One Principle).} For any threshold $t \in \mathbb{N}$, define the indicator $\mathrm{geBool}(t, x) := (t \le x) \in \mathrm{Bool}$. Because $\mathrm{geBool}(t, \min(a, b)) = \mathrm{geBool}(t, a) \land \mathrm{geBool}(t, b)$ and $\mathrm{geBool}(t, \max(a, b)) = \mathrm{geBool}(t, a) \lor \mathrm{geBool}(t, b)$, thresholding commutes with every comparator and hence with any network $N$ (\texttt{applyNet\_thresh}). Thus, to prove $y_i \le y_j$ for $i \le j$ in $y = \mathrm{applyNetwork}(N, v)$, it suffices to set $t = y_i$ and show that the single Boolean vector $b(k) = \mathrm{geBool}(t, v(k))$ is mapped to a monotone Boolean vector!
+
+  \item \textbf{Bit-Packed Word Simulation.} Boolean vectors $b : \mathrm{Fin}\,16 \to \mathrm{Bool}$ are packed into $16$-bit natural numbers $x = \mathrm{encode16}(b) < 65{,}536$ so that $b(k) = x.\mathrm{testBit}(k)$. Each comparator $(a, b)$ updates bit $a$ to $b_a \land b_b$ and bit $b$ to $b_a \lor b_b$ (\texttt{applyCompBits}), proved bit-for-bit equivalent to Boolean network evaluation (\texttt{applyNetBits\_eq}).
+
+  \item \textbf{Exact Hypercube Prefix Decomposition ($65{,}536 \to 256 \to 20 \to 400 \to 168$).} Writing any $16$-bit input as $x = \mathrm{lo} + 256 \cdot \mathrm{hi}$ with $\mathrm{lo}, \mathrm{hi} < 256$, \texttt{cube8Lo} acts exclusively on $\mathrm{lo}$ and \texttt{cube8Hi} (which is \texttt{cube8Lo} shifted by $+8$) acts exclusively on $\mathrm{hi}$. A tiny kernel check over $256$ inputs (\texttt{cube8Lo\_range}) proves that the image of \texttt{cube8Lo} on $\{0, \dots, 255\}$ is contained in a $20$-element list \texttt{s8List}! Then \texttt{cross8} acts simultaneously on all $8$ pairs $(j, j+8)$, turning $\mathrm{lo}' + 256 \cdot \mathrm{hi}'$ into $(\mathrm{lo}' \mathbin{\&} \mathrm{hi}') + 256 \cdot (\mathrm{lo}' \mathbin{|} \mathrm{hi}')$ (\texttt{cross8\_eq\_and\_or}). Checking just $20 \times 20 = 400$ pairs (\texttt{cross8\_into\_tree1}) certifies that every output of the $32$-comparator hypercube prefix lies in the $168$-element balanced binary search tree \texttt{tree1}.
+
+  \item \textbf{Staged Binary-Search-Tree (\texttt{NatTree}) Invariants.} For each refinement stage $s \in \{2, 3, 4, 5, 6\}$, a balanced binary search tree \texttt{tree}$_s$ stores the exact reachable set of $16$-bit masks ($134, 60, 41, 26, 21$ nodes respectively). Membership $\mathrm{NatTree.mem}$ runs in $O(\log |\mathrm{tree}_s|)$ steps, and universal quantification $\mathrm{NatTree.allP}$ is decomposed across subtrees (\texttt{allP\_node}) so each leaf \texttt{decide} goal checks at most $10$--$15$ bitmasks! Finally, \texttt{okSt7\_tree6} verifies that every element of \texttt{tree6} maps under \texttt{stage7} to a sorted $16$-bit mask (\texttt{isSorted16}), of which there are exactly $17$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Zero-One Principle and Bit-Packed Semantics}
+
+\begin{lemma}[Threshold Commutation and Bitwise Equivalence]\label{lem:thresh-bits}
+For any valid network $N$ (with $a < b$ for all $(a, b) \in N$), any input $v : \mathrm{Fin}\,16 \to \mathbb{N}$, any threshold $t \in \mathbb{N}$, and any $16$-bit word $x \in \mathbb{N}$:
+\begin{align*}
+  \mathrm{geBool}\bigl(t,\, \mathrm{applyNetwork}(N, v)(k)\bigr) &\;=\; \mathrm{applyNetBool}\bigl(N,\, \lambda j.\,\mathrm{geBool}(t, v(j))\bigr)(k), \\
+  \mathrm{applyNetBool}\bigl(N,\, \lambda j.\, x.\mathrm{testBit}(j)\bigr)(k) &\;=\; \mathrm{applyNetBits}(N, x).\mathrm{testBit}(k).
+\end{align*}
+\end{lemma}
+\begin{proof}
+The first identity follows by induction on $N$ from the single-comparator lemma \texttt{applyComp\_thresh}, which reduces immediately to \texttt{geBool\_min} ($t \le \min(a, b) \iff t \le a \land t \le b$) and \texttt{geBool\_max} ($t \le \max(a, b) \iff t \le a \lor t \le b$). The second identity follows by induction on $N$ from \texttt{testBit\_applyCompBits}, which verifies that clearing or setting bits $a$ and $b$ in $x$ according to $b_a \land b_b$ and $b_a \lor b_b$ leaves all other bits $k \notin \{a, b\}$ intact because $a < b$ implies $a \ne b$.
+\end{proof}
+
+\subsection{Algebraic Splitting of the $4$-Cube Prefix}
+
+\begin{lemma}[Hypercube Prefix Compression to $168$ States]\label{lem:cube-compress}
+Let $P = \texttt{cube8Lo} \mathbin{\Vert} \texttt{cube8Hi} \mathbin{\Vert} \texttt{cross8}$. For every $x < 65{,}536$,
+\[
+  \texttt{tree1.mem}\bigl(\mathrm{applyNetBits}(P, x)\bigr) \;=\; \mathrm{true}.
+\]
+\end{lemma}
+\begin{proof}
+Write $x = \mathrm{lo} + 256 \cdot \mathrm{hi}$ where $\mathrm{lo} = x \bmod 256 < 256$ and $\mathrm{hi} = \lfloor x / 256 \rfloor < 256$. By \texttt{cube8Lo\_split\_aux}, every comparator in \texttt{cube8Lo} touches only bits $< 8$, so $\mathrm{applyNetBits}(\texttt{cube8Lo}, \mathrm{lo} + 256\cdot\mathrm{hi}) = \mathrm{lo}' + 256\cdot\mathrm{hi}$ where $\mathrm{lo}' = \mathrm{applyNetBits}(\texttt{cube8Lo}, \mathrm{lo}) < 256$. Similarly, because \texttt{cube8Hi} is the $+8$-shifted copy of \texttt{cube8Lo} (\texttt{cube8Hi\_eq\_shift}), \texttt{cube8Hi\_split\_aux} gives $\mathrm{applyNetBits}(\texttt{cube8Hi}, \mathrm{lo}' + 256\cdot\mathrm{hi}) = \mathrm{lo}' + 256\cdot\mathrm{hi}'$ with $\mathrm{hi}' = \mathrm{applyNetBits}(\texttt{cube8Lo}, \mathrm{hi}) < 256$.
+
+By \texttt{cube8Lo\_range} (verified via $16$ row checks of $16$ elements each in \texttt{cube8Lo\_range\_rows}), both $\mathrm{lo}'$ and $\mathrm{hi}'$ belong to the $20$-element list \texttt{s8List}. Next, \texttt{cross8\_eq\_and\_or} proves bit-by-bit across $j < 8$ and $8 \le j < 16$ that
+\[
+  \mathrm{applyNetBits}(\texttt{cross8},\, \mathrm{lo}' + 256\cdot\mathrm{hi}') \;=\; (\mathrm{lo}' \mathbin{\&} \mathrm{hi}') + 256 \cdot (\mathrm{lo}' \mathbin{|} \mathrm{hi}').
+\]
+Finally, \texttt{cross8\_into\_tree1} checks by \texttt{decide} that for all $a, b \in \texttt{s8List}$ ($20 \times 20 = 400$ pairs), $(a \mathbin{\&} b) + 256(a \mathbin{|} b)$ is a member of \texttt{tree1}.
+\end{proof}
+
+\subsection{Staged Tree Propagation and Main Theorem}
+
+\begin{lemma}[Staged Invariant Chain and Sortedness]\label{lem:stage-chain}
+For every $x < 65{,}536$, $\mathrm{isSorted16}(\mathrm{applyNetBits}(\texttt{net60}, x)) = \mathrm{true}$. Moreover, if $\mathrm{isSorted16}(y) = \mathrm{true}$ and $i \le j$ in $\mathrm{Fin}\,16$, then $y.\mathrm{testBit}(i) = \mathrm{true} \implies y.\mathrm{testBit}(j) = \mathrm{true}$.
+\end{lemma}
+\begin{proof}
+Using the soundness theorem \texttt{NatTree.allP\_sound} ($\mathrm{allP}(p, T) = \mathrm{true} \land \mathrm{mem}(z, T) = \mathrm{true} \implies p(z) = \mathrm{true}$), we chain Lemma~\ref{lem:cube-compress} through the six verified stage transitions:
+\[
+  \texttt{tree1} \xrightarrow{\texttt{okSt2\_tree1}} \texttt{tree2} \xrightarrow{\texttt{okSt3\_tree2}} \texttt{tree3} \xrightarrow{\texttt{okSt4\_tree3}} \texttt{tree4} \xrightarrow{\texttt{okSt5\_tree4}} \texttt{tree5} \xrightarrow{\texttt{okSt6\_tree5}} \texttt{tree6} \xrightarrow{\texttt{okSt7\_tree6}} \texttt{isSorted16},
+\]
+applying \texttt{applyNetBits\_append} at each boundary (\texttt{net60\_sorts\_bits}). Since $\mathrm{isSorted16}(y)$ checks $y.\mathrm{testBit}(k) \implies y.\mathrm{testBit}(k+1)$ for all $k < 15$, induction on $j - i$ yields monotonicity of bits (\texttt{isSorted16\_mono}).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-s16}]
+Length $|\texttt{net60}| = 60 \le 60$ (\texttt{net60\_length}) and comparator validity $\forall c \in \texttt{net60},\, c.1 < c.2$ (\texttt{net60\_valid}) hold by \texttt{decide}. For arbitrary $v : \mathrm{Fin}\,16 \to \mathbb{N}$ and $i \le j$ in $\mathrm{Fin}\,16$, let $t = \mathrm{applyNetwork}(\texttt{net60}, v)(i)$, define $b(k) = \mathrm{geBool}(t, v(k))$, and set $x = \mathrm{encode16}(b) < 65{,}536$ (\texttt{encode16\_lt}). By Lemma~\ref{lem:thresh-bits}, for every $k \in \mathrm{Fin}\,16$,
+\[
+  \mathrm{geBool}\bigl(t,\, \mathrm{applyNetwork}(\texttt{net60}, v)(k)\bigr) \;=\; \mathrm{applyNetBits}(\texttt{net60}, x).\mathrm{testBit}(k).
+\]
+At $k = i$, the left-hand side is $\mathrm{geBool}(t, t) = \mathrm{true}$. By Lemma~\ref{lem:stage-chain}, the right-hand side is therefore $\mathrm{true}$ at $k = j$ as well, whence $\mathrm{geBool}(t, \mathrm{applyNetwork}(\texttt{net60}, v)(j)) = \mathrm{true}$, i.e., $t \le \mathrm{applyNetwork}(\texttt{net60}, v)(j)$ (\texttt{net60\_sorts\_all}).
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+The state-space compression numbers in Table~\ref{tab:net60-stages} reveal why Green's $1969$ network is so structurally efficient: the $32$-comparator $4$-cube prefix alone collapses $65{,}536$ Boolean inputs down to just $168$ distinct vectors ($0.256\%$ of the input space) at a cost of only $2$ comparators per wire on average, and the remaining $28$ comparators systematically eliminate the remaining inversions from $168 \to 17$. From a formal-verification standpoint, the algebraic prefix split plus balanced-BST staging reduces the kernel work from $65{,}536$ simulations to only $256 + 400 + (168 + 134 + 60 + 41 + 26 + 21) = 1{,}106$ tiny evaluations---a $60\times$ reduction that generalizes directly to $n = 17, \dots, 20$ sorting networks!
+
+The open half of \texttt{CS-A-PAR-0013}---proving or refuting $s(16) \ge 60$---remains a grand challenge in automated reasoning and combinatorics. Even with modern SAT-based symmetry breaking~\cite{codish2019sorting}, the exact minimum size $s(n)$ is currently known only up to $n = 12$, leaving $n = 13, 14, 15, 16$ open.
+
+\section{Formal Verification and Audit Trail}
+
+The upper-bound proof was verified in Lean~4 by the Boundless Research cloud Comparator without custom axioms, \texttt{sorry}, or \texttt{native\_decide}. Table~\ref{tab:audit-s16} summarizes the verification audit trail.
+
+\begin{table}[h]
+\centering
+\caption{Formal verification audit trail for \texttt{CS-A-PAR-0013} (\texttt{upper} track).}
+\label{tab:audit-s16}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-A-PAR-0013} / \texttt{upper} / \texttt{partial} \\
+Target Module & \texttt{Boundless.Problems.Curated.SortingNetworkSizeSixteen} \\
+Target Theorem & \texttt{BR.solution : SortingNetworkSizeSixteen.Upper} \\
+Proof Source File & \texttt{proofs/CS-A-PAR-0013.upper.lean} ($873$ lines) \\
+Proof Author / Commit & \texttt{@tonerio} / \texttt{2a0fc1afb0c8e7a16f31ca1c466522ff00a78e16} \\
+Key Lemmas & \texttt{applyNet\_thresh}, \texttt{applyNetBits\_eq}, \texttt{cube8Lo\_range}, \\
+ & \texttt{cross8\_eq\_and\_or}, \texttt{cross8\_into\_tree1}, \texttt{NatTree.allP\_sound}, \\
+ & \texttt{okSt2\_tree1}--\texttt{okSt7\_tree6}, \texttt{net60\_sorts\_bits}, \texttt{net60\_sorts\_all} \\
+Axiom Check & Standard Lean~4 axioms only (no \texttt{sorry}, no \texttt{native\_decide}) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51765211183} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank \texttt{@tonerio} for contributing the Lean~4 formalization of Green's $60$-comparator sorting network and its layered BST compression proof. No external problem sponsor is registered for \texttt{CS-A-PAR-0013}. Verification infrastructure is maintained by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
