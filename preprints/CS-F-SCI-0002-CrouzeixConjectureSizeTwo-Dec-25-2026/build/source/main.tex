@@ -1,0 +1,194 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\interfootnotelinepenalty=10000
+
+\definecolor{accent}{HTML}{1B4F72}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{boxbg}{HTML}{F4F7FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\brbox}[2]{%
+  \vspace{0.5em}
+  \noindent\fcolorbox{accent!40}{boxbg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \textbf{\textcolor{accent}{#1}}\par\vspace{0.3em}#2
+    \end{minipage}%
+  }\vspace{0.6em}
+}
+
+\title{\textbf{A Machine-Checked Proof of Crouzeix's Conjecture for Complex Matrices of Size at Most Two via Schur Triangularization, Joukowsky Conformal Mapping, and Blaschke Products}}
+\author{Boundless Research Team\thanks{\textbf{Problem ID:} \texttt{CS-F-SCI-0002} (Status: \texttt{partial}; Target: \texttt{regime-size-up-to-2}). \textbf{Proof/Solution Author:} \texttt{@tonerio} (commit \texttt{abccdf6b5360c2b6a708cfb94413bbd4b3ae49cf}, file \texttt{proofs/CS-F-SCI-0002.regime-size-up-to-2.lean}). \textbf{Formalization Attribution:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{Disclosed AI / Tools:} Not specified in submission metadata. \textbf{Problem Sponsor:} No external sponsor registered for this problem. \textbf{Verification \& Report Compilation:} Cloud-verified by the Boundless Research Comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51853266835}) and compiled by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{Authorship \& IP Notice:} This technical report documents and archives the verified formal proof and does not supersede the proof author's primary authorship or inventorship in subsequent scholarly publications, patents, or derivative intellectual property.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained, machine-checked Lean~4 proof of Crouzeix's conjecture for all complex matrices of dimension $n \le 2$: for every $n \le 2$, every $A \in \mathbb{C}^{n \times n}$, and every complex polynomial $p \in \mathbb{C}[z]$, the spectral operator norm satisfies $\|p(A)\|_2 \le 2 \max_{z \in W(A)} |p(z)|$, where $W(A) = \{x^* A x : x \in \mathbb{C}^n,\; \|x\|_2 = 1\}$ is the numerical range (field of values) of $A$. While the cases $n = 0$ and $n = 1$ follow directly, the $2 \times 2$ case requires the full geometry of the elliptical range theorem. Our formalization proves unitary Schur triangularization from scratch in dimension $2$, resolves diagonal matrices with constant $1$, resolves $2 \times 2$ Jordan blocks using the disk numerical range and M\"{o}bius transformations, and reduces non-normal matrices with distinct eigenvalues to the canonical family $A_b = \begin{psmallmatrix}-1 & 2b \\ 0 & 1\end{psmallmatrix}$ ($b > 0$). For $A_b$, the numerical range is an ellipse with foci $\pm 1$ and minor semi-axis $b$; pulling $p$ back through the Joukowsky map $z = \frac{1}{2}(w + w^{-1})$ and bounding the resulting holomorphic function on the annulus via a three-factor Blaschke product and Pick-type rational inequalities yields the sharp constant $2$. This resolves the small-size regime of Boundless Research problem \texttt{CS-F-SCI-0002}, leaving $n \ge 3$ open.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In numerical linear algebra and operator theory, bounding the norm of a matrix function $\|p(A)\|_2$ in terms of the maximum modulus of $p$ on a compact set containing the spectrum of $A$ is a central problem governing the convergence of Krylov subspace methods (such as GMRES), matrix exponentials, and spectral-set theory~\cite{crouzeix2004bounds}. When $A$ is normal ($A^* A = A A^*$), the spectral theorem yields $\|p(A)\|_2 = \max_{\lambda \in \sigma(A)} |p(\lambda)|$. For non-normal matrices, however, the eigenvalues alone do not control $\|p(A)\|_2$, and the \emph{numerical range} (or field of values)
+\[
+  W(A) = \{x^* A x : x \in \mathbb{C}^n,\; \|x\|_2 = 1\}
+\]
+serves as a compact, convex spectral enclosure containing $\sigma(A)$.
+
+In 2004, Michel Crouzeix~\cite{crouzeix2004bounds} conjectured that $W(A)$ is a $2$-spectral set for every matrix $A \in \mathbb{C}^{n \times n}$:
+\[
+  \|p(A)\|_2 \le 2 \max_{z \in W(A)} |p(z)| \qquad \forall p \in \mathbb{C}[z].
+\]
+Crouzeix himself proved the conjecture for all $2 \times 2$ matrices in 2004~\cite{crouzeix2004bounds} (where the constant $2$ is sharp, attained asymptotically by the nilpotent Jordan block $J_2 = \begin{psmallmatrix}0 & 1 \\ 0 & 0\end{psmallmatrix}$ with $p(z) = z$, since $\|J_2\|_2 = 1$ while $W(J_2) = \overline{D}(0, 1/2)$). For general $n$, Crouzeix~\cite{crouzeix2007numerical} proved a universal constant of $11.08$, which Crouzeix and Palencia~\cite{crouzeix2017numerical} dramatically improved to $1 + \sqrt{2} \approx 2.4142$ using Cauchy-kernel integral representations. Whether the true universal constant is $2$ for all $n \ge 3$ remains one of the most celebrated open problems in matrix analysis (Boundless Research problem \texttt{CS-F-SCI-0002}).
+
+\brbox{Main Contribution of This Technical Report}{%
+This report documents the cloud-verified Lean~4 proof of the \texttt{regime-size-up-to-2} target of \texttt{CS-F-SCI-0002} ($1{,}750$ lines). It formalizes Crouzeix's 2004 theorem for all $n \le 2$ without external numerical approximations, combining Schur decomposition, conformal Joukowsky parametrization of elliptical numerical ranges, and an explicit three-factor Blaschke-product estimate.}
+
+\section{Formal Setting, Notation, and Main Result}
+
+For $v : \mathrm{Fin}\,n \to \mathbb{C}$, let $\|v\|_2 = \sqrt{\sum_{i=0}^{n-1} |v_i|^2}$ be the Euclidean norm, and let $\langle v, w \rangle = \sum_{i=0}^{n-1} \overline{v_i} w_i$ be the Hermitian inner product. The numerical range of $A \in \mathbb{C}^{n \times n}$ is $W(A) = \{\langle v, A v \rangle : \|v\|_2 = 1\}$. We say that Crouzeix's inequality holds at dimension $n$ (\texttt{CrouzeixAt n}) if for every $A \in \mathbb{C}^{n \times n}$, every $p \in \mathbb{C}[z]$, and every real $M \ge 0$ satisfying $|p(z)| \le M$ for all $z \in W(A)$, we have $\|p(A) v\|_2 \le 2 M \|v\|_2$ for all $v \in \mathbb{C}^n$.
+
+\begin{theorem}[Crouzeix's Conjecture for Dimensions at Most Two]
+\label{thm:crouzeix-2}
+For every $n \le 2$, every matrix $A \in \mathbb{C}^{n \times n}$, and every polynomial $p \in \mathbb{C}[z]$,
+\[
+  \|p(A)\|_2 \le 2 \max_{z \in W(A)} |p(z)|.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof splits into four clean cases, summarized in Figure~\ref{fig:crouzeix-flow}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Trivial dimensions ($n = 0, 1$):} For $n = 0$, every vector has norm $0$; for $n = 1$, $A = [\lambda]$, $W(A) = \{\lambda\}$, and $\|p(A)\|_2 = |p(\lambda)| \le 2|p(\lambda)|$.
+  \item \textbf{Unitary Schur Reduction ($n = 2$):} Using the quadratic formula in $\mathbb{C}$ (\texttt{exists\_complex\_sq}), every $2 \times 2$ matrix $A$ has a unit eigenvector $e_1$ (\texttt{exists\_unit\_eigenvector}), which extends to a $2 \times 2$ unitary matrix $U$ (\texttt{unitary\_from\_unit\_vec}) such that $U^* A U = \begin{psmallmatrix}\lambda_1 & c \\ 0 & \lambda_2\end{psmallmatrix}$ with real $c \ge 0$ (\texttt{exists\_schur\_upper}). Unitary conjugation preserves both $W(A)$ and $\|p(A)\|_2$ (\texttt{crouzeix\_of\_unitary\_conj}).
+  \item \textbf{Diagonal ($c = 0$) and Jordan Block ($\lambda_1 = \lambda_2, c > 0$) Cases:} When $c = 0$, $p(A)$ is diagonal with entries $p(\lambda_1), p(\lambda_2)$ and $\lambda_1, \lambda_2 \in W(A)$, giving constant $1 \le 2$. When $\lambda_1 = \lambda_2 = \lambda$ and $c > 0$, $W(A)$ contains the closed disk $\overline{D}(\lambda, c/2)$ (\texttt{sphere\_subset\_numRange\_jordan}), and $p(A) = \begin{psmallmatrix}p(\lambda) & c p'(\lambda) \\ 0 & p(\lambda)\end{psmallmatrix}$. Applying a M\"{o}bius automorphism of the unit disk to $p / M$ and Cauchy's derivative estimate yields $|c p'(\lambda)| \le 2(M^2 - |p(\lambda)|^2)/M$, from which the upper-triangular norm bound gives $\|p(A)\|_2 \le 2 M$.
+  \item \textbf{Distinct Eigenvalues ($\lambda_1 \neq \lambda_2, c > 0$):} Applying an affine transformation $z \mapsto \alpha z + \beta$ maps $\lambda_1, \lambda_2$ to $-1, +1$ and reduces $A$ to the canonical matrix $A_b = \begin{psmallmatrix}-1 & 2b \\ 0 & 1\end{psmallmatrix}$ with $b = c / |\lambda_1 - \lambda_2| > 0$. Here
+  \[
+    p(A_b) = \begin{pmatrix} p(-1) & b\,(p(1) - p(-1)) \\ 0 & p(1) \end{pmatrix}.
+  \]
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=accent!70, fill=boxbg, rounded corners=3pt, minimum height=0.78cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, accent}
+]
+  \node[box, text width=2.8cm] (a) {$A \in \mathbb{C}^{2 \times 2}$\\Schur Form $\begin{psmallmatrix}\lambda_1 & c \\ 0 & \lambda_2\end{psmallmatrix}$};
+  \node[box, right=0.8cm of a, yshift=1.0cm, text width=3.2cm] (diag) {$c = 0$ (Diagonal)\\Constant $1 \le 2$};
+  \node[box, right=0.8cm of a, text width=3.2cm] (jord) {$\lambda_1 = \lambda_2,\; c > 0$\\Disk $W(A)$ + M\"{o}bius};
+  \node[box, right=0.8cm of a, yshift=-1.0cm, text width=3.2cm] (dist) {$\lambda_1 \neq \lambda_2,\; c > 0$\\Canonical $A_b$, Ellipse};
+  \node[box, right=0.8cm of dist, text width=3.6cm] (jouk) {Joukowsky Map $|w| = \rho$\\$3$-Factor Blaschke + Pick};
+
+  \draw[arr] (a) -- (diag);
+  \draw[arr] (a) -- (jord);
+  \draw[arr] (a) -- (dist);
+  \draw[arr] (dist) -- (jouk);
+\end{tikzpicture}
+\caption{Case decomposition and conformal-mapping reduction in the Lean~4 proof of Crouzeix's conjecture for $n = 2$.}
+\label{fig:crouzeix-flow}
+\end{figure}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Upper-Triangular Operator Norm Bound}
+
+\begin{lemma}[Exact $2 \times 2$ Upper-Triangular Norm Criterion, \texttt{upper\_tri\_norm\_bound}]
+\label{lem:tri-norm}
+For any $\alpha, \beta, \gamma \in \mathbb{C}$ and $K \ge 0$, the matrix $T = \begin{psmallmatrix}\alpha & \gamma \\ 0 & \beta\end{psmallmatrix}$ satisfies $\|T\|_2 \le K$ whenever $|\alpha| \le K$, $|\beta| \le K$, and
+\[
+  K^2 |\gamma|^2 \le (K^2 - |\alpha|^2)(K^2 - |\beta|^2).
+\]
+\end{lemma}
+
+\begin{proof}
+For any vector $v = (v_0, v_1)^T$, expanding $\|T v\|_2^2 = |\alpha v_0 + \gamma v_1|^2 + |\beta v_1|^2$ and applying Cauchy--Schwarz yields $\|T v\|_2^2 \le K^2 (|v_0|^2 + |v_1|^2)$ precisely when the determinant of the $2 \times 2$ Hermitian matrix $K^2 I - T^* T$ is nonnegative, which algebraically simplifies to $(K^2 - |\alpha|^2)(K^2 - |\beta|^2) - K^2 |\gamma|^2 \ge 0$.
+\end{proof}
+
+\subsection{Joukowsky Mapping and Three-Factor Blaschke Estimate}
+
+For the canonical matrix $A_b = \begin{psmallmatrix}-1 & 2b \\ 0 & 1\end{psmallmatrix}$ ($b > 0$), let $\rho = b + \sqrt{b^2 + 1} > 1$ (and note the regime where $\rho$ parametrizes the boundary ellipse). Under the Joukowsky transformation $J(w) = \frac{1}{2}(w + w^{-1})$, the circle $|w| = \rho$ maps onto the ellipse centered at $0$ with foci $\pm 1$, major semi-axis $\frac{1}{2}(\rho + \rho^{-1}) = \sqrt{b^2 + 1}$, and minor semi-axis $\frac{1}{2}(\rho - \rho^{-1}) = b$. Lemma \texttt{joukowsky\_circle\_subset\_numRange} verifies explicitly that every point $J(w)$ with $|w| = \rho$ belongs to $W(A_b)$.
+
+Normalizing $M = 1$ (so $|p(z)| \le 1$ on $W(A_b)$), the pulled-back function $g(w) = p(J(w))$ is holomorphic on $\mathbb{C} \setminus \{0\}$, satisfies $g(w) = g(w^{-1})$, and obeys $|g(w)| \le 1$ on the boundary circles $|w| = \rho$ and $|w| = \rho^{-1}$. Setting $a = p(1) = g(1)$ and $d = p(-1) = g(-1)$, we must prove that $T = \begin{psmallmatrix}d & b(a - d) \\ 0 & a\end{psmallmatrix}$ has $\|T\|_2 \le 2$. By Lemma~\ref{lem:tri-norm} with $K = 2$, it suffices to bound $|b(a - d)|$ in terms of $4 - |a|^2$ and $4 - |d|^2$.
+
+To bound the holomorphic function $g$ on the annulus $\rho^{-1} \le |w| \le \rho$ at $w = \pm 1$, the proof introduces a symmetric three-factor Blaschke product (\texttt{blaschkeProd}):
+\[
+  B(w) = \prod_{j=1}^{3} \frac{w - r_j}{1 - r_j w} \cdot \frac{w^{-1} - r_j}{1 - r_j w^{-1}},
+\]
+which satisfies $B(w^{-1}) = B(w)$ (\texttt{blaschkeProd\_inv}), is holomorphic on the annulus (\texttt{differentiableOn\_blaschkeProd}), and has explicit modulus on $|w| = \rho$ (\texttt{norm\_blaschkeProd}). Applying the maximum modulus principle on the annulus to the M\"{o}bius-composed difference quotient between $g(w)$ and $g(\pm 1)$ yields a Pick-type interpolation bound (\texttt{piece\_b\_blaschke\_bound} and \texttt{piece\_a\_pick\_to\_crouzeix}). Combining these with elementary polynomial inequalities on $y \in [0, 1/4]$ (\texttt{piece\_b\_poly1}, \texttt{piece\_b\_poly2}) establishes the exact criterion of Lemma~\ref{lem:tri-norm} for $K = 2$, proving \texttt{crouzeix\_canonical\_unit}, \texttt{crouzeix\_distinct}, and hence Theorem~\ref{thm:crouzeix-2}.
+
+\section{Discussion, Implications, and Open Directions}
+
+Table~\ref{tab:crouzeix-status} summarizes the state of knowledge on Crouzeix's constant $\psi(n) = \sup_{A \in \mathbb{C}^{n \times n},\, p} \|p(A)\|_2 / \|p\|_{W(A)}$.
+
+\begin{table}[t]
+\centering
+\caption{Known bounds on Crouzeix's constant $\psi(n)$ across matrix dimensions.}
+\label{tab:crouzeix-status}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Dimension $n$ & Lower Bound & Upper Bound & Status \\
+\midrule
+$n = 1$ & $1$ & $1$ & Exact (trivial) \\
+\textbf{$n = 2$} & \textbf{$2$ (Jordan $J_2$)} & \textbf{$2$ (verified here)} & \textbf{Exact \& Formalized}~\cite{crouzeix2004bounds} \\
+$n = 3$ & $2$ & $1 + \sqrt{2} \approx 2.4142$ & Open (numerical evidence strongly supports $2$) \\
+General $n$ & $2$ & $1 + \sqrt{2} \approx 2.4142$ & Open~\cite{crouzeix2017numerical} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $2 \times 2$ case already exhibits the exact extremal mechanism of Crouzeix's conjecture: the numerical range $W(A_b)$ is an ellipse whose conformal modulus approaches the disk limit $b \to \infty$ (where $A_b / (2b) \to J_2$ and the constant approaches $2$). Extending machine-checked proofs to $n = 3$ or formalizing the general Crouzeix--Palencia bound $1 + \sqrt{2}$~\cite{crouzeix2017numerical} represents an attractive next milestone in formalized functional analysis, requiring Cauchy integral formulas on convex domains and Neumann--Poincar\'{e} double-layer potential operators in Lean~4.
+
+\section{Formal Verification and Audit Trail}
+
+Table~\ref{tab:crouzeix-audit} lists the principal declarations in \texttt{proofs/CS-F-SCI-0002.regime-size-up-to-2.lean}, verified cleanly by the Boundless Research Comparator (GitHub Actions run \texttt{51853266835}).
+
+\begin{table}[t]
+\centering
+\caption{Formal verification mapping for \texttt{CS-F-SCI-0002} (\texttt{proofs/CS-F-SCI-0002.regime-size-up-to-2.lean}).}
+\label{tab:crouzeix-audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Lean~4 Identifier & Role in Proof \\
+\midrule
+$2 \times 2$ Schur form & \texttt{exists\_schur\_upper} & Unitary triangularization of $A \in \mathbb{C}^{2 \times 2}$ \\
+Norm criterion & \texttt{upper\_tri\_norm\_bound} & Exact Hermitian determinant condition for $\|T\|_2 \le K$ \\
+Diagonal \& Jordan & \texttt{crouzeix\_diag}, \texttt{crouzeix\_jordan} & Resolves $c = 0$ and $\lambda_1 = \lambda_2$ cases \\
+Ellipse containment & \texttt{joukowsky\_circle\_subset\_numRange} & Proves $J(|w| = \rho) \subseteq W(A_b)$ \\
+Blaschke \& Pick & \texttt{piece\_b\_blaschke\_bound}, \texttt{piece\_a\_pick\_to\_crouzeix} & Annulus holomorphic interpolation bound \\
+Final theorem & \texttt{BR.solution} & Matches \texttt{CrouzeixConjecture.SmallSize} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

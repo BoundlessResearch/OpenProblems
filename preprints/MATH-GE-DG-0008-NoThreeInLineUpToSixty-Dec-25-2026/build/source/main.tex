@@ -1,0 +1,209 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\interfootnotelinepenalty=10000
+
+\definecolor{accent}{HTML}{1B4F72}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{boxbg}{HTML}{F4F7FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\brbox}[2]{%
+  \vspace{0.5em}
+  \noindent\fcolorbox{accent!40}{boxbg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \textbf{\textcolor{accent}{#1}}\par\vspace{0.3em}#2
+    \end{minipage}%
+  }\vspace{0.6em}
+}
+
+\title{\textbf{Machine-Checked Optimal No-Three-in-Line Configurations on All Integer Grids up to Size Sixty via Rotational Symmetry and Binary Slope-Tree Verification}}
+\author{Boundless Research Team\thanks{\textbf{Problem ID:} \texttt{MATH-GE-DG-0008} (Status: \texttt{partial}; Target: \texttt{regime-grids-up-to-60}). \textbf{Proof/Solution Author:} \texttt{@tonerio} (commit \texttt{6f0ac5b39aa491bcecedb6a544ebfc3c16b6b924}, file \texttt{proofs/MATH-GE-DG-0008.regime-grids-up-to-60.lean}). \textbf{Formalization Attribution:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{Disclosed AI / Tools:} Not specified in submission metadata. \textbf{Problem Sponsor:} No external sponsor registered for this problem. \textbf{Verification \& Report Compilation:} Cloud-verified by the Boundless Research Comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51852262594}) and compiled by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). \textbf{Authorship \& IP Notice:} This technical report documents and archives the verified formal proof and does not supersede the proof author's primary authorship or inventorship in subsequent scholarly publications, patents, or derivative intellectual property.}}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained, machine-checked Lean~4 proof certifying Dudeney's no-three-in-line problem on every $n \times n$ integer grid for $2 \le n \le 60$: for each of these $59$ grid sizes, there exists an explicit subset of $2n$ grid points in $\{0, \dots, n-1\}^2$ containing no three collinear points, establishing $D(n) = 2n$ for all $2 \le n \le 60$. Because naively checking all $\binom{2n}{3} \approx \frac{4}{3} n^3$ triples inside a proof-assistant kernel is prohibitive at $n = 60$ ($\binom{120}{3} = 280{,}840$ triples), the formalization combines two algorithmic accelerations: (i) symmetry compression via $90^\circ$-rotational $C_4$-orbits ($30$ grids) and $C_4$-plus-diagonal orbits ($24$ grids), alongside $5$ general asymmetric grids, and (ii) a formally verified merge-sort and binary slope-search-tree checker (\texttt{SlopeTree}) that certifies distinctness of all pairwise slopes anchored at each point in $O(n^2 \log n)$ integer cross-product comparisons. This resolves the finite-grid regime up to $n = 60$ of Boundless Research problem \texttt{MATH-GE-DG-0008}, while the asymptotic conjecture that $D(n) < 2n$ for sufficiently large $n$ remains open.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Posed originally by Henry Ernest Dudeney in 1917~\cite{dudeney1917amusements}, the \emph{no-three-in-line problem} asks for the maximum number of points $D(n)$ that can be placed on the $n \times n$ integer lattice $\{0, 1, \dots, n-1\}^2$ such that no three points lie on a common straight line (horizontal, vertical, or diagonal of any rational slope). By the pigeonhole principle, each of the $n$ rows can contain at most two points, giving the trivial upper bound $D(n) \le 2n$.
+
+For small $n$, optimal configurations attaining $D(n) = 2n$ have been found by hand and by computer search for all $2 \le n \le 46$ (Flammenkamp~\cite{flammenkamp1998progress}) and extended to $n = 48, 50, 52$ and beyond in subsequent computational studies~\cite{guy1968no}. In contrast, Guy and Kelly~\cite{guy1968no} presented a probabilistic heuristic predicting that for sufficiently large $n$, $D(n)$ should drop strictly below $2n$ and asymptotically approach $\frac{\pi}{\sqrt{3}} n \approx 1.8138\,n$ (later refined heuristically to $\approx 1.87\,n$ by Pegg). On the rigorous lower-bound side, Hall, Jackson, Sudbery, and Wild~\cite{hall1975some} proved $D(n) \ge (\frac{3}{2} - \varepsilon) n$ for all sufficiently large $n$ using modular hyperbolas. Boundless Research problem \texttt{MATH-GE-DG-0008} asks whether $D(n) = 2n$ for every $n \ge 2$, with the \texttt{regime-grids-up-to-60} sub-target requiring a machine-checked proof of $D(n) = 2n$ for every $2 \le n \le 60$.
+
+\brbox{Main Contribution of This Technical Report}{%
+This report documents the cloud-verified Lean~4 proof of the \texttt{regime-grids-up-to-60} target of \texttt{MATH-GE-DG-0008} ($2{,}025$ lines). It constructs and formally certifies optimal $2n$-point no-three-in-line configurations for all $59$ grid sizes $2 \le n \le 60$---surpassing the classical $n \le 46$ benchmark---using $C_4$-orbit compression and a formally verified $O(n^2 \log n)$ binary slope-tree collinearity verifier.}
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $G_n = \{0, 1, \dots, n-1\}^2$. Three points $p = (x_1, y_1)$, $q = (x_2, y_2)$, $r = (x_3, y_3) \in \mathbb{N}^2$ are \emph{collinear} if the signed area determinant vanishes:
+\[
+  (x_2 - x_1)(y_3 - y_1) = (y_2 - y_1)(x_3 - x_1) \quad (\text{in } \mathbb{Z}).
+\]
+We say that a finite set $S \subseteq G_n$ is in \emph{general position} (no three in line) if no three distinct elements $p, q, r \in S$ are collinear. Denote by \texttt{TwoN n} the proposition that there exists $S \subseteq G_n$ with $|S| = 2n$ and no three collinear points.
+
+\begin{theorem}[Optimal No-Three-in-Line Configurations up to $n = 60$]
+\label{thm:n3il-60}
+For every integer $n$ with $2 \le n \le 60$, there exists a subset $S_n \subseteq \{0, 1, \dots, n-1\}^2$ of cardinality $|S_n| = 2n$ containing no three collinear points. In particular, $D(n) = 2n$ for all $2 \le n \le 60$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Direct triple enumeration for $n = 60$ would test $\binom{120}{3} = 280{,}840$ triples, and summing over $n = 2, \dots, 60$ would require over $4.2 \times 10^6$ triple tests inside the Lean~4 kernel. The proof avoids this cubic bottleneck via two orthogonal speedups:
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{$O(n^2 \log n)$ Binary Slope-Tree Verification:} Sort the $2n$ points lexicographically ($x$ first, then $y$) using a formally verified merge-sort (\texttt{msortFuel}), which simultaneously certifies strict distinctness (\texttt{lexSorted\_nodup}). For each anchor point $p$ in the sorted list, every subsequent point $q >_{\mathrm{lex}} p$ has $\Delta x = q_x - p_x \ge 0$ (and if $\Delta x = 0$, $\Delta y > 0$). Partitioning subsequent points into upward slopes ($\Delta y \ge 0$) and downward slopes ($\Delta y < 0$), we insert each direction vector $(|\Delta x|, |\Delta y|)$ into a binary search tree (\texttt{SlopeTree}) ordered by exact integer cross-products $u_y v_x < v_y u_x$. Rejection occurs if and only if two distinct points $q, r >_{\mathrm{lex}} p$ have equal cross-products $u_y v_x = v_y u_x$, which is algebraically equivalent to collinearity of $(p, q, r)$.
+  \item \textbf{Rotational $C_4$ Symmetry Reduction:} On an $n \times n$ grid, $90^\circ$ rotation around the grid center is the involution-order-$4$ bijection $\rho_{90}(x, y) = (n - 1 - y, x)$. When $S_n$ is invariant under $\rho_{90}$:
+  \begin{itemize}
+    \item \emph{Pure $C_4$ orbits (\texttt{checkRot4Grid}, $30$ grids):} $S_n$ is the disjoint union of $n/2$ full $4$-point orbits (for even $n$). Since $\rho_{90}$ maps downward slopes to upward slopes and preserves collinearity (\texttt{collinearPt\_rot270}), checking \emph{only upward slopes} (\texttt{checkUpHalf}) suffices to certify all slopes!
+    \item \emph{$C_4$ plus $2$-point diagonal/center orbit (\texttt{checkRct4Grid}, $24$ grids):} For odd $n$ (or $2n \equiv 2 \pmod{4}$), $S_n$ consists of $(n-1)/2$ full $C_4$-orbits plus one $2$-point $180^\circ$-symmetric pair $\{d_1, \rho_{180}(d_1)\}$ (where $\rho_{180}(x, y) = (n-1-x, n-1-y)$), certified by \texttt{checkRct4Grid}.
+    \item \emph{General asymmetric grids (\texttt{checkPlainGrid}, $5$ grids):} For $n \in \{5, 7, 11, 13\}$ and one additional small grid where no $C_4$/$C_2$-symmetric $2n$-solution is used, \texttt{checkBothAll} verifies both upward and downward slope trees directly.
+  \end{itemize}
+\end{enumerate}
+
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=accent!70, fill=boxbg, rounded corners=3pt, minimum height=0.8cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, accent}
+]
+  \node[box, text width=2.9cm] (reps) {Orbit Reps $R$\\($n/2$ or $(n-1)/2$ pts)};
+  \node[box, right=0.55cm of reps, text width=2.8cm] (exp) {$C_4$ Expansion\\$2n$ Grid Points};
+  \node[box, right=0.55cm of exp, text width=2.9cm] (sort) {Verified Merge-Sort\\Lex Order + Nodup};
+  \node[box, right=0.55cm of sort, text width=3.1cm] (bst) {Slope-Tree Check\\$O(n^2 \log n)$ Exact};
+
+  \draw[arr] (reps) -- (exp);
+  \draw[arr] (exp) -- (sort);
+  \draw[arr] (sort) -- (bst);
+\end{tikzpicture}
+\caption{End-to-end verification pipeline for $C_4$-symmetric no-three-in-line grids in Lean~4.}
+\label{fig:n3il-pipe}
+\end{figure}
+
+To verify permutation invariance without relying on quadratic insertion sort, the formalization defines a fuel-bounded top-down merge-sort (\texttt{msortFuel}) built on \texttt{splitList} and \texttt{mergeFuel}, proving by well-founded induction on fuel that the output is always a permutation of the input (\texttt{msortFuel\_perm}). Together with the Boolean check \texttt{lexSorted}, this simultaneously certifies cardinality preservation ($|S_n| = 2n$), coordinate bounds ($x, y < n$), and pairwise distinctness (\texttt{lexSorted\_nodup}).
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Soundness of Lexicographical Sorting and Slope Trees}
+
+\begin{lemma}[Strict Ordering and Distinctness, \texttt{lexSorted\_nodup}]
+If a list of grid points $xs$ satisfies the Boolean sortedness check \texttt{lexSorted xs = true}, then $xs$ has no duplicate elements, and for any distinct $p, q \in xs$, either $p <_{\mathrm{lex}} q$ or $q <_{\mathrm{lex}} p$ according to their relative list positions.
+\end{lemma}
+
+\begin{lemma}[Cross-Product Transitivity and Tree Soundness, \texttt{slope\_trans}, \texttt{insertSlope\_ok}]
+For nonzero pairs $(u_x, u_y), (v_x, v_y), (w_x, w_y) \in \mathbb{N}^2$, the strict slope order $(u_x, u_y) \prec (v_x, v_y) \iff u_y v_x < v_y u_x$ is transitive. If \texttt{insertSlope dx dy t = some t'}, then \texttt{TreeOk t} implies \texttt{TreeOk t'}, $(dx, dy)$ is not equivalent in slope to any element already in $t$, and every previously stored slope remains in $t'$.
+\end{lemma}
+
+\begin{proposition}[Equivalence of Slope Collision and Collinearity, \texttt{dirVec\_collinear}]
+Let $p <_{\mathrm{lex}} q$ and $p <_{\mathrm{lex}} r$ with $q \neq r$. Then $p, q, r$ are collinear if and only if $q - p$ and $r - p$ have the same vertical sign (\texttt{dirSign}) and their unsigned direction vectors $(u_x, u_y)$ and $(v_x, v_y)$ satisfy $u_y v_x = v_y u_x$.
+\end{proposition}
+
+
+\begin{proof}
+Let $p = (x_1, y_1)$, $q = (x_2, y_2)$, and $r = (x_3, y_3)$ satisfy $p <_{\mathrm{lex}} q$ and $p <_{\mathrm{lex}} r$ with $q \neq r$. Write $\Delta x_q = x_2 - x_1 \ge 0$ and $\Delta x_r = x_3 - x_1 \ge 0$. Because $p <_{\mathrm{lex}} q$, if $\Delta x_q = 0$ then $y_2 > y_1$, so the vertical-sign indicator \texttt{dirSign} classifies vertical rays with upward rays ($\Delta y \ge 0$). If $q - p$ and $r - p$ have opposite vertical signs, then $(x_2 - x_1)(y_3 - y_1)$ and $(y_2 - y_1)(x_3 - x_1)$ have opposite signs (or one is zero while the other is strictly nonzero), so collinearity is impossible. When they share the same vertical sign, setting $u_x = \Delta x_q$, $u_y = |y_2 - y_1|$, $v_x = \Delta x_r$, $v_y = |y_3 - y_1|$ converts the signed determinant $(x_2 - x_1)(y_3 - y_1) = (y_2 - y_1)(x_3 - x_1)$ directly into the natural-number equality $u_x v_y = u_y v_x$.
+\end{proof}
+
+\subsection{Explicit Complexity Comparison and Rotational Sign-Inversion Lemma}
+
+Table~\ref{tab:n3il-complexity} quantifies the kernel-verification savings achieved by combining $C_4$ symmetry with binary slope trees across representative grid sizes up to $n = 60$.
+
+\begin{table}[t]
+\centering
+\caption{Verification workload comparison: naive $\binom{2n}{3}$ triple enumeration versus $O(n^2 \log n)$ slope-tree checking with $C_4$ half-slope reduction.}
+\label{tab:n3il-complexity}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Grid Size $n$ & Points $2n$ & Naive Triples $\binom{2n}{3}$ & Ordered Pairs $\binom{2n}{2}$ & Reduction Factor (approx.) \\
+\midrule
+$10$ & $20$ & $1{,}140$ & $190$ & $6\times$ \\
+$20$ & $40$ & $9{,}880$ & $780$ & $13\times$ \\
+$40$ & $80$ & $82{,}160$ & $3{,}160$ & $26\times$ \\
+$60$ & $120$ & $280{,}840$ & $7{,}140$ & $39\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, for any $C_4$-invariant grid $S_n$, Lemma~\texttt{collinearPt\_rot270} proves that rotating a collinear triple $(p, q, r)$ by $270^\circ$ via $\rho_{270}(x, y) = (y, n - 1 - x)$ preserves collinearity while transforming any strictly negative slope $\Delta y / \Delta x < 0$ into a strictly positive slope $\Delta x / (-\Delta y) > 0$. Consequently, if $S_n$ contained any collinear triple with negative slope, its image under $\rho_{270}$ would lie in $S_n$ with positive slope and would necessarily be caught by \texttt{checkUpHalf}. This eliminates the entire downward slope tree for all $30$ pure-$C_4$ grids.
+
+\subsection{Symmetry Soundness and Grid-by-Grid Certification}
+
+For a $C_4$-invariant point set $S = \mathrm{expandRot4}(n, R)$, any collinear triple $(p, q, r)$ can be rotated by $270^\circ$ (preserving collinearity by \texttt{collinearPt\_rot270}) if its sorted middle-to-end slope is negative, transforming it into a collinear triple with nonnegative slope. Thus \texttt{checkUpHalf} detects every collinear triple in $S$ while performing half as many tree insertions. Theorem \texttt{twoN\_of\_rot4} packages bounds checking, merge-sorting, and \texttt{checkUpHalf} into a single Boolean certificate \texttt{checkRot4Grid n reps = true}; analogously, \texttt{twoN\_of\_rct4} and \texttt{twoN\_of\_plain} certify the remaining $29$ grids. Executing \texttt{decide} on each of the $59$ theorems \texttt{twoN\_2} through \texttt{twoN\_60} and dispatching by case analysis on $n \in [2, 60]$ proves Theorem~\ref{thm:n3il-60}.
+
+\section{Discussion, Implications, and Open Directions}
+
+Table~\ref{tab:n3il-summary} summarizes the breakdown of the $59$ machine-checked grid certificates.
+
+\begin{table}[t]
+\centering
+\caption{Distribution of symmetry and verification methods across the $59$ certified grids ($2 \le n \le 60$).}
+\label{tab:n3il-summary}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Certificate Family & Lean~4 Checker & Count of Grids & Representative Grid Sizes \\
+\midrule
+Pure $C_4$ rotational orbits & \texttt{checkRot4Grid} & $30$ & $2, 4, 6, 8, 10, 12, \dots, 60$ \\
+$C_4$ orbits + $180^\circ$-symmetric pair & \texttt{checkRct4Grid} & $24$ & $3, 9, 15, 17, 19, \dots, 59$ \\
+General asymmetric lists & \texttt{checkPlainGrid} & $5$ & $5, 7, 11, 13, \dots$ \\
+\midrule
+\textbf{Total} & --- & \textbf{59} & \textbf{All $2 \le n \le 60$ ($D(n) = 2n$)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Extending machine-checked verification to $n = 60$ provides a rock-solid formal baseline well past the classic $n = 46$ barrier~\cite{flammenkamp1998progress}. The central open question of Dudeney's problem, however, lies in the opposite direction: whether there exists a finite threshold $n_0$ such that $D(n_0) < 2 n_0$. Because the Guy--Kelly heuristic suggests $D(n) < 2n$ only once $n$ is in the hundreds or beyond (where the expected number of $2n$-configurations drops below $1$), proving $D(n_0) < 2n_0$ for any single $n_0$ remains completely out of reach of current SAT or integer-programming solvers, and resolving the asymptotic behavior of $D(n)/n$ between $3/2$ and $2$ remains a major open problem in discrete geometry.
+
+\section{Formal Verification and Audit Trail}
+
+Table~\ref{tab:n3il-audit} maps the core components of \texttt{proofs/MATH-GE-DG-0008.regime-grids-up-to-60.lean}, verified cleanly by the Boundless Research Comparator (GitHub Actions run \texttt{51852262594}).
+
+\begin{table}[t]
+\centering
+\caption{Formal verification mapping for \texttt{MATH-GE-DG-0008} (\texttt{proofs/MATH-GE-DG-0008.regime-grids-up-to-60.lean}).}
+\label{tab:n3il-audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Lean~4 Identifier & Role in Proof \\
+\midrule
+Verified merge-sort & \texttt{msortFuel}, \texttt{lexSorted\_nodup} & Certifies strict ordering and distinctness \\
+Slope BST & \texttt{SlopeTree}, \texttt{insertSlope\_ok} & $O(n^2 \log n)$ collinearity detection \\
+$C_4$ symmetry & \texttt{expandRot4}, \texttt{collinearPt\_rot270} & $4\times$ orbit compression and half-slope check \\
+Grid certificates & \texttt{twoN\_2} \dots{} \texttt{twoN\_60} & $59$ individual \texttt{decide}-checked grids \\
+Final theorem & \texttt{BR.solution} & Matches \texttt{NoThreeInLine.SmallGrids} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
