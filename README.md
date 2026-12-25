@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 160"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 162"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 112"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 160 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 162 merged proofs · 112 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,914 open · 68 partial · 163 claimed · 30 known · 52 solved · 39 refuted · 3 retired
+**Status breakdown:** 4,914 open · 70 partial · 161 claimed · 30 known · 52 solved · 39 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -110,10 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**160 community-verified proof(s) merged** · **52** solved · **68** partial · **39** refuted · **112** PDF preprint(s)
+**162 community-verified proof(s) merged** · **52** solved · **70** partial · **39** refuted · **112** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-ALGC-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALGC-0004) | Valiant's conjecture: does the determinantal complexity of the permanent grow superpolynomiall… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-ALGC-0004.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789580073) |
+| [`CS-F-QC-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0012) | Are there seven mutually unbiased bases in $\mathbb C^6$? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-QC-0012.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789561797) |
 | [`CS-F-CPLX-0056`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0056) | Is block sensitivity at most quadratic in sensitivity? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CPLX-0056.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51797391623) |
 | [`CS-I-VIS-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-VIS-0019) | Is the rectilinear crossing number of $K_{28}$ equal to $7234$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-VIS-0019.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790658983) |
 | [`CS-I-UBI-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0019) | Does every unit-disk graph have average degree at most $4\omega$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-UBI-0019.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790766821) |
@@ -122,8 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-OPT-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0043) | Is the integrality gap of the natural LP for weighted $k$-matroid intersection at most $k-1$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-OPT-0043.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790743500) |
 | [`MATH-GE-DG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0057) | Do weak $\varepsilon$-nets for convex sets in the plane have size $(1/\varepsilon)^{1+o(1)}$? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0057.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790761734) |
 | [`CS-G-MM-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-MM-0010) | Is there a Barker sequence longer than 13? | `regime-odd-lengths` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-G-MM-0010.regime-odd-lengths.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790615242) |
-| [`CS-C-PRIV-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0018) | Factorizing the continual-counting workload | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-PRIV-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790575016) |
-| [`CS-E-DM-0016`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0016) | Is the integrality gap of the standard LP for correlation clustering on complete graphs exactl… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DM-0016.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790145782) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
