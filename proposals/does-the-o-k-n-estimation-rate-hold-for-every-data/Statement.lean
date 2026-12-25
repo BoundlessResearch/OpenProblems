@@ -16,7 +16,7 @@ genuinely open.
 What `Goal` states: there is a universal constant `C > 0` such that for every multiplicity `k ≥ 1`
 and every neighborhood function `N`, the event `G(S) = ⋃_{x : count_S(x) = k} N(x)` is
 `C·k/n`-estimatable: for every sample size `n ≥ 1` there is an estimator `hatP` (a function of the
-sample alone) whose expected absolute error in estimating the true probability mass of `G(S)` is at
+sample alone) whose mean-squared error (MSE) in estimating the true probability mass of `G(S)` is at
 most `C·k/n`, uniformly over all distributions.  This is exactly "the rate O(k/n) holds for every
 neighborhood function".
 
@@ -34,8 +34,8 @@ Modelling choices and the fix applied to the submitted set:
   an i.i.d. draw is `sampleWeight P S = ∏_i P(S i)`.  `count S x` is the number of indices `i` with
   `S i = x`; `heavyHitters k S` is the set of `x` with `count S x = k`.  `eventMass P N k S` is the
   true probability mass `Pr_{y ∼ P}[y ∈ G(S)]` of the event.
-* "O(k/n)-estimatable" is the framework's notion of expected absolute error: an estimator
-  `hatP : (Fin n → Fin X) → ℝ` with `E_{S ∼ P^n} |hatP S − eventMass| ≤ C·k/n`.  The expectation is
+* "O(k/n)-estimatable" is the framework's notion of mean-squared error (MSE): an estimator
+  `hatP : (Fin n → Fin X) → ℝ` with `E_{S ∼ P^n} [(hatP S − eventMass)^2] ≤ C·k/n`.  The expectation is
   the sum over all samples weighted by `sampleWeight`.
 * The constant `C` is universal and quantified before `k`, `n`, `N` and `P`, matching "the rate
   O(k/n)".  Guards `X ≥ 1`, `k ≥ 1`, `n ≥ 1` exclude degenerate cases.  This is the yes/no question
@@ -83,11 +83,11 @@ def eventMass {X n : Nat} (P : FiniteProbDist X) (N : NeighborhoodFn X) (k : Nat
 def sampleWeight {X n : Nat} (P : FiniteProbDist X) (S : Fin n → Fin X) : Real :=
   (Finset.univ : Finset (Fin n)).prod (fun i => P.prob (S i))
 
-/-- Expected absolute error of an estimator `hatP` for `eventMass`, under `P^n`. -/
+/-- Mean-squared error (MSE) of an estimator `hatP` for `eventMass`, under `P^n`. -/
 def expectedError {X n : Nat} (P : FiniteProbDist X) (N : NeighborhoodFn X) (k : Nat)
     (hatP : (Fin n → Fin X) → Real) : Real :=
   (Finset.univ : Finset (Fin n → Fin X)).sum
-    (fun S => sampleWeight P S * |hatP S - eventMass P N k S|)
+    (fun S => sampleWeight P S * (hatP S - eventMass P N k S) ^ 2)
 
 /-- **DB784 (Feldman–Kale–Raman–Talwar–Tewari, arXiv:2610.41244, open question after Theorem 5.7).**
 Does the rate `O(k/n)` hold for every neighborhood function?  Formally: is there a universal

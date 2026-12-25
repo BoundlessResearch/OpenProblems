@@ -2,7 +2,7 @@
 
 ## Question
 
-Let $D$ be an unknown distribution over a finite domain $\mathcal{X}$ and let $S\sim D^n$ be an i.i.d. sample. For a multiplicity $k\ge 1$ let $c_k(S)$ be the set of points occurring exactly $k$ times in $S$ (the $k$-heavy hitters). For a fixed neighborhood function $N:\mathcal{X}\to 2^{\mathcal{X}}$, consider the data-dependent event $G(S)=\bigcup_{x\in c_k(S)} N(x)$. The event is $\gamma(n)$-estimatable if there is an estimator $\hat p$, a function of the sample alone, with $\mathbb{E}_{S\sim D^n}\,|\hat p(S)-D(G(S))|\le\gamma(n)$ for every $D$, where $D(G(S))=\Pr_{y\sim D}[y\in G(S)]$. Does the rate $O(k/n)$ hold for every neighborhood function - i.e. is there a universal constant $C$ with $\gamma(n)\le Ck/n$ for every $k$, every $N$ and every $n$?
+Let $D$ be an unknown distribution over a finite domain $\mathcal{X}$ and let $S\sim D^n$ be an i.i.d. sample. For a multiplicity $k\ge 1$ let $c_k(S)$ be the set of points occurring exactly $k$ times in $S$ (the $k$-heavy hitters). For a fixed neighborhood function $N:\mathcal{X}\to 2^{\mathcal{X}}$, consider the data-dependent event $G(S)=\bigcup_{x\in c_k(S)} N(x)$. The event is $\gamma(n)$-estimatable if there is an estimator $\hat p$, a function of the sample alone, with $\mathbb{E}_{S\sim D^n}\,[(\hat p(S)-D(G(S)))^2]\le\gamma(n)$ for every $D$, where $D(G(S))=\Pr_{y\sim D}[y\in G(S)]$. Does the rate $O(k/n)$ hold for every neighborhood function - i.e. is there a universal constant $C$ with $\gamma(n)\le Ck/n$ for every $k$, every $N$ and every $n$?
 
 ## Known
 
