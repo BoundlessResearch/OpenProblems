@@ -12,8 +12,57 @@ structure Cut where
 
 def room (n U V : ℕ) (c : Cut) :=
   31 - (2*n + tally 66 (U &&& c.key) + tally 66 (V &&& c.key))
+
+theorem part (T U : Pattern) : num (T \ U) + num (U ∩ T) = num T := by
+  unfold num
+  induction codes.dedup with
+  | nil => simp [enc]
+  | cons r l ih =>
+    by_cases a : r ∈ T <;> by_cases b : r ∈ U <;>
+      simp only [enc,mem_sdiff,mem_inter,a,b] <;> simp <;> omega
+
+theorem allPairs (S : Finset Index) : small (S.powersetCard 2) := by
+  intro R h
+  obtain ⟨i,j,n,rfl⟩ := card_eq_two.mp (mem_powersetCard.mp h).2
+  simp only [List.mem_toFinset,List.mem_dedup,codes,List.mem_flatMap,List.mem_finRange,
+    true_and,List.mem_map,List.mem_filter,decide_eq_true_eq]
+  rcases lt_or_gt_of_ne n with g|g
+  · exact ⟨j,i,g,rfl⟩
+  · exact ⟨i,j,g,by rw [pair_comm]⟩
+
+theorem complement (c : Cut) (U : Pattern) :
+    tally 15 (c.key - (num U &&& c.key)) + tally 66 (num U &&& c.key) = 15 := by
+  obtain ⟨S,s,w,_⟩ := c.spec
+  have h := allPairs S
+  let T := S.powersetCard 2
+  have m : T.card = 15 := by unfold T;rw [card_powersetCard,s];decide
+  have f := part T U
+  have g : (T \ U).card + (U ∩ T).card = T.card := by
+    rw [inter_comm,card_sdiff_add_card_inter]
+  rw [w,mask,show num T - num (U ∩ T) = num (T \ U) by omega,
+      Packed.size (show small (T \ U) from sdiff_subset.trans h),
+      Packed.size (show small (U ∩ T) from inter_subset_right.trans h)]
+  omega
+
+def spare (n U V : ℕ) (c : Cut) :=
+  16 + tally 15 (c.key - (U &&& c.key)) - (2*n + tally 66 (V &&& c.key))
+theorem spare_eq (n V : ℕ) (c : Cut) (U : Pattern) : spare n (num U) V c = room n (num U) V c := by
+  unfold spare Quota.room
+  have := complement c U
+  omega
+
+section
+
+variable {P : Col → Pattern} {K : List ℕ} {n r z : ℕ} {s : Load}
+theorem eqUsed (n b : ℕ) (c : Cut) (ph : feasible P)
+    (va : within (univ.image P) K) (d : K.Nodup) :
+    spare n (used K) b c = Quota.room n (used K) b c := by
+  obtain ⟨S,e,_⟩ := c.spec
+  obtain ⟨U,_,_,_,k,_⟩ := Adaptive.exposure (.inr e) ph va d
+  rw [k,spare_eq]
+end
 def narrowBy (n U V m : ℕ) (c : Cut) :=
-  let r := room n U V c
+  let r := spare n U V c
   if r = 0 then 0 else if r > 2 then m else
     m ^^^ (m &&& (if r = 1 then c.three else c.four))
 
@@ -38,7 +87,7 @@ theorem save (c : Cut) (h : feasible P) (v : within (univ.image P) K)
       tally 4 (column i &&& c.key) < room n (used K) (both K) c + 2 := by
     unfold room
     omega
-  rw [narrowBy]
+  rw [narrowBy,eqUsed _ _ _ h v d]
   split
   · omega
   split

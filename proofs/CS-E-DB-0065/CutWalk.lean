@@ -28,7 +28,7 @@ def walk (z : ℕ) : ℕ → ℕ → ℕ → Load → ℕ → ℕ
     let u := U ||| a
     let v := V ||| (U &&& a)
     if q = 0 then 0 else
-    if r = 66 then (if room (n+1) u v (table (p%512)) = 0 then rest else 0) else
+    if r = 66 then (if spare (n+1) u v (table (p%512)) = 0 then rest else 0) else
     if r < 66 ∧ v.testBit r = false then
       let m := prune table (n+1) u v c (avail s r) p
       if u.testBit r = false ∧ m &&& (m-1) = 0 then rest else
@@ -83,7 +83,9 @@ theorem fails (kz : z ∈ Route.reps) (ph : feasible P)
     · exact bad rfl
     split at bad
     · split at bad
-      next e => exact roomPos _ ph va d t e
+      next e =>
+        rw [show used K ||| a = used (a::K) from rfl,eqUsed _ _ _ ph va d] at e
+        exact roomPos _ ph va d t e
       next => exact bad rfl
     split at bad
     next e =>
