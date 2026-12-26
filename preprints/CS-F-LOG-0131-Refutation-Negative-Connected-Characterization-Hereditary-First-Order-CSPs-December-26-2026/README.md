@@ -1,5 +1,7 @@
 # CS-F-LOG-0131: Refutation of the Negative Connected Characterization of Hereditary First-Order Constraint Satisfaction Problems
 
+**DOI:** [10.5281/zenodo.25656988](https://doi.org/10.5281/zenodo.25656988)
+
 - **Problem ID**: `CS-F-LOG-0131`
 - **Track**: `whole`
 - **Status**: `refuted`

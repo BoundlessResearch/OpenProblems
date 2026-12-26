@@ -1,5 +1,7 @@
 # CS-F-LOG-0122: Single-Exponential Uniform Interpolants for Gödel–Löb Provability Logic and Grzegorczyk's Logic
 
+**DOI:** [10.5281/zenodo.25656971](https://doi.org/10.5281/zenodo.25656971)
+
 - **Problem ID**: `CS-F-LOG-0122`
 - **Track**: `whole`
 - **Status**: `solved`

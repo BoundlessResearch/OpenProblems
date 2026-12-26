@@ -1,5 +1,7 @@
 # CS-F-OPT-0009: Formalization of the Kalai–Kleitman Quasi-Polynomial Upper Bound for the Combinatorial Diameter of Polyhedra
 
+**DOI:** [10.5281/zenodo.25657060](https://doi.org/10.5281/zenodo.25657060)
+
 - **Problem ID**: `CS-F-OPT-0009`
 - **Track**: `upper`
 - **Status**: `partial`
