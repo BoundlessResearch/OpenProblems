@@ -1,0 +1,403 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textsc{Boundless Research Technical Report}}
+\rhead{\small\textsc{CS-F-ALGC-0004}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\perm}{\mathrm{perm}}
+\newcommand{\dc}{\mathrm{dc}}
+\newcommand{\rank}{\mathrm{rank}}
+
+\title{\textbf{A Machine-Checked Proof of the Mignon--Ressayre Quadratic Lower Bound on the Determinantal Complexity of the Permanent}}
+
+\author{Boundless Research Team\thanks{This technical report presents a human-readable mathematical exposition of the machine-checked Lean 4 partial resolution of Boundless Research Open Problem \texttt{CS-F-ALGC-0004} (track \texttt{lower}, status: \texttt{partial}). Primary proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini 4 and Claude. Verified, compiled, and archived by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); cloud comparator verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789580073}. No external problem sponsors are listed for this entry. This technical report is an archival exposition and does not supersede the primary intellectual-property standing of the proof and formalization contributors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and formal-verification audit of the Lean 4 proof of the \texttt{lower} track of Boundless Research Open Problem \texttt{CS-F-ALGC-0004} (Valiant's permanent versus determinant conjecture). The determinantal complexity $\dc(\perm_m)$ over $\C$ is the smallest integer $n$ such that the generic $m \times m$ permanent $\perm_m(X) = \sum_{\sigma \in S_m} \prod_{j=1}^m X_{\sigma(j), j}$ can be expressed as $\det(A(X))$ for an $n \times n$ matrix $A(X)$ of affine-linear polynomials in the $m^2$ variables $X_{i,j}$. While Valiant's conjecture asserts that $\dc(\perm_m)$ grows superpolynomially in $m$, the strongest unconditional general lower bound in the literature remains the quadratic bound of Mignon and Ressayre (2004):
+\[
+  \dc(\perm_m) \ge \frac{m^2}{2} \qquad \text{for all } m \in \N.
+\]
+We detail the self-contained algebraic Lean 4 proof (\texttt{proofs/CS-F-ALGC-0004.lower.lean}, $1{,}963$ lines), which avoids analytic differential calculus entirely by working purely in the multivariate polynomial ring $\C[X_{i,j}]$. By shifting $\perm_m$ around the explicit test matrix $P$ with $P_{0,0} = -(m-1)$ and $P_{i,j} = 1$ otherwise, the proof establishes vanishing of the constant term and non-vanishing of the $(0,0)$ linear coefficient $(m-1)!$ (certifying smoothness at $P$), computes the exact degree-$2$ Hessian matrix $H_m = (m-3)!\,M_m$, proves that $M_m$ is nonsingular (full rank $m^2$) for all $m \ge 3$, and bounds the Hessian rank of any $n \times n$ affine-linear determinant at a smooth zero by $2n$, yielding $m^2 \le 2n$.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Complexity-Theoretic Significance}
+% ==============================================================================
+
+Valiant's permanent versus determinant conjecture~\cite{valiant1979completeness} is the central open problem of algebraic complexity theory and the flagship algebraic analogue of $\mathrm{P} \ne \mathrm{NP}$. Given an $m \times m$ matrix $X = (X_{i,j})_{1 \le i, j \le m}$ of indeterminates over $\C$, the permanent
+\[
+  \perm_m(X) = \sum_{\sigma \in S_m} \prod_{j=1}^m X_{\sigma(j), j}
+\]
+is $\mathrm{VNP}$-complete, whereas the determinant $\det_n$ is complete for $\mathrm{VP}_{ws}$ (weakly skew algebraic circuits) under affine-linear projections. Consequently, the \emph{determinantal complexity} $\dc(\perm_m)$---the minimal $n$ such that $\perm_m(X) = \det(A(X))$ for an $n \times n$ matrix $A(X)$ of affine-linear forms in $X_{i,j}$---measures the exact algebraic cost of reducing the permanent to the determinant.
+
+Valiant conjectured that $\dc(\perm_m)$ grows faster than every polynomial $m^k$. Despite four decades of intensive effort, including the Geometric Complexity Theory (GCT) program surveyed by Landsberg~\cite{landsberg2013gct}, unconditional general lower bounds have remained stuck at quadratic order. Table~\ref{tab:algc04-lit} summarizes the known landscape of upper and lower bounds.
+
+\begin{table}[ht]
+\centering
+\caption{Known upper and lower bounds for the determinantal complexity $\dc(\perm_m)$ over $\C$.}
+\label{tab:algc04-lit}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.4cm}p{2.9cm}p{6.2cm}@{}}
+\toprule
+\textbf{Work / Result} & \textbf{Bound} & \textbf{Scope and Method} \\
+\midrule
+Valiant~\cite{valiant1979completeness} & $\dc(\perm_m) \le O(4^m)$ & First exponential upper bound via branching programs \\
+Grenet~\cite{grenet2011upper} & $\dc(\perm_m) \le 2^m - 1$ & Explicit skew-symmetric / bipartite construction \\
+Small cases~\cite{landsberg2013gct} & $\dc(\perm_2) = 2$, $5 \le \dc(\perm_3) \le 7$ & Exact small-dimension analysis \\
+Mignon \& Ressayre~\cite{mignon2004quadratic} & $\dc(\perm_m) \ge m^2 / 2$ & Hessian rank at a singular point ($\mathrm{char} = 0$) \\
+Cai, Chen \& Li~\cite{cai2010quadratic} & $\dc(\perm_m) \ge m^2 / 2$ & Extension to arbitrary characteristic $\ne 2$ \\
+Landsberg \& Ressayre~\cite{landsberg2017permanent} & $\dc_{\text{sym}}(\perm_m) = 2^m - 1$ & Exponential bound assuming Grenet's symmetry group \\
+\midrule
+\textbf{Present Result (\texttt{CS-F-ALGC-0004}, \texttt{lower})} & $\mathbf{m^2 \le 2n}$ ($\forall m \in \N$) & \textbf{Purely algebraic Lean 4 proof over $\C$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Note that \texttt{CS-F-ALGC-0004} has two formal targets: \texttt{Goal} (Valiant's full superpolynomial conjecture, still open in Lean) and \texttt{Lower} (the Mignon--Ressayre quadratic lower bound $m^2 \le 2n$). The present Lean 4 submission completely resolves the \texttt{lower} track, bringing the status of \texttt{CS-F-ALGC-0004} to \texttt{partial}.
+
+% ==============================================================================
+\section{Mathematical Formulation and Lean 4 Mapping}
+% ==============================================================================
+
+\begin{definition}[Affine-Linear Determinantal Representation]
+Let $R_m = \C[X_{i,j} : (i,j) \in \mathrm{Fin}\,m \times \mathrm{Fin}\,m]$ be the multivariate polynomial ring in $m^2$ variables. We say that $\perm_m$ admits an $n \times n$ determinantal representation, written $\mathrm{DetRep}(m, n)$, if there exists a matrix $A \in M_n(R_m)$ such that:
+\begin{enumerate}[label=(\roman*)]
+  \item Every entry $A_{r,s}$ has total degree at most $1$ in the variables $X_{i,j}$, i.e., $A(X) = A_0 + L(X)$ where $A_0 \in M_n(\C)$ is constant and $L(X)$ is homogeneous linear in $X$; and
+  \item $\det(A) = \perm_m(X)$ as an identity in $R_m$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Mignon--Ressayre Quadratic Lower Bound --- Track \texttt{lower} of \texttt{CS-F-ALGC-0004}]
+\label{thm:algc04-main}
+For all $m, n \in \N$, if $\mathrm{DetRep}(m, n)$ holds over $\C$, then
+\begin{equation}\label{eq:mr-bound}
+  m^2 \le 2n.
+\end{equation}
+\end{theorem}
+
+Table~\ref{tab:algc04-symbols} aligns the mathematical constructs with their exact Lean 4 identifiers in \texttt{proofs/CS-F-ALGC-0004.lower.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol and formalization correspondence for \texttt{CS-F-ALGC-0004} (\texttt{lower}).}
+\label{tab:algc04-symbols}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.9cm}p{4.1cm}p{6.5cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean 4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$\perm_m(X)$ & \texttt{perm m} & Generic $m \times m$ permanent in $\C[X_{i,j}]$ \\
+$\mathrm{DetRep}(m, n)$ & \texttt{DetRep m n} & Existence of $A \in M_n(R_m)$, $\deg A_{rs} \le 1$, $\det A = \perm_m$ \\
+$P = (P_{i,j})$ & \texttt{testPoint m} & $P_{0,0} = -(m-1)$, $P_{i,j} = 1$ for $(i,j) \ne (0,0)$ \\
+$\widetilde{\perm}_m(X)$ & \texttt{shiftPerm m} & Shifted permanent $\perm_m(P + X)$ \\
+$\mathrm{HasMinDeg}(k, p)$ & \texttt{HasMinDeg k p} & Every monomial of $p$ has total weight $\ge k$ \\
+$H(p)_{e_1, e_2}$ & \texttt{coeff2 p e1 e2} & Algebraic Hessian entry (symmetric degree-$2$ coefficient) \\
+$M_m(e_1, e_2)$ & \texttt{mHess m e1 e2} & Normalized $m^2 \times m^2$ Hessian matrix of $\widetilde{\perm}_m$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Proof Architecture: Purely Algebraic Hessian Rank Method}
+% ==============================================================================
+
+The classical geometric proof of Mignon and Ressayre~\cite{mignon2004quadratic} differentiates the identity $\det(A(P + X)) = \perm_m(P + X)$ twice at a point $P$ on the hypersurface $\{\perm_m = 0\}$. To avoid analytic partial derivatives and multivariate Taylor series in Lean 4, the formal proof executes the entire argument \emph{purely algebraically} via monomial weight extraction in $R_m = \C[X_{i,j}]$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.0cm,
+  box/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=3pt, minimum width=3.9cm, minimum height=1.0cm, align=center, font=\small},
+  widebox/.style={rectangle, draw=teal!60!black, fill=teal!6, rounded corners=3pt, minimum width=8.6cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+  \node[widebox] (shift) {\textbf{Step 1: Affine Shift to Singular Test Point $P$} (\texttt{testPoint}, \texttt{shiftPerm})\\$P_{0,0} = -(m-1)$, $P_{i,j} = 1$ otherwise; $\det(A_0 + L(X)) = \perm_m(P + X)$};
+  \node[box, below left=0.95cm and -0.25cm of shift] (lhs) {\textbf{Step 2A: Permanent Side}\\Degree $0$ \& $1$ vanish;\\$H(\widetilde{\perm}_m) = (m-3)!\,M_m$\\$\ker(M_m) = \{0\} \implies \rank = m^2$};
+  \node[box, below right=0.95cm and -0.25cm of shift] (rhs) {\textbf{Step 2B: Determinant Side}\\Row/col reduction $A_0 \to \mathrm{diag}(I_r, 0)$\\Degree $0,1$ vanishing $\implies r \le n-1$\\Rank bound: $\rank\,H(\det A) \le 2n$};
+  \node[widebox, below=2.45cm of shift, draw=violet!65!black, fill=violet!6] (concl) {\textbf{Step 3: Rank Comparison \& Small Cases} (\texttt{m\_ge\_three\_bound}, \texttt{BR.solution})\\For $m \ge 3$: $m^2 = \rank\,H(\widetilde{\perm}_m) = \rank\,H(\det A) \le 2n$;\\$m = 0, 1, 2$ verified directly $\implies m^2 \le 2n$ for all $m \in \N$};
+
+  \draw[arr] (shift) -- (lhs);
+  \draw[arr] (shift) -- (rhs);
+  \draw[arr] (lhs) -- (concl);
+  \draw[arr] (rhs) -- (concl);
+\end{tikzpicture}
+\caption{Two-sided algebraic Hessian-rank architecture of \texttt{CS-F-ALGC-0004} (\texttt{lower}).}
+\label{fig:algc04-arch}
+\end{figure}
+
+Figure~\ref{fig:algc04-arch} outlines the two-sided comparison. On the permanent side, we compute the exact algebraic Hessian $H(\widetilde{\perm}_m)$ and prove its kernel is trivial, certifying rank $m^2$. On the determinant side, Gaussian elimination over $\C$ transforms the constant matrix $A_0 = A(P)$ into $\mathrm{diag}(I_r, 0_{n-r})$ without changing $\det(A(P+X))$ up to a nonzero scalar; expanding the determinant modulo $\mathrm{HasMinDeg}(3)$ expresses $H(\det A)$ as a sum of at most $2n$ rank-$1$ outer products (in fact $2r \le 2(n-1)$ or $2$ depending on $n - r$), forcing $\rank\,H(\det A) \le 2n$.
+
+% ==============================================================================
+\section{Complete Step-by-Step Mathematical Proof}
+% ==============================================================================
+
+\subsection{Algebraic Hessian and Minimum-Degree Calculus}
+
+For a monomial exponent $s : \sigma \to_0 \N$, define its total weight $\mathrm{weight}(s) = \sum_{e} s(e)$. A polynomial $p \in \C[X_e]$ satisfies $\mathrm{HasMinDeg}(k, p)$ if $[X^s]p = 0$ for all $s$ with $\mathrm{weight}(s) < k$. Clearly $\mathrm{HasMinDeg}(k, \cdot)$ is an ideal closed under linear combinations, and $\mathrm{HasMinDeg}(a, p) \land \mathrm{HasMinDeg}(b, q) \implies \mathrm{HasMinDeg}(a + b, pq)$.
+
+\begin{definition}[Algebraic Hessian Matrix (\texttt{coeff2})]
+For $p \in \C[X_e]$ and variables $e_1, e_2$, define the symmetric bilinear Hessian entry
+\[
+  \mathrm{coeff2}(p)(e_1, e_2) =
+  \begin{cases}
+    2 \cdot [X_{e_1}^2]\,p & \text{if } e_1 = e_2, \\
+    [X_{e_1} X_{e_2}]\,p & \text{if } e_1 \ne e_2.
+  \end{cases}
+\]
+\end{definition}
+
+For any two homogeneous linear forms $\ell_f = \sum_e f(e) X_e$ and $\ell_g = \sum_e g(e) X_e$, a direct monomial check (\texttt{coeff2\_lin\_mul}) shows
+\begin{equation}\label{eq:hess-prod}
+  \mathrm{coeff2}(\ell_f \cdot \ell_g)(e_1, e_2) = f(e_1) g(e_2) + g(e_1) f(e_2).
+\end{equation}
+Thus the Hessian matrix of a product of two linear forms is the symmetric rank-at-most-$2$ matrix $f g^\top + g f^\top$. Moreover, $\mathrm{coeff2}(p) = 0$ whenever $p$ is affine-linear (\texttt{coeff2\_lin\_zero}) or satisfies $\mathrm{HasMinDeg}(3, p)$ (\texttt{coeff2\_eq\_zero\_of\_hasMinDeg3}).
+
+\subsection{Permanent Side: Vanishing Terms and Nonsingularity of $M_m$}
+
+Fix $m \ge 3$ and define the test matrix $P \in M_m(\C)$ (\texttt{testPoint m}) by
+\[
+  P_{i,j} = \begin{cases} -(m - 1) & \text{if } (i, j) = (0, 0), \\ 1 & \text{otherwise}. \end{cases}
+\]
+Expanding $\widetilde{\perm}_m(X) = \perm_m(P + X)$ via the binomial product (\texttt{shiftPerm\_eq}) yields
+\begin{equation}\label{eq:shift-exp}
+  \widetilde{\perm}_m(X) = \sum_{\sigma \in S_m} \sum_{S \subseteq \mathrm{Fin}\,m} \left(\prod_{j \notin S} P_{\sigma(j), j}\right) \prod_{j \in S} X_{\sigma(j), j}.
+\end{equation}
+
+\begin{lemma}[Degree-$0$, Degree-$1$, and Degree-$2$ Coefficients of $\widetilde{\perm}_m$]
+\label{lem:algc04-perm-coeffs}
+Let $m \ge 3$. Then:
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Constant term (\texttt{coeff\_zero\_shiftPerm}):} $\widetilde{\perm}_m(0) = 0$.
+  \item \textbf{Non-vanishing corner gradient (\texttt{coeff\_single\_zero\_shiftPerm}):} The linear coefficient at $(0, 0)$ satisfies $[X_{0,0}]\widetilde{\perm}_m = (m - 1)! \ne 0$, certifying that $P$ is a smooth point of the permanent hypersurface $\{\perm_m = 0\}$.
+  \item \textbf{Hessian matrix (\texttt{coeff2\_shiftPerm}):} For all $e_1 = (i_1, j_1)$ and $e_2 = (i_2, j_2)$,
+  \begin{equation}\label{eq:mhess}
+    \mathrm{coeff2}(\widetilde{\perm}_m)(e_1, e_2) = (m - 3)!\, M_m(e_1, e_2),
+  \end{equation}
+  where
+  \[
+    M_m\bigl((i_1, j_1), (i_2, j_2)\bigr) =
+    \begin{cases}
+      0 & \text{if } i_1 = i_2 \text{ or } j_1 = j_2, \\
+      -2 & \text{if } i_1, i_2, j_1, j_2 \ne 0 \text{ (and } i_1 \ne i_2,\, j_1 \ne j_2\text{)}, \\
+      m - 2 & \text{otherwise (i.e. } i_1 \ne i_2,\, j_1 \ne j_2, \text{ and } 0 \in \{i_1, i_2, j_1, j_2\}\text{)}.
+    \end{cases}
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), in \eqref{eq:shift-exp} with $S = \emptyset$, the product $\prod_{j} P_{\sigma(j), j}$ equals $-(m-1)$ for the $(m-1)!$ permutations with $\sigma(0) = 0$, and equals $+1$ for the remaining $(m - 1)(m - 1)!$ permutations with $\sigma(0) \ne 0$. Hence
+\[
+  \widetilde{\perm}_m(0) = -(m - 1)(m - 1)! + (m - 1)(m - 1)! = 0.
+\]
+For (ii), extracting the coefficient of $X_{0,0}$ in \eqref{eq:shift-exp} restricts the inner sum to $S = \{0\}$ and permutations $\sigma \in S_m$ satisfying $\sigma(0) = 0$. For every such permutation, $0 \in S$ removes the $(0, 0)$ entry from $\mathrm{Fin}\,m \setminus S$, so $\prod_{k \ne 0} P_{\sigma(k), k} = \prod_{k \ne 0} 1 = 1$. Since there are exactly $(m - 1)!$ permutations fixing $0$ (\texttt{card\_perm\_fix1}), we obtain $[X_{0,0}]\widetilde{\perm}_m = (m - 1)! \ne 0$. Crucially, this single non-vanishing partial derivative proves that $P$ is a \emph{smooth} point of $\{\perm_m = 0\}$, which immediately rules out nullity $k = n - r \ge 2$ on the determinant side: if $\rank(A_0) \le n - 2$, then every term in $\det(\mathrm{diag}(I_r, 0_{n-r}) + \widetilde{L}(X))$ has total degree at least $2$, contradicting $[X_{0,0}]\det(B) = c\,(m-1)! \ne 0$.
+
+For (iii), take $|S| = 2$ in \eqref{eq:shift-exp}. Since every permutation $\sigma$ selects at most one entry per row and column, the coefficient is $0$ whenever $i_1 = i_2$ or $j_1 = j_2$ (including the diagonal $e_1 = e_2$). Otherwise $i_1 \ne i_2$ and $j_1 \ne j_2$, so there are $(m-2)!$ permutations satisfying $\sigma(j_1) = i_1$ and $\sigma(j_2) = i_2$:
+\begin{itemize}[leftmargin=1.5em]
+  \item If $0 \in \{i_1, i_2, j_1, j_2\}$, then $(0, 0)$ cannot occur among the remaining $m - 2$ pairs $\{(\sigma(k), k) : k \notin \{j_1, j_2\}\}$ (since either row $0$ or column $0$ is already used by $e_1$ or $e_2$). Thus every such permutation contributes $+1$, giving $(m-2)! = (m-3)!\,(m - 2)$.
+  \item If $i_1, i_2, j_1, j_2$ are all nonzero, then among the $(m-2)!$ permutations, exactly $(m-3)!$ satisfy $\sigma(0) = 0$ (contributing $-(m-1)$) and $(m-3)(m-3)!$ satisfy $\sigma(0) \ne 0$ (contributing $+1$). The sum is
+  \[
+    (m-3)!\bigl(-(m - 1) + (m - 3)\bigr) = -2\,(m - 3)!.
+  \]
+\end{itemize}
+Factoring out $(m - 3)!$ yields \eqref{eq:mhess}.
+\end{proof}
+
+\begin{proposition}[Nonsingularity of $M_m$ (\texttt{mHess\_mulVec\_eq\_zero})]
+\label{prop:algc04-fullrank}
+For every $m \ge 3$, the $m^2 \times m^2$ matrix $M_m$ is invertible over $\C$: if $M_m v = 0$ for $v : \mathrm{Fin}\,m \times \mathrm{Fin}\,m \to \C$, then $v = 0$. Consequently, $\rank(H(\widetilde{\perm}_m)) = m^2$.
+\end{proposition}
+
+\begin{proof}
+Suppose $M_m v = 0$. Partition the coordinates of $v$ into four blocks: the corner $v_{0,0}$, the first row $r_j = v_{0,j}$ ($j \ne 0$), the first column $c_i = v_{i,0}$ ($i \ne 0$), and the $(m-1) \times (m-1)$ interior block $v_{i,j}$ ($i, j \ne 0$). Define the interior row sums $R_i = \sum_{j \ne 0} v_{i,j}$, interior column sums $C_j = \sum_{i \ne 0} v_{i,j}$, total interior sum $T = \sum_{i,j \ne 0} v_{i,j}$, and border sums $R_0 = \sum_{j \ne 0} v_{0,j}$ and $C_0 = \sum_{i \ne 0} v_{i,0}$.
+
+Evaluating $(M_m v)_{e} = 0$ across the four blocks gives:
+\begin{align}
+  (0, 0):\quad & (m - 2) T = 0 \implies T = 0, \label{eq:ker-00} \\
+  (0, j),\; j \ne 0:\quad & (m - 2)\bigl(C_0 + (T - C_j)\bigr) = 0 \implies C_j = C_0, \label{eq:ker-0j} \\
+  (i, 0),\; i \ne 0:\quad & (m - 2)\bigl(R_0 + (T - R_i)\bigr) = 0 \implies R_i = R_0, \label{eq:ker-i0} \\
+  (i, j),\; i,j \ne 0:\quad & (m - 2)\bigl(v_{0,0} + (R_0 - v_{0,j}) + (C_0 - v_{i,0})\bigr) - 2\bigl(T - R_i - C_j + v_{i,j}\bigr) = 0. \label{eq:ker-ij}
+\end{align}
+Since $m \ge 3$, $m - 2 \ne 0$, so \eqref{eq:ker-00} forces $T = 0$. Summing \eqref{eq:ker-0j} over $j \ne 0$ gives $(m - 1) C_0 = \sum_{j \ne 0} C_j = T = 0$, hence $C_0 = 0$ and $C_j = 0$ for all $j \ne 0$. Symmetrically, \eqref{eq:ker-i0} forces $R_0 = 0$ and $R_i = 0$ for all $i \ne 0$.
+
+Substituting $T = R_0 = C_0 = R_i = C_j = 0$ into \eqref{eq:ker-ij} simplifies the interior equation to
+\begin{equation}\label{eq:ker-simp}
+  (m - 2)\bigl(v_{0,0} - v_{0,j} - v_{i,0}\bigr) - 2 v_{i,j} = 0 \qquad (\forall\, i, j \ne 0).
+\end{equation}
+Summing \eqref{eq:ker-simp} over $j \ne 0$ (using $R_i = 0$ and $R_0 = 0$) gives
+\[
+  (m - 2)\bigl((m - 1) v_{0,0} - (m - 1) v_{i,0}\bigr) = 0 \implies v_{i,0} = v_{0,0} \quad (\forall\, i \ne 0).
+\]
+Summing $v_{i,0} = v_{0,0}$ over $i \ne 0$ gives $(m - 1) v_{0,0} = C_0 = 0$, so $v_{0,0} = 0$ and therefore $v_{i,0} = 0$ for all $i \ne 0$. Symmetrically, summing \eqref{eq:ker-simp} over $i \ne 0$ gives $v_{0,j} = 0$ for all $j \ne 0$. Finally, \eqref{eq:ker-simp} collapses to $-2 v_{i,j} = 0$, so $v_{i,j} = 0$ for all $i, j \ne 0$. Hence $v = 0$.
+\end{proof}
+
+\subsection{Determinant Side: Normal Form and Rank Bound $\le 2n$}
+
+\begin{proposition}[Hessian Rank Bound for Determinantal Representations (\texttt{m\_ge\_three\_reduced})]
+\label{prop:algc04-det-rank}
+Let $A(X) = A_0 + L(X) \in M_n(R_m)$ satisfy $\det(A(X)) = \widetilde{\perm}_m(X)$ for $m \ge 3$. Then $m^2 \le 2n$.
+\end{proposition}
+
+\begin{proof}
+Since $\det(A_0) = \widetilde{\perm}_m(0) = 0$, the constant matrix $A_0 \in M_n(\C)$ has rank $r = \rank(A_0) \le n - 1$. By invertible row and column operations $U, V \in \mathrm{GL}_n(\C)$ with $\det(U)\det(V) = c^{-1} \ne 0$, we may replace $A(X)$ by $B(X) = U A(X) V = \mathrm{diag}(I_r, 0_{n-r}) + \widetilde{L}(X)$ where $\widetilde{L}_{p,q}$ is homogeneous linear in $X$ and $\det(B(X)) = c \cdot \widetilde{\perm}_m(X)$ with $c \ne 0$.
+
+Now consider the nullity $k = n - r \ge 1$ and expand $\det(B(X)) = \sum_{\pi \in S_n} \mathrm{sgn}(\pi) \prod_{p=1}^n B_{p, \pi(p)}(X)$ modulo $\mathrm{HasMinDeg}(3)$:
+\begin{itemize}[leftmargin=1.5em]
+  \item Every row $p > r$ has zero constant term, so every permutation $\pi$ contributes at least $k = n - r$ linear factors from rows $p > r$.
+  \item If $k \ge 3$, then $\mathrm{HasMinDeg}(3, \det B)$ holds, forcing $H(\det B) = 0$, which contradicts $\rank(H(\widetilde{\perm}_m)) = m^2 > 0$.
+  \item If $k = 2$, the only terms of degree $\le 2$ come from $\pi$ fixing all $p \le r$ (using the $1$'s on the upper $r \times r$ diagonal) and permuting $\{r+1, r+2\}$. Thus
+  \[
+    \det(B(X)) \equiv \widetilde{L}_{r+1, r+1} \widetilde{L}_{r+2, r+2} - \widetilde{L}_{r+1, r+2} \widetilde{L}_{r+2, r+1} \pmod{\mathrm{HasMinDeg}(3)}.
+  \]
+  By \eqref{eq:hess-prod}, the Hessian of this quadratic form has rank at most $4 \le 2n$ (in fact since $[X_{0,0}] \widetilde{\perm}_m \ne 0$, the linear term of $\det B$ must be nonzero, so $k = 2$ is even impossible for $m \ge 3$!).
+  \item If $k = 1$ (so $r = n - 1$), the terms of degree $\le 2$ arise from permutations fixing at least $r - 1$ of the first $r$ indices:
+  \begin{equation}\label{eq:det-deg2}
+    \det(B(X)) \equiv \widetilde{L}_{n,n} \left(1 + \sum_{p=1}^{n-1} \widetilde{L}_{p,p}\right) - \sum_{p=1}^{n-1} \widetilde{L}_{p,n} \widetilde{L}_{n,p} \pmod{\mathrm{HasMinDeg}(3)}.
+  \end{equation}
+  Applying \texttt{coeff2} and \eqref{eq:hess-prod} to \eqref{eq:det-deg2}, the Hessian matrix $H(\det B)$ is the sum of $1 + (n - 1) = n$ symmetric rank-at-most-$2$ matrices:
+  \[
+    H(\det B) = \bigl(\ell_{n,n} s^\top + s \ell_{n,n}^\top\bigr) - \sum_{p=1}^{n-1} \bigl(\ell_{p,n} \ell_{n,p}^\top + \ell_{n,p} \ell_{p,n}^\top\bigr),
+  \]
+  where $s = \sum_{p=1}^{n-1} \ell_{p,p}$. Every term lies in the column span of the $2n$ vectors $\{\ell_{n,n}, s, \ell_{1,n}, \ell_{n,1}, \dots, \ell_{n-1,n}, \ell_{n,n-1}\}$.
+\end{itemize}
+Therefore $\rank(H(\det B)) \le 2n$. Since $c \ne 0$ and $\det(B) = c\,\widetilde{\perm}_m$, Proposition~\ref{prop:algc04-fullrank} gives
+\[
+  m^2 = \rank\bigl(H(\widetilde{\perm}_m)\bigr) = \rank\bigl(H(\det B)\bigr) \le 2n. \qedhere
+\]
+\end{proof}
+
+\subsection{Completing Small Dimensions $m \in \{0, 1, 2\}$}
+
+For $m = 0$, $0^2 \le 2n$ is immediate. For $m = 1$, $\perm_1(X) = X_{0,0}$ has degree $1$, whereas the determinant of a $0 \times 0$ matrix is the constant $1$, so $n \ge 1$ and $1^2 \le 2n$. For $m = 2$, $\perm_2(X) = X_{0,0} X_{1,1} + X_{0,1} X_{1,0}$ has degree $2$, while any $n \times n$ matrix of degree-$\le 1$ entries has determinant of total degree at most $n$; hence $n \ge 2$ and $2^2 = 4 \le 2n$. Combining with Proposition~\ref{prop:algc04-det-rank} establishes Theorem~\ref{thm:algc04-main} for all $m \in \N$.
+
+% ==============================================================================
+\section{Worked Matrix Example: The $m = 3$ Hessian}
+% ==============================================================================
+
+For $m = 3$, the test matrix is
+\[
+  P = \begin{pmatrix} -2 & 1 & 1 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \end{pmatrix},
+\]
+whose permanent is $\perm_3(P) = (-2)(2) + 1(2) + 1(2) = 0$. The normalized $9 \times 9$ Hessian matrix $M_3$ (with $(m-3)! = 0! = 1$, $m - 2 = 1$, and interior off-row/off-column entries equal to $-2$) has explicit block structure ordered as $(0,0); (0,1),(0,2); (1,0),(2,0); (1,1),(1,2),(2,1),(2,2)$:
+\[
+  M_3 =
+  \begin{pmatrix}
+    0 & 0 & 0 & 0 & 0 & 1 & 1 & 1 & 1 \\
+    0 & 0 & 0 & 1 & 1 & 0 & 1 & 0 & 1 \\
+    0 & 0 & 0 & 1 & 1 & 1 & 0 & 1 & 0 \\
+    0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 1 \\
+    0 & 1 & 1 & 0 & 0 & 1 & 1 & 0 & 0 \\
+    1 & 0 & 1 & 0 & 1 & 0 & 0 & 0 & -2 \\
+    1 & 1 & 0 & 0 & 1 & 0 & 0 & -2 & 0 \\
+    1 & 0 & 1 & 1 & 0 & 0 & -2 & 0 & 0 \\
+    1 & 1 & 0 & 1 & 0 & -2 & 0 & 0 & 0
+  \end{pmatrix}.
+\]
+One checks directly that $\det(M_3) \ne 0$ (indeed $\rank(M_3) = 9$), yielding $2n \ge 9 \implies n \ge 5$, which matches the exact known lower bound $\dc(\perm_3) \ge 5$!
+
+% ==============================================================================
+
+\subsection{Quantitative Comparison Across Dimensions $m = 2, \dots, 8$}
+
+To illustrate the growing gap between the Mignon--Ressayre quadratic lower bound $\lceil m^2/2 \rceil$ and Grenet's explicit exponential upper bound $2^m - 1$, Table~\ref{tab:algc04-dims} tabulates the key algebraic invariants of the shifted permanent $\widetilde{\perm}_m$ alongside the resulting determinantal complexity bounds.
+
+\begin{table}[ht]
+\centering
+\caption{Invariants of the shifted permanent $\widetilde{\perm}_m$ and bounds on $\dc(\perm_m)$ for $2 \le m \le 8$.}
+\label{tab:algc04-dims}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$m$ & $P_{0,0} = -(m-1)$ & $[X_{0,0}]\widetilde{\perm}_m = (m-1)!$ & $\rank(H(\widetilde{\perm}_m))$ & $\lceil m^2/2 \rceil$ (MR LB) & Grenet UB ($2^m - 1$) & Ratio UB / LB \\
+\midrule
+$2$ & $-1$ & $1$ & $4$ (deg bound) & $2$ & $3$ (exact: $2$) & $1.00$ \\
+$3$ & $-2$ & $2$ & $9$ & $5$ & $7$ & $1.40$ \\
+$4$ & $-3$ & $6$ & $16$ & $8$ & $15$ & $1.88$ \\
+$5$ & $-4$ & $24$ & $25$ & $13$ & $31$ & $2.38$ \\
+$6$ & $-5$ & $120$ & $36$ & $18$ & $63$ & $3.50$ \\
+$7$ & $-6$ & $720$ & $49$ & $25$ & $127$ & $5.08$ \\
+$8$ & $-7$ & $5{,}040$ & $64$ & $32$ & $255$ & $7.97$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why the Hessian Rank Method Stops at Quadratic Order}
+
+It is instructive to note why the local second-order method of Mignon and Ressayre cannot, by itself, break $O(m^2)$: the ambient polynomial $\perm_m(X)$ depends on $m^2$ variables, so its Hessian $H(\perm_m)(P)$ is an $m^2 \times m^2$ matrix whose rank is unconditionally capped at $m^2$. Because any $n \times n$ determinantal representation at a smooth point $P$ has Hessian rank at most $2n$, the local Hessian-rank inequality $\rank(H(\perm_m)(P)) \le 2n$ can never yield a bound stronger than $n \ge m^2 / 2$. Breaking the quadratic barrier therefore requires higher-order differential invariants, representation-theoretic obstructions (as in Geometric Complexity Theory~\cite{landsberg2013gct}), or global algebraic geometry of the determinantal hypersurface.
+
+\section{Lean 4 Formalization Architecture and Verification Audit}
+% ==============================================================================
+
+The formalization in \texttt{proofs/CS-F-ALGC-0004.lower.lean} spans $1{,}963$ lines ($54$ top-level declarations) and proves \nolinkurl{Boundless.Problems.Curated.PermanentDeterminantalComplexity.Lower}.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-F-ALGC-0004.lower.lean}.}
+\label{tab:algc04-decls}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.8cm}p{1.8cm}p{7.9cm}@{}}
+\toprule
+\textbf{Declaration Group} & \textbf{Lines} & \textbf{Key Formalized Lemmas and Purpose} \\
+\midrule
+Monomial weight \& ideals & 16--217 & \texttt{weight}, \texttt{HasMinDeg}, \texttt{hasMinDeg\_prod\_one\_add\_sub}: degree-$3$ truncation \\
+Algebraic Hessian & 218--439 & \texttt{poly\_deg\_le\_one\_eq}, \texttt{coeff2}, \texttt{coeff2\_lin\_mul}, \texttt{coeff2\_eq\_zero\_of\_hasMinDeg3} \\
+Permutation counting & 440--574 & \texttt{card\_filter\_fiber\_eq}, \texttt{card\_perm\_fix1}: combinatorial fibers in $S_m$ \\
+Shifted permanent & 575--1032 & \texttt{testPoint}, \texttt{shiftPerm}, \texttt{mon\_eq\_pair\_iff}, \texttt{coeff\_zero\_shiftPerm}, \texttt{mHess}, \texttt{coeff2\_shiftPerm} \\
+Nonsingularity & 1033--1362 & \texttt{mHess\_mulVec\_eq\_zero}: block-sum proof that $\ker(M_m) = \{0\}$ \\
+Determinant reduction & 1363--1963 & \texttt{m\_ge\_three\_reduced}, \texttt{m\_ge\_three\_bound}, \texttt{BR.solution}: normal form \& rank $\le 2n$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud comparator verification (commit \texttt{973b6d331df7d6601a3e5e77e60684d224bd5fc3}, run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789580073}) confirms exact target match, zero \texttt{sorry}s, and standard Lean 4 axioms.
+
+% ==============================================================================
+\section{Implications and Open Directions}
+% ==============================================================================
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Tightening the Quadratic Constant and Border Complexity:} The proof shows $\rank(H(\det B)) \le 2n$; when $k = 1$, noting that $\ell_{n,n}$ appears in only one rank-$2$ term gives $2(n-1) + 2 = 2n$, and refined tangent-space projections slightly sharpen the constant in specialized settings, whereas breaking $O(m^2)$ for general (or border) determinantal complexity remains a central milestone toward Valiant's conjecture.
+  \item \textbf{Positive Characteristic:} Generalizing this Lean 4 library to arbitrary fields of characteristic $\ne 2$ following Cai, Chen, and Li~\cite{cai2010quadratic} is a natural next step, as the present algebraic Hessian infrastructure already avoids analytic differentiation.
+  \item \textbf{Full Target (\texttt{Goal}):} Proving Valiant's superpolynomial lower bound $\dc(\perm_m) = m^{\omega(1)}$ remains open on the \texttt{whole} track of \texttt{CS-F-ALGC-0004}.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
