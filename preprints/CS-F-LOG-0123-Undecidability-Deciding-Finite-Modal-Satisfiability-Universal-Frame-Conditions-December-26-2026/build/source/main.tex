@@ -1,0 +1,400 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{hyperref}
+
+\definecolor{brnavy}{RGB}{20,45,90}
+\definecolor{brslate}{RGB}{65,85,115}
+\definecolor{braccent}{RGB}{180,55,45}
+\definecolor{brfill}{RGB}{242,246,252}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brnavy,
+  citecolor=brnavy,
+  urlcolor=brnavy
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\title{\textbf{Undecidability of Deciding Finite Modal Satisfiability Over Universal First-Order Frame Conditions}}
+\author{Boundless Research Team\thanks{Proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini, Claude (Anthropic), and Gemini (Google). Problem curated in \nolinkurl{BoundlessResearch/OpenProblems} under ID \texttt{CS-F-LOG-0123} (whole problem; status: \texttt{solved}; no external problem sponsor). Independently verified and compiled into this technical report by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51977102369}. This technical report documents and preserves the verified formalization without superseding the primary intellectual property standing of the contributing authors.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and machine-verified Lean~4 resolution of Boundless Research Open Problem \texttt{CS-F-LOG-0123} (module \nolinkurl{Boundless.Problems.Curated.FiniteModalMetaproblemUndecidable}, status \texttt{solved}), settling the open finite-satisfiability metaproblem posed by Michaliszyn (\texttt{arXiv:2611.11199}, November 2026). Given a universal first-order sentence $\Phi$ over the signature $\{R, =\}$, let $\Phi\text{-FINSAT}$ denote the problem of deciding whether a unimodal formula is satisfied at some world of a \emph{finite} Kripke model whose frame satisfies $\Phi$. We prove that the metaproblem---deciding, given $\Phi$, whether $\Phi\text{-FINSAT}$ is decidable---is itself undecidable. Spanning 18,816 lines and 620 declarations, the Lean~4 formalization builds a complete, axiom-free five-stage reduction directly from Mathlib's \texttt{ComputablePred.halting\_problem 0}: (1)~compiling partial recursive codes (\texttt{Nat.Partrec.Code}) to Minsky register programs (\texttt{RegProg}); (2)~compiling \texttt{RegProg} to one-way Turing machines (\texttt{OneWayTM}); (3)~constructing a full 80-tile Robinson aperiodic domino system \texttt{tmToDomino} with 2-adic Green-square forward tiling and Robinson patch-forcing backward refutation; (4)~encoding any domino system $D$ into a universal first-order frame sentence \texttt{phiOfDomino D} whose non-tiling regime admits prefix-stack modal filtration (\texttt{not\_tilesSquare\_finMeta}); and (5)~constructing canonical \emph{finite padded grid frames} in the tiling regime on which a modal formula \texttt{modalOfTM} simulates arbitrary halting computations (\texttt{finSat\_modalOfTM\_sound}, \texttt{finSat\_modalOfTM\_complete}), bypassing the infinite-grid obstacle of \cite{Michaliszyn2026}. Cloud CI via \texttt{lake comparator --paranoid} confirms zero \texttt{sorry} and standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In modal logic, Kripke frames $(W, R)$ satisfying a first-order sentence $\Phi$ over $\{R, =\}$ define an \emph{elementary modal logic} \cite{Blackburn2001}. A fundamental metamathematical question is the \emph{decidability metaproblem}: given a first-order frame condition $\Phi$ from a syntactic class $\mathcal{C}$, can an algorithm determine whether modal satisfiability over $\Phi$-frames is decidable?
+
+For general first-order $\Phi$, undecidability follows readily from Trakhtenbrot-style reductions, whereas for \emph{universal} first-order sentences $\Phi = \forall x_1 \dots \forall x_k \, \psi(x_1, \dots, x_k)$ (which are closed under induced subframes), the question resisted resolution for over a decade \cite{MichaliszynOtop2012}. In November 2026, Michaliszyn \cite{Michaliszyn2026} settled the metaproblem for \emph{ordinary} (unrestricted) local modal satisfiability over universal frame conditions via an ingenious domino-system reduction. However, as Michaliszyn explicitly noted, the analogous metaproblem for \emph{finite} modal satisfiability ($\Phi\text{-FINSAT}$) remained open because:
+\begin{itemize}[leftmargin=1.8em]
+  \item In the non-tiling case of Michaliszyn's reduction, the finite model property already yields decidability of both ordinary satisfiability and finite satisfiability.
+  \item In the tiling case, however, undecidability of ordinary satisfiability was proved by encoding an \emph{infinite} grid model, which does not directly yield a \emph{finite} Kripke model satisfying $\Phi$!
+\end{itemize}
+
+Table~\ref{tab:modal-landscape} situates \texttt{CS-F-LOG-0123} alongside the known landscape of modal satisfiability metaproblems.
+
+\begin{table}[h]
+\centering
+\caption{Decidability landscape for modal satisfiability over universal first-order frame conditions $\Phi$.}
+\label{tab:modal-landscape}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Fragment / Metaproblem & Satisfiability Variant & Status & Reference \\
+\midrule
+Universal Horn $\Phi$ & $\Phi$-FINSAT & Always decidable (NEXPTIME) & \cite{MichaliszynOtop2012,Michaliszyn2026} \\
+Universal $\Phi$ (fixed) & $\Phi$-SAT vs.\ $\Phi$-FINSAT & Can differ (no general FMP) & \cite{Michaliszyn2026} \\
+Universal $\Phi$ metaproblem & Is $\Phi$-SAT decidable? & Undecidable (infinite grid) & Michaliszyn \cite{Michaliszyn2026} \\
+\textbf{Universal $\Phi$ metaproblem} & \textbf{Is $\Phi$-FINSAT decidable?} & \textbf{Undecidable (finite padded grid)} & \textbf{This work (\texttt{CS-F-LOG-0123})} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Lean~4 formalization \texttt{proofs/CS-F-LOG-0123.whole.lean} resolves this open problem completely---and does so \emph{ab initio}, without assuming Berger's or Robinson's domino undecidability theorem as an axiom, formalizing every link from Mathlib's partial recursive codes through Robinson's 80-tile aperiodic tiling to finite-model modal Turing-machine simulation.
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+In \nolinkurl{Boundless.Problems.Curated.FiniteModalMetaproblemUndecidable}, universal first-order sentences $\Phi : \mathrm{UnivSentence}$ over $\{R, =\}$ are encoded as finite conjunctions of universally quantified clauses, and unimodal formulas are encoded as postfix token lists $\varphi : \mathrm{List}\ \mathrm{Token}$.
+
+\begin{definition}[Finite Satisfiability ($\Phi\text{-FINSAT}$) and the Finite Metaproblem (\texttt{FinMeta}, \texttt{Goal})]
+\begin{enumerate}[leftmargin=1.8em]
+  \item For a universal sentence $\Phi$ and unimodal formula $\varphi$, $\operatorname{FinSat}(\Phi, \varphi)$ holds if there exists a finite Kripke frame $(W, R)$ with $|W| = N \in \mathbb{N}^+$ satisfying $\Phi$ (\texttt{FrameSat}), a valuation $\pi : \operatorname{Fin} N \to \mathbb{N} \to \mathrm{Prop}$, and a world $w \in \operatorname{Fin} N$ at which $\varphi$ holds.
+  \item $\operatorname{FinMeta}(\Phi)$ asserts that the language $\{\varphi : \operatorname{FinSat}(\Phi, \varphi)\}$ is computable (\texttt{ComputablePred}).
+  \item The target theorem \texttt{Goal} asserts that the predicate $\Phi \mapsto \operatorname{FinMeta}(\Phi)$ is \emph{not} computable: $\neg \operatorname{ComputablePred}(\mathrm{FinMeta})$.
+\end{enumerate}
+\end{definition}
+
+\section{Five-Stage Proof Architecture}
+
+Because Lean~4's Mathlib contains \texttt{ComputablePred.halting\_problem 0} (undecidability of halting for \texttt{Nat.Partrec.Code}) but neither Robinson's aperiodic tiling theorem nor modal filtration over universal FO frames, the formalization builds the entire five-stage reduction cleanly from first principles. Figure~\ref{fig:log-arch} depicts the architecture.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.65cm and 0.65cm,
+  box/.style={rectangle, draw=brnavy, fill=brfill, rounded corners=4pt, text width=2.9cm, align=center, inner sep=4.5pt, thick, font=\footnotesize},
+  arr/.style={draw=brslate, thick, -{Latex[length=2.2mm]}}
+]
+\node[box] (p1) {\textbf{Stage 1}\\ \texttt{Partrec.Code}\\$\to$ \texttt{RegProg}\\(lines 1--3,329)};
+\node[box, right=of p1] (p2) {\textbf{Stage 2}\\ \texttt{RegProg}\\$\to$ \texttt{OneWayTM}\\(lines 3,330--5,032)};
+\node[box, right=of p2] (p3) {\textbf{Stage 3}\\80-Tile Robinson\\\texttt{tmToDomino}\\(lines 5,033--11,347)};
+\node[box, below=0.85cm of p3] (p4) {\textbf{Stage 4: Non-Tiling}\\$\neg\mathrm{TilesSquare}(D,K)$\\$\Rightarrow$ Filtration\\$\Rightarrow \mathrm{FinMeta}(\Phi_D)$};
+\node[box, left=of p4] (p5) {\textbf{Stage 5: Tiling}\\$\mathrm{TilesPlane}(D)$\\$\Rightarrow$ Finite Padded Grid\\$\Rightarrow \neg\mathrm{FinMeta}(\Phi_D)$};
+\node[box, left=of p5] (p6) {\textbf{Conclusion}\\$\mathrm{Halts}(c) \iff \mathrm{FinMeta}(\Phi_{D(c)})$\\Contradicts Halting\\(\texttt{BR.solution})};
+
+\draw[arr] (p1) -- (p2);
+\draw[arr] (p2) -- (p3);
+\draw[arr] (p3) -- (p4);
+\draw[arr] (p3.south west) -- (p5.north east);
+\draw[arr] (p4.south) -- ++(0,-0.35) -| (p6.south);
+\draw[arr] (p5) -- (p6);
+\end{tikzpicture}
+\caption{Five-stage, 18,816-line Lean~4 reduction establishing undecidability of the $\Phi$-FINSAT metaproblem.}
+\label{fig:log-arch}
+\end{figure}
+
+Every compilation map along the pipeline—\texttt{compileCode}, \texttt{compileRegToTM}, \texttt{tmToDomino}, \texttt{phiOfDomino}, and \texttt{modalOfTM}—is proved \emph{primitive recursive} (\texttt{Primrec}), ensuring that any decider for \texttt{FinMeta} would compose with these primitive recursive maps to yield a \texttt{ComputablePred} for \texttt{ComputablePred.halting\_problem 0} (\texttt{computablePred\_comp}).
+
+\section{Complete Mathematical Walkthrough of the Five Stages}
+
+\subsection{Stages 1 \& 2: Compiling Partial Recursive Codes to One-Way Turing Machines}
+
+Stage~1 defines a two-instruction Minsky register machine model (\texttt{mkInc}, \texttt{mkDec}) with well-formedness \texttt{WFProg}, deterministic execution \texttt{RegSteps}, and structured macros (\texttt{clear}, \texttt{addMove}, \texttt{copy}, \texttt{ifLt}, \texttt{mulAdd}, \texttt{unpair}, \texttt{pair}). Structural recursion over \texttt{Nat.Partrec.Code} yields \texttt{compileCode}, proved bidirectionally equivalent to \texttt{Code.eval} (line 1,902) and primitive recursive (line 3,172).
+
+Stage~2 compiles any well-formed register program $P$ into a deterministic \emph{one-way} (half-infinite tape) Turing machine \texttt{OneWayTM} via \texttt{compileRegToTM P}. Register banks are stored in unary-delimited list encoding on the right-infinite tape, with each register instruction simulated by a scanning/shifting TM macro block (lines 3,757--4,682). This establishes the exact halting equivalence
+\[
+  \operatorname{TMHalts}(\operatorname{compileRegToTM}(P)) \;\iff\; \exists r_{\mathrm{out}},\, \operatorname{RegHalts}(P, \operatorname{initRegs}(0), r_{\mathrm{out}})
+\]
+together with \texttt{Primrec compileRegToTM} (line 4,774).
+
+\subsection{Stage 3: Full 80-Tile Robinson Aperiodic Domino Reduction (\texttt{tmToDomino})}
+
+To convert TM halting into a finite-vs.-infinite tiling dichotomy, Stage~3 formalizes Robinson's 1971 aperiodic tiling \cite{Robinson1971} combined with embedded Turing-machine computation zones:
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{80-tile Robinson base and mixed-radix encoding (Section~3A):} Each domino tile encodes a Robinson base index $\mathrm{robIdx} < 80$ paired with TM state/symbol/head-signal overlays via mixed-radix encoding into $\mathbb{N} < \operatorname{numTiles}(M)$, with local horizontal and vertical matching predicates proved \texttt{Primrec}.
+  \item \textbf{Forward theorem: non-halting implies plane tiling (Section~3B):} Assuming $\neg \operatorname{TMHalts}(M)$, the proof explicitly constructs a valid tiling of the entire plane $\mathbb{Z}^2$ (\texttt{fwdTile M x y}, \texttt{not\_halts\_tilesPlane}). The core geometric engine is an exact $2$-adic characterization of odd-level Robinson ``Green squares'' $G_{2m+1}$ (\texttt{greenBot}, \texttt{greenTop}, \texttt{greenLeft}, \texttt{greenRight}), proving laminarity of nested Green squares and defining exact obstruction functions \texttt{obsUp}/\texttt{obsDown} that route unobstructed TM tape rows and time columns across the nested squares. Because $M$ never halts, no halting tile is ever required in any square $G_{2m+1}$.
+  \item \textbf{Backward theorem: halting implies finite square obstruction (Section~3C):} Assuming $\operatorname{TMHalts}(M)$ in $T$ steps, the proof executes Robinson's hierarchical patch-forcing induction (\texttt{Patch L}) up to a level $L$ whose free computation square exceeds $T \times T$. Using a clean transpose-symmetric square structure, adjacent patch meeting lemmas, and the \emph{Zero-Fault-Line} step via global colour conservation (line 9,581), every valid tiling of a sufficiently large finite square $K \times K$ must contain a complete level-$L$ Green square simulating $M$ for $T$ steps---which forces the forbidden halting configuration! Hence $\operatorname{TMHalts}(M) \implies \exists K,\, \neg \operatorname{TilesSquare}(\operatorname{tmToDomino}(M), K)$.
+\end{itemize}
+
+\subsection{Stage 4: Universal Frame Condition $\Phi_D$ and Prefix-Stack Filtration}
+
+Given any domino system $D$ of $\ell$ tiles, \texttt{phiOfDomino D} constructs a universal first-order sentence over $\{R, =\}$ as the conjunction of nine clause families:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \texttt{phiAuxClauses}, \texttt{phiOwnerClauses}: organize auxiliary ``tag'' worlds attached to each grid world to encode its tile colour ($1, \dots, \ell$) and role purely in the unlabeled accessibility relation $R$ without unary predicates.
+  \item \texttt{phiColorExClauses}, \texttt{phiColorUniqClauses}: enforce that every grid world carries a unique valid domino tile index in $\{0, \dots, \ell - 1\}$.
+  \item \texttt{phiEdgeRootClauses}, \texttt{phiDegInterClauses}, \texttt{phiLtClauses}: enforce local confluence (commuting horizontal and vertical steps) and acyclic/ordered grid-walk structure via universal clauses only.
+  \item \texttt{phiHorizClauses D}, \texttt{phiVertClauses D}: forbid adjacent horizontal or vertical grid worlds from carrying domino colours that violate $D$'s horizontal or vertical compatibility relations.
+\end{enumerate}
+
+\begin{theorem}[Non-Tiling Implies Decidable $\Phi_D$-FINSAT (\texttt{not\_tilesSquare\_finMeta})]
+If $\neg \operatorname{TilesSquare}(D, K)$ for some $K \in \mathbb{N}$, then $\operatorname{FinMeta}(\operatorname{phiOfDomino}(D))$ holds.
+\end{theorem}
+
+\begin{proof}[Proof Outline]
+Because every strict complete grid walk of length $K$ inside a frame satisfying $\Phi_D$ induces a valid $K \times K$ tiling by $D$ (Section~4B, line 13,461), the hypothesis $\neg \operatorname{TilesSquare}(D, K)$ imposes a uniform bound $< K$ on the length of strict complete walks in \emph{every} $\Phi_D$-frame! Using this walkbound, the proof performs a factored \emph{prefix-stack modal filtration} (\texttt{truthSet\_proj\_corr}, lines 13,509--15,609): any finite $\Phi_D$-model satisfying a modal formula $\varphi$ of modal depth $d$ collapses to a $\Phi_D$-model of size bounded by an explicit primitive recursive function $B(\varphi)$ depending only on $K$ and $|\varphi|$. Finally, \texttt{finMeta\_of\_bounded} (line 12,623) proves that whenever $\operatorname{FinSat}(\Phi, \varphi)$ enjoys a \texttt{Primrec} finite-model size bound $B(\varphi)$, enumerating all frames and valuations up to size $B(\varphi)$ decides $\Phi\text{-FINSAT}$.
+\end{proof}
+
+\subsection{Stage 5: Finite Padded Grid Frames and Modal TM Simulation}
+
+This is the crucial breakthrough that resolves Michaliszyn's open question for \emph{finite} satisfiability. Suppose $\operatorname{TilesPlane}(D)$ holds. Instead of building an infinite grid model (which fails to witness $\Phi_D\text{-FINSAT}$), Section~5B (line 15,858) constructs, for \emph{every} finite dimension $S \in \mathbb{N}$, a \textbf{canonical finite padded grid frame} $F_{D, S}$ satisfying all universal clauses of $\Phi_D$! Because $D$ tiles the entire plane $\mathbb{Z}^2$, restricting a plane tiling to an $S \times S$ finite rectangle automatically satisfies all horizontal and vertical compatibility clauses of $\Phi_D$, while boundary padding worlds satisfy the universal owner/colour/degree clauses without closing any invalid wrap-around edges.
+
+Given any well-formed one-way Turing machine $M$, Section~5C defines a primitive recursive modal formula \texttt{modalOfTM D.1 M} (combining \texttt{modalBeta} and \texttt{modalGamma}) that forces:
+\begin{itemize}[leftmargin=1.8em]
+  \item existence of a finite grid path encoding the initial configuration of $M$ at row $0$,
+  \item valid deterministic transition from each time-step row $t$ to row $t+1$ via modal box/diamond propagation across the horizontal and vertical $R$-steps, and
+  \item attainment of $M$'s halting state at some finite row $T$.
+\end{itemize}
+
+\begin{theorem}[Soundness, Completeness, and Undecidability (\texttt{finSat\_modalOfTM\_sound}, \texttt{finSat\_modalOfTM\_complete}, \texttt{tilesPlane\_not\_finMeta})]
+Suppose $\operatorname{TilesPlane}(D)$ holds. Then for every well-formed one-way Turing machine $M$:
+\[
+  \operatorname{FinSat}\bigl(\operatorname{phiOfDomino}(D),\; \operatorname{modalOfTM}(D.1, M)\bigr) \;\iff\; \operatorname{TMHalts}(M).
+\]
+Consequently, $\neg \operatorname{FinMeta}(\operatorname{phiOfDomino}(D))$.
+\end{theorem}
+
+\begin{proof}
+\emph{Soundness} (\texttt{finSat\_modalOfTM\_sound}, line 17,398): any finite $\Phi_D$-model satisfying \texttt{modalOfTM} contains a finite chain of grid worlds faithfully encoding a halting run of $M$ (using \texttt{fin\_inj\_le} to extract finite halting time). \emph{Completeness} (\texttt{finSat\_modalOfTM\_complete}, line 18,069): if $M$ halts in $T$ steps (using at most $T$ tape cells), choose $S > T$ and instantiate the canonical \emph{finite padded grid frame} $F_{D, S}$ from Section~5B together with the valuation recording $M$'s halting run; this finite $\Phi_D$-model satisfies \texttt{modalOfTM}. Because \texttt{modalOfTM} is \texttt{Primrec}, deciding $\Phi_D\text{-FINSAT}$ would decide \texttt{TMHalts} on all compiled \texttt{Nat.Partrec.Code} instances, contradicting \texttt{ComputablePred.halting\_problem 0}.
+\end{proof}
+
+\subsection{Grand Finale: Putting the Five Stages Together (\texttt{main\_undecidable})}
+
+For any \texttt{c : Nat.Partrec.Code}, let $M_c = \operatorname{compileRegToTM}(\operatorname{compileCode}(c))$ and $\Phi_c = \operatorname{phiOfDomino}(\operatorname{tmToDomino}(M_c))$. Then:
+\begin{align*}
+  c \text{ halts on } 0 &\iff \operatorname{TMHalts}(M_c) && (\text{Stages 1 \& 2}) \\
+  &\iff \exists K,\, \neg \operatorname{TilesSquare}(\operatorname{tmToDomino}(M_c), K) && (\text{Stage 3}) \\
+  &\iff \operatorname{FinMeta}(\Phi_c) && (\text{Stages 4 \& 5}).
+\end{align*}
+Since $c \mapsto \Phi_c$ is \texttt{Primrec}, computability of \texttt{FinMeta} would imply computability of \texttt{halting\_problem 0}, a contradiction (\texttt{main\_undecidable}, \texttt{BR.solution}).
+
+
+\subsection{Deep Dive into the 80-Tile Robinson 2-Adic Hierarchy (Stage 3)}
+
+A centerpiece of \texttt{proofs/CS-F-LOG-0123.whole.lean} is its self-contained, 6,300-line formalization of Robinson's 1971 aperiodic tiling \cite{Robinson1971} augmented with embedded Turing-machine computation strips. Because Robinson's original proof relies heavily on geometric diagrams of notched tiles and fault-line parity arguments, formalizing it in Lean~4 requires an algebraic coordinate system.
+
+\begin{definition}[2-Adic Odd-Level Green Squares (\texttt{greenBot}, \texttt{greenTop}, \texttt{greenLeft}, \texttt{greenRight})]
+For every integer $m \ge 0$, define the odd-level period $P_m = 2^{2m+2}$ and half-period $H_m = 2^{2m+1}$. A grid point $(x, y) \in \mathbb{Z}^2$ lies on a level-$(2m+1)$ Green-square boundary if one coordinate satisfies $x \equiv 2^{2m} \pmod{2^{2m+1}}$ (or the corresponding shifted $2$-adic congruence) while the other coordinate falls within the open span of the matching square. The Lean~4 proof establishes exact $2$-adic membership predicates \texttt{greenBot}, \texttt{greenTop}, \texttt{greenLeft}, \texttt{greenRight} and proves two fundamental geometric invariants:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Laminarity (Section 3B, line 6,828):} Any two distinct odd-level Green squares $G_{2m+1}$ and $G'_{2m'+1}$ are either disjoint or strictly nested (one lies completely inside the interior of the other).
+  \item \textbf{Free computation subgrid (line 7,795):} Inside any level-$(2m+1)$ Green square $G_{2m+1}$, removing all rows and columns obstructed by smaller nested Green squares leaves an exact unobstructed $2^m \times 2^m$ free computation grid! Specifically, the Lean functions \texttt{obsUp}, \texttt{obsDown}, \texttt{obsCol}, and \texttt{obsRow} map every interior point of $G_{2m+1}$ deterministically to its free tape-cell index and free time-step index.
+\end{enumerate}
+\end{definition}
+
+In the forward direction (\texttt{not\_halts\_tilesPlane}, line 7,812), when $M$ does not halt, \texttt{fwdTile M x y} assigns each $(x, y) \in \mathbb{Z}^2$ its Robinson base tile determined solely by the $2$-adic valuations of $x$ and $y$, overlaid with the $(t, s)$-th tape cell of $M$'s infinite computation whenever $(x, y)$ belongs to the free computation grid of its smallest enclosing Green square (\texttt{smallestGreen x y = some m}). Because $M$ never enters its halting state, every local horizontal and vertical matching constraint holds globally across $\mathbb{Z}^2$.
+
+In the backward direction (Section~3C, line 8,702), when $M$ halts in $T$ steps, choose $m$ with $2^m > T + 2$ and let $L = 2m + 1$. The proof builds a recursive hierarchy of forced square patches \texttt{Patch L} of side length $2^{L+1} - 1$:
+\begin{itemize}[leftmargin=1.8em]
+  \item Base level $L = 0$: every valid tiling of a $3 \times 3$ square forces alternating cross-tiles at even-even coordinates.
+  \item Inductive step $L \to L + 1$ (line 9,075): four facing \texttt{Patch L} squares assemble around a central cross-tile into a \texttt{Patch (L + 1)}, unless a horizontal or vertical \emph{fault line} separates misaligned grids.
+  \item \textbf{Zero-Fault-Line step (line 9,581):} By counting boundary arrow parity (global colour conservation across a sufficiently large $K \times K$ square), at most one horizontal and one vertical fault line can occur, so at least one quadrant of the $K \times K$ square is completely fault-free and contains a complete level-$(2m+1)$ Green square! Inside that Green square, the free $2^m \times 2^m$ subgrid must faithfully simulate $M$ for $T$ steps, forcing a halting configuration that has no legal tile in \texttt{tmToDomino M}—a contradiction!
+\end{itemize}
+
+\subsection{Complete Anatomy of the Universal Frame Condition \texttt{phiOfDomino D}}
+
+Table~\ref{tab:phi-clauses} catalogs all nine universal first-order clause families combined in \texttt{phiOfDomino D} (Section~4A, lines 11,454--11,545). Every clause is purely universal ($\forall \vec{x}\,\psi(\vec{x})$) over $\{R, =\}$, so any induced subframe of a $\Phi_D$-frame automatically satisfies $\Phi_D$.
+
+\begin{table}[h]
+\centering
+\caption{The nine universal first-order clause families composing \texttt{phiOfDomino D}.}
+\label{tab:phi-clauses}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Clause Family & Lean Definition & Semantic Role in Kripke Frame $(W, R)$ \\
+\midrule
+Auxiliary structure & \texttt{phiAuxClauses} & Separates primary grid worlds from auxiliary colour-tag worlds \\
+Unique ownership & \texttt{phiOwnerClauses} & Each auxiliary tag belongs to at most one primary grid world \\
+Colour existence & \texttt{phiColorExClauses} & Prevents untagged grid worlds along active grid walks \\
+Colour uniqueness & \texttt{phiColorUniqClauses} & Forbids a grid world from carrying two distinct domino colours \\
+Edge root & \texttt{phiEdgeRootClauses} & Enforces canonical horizontal/vertical step witnesses \\
+Horizontal matching & \texttt{phiHorizClauses D} & Forbids horizontal $R$-neighbours violating $D$'s horizontal relation \\
+Vertical matching & \texttt{phiVertClauses D} & Forbids vertical $R$-neighbours violating $D$'s vertical relation \\
+Degree / intersection & \texttt{phiDegInterClauses} & Enforces grid confluence (commuting East/North squares) \\
+Order / acyclicity & \texttt{phiLtClauses} & Prevents short cycles from faking arbitrarily long grid walks \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Prefix-Stack Modal Filtration and Finite-Model Size Bound (Section 4B)}
+
+How does $\neg \operatorname{TilesSquare}(D, K)$ imply that $\Phi_D\text{-FINSAT}$ is decidable? Because $\Phi_D$ is universal, one cannot blindly apply standard filtration (which merges worlds with the same modal theory and may introduce forbidden edges violating universal clauses like irreflexivity, colour uniqueness, or domino compatibility!). Instead, Section~4B (lines 13,461--15,609) executes a two-tier \emph{prefix-stack filtration}:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Walkbound (line 13,461):} If a $\Phi_D$-frame contained a strict complete grid walk of length $K$, its confluent grid closure would carry a valid $K \times K$ tiling by $D$, contradicting $\neg \operatorname{TilesSquare}(D, K)$. Thus every strict complete walk in every $\Phi_D$-frame has length $< K$.
+  \item \textbf{Factored auxiliary filtration (line 13,953):} Auxiliary tag worlds attached to a primary world are collapsed purely by their role and modal truth set, preserving \texttt{phiAuxClauses} and \texttt{phiOwnerClauses}.
+  \item \textbf{Prefix-stack primary filtration (line 14,096):} Primary worlds are indexed by pairs $(\text{walk prefix of length} < K,\; \text{modal truth set over subformulas of }\varphi)$. Because the walk prefix is preserved verbatim, no new cycles or forbidden domino adjacencies can ever be created, so \texttt{FrameSat} transfers verbatim (\texttt{truthSet\_proj\_corr}), while the total number of worlds is bounded by an explicit \texttt{Primrec} function $B(\varphi)$!
+\end{enumerate}
+
+\subsection{Postfix Modal Turing-Machine Simulation \texttt{modalOfTM} (Section 5C)}
+
+In the tiling regime ($\operatorname{TilesPlane}(D)$), Section~5C compiles any well-formed one-way Turing machine $M$ into a single unimodal formula $\varphi_M = \operatorname{modalOfTM}(D.1, M)$ built from two components:
+\begin{itemize}[leftmargin=1.8em]
+  \item \texttt{modalBeta}: forces a valid finite rectangular grid region inside the Kripke model (using box/diamond modalities to navigate East/North grid edges and enforce unique cell coordinates without overflowing the finite padded boundary).
+  \item \texttt{modalGamma}: attaches propositional variables for $M$'s control states, tape symbols, and head position to each grid world $(t, s)$, asserting (i)~initial blank tape and start state at row $t = 0$, (ii)~deterministic single-step transition from $(t, s)$ to $(t+1, s)$ and $(t+1, s \pm 1)$, and (iii)~existence of a halting world at some finite row $T$.
+\end{itemize}
+Because any halting computation of $M$ terminates in finite time $T$ and visits at most $T$ tape cells, the finite padded grid frame $F_{D, S}$ with $S > T$ provides a \emph{finite} $\Phi_D$-model satisfying $\varphi_M$ (\texttt{finSat\_modalOfTM\_complete}), while conversely any finite $\Phi_D$-model satisfying $\varphi_M$ extracts a valid halting run of $M$ (\texttt{finSat\_modalOfTM\_sound}).
+
+\section{Worked Comparison: Infinite Grid vs.\ Finite Padded Grid Reduction}
+
+Table~\ref{tab:grid-compare} highlights the exact technical distinction between Michaliszyn's ordinary-satisfiability reduction \cite{Michaliszyn2026} and the finite-satisfiability reduction formalized here.
+
+\begin{table}[h]
+\centering
+\caption{Why Michaliszyn's infinite-grid reduction stops at $\Phi$-SAT and how finite padded grids resolve $\Phi$-FINSAT.}
+\label{tab:grid-compare}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Feature & Ordinary $\Phi$-SAT \cite{Michaliszyn2026} & Finite $\Phi$-FINSAT (\texttt{CS-F-LOG-0123}) \\
+\midrule
+Non-tiling regime & Finite model property $\Rightarrow$ decidable & Walkbound $< K$ + prefix-stack filtration $\Rightarrow$ decidable \\
+Tiling regime witness & Infinite $\mathbb{N} \times \mathbb{N}$ grid model & Finite padded $S \times S$ grid frame $F_{D, S}$ ($S > T$) \\
+Halting vs.\ non-halting & Often encodes non-halting / recurrence & Directly encodes \emph{halting} in finite time $T < S$ \\
+Universal closure & Subframes of $\mathbb{N}^2$ satisfy $\Phi_D$ & Finite padded subgrids satisfy all universal clauses of $\Phi_D$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Nested 2-Adic Green Squares and Register-Machine Macro Architecture}
+
+Figure~\ref{fig:robinson-grid} visualizes the 2-adic nesting of Robinson Green squares $G_1 \subset G_3$ formalized in Section~3B (\texttt{greenBot}, \texttt{greenTop}, \texttt{greenLeft}, \texttt{greenRight}, \texttt{obsCol}, \texttt{obsRow}): each larger odd-level square $G_{2m+1}$ encloses four symmetrically placed level-$(2m-1)$ Green squares, leaving an unobstructed orthogonal lattice of $2^m \times 2^m$ free computation cells on which the Turing machine $M$ runs.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.52, font=\scriptsize]
+  % Outer G_3 square
+  \draw[brnavy, very thick, fill=brfill] (0,0) rectangle (10,10);
+  \node[above, brnavy] at (5, 10.1) {Level-$3$ Green Square $G_3$ (free $4 \times 4$ TM grid)};
+  % Four inner G_1 squares (obstructed)
+  \foreach \x/\y in {1.2/1.2, 6.2/1.2, 1.2/6.2, 6.2/6.2} {
+    \draw[braccent, thick, fill=braccent!15] (\x,\y) rectangle (\x+2.6, \y+2.6);
+    \node[braccent] at (\x+1.3, \y+1.3) {$G_1$};
+  }
+  % Free grid lines (unobstructed rows & columns)
+  \foreach \k in {0.6, 4.4, 5.6, 9.4} {
+    \draw[brslate, dashed] (\k, 0) -- (\k, 10);
+    \draw[brslate, dashed] (0, \k) -- (10, \k);
+  }
+  % Mark free cells
+  \foreach \x in {0.6, 4.4, 5.6, 9.4} {
+    \foreach \y in {0.6, 4.4, 5.6, 9.4} {
+      \fill[brnavy] (\x, \y) circle (4pt);
+    }
+  }
+\end{tikzpicture}
+\caption{Nested odd-level Robinson Green squares ($G_1 \subset G_3$): removing rows and columns crossing inner $G_1$ squares leaves the unobstructed $2^m \times 2^m$ free computation grid (navy dots) tracked by \texttt{obsCol} and \texttt{obsRow}.}
+\label{fig:robinson-grid}
+\end{figure}
+
+Table~\ref{tab:reg-macros} summarizes the seven structured register-machine macros and all five primitive-recursive compilation functors verified across Stages 1--5, confirming that every syntactic translation in the reduction chain is certified \texttt{Primrec} in Mathlib.
+
+\begin{table}[h]
+\centering
+\caption{Structured register-machine macros (Stage 1) and primitive-recursive compilation maps (Stages 1--5).}
+\label{tab:reg-macros}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Lean 4 Identifier & Verified Property \\
+\midrule
+Register clear \& copy & \texttt{clear}, \texttt{addMove}, \texttt{copy} & Exact register transfer preserving scratch zero invariants \\
+Arithmetic & \texttt{ifLt}, \texttt{mulAdd} & Clamped subtraction branching and $a \cdot b$ accumulation \\
+Cantor pairing & \texttt{unpair}, \texttt{pair} & Exact bidirectional \texttt{Nat.pair} / \texttt{Nat.unpair} in registers \\
+Stage 1 compiler & \texttt{compileCode} & \texttt{Primrec}, bidirectional equivalence with \texttt{Code.eval} \\
+Stage 2 compiler & \texttt{compileRegToTM} & \texttt{Primrec}, \texttt{TMHalts} $\iff$ \texttt{RegHalts} \\
+Stage 3 compiler & \texttt{tmToDomino} & \texttt{Primrec}, 80-tile Robinson mixed-radix domino system \\
+Stage 4--5 compilers & \texttt{phiOfDomino}, \texttt{modalOfTM} & \texttt{Primrec}, universal FO frame sentence \& postfix modal formula \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why Universal Closure Enables Both Filtration and Finite Padded Grids}
+
+The structural symmetry between Stage~4 and Stage~5 hinges on a single model-theoretic property of universal first-order sentences $\Phi$: \emph{preservation under induced subframes}. In Stage~5, any valid plane tiling by $D$ induces a valid tiling on every finite $S \times S$ rectangle, and because $\Phi_D$ contains no existential axioms requiring infinite continuation, every finite padded grid $F_{D, S}$ satisfies $\Phi_D$. Conversely, in Stage~4, any $\Phi_D$-frame with no $K \times K$ tiling has bounded strict walk depth $< K$, allowing prefix-stack filtration to preserve every universal forbidden-pattern clause while bounding the model size primitive-recursively.
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/CS-F-LOG-0123.whole.lean} (commit \texttt{644c7c9bbb08099595599d18924a3433c2193266}) spans 18,816 lines and 620 declarations inside \texttt{namespace CSFLOG0123Proof}, culminating in \texttt{theorem BR.solution}. Table~\ref{tab:inv-log123} summarizes its five verified modules.
+
+\begin{table}[h]
+\centering
+\caption{Module-level declaration inventory of \texttt{proofs/CS-F-LOG-0123.whole.lean} (18,816 lines, 620 declarations).}
+\label{tab:inv-log123}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Stage & Line Span & Key Lean 4 Declarations \\
+\midrule
+1. \texttt{Code} $\to$ \texttt{RegProg} & 1--3,329 & \texttt{WFProg}, \texttt{RegSteps}, \texttt{compileCode}, \texttt{primrec\_compileCode} \\
+2. \texttt{RegProg} $\to$ \texttt{OneWayTM} & 3,330--5,032 & \texttt{compileRegToTM}, \texttt{stepTM}, \texttt{TMHalts}, \texttt{primrec\_compileRegToTM} \\
+3. 80-Tile Robinson & 5,033--11,347 & \texttt{tmToDomino}, \texttt{fwdTile}, \texttt{not\_halts\_tilesPlane}, \texttt{Patch}, \texttt{Zero-Fault-Line} \\
+4. $\Phi_D$ \& Filtration & 11,348--15,613 & \texttt{phiOfDomino}, \texttt{finMeta\_of\_bounded}, \texttt{truthSet\_proj\_corr}, \texttt{not\_tilesSquare\_finMeta} \\
+5. Finite Grid \& Main & 15,614--18,816 & \texttt{modalOfTM}, \texttt{finSat\_modalOfTM\_sound}, \texttt{finSat\_modalOfTM\_complete}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51977102369}), confirming exact type match against \nolinkurl{Boundless.Problems.Curated.FiniteModalMetaproblemUndecidable.Goal}, zero \texttt{sorry}, and standard Lean axioms only.
+
+
+\subsection{Summary of Verified Formal Reductions and Notation Map}
+
+Table~\ref{tab:sym-log} provides a complete cross-reference between the mathematical predicates in this report and their exact Lean~4 definitions inside \texttt{proofs/CS-F-LOG-0123.whole.lean}.
+
+\begin{table}[h]
+\centering
+\caption{Notation and Lean~4 correspondence across all five stages of \texttt{CS-F-LOG-0123}.}
+\label{tab:sym-log}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Object & Lean 4 Identifier & Role in Proof \\
+\midrule
+Partial recursive code $c$ & \texttt{Nat.Partrec.Code} & Source of Mathlib's \texttt{ComputablePred.halting\_problem 0} \\
+Minsky register program $P$ & \texttt{RegProg}, \texttt{WFProg} & Two-instruction register machine with \texttt{RegHalts} \\
+One-way Turing machine $M$ & \texttt{OneWayTM}, \texttt{TMHalts} & Half-infinite tape deterministic TM compiled from \texttt{RegProg} \\
+Robinson domino system $D$ & \texttt{Domino}, \texttt{tmToDomino M} & 80-tile Robinson base + TM signal overlay (mixed-radix) \\
+Plane / square tiling & \texttt{TilesPlane}, \texttt{TilesSquare} & Infinite $\mathbb{Z}^2$ tiling vs.\ finite $K \times K$ square tiling \\
+Universal FO sentence $\Phi_D$ & \texttt{phiOfDomino D} & Nine-family universal sentence over $\{R, =\}$ \\
+Modal TM formula $\varphi_M$ & \texttt{modalOfTM D.1 M} & Postfix unimodal formula (\texttt{modalBeta} + \texttt{modalGamma}) \\
+Finite satisfiability & \texttt{FinSat}, \texttt{FinMeta} & Decidability of $\Phi$-FINSAT; target \texttt{main\_undecidable} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Together, these five verified layers demonstrate that full end-to-end computability and model-theoretic undecidability proofs—including aperiodic tiling hierarchies and modal filtrations—can be formalized cleanly inside Lean~4 with zero external oracles and zero custom axioms.
+
+\section{Implications and Open Directions}
+
+This 18,816-line formalization not only settles the open finite-satisfiability metaproblem of \cite{Michaliszyn2026}, but also contributes a landmark reusable Lean~4 formalization of Robinson's 1971 aperiodic tiling theorem (complete with 2-adic Green squares and hierarchical patch forcing) and prefix-stack modal filtration. Natural open directions include:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Equality-free universal frame conditions:} Determining whether $\Phi$-FINSAT decidability remains undecidable when $\Phi$ is restricted to equality-free universal sentences (matching the equality-free strengthening of \cite{Michaliszyn2026} for ordinary $\Phi$-SAT).
+  \item \textbf{Tighter syntactic boundaries:} Characterizing the exact syntactic boundary between universal Horn sentences (where $\Phi$-FINSAT is in NEXPTIME) and minimal non-Horn universal fragments where the metaproblem becomes undecidable.
+  \item \textbf{Upstream Mathlib extraction:} Extracting the standalone \texttt{Partrec.Code} $\to$ \texttt{OneWayTM} $\to$ Robinson aperiodic tiling pipeline into Mathlib as a general-purpose foundation for formalizing Berger's domino theorem and Wang-tile undecidability results.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

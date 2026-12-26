@@ -1,0 +1,440 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,decorations.pathreplacing}
+\usepackage{hyperref}
+
+\definecolor{brnavy}{RGB}{20,45,90}
+\definecolor{brslate}{RGB}{65,85,115}
+\definecolor{braccent}{RGB}{180,55,45}
+\definecolor{brfill}{RGB}{242,246,252}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brnavy,
+  citecolor=brnavy,
+  urlcolor=brnavy
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\title{\textbf{Hereditary Edge Discrepancy of Unique Shortest Paths in Directed Graphs via Framed Tail Colouring}}
+\author{Boundless Research Team\thanks{Proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Claude (Anthropic) and GPT (OpenAI). Problem curated in \nolinkurl{BoundlessResearch/OpenProblems} under ID \texttt{CS-F-GRPH-0586} (whole problem; status: \texttt{solved}; no external problem sponsor). Independently verified and compiled into this technical report by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51979942197}. This technical report documents and preserves the verified formalization without superseding the primary intellectual property standing of the contributing authors.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and machine-verified Lean~4 resolution of Boundless Research Open Problem \texttt{CS-F-GRPH-0586} (module \nolinkurl{Boundless.Problems.Curated.DirectedShortestPathEdgeDiscrepancy}, status \texttt{solved}), settling the open question posed in Section~1.2 of Bodwin, Deng, Gao, Hoppenworth, Upadhyay, and Wang (\texttt{arXiv:2401.15781v4}, August 2026). For any directed graph $G = (V, E)$ on $n \ge 2$ vertices with positive edge weights in which every reachable ordered pair $(u, v)$ admits a unique shortest path $\pi(u, v)$, we prove that the hereditary edge discrepancy of the shortest-path edge system satisfies
+\[
+  \mathrm{herdisc}_e(G) \;\le\; 2000 \cdot 21^3 \, n^{1/4} (\log n)^3 \;=\; \tilde{O}(n^{1/4}),
+\]
+improving the previous $O(m^{1/4}) = O(n^{1/2})$ upper bound for dense directed graphs down to the optimal $\tilde{\Theta}(n^{1/4})$ threshold matching the undirected case. The proof rests on a remarkably clean two-stage reduction: first, restricting edge colourings to \emph{tail-induced colourings} $\chi(u, v) := \chi_{\mathrm{v}}(u)$ collapses the edge-discrepancy problem on up to $n^2$ edges to a \emph{framed vertex-set system} $R : V \times V \to \mathcal{P}(V)$ on $n$ elements (\texttt{tail\_system}), exploiting simplicity and subpath-uniqueness of directed shortest paths; second, a self-contained partial-colouring engine (\texttt{sample}, \texttt{separated\_sets}, \texttt{round\_step}, \texttt{iterations}, \texttt{whole\_color}) combines random-sample framing, pigeonhole collision on sign profiles, and $O(\log n)$ halving rounds to colour any framed vertex system with discrepancy $O(n^{1/4} (\log n)^3)$. Spanning 841 lines and 49 declarations, the Lean~4 proof passes \texttt{lake comparator --paranoid} with zero \texttt{sorry} and standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Combinatorial discrepancy theory measures how evenly the elements of a ground set $U$ can be bicoloured $\chi : U \to \{-1, +1\}$ so that every set $F$ in a target family $\mathcal{F} \subseteq \mathcal{P}(U)$ has small signed sum $|\chi(F)| = |\sum_{x \in F} \chi(x)|$. Beyond its classical origins in numerical integration and geometric range searching \cite{Chazelle2000,Matousek2010}, the \emph{hereditary discrepancy}
+\[
+  \mathrm{herdisc}(\mathcal{F}) \;=\; \max_{S \subseteq U} \min_{\chi : S \to \{\pm 1\}} \max_{F \in \mathcal{F}} \left| \sum_{x \in F \cap S} \chi(x) \right|
+\]
+governs fundamental algorithmic limits in differential privacy, dynamic graph data structures, and linear-algebraic lower bounds via the determinant lower bound and Nikolov--Talwar--Zhang factorization norms.
+
+In a landmark recent study, Bodwin, Deng, Gao, Hoppenworth, Upadhyay, and Wang \cite{Bodwin2026} investigated the discrepancy of \emph{unique shortest paths} in positively weighted graphs on $n$ vertices and $m$ edges. In such a graph, every reachable pair $(u, v)$ determines a unique shortest path $\pi(u, v)$, yielding both a vertex set system (vertices visited by $\pi(u, v)$) and an edge set system (edges traversed by $\pi(u, v)$). Table~\ref{tab:sp-disc-landscape} summarizes the known bounds prior to and after this resolution.
+
+\begin{table}[h]
+\centering
+\caption{Hereditary discrepancy of unique shortest paths in $n$-vertex, $m$-edge positively weighted graphs.}
+\label{tab:sp-disc-landscape}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Graph Model & Ground Set & Prior Upper Bound \cite{Bodwin2026} & Lower Bound / Resolved Bound \\
+\midrule
+Undirected & Vertices ($n$) & $\tilde{O}(n^{1/4})$ & $\tilde{\Omega}(n^{1/4})$ (tight up to $\mathrm{polylog}\,n$) \\
+Undirected & Edges ($m \le \binom{n}{2}$) & $\tilde{O}(n^{1/4})$ & $\tilde{\Omega}(n^{1/4})$ (tight up to $\mathrm{polylog}\,n$) \\
+Directed & Vertices ($n$) & $O(n^{1/4})$ & $\tilde{\Omega}(n^{1/4})$ (tight) \\
+\textbf{Directed} & \textbf{Edges ($m \le n^2$)} & $O(m^{1/4}) = O(n^{1/2})$ & \textbf{$2000 \cdot 21^3 n^{1/4} (\log n)^3 = \tilde{O}(n^{1/4})$ (this work)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Why was the directed edge case left open in \cite{Bodwin2026}? For undirected graphs, edges can be subdivided or grouped by vertex-star structure while preserving symmetric shortest-path trees, allowing the $O(n^{1/4})$ vertex bound to transfer to edges. For directed graphs, however, $m$ can be $\Theta(n^2)$ while forward and backward shortest paths need not coincide, so applying the generic $O(|U|^{1/4})$ bound directly to the edge ground set $U = E$ only yields $O(m^{1/4}) = O(n^{1/2})$. Section~1.2 of \cite{Bodwin2026} explicitly posed whether directed hereditary edge discrepancy can be improved to $\tilde{O}(n^{1/4})$.
+
+This work answers that open problem in the affirmative with an unexpectedly direct mechanism: **colour each directed edge by the colour of its tail vertex!** Because every shortest path $\pi(u, v)$ in a positively weighted digraph is simple, no vertex appears as the tail of two distinct edges on $\pi(u, v)$. Restricting the edge colouring $\chi : E \to \{\pm 1\}$ to functions of the form $\chi(e) = \chi_{\mathrm{v}}(\mathrm{tail}(e))$ loses zero generality for upper bounds—if a tail-induced colouring achieves discrepancy $\tilde{O}(n^{1/4})$, then the minimum over \emph{all} edge colourings is at most $\tilde{O}(n^{1/4})$—while immediately collapsing the ground set size from $m \le n^2$ down to $n$ vertices!
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+In \nolinkurl{Boundless.Problems.Curated.DirectedShortestPathEdgeDiscrepancy}, a positively weighted directed graph on $n$ vertices is represented by \texttt{WDigraph n} with vertex type $\operatorname{Fin} n$ and directed edges $e = (e_1, e_2) \in \operatorname{Fin} n \times \operatorname{Fin} n$. A path $p : \mathrm{List}(\operatorname{Fin} n \times \operatorname{Fin} n)$ from $u$ to $v$ satisfies \texttt{IsPath G u v p}, and is a shortest path (\texttt{IsShortest G u v p}) if its total weight is minimal among all $u \to v$ paths. The graph satisfies \texttt{UniqueShortestPaths G} if every reachable pair $(u, v)$ has a unique shortest path.
+
+\begin{definition}[Target Theorem (\texttt{DirectedShortestPathEdgeDiscrepancy.Goal})]
+There exist absolute constants $C > 0$ and $k \in \mathbb{N}$ such that for every $n \ge 2$, every positively weighted digraph $G$ on $\operatorname{Fin} n$ satisfying \texttt{UniqueShortestPaths G}, and every edge subset $S \subseteq \operatorname{Fin} n \times \operatorname{Fin} n$, there exists an edge colouring $\chi : \operatorname{Fin} n \times \operatorname{Fin} n \to \mathbb{Z}$ with $\chi(e) \in \{-1, +1\}$ for all $e \in S$ such that for every $u, v \in \operatorname{Fin} n$ and every shortest path $p$ from $u$ to $v$,
+\[
+  \left| \sum_{e \in p \cap S} \chi(e) \right| \;\le\; C \, n^{1/4} (\log n)^k.
+\]
+\end{definition}
+
+In \texttt{proofs/CS-F-GRPH-0586.whole.lean}, \texttt{BR.solution} proves this target with the explicit constants $C = 2000 \cdot 21^3 = 18{,}522{,}000$ and $k = 3$.
+
+\begin{definition}[Framed Vertex-Set System (\texttt{Framed})]
+Let $R : \operatorname{Fin} n \to \operatorname{Fin} n \to \mathrm{Finset}(\operatorname{Fin} n)$ be an indexed family of vertex subsets. We say $R$ is \emph{framed} (\texttt{Framed R}) if for every vertex subset $T \subseteq \operatorname{Fin} n$ and every pair $(u, v) \in \operatorname{Fin} n \times \operatorname{Fin} n$ such that $T \cap R(u, v) \ne \emptyset$, there exist $a, b \in T$ such that:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $R(a, b) \subseteq R(u, v)$,
+  \item $T \cap (R(u, v) \setminus R(a, b)) = \emptyset$ (equivalently, $T \cap R(u, v) \subseteq R(a, b)$), and
+  \item the remainder $R(u, v) \setminus R(a, b)$ is covered by the prefix $R(u, a)$ and suffix $R(b, v)$:
+  \[
+    R(u, v) \setminus R(a, b) \subseteq R(u, a) \cup R(b, v), \qquad T \cap R(u, a) = \emptyset, \qquad T \cap (R(b, v) \setminus \{b\}) = \emptyset,
+  \]
+  so $R(u, v)$ is sandwiched between the $T$-anchored canonical core $R(a, b)$ and two $T$-avoiding boundary pieces whose cardinalities are bounded by the hitting-net width.
+\end{enumerate}
+\end{definition}
+
+\section{Proof Architecture: Tail Reduction and Partial-Colouring Rounds}
+
+Figure~\ref{fig:grph-arch} summarizes the four-layer proof pipeline formalized in \texttt{proofs/CS-F-GRPH-0586.whole.lean}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 0.85cm,
+  box/.style={rectangle, draw=brnavy, fill=brfill, rounded corners=4pt, text width=3.3cm, align=center, inner sep=5pt, thick, font=\small},
+  arr/.style={draw=brslate, thick, -{Latex[length=2.4mm]}}
+]
+\node[box] (s1) {\textbf{1. Marked-Tail Reduction}\\$R(u,v) = \mathrm{marked}(S, \pi(u,v))$\\(\texttt{frame\_on}, \texttt{tail\_system})};
+\node[box, right=of s1] (s2) {\textbf{2. Random Hitting Net}\\$T \subseteq A$ hits all heavy sets\\(\texttt{avoid}, \texttt{sample})};
+\node[box, right=of s2] (s3) {\textbf{3. Entropy / Collision}\\Two subsets $U, V \subseteq A$ match on $T$-cores\\(\texttt{separated\_sets}, \texttt{ink})};
+\node[box, below=0.95cm of s2] (s4) {\textbf{4. Halving Iterations}\\$\mathrm{round\_step} \to \mathrm{iterations} \to \mathrm{whole\_color}$\\$\mathrm{herdisc}_e(G) \le 2000 \cdot 21^3 n^{1/4}(\log n)^3$};
+
+\draw[arr] (s1) -- (s2);
+\draw[arr] (s2) -- (s3);
+\draw[arr] (s3.south) |- (s4.east);
+\draw[arr] (s1.south) |- (s4.west);
+\end{tikzpicture}
+\caption{End-to-end architecture of the $\tilde{O}(n^{1/4})$ directed shortest-path edge discrepancy proof in Lean~4.}
+\label{fig:grph-arch}
+\end{figure}
+
+Why does framing unlock $n^{1/4}$ instead of the generic Spencer bound $\sqrt{n}$?
+\begin{itemize}[leftmargin=1.8em]
+  \item On an active uncoloured vertex set $A \subseteq \operatorname{Fin} n$ of size $k = |A|$, sample a random hitting net $T \subseteq A$ of size $r \approx \sqrt{k}$ (more precisely, $r \approx k^{1/2} / \ell(n)$).
+  \item Every pair $(u, v)$ whose marked-tail set $R(u, v)$ meets $T$ is framed by its first and last $T$-vertices $a, b \in T$:
+  \[
+    R(u, v) \;=\; \underbrace{R(a, b)}_{\text{canonical core indexed by } (a,b) \in T^2} \;\sqcup\; \underbrace{L_{u,a}}_{\text{disjoint from } T} \;\sqcup\; \underbrace{R'_{b,v}}_{\text{disjoint from } T}.
+  \]
+  \item Because $T$ was chosen to hit every set in the family of size $> w \approx k / r \approx \sqrt{k} \, \ell(n)^2$, the $T$-free prefix $L_{u,a}$ and suffix $R'_{b,v}$ each have size at most $w \approx \sqrt{k} \, \ell(n)^2$!
+  \item By standard Hoeffding / subgaussian tail bounds (\texttt{deviation}), a random $\pm 1$ partial colouring on a set of size $w \approx \sqrt{k}\,\ell^2$ has discrepancy only $O(\sqrt{w \log n}) = O(k^{1/4} \ell^2)$!
+  \item Meanwhile, there are only $|T|^2 \approx r^2 \approx k$ canonical cores $R(a, b)$ for $(a, b) \in T \times T$! By Spencer's pigeonhole / entropy compression (\texttt{separated\_sets}), among all $2^k$ subsets $U \subseteq A$, we can find two subsets $U, V \subseteq A$ with symmetric difference $|U \triangle V| \ge k / 2$ that have the \emph{exact same intersection cardinality} $|R(a, b) \cap U| = |R(a, b) \cap V|$ on every single core $R(a, b)$ (or within small bucketing)! Setting $\chi_{\mathrm{round}}(i) = \mathbf{1}_{i \in U} - \mathbf{1}_{i \in V} \in \{-1, 0, +1\}$ (\texttt{ink U V}) achieves **zero** (or $O(k^{1/4}\ell^2)$) discrepancy on every core $R(a, b)$ while colouring at least half of $A$!
+  \item Summing the geometric series $\sum_{t=0}^{\infty} (k / 2^t)^{1/4} = O(n^{1/4})$ across $O(\log n)$ halving rounds (\texttt{iterations}) yields a total $\pm 1$ colouring with discrepancy $O(n^{1/4} (\log n)^3)$!
+\end{itemize}
+
+\section{Complete Mathematical Proof and Intermediate Lemmas}
+
+\subsection{Stage 1: Marked Tails and the Framing Theorem (\texttt{tail\_system})}
+
+Given a positively weighted directed graph $G$ on $\operatorname{Fin} n$ with unique shortest paths and an arbitrary target edge subset $S \subseteq \operatorname{Fin} n \times \operatorname{Fin} n$, define for any directed path $p$ the set of \emph{marked tails}
+\[
+  \operatorname{marked}(S, p) \;=\; \{ e_1 \in \operatorname{Fin} n \mid e = (e_1, e_2) \in p \text{ and } e \in S \}.
+\]
+
+\begin{lemma}[Simplicity and Exact Sum Identity (\texttt{marked\_sum})]
+Let $p$ be any shortest path from $u$ to $v$ in a positively weighted digraph $G$, and let $\chi : \operatorname{Fin} n \to \mathbb{Z}$ be any vertex colouring. Then
+\[
+  \sum_{e \in p,\, e \in S} \chi(e_1) \;=\; \sum_{x \in \operatorname{marked}(S, p)} \chi(x).
+\]
+\end{lemma}
+
+\begin{proof}
+Because all edge weights in $G$ are strictly positive, any shortest path $p$ is simple: no vertex is visited twice along $p$ (otherwise deleting the intermediate cycle strictly decreases path weight, contradicting \texttt{IsShortest}). Consequently, the tail map $e = (e_1, e_2) \mapsto e_1$ is injective on the edges of $p$, and hence injective on the filtered edge list $p \cap S$. Therefore the list sum of $\chi(e_1)$ over $e \in p \cap S$ equals the \texttt{Finset} sum of $\chi(x)$ over the image $\operatorname{marked}(S, p)$.
+\end{proof}
+
+\begin{theorem}[Subpath Uniqueness Implies Framing (\texttt{frame\_on}, \texttt{tail\_system})]
+Define $R(u, v) := \operatorname{marked}(S, \pi(u, v))$ if $v$ is reachable from $u$ (where $\pi(u, v)$ is the unique shortest $u \to v$ path), and $R(u, v) := \emptyset$ otherwise. Then $R$ satisfies \texttt{Framed R}.
+\end{theorem}
+
+\begin{proof}
+Suppose $T \subseteq \operatorname{Fin} n$ meets $R(u, v)$ nonemptily, so $v$ is reachable from $u$ via the unique shortest path $p = \pi(u, v)$ and $T \cap \operatorname{marked}(S, p) \ne \emptyset$. Walk along $p$ from $u$ to $v$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item Let $a \in T \cap \operatorname{marked}(S, p)$ be the \emph{first} vertex of $T \cap \operatorname{marked}(S, p)$ encountered along $p$, splitting $p = p_1 \mathbin{++} p_{\mathrm{rem}}$ at $a$ (\texttt{hit\_cons}).
+  \item Let $b \in T \cap \operatorname{marked}(S, p)$ be the \emph{last} vertex of $T \cap \operatorname{marked}(S, p)$ encountered along $p$, splitting $p_{\mathrm{rem}} = q \mathbin{++} p_2$ at $b$ (\texttt{cut\_last}).
+\end{enumerate}
+Thus $p = p_1 \mathbin{++} q \mathbin{++} p_2$, where $p_1$ is a path from $u$ to $a$, $q$ is a path from $a$ to $b$, and $p_2$ is a path from $b$ to $v$. By the optimal substructure lemma (\texttt{cut\_shortest}), every contiguous subpath of a shortest path is itself a shortest path, so by \texttt{UniqueShortestPaths G} we have $p_1 = \pi(u, a)$, $q = \pi(a, b)$, and $p_2 = \pi(b, v)$.
+
+By \texttt{marked\_append},
+\[
+  R(u, v) = \operatorname{marked}(S, p_1) \cup \operatorname{marked}(S, q) \cup \operatorname{marked}(S, p_2) = R(u, a) \cup R(a, b) \cup R(b, v).
+\]
+By choice of $a$ as the \emph{first} element of $T \cap \operatorname{marked}(S, p)$, no edge of $p_1$ has its tail in $T$, so $T \cap R(u, a) = \emptyset$. By choice of $b$ as the \emph{last} element of $T \cap \operatorname{marked}(S, p)$, the only possible element of $T$ in $\operatorname{marked}(S, p_2)$ is $b$ itself (as the tail of the first edge of $p_2$), so $T \cap (R(b, v) \setminus \{b\}) = \emptyset$. This yields the exact framing decomposition (\texttt{frame\_on}, \texttt{tail\_system}).
+\end{proof}
+
+\subsection{Stage 2: Random Hitting Net and Probabilistic Tail Bounds (\texttt{sample})}
+
+Let $\ell(n) = 10 + \log n$, $\operatorname{width}(n) = 200 \sqrt{n} \, \ell(n)^2$, and $\operatorname{rad}(n) = 100 n^{1/4} \ell(n)^2$. For any active subset $A \subseteq \operatorname{Fin} n$ and any family $\mathcal{F}$ of subsets $D \subseteq A$, we need a small net $T \subseteq A$ that hits every ``heavy'' set $D \in \mathcal{F}$ of cardinality $|D| \ge z$.
+
+\begin{lemma}[Avoidance Probability and Hitting-Net Existence (\texttt{avoid}, \texttt{sample})]
+Let $A \subseteq \operatorname{Fin} n$ with $|A| > 0$, let $\mathcal{F}$ be a finite family of subsets of $A$, and let $r \in \mathbb{N}$, $z > 0$. Sampling $r$ vertices $t_1, \dots, t_r \in A$ independently and uniformly at random:
+\begin{enumerate}[leftmargin=1.8em]
+  \item For any single subset $D \subseteq A$ with $|D| \ge z$, the fraction of $r$-tuples $(t_1, \dots, t_r) \in A^r$ disjoint from $D$ is
+  \[
+    \left(1 - \frac{|D|}{|A|}\right)^r \;\le\; \exp\left(-\frac{r z}{|A|}\right).
+  \]
+  \item By the union bound (\texttt{union\_bound}), whenever $|\mathcal{F}| \cdot \exp(-r z / |A|) < 1$, there exists a deterministic subset $T \subseteq A$ with $|T| \le r$ that intersects every $D \in \mathcal{F}$ with $|D| \ge z$.
+\end{enumerate}
+\end{lemma}
+
+Applying \texttt{sample} to the family $\mathcal{F} = \{R(u, v) \cap A : u, v \in \operatorname{Fin} n\}$ of size $|\mathcal{F}| \le n^2$ with threshold $z = \operatorname{width}(|A|)$ and net size $r \approx |A| \cdot (2 \log n + 1) / z = O(\sqrt{|A|} / \ell(n))$ guarantees a hitting net $T \subseteq A$ of cardinality $|T| = O(\sqrt{|A|} / \ell(n))$ such that every $T$-avoiding set $R(u, v) \cap A$ has cardinality at most $\operatorname{width}(|A|) = O(\sqrt{|A|} \ell(n)^2)$.
+
+\subsection{Stage 3: Pigeonhole Partial Colouring via Core Collision (\texttt{separated\_sets}, \texttt{round\_step})}
+
+Given the hitting net $T \subseteq A$ with $|T| = O(\sqrt{|A|} / \ell(n))$, there are at most $|T|^2 = O(|A| / \ell(n)^2)$ canonical framed cores $C_{a,b} = R(a, b) \cap A$ ($a, b \in T$).
+
+\begin{lemma}[Discrepancy of Partial Colouring from Core Equality (\texttt{ink\_est})]
+For any two subsets $U, V \subseteq A$, define the partial colouring $\operatorname{ink}(U, V)(i) = \mathbf{1}_{i \in U} - \mathbf{1}_{i \in V} \in \{-1, 0, +1\}$. Then:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $\operatorname{ink}(U, V)(i) \in \{-1, +1\}$ if and only if $i \in U \triangle V$, and $\operatorname{ink}(U, V)(i) = 0$ otherwise.
+  \item For every set $W \subseteq A$ and core $C \subseteq W$, if $|C \cap U| = |C \cap V|$, then the core cancels completely:
+  \[
+    \left| \sum_{i \in W} \operatorname{ink}(U, V)(i) \right| \;=\; \left| \sum_{i \in W \setminus C} \operatorname{ink}(U, V)(i) \right| \;\le\; \left|\operatorname{bias}(W \setminus C, U)\right| + \left|\operatorname{bias}(W \setminus C, V)\right|,
+  \]
+  where $\operatorname{bias}(D, B) = \sum_{i \in D} (\mathbf{1}_{i \in B} - \mathbf{1}_{i \notin B})$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By \texttt{diff\_count}, $\sum_{i \in C} \operatorname{ink}(U, V)(i) = |C \cap U| - |C \cap V| = 0$. Splitting $W = C \sqcup (W \setminus C)$ leaves only the remainder $W \setminus C$, on which $\operatorname{ink}(U, V)(i) = \frac{1}{2}\bigl((2\mathbf{1}_{i \in U} - 1) - (2\mathbf{1}_{i \in V} - 1)\bigr)$, immediately yielding $|\sum_{i \in W \setminus C} \operatorname{ink}(U, V)(i)| \le \frac{1}{2}(|\operatorname{bias}(W \setminus C, U)| + |\operatorname{bias}(W \setminus C, V)|)$ (\texttt{ink\_est}).
+\end{proof}
+
+\begin{theorem}[Single-Round Halving Step (\texttt{separated\_sets}, \texttt{round\_step})]
+For any framed system $R$ on $\operatorname{Fin} n$ ($n \ge 2$) and any active set $A \subseteq \operatorname{Fin} n$, there exist subsets $U, V \subseteq A$ such that:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $|U \triangle V| \ge |A| / 2$ (at least half of the remaining vertices are permanently coloured in this round), and
+  \item for every $(u, v) \in \operatorname{Fin} n \times \operatorname{Fin} n$,
+  \[
+    \left| \sum_{i \in R(u, v) \cap A} \operatorname{ink}(U, V)(i) \right| \;\le\; \operatorname{rad}(|A|) \;=\; 100 \, |A|^{1/4} \ell(n)^2.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof Outline]
+Consider all $2^{|A|}$ subsets $B \subseteq A$. Call $B$ \emph{good} if $|\operatorname{bias}(D, B)| \le \operatorname{rad}(|A|)$ for every $T$-avoiding prefix/suffix piece $D$ (each of size $\le \operatorname{width}(|A|)$). By the subgaussian deviation bound (\texttt{deviation}) and union bound over $O(n^2)$ pieces, at least half of all $2^{|A|}$ subsets $B \subseteq A$ are good.
+
+Next, map each good subset $B$ to its signature vector $(|C_{a,b} \cap B|)_{(a,b) \in T \times T}$ (or bucketed by width $\operatorname{rad}(|A|)$). Because there are only $|T|^2 \ll |A| / \log(|A|)$ cores, the total number of distinct signature vectors is strictly smaller than $2^{|A|-1} / \sum_{j < |A|/2} \binom{|A|}{j}$ (using the binary entropy / Hamming-ball volume bound in \texttt{separated\_sets}). By the pigeonhole principle, there exist two good subsets $U, V \subseteq A$ with the same signature vector at Hamming distance $|U \triangle V| \ge |A| / 2$. Applying \texttt{ink\_est} to every $R(u, v) \cap A$ yields discrepancy at most $\operatorname{rad}(|A|)$.
+\end{proof}
+
+\subsection{Stage 4: Geometric Summation Across Halving Rounds (\texttt{iterations}, \texttt{whole\_color})}
+
+Starting from $A_0 = \operatorname{Fin} n$, repeatedly apply \texttt{round\_step} to the uncoloured set $A_t$, setting $A_{t+1} = A_t \setminus (U_t \triangle V_t)$ and recording the partial colouring $\chi_t = \operatorname{ink}(U_t, V_t)$ on $U_t \triangle V_t$. Because $|A_{t+1}| \le |A_t| / 2$, the process terminates in at most $\lceil \log_2 n \rceil + 1$ rounds (\texttt{iterations}) with a total $\pm 1$ colouring $\chi = \sum_t \chi_t$ on $\operatorname{Fin} n$.
+
+By the triangle inequality, for every $(u, v) \in \operatorname{Fin} n \times \operatorname{Fin} n$,
+\[
+  \left| \sum_{i \in R(u, v)} \chi(i) \right| \;\le\; \sum_{t=0}^{\lceil \log_2 n \rceil} 100 \, |A_t|^{1/4} \ell(n)^2 \;\le\; 100 \, n^{1/4} \ell(n)^2 \sum_{t=0}^{\infty} 2^{-t/4} \;\le\; 2000 \, n^{1/4} \ell(n)^3.
+\]
+Using \texttt{logscale} ($\ell(n) = 10 + \log n \le 21 \log n$ for all $n \ge 2$) immediately yields
+\[
+  2000 \, n^{1/4} \ell(n)^3 \;\le\; 2000 \cdot 21^3 \, n^{1/4} (\log n)^3.
+\]
+Finally, \texttt{BR.solution} defines the edge colouring $\chi_E(e) := \chi(e_1)$ and invokes \texttt{tail\_system} to transfer the vertex-sum bound identically to the edge-sum bound on every shortest path $p$.
+
+
+\subsection{Detailed Entropy and Subgaussian Concentration Analysis (\texttt{deviation}, \texttt{separated\_sets})}
+
+To make the pigeonhole partial-colouring step completely rigorous without external probabilistic libraries, \texttt{proofs/CS-F-GRPH-0586.whole.lean} proves both the Hoeffding-type subgaussian tail bound and the Hamming-ball entropy estimate directly over finite subsets of $\operatorname{Fin} n$.
+
+\begin{lemma}[Subgaussian Bias Concentration (\texttt{deviation})]
+Let $A \subseteq \operatorname{Fin} n$ and $D \subseteq A$ with $|D| = d$. For any threshold $\lambda > 0$, the number of subsets $B \subseteq A$ whose signed bias $|\operatorname{bias}(D, B)| = \left|\sum_{i \in D} (2\mathbf{1}_{i \in B} - 1)\right|$ satisfies $|\operatorname{bias}(D, B)| \ge \lambda$ obeys
+\[
+  \frac{\bigl|\{B \subseteq A : |\operatorname{bias}(D, B)| \ge \lambda\}\bigr|}{2^{|A|}} \;\le\; 2 \exp\left(-\frac{\lambda^2}{2 d}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+Because elements of $A \setminus D$ do not affect $\operatorname{bias}(D, B)$, the fraction over $B \subseteq A$ equals the fraction over $B' \subseteq D$. For any parameter $t > 0$, the exponential moment satisfies
+\[
+  \frac{1}{2^d} \sum_{B' \subseteq D} \exp\bigl(t \cdot \operatorname{bias}(D, B')\bigr) \;=\; \prod_{i \in D} \frac{e^t + e^{-t}}{2} \;=\; (\cosh t)^d \;\le\; \exp\left(\frac{d t^2}{2}\right),
+\]
+using the elementary inequality $\cosh t \le e^{t^2/2}$ (verified termwise in Lean via Taylor/exponential bounds). Applying Markov's inequality at the optimal parameter $t = \lambda / d$ bounds the upper tail $\operatorname{bias}(D, B') \ge \lambda$ by $\exp(-\lambda^2 / (2d))$, and symmetry $B' \mapsto D \setminus B'$ gives the same bound on the lower tail, yielding $2 \exp(-\lambda^2 / (2d))$.
+\end{proof}
+
+\begin{proposition}[Pigeonhole Collision at Large Symmetric Difference (\texttt{separated\_sets})]
+Let $A \subseteq \operatorname{Fin} n$ with $|A| = k$, let $\mathcal{G} \subseteq \mathcal{P}(A)$ be a family of ``good'' subsets of size $|\mathcal{G}| \ge 2^{k - 1}$, and let $\Phi : \mathcal{G} \to \Sigma$ map each good subset to its core-intersection signature vector over $m_c \le |T|^2$ canonical cores, where each coordinate is bucketed into at most $M$ bins so $|\Sigma| \le M^{m_c}$. Whenever
+\[
+  |\Sigma| \cdot \sum_{j = 0}^{\lfloor k/2 \rfloor - 1} \binom{k}{j} \;<\; 2^{k - 1},
+\]
+there exist $U, V \in \mathcal{G}$ such that $\Phi(U) = \Phi(V)$ and $|U \triangle V| \ge k / 2$.
+\end{proposition}
+
+\begin{proof}
+By the pigeonhole principle, there exists a signature $\sigma \in \Sigma$ whose fiber $\mathcal{F}_\sigma = \{B \in \mathcal{G} : \Phi(B) = \sigma\}$ has cardinality $|\mathcal{F}_\sigma| \ge |\mathcal{G}| / |\Sigma| > \sum_{j < k/2} \binom{k}{j}$. Fix any element $U \in \mathcal{F}_\sigma$. The Hamming ball around $U$ of radius $< k/2$, namely $\{V \subseteq A : |U \triangle V| < k/2\}$, has exact cardinality $\sum_{j < k/2} \binom{k}{j} < |\mathcal{F}_\sigma|$. Hence $\mathcal{F}_\sigma$ must contain at least one subset $V$ outside this Hamming ball, satisfying $\Phi(U) = \Phi(V)$ and $|U \triangle V| \ge k / 2$.
+\end{proof}
+
+With $|T| = O(\sqrt{k} / \ell(n))$, the number of cores is $m_c = |T|^2 = O(k / \ell(n)^2)$, while the number of buckets per core is polynomial in $k$, so $\log_2 |\Sigma| = O(m_c \log k) = O(k / \ell(n)) \ll c k$. Meanwhile, the Hamming ball of radius $< k/2$ (or $k/4$ in the binary-entropy slack used in \texttt{separated\_sets}) has volume at most $2^{(1 - c_0) k}$, leaving an exponential margin in $k$ that guarantees the collision pair $(U, V)$ in every round!
+
+\subsection{Explicit Parameter Scaling Across Halving Rounds}
+
+Table~\ref{tab:grph-rounds} tracks the exact parameter evolution of $\ell(n)$, $\operatorname{width}(|A_t|)$, and $\operatorname{rad}(|A_t|)$ across consecutive halving rounds for $n = 10^4$ ($\log n \approx 9.21$, $\ell(n) \approx 19.21$).
+
+\begin{table}[h]
+\centering
+\caption{Geometric decay of active set size $|A_t|$ and per-round discrepancy budget $\operatorname{rad}(|A_t|) = 100 |A_t|^{1/4}\ell(n)^2$.}
+\label{tab:grph-rounds}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Round $t$ & Active Bound $|A_t| \le n / 2^t$ & Factor $2^{-t/4}$ & Boundary Width $\propto |A_t|^{1/2}$ & Round Budget $\propto |A_t|^{1/4}$ \\
+\midrule
+$0$ & $n$ & $1.000$ & $200 n^{1/2} \ell^2$ & $100 n^{1/4} \ell^2$ \\
+$1$ & $n/2$ & $0.841$ & $141.4 n^{1/2} \ell^2$ & $84.1 n^{1/4} \ell^2$ \\
+$2$ & $n/4$ & $0.707$ & $100.0 n^{1/2} \ell^2$ & $70.7 n^{1/4} \ell^2$ \\
+$4$ & $n/16$ & $0.500$ & $50.0 n^{1/2} \ell^2$ & $50.0 n^{1/4} \ell^2$ \\
+$8$ & $n/256$ & $0.250$ & $12.5 n^{1/2} \ell^2$ & $25.0 n^{1/4} \ell^2$ \\
+Sum $\sum_{t \ge 0}$ & --- & $\frac{1}{1 - 2^{-1/4}} \approx 6.285$ & --- & $\le 2000 n^{1/4} \ell^3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Worked Graph Example: Dense Tournament vs.\ Tail Colouring}
+
+To illustrate the power of the tail-colouring reduction, consider a dense directed acyclic graph $G_n$ on $n$ vertices $\{0, 1, \dots, n-1\}$ containing all $m = \binom{n}{2} = \Theta(n^2)$ forward edges $(i, j)$ ($i < j$) with strictly perturbed positive weights $w(i, j) = (j - i)^{0.9} + \varepsilon_{ij}$ (so unique shortest paths exist and may take multi-hop or direct routes depending on the perturbation).
+
+\begin{table}[h]
+\centering
+\caption{Comparison of edge-ground-set vs.\ framed tail-vertex parameters on a dense $n$-vertex digraph ($m = \binom{n}{2}$).}
+\label{tab:grph-worked}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Quantity & Direct Edge Colouring \cite{Bodwin2026} & Tail-Induced Colouring (This Work) & Improvement Factor \\
+\midrule
+Ground-set cardinality & $m = \binom{n}{2} = \Theta(n^2)$ & $|V| = n$ & $\Theta(n)$ reduction \\
+Random hitting-net size $|T|$ & $\tilde{\Theta}(m^{1/2}) = \tilde{\Theta}(n)$ & $\tilde{\Theta}(n^{1/2})$ & $\tilde{\Theta}(n^{1/2})$ smaller \\
+$T$-free boundary piece size $w$ & $\tilde{\Theta}(m^{1/2}) = \tilde{\Theta}(n)$ & $\tilde{\Theta}(n^{1/2})$ & $\tilde{\Theta}(n^{1/2})$ smaller \\
+Per-round discrepancy $\sqrt{w \log n}$ & $\tilde{O}(m^{1/4}) = \tilde{O}(n^{1/2})$ & $\tilde{O}(n^{1/4})$ & $\tilde{\Theta}(n^{1/4})$ tighter \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, even when the adversarial subset $S \subseteq E$ selects $\Theta(n^2)$ edges across all vertex pairs, restricting $\chi(i, j) = \chi_{\mathrm{v}}(i)$ forces all outgoing edges from vertex $i$ to share one colour. Because no shortest path can visit vertex $i$ twice, no shortest path ever picks up two edges from $i$'s outgoing star! Thus sharing one colour across the entire outgoing star of $i$ creates zero self-interference along any shortest path while slashing the number of colour variables from $\Theta(n^2)$ to $n$.
+
+
+\subsection{Necessity of Positivity and Uniqueness: Structural Boundary Analysis}
+
+Figure~\ref{fig:grph-frame} illustrates the exact path decomposition $p = p_1 \mathbin{++} q \mathbin{++} p_2$ certified by \texttt{frame\_on}: walking along the unique shortest path $\pi(u, v)$, the first vertex $a \in T \cap \operatorname{marked}(S, p)$ and last vertex $b \in T \cap \operatorname{marked}(S, p)$ isolate a canonical core $q = \pi(a, b)$ flanked by two $T$-avoiding boundary subpaths $p_1 = \pi(u, a)$ and $p_2 = \pi(b, v)$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  vtx/.style={circle, draw=brnavy, fill=white, inner sep=2pt, font=\scriptsize, thick},
+  tvtx/.style={circle, draw=braccent, fill=braccent!15, inner sep=2pt, font=\scriptsize, thick},
+  arr/.style={draw=brslate, thick, -{Latex[length=2mm]}}
+]
+\node[vtx] (u) at (0,0) {$u$};
+\node[vtx] (x1) at (1.5,0) {$\cdot$};
+\node[tvtx] (a) at (3.0,0) {$a$};
+\node[vtx] (x2) at (4.5,0) {$\cdot$};
+\node[tvtx] (x3) at (6.0,0) {$\in T$};
+\node[vtx] (x4) at (7.5,0) {$\cdot$};
+\node[tvtx] (b) at (9.0,0) {$b$};
+\node[vtx] (x5) at (10.5,0) {$\cdot$};
+\node[vtx] (v) at (12.0,0) {$v$};
+
+\draw[arr] (u) -- (x1);
+\draw[arr] (x1) -- (a);
+\draw[arr, brnavy, very thick] (a) -- (x2);
+\draw[arr, brnavy, very thick] (x2) -- (x3);
+\draw[arr, brnavy, very thick] (x3) -- (x4);
+\draw[arr, brnavy, very thick] (x4) -- (b);
+\draw[arr] (b) -- (x5);
+\draw[arr] (x5) -- (v);
+
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, brslate] (0,-0.45) -- (2.9,-0.45) node[midway, below=5pt, font=\scriptsize] {$p_1 = \pi(u, a)$ ($T$-free)};
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, brnavy] (3.05,-0.45) -- (8.95,-0.45) node[midway, below=5pt, font=\scriptsize] {$q = \pi(a, b)$ (canonical $T^2$-core)};
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, brslate] (9.1,-0.45) -- (12.0,-0.45) node[midway, below=5pt, font=\scriptsize] {$p_2 = \pi(b, v)$ ($T$-free after $b$)};
+\end{tikzpicture}
+\caption{Exact framing split $p = p_1 \mathbin{++} q \mathbin{++} p_2$ proved in \texttt{frame\_on} and \texttt{tail\_system}.}
+\label{fig:grph-frame}
+\end{figure}
+
+Both hypotheses of \texttt{UniqueShortestPaths G} and strictly positive edge weights are structurally indispensable:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Role of positive edge weights:} If zero-weight directed cycles were allowed, a shortest path could traverse a vertex multiple times, breaking the injectivity of the edge-to-tail map in \texttt{marked\_sum} and allowing a single tail colour $\chi(x)$ to be counted multiple times with different incident edges.
+  \item \textbf{Role of path uniqueness:} Without \texttt{UniqueShortestPaths G}, the middle subpath $q$ of $\pi(u, v)$ between $a$ and $b$ might differ from the designated shortest path $\pi(a, b)$ chosen for the pair $(a, b)$, breaking the canonical core reduction from $n^2$ arbitrary paths down to $|T|^2$ pairs $(a, b) \in T \times T$.
+\end{enumerate}
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/CS-F-GRPH-0586.whole.lean} (commit \texttt{fed13c71af58df2f6cf8ac6060a8b3fe1a2abe85}) spans 841 lines and 49 declarations inside \texttt{namespace MarkedTails}, culminating in \texttt{theorem BR.solution}. Table~\ref{tab:inv-grph586} catalogs all verified layers.
+
+\begin{table}[h]
+\centering
+\caption{Declaration inventory of \texttt{proofs/CS-F-GRPH-0586.whole.lean}.}
+\label{tab:inv-grph586}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Count & Key Lean 4 Declarations \\
+\midrule
+Shortest-path \& tail framing & 17 & \texttt{Framed}, \texttt{cut\_shortest}, \texttt{marked}, \texttt{marked\_sum}, \texttt{cut\_last}, \texttt{frame\_on}, \texttt{tail\_system} \\
+Probabilistic sampling & 7 & \texttt{bias}, \texttt{union\_bound}, \texttt{avoid}, \texttt{sample}, \texttt{ell}, \texttt{width}, \texttt{rad}, \texttt{logscale} \\
+Deviation \& entropy bounds & 15 & \texttt{tiny}, \texttt{deviation}, \texttt{separated\_sets} \\
+Partial colouring \& iteration & 9 & \texttt{ink}, \texttt{diff\_count}, \texttt{ink\_est}, \texttt{round\_step}, \texttt{iterations}, \texttt{whole\_color} \\
+Main theorem & 1 & \texttt{BR.solution} ($C = 2000 \cdot 21^3$, $k = 3$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51979942197}), confirming exact type match against \nolinkurl{Boundless.Problems.Curated.DirectedShortestPathEdgeDiscrepancy.Goal}, zero \texttt{sorry}, and standard Lean axioms only.
+
+
+\subsection{Symbol Reference and Formal Theorem Signature Summary}
+
+Table~\ref{tab:sym-grph} provides a self-contained notation reference mapping each mathematical object in the paper to its exact Lean~4 identifier in \texttt{proofs/CS-F-GRPH-0586.whole.lean}.
+
+\begin{table}[h]
+\centering
+\caption{Notation and Lean~4 correspondence for \texttt{CS-F-GRPH-0586}.}
+\label{tab:sym-grph}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Symbol & Lean 4 Identifier & Meaning / Role \\
+\midrule
+$G = (V, E, w)$ & \texttt{WDigraph n} & Positively weighted directed graph on $\operatorname{Fin} n$ \\
+$\pi(u, v)$ & \texttt{IsShortest G u v p} & Unique shortest $u \to v$ path (\texttt{UniqueShortestPaths G}) \\
+$\operatorname{marked}(S, p)$ & \texttt{marked S p} & Set of tail vertices of edges in $p \cap S$ \\
+$R(u, v)$ & \texttt{Framed R} & Framed vertex-set system on $\operatorname{Fin} n$ \\
+$\ell(n)$ & \texttt{ell n} & Logarithmic scale factor $10 + \log n \le 21 \log n$ \\
+$w(n), r(n)$ & \texttt{width n}, \texttt{rad n} & Boundary width $200\sqrt{n}\ell^2$ and round budget $100 n^{1/4}\ell^2$ \\
+$\operatorname{ink}(U, V)$ & \texttt{ink U V} & Partial $\{-1, 0, +1\}$ colouring $\mathbf{1}_U - \mathbf{1}_V$ \\
+$C, k$ & \texttt{BR.solution} & Explicit verified constants $C = 2000 \cdot 21^3$, $k = 3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In particular, note that \texttt{BR.solution} constructs the edge colouring purely as \texttt{fun e => $\chi$ e.1}, proving that tail-induced colourings alone achieve the optimal $\tilde{O}(n^{1/4})$ hereditary edge discrepancy for every positively weighted directed graph with unique shortest paths.
+
+\section{Implications and Open Directions}
+
+Resolving the directed hereditary edge discrepancy to $\tilde{O}(n^{1/4})$ closes the main open problem of \cite{Bodwin2026} and immediately implies corresponding $\tilde{O}(n^{1/4})$ additive error bounds for differentially private all-pairs shortest-path edge release in directed graphs via standard discrepancy-to-privacy reductions. Three natural follow-up directions remain:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Shaving logarithmic factors:} Determining whether the $(\log n)^3$ factor in $O(n^{1/4} (\log n)^3)$ can be tightened to $O(n^{1/4})$ (matching the directed vertex discrepancy bound without logs) via Bansal-style SDP/walk partial colouring \cite{Bansal2010}.
+  \item \textbf{Polynomial-time constructive algorithm:} Turning the existential pigeonhole step (\texttt{separated\_sets}) into an efficient randomized polynomial-time algorithm using Lovett--Meka edge-walk discrepancy minimization.
+  \item \textbf{Non-unique shortest paths and $k$-shortest paths:} Extending the framed tail-colouring paradigm to graphs where pairs admit bounded-multiplicity shortest paths or approximate $(1+\varepsilon)$-shortest paths.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
