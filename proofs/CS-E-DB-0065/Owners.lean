@@ -1,5 +1,5 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import ComparatorSolution.Completion
+import ComparatorSolution.Sharp
 open Bank Packed Grid Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree
 namespace Missing
 def twice (F : Family) :=

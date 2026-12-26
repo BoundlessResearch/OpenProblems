@@ -1,5 +1,9 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import ComparatorSolution.Apply
+import ComparatorSolution.GridWalk
+namespace Slice
+def a : ℕ := 55358246671311987207
+def b : ℕ := 10380939536443212289
+end Slice
 open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid
 namespace Transfer
 abbrev Edge := Index × Index

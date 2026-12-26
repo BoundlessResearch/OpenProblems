@@ -40,13 +40,4 @@ theorem numeric {z : ℕ} (kz : z ∈ Route.reps) (q0 : present z) : possible z 
   rw [ea,eb]
   exact ownerAt h i j k ij ik jk x y
 
-def remaining := Route.reps.erase Slice.d
-theorem count : remaining.length = 79 ∧ remaining.Nodup := by decide +kernel
-theorem need (g : Goal) : ∃ z ∈ remaining, possible z := by
-  obtain ⟨z,k,n,t⟩ := Route.narrowed g
-  exact ⟨z,(List.mem_erase_of_ne n).mpr k,numeric k t⟩
-theorem close (e : ∀ z ∈ remaining, ¬ possible z) : ¬ Goal := by
-  intro g
-  obtain ⟨z,k,t⟩ := need g
-  exact e z k t
 end Bank

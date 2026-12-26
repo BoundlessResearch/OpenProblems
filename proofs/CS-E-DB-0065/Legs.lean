@@ -32,6 +32,4 @@ theorem verified : Grid.covers gate = true := by
   · exact line10
   · exact line11
 
-theorem narrowed (g : Goal) : ∃ w ∈ reps, w ≠ Slice.d ∧ Transfer.present w :=
-  reduce verified g
 end Route

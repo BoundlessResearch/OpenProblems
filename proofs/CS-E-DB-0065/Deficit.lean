@@ -74,10 +74,4 @@ theorem extract {zs qs : List ℕ} {x : ℕ} (v : verifyAll zs qs = true) (k : x
       · exact ⟨q,v.1⟩
       exact ih v.2 m
 
-theorem finish {plans : List ℕ} (v : verifyAll openCases plans = true) : ¬ Goal := by
-  intro g
-  obtain ⟨z,h,t⟩ := focus g
-  obtain ⟨q,l⟩ := extract v h
-  have r := List.mem_of_mem_erase (List.mem_of_mem_erase h)
-  exact rule r (q:=q) (by rw [l];decide) t
 end Missing

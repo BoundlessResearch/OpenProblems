@@ -44,11 +44,4 @@ theorem richOf {z : ℕ} (kz : z ∈ Route.reps) (q0 : present z) : rich z := by
   rw [← ea,← eb] at qR
   exact register u w (mem_image_of_mem _ (mem_univ l)) qR
 
-theorem focus (g : Goal) : ∃ z ∈ SIMD.openCases, rich z := by
-  obtain ⟨z,k,n,t⟩ := Route.narrowed g
-  have u : z ∈ remaining := (List.mem_erase_of_ne n).mpr k
-  have e : z ≠ 326655043908550664 := by
-    intro h
-    exact SIMD.forbidden (h ▸ numeric k t)
-  exact ⟨z,(List.mem_erase_of_ne e).mpr u,richOf k t⟩
 end Missing

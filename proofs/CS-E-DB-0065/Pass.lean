@@ -37,13 +37,4 @@ theorem transport {z : ℕ} {L R : E} {ok : ℕ → Bool} {t : Pass}
 
 def probe (L R : E) (ok : ℕ → Bool) (find : ℕ → Pass) (z : ℕ) :=
   !testD a b z || verify L R ok z (find z)
-theorem liftGoal {L R : E} {ok : ℕ → Bool} {find : ℕ → Pass}
-    (v : covers (probe L R ok find) = true) (g : Goal) :
-    ∃ w, ok w = true ∧ w ≠ d ∧ present w := by
-  obtain ⟨z,h,f,q,x,y,k,r⟩ := existsThird g
-  have u : eqPairs (f k) ∈ tiles 4 univ := (tilesIff _).mpr ⟨f k,q.1 k,rfl⟩
-  have j := covered v u
-  rw [r,probe,h,Bool.not_true,Bool.false_or] at j
-  obtain ⟨w,i,b⟩ := transport j ⟨f,q,x,y,k,r⟩
-  exact ⟨w,i,fun e => noD (e ▸ b),b⟩
 end Transfer

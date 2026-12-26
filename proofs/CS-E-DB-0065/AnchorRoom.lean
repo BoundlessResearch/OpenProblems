@@ -1,5 +1,5 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import ComparatorSolution.SparseFull
+import ComparatorSolution.SparseLoad
 open Bank Packed Plane Rows SIMD Missing Transfer
 namespace Room
 variable {F : Family} {i j z c : ℕ} {K : List ℕ} {s : Load}

@@ -73,13 +73,4 @@ theorem narrower {F : Family} {z : ℕ} (k : z ∈ Route.reps) (g : good F)
   have a0 := tag h.1 (show 0xc78e38007 < 2^66 by decide) (by omega) (by omega)
   simpa [e,SIMD.slot] using a0
 
-def search (z q : ℕ) := Missing.walk z 8 (used [b,z]) (both [b,z]) (thin z) q
-theorem reject {z q : ℕ} (u : z ∈ shallow) (v : search z q ≠ 0) : ¬ present z := by
-  have k := List.mem_of_mem_erase (List.mem_of_mem_erase
-    (List.mem_filter.mp (List.mem_filter.mp u).1).1)
-  intro e
-  obtain ⟨F,g,w,h,c,d⟩ := validOf u k e
-  apply v
-  exact Missing.preserve g w h c (K:=[b,z]) (by simp) (by simp)
-    (fun x hx => w x (List.mem_cons_of_mem _ hx)) (narrower k g w d)
 end Six

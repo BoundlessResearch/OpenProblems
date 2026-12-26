@@ -1,6 +1,6 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
 import ComparatorSolution.Pass
-open Rows Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Slice Transfer
+open Rows Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer
 namespace Route
 def L : E := [(0, 1), (0, 2), (1, 2), (3, 4), (3, 5), (4, 5), (6, 7), (6, 8), (7, 8), (9, 10), (9, 11), (10, 11)]
 def R : E := [(0, 1), (3, 4), (0, 6), (1, 6), (2, 7), (5, 8), (3, 9), (4, 9), (2, 10), (7, 10), (5, 11), (8, 11)]
@@ -3195,7 +3195,4 @@ def stage (i : Index) :=
 theorem combine (s : ∀ i ∈ (List.finRange 12).tail, stage i = true) : covers gate = true := by
   exact List.all_eq_true.mpr s
 
-theorem reduce (v : covers gate = true) (g : Goal) : ∃ w ∈ reps, w ≠ d ∧ present w := by
-  obtain ⟨w,h,t⟩ := liftGoal v g
-  exact ⟨w,List.contains_iff_mem.mp h,t⟩
 end Route
