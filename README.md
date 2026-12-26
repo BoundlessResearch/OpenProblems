@@ -42,24 +42,24 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,819 Lean 4 stated (53.5%) · 221 merged proofs · 191 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 221 merged proofs · 191 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,853 open · 103 partial · 155 claimed · 41 known · 56 solved · 58 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 235 | 142 | `██████░░░░` 56.6% |
-| `cs.B` Computer Networks | Computer Science | 3 | 209 | 188 | 143 | `███████░░░` 68.4% |
+| `cs.B` Computer Networks | Computer Science | 3 | 209 | 188 | 142 | `███████░░░` 67.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 439 | 211 | `█████░░░░░` 45.8% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 355 | 221 | `██████░░░░` 59.2% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 295 | 128 | `████░░░░░░` 39.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,629 | 950 | `█████░░░░░` 54.7% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 355 | 220 | `██████░░░░` 59.0% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 295 | 126 | `████░░░░░░` 39.3% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,629 | 949 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 562 | 176 | `███░░░░░░░` 28.5% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 188 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 175 | 183 | `█████████░` 92.0% |
-| `math.CO` Combinatorics | Mathematics | 2 | 223 | 203 | 146 | `███████░░░` 65.5% |
+| `math.CO` Combinatorics | Mathematics | 2 | 223 | 203 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 138 | 121 | `████████░░` 77.1% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
