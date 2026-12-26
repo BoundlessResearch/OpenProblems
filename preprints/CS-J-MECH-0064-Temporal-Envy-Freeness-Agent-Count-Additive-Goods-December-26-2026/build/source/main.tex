@@ -1,0 +1,510 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Temporal Envy-Freeness Up to a Function of the Number of Agents for Additive Goods},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{Temporal Envy-Freeness Up to a Function of the Number of Agents for Additive Goods}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): GitHub contributor \texttt{@tonerio} (\texttt{tonerio}, coordinator and agent operator).
+Formalization Author(s): Boundless Research platform (\texttt{Boundless.Problems.ReserveLean.W48CrossItemIndependentTemporalEfc}; contact email: \texttt{boundlessresearchteam@gmail.com}) per \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: GPT (OpenAI) and Claude (Anthropic), operated as coding agents by \texttt{@tonerio}; GPT produced the mathematical construction and Lean~4 proof, and Claude carried out literature and statement comparisons, auxiliary checks, and pull-request preparation (no external automated theorem prover other than Lean~4).
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, self-contained mathematical exposition of the machine-verified Lean~4 resolution of Boundless Research Open Problem \texttt{CS-J-MECH-0064} (track \texttt{whole}). Given $n \ge 1$ agents with arbitrary additive valuations $v_i : \{0, \dots, m-1\} \to [0, 1]$ over a known sequence of $m$ indivisible goods arriving one by one, we ask whether there exists an irrevocable allocation such that every arrival prefix is envy-free up to at most $c(n)$ removed goods per comparison, where $c(n)$ depends solely on $n$ and not on $m$ or on the valuation magnitudes. We answer this question in the affirmative by exhibiting an explicit function $c(n) = \operatorname{allowance}(n)$ independent of $m$. The proof combines four ingredients: (i) nested agent-indexed priority lists defining a release order whose live frontier has size at most $L = n 2^n P$, (ii) a backward-in-time, downward-in-agent reservation scan yielding disjoint \emph{guard} sets guaranteeing at least $P$ high-value goods per agent whenever any good has been released, (iii) repeated protected discrepancy halving obtained from two-coloring the union of arrival-order and departure-order matchings across separated release-order blocks, followed by recursive pivot elimination and support-preserving linear-dependence prefix rounding, and (iv) summation by parts to undo prefix-maximum normalization so that the accumulated envy on released goods is absorbed by the reserved guards. The entire argument is formally verified in Lean~4 (\texttt{proofs/CS-J-MECH-0064.whole.lean}, 1{,}945 lines) with only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, passing \texttt{lake comparator --paranoid} across six independent kernels.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+In temporal fair division of indivisible goods, $m$ goods $0, 1, \dots, m-1$ arrive sequentially and must be irrevocably assigned upon arrival to one of $n$ agents $0, \dots, n-1$ with additive valuations $v_i(g) \in [0,1]$. In the \emph{informed} model, the entire ordered sequence of goods and valuations is known before the allocation is chosen, yet the fairness guarantee must hold simultaneously at every prefix $t \in \{0, 1, \dots, m\}$.
+
+He, Procaccia, Psomas, and Zeng~\cite{HeProcacciaPsomasZeng2019} showed that two agents always admit an irrevocable allocation that is envy-free up to one good (EF1) at every prefix, while constructing an instance with $n = 3$ agents and $m = 23$ goods for which no allocation is EF1 at every prefix. Subsequent work studied restricted classes and related temporal fairness notions~\cite{ElkindEtAl2024,CooksonEbadianShah2024,Chen2026,Teh2026}; in particular, if every agent has at most $k$ distinct values, reordering-buffer results~\cite{AmanatidisEtAl2026} yield temporal envy-freeness up to $(n-1)k + 1$ goods, which still diverges when $k$ grows with $m$.
+
+Manurangsi and Suksompong~\cite{ManurangsiSuksompong2026} established two complementary guarantees for general additive goods: Theorem~4.1 bounds the raw utility envy by $O(n)$ (independent of $m$), whereas Theorem~4.3 achieves temporal envy-freeness up to $c = O(n (\log m)^2)$ goods in polynomial time, noting explicitly that unlike the utility-envy bound, the removed-item count retains a dependence on $m$. Because an envied bundle may contain arbitrarily many tiny-valued goods, bounded utility envy does not directly imply a bounded number of removed goods. Problem \texttt{CS-J-MECH-0064}~\cite{BoundlessCSJMECH0064} is an editorial formalization of this residual gap (not posed as a numbered open problem in~\cite{ManurangsiSuksompong2026}), asking whether the item-removal count can depend solely on $n$.
+
+\begin{definition}[Prefix Bundles and Temporal Envy-Freeness Up to $c$ Goods]
+For an allocation $\mathrm{owner} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$, an integer prefix length $t \in \N$, and an agent $j \in \mathrm{Fin}\,n$, define the prefix bundle
+\[
+  B_t(j) := \{\, g \in \mathrm{Fin}\,m : g < t \text{ and } \mathrm{owner}(g) = j \,\},
+\]
+and write $u_i(S) := \sum_{g \in S} v_i(g)$ for $S \subseteq \mathrm{Fin}\,m$. The allocation satisfies \emph{temporal envy-freeness up to $c$ goods} ($\mathrm{TemporalEFc}(v, \mathrm{owner}, c)$) if for every $t \le m$ and all $i, j \in \mathrm{Fin}\,n$, there exists a subset $X \subseteq B_t(j)$ with $|X| \le c$ such that
+\[
+  u_i\bigl(B_t(j) \setminus X\bigr) \le u_i\bigl(B_t(i)\bigr).
+\]
+Notice that the exception set $X$ may depend on $t$, $i$, and $j$ (in our construction, $X$ is simply the subset of $B_t(j)$ still on the global active frontier at time $t$).
+\end{definition}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-MECH-0064}]\label{thm:main}
+There exists an explicit function $\operatorname{allowance} : \N \to \N$ such that for every integer $n \ge 1$, every integer $m \ge 0$, and every valuation profile $v : \mathrm{Fin}\,n \to \mathrm{Fin}\,m \to [0,1]$, there exists an allocation $\mathrm{owner} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$ satisfying $\mathrm{TemporalEFc}(v, \mathrm{owner}, \operatorname{allowance}(n))$.
+\end{theorem}
+
+\paragraph{Explicit constants and scope.}
+For each $n \ge 1$, set $s := 4n + 1$ and $R := n \cdot 2^n$, define the two recurrences
+\begin{align*}
+  \operatorname{steps}(s, 0) &:= 0, & \operatorname{steps}(s, q+1) &:= (q+1)\bigl(s + \operatorname{steps}(s, q)\bigr), \\
+  \operatorname{slack}(b, 0) &:= 0, & \operatorname{slack}(b, q+1) &:= (q+1)\bigl(2\operatorname{slack}(b, q) + 3(b+1)\bigr),
+\end{align*}
+and put
+\begin{align*}
+  G &:= 4^{\operatorname{steps}(s, n)}, &
+  a &:= 2 R G, &
+  b &:= 2^s a, \\
+  J &:= 4\bigl(\operatorname{slack}(b, n) + n^2\bigr) + 2, &
+  \operatorname{allowance}(n) &:= R G J.
+\end{align*}
+\Cref{tab:constants} lists the exact values for small $n$. Thus the theorem settles the existence of an $m$-independent bound affirmatively, while leaving open the optimal growth rate of $c(n)$ (note that for $n = 2$, $c = 1$ already suffices~\cite{HeProcacciaPsomasZeng2019}, and for any $m \le c(n)$ the statement holds vacuously) and whether an $m$-independent bound is computable in polynomial time. For realistic $m$, the $O(n(\log m)^2)$ bound of~\cite{ManurangsiSuksompong2026} is vastly tighter; the contribution here is the complete elimination of $m$-dependence.
+
+\begin{table}[ht]
+\centering
+\caption{Explicit constants produced by $\operatorname{allowance}(n)$ in \texttt{proofs/CS-J-MECH-0064.whole.lean}.}
+\label{tab:constants}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$n$ & $s = 4n+1$ & $R = n 2^n$ & $\operatorname{steps}(s, n)$ & $G = 4^{\operatorname{steps}(s, n)}$ & $\operatorname{allowance}(n) = R G J$ \\
+\midrule
+$1$ & $5$ & $2$ & $5$ & $1{,}024$ & $3{,}221{,}262{,}336$ \\
+$2$ & $9$ & $8$ & $36$ & $2^{72}$ & $\approx 1.052 \times 10^{50}$ \\
+$3$ & $13$ & $24$ & $195$ & $2^{390}$ & $\approx 2.809 \times 10^{244}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Proof strategy.}
+Rather than partitioning each prefix into $O(\log m)$ dyadic intervals as in~\cite{ManurangsiSuksompong2026}, we construct a single \emph{release order} derived from nested agent-specific top-$K_i$ priority lists of geometrically increasing capacities $K_i = n P 2^i$ (with $P = G J$). A good is \emph{released} once it drops out of every agent's list (\cref{fig:lists}). At any arrival time $t$, at most $L = n 2^n P = \operatorname{allowance}(n)$ arrived goods remain unreleased; removing those owned by $j$ from $B_t(j)$ leaves only released goods, each bounded in value for agent $i$ by the maximum released value $W_i(t)$ and dominated by every good still on agent $i$'s list. We reserve disjoint \emph{guard} sets $A_i$ so that agent $i$'s list always holds at least $P$ guards once any good is released, then recursively \emph{thin} the union $H$ of active guards so that guards represent a tiny fraction of every release-order block while still leaving at least $J$ guards per agent on every active list. Around the surviving fixed-owner guards, we balance normalized valuations $v_i(g)/W_i(\mathrm{key}(g)+1)$ via recursive pivot cancellation, round the resulting fractional assignment while preserving prefix sums on the release order up to error $n^2$, and unscale by summation by parts so that the remaining envy $4(\operatorname{slack}(b,n)+n^2) W_i(t) \le J W_i(t)$ is completely paid for by the $J$ guards owned by agent $i$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  every node/.style={font=\small},
+  box/.style={draw=linkblue, rounded corners=2pt, fill=linkblue!6, minimum height=0.6cm}
+]
+  \draw[->, thick] (0,0) -- (12.2,0) node[right] {arrival time};
+  \draw[dashed, thick, linkblue] (8.2,-0.25) -- (8.2,2.55) node[above] {time $t$};
+  \node[box, minimum width=7.2cm, anchor=west] at (0.3,0.65) {Released goods $\mathrm{free}(\mathrm{key}, t) = \{g : \mathrm{key}(g) < t\}$};
+  \node[box, minimum width=3.5cm, anchor=west, fill=linkblue!14] at (8.3,0.65) {Live frontier $\mathrm{live}(\mathrm{key}, t)$ ($\le L$)};
+  \draw[->, linkblue, thick] (1.6,1.5) -- (9.6,1.5) node[right] {agent $i$'s list $\mathrm{live}(e_i, t)$ ($\le nP2^i$)};
+  \draw[->, black!70, thick] (4.0,2.1) -- (9.6,2.1) node[right] {agent $0$'s list $\mathrm{live}(e_0, t)$ ($\le nP$)};
+  \fill[linkblue] (8.55,1.5) circle (2pt) (8.9,1.5) circle (2pt) (9.25,1.5) circle (2pt);
+  \node[below, font=\scriptsize, color=linkblue] at (8.9,1.42) {$\ge J$ guards in $A_i \cap H$};
+  \node[below, font=\scriptsize] at (3.9,0.28) {balanced around $H$, rounded, unscaled};
+  \node[below, font=\scriptsize, color=linkblue] at (10.05,0.28) {removed as $X$};
+\end{tikzpicture}
+\caption{Conceptual decomposition at arrival prefix $t$. Goods with $\mathrm{key}(g) < t$ have exited every agent's priority list and are balanced across agents; goods with $g < t \le \mathrm{key}(g)$ form the live frontier of size at most $L = n 2^n P$, which contains at least $J$ thinned guards for each agent $i$ (each worth at least $\max_{h \in \mathrm{free}(\mathrm{key},t)} v_i(h)$ to agent $i$) and is excluded from the envied bundle $B_t(j)$.}
+\label{fig:lists}
+\end{figure}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+We follow the exact eight-part modular structure of \texttt{proofs/CS-J-MECH-0064.whole.lean}, naming the corresponding Lean declarations in parentheses. Throughout, $n \ge 1$, $m \ge 0$, and $v : \mathrm{Fin}\,n \to \mathrm{Fin}\,m \to [0,1]$ are fixed. Given any endpoint function $f : \mathrm{Fin}\,m \to \N$ and time $t \in \N$, write
+\[
+  \mathrm{live}(f, t) := \{g \in \mathrm{Fin}\,m : g < t \le f(g)\}, \qquad
+  \mathrm{free}(f, t) := \{g \in \mathrm{Fin}\,m : f(g) < t\}.
+\]
+
+\subsection{Nested Priority Lists and Release Order}\label{subsec:lists}
+
+Fix a positive integer $P$. For each agent $i \in \mathrm{Fin}\,n$, define a strict total priority order $\prec_i$ on $\mathrm{Fin}\,m$ by breaking ties in favor of earlier arrivals (\texttt{before}):
+\[
+  g \prec_i h \iff v_i(h) < v_i(g) \;\text{ or }\; \bigl(v_i(h) = v_i(g) \text{ and } h < g\bigr).
+\]
+For any time $t$ and good $g$, let $\mathrm{ahead}_i(t, g) := \{h \in \mathrm{Fin}\,m : h < t \text{ and } h \prec_i g\}$. Whenever $g < t$ and $g \prec_i h$, transitivity and irreflexivity imply $\mathrm{ahead}_i(t, g) \subsetneq \mathrm{ahead}_i(t, h)$, so $|\mathrm{ahead}_i(t, g)| < |\mathrm{ahead}_i(t, h)|$ (\texttt{rank\_lt}).
+
+Set the capacity of agent $i$'s list to $K_i := n P 2^i$, and define the endpoint function
+\[
+  e_i(g) := \max \Bigl(\{g\} \cup \{\, t \in \{0, \dots, m\} : |\mathrm{ahead}_i(t, g)| < K_i \,\}\Bigr)
+\]
+(\texttt{times}, \texttt{endpoint}), along with the global release time $\mathrm{key}(g) := \max_{i \in \mathrm{Fin}\,n} e_i(g)$.
+
+\begin{lemma}[Properties of the Priority Lists --- \texttt{row\_cap}, \texttt{row\_full}, \texttt{lower\_cap}]\label{lem:lists}
+For every $i \in \mathrm{Fin}\,n$, $g \in \mathrm{Fin}\,m$, and $t \in \N$:
+\begin{enumerate}
+  \item $g \le e_i(g) \le \mathrm{key}(g)$, and $g \in \mathrm{live}(e_i, t)$ if and only if $g < t \le m$ and $|\mathrm{ahead}_i(t, g)| < K_i$.
+  \item $|\mathrm{live}(e_i, t)| \le K_i = n P 2^i$.
+  \item If $t \le m$, $g < t$, and $g \notin \mathrm{live}(e_i, t)$, then $|\mathrm{live}(e_i, t)| \ge K_i$.
+  \item Letting $\mathrm{lower}(e, k, t) := \bigcup_{j < k} \mathrm{live}(e_j, t)$, we have $|\mathrm{lower}(e, k, t)| + nP \le nP \cdot 2^k$ for all $k \le n$. In particular, $|\mathrm{live}(\mathrm{key}, t)| \le |\mathrm{lower}(e, n, t)| \le n 2^n P$.
+  \item If $t \le m$, $g \in \mathrm{live}(e_i, t)$, and $h \in \mathrm{free}(\mathrm{key}, t)$, then $v_i(h) \le v_i(g)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(1) Clearly $g \le e_i(g) \le \mathrm{key}(g)$. If $g < t \le e_i(g)$, then $e_i(g) = s$ for some $s \le m$ with $|\mathrm{ahead}_i(s, g)| < K_i$ (as $s = g$ is impossible since $g < t \le s$), and monotonicity of $\mathrm{ahead}_i(\cdot, g)$ gives $|\mathrm{ahead}_i(t, g)| \le |\mathrm{ahead}_i(s, g)| < K_i$; the converse holds directly from the definition of $e_i(g)$.
+
+(2) By \texttt{rank\_lt} and totality of $\prec_i$, the map $g \mapsto |\mathrm{ahead}_i(t, g)|$ injects $\mathrm{live}(e_i, t)$ into $\{0, \dots, K_i - 1\}$.
+
+(3) Among all arrived goods $j < t$ missing from $\mathrm{live}(e_i, t)$, pick $j$ minimizing $|\mathrm{ahead}_i(t, j)|$. By~(1), $|\mathrm{ahead}_i(t, j)| \ge K_i$. Every $x \in \mathrm{ahead}_i(t, j)$ has smaller rank than $j$ and therefore lies in $\mathrm{live}(e_i, t)$, giving $|\mathrm{live}(e_i, t)| \ge K_i$.
+
+(4) Induct on $k$: for $k = 0$, $\mathrm{lower}(e, 0, t) = \emptyset$ and $nP \le nP$; for the step $k \to k+1$, by~(2) and the induction hypothesis,
+\[
+  |\mathrm{lower}(e, k+1, t)| + nP \le |\mathrm{lower}(e, k, t)| + |\mathrm{live}(e_k, t)| + nP \le nP \cdot 2^k + nP \cdot 2^k = nP \cdot 2^{k+1}.
+\]
+Any $g \in \mathrm{live}(\mathrm{key}, t)$ satisfies $t \le \mathrm{key}(g) = e_i(g)$ for some $i \in \mathrm{Fin}\,n$, so $\mathrm{live}(\mathrm{key}, t) \subseteq \mathrm{lower}(e, n, t)$.
+
+(5) If $h \in \mathrm{free}(\mathrm{key}, t)$, then $h \le \mathrm{key}(h) < t$ and $e_i(h) \le \mathrm{key}(h) < t$, so $h \notin \mathrm{live}(e_i, t)$. Were $v_i(g) < v_i(h)$, then $h \prec_i g$, whence $|\mathrm{ahead}_i(t, h)| < |\mathrm{ahead}_i(t, g)| < K_i$, contradicting~(1) for $h$.
+\end{proof}
+
+\subsection{Disjoint Guard Reservation}\label{subsec:guards}
+
+Call a family of subsets $A : \mathrm{Fin}\,n \to 2^{\mathrm{Fin}\,m}$ together with $H \subseteq \mathrm{Fin}\,m$ \emph{$P$-plentiful} (\texttt{plentiful}) if for every $i \in \mathrm{Fin}\,n$ and every $t \le m$ such that $\mathrm{free}(\mathrm{key}, t) \neq \emptyset$, we have $|A_i \cap \mathrm{live}(e_i, t) \cap H| \ge P$.
+
+\begin{lemma}[Guard Reservation --- \texttt{scan}, \texttt{available}, \texttt{reserve}, \texttt{guards}]\label{lem:guards}
+For $e_i$ and $\mathrm{key}$ as in \Cref{lem:lists}, there exist pairwise disjoint sets $A_0, \dots, A_{n-1} \subseteq \mathrm{Fin}\,m$ such that $(A, \mathrm{Fin}\,m)$ is $P$-plentiful.
+\end{lemma}
+\begin{proof}
+Let $\mathrm{req}(t)$ denote the condition ``$t \le m$ and $\mathrm{free}(\mathrm{key}, t) \neq \emptyset$''. Whenever $\mathrm{req}(t)$ holds, picking any $h \in \mathrm{free}(\mathrm{key}, t)$ yields $h < t$ and $h \notin \mathrm{live}(e_i, t)$ for every $i$, so \Cref{lem:lists}(3) gives $|\mathrm{live}(e_i, t)| \ge K_i = nP \cdot 2^i$.
+
+We first prove the single-agent backward scan (\texttt{scan}): given $i \in \mathrm{Fin}\,n$ and a forbidden set $U \subseteq \mathrm{Fin}\,m$, suppose $|\mathrm{live}(e_i, t) \setminus (\mathrm{lower}(e, i, t) \cup U)| \ge P$ whenever $\mathrm{req}(t)$. We build $s_k \subseteq \mathrm{Fin}\,m$ by downward induction on $k = m+1, m, \dots, 0$ satisfying:
+\begin{enumerate}
+  \item $s_k \cap U = \emptyset$;
+  \item $e_i(g) \ge k$ for all $g \in s_k$;
+  \item $|s_k \cap \mathrm{live}(e_i, t)| \ge P$ for all $t \ge k$ with $\mathrm{req}(t)$;
+  \item $|s_k \cap \mathrm{live}(e_j, u)| \le P$ for all $j < i$ and all $u \in \N$.
+\end{enumerate}
+For $k = m+1$, take $s_{m+1} = \emptyset$. Given $s = s_{k+1}$, if $\mathrm{req}(k)$ holds and $|s \cap \mathrm{live}(e_i, k)| < P$, let $C := \mathrm{live}(e_i, k) \setminus (\mathrm{lower}(e, i, k) \cup U)$. Since $|C| \ge P$ and $|C \cap s| \le |s \cap \mathrm{live}(e_i, k)| < P$, we may choose a subset $d \subseteq C \setminus s$ of size $P - |s \cap \mathrm{live}(e_i, k)|$ and set $s_k := s \cup d$ (\texttt{top\_up}), so that $|s_k \cap \mathrm{live}(e_i, k)| = P$. Conditions~(1)--(3) hold immediately (every $g \in s$ has $e_i(g) \ge k+1 > k$ and every $g \in d$ has $g \in \mathrm{live}(e_i, k)$, so $e_i(g) \ge k$). For~(4), fix $j < i$ and $u \in \N$:
+\begin{itemize}
+  \item If $u < k$, then every $g \in s_k \cap \mathrm{live}(e_j, u)$ satisfies $g < u < k$ and $e_i(g) \ge k$, hence $g \in s_k \cap \mathrm{live}(e_i, k)$, so $|s_k \cap \mathrm{live}(e_j, u)| \le |s_k \cap \mathrm{live}(e_i, k)| = P$.
+  \item If $u \ge k$, then no $g \in d$ can belong to $\mathrm{live}(e_j, u)$: otherwise $g < k$ (since $g \in \mathrm{live}(e_i, k)$) and $k \le u \le e_j(g)$, placing $g \in \mathrm{live}(e_j, k) \subseteq \mathrm{lower}(e, i, k)$, contradicting $g \in C$. Thus $s_k \cap \mathrm{live}(e_j, u) = s \cap \mathrm{live}(e_j, u)$, which has size at most $P$ by~(4) for $s$.
+\end{itemize}
+If $\mathrm{req}(k)$ fails or $|s \cap \mathrm{live}(e_i, k)| \ge P$, simply keep $s_k := s$. Then $s_0$ satisfies the scan conclusions.
+
+Finally, we construct $A$ by downward induction on $k = n, n-1, \dots, 0$ (\texttt{reserve}) maintaining pairwise disjointness, $A_i = \emptyset$ for $i < k$, $|A_i \cap \mathrm{live}(e_i, t)| \ge P$ for $i \ge k$ when $\mathrm{req}(t)$, and $|A_\ell \cap \mathrm{live}(e_j, t)| \le P$ for all $j < k$, all $\ell \in \mathrm{Fin}\,n$, and all $t \in \N$. At step $k$, set $i := k$ and $U := \bigcup_{\ell \in \mathrm{Fin}\,n} A_\ell$. For any $t$ with $\mathrm{req}(t)$, since $A_i = \emptyset$, at most $n - 1$ other agents contribute to $\mathrm{live}(e_i, t) \cap U$, each contributing at most $P$ goods by the invariant. By \Cref{lem:lists}(4), $|\mathrm{lower}(e, i, t)| \le K_i - nP$, so
+\[
+  \bigl|\mathrm{live}(e_i, t) \cap (\mathrm{lower}(e, i, t) \cup U)\bigr| \le (K_i - nP) + (n-1)P = K_i - P \le |\mathrm{live}(e_i, t)| - P.
+\]
+Hence the scan applies to $(i, U)$ and produces $s$ disjoint from all previous $A_\ell$; setting $A_i := s$ preserves all invariants. At $k = 0$ we obtain the desired $P$-plentiful guard sets.
+\end{proof}
+
+\subsection{Two-Order Discrepancy Splitting}\label{subsec:halves}
+
+To shrink the weight of guards inside release-order blocks without destroying their temporal coverage, we use a classic two-permutation discrepancy lemma.
+
+\begin{lemma}[Discrepancy Halving --- \texttt{twoMatchings}, \texttt{orderPairs}, \texttt{liveDiff}, \texttt{halves}]\label{lem:halves}
+Let $f : \mathrm{Fin}\,m \to \N$ satisfy $g \le f(g)$ for all $g \in \mathrm{Fin}\,m$, let $S \subseteq \mathrm{Fin}\,m$, and let $w : \mathrm{Fin}\,m \to \R$. Then there exists a subset $U \subseteq S$ such that
+\[
+  2 \sum_{g \in U} w(g) \le \sum_{g \in S} w(g)
+  \qquad\text{and}\qquad
+  \forall t \in \N,\; |S \cap \mathrm{live}(f, t)| \le 2 |U \cap \mathrm{live}(f, t)| + 2.
+\]
+\end{lemma}
+\begin{proof}
+Define an undirected edge relation $\mathrm{Edge}_p(x, y)$ for a function $p : \mathrm{Fin}\,m \to \mathrm{Fin}\,m$ by $x \ne y$, $p(x) = y$, and $p(y) = x$; a coloring $c : \mathrm{Fin}\,m \to \{\mathrm{true}, \mathrm{false}\}$ is \emph{proper} on $S$ for $p$ if $c(x) \ne c(y)$ for every $p$-edge in $S$.
+
+First, for any $S$ and any $p, q$, there exists a coloring $c$ simultaneously proper on $S$ for both $p$ and $q$ (\texttt{twoMatchings}): induct on $|S|$. If $S$ has no $p$-edge, take $c(i) = [i < q(i)]$, which properly colors every $q$-edge. Otherwise pick a $p$-edge $\{x, y\} \subseteq S$, set $R := S \setminus \{x, y\}$, and shortcut $q$ across $\{x, y\}$ via
+\[
+  q'(z) := \begin{cases}
+    q(y) & \text{if } q(z) = x,\\
+    q(x) & \text{if } q(z) = y,\\
+    q(z) & \text{otherwise.}
+  \end{cases}
+\]
+By induction, find $c$ proper on $R$ for $p$ and $q'$. Assign $x$ the color $b := \neg c(q(x))$ if $q(x) \in R$ and $q(q(x)) = x$, and $b := c(q(y))$ otherwise; assign $y$ the color $\neg b$, leaving $c$ unchanged on $R$. Then $\{x, y\}$ is properly colored, no other $p$-edge meets $x$ or $y$ inside $S$, any surviving $q$-edge $\{x, z\}$ with $z \in R$ has $c(x) = \neg c(z)$, and any surviving $q$-edge $\{y, z\}$ with $z \in R$ either satisfies $c(y) = c(q(x)) \ne c(z)$ (since $\{q(x), z\}$ is a $q'$-edge in $R$ with $q(x) \ne z$ as $x \ne y$) or $c(y) = \neg c(q(y)) = \neg c(z)$.
+
+Second, for any key function $k : \mathrm{Fin}\,m \to \N$, strong induction on $|S|$ yields a function $p$ such that every proper coloring $c$ of $(S, p)$ satisfies (\texttt{orderPairs}):
+\[
+  \forall t \in \N,\qquad \Bigl|\sum_{\substack{i \in S \\ k(i) < t}} \sigma_c(i)\Bigr| \le 1,
+\]
+where $\sigma_c(i) := +1$ if $c(i) = \mathrm{true}$ and $-1$ otherwise. Indeed, if $|S| \le 1$ the claim is trivial; otherwise let $x, y$ be the two elements of $S$ with smallest keys ($k(x) \le k(y) \le k(i)$ for all $i \in S \setminus \{x, y\}$), pair $x$ with $y$ in $p$, and recurse on $S \setminus \{x, y\}$. For any $t$, if $k(y) < t$ then $k(x) < t$ as well so $\sigma_c(x) + \sigma_c(y) = 0$ cancels; if $k(y) \ge t$ then the remaining prefix sum on $S \setminus \{x, y\}$ vanishes, leaving at most $\sigma_c(x) \in \{-1, 0, 1\}$.
+
+Apply \texttt{orderPairs} to arrival order $k_1(g) = g$ and departure order $k_2(g) = f(g)$ to obtain $p, q$, and take a common proper 2-coloring $c$. Because $g \le f(g)$, for every $t \in \N$ we have
+\[
+  \sum_{i \in S \cap \mathrm{live}(f, t)} \sigma_c(i)
+  = \sum_{\substack{i \in S \\ i < t}} \sigma_c(i) - \sum_{\substack{i \in S \\ f(i) < t}} \sigma_c(i)
+  \in [-2, 2]
+\]
+(\texttt{liveDiff}). Thus the two color classes $S^+, S^- \subseteq S$ satisfy $\bigl||S^+ \cap \mathrm{live}(f, t)| - |S^- \cap \mathrm{live}(f, t)|\bigr| \le 2$, hence $|S \cap \mathrm{live}(f, t)| \le 2|S^\pm \cap \mathrm{live}(f, t)| + 2$. Choosing $U \in \{S^+, S^-\}$ with smaller total $w$-weight gives $2 w(U) \le w(S)$.
+\end{proof}
+
+\subsection{Protected Thinning Across Separated Blocks}\label{subsec:thinning}
+
+A family $\mathcal{B}$ of subsets of $\mathrm{Fin}\,m$ is \emph{separated} (with respect to $\mathrm{key}$) if distinct blocks $d, d' \in \mathcal{B}$ are disjoint and ordered by release time: either $\mathrm{key}(g) \le \mathrm{key}(h)$ for all $g \in d, h \in d'$, or vice versa. Given a weight $w : \mathrm{Fin}\,m \to [0,1]$, a set $H' \subseteq \mathrm{Fin}\,m$ is \emph{$s$-sparse} on $\mathcal{B}$ if
+\[
+  \forall d \in \mathcal{B},\qquad \sum_{g \in d \cap H'} w(g) \le \frac{2}{2^s} \sum_{g \in d} w(g).
+\]
+Define the remaining halving budget predicate $\mathrm{budget}(J, H, k)$ to mean that $(A, H)$ is $(4^k J)$-plentiful.
+
+\begin{lemma}[Protected Multi-Round Thinning --- \texttt{canThin}]\label{lem:thin}
+Let $(key, e, A)$ satisfy \Cref{lem:lists} with frontier bound $L$. Let $a, s, J \in \N$ with $a \ge 1$, $J \ge 2$, and $2L \le a J$. Then for every separated family $\mathcal{B}$, every $w : \mathrm{Fin}\,m \to [0,1]$ satisfying $\sum_{g \in d} w(g) \ge 2^s a$ for all $d \in \mathcal{B}$, every $H \subseteq \mathrm{Fin}\,m$, and every $k \in \N$, if $\mathrm{budget}(J, H, s+k)$ holds then there exists $H' \subseteq H$ such that $\mathrm{budget}(J, H', k)$ holds and $H'$ is $s$-sparse on $\mathcal{B}$.
+\end{lemma}
+\begin{proof}
+For each block $d \in \mathcal{B}$, define $P(d) \subseteq d$ to be the first $a$ arriving goods of $d$ (or all of $d$ if $|d| < a$) (\texttt{protect}). Because arrival indices are distinct, $|P(d)| \le a$, and every unprotected good $g \in R(d) := d \setminus P(d)$ satisfies $|P(d)| \ge a$ (in fact $= a$) and $h < g$ for all $h \in P(d)$.
+
+\emph{Active-block bound (\texttt{active\_bound}).} Fix any $t \in \N$, let $\mathcal{D} := \{d \in \mathcal{B} : R(d) \cap \mathrm{live}(\mathrm{key}, t) \neq \emptyset\}$, and let $\mathcal{C} := \{d \in \mathcal{D} : \forall g \in d,\, t \le \mathrm{key}(g)\}$. If two distinct blocks $d_1, d_2 \in \mathcal{D} \setminus \mathcal{C}$ existed, each would contain a good with $\mathrm{key} \ge t$ and a good with $\mathrm{key} < t$, violating separation; hence $|\mathcal{D} \setminus \mathcal{C}| \le 1$. For every $d \in \mathcal{C}$, pick $g \in R(d) \cap \mathrm{live}(\mathrm{key}, t)$; every $h \in P(d)$ satisfies $h < g < t$ and $t \le \mathrm{key}(h)$, so $P(d) \subseteq \mathrm{live}(\mathrm{key}, t)$. By disjointness of $\mathcal{B}$, $|\mathcal{C}| \cdot a \le |\bigcup_{d \in \mathcal{C}} P(d)| \le |\mathrm{live}(\mathrm{key}, t)| \le L$. Since $2L \le aJ$ and $a \ge 1$, we get $2|\mathcal{C}| \le J$, and because $J \ge 2$, $|\mathcal{D}| \le |\mathcal{C}| + 1 \le J$.
+
+\emph{Single halving step (\texttt{thin\_step}).} Given $H$ with $\mathrm{budget}(J, H, k+1)$, inside each block interior $S_d := R(d) \cap H$ apply \Cref{lem:halves} independently to $S_d \cap A_i$ with endpoint $e_i$ for each $i \in \mathrm{Fin}\,n$ to obtain $V_{d,i} \subseteq S_d \cap A_i$ (\texttt{halve\_set}). Setting $V_d := \bigcup_i V_{d,i}$ and exploiting pairwise disjointness of the sets $A_i$, we obtain $2 w(V_d) \le w(S_d)$ and $|S_d \cap A_i \cap \mathrm{live}(e_i, t)| \le 2|V_d \cap A_i \cap \mathrm{live}(e_i, t)| + 2$ for all $i, t$. Define
+\[
+  H' := \Bigl(H \setminus \bigcup_{d \in \mathcal{B}} R(d)\Bigr) \cup \bigcup_{d \in \mathcal{B}} V_d
+\]
+(\texttt{paste}), so $R(d) \cap H' = V_d$ for every $d \in \mathcal{B}$ and all elements outside $\bigcup_{d \in \mathcal{B}} R(d)$ remain in $H'$. For any $i \in \mathrm{Fin}\,n$ and $t \le m$ with $\mathrm{free}(\mathrm{key}, t) \neq \emptyset$, let $T := A_i \cap \mathrm{live}(e_i, t) \subseteq \mathrm{live}(\mathrm{key}, t)$. Only blocks $d \in \mathcal{D}$ have $R(d) \cap T \ne \emptyset$, and $|\mathcal{D}| \le J$. Summing the per-block error $+2$ over $\mathcal{D}$ (\texttt{count\_change}) gives
+\[
+  4 \cdot 4^k J \le |T \cap H| \le 2|T \cap H'| + 2J.
+\]
+Since $J \le 4^k J$, rearranging gives $|T \cap H'| \ge 4^k J$, so $\mathrm{budget}(J, H', k)$ holds.
+
+\emph{Iteration and sparsity (\texttt{repeat\_step}, \texttt{density}).} Repeating the step $s$ times with the \emph{same} interiors $R(d)$ yields $H' \subseteq H$ satisfying $\mathrm{budget}(J, H', k)$ and $2^s w(R(d) \cap H') \le w(R(d) \cap H) \le w(d)$ for every $d \in \mathcal{B}$. Since $w \le 1$, $w(P(d)) \le |P(d)| \le a \le 2^{-s} w(d)$, whence
+\[
+  w(d \cap H') \le w(P(d)) + w(R(d) \cap H') \le \frac{1}{2^s} w(d) + \frac{1}{2^s} w(d) = \frac{2}{2^s} w(d). \qedhere
+\]
+\end{proof}
+
+\subsection{Release-Order Blocks}\label{subsec:blocks}
+
+\begin{lemma}[Weighted Release-Order Decomposition --- \texttt{cut\_first}, \texttt{blocks}]\label{lem:blocks}
+Let $S \subseteq \mathrm{Fin}\,m$, let $w : \mathrm{Fin}\,m \to [0,1]$, and let $b \ge 1$ be an integer. There exists a separated family $\mathcal{B}$ of subsets of $S$ such that $\sum_{g \in d} w(g) \ge b$ for every $d \in \mathcal{B}$, and such that every function $y : \mathrm{Fin}\,m \to \R$ satisfying $|y(g)| \le 3w(g)$ for all $g \in S$ and $\sum_{g \in d} y(g) = 0$ for all $d \in \mathcal{B}$ obeys
+\[
+  \forall t \in \N,\qquad \Bigl|\sum_{g \in S \cap \mathrm{free}(\mathrm{key}, t)} y(g)\Bigr| \le 3(b+1).
+\]
+\end{lemma}
+\begin{proof}
+Proceed by strong induction on $|S|$. If $w(S) < b$, take $\mathcal{B} = \emptyset$; then $\bigl|\sum_{g \in S \cap \mathrm{free}(\mathrm{key}, t)} y(g)\bigr| \le 3w(S) \le 3(b+1)$. Otherwise, among all $\mathrm{key}$-initial subsets $d \subseteq S$ (meaning $\mathrm{key}(g) \le \mathrm{key}(h)$ for all $g \in d$ and $h \in S \setminus d$) with $w(d) \ge b$, pick $d$ of minimum cardinality (\texttt{cut\_first}). Then $d \ne \emptyset$; removing an element $g \in d$ of maximum $\mathrm{key}(g)$ preserves $\mathrm{key}$-initiality, so $w(d \setminus \{g\}) < b$ and thus $w(d) \le b + w(g) \le b + 1$.
+
+Apply the induction hypothesis to $S \setminus d$ to obtain $\mathcal{B}'$, and set $\mathcal{B} := \{d\} \cup \mathcal{B}'$. Clearly $\mathcal{B}$ is separated and every block lies in $S$ with weight at least $b$. For any $t \in \N$: if $d \subseteq \mathrm{free}(\mathrm{key}, t)$, then $\sum_d y = 0$ cancels and the sum reduces to $(S \setminus d) \cap \mathrm{free}(\mathrm{key}, t)$, bounded by $3(b+1)$ inductively; otherwise some $g_0 \in d$ has $\mathrm{key}(g_0) \ge t$, so initiality forces $S \cap \mathrm{free}(\mathrm{key}, t) \subseteq d$, giving error at most $3w(d) \le 3(b+1)$.
+\end{proof}
+
+\subsection{Recursive Balancing Around Prescribed Guards}\label{subsec:balancing}
+
+Given a subset of agents $I \subseteq \mathrm{Fin}\,n$, a subset of goods $S \subseteq \mathrm{Fin}\,m$, a bounded matrix $x : \mathrm{Fin}\,n \to \mathrm{Fin}\,m \to [-1, 1]$, parameters $\beta, L \ge 0$, and a surviving guard pool $H \subseteq \mathrm{Fin}\,m$, say that $\mathrm{fit}(I, S, x, \beta, L, H)$ holds if for \emph{every} subset $E \subseteq H$ and \emph{every} prescription $f : \mathrm{Fin}\,m \to [-1, 1]$, there exists $y : \mathrm{Fin}\,m \to \R$ such that:
+\begin{enumerate}
+  \item $|y(g)| \le 1$ for all $g \in S$;
+  \item $y(g) = f(g)$ for all $g \in S \cap E$;
+  \item $|y(g)| \le \beta$ for all $g \in S \setminus E$;
+  \item $\bigl|\sum_{g \in S \cap \mathrm{free}(\mathrm{key}, t)} x_i(g) y(g)\bigr| \le L$ for all $i \in I$ and all $t \in \N$.
+\end{enumerate}
+
+\begin{lemma}[Pivot Elimination --- \texttt{block\_cancel}, \texttt{reduce\_pivot}]\label{lem:pivot}
+Suppose $p \in I$ dominates $S$, i.e., $|x_i(g)| \le |x_p(g)| \le 1$ for all $g \in S$ and $i \in I$. Assume $\mathrm{CanThin}$ holds for $(s, b)$ with $b \ge 1$, $\beta, L \ge 0$, $4\beta \le 1$, and $2/2^s \le \beta$. If $\mathrm{budget}(J, H, s + d + k)$ holds and for every bounded residual $r$ and every $H_0$ with $\mathrm{budget}(J, H_0, d+k)$ there exists $H' \subseteq H_0$ satisfying $\mathrm{budget}(J, H', k)$ and $\mathrm{fit}(I \setminus \{p\}, S, r, \beta, L, H')$, then there exists $H' \subseteq H$ satisfying $\mathrm{budget}(J, H', k)$ and
+\[
+  \mathrm{fit}\bigl(I, S, x, 4\beta, 2L + 3(b+1), H'\bigr).
+\]
+\end{lemma}
+\begin{proof}
+Write $v := x_p$ and $w(g) := |v(g)| \in [0,1]$. Apply \Cref{lem:blocks} to $(S, w, b)$ to obtain a separated family $\mathcal{B}$ of blocks of weight $\ge b$, and consume $s$ budget units via $\mathrm{CanThin}$ to find $H_0 \subseteq H$ satisfying $\mathrm{budget}(J, H_0, d+k)$ that is $s$-sparse on $\mathcal{B}$. Set $\eta := 2/2^s \le \beta \le 1/4$. For each block $D \in \mathcal{B}$, define the unreserved pivot mass
+\[
+  \mathrm{mass}(D) := \sum_{g \in D \setminus H_0} |v(g)|.
+\]
+By $s$-sparsity, $\sum_{g \in D \cap H_0} |v(g)| \le \eta \sum_{g \in D} |v(g)|$, so $\mathrm{mass}(D) \ge (1-\eta)\sum_{g \in D} |v(g)| \ge \frac{1}{2}\sum_{g \in D} |v(g)| > 0$ (\texttt{mass\_pos}).
+
+For each $g \in \mathrm{Fin}\,m$, let $\mathrm{slot}(g)$ be the unique block $D \in \mathcal{B}$ containing $g$ (or $\emptyset$ if none exists). Define the block-level projection coefficients
+\[
+  \mathrm{proj}(x_i, D) := \frac{1}{\mathrm{mass}(D)} \sum_{g \in D \setminus H_0} \operatorname{sgn}(v(g))\, x_i(g),
+\]
+where $\operatorname{sgn}(u) := 1$ if $u \ge 0$ and $-1$ otherwise. Dominance $|x_i(g)| \le |v(g)|$ implies $|\mathrm{proj}(x_i, D)| \le 1$ (\texttt{proj\_abs}), and $\mathrm{proj}(v, D) = 1$. Set $Z_i(g) := 1$ if $i = p$, $Z_i(g) := \mathrm{proj}(x_i, \mathrm{slot}(g))$ if $i \in I \setminus \{p\}$, and $0$ otherwise, and define the rescaled residual
+\[
+  r_i(g) := \frac{x_i(g) - v(g) Z_i(g)}{2}.
+\]
+Note that $2|r_i(g)| \le |x_i(g)| + |v(g)| \le 2$, so $|r_i(g)| \le 1$, and $r_p(g) = 0$ identically.
+
+Invoke the hypothesis on $(r, H_0)$ to obtain $H' \subseteq H_0$ with $\mathrm{budget}(J, H', k)$ and the property $\mathrm{fit}(I \setminus \{p\}, S, r, \beta, L, H')$. Now let $E \subseteq H'$ and $f : \mathrm{Fin}\,m \to [-1,1]$ be arbitrary, and take the resulting vector $y$. For each $D \in \mathcal{B}$, define the compensation scalar
+\[
+  \mathrm{fee}(y, D) := \frac{1}{\mathrm{mass}(D)} \sum_{g \in D} v(g) y(g),
+\]
+and set
+\[
+  u(g) := \begin{cases}
+    y(g) & \text{if } g \in H_0,\\
+    y(g) - \operatorname{sgn}(v(g))\, \mathrm{fee}(y, \mathrm{slot}(g)) & \text{if } g \notin H_0.
+  \end{cases}
+\]
+We verify all four conditions of $\mathrm{fit}$:
+\begin{itemize}
+  \item Since $E \subseteq H' \subseteq H_0$, every $g \in S \cap E$ has $u(g) = y(g) = f(g)$.
+  \item For every $D \in \mathcal{B}$, since $|y| \le 1$ on $D \cap H_0$ and $|y| \le \beta$ on $D \setminus H_0$ (as $D \setminus H_0 \subseteq S \setminus E$), we have (\texttt{fee\_bound})
+  \[
+    \Bigl|\sum_{g \in D} v(g) y(g)\Bigr|
+    \le \eta \sum_{g \in D} |v(g)| + \beta\,\mathrm{mass}(D)
+    \le 2\eta\,\mathrm{mass}(D) + \beta\,\mathrm{mass}(D)
+    \le 3\beta\,\mathrm{mass}(D),
+  \]
+  hence $|\mathrm{fee}(y, D)| \le 3\beta$. Thus for every $g \in S \setminus E$, $|u(g)| \le |y(g)| + 3\beta \le 4\beta$.
+  \item For every $g \in S$, either $g \in E$ (giving $|u(g)| = |f(g)| \le 1$) or $g \in S \setminus E$ (giving $|u(g)| \le 4\beta \le 1$).
+  \item On every block $D \in \mathcal{B}$ and for every $i \in I$, direct expansion yields (\texttt{block\_cancel})
+  \[
+    \sum_{g \in D} x_i(g) u(g)
+    = \sum_{g \in D} x_i(g) y(g) - \Bigl(\sum_{g \in D \setminus H_0} \operatorname{sgn}(v(g)) x_i(g)\Bigr)\frac{\sum_{g \in D} v(g) y(g)}{\mathrm{mass}(D)}
+    = \sum_{g \in D} 2 r_i(g) y(g).
+  \]
+  Hence $\delta_i(g) := x_i(g) u(g) - 2 r_i(g) y(g)$ sums to $0$ on every $D \in \mathcal{B}$, and satisfies $|\delta_i(g)| \le |x_i(g)| + 2|r_i(g)| \le |v(g)| + (|x_i(g)| + |v(g)|) \le 3|v(g)|$ for all $g \in S$. By \Cref{lem:blocks}, $\bigl|\sum_{g \in S \cap \mathrm{free}(\mathrm{key}, t)} \delta_i(g)\bigr| \le 3(b+1)$ for all $t$. Meanwhile $\bigl|\sum_{g \in S \cap \mathrm{free}(\mathrm{key}, t)} r_i(g) y(g)\bigr| \le L$ (vanishing for $i = p$, and bounded by hypothesis for $i \in I \setminus \{p\}$). The triangle inequality gives $\bigl|\sum_{g \in S \cap \mathrm{free}(\mathrm{key}, t)} x_i(g) u(g)\bigr| \le 2L + 3(b+1)$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Full Scalar Balancing --- \texttt{spend}, \texttt{combine}, \texttt{scalar}]\label{lem:scalar}
+Assume $\mathrm{CanThin}$ holds for $(s, b)$ with $b \ge 1$. For every $q \in \N$, every $I \subseteq \mathrm{Fin}\,n$ with $|I| = q$ satisfying $4^q (2/2^s) \le 1$, every $S \subseteq \mathrm{Fin}\,m$, every $x : \mathrm{Fin}\,n \to \mathrm{Fin}\,m \to [-1,1]$, and every $H \subseteq \mathrm{Fin}\,m$ satisfying $\mathrm{budget}(J, H, \operatorname{steps}(s, q) + k)$, there exists $H' \subseteq H$ such that $\mathrm{budget}(J, H', k)$ holds and
+\[
+  \mathrm{fit}\bigl(I, S, x, 4^q (2/2^s), \operatorname{slack}(b, q), H'\bigr).
+\]
+\end{lemma}
+\begin{proof}
+Induct on $q$. For $q = 0$, $I = \emptyset$, $\operatorname{steps}(s, 0) = 0$, and taking $y(g) := f(g)$ on $E$ and $0$ off $E$ works vacuously. For $q \to q+1$, partition $S$ into $|I| = q+1$ pivot classes $S_p := \{g \in S : a(g) = p\}$, where $a(g) \in I$ maximizes $|x_j(g)|$ over $j \in I$. Notice that $\mathrm{fit}(I, S_p, x, \beta', L', H)$ is downward monotone in $H$ (shrinking $H$ only restricts the allowed subsets $E \subseteq H$). Applying \Cref{lem:pivot} sequentially to each $p \in I$ (\texttt{spend}), each step consumes $s + \operatorname{steps}(s, q)$ units of budget and achieves amplitude $4 \cdot 4^q(2/2^s) = 4^{q+1}(2/2^s)$ and error $2\operatorname{slack}(b, q) + 3(b+1)$. The total budget consumed is $(q+1)(s + \operatorname{steps}(s, q)) = \operatorname{steps}(s, q+1)$. Combining the resulting vectors independently across the disjoint pivot classes $S_p$ (\texttt{combine})—since the prescription $f$ is applied \emph{after} the final guard pool $H'$ is fixed—multiplies the prefix error by $|I| = q+1$, yielding $\operatorname{slack}(b, q+1)$.
+\end{proof}
+
+\subsection{Support-Preserving Prefix Rounding}\label{subsec:rounding}
+
+\begin{lemma}[Prefix Rounding --- \texttt{direction}, \texttt{shrink}, \texttt{small\_error}, \texttt{rounding}]\label{lem:rounding}
+Let $n \ge 1$, $x : \mathrm{Fin}\,n \to \mathrm{Fin}\,m \to [-1,1]$, and $p : \mathrm{Fin}\,m \to \mathrm{Fin}\,n \to [0,1]$ satisfy $\sum_{c \in \mathrm{Fin}\,n} p_{g,c} = 1$ for every $g \in \mathrm{Fin}\,m$. Then there exists $\mathrm{owner} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$ such that $p_{g,\mathrm{owner}(g)} > 0$ for all $g \in \mathrm{Fin}\,m$ and
+\[
+  \forall t \in \N,\;\forall i, c \in \mathrm{Fin}\,n,\qquad
+  \Bigl|\sum_{g \in \mathrm{free}(\mathrm{key}, t)} x_i(g)\bigl(\mathbf{1}_{\mathrm{owner}(g) = c} - p_{g,c}\bigr)\Bigr| \le n^2.
+\]
+\end{lemma}
+\begin{proof}
+Call a row $g \in \mathrm{Fin}\,m$ \emph{floating} if there exist distinct $a_g \ne b_g$ in $\mathrm{Fin}\,n$ with $p_{g,a_g} > 0$ and $p_{g,b_g} > 0$, and let $\mathrm{float}(p, S)$ denote the floating rows in $S$. Induct on the finite support size $|\{(g, c) : p_{g,c} > 0\}|$.
+
+If every prefix $\mathrm{free}(\mathrm{key}, t)$ contains at most $n^2$ floating rows, pick any $\mathrm{owner}(g)$ with $p_{g,\mathrm{owner}(g)} > 0$. Every non-floating row $g$ has $p_{g,\mathrm{owner}(g)} = 1$ and $p_{g,c} = 0$ for $c \ne \mathrm{owner}(g)$, contributing $0$; every floating row contributes at most $|x_i(g)| \cdot |\mathbf{1}_{\mathrm{owner}(g)=c} - p_{g,c}| \le 1$, giving total error at most $|\mathrm{float}(p, \mathrm{free}(\mathrm{key}, t))| \le n^2$ (\texttt{small\_error}).
+
+Otherwise let $t_0$ be the least integer with $|s| > n^2$, where $s := \mathrm{float}(p, \mathrm{free}(\mathrm{key}, t_0))$. For each $g \in s$, pick distinct $a_g, b_g$ with $p_{g,a_g}, p_{g,b_g} > 0$, define $u_g(c) := \mathbf{1}_{a_g = c} - \mathbf{1}_{b_g = c}$, and form the vector $V_g \in \R^{\mathrm{Fin}\,n \times \mathrm{Fin}\,n}$ with entry $V_g(i, c) := x_i(g) u_g(c)$ (\texttt{direction}). Because $|s| > n^2 = \dim(\R^{\mathrm{Fin}\,n \times \mathrm{Fin}\,n})$, the vectors $\{V_g\}_{g \in s}$ are linearly dependent, yielding scalars $w_g$ not all zero with $\sum_{g \in s} w_g V_g = 0$. Setting $d_{g,c} := w_g u_g(c)$ for $g \in s$ and $0$ otherwise gives: $d_{g,c} \ne 0 \implies p_{g,c} > 0$; $\sum_c d_{g,c} = 0$; some $d_{g_0,c_0} > 0$ (switching sign via $a_{g_0}$ vs.\ $b_{g_0}$ if $w_{g_0} < 0$); and $\sum_{g \in T} x_i(g) d_{g,c} = 0$ for every superset $T \supseteq s$ and all $i, c$.
+
+Let $\alpha := \min\{p_{g,c}/d_{g,c} : d_{g,c} > 0\} > 0$, and put $q_{g,c} := p_{g,c} - \alpha d_{g,c}$ (\texttt{shrink}). Then $q \ge 0$, every row sums to $1$, the support of $q$ is a \emph{strict} subset of the support of $p$, and $\sum_{g \in T} x_i(g) q_{g,c} = \sum_{g \in T} x_i(g) p_{g,c}$ for every $T \supseteq s$. Apply the induction hypothesis to $q$ to obtain $\mathrm{owner}$ supported on $q$ (hence on $p$). For $t < t_0$, minimality of $t_0$ gives $|\mathrm{float}(p, \mathrm{free}(\mathrm{key}, t))| \le n^2$ so \texttt{small\_error} bounds the error directly for $p$; for $t \ge t_0$, we have $s \subseteq \mathrm{free}(\mathrm{key}, t)$, so the $p$- and $q$-sums coincide and the bound carries over from $q$.
+\end{proof}
+
+\begin{corollary}[Colored Rounding Around Guards --- \texttt{colored}]\label{cor:colored}
+If $n \ge 1$, $2\beta \le 1/n$, $|x_i(g)| \le 1$, $\mathrm{fit}(\mathrm{Fin}\,n, \mathrm{Fin}\,m, x, \beta, L, H)$ holds, and $\mathrm{tag} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$, then there exists $\mathrm{owner} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$ such that $\mathrm{owner}(g) = \mathrm{tag}(g)$ for all $g \in H$, and for all $t \in \N$ and $i, c, d \in \mathrm{Fin}\,n$,
+\[
+  \Bigl|\sum_{g \in \mathrm{free}(\mathrm{key}, t)} x_i(g)\bigl(\mathbf{1}_{\mathrm{owner}(g) = d} - \mathbf{1}_{\mathrm{owner}(g) = c}\bigr)\Bigr| \le 2(L + n^2).
+\]
+\end{corollary}
+\begin{proof}
+For each $c \in \mathrm{Fin}\,n$, apply $\mathrm{fit}$ with $E = H$ and prescription $f_c(g) = \mathbf{1}_{\mathrm{tag}(g)=c}$ to obtain $y_c$. Define $\mathrm{avg}(g) := \frac{1}{n}\sum_c y_c(g)$ and $p_{g,c} := \frac{1}{n} + y_c(g) - \mathrm{avg}(g)$. Then $\sum_c p_{g,c} = 1$. On $H$, $y_c(g) = \mathbf{1}_{\mathrm{tag}(g)=c}$ so $\mathrm{avg}(g) = \frac{1}{n}$ and $p_{g,c} = \mathbf{1}_{\mathrm{tag}(g)=c}$. Off $H$, $|y_c(g)| \le \beta$ implies $\mathrm{avg}(g) \le \beta$, so $p_{g,c} \ge \frac{1}{n} - 2\beta \ge 0$. Applying \Cref{lem:rounding} yields $\mathrm{owner}$ agreeing with $\mathrm{tag}$ on $H$. Since $\mathbf{1}_{\mathrm{owner}(g)=d} - \mathbf{1}_{\mathrm{owner}(g)=c} = (\mathbf{1}_{\mathrm{owner}(g)=d} - p_{g,d}) - (\mathbf{1}_{\mathrm{owner}(g)=c} - p_{g,c}) + (y_d(g) - y_c(g))$, the triangle inequality gives the bound $n^2 + n^2 + L + L = 2(L + n^2)$.
+\end{proof}
+
+\subsection{Unscaling by Summation by Parts and Final Allocation}\label{subsec:final}
+
+For each agent $i \in \mathrm{Fin}\,n$ and time $t \in \N$, define the running maximum released value
+\[
+  W_i(t) := \begin{cases}
+    \max_{g \in \mathrm{free}(\mathrm{key}, t)} v_i(g) & \text{if } \mathrm{free}(\mathrm{key}, t) \neq \emptyset,\\
+    0 & \text{otherwise}
+  \end{cases}
+\]
+(\texttt{scale}), which is nondecreasing in $t$, and define the normalized valuation $x_i(g) := v_i(g) / W_i(\mathrm{key}(g) + 1) \in [0, 1]$ (with $0/0 = 0$) (\texttt{scaled}). Clearly $W_i(\mathrm{key}(g)+1)\, x_i(g) = v_i(g)$ for every $g$ (\texttt{scale\_good}).
+
+\begin{lemma}[Summation by Parts --- \texttt{unscale}]\label{lem:unscale}
+If $a : \mathrm{Fin}\,m \to \R$ and $F \ge 0$ satisfy
+\[
+  \Bigl|\sum_{g \in \mathrm{free}(\mathrm{key}, u)} x_i(g) a(g)\Bigr| \le F
+  \qquad \forall u \in \N,
+\]
+then for every $t \in \N$,
+\[
+  \sum_{g \in \mathrm{free}(\mathrm{key}, t)} v_i(g) a(g) \le 2F \cdot W_i(t).
+\]
+\end{lemma}
+\begin{proof}
+Write $S(u) := \sum_{g \in \mathrm{free}(\mathrm{key}, u)} x_i(g) a(g) \in [-F, F]$ and $R(u) := \sum_{g \in \mathrm{free}(\mathrm{key}, u)} v_i(g) a(g)$. We prove $R(u) \le W_i(u)(F + S(u))$ by induction on $u$. For $u = 0$, $\mathrm{free}(\mathrm{key}, 0) = \emptyset$ and both sides vanish. For $u \to u+1$, every $g \in \mathrm{free}(\mathrm{key}, u+1) \setminus \mathrm{free}(\mathrm{key}, u)$ has $\mathrm{key}(g) = u$, so $v_i(g) = W_i(u+1) x_i(g)$ and hence $R(u+1) - R(u) = W_i(u+1)(S(u+1) - S(u))$. Because $W_i(u) \le W_i(u+1)$ and $F + S(u) \ge 0$,
+\[
+  R(u+1) \le W_i(u)(F + S(u)) + W_i(u+1)(S(u+1) - S(u)) \le W_i(u+1)(F + S(u+1)).
+\]
+Since $S(t) \le F$ and $W_i(t) \ge 0$, we conclude $R(t) \le 2F \cdot W_i(t)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} (\texttt{cash\_out}, \texttt{obtain\_owner}, \texttt{small\_ratio}, \texttt{BR.solution})]
+Given $n \ge 1$, $m \ge 0$, and $v : \mathrm{Fin}\,n \to \mathrm{Fin}\,m \to [0,1]$, recall the parameters $s = 4n+1$, $R = n 2^n$, $G = 4^{\operatorname{steps}(s,n)}$, $a = 2RG$, $b = 2^s a$, and $J = 4(\operatorname{slack}(b,n) + n^2) + 2$ from \Cref{sec:introduction}. Set $P := GJ$, so that $L := R P = R G J = \operatorname{allowance}(n)$.
+
+Apply \Cref{lem:guards} with parameter $P$ to obtain $(\mathrm{key}, e, A)$ satisfying \Cref{lem:lists} with frontier bound $L$ and $\mathrm{budget}(J, \mathrm{Fin}\,m, \operatorname{steps}(s, n))$. Since $a \ge 1$, $J \ge 2$, and $2L = 2R(GJ) = aJ$, \Cref{lem:thin} supplies $\mathrm{CanThin}$ for $(s, b)$. Note that for every $n \ge 1$, induction gives $2n \le 4^n$, whence (\texttt{small\_ratio})
+\[
+  2 \cdot 4^n \frac{2}{2^{4n+1}} = \frac{4 \cdot 4^n}{2 \cdot (4^n)^2} = \frac{2}{4^n} \le \frac{1}{n}.
+\]
+In particular $\beta := 4^n(2/2^s) \le 1$, so \Cref{lem:scalar} (with $I = \mathrm{Fin}\,n$, $S = \mathrm{Fin}\,m$, $k = 0$, and the normalized matrix $x_i(g) = v_i(g)/W_i(\mathrm{key}(g)+1)$) yields a guard pool $H \subseteq \mathrm{Fin}\,m$ such that $(A, H)$ is $J$-plentiful and $\mathrm{fit}(\mathrm{Fin}\,n, \mathrm{Fin}\,m, x, \beta, \operatorname{slack}(b,n), H)$ holds.
+
+Because the sets $A_i$ are pairwise disjoint, choose $\mathrm{tag} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$ with $\mathrm{tag}(g) = i$ whenever $g \in A_i$ (\texttt{prescribe}). Apply \Cref{cor:colored} to obtain $\mathrm{owner} : \mathrm{Fin}\,m \to \mathrm{Fin}\,n$ such that $\mathrm{owner}(g) = i$ for all $g \in A_i \cap H$ and
+\[
+  \Bigl|\sum_{g \in \mathrm{free}(\mathrm{key}, u)} x_i(g)\bigl(\mathbf{1}_{\mathrm{owner}(g)=j} - \mathbf{1}_{\mathrm{owner}(g)=i}\bigr)\Bigr|
+  \le F := 2\bigl(\operatorname{slack}(b, n) + n^2\bigr)
+\]
+for all $u \in \N$ and $i, j \in \mathrm{Fin}\,n$. By \Cref{lem:unscale}, since $2F = 4(\operatorname{slack}(b, n) + n^2) \le J$,
+\[
+  \sum_{g \in \mathrm{free}(\mathrm{key}, t)} v_i(g)\bigl(\mathbf{1}_{\mathrm{owner}(g)=j} - \mathbf{1}_{\mathrm{owner}(g)=i}\bigr)
+  \le J \cdot W_i(t)
+\]
+for every $t \in \N$ and all $i, j \in \mathrm{Fin}\,n$.
+
+Finally, verify $\mathrm{TemporalEFc}(v, \mathrm{owner}, L)$ (\texttt{cash\_out}). Fix $t \le m$ and $i, j \in \mathrm{Fin}\,n$, and define the exception set $X := B_t(j) \cap \mathrm{live}(\mathrm{key}, t)$. By \Cref{lem:lists}(4), $|X| \le |\mathrm{live}(\mathrm{key}, t)| \le L = \operatorname{allowance}(n)$. Since every $g$ satisfies $g \le \mathrm{key}(g)$, we have $B_t(j) \setminus X = \{g \in \mathrm{free}(\mathrm{key}, t) : \mathrm{owner}(g) = j\}$. If $\mathrm{free}(\mathrm{key}, t) = \emptyset$, then $u_i(B_t(j) \setminus X) = 0 \le u_i(B_t(i))$. Otherwise, let $T := A_i \cap \mathrm{live}(e_i, t) \cap H$. Then:
+\begin{itemize}
+  \item $T$ is disjoint from $\mathrm{free}(\mathrm{key}, t)$ (as $g \in \mathrm{live}(e_i, t)$ implies $t \le e_i(g) \le \mathrm{key}(g)$);
+  \item $T \subseteq B_t(i)$ (as $g < t$ and $\mathrm{owner}(g) = \mathrm{tag}(g) = i$);
+  \item $|T| \ge J$ by $J$-plentifulness, and every $g \in T$ satisfies $v_i(g) \ge W_i(t)$ by \Cref{lem:lists}(5).
+\end{itemize}
+Hence $J \cdot W_i(t) \le \sum_{g \in T} v_i(g)$. Writing $R_i := \{g \in \mathrm{free}(\mathrm{key}, t) : \mathrm{owner}(g) = i\}$, we have $R_i \cup T \subseteq B_t(i)$ disjointly, and therefore
+\[
+  u_i\bigl(B_t(j) \setminus X\bigr)
+  \le u_i(R_i) + J \cdot W_i(t)
+  \le u_i(R_i) + u_i(T)
+  = u_i(R_i \cup T)
+  \le u_i\bigl(B_t(i)\bigr). \qedhere
+\]
+\end{proof}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+The proof above is completely formalized in \texttt{proofs/CS-J-MECH-0064.whole.lean} (1{,}945 lines, namespace \texttt{StreamColor} concluding with \texttt{theorem BR.solution}), matching the unmodified trusted problem statement
+\begin{center}
+  \footnotesize\texttt{BoundlessResearch.Round48.TemporalFairDivision.ItemCountIndependentTemporalEFc}
+\end{center}
+in module \texttt{Boundless.\allowbreak Problems.\allowbreak ReserveLean.\allowbreak W48CrossItemIndependentTemporalEfc}. No external problem sponsors or bounties are registered for \texttt{CS-J-MECH-0064}.
+
+\begin{table}[ht]
+\centering
+\caption{Authoritative verification and repository provenance record for \texttt{CS-J-MECH-0064}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}p{0.25\textwidth}p{0.71\textwidth}@{}}
+\toprule
+Field & Value \\
+\midrule
+Problem ID / Track & \texttt{CS-J-MECH-0064} (\texttt{whole}, status: \texttt{solved}) \\
+Target Proposition & \footnotesize\texttt{BoundlessResearch.Round48.TemporalFairDivision.}\newline\texttt{ItemCountIndependentTemporalEFc} \\
+Proof File & \texttt{proofs/CS-J-MECH-0064.whole.lean} (1{,}945 lines) \\
+Pull Request & \href{https://github.com/BoundlessResearch/OpenProblems/pull/1386}{\#1386} (merged 2026-12-26T17:04:20Z) \\
+Verified Commit & \footnotesize\texttt{22d29d98694e2889a9d4639be5b1ca605dcbcfe3} \\
+Merge Commit & \footnotesize\texttt{4bdb1c758a3f7586478d6230664781f738049124} \\
+Comparator Workflow & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51979149920}{Actions Run 51979149920} (\texttt{PASS}) \\
+Axiom Dependencies & \texttt{[propext, Classical.choice, Quot.sound]} \\
+Contributor / Operator & \texttt{@tonerio} (disclosed coding agents: GPT, Claude) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Independent kernel checking.}
+In Actions run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51979149920}{51979149920}, \texttt{lake comparator --paranoid} accepted \texttt{BR.solution} on all six verification kernels: the Lean paranoid kernel, \texttt{lean4lean} (20{,}105 declarations checked), \texttt{nanoda}, \texttt{con-leche} (20{,}104 declarations, \texttt{--verified}), \texttt{con-ron} (20{,}104 declarations, \texttt{--verified}), and the Lean default kernel. The proof file contains no \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, \texttt{native\_decide}, or \texttt{set\_option} directives.
+
+\paragraph{Attribution and non-supersession notice.}
+Per \texttt{AGENTS.txt}~\S8, GitHub contributor \texttt{@tonerio} holds primary author, inventor, and creator standing for the solution and Lean~4 proof across scholarly, patent, software, benchmark, and derivative works. The specification module \texttt{Boundless.\allowbreak Problems.\allowbreak ReserveLean.\allowbreak W48CrossItem\allowbreak Independent\allowbreak TemporalEfc} is a pre-existing Boundless Research platform formalization (\texttt{AGENTS.txt}~\S8.2; contact email: \texttt{boundlessresearchteam@gmail.com}). This report documents automated verification and compilation only and does not supersede contributor standing.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
