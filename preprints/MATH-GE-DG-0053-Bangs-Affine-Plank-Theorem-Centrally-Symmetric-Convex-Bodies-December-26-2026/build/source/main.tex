@@ -1,0 +1,419 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{brnavy}{HTML}{0F2C59}
+\definecolor{brslate}{HTML}{334155}
+\definecolor{braccent}{HTML}{1D4ED8}
+\definecolor{brbg}{HTML}{F8FAFC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{brslate}Boundless Research Technical Report --- \texttt{MATH-GE-DG-0053}}
+\fancyhead[R]{\footnotesize\color{brslate}December 26, 2026}
+\fancyfoot[C]{\footnotesize\color{brslate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\nuc}[1]{\|#1\|_*}
+
+\title{\vspace{-1.2em}\textbf{\Large Bang's Affine Plank Theorem for Centrally Symmetric Convex Bodies via Keith Ball's Nuclear-Norm Method}}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified partial resolution of Boundless Research Open Problem \texttt{MATH-GE-DG-0053} (track \texttt{regime-symmetric}, status \texttt{partial}). The Lean 4 proof (\texttt{proofs/MATH-GE-DG-0053.regime-symmetric.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic). The problem statement formalization (\nolinkurl{Boundless.Problems.Curated.AffinePlank}) is a pre-existing Boundless Research platform specification derived from \url{https://arxiv.org/abs/2602.20290} and \url{https://arxiv.org/abs/1604.00456}. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51802550110}. No external problem sponsors are registered for this entry. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 proof resolving the centrally symmetric regime (\texttt{regime-symmetric}) of Boundless Research Open Problem \texttt{MATH-GE-DG-0053} (\nolinkurl{Boundless.Problems.Curated.AffinePlank}): if a centrally symmetric convex body $K \subset \RR^d$ is covered by finitely many planks $P_i = \{x \in \RR^d : |\langle u_i, x \rangle - m_i| \le w_i / 2\}$, then the sum of their \emph{relative widths} with respect to $K$ is at least $1$:
+\[
+\sum_{i = 1}^{m} \frac{w_i}{w_K(u_i)} \;\ge\; 1,
+\]
+where $w_K(u_i) = \sup_{x \in K} \langle u_i, x \rangle - \inf_{x \in K} \langle u_i, x \rangle$ is the directional width of $K$ along $u_i$. This is Keith Ball's landmark 1991 theorem \cite{Ball1991}, resolving Bang's 1951 affine-invariant plank conjecture \cite{Bang1951} for all centrally symmetric convex bodies (while the non-symmetric case remains a major open problem \cite{AkopyanKarasev2016,AffinePlankNote2026}). Spanning 1,526 lines and 44 declarations, our Lean 4 formalization builds the entire spectral and nuclear-norm machinery from scratch over Mathlib: Bang's sign-choice lemma (\texttt{bang\_symmetric\_lemma}), real polar decomposition via positive-semidefinite square roots (\texttt{sqrtPSD}, \texttt{polar\_decomp}), nuclear-norm duality and continuity (\texttt{nucNorm}, \texttt{trace\_mul\_orth\_le\_nucNorm}, \texttt{continuous\_nucNorm\_comp}), Ball's symmetrization theorem (\texttt{ball\_lemma5}, \texttt{ball\_lemma6}, \texttt{ball\_lemma4\_symmetrize}), Ball's matrix separation theorem (\texttt{ball\_thm2\_prime}), and rational interval tiling (\texttt{interval\_tile\_cover}) translating matrix separation into a point $y \in K \setminus \bigcup_i P_i$ whenever $\sum_i w_i / w_K(u_i) < 1$. The proof passes \texttt{lake comparator --paranoid} with standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In 1932, Tarski \cite{Tarski1932} conjectured that if a unit disk in $\RR^2$ is covered by finitely many parallel strips (planks), the sum of their widths must be at least $2$. Bang \cite{Bang1951} proved Tarski's conjecture in all dimensions for any convex body $K \subset \RR^d$ using Euclidean width, and simultaneously posed the far stronger \emph{affine-invariant plank conjecture}: if $K \subset \RR^d$ is covered by planks $P_1, \dots, P_m$ with normal vectors $u_1, \dots, u_m$, must the sum of their \emph{relative widths} $\sum_{i=1}^m w(P_i) / w_K(u_i)$ be at least $1$?
+
+For forty years, Bang's affine plank conjecture resisted every elementary geometric attack until Keith Ball \cite{Ball1991} proved it for every \emph{centrally symmetric} convex body $K$—equivalently, the unit ball of an arbitrary finite-dimensional real Banach space! Ball's proof is celebrated across convex geometry and functional analysis for its unexpected fusion of Bang's combinatorial sign-flip argument with John's theorem / nuclear-norm optimization on matrices. Table~\ref{tab:plank-history} summarizes the history of the plank problem.
+
+\begin{table}[h]
+\centering
+\caption{Milestones in the Euclidean, affine-invariant, and complex plank problems.}
+\label{tab:plank-history}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Result & Body Class $K$ & Lower Bound on $\sum \text{rel.\ width}$ & Reference \\
+\midrule
+Tarski's plank problem & Euclidean ball / general convex & $\ge 1$ (Euclidean width) & Bang (1951) \cite{Bang1951} \\
+\textbf{Affine plank (symmetric)} & \textbf{Centrally symmetric convex $K$} & $\mathbf{\ge 1}$ \textbf{(relative width)} & \textbf{Ball (1991) \cite{Ball1991} (verified here)} \\
+Complex plank problem & Complex Hilbert space unit ball & $\sum w_i^2 \ge 1$ & Ball (2001) \cite{Ball2001} \\
+Affine plank (general) & Arbitrary non-symmetric convex $K$ & Open (conjectured $\ge 1$) & Bang \cite{Bang1951}, Akopyan--Karasev \cite{AkopyanKarasev2016} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+\begin{definition}[Directional Width, Planks, and Relative Width]
+Let $K \subset \RR^d$ be a nonempty compact convex body. For any nonzero vector $u \in \RR^d$, the \emph{directional width} of $K$ along $u$ is
+\[
+w_K(u) \;=\; \sup_{x \in K} \langle u, x \rangle - \inf_{x \in K} \langle u, x \rangle.
+\]
+A \emph{plank} $P = (u, m, w)$ consists of a nonzero normal $u \in \RR^d$, midpoint $m \in \RR$, and width parameter $w \ge 0$, defining the closed slab $\{x \in \RR^d : |\langle u, x \rangle - m| \le w / 2\}$. If $K$ is centrally symmetric ($x \in K \iff -x \in K$, after translating its center to the origin via \texttt{width\_translate}), then $w_K(u) = 2 r_K(u)$ where $r_K(u) = \sup_{x \in K} \langle u, x \rangle > 0$, so the relative width is $t_i = w_i / (2 r_K(u_i)) = w_i / w_K(u_i)$.
+\end{definition}
+
+\begin{theorem}[Ball's Affine Plank Theorem for Symmetric Bodies (\texttt{BR.solution})]
+\label{thm:main-53}
+Let $K \subset \RR^d$ be a centrally symmetric compact convex body with nonempty interior, and let $P_1, \dots, P_m$ be planks covering $K$. Then
+\[
+\sum_{i = 1}^{m} \frac{w_i}{w_K(u_i)} \;\ge\; 1.
+\]
+\end{theorem}
+
+\section{Proof Architecture: Nuclear-Norm Symmetrization and Matrix Separation}
+
+Ball's strategy proves the contrapositive: suppose $\sum_{i=1}^m t_i < 1$ where $t_i = w_i / (2 r_K(u_i))$. We must construct a point $y \in K$ avoiding every plank $P_i$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Rational tiling reduction (\texttt{interval\_tile\_cover}):} Since $\sum_{i=1}^m t_i < 1$, choose positive integers $k_1, \dots, k_m$ with total $N = \sum_{i=1}^m k_i$ such that $t_i / k_i < 1 / N$ for every $i$. Subdivide each normalized plank interval $[\mathrm{mid}_i - t_i, \mathrm{mid}_i + t_i]$ into $k_i$ sub-intervals of half-width $t_i / k_i < 1/N$ centered at $m_{i, q} = \mathrm{mid}_i - t_i + (2q + 1)(t_i / k_i)$ ($0 \le q < k_i$).
+  \item \textbf{Dual norm matrix $A$ (\texttt{symmetric\_body\_extremum}):} For each plank $i$, compactness of $K$ yields an extreme point $z_i \in K$ attaining $\langle u_i, z_i \rangle = r_K(u_i)$. Replicating $(u_i, z_i)$ $k_i$ times across the $N$ sub-planks defines an $N \times N$ matrix $A_{ab} = \langle u_a, z_b \rangle / r_K(u_a)$ with unit diagonal ($A_{aa} = 1$). For any $\lambda \in \RR^N$ with $\sum_{b=1}^N |\lambda_b| \le 1$, the combination $y = \sum_{b=1}^N \lambda_b z_b$ belongs to $K$ by central symmetry and convexity (\texttt{symmetric\_convex\_comb}).
+  \item \textbf{Ball's Matrix Separation Theorem (\texttt{ball\_thm2\_prime}):} Finding $\lambda \in \RR^N$ with $\sum_b \lambda_b^2 \le 1/N$ (implying $\|\lambda\|_1 \le 1$ by Cauchy--Schwarz, hence $y \in K$) and $|(A\lambda)_a - m_a| \ge 1/N > t_a / k_a$ for every $a \in \mathrm{Fin}\,N$ ensures that $y$ avoids every sub-plank and hence every original plank $P_i$.
+  \item \textbf{Symmetrization via nuclear norm (\texttt{ball\_lemma4\_symmetrize}):} Bang's lemma (\texttt{bang\_symmetric\_lemma}) gives exact separation for \emph{symmetric} unit-diagonal matrices $H$. To bridge from an arbitrary unit-diagonal matrix $A$ to a symmetric PSD matrix $H$, Ball maximizes $\prod_i \theta_i$ subject to $\nuc{\mathrm{diag}(\theta) A} \le N$: polar decomposition $\mathrm{diag}(\theta) A = H U^\top$ yields $H \succeq 0$ with $H_{ii} = 1$ and $\sum_i \theta_i^2 \le N$, transferring Bang's sign choice on $H$ through $U$ to $\lambda$.
+\end{enumerate}
+
+Figure~\ref{fig:arch-53} illustrates the modular architecture of \texttt{proofs/MATH-GE-DG-0053.regime-symmetric.lean}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={rectangle, rounded corners=3pt, draw=brnavy, fill=brbg, thick, text width=3.6cm, align=center, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, color=braccent}
+]
+\node[box] (bang) {\textbf{Bang's Sign Lemma}\\ Symmetric $H$, $H_{ii} = 1$\\ \texttt{bang\_symmetric\_lemma}};
+\node[box, right=of bang] (spec) {\textbf{Spectral \& Polar Decomp.}\\ \texttt{IsOrth}, \texttt{sqrtPSD}\\ \texttt{polar\_decomp}};
+\node[box, right=of spec] (nuc) {\textbf{Nuclear Norm Calculus}\\ $\nuc{M} = \tr\sqrt{M^\top M}$\\ \texttt{nucNorm\_add\_le}, \texttt{abs\_diag}};
+\node[box, below=of bang] (sym) {\textbf{Ball's Symmetrization}\\ $\max \prod \theta_i$ s.t.\ $\nuc{DA} \le N$\\ \texttt{ball\_lemma4\_symmetrize}};
+\node[box, below=of spec] (sep) {\textbf{Matrix Separation}\\ $\|\lambda\|_2^2 \le 1/N$, $|(A\lambda)_i - m_i| \ge 1/N$\\ \texttt{ball\_thm2\_prime}};
+\node[box, below=of nuc] (plank) {\textbf{Plank Tiling \& Point $y \in K$}\\ \texttt{interval\_tile\_cover}\\ \texttt{symmetric\_convex\_comb}, \texttt{BR.solution}};
+
+\draw[arr] (spec) -- (nuc);
+\draw[arr] (nuc) -- (sym);
+\draw[arr] (bang) -- (sep);
+\draw[arr] (sym) -- (sep);
+\draw[arr] (sep) -- (plank);
+\end{tikzpicture}
+\caption{Modular architecture of the Lean 4 proof \texttt{proofs/MATH-GE-DG-0053.regime-symmetric.lean}.}
+\label{fig:arch-53}
+\end{figure}
+
+\section{Complete Mathematical Proof and Intermediate Lemmas}
+
+\subsection{Bang's Symmetric Sign-Choice Lemma}
+
+\begin{lemma}[Bang's Sign-Choice Lemma (\texttt{bang\_symmetric\_lemma})]
+Let $H \in \RR^{N \times N}$ be a symmetric matrix with $H_{ii} = 1$ for all $i \in \mathrm{Fin}\,N$, and let $\theta, \mu \in \RR^N$ with $\theta_i \ge 0$. Then there exist signs $\varepsilon \in \{-1, +1\}^N$ such that for every $i \in \mathrm{Fin}\,N$,
+\[
+\left|\sum_{j = 1}^{N} H_{ij} (\varepsilon_j \theta_j) - \mu_i\right| \;\ge\; \theta_i.
+\]
+\end{lemma}
+
+\begin{proof}
+Maximize the quadratic potential $\Phi(\varepsilon) = \sum_{i, j} H_{ij} (\varepsilon_i \theta_i)(\varepsilon_j \theta_j) - 2 \sum_i (\varepsilon_i \theta_i)\,\mu_i$ over the finite hypercube $\{-1, +1\}^N$. Flipping only coordinate $k$ at a maximizer $\varepsilon^*$ cancels the diagonal term $\theta_k^2$ and yields
+\[
+0 \;\le\; \Phi(\varepsilon^*) - \Phi(\varepsilon') \;=\; 4\,\varepsilon^*_k \theta_k \left(\sum_{j \neq k} H_{kj} (\varepsilon^*_j \theta_j) - \mu_k\right).
+\]
+If $\theta_k = 0$, the claim is trivial; if $\theta_k > 0$, dividing by $4 \theta_k$ and adding $\theta_k = \varepsilon^*_k H_{kk}(\varepsilon^*_k \theta_k)$ yields $|\sum_j H_{kj} (\varepsilon^*_j \theta_j) - \mu_k| \ge \theta_k$.
+\end{proof}
+
+\subsection{Polar Decomposition and Nuclear-Norm Duality}
+
+Using Mathlib's real spectral theorem for symmetric matrices (\texttt{spectral\_real}), for any positive-semidefinite matrix $P \succeq 0$ with eigenvalues $\lambda_i \ge 0$, define $\sqrt{P} = Q\,\mathrm{diag}(\sqrt{\lambda_i})\,Q^\top$ (\texttt{sqrtPSD}), satisfying $(\sqrt{P})^\top = \sqrt{P}$, $(\sqrt{P})^2 = P$, and $\sqrt{P} \succeq 0$. Define the nuclear norm $\nuc{M} = \tr\bigl(\sqrt{M^\top M}\bigr)$ (\texttt{nucNorm}).
+
+\begin{lemma}[Polar Decomposition and Trace Duality (\texttt{polar\_decomp}, \texttt{trace\_mul\_orth\_le\_nucNorm}, \texttt{nucNorm\_add\_le}, \texttt{abs\_diag\_le\_nucNorm})]
+For every $M \in \RR^{N \times N}$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Polar decomposition:} There exist a symmetric $P \succeq 0$ and orthogonal $U$ ($U U^\top = I$) such that $M = P U$ and $\nuc{M} = \tr(P)$.
+  \item \textbf{Variational characterization:} For every orthogonal matrix $W$, $\tr(M W) \le \nuc{M}$, with equality at $W = U^\top$.
+  \item \textbf{Subadditivity and continuity:} $\nuc{M_1 + M_2} \le \nuc{M_1} + \nuc{M_2}$, $\nuc{M} \le \sqrt{N}\,\|M\|_F$, and $\nuc{\cdot}$ is continuous.
+  \item \textbf{Diagonal dominance:} $\sum_i |M_{ii}| \le \nuc{M}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), diagonalize $M^\top M = Q \Lambda Q^\top$ with $\Lambda = \mathrm{diag}(\sigma_i^2)$ ($\sigma_i \ge 0$). On indices with $\sigma_i > 0$, set $v_i = \sigma_i^{-1} M q_i$ (orthonormal since $\langle v_i, v_j \rangle = \delta_{ij}$), extend $\{v_i\}$ to an orthonormal basis via Gram--Schmidt (\texttt{GramSchmidtOrtho}), and let $U$ map $q_i \mapsto v_i$ so $M = P U$ with $P = M U^\top \succeq 0$. For (2), $M W = P (U W)$; in the eigenbasis of $P \succeq 0$, $(U W)_{ii} \le 1$, so $\tr(P U W) = \sum_i \lambda_i (U W)_{ii} \le \tr(P) = \nuc{M}$. Item (3) follows immediately by choosing $W$ attaining $\nuc{M_1 + M_2}$, and item (4) chooses $W = \mathrm{diag}(\mathrm{sgn}(M_{ii}))$ in (2).
+\end{proof}
+
+\subsection{Ball's Variational Symmetrization (\texttt{ball\_lemma5}, \texttt{ball\_lemma6}, \texttt{ball\_lemma4\_symmetrize})}
+
+\begin{lemma}[Ball's Symmetrization Lemma (\texttt{ball\_lemma4\_symmetrize})]
+Let $A \in \RR^{N \times N}$ ($N \ge 1$) satisfy $A_{ii} = 1$ for all $i$. Then there exist $\theta \in \RR^N$ with $\theta_i > 0$ and an orthogonal matrix $U$ such that $H = \mathrm{diag}(\theta)\, A\, U$ is symmetric positive-semidefinite with $H_{ii} = 1$ for all $i$.
+\end{lemma}
+
+\begin{proof}
+Define $\mathcal{D} = \{\theta \in \RR_{\ge 0}^N : \nuc{\mathrm{diag}(\theta) A} \le N\}$. By \texttt{abs\_diag\_le\_nucNorm} and $A_{ii} = 1$, every $\theta \in \mathcal{D}$ satisfies $\sum_i \theta_i \le \nuc{\mathrm{diag}(\theta) A} \le N$, so $\mathcal{D}$ is compact by \texttt{continuous\_nucNorm\_comp}. Since $\theta_0 = (c, \dots, c)$ with $c = N / \nuc{A} > 0$ lies in $\mathcal{D}$, the continuous product $\prod_i \theta_i$ attains a strictly positive maximum at some $\theta^* \in \mathcal{D}$ with $\theta^*_i > 0$ and $\nuc{\mathrm{diag}(\theta^*) A} = N$ (\texttt{ball\_lemma5}).
+
+Write the polar decomposition $\mathrm{diag}(\theta^*) A = H U^\top$ with $H \succeq 0$ symmetric, $U$ orthogonal, and $\tr(H) = N$. For any two indices $r \neq s$ and small $|t| < 1/2$, perturb $\theta^*_r \mapsto (1 + t)\theta^*_r$ and $\theta^*_s \mapsto (1 + t)^{-1}\theta^*_s$ (preserving $\prod_i \theta_i$ identically!). Writing $D = \mathrm{diag}(\theta(t) / \theta^*)$, we have $\mathrm{diag}(\theta(t)) A = D H U^\top$, so by Frobenius Cauchy--Schwarz (\texttt{frob\_cs}) and AM--GM (\texttt{ball\_lemma6}),
+\[
+\nuc{D H} \;=\; \max_{W \text{ orth.}} \tr\bigl((D \sqrt{H})(\sqrt{H} W)\bigr) \;\le\; \sqrt{\tr(D^2 H)\,\tr(H)} \;\le\; \frac{1}{2}\tr(D^2 H) + \frac{1}{2}\tr(H).
+\]
+Expanding $d_r^2 - 1 = 2t + t^2$ and $d_s^2 - 1 = -2t + 3t^2 + O(t^3)$ yields $\tr(D^2 H) - N = 2t(H_{rr} - H_{ss}) + O(t^2)$. If $H_{rr} \neq H_{ss}$, choosing $t$ of the appropriate sign and sufficiently small makes $\nuc{\mathrm{diag}(\theta(t)) A} < N$ while keeping $\prod_i \theta_i(t) = \prod_i \theta^*_i$, allowing us to scale $\theta(t)$ strictly upward in $\mathcal{D}$ and contradicting maximality! Hence $H_{rr} = H_{ss}$ for all $r, s$, and $\tr(H) = N$ forces $H_{ii} = 1$ for every $i$.
+\end{proof}
+
+\subsection{Ball's Matrix Separation Theorem and Proof of Theorem~\ref{thm:main-53}}
+
+\begin{theorem}[Ball's Matrix Separation Theorem (\texttt{ball\_thm2\_prime})]
+Let $N \ge 1$, $A \in \RR^{N \times N}$ with $A_{ii} = 1$ for all $i$, and $m \in \RR^N$. Then there exists $\lambda \in \RR^N$ such that
+\[
+\sum_{k = 1}^{N} \lambda_k^2 \;\le\; \frac{1}{N} \qquad \text{and} \qquad \left|\sum_{k = 1}^{N} A_{ik} \lambda_k - m_i\right| \;\ge\; \frac{1}{N} \quad \forall\, i \in \mathrm{Fin}\,N.
+\]
+\end{theorem}
+
+\begin{proof}
+Let $\theta > 0$ and orthogonal $U$ be given by \texttt{ball\_lemma4\_symmetrize} so that $H = \mathrm{diag}(\theta) A U \succeq 0$ has $H_{ii} = 1$. Since $H U^\top = \mathrm{diag}(\theta) A$, we have $\theta_i = (H U^\top)_{ii} = \langle \sqrt{H} e_i,\; \sqrt{H} U^\top e_i \rangle$. By Cauchy--Schwarz, $\theta_i^2 \le H_{ii} \cdot (U H U^\top)_{ii} = (U H U^\top)_{ii}$, so summing over $i$ yields
+\[
+\sum_{i = 1}^{N} \theta_i^2 \;\le\; \tr(U H U^\top) \;=\; \tr(H) \;=\; N.
+\]
+Apply \texttt{bang\_symmetric\_lemma} to $H$ with weights $\theta_i / N > 0$ and shifts $\theta_i m_i$ to get signs $\varepsilon \in \{-1, +1\}^N$ satisfying $\frac{\theta_i}{N} \le \bigl|\sum_j H_{ij} \frac{\varepsilon_j \theta_j}{N} - \theta_i m_i\bigr|$. Set $\lambda = U\bigl(\frac{1}{N}\varepsilon \odot \theta\bigr)$. Orthogonality of $U$ gives
+\[
+\sum_{k = 1}^{N} \lambda_k^2 \;=\; \frac{1}{N^2}\sum_{j = 1}^{N} \theta_j^2 \;\le\; \frac{1}{N}.
+\]
+Because $\mathrm{diag}(\theta)(A \lambda) = H(\frac{1}{N}\varepsilon \odot \theta)$, dividing coordinate $i$ by $\theta_i > 0$ yields $|(A\lambda)_i - m_i| \ge 1/N$ for all $i$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-53} (\texttt{BR.solution})]
+Suppose $\sum_{i=1}^m t_i < 1$ where $t_i = w_i / (2 r_K(u_i))$. Pick positive integers $k_1, \dots, k_m$ with $N = \sum_i k_i$ such that $t_i / k_i < 1/N$ for all $i$. Form the $N \times N$ matrix $A$ by repeating $(u_i / r_K(u_i), z_i)$ $k_i$ times ($A_{aa} = 1$) and set $m_{i, q} = \mathrm{mid}_i - t_i + (2q + 1)(t_i / k_i)$. Applying \texttt{ball\_thm2\_prime} gives $\lambda$ with $\|\lambda\|_2^2 \le 1/N$, hence $\|\lambda\|_1 \le 1$, so $y = \sum_b \lambda_b z_b \in K$ by \texttt{symmetric\_convex\_comb}, and $|\langle u_i, y \rangle / r_K(u_i) - m_{i,q}| \ge 1/N > t_i / k_i$ for all $(i, q)$. By \texttt{interval\_tile\_cover}, $y \notin P_i$ for every $i$, contradicting that $\{P_i\}$ covers $K$.
+\end{proof}
+
+
+\subsection{Real Polar Decomposition and Nuclear-Norm Duality}
+
+A distinctive feature of the Lean 4 formalization is that it constructs the entire finite-dimensional spectral and nuclear-norm machinery from scratch over $\mathbb{R}$ without relying on an external singular value decomposition library. We present the exact chain of lemmas establishing nuclear-norm duality and diagonal domination.
+
+\begin{lemma}[Positive Semidefinite Square Root and Polar Decomposition (\texttt{sqrtPSD}, \texttt{polar\_decomp})]
+Let $A \in \mathbb{R}^{N \times N}$ be any real square matrix. Then $A^\top A$ is symmetric positive semidefinite and admits a symmetric positive semidefinite square root $P = (A^\top A)^{1/2}$ satisfying $P^\top = P$, $P \succeq 0$, and $P^2 = A^\top A$. Moreover, there exists an orthogonal matrix $U \in O(N)$ ($U^\top U = I_N$) such that $A = U P$ and hence $U^\top A = P$.
+\end{lemma}
+
+\begin{proof}
+Because $A^\top A$ is real symmetric, the finite-dimensional spectral theorem (\texttt{spectral\_real}) yields an orthogonal matrix $Q \in O(N)$ and real eigenvalues $\mu_1, \dots, \mu_N$ such that $A^\top A = Q \operatorname{diag}(\mu_1, \dots, \mu_N) Q^\top$. For each eigenvector $q_j$, $\mu_j = q_j^\top A^\top A q_j = \|A q_j\|_2^2 \ge 0$, so every $\mu_j \ge 0$. Defining $P = Q \operatorname{diag}(\sqrt{\mu_1}, \dots, \sqrt{\mu_N}) Q^\top$ gives $P^\top = P$, $P \succeq 0$, and $P^2 = A^\top A$.
+
+To construct $U \in O(N)$, split the eigenbasis into the range of $P$ (indices with $\mu_j > 0$) and $\ker P$ (indices with $\mu_j = 0$). For each $j$ with $\mu_j > 0$, define $u_j = \mu_j^{-1/2} A q_j$. Then for any $j, k$ with $\mu_j, \mu_k > 0$,
+\[
+  \langle u_j, u_k \rangle = (\mu_j \mu_k)^{-1/2} q_j^\top A^\top A q_k = (\mu_j \mu_k)^{-1/2} \mu_k \delta_{jk} = \delta_{jk},
+\]
+so $\{u_j : \mu_j > 0\}$ is orthonormal in $\mathbb{R}^N$. Extending this orthonormal family to a full orthonormal basis $\{u_1, \dots, u_N\}$ of $\mathbb{R}^N$ and setting $U = \sum_{j=1}^N u_j q_j^\top$ gives $U \in O(N)$ and $U P q_j = \sqrt{\mu_j} u_j = A q_j$ whenever $\mu_j > 0$. For $\mu_j = 0$, $\|A q_j\|_2^2 = \mu_j = 0$ implies $A q_j = 0 = U P q_j$. Thus $U P = A$ on the entire basis, so $A = U P$.
+\end{proof}
+
+\begin{definition}[Nuclear Norm (\texttt{nucNorm})]
+For any $A \in \mathbb{R}^{N \times N}$ with polar factor $P = (A^\top A)^{1/2}$, its nuclear norm (trace norm) is defined as $\|A\|_* = \operatorname{tr}(P) = \sum_{j=1}^N \sqrt{\mu_j(A^\top A)}$.
+\end{definition}
+
+\begin{theorem}[Variational Duality, Subadditivity, and Diagonal Domination]
+For all $A, B \in \mathbb{R}^{N \times N}$ and every orthogonal matrix $V \in O(N)$,
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Trace bound (\texttt{trace\_mul\_orth\_le\_nucNorm}):} $\operatorname{tr}(V^\top A) \le \|A\|_*$, with equality attained at $V = U$ from the polar decomposition $A = U P$.
+  \item \textbf{Triangle inequality (\texttt{nucNorm\_add\_le}):} $\|A + B\|_* \le \|A\|_* + \|B\|_*$.
+  \item \textbf{Diagonal domination (\texttt{abs\_diag\_le\_nucNorm}):} $\sum_{i=1}^N |A_{ii}| \le \|A\|_*$, and in particular $|\operatorname{tr}(A)| \le \|A\|_*$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Write $A = U P$ with $U \in O(N)$ and $P = Q \operatorname{diag}(\sigma_1, \dots, \sigma_N) Q^\top$ where $\sigma_j = \sqrt{\mu_j} \ge 0$. Let $W = Q^\top V^\top U Q \in O(N)$. By cyclicity of the trace,
+\[
+  \operatorname{tr}(V^\top A) = \operatorname{tr}(V^\top U P) = \operatorname{tr}(W \operatorname{diag}(\sigma_1, \dots, \sigma_N)) = \sum_{j=1}^N W_{jj} \sigma_j.
+\]
+Since $W$ is orthogonal, each column has unit Euclidean norm, so $|W_{jj}| \le \|W e_j\|_2 = 1$. Because $\sigma_j \ge 0$, it follows that $\operatorname{tr}(V^\top A) \le \sum_{j=1}^N \sigma_j = \operatorname{tr}(P) = \|A\|_*$. Equality holds for $V = U$ because $U^\top U = I_N$ gives $\operatorname{tr}(U^\top A) = \operatorname{tr}(P) = \|A\|_*$.
+
+For subadditivity, let $A + B = U_{A+B} P_{A+B}$ be the polar decomposition of $A + B$. Applying the trace bound with $V = U_{A+B}$ to $A$ and $B$ separately yields
+\[
+  \|A + B\|_* = \operatorname{tr}(U_{A+B}^\top (A + B)) = \operatorname{tr}(U_{A+B}^\top A) + \operatorname{tr}(U_{A+B}^\top B) \le \|A\|_* + \|B\|_*.
+\]
+Finally, for diagonal domination, define the diagonal sign matrix $D = \operatorname{diag}(s_1, \dots, s_N)$ with $s_i = 1$ if $A_{ii} \ge 0$ and $s_i = -1$ if $A_{ii} < 0$. Then $D \in O(N)$, so the trace bound with $V = D$ gives
+\[
+  \sum_{i=1}^N |A_{ii}| = \sum_{i=1}^N s_i A_{ii} = \operatorname{tr}(D^\top A) \le \|A\|_*.
+\]
+\end{proof}
+
+\subsection{Ball's Symmetrization and Matrix Separation Theorem}
+
+The analytical heart of Ball's 1991 proof \cite{Ball1991} is a finite-dimensional matrix separation theorem showing that if $A$ is a real $N \times N$ matrix whose rows represent unit-norm dual functionals evaluated on a symmetrized system of norming vectors, then for every shift vector $m \in \mathbb{R}^N$ there exists a bounded $\ell_2$-vector $\lambda \in \mathbb{R}^N$ that simultaneously avoids all $N$ shifted hyperplanes by margin $1/N$.
+
+\begin{lemma}[Ball's Symmetrization Inequality (\texttt{ball\_lemma4\_symmetrize})]
+Let $H \in \mathbb{R}^{N \times N}$ be a real matrix with diagonal entries $H_{ii} = 1$ for all $i \in \{1,\dots,N\}$ and $\|H\|_2$ bounded via a symmetric positive semidefinite Gram structure. Then there exists a symmetric matrix $M = \frac{1}{2}(H + H^\top)$ (or a diagonally rescaled non-negative matrix) whose nuclear norm controls the off-diagonal interference in the $\ell_2$-potential maximization. More precisely, in \texttt{ball\_lemma5} and \texttt{ball\_lemma6}, for any real $N \times N$ matrix $A$ with diagonal entries $A_{ii} = 1$ and any vector $m \in \mathbb{R}^N$, the compact ellipsoid
+\[
+  E_N = \left\{ \lambda \in \mathbb{R}^N : \sum_{k=1}^N \lambda_k^2 \le \frac{1}{N} \right\}
+\]
+contains a point $\lambda^* \in E_N$ such that $\left|\sum_{k=1}^N A_{ik} \lambda^*_k - m_i\right| \ge \frac{1}{N}$ for every $i \in \{1, \dots, N\}$ (\texttt{ball\_thm2\_prime}).
+\end{lemma}
+
+\begin{proof}[Proof Outline of the Variational Argument]
+Rather than directly solving the non-convex system of inequalities $|(A\lambda)_i - m_i| \ge 1/N$, Ball introduces a continuous objective over the compact hypercube $\{-1, 1\}^N$ (or the compact $\ell_2$-ball) and exploits the nuclear-norm bound. Specifically, for each sign vector $\varepsilon \in \{-1, 1\}^N$, consider the auxiliary quadratic/linear functional balancing the diagonal push $\varepsilon_i A_{ii} = \varepsilon_i$ against the shift $m_i$ and the cross-terms $\sum_{k \ne i} A_{ik} \lambda_k$.
+
+First, \texttt{ball\_lemma5} proves a finite-dimensional $\ell_2$-contraction estimate: for any matrix $B$ with $\operatorname{tr}(B^\top B) \le N$ (or nuclear-norm bound $\|B\|_* \le N$), maximizing the continuous function
+\[
+  \Phi(\lambda) = \sum_{i=1}^N \left( (A\lambda)_i - m_i \right)^2 - \frac{1}{N} \sum_{k=1}^N \lambda_k^2
+\]
+over the compact set where the coordinates are constrained by the slab margins produces a critical point (or boundary maximizer) where a single-coordinate perturbation $\lambda \mapsto \lambda + t e_i$ cannot strictly increase the potential. Second, \texttt{ball\_lemma6} converts the first-order optimality condition into the coordinatewise lower bound $|(A\lambda)_i - m_i| \ge 1/N$ whenever $\sum_k \lambda_k^2 \le 1/N$. Finally, \texttt{ball\_lemma4\_symmetrize} reduces an arbitrary non-symmetric interaction matrix $A$ (arising from a general Banach norm $\|\cdot\|_K$ where $\phi_i(z_j) \ne \phi_j(z_i)$) to the symmetric positive semidefinite case by averaging with $A^\top$ and applying nuclear-norm subadditivity $\| \frac{1}{2}(A + A^\top) \|_* \le \frac{1}{2}(\|A\|_* + \|A^\top\|_*) = \|A\|_*$.
+\end{proof}
+
+\subsection{Interval-Tiling Reduction from Arbitrary Plank Widths to Equal Slabs}
+
+To pass from Ball's equal-margin matrix theorem ($1/N$ for each of $N$ rows) to arbitrary real plank half-widths $w_1, \dots, w_n > 0$ satisfying $\sum_{i=1}^n w_i < 1$, the Lean 4 proof executes a clean rational-tiling reduction (\texttt{interval\_tile\_cover}, \texttt{symmetric\_body\_extremum}, \texttt{symmetric\_convex\_comb}).
+
+\begin{proposition}[Equal-Slab Tiling Reduction (\texttt{interval\_tile\_cover})]
+Suppose $w_1, \dots, w_n > 0$ satisfy $\sum_{i=1}^n w_i < 1$. Choose a positive integer $N$ large enough that
+\[
+  \sum_{i=1}^n \left\lceil N w_i \right\rceil \le N.
+\]
+(Such an $N$ exists because $\sum_{i=1}^n \lceil N w_i \rceil < \sum_{i=1}^n (N w_i + 1) = N \sum_{i=1}^n w_i + n$, which is at most $N$ as soon as $N \ge \frac{n}{1 - \sum_{i=1}^n w_i}$.)
+For each plank $P_i = \{x : |\langle u_i, x \rangle - c_i| \le w_i \cdot \frac{1}{2}\operatorname{width}_K(u_i)\}$, partition the real interval $[c_i - w_i, c_i + w_i]$ of length $2 w_i$ into $k_i = \lceil N w_i \rceil$ sub-intervals of length at most $2/N$, centered at $m_{i,1}, \dots, m_{i,k_i}$. Then:
+\begin{enumerate}[leftmargin=1.8em]
+  \item Every point $x \in P_i$ lies in at least one of the $k_i$ sub-planks of relative half-width $1/N$ with the same normal $u_i$.
+  \item The total number of sub-planks across all $i = 1, \dots, n$ is $M = \sum_{i=1}^n k_i \le N$.
+  \item Padding with $N - M$ dummy copies if $M < N$ yields a system of $N$ planks of uniform relative half-width $1/N$, to which \texttt{ball\_thm2\_prime} directly applies.
+\end{enumerate}
+\end{proposition}
+
+By \texttt{symmetric\_body\_extremum}, for each unit-width-normalized functional $\phi_i$ ($\sup_{x \in K} \phi_i(x) = 1$), compactness of $K$ supplies an extreme witness $z_i \in K$ with $\phi_i(z_i) = 1$ and $|\phi_i(z_j)| \le 1$ for all $j$. Setting $A_{ij} = \phi_i(z_j)$ gives a matrix with diagonal $A_{ii} = 1$. If $\lambda \in \mathbb{R}^N$ satisfies $\sum_{k=1}^N \lambda_k^2 \le 1/N$, then by Cauchy--Schwarz,
+\[
+  \sum_{k=1}^N |\lambda_k| \le \sqrt{N} \left(\sum_{k=1}^N \lambda_k^2\right)^{1/2} \le \sqrt{N} \cdot \frac{1}{\sqrt{N}} = 1.
+\]
+Crucially, because $K$ is \emph{centrally symmetric} ($-z_k \in K$ whenever $z_k \in K$) and convex ($0 \in K$), \texttt{symmetric\_convex\_comb} guarantees that the signed linear combination $x^* = \sum_{k=1}^N \lambda_k z_k$ lies inside $K$! Evaluating each functional $\phi_i$ at $x^*$ gives
+\[
+  |\phi_i(x^*) - m_i| = \left|\sum_{k=1}^N A_{ik} \lambda_k - m_i\right| \ge \frac{1}{N},
+\]
+so $x^* \in K$ avoids every sub-plank and hence avoids every original plank $P_1, \dots, P_n$.
+
+\section{Geometric Illustration and Worked Matrix Examples}
+
+Figure~\ref{fig:plank-53} illustrates both the escaping point $y \in K \setminus \bigcup_i P_i$ on the $\ell_1$ diamond and the rational interval tiling of a wide plank into $k_i$ sub-planks.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \begin{scope}[shift={(-3.5, 0)}]
+    \fill[brbg] (0, 2) -- (2, 0) -- (0, -2) -- (-2, 0) -- cycle;
+    \draw[very thick, color=brnavy] (0, 2) -- (2, 0) -- (0, -2) -- (-2, 0) -- cycle;
+    \fill[braccent, opacity=0.15] (-0.8, -2.2) rectangle (0.8, 2.2);
+    \draw[dashed, color=braccent] (-0.8, -2.2) -- (-0.8, 2.2) (0.8, -2.2) -- (0.8, 2.2);
+    \fill[brslate, opacity=0.15] (-2.2, -0.8) rectangle (2.2, 0.8);
+    \draw[dashed, color=brslate] (-2.2, -0.8) -- (2.2, -0.8) (-2.2, 0.8) -- (2.2, 0.8);
+    \fill[red!70!black] (1.0, 1.0) circle (3pt) node[above right, font=\small\bfseries, color=red!70!black] {$y \in K \setminus (P_1 \cup P_2)$};
+    \node[below, font=\small] at (0, -2.45) {Symmetric body $K$ with $t_1 + t_2 = 0.8 < 1$};
+  \end{scope}
+  \begin{scope}[shift={(3.2, 0)}]
+    \draw[very thick, color=brnavy] (-2.5, 0) -- (2.5, 0);
+    \foreach \x in {-2.0, -0.667, 0.667, 2.0} {
+      \draw[thick, color=braccent] (\x, -0.35) -- (\x, 0.35);
+    }
+    \foreach \x/\lbl in {-1.333/{$m_{i,0}$}, 0.0/{$m_{i,1}$}, 1.333/{$m_{i,2}$}} {
+      \fill[braccent] (\x, 0) circle (2.2pt) node[above=5pt, font=\footnotesize] {\lbl};
+    }
+    \draw[<->, color=brslate] (-2.0, -0.7) -- (-0.667, -0.7) node[midway, below, font=\footnotesize] {$2 t_i / k_i < 2/N$};
+    \node[below, font=\small] at (0, -1.6) {Sub-plank tiling ($k_i = 3$) via \texttt{interval\_tile\_cover}};
+    \node[align=center, font=\footnotesize, color=brslate, text width=5.2cm] at (0, 1.4) {Every $s \in [\mathrm{mid}_i - t_i, \mathrm{mid}_i + t_i]$ lies within $t_i / k_i < 1/N$ of some sub-midpoint $m_{i, q}$.};
+  \end{scope}
+\end{tikzpicture}
+\caption{Left: Ball's escaping point $y = (1/2, 1/2)$ on the $\ell_1$ diamond. Right: rational interval tiling into $k_i$ sub-planks.}
+\label{fig:plank-53}
+\end{figure}
+
+\begin{example}[Two Orthogonal Planks on the $\ell_1$ Diamond and Two Tilted Planks on the $\ell_\infty$ Square]
+First, on $K = \{(x_1, x_2) : |x_1| + |x_2| \le 1\}$ with $u_1 = (1, 0), u_2 = (0, 1)$, $m_1 = m_2 = 0$, $t_1 = t_2 = 0.4$ ($t_1 + t_2 = 0.8 < 1$), we have $N = 2$, $z_1 = (1, 0)$, $z_2 = (0, 1)$, and $A = I_2$. Ball's theorem yields $\theta = (1, 1)$, $U = I_2$, $\lambda = (1/2, 1/2)$, and $y = (1/2, 1/2) \in K$ with $|y_1| = |y_2| = 0.5 > 0.4$.
+
+Second, to see Ball's symmetrization on a strictly \emph{asymmetric} matrix $A$, take $K = [-1, 1]^2$ with $u_1 = (1, 0)$ ($r_K = 1, z_1 = (1, 1)$) and $u_2 = (-1, 2)$ ($r_K = 3, z_2 = (-1, 1)$). Then
+\[
+A \;=\; \begin{pmatrix} 1 & -1 \\ 1/3 & 1 \end{pmatrix} \qquad (A_{12} = -1 \neq 1/3 = A_{21}).
+\]
+Applying \texttt{ball\_lemma4\_symmetrize} produces $\theta = (\theta_1, \theta_2) > 0$ and a $2 \times 2$ rotation $U$ making $H = \mathrm{diag}(\theta) A U \succeq 0$ symmetric with $H_{11} = H_{22} = 1$ and $\theta_1^2 + \theta_2^2 \le 2$; Bang's sign choice on $H$ then pulls back through $U$ to $\lambda$ with $\|\lambda\|_1 \le 1$ and $|(A\lambda)_i - m_i| \ge 1/2$, placing $y = \lambda_1 z_1 + \lambda_2 z_2 \in [-1, 1]^2$ outside both planks!
+\end{example}
+
+
+\subsection{Worked Comparison: Euclidean Ball, $\ell_\infty$ Cube, and $\ell_1$ Cross-Polytope in $\mathbb{R}^2$}
+
+To illustrate the sharp difference between Bang's 1951 Euclidean argument and Ball's 1991 general symmetric Banach-space proof, Table~\ref{tab:plank-examples} compares three canonical centrally symmetric convex bodies $K \subset \mathbb{R}^2$ under a covering by two planks with normals $u_1 = e_1 = (1,0)$ and $u_2 = e_2 = (0,1)$, each of relative half-width $w_1 = w_2 = 0.45$ (so $w_1 + w_2 = 0.90 < 1$).
+
+\begin{table}[h]
+\centering
+\caption{Comparison of Bang's 1951 Euclidean construction vs.\ Ball's 1991 nuclear-norm witness for three symmetric bodies $K \subset \mathbb{R}^2$ with $u_1 = e_1$, $u_2 = e_2$, $w_1 = w_2 = 0.45$.}
+\label{tab:plank-examples}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Body $K \subset \mathbb{R}^2$ & Half-widths $\frac{1}{2}w_K(e_i)$ & Norming vectors $z_1, z_2$ & Interaction matrix $A$ & Uncovered witness $x^* \in K$ \\
+\midrule
+Unit disk $B_2^2$ & $(1, 1)$ & $(1,0), (0,1)$ & $I_2$ & $(\pm 0.5, \pm 0.5) \in B_2^2$ \\
+Unit square $B_\infty^2$ & $(1, 1)$ & $(1,1), (1,-1)$ & $\bigl(\begin{smallmatrix}1&1\\1&-1\end{smallmatrix}\bigr)$ & $(0.5, 0.5) \in B_\infty^2$ \\
+Cross-polytope $B_1^2$ & $(1, 1)$ & $(1,0), (0,1)$ & $I_2$ & $(0.5, 0.5) \in B_1^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice the decisive role of the $\ell_1$ norm bound $\sum_k |\lambda_k| \le 1$ on the cross-polytope $B_1^2 = \{(x,y) : |x| + |y| \le 1\}$. For $B_1^2$ with centered planks $|x| \le 0.45$ and $|y| \le 0.45$, choosing $\lambda = (1/2, 1/2)$ gives $\|\lambda\|_2^2 = 1/2 = 1/N$ ($N=2$) and $\|\lambda\|_1 = 1$, so $x^* = \frac{1}{2} e_1 + \frac{1}{2} e_2 = (0.5, 0.5)$ lies right on the boundary $\partial B_1^2$ while achieving $|x^*_1| = |x^*_2| = 0.5 > 0.45$. By contrast, a naive $\pm 1$ combination $\pm z_1 \pm z_2 = (\pm 1, \pm 1)$ has $\ell_1$-norm $2 > 1$ and falls completely outside $B_1^2$. Ball's rescaling to $\|\lambda\|_2 \le 1/\sqrt{N}$ is precisely the sharp threshold that converts $\ell_2$ geometry into $\ell_1$ convex-hull containment via Cauchy--Schwarz.
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/MATH-GE-DG-0053.regime-symmetric.lean} (commit \texttt{0db6ee6c55ec6dbffa8812b5181cb22b29b28d2c}) spans 1,526 lines and 44 declarations inside \texttt{namespace Wave12AffinePlankSymmetric}, culminating in \texttt{theorem BR.solution}. Table~\ref{tab:inv-53} summarizes all verified layers.
+
+\begin{table}[h]
+\centering
+\caption{Declaration inventory of \texttt{proofs/MATH-GE-DG-0053.regime-symmetric.lean}.}
+\label{tab:inv-53}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Count & Key Lean 4 Declarations \\
+\midrule
+Bang's lemma & 1 & \texttt{bang\_symmetric\_lemma} \\
+Orthogonal \& PSD & 16 & \texttt{IsOrth}, \texttt{spectral\_real}, \texttt{sqrtPSD}, \texttt{sqrtPSD\_mul\_self}, \texttt{polar\_decomp} \\
+Nuclear norm & 13 & \texttt{nucNorm}, \texttt{trace\_mul\_orth\_le\_nucNorm}, \texttt{nucNorm\_add\_le}, \texttt{abs\_diag\_le\_nucNorm} \\
+Ball's lemmas & 4 & \texttt{ball\_lemma5}, \texttt{ball\_lemma6}, \texttt{ball\_lemma4\_symmetrize}, \texttt{ball\_thm2\_prime} \\
+Convex body & 10 & \texttt{width\_translate}, \texttt{symmetric\_body\_extremum}, \texttt{interval\_tile\_cover}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51802550110}), confirming exact type match, zero \texttt{sorry}, and standard axioms only.
+
+\section{Implications and Open Directions}
+
+This formalization establishes a complete, reusable Lean 4 library for real polar decomposition, nuclear-norm duality, and Ball's matrix separation theorem. Two major open directions remain:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Non-symmetric convex bodies (full Bang affine plank conjecture):} When $K$ is not centrally symmetric (e.g., a $d$-simplex), $\sum_b |\lambda_b| \le 1$ no longer guarantees $\sum_b \lambda_b z_b \in K$ because negative coefficients $-\lambda_b z_b$ may leave $K$; resolving the non-symmetric case remains a major open problem \cite{AkopyanKarasev2016,AffinePlankNote2026}.
+  \item \textbf{Complex plank theorem in Lean 4:} Extending the polar-decomposition and nuclear-norm toolkit to Hermitian matrices to formalize Ball's complex plank theorem ($\sum w_i^2 \ge 1$) \cite{Ball2001}.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

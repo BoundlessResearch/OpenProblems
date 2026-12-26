@@ -1,0 +1,425 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{hyperref}
+
+\definecolor{brnavy}{RGB}{20,45,90}
+\definecolor{brslate}{RGB}{65,85,115}
+\definecolor{braccent}{RGB}{180,55,45}
+\definecolor{brfill}{RGB}{242,246,252}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brnavy,
+  citecolor=brnavy,
+  urlcolor=brnavy
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\title{\textbf{Existence of Envy-Free Up to a Random Good Allocations for Up to Three Additive Agents}}
+\author{Boundless Research Team\thanks{Proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic). Problem curated in \nolinkurl{BoundlessResearch/OpenProblems} under ID \texttt{CS-J-FAIR-0020} (small-agent regime $1 \le n \le 3$; status: \texttt{partial}; no external problem sponsor). Independently verified and compiled into this technical report by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51803314130}. This technical report documents and preserves the verified formalization without superseding the primary intellectual property standing of the contributing authors.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In the fair division of indivisible goods among $n$ agents with additive nonnegative valuations, an allocation $(A_1, \dots, A_n)$ is \emph{envy-free up to a random good} (EFR) if every agent values her own bundle at least as much as the expected value of any other agent's nonempty bundle after deleting a uniformly random item. Sitting strictly between envy-freeness up to one good (EF1, always guaranteed) and envy-freeness up to any good (EFX, open for $n \ge 4$), the universal existence of EFR allocations is Open Problem~7 of the survey by Amanatidis et al.\ (\texttt{arXiv:2208.08782}). We present a complete mathematical exposition and machine-verified Lean~4 proof of the $1 \le n \le 3$ regime (\texttt{CS-J-FAIR-0020}, module \nolinkurl{Boundless.Problems.Curated.EnvyFreeRandomGood}). The formalization proves that every complete EFX allocation is EFR, establishes a rigorous binary-power perturbation reduction to strictly positive non-degenerate valuations ($v_i(S) \ne v_i(T)$ for $S \ne T$), resolves $n = 2$ via Plaut--Roughgarden leximin cut-and-choose, and proves EFX existence for $n = 3$ via the Chaudhury--Garg--Mehlhorn invariant $\operatorname{Inv}_3$ and potential function $\phi_3$. Spanning 1,502 lines and 64 declarations, the Lean~4 proof passes \texttt{lake comparator --paranoid} with zero \texttt{sorry} and standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Fairly allocating a set $M = \{1, \dots, m\}$ of indivisible goods among $n$ agents with additive nonnegative valuations $v_i : M \to \mathbb{R}_{\ge 0}$ is a central problem in computational social choice and algorithmic game theory. Because exact envy-freeness ($v_i(A_i) \ge v_i(A_j)$ for all $i, j$) fails even for one indivisible good shared between two agents, the field has developed a sharp hierarchy of relaxations:
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Envy-Free up to One Good (EF1):} For all $i, j$ with $A_j \ne \emptyset$, there exists \emph{some} good $g \in A_j$ such that $v_i(A_i) \ge v_i(A_j \setminus \{g\})$. EF1 allocations always exist and can be computed in polynomial time via round-robin or envy-cycle elimination, and are also implied by maximum Nash social welfare \cite{Caragiannis2019}.
+  \item \textbf{Envy-Free up to Any Good (EFX):} For all $i, j$ and \emph{every} good $g \in A_j$, $v_i(A_i) \ge v_i(A_j \setminus \{g\})$. EFX was introduced by Caragiannis et al.\ \cite{Caragiannis2019}; its existence was proved for $n = 2$ (and identical valuations for any $n$) by Plaut and Roughgarden \cite{PlautRoughgarden2018} and for $n = 3$ additive agents by Chaudhury, Garg, and Mehlhorn \cite{ChaudhuryGargMehlhorn2020}, while $n \ge 4$ remains one of the most prominent open problems in fair division.
+  \item \textbf{Envy-Free up to a Random Good (EFR):} Introduced by Farhadi, Hajiaghayi, Latifian, Seddighin, and Yami \cite{Farhadi2020}, an allocation is EFR if for all $i, j$ with $A_j \ne \emptyset$,
+  \[
+    v_i(A_i) \;\ge\; \mathbb{E}_{g \sim \mathrm{Unif}(A_j)}\bigl[v_i(A_j \setminus \{g\})\bigr] \;=\; \left(1 - \frac{1}{|A_j|}\right) v_i(A_j).
+  \]
+\end{itemize}
+
+Clearly $\text{EF} \implies \text{EFX} \implies \text{EFR} \implies \text{EF1}$: if $v_i(A_i) \ge v_i(A_j \setminus \{g\})$ holds for \emph{every} $g \in A_j$, then it holds in expectation over a uniformly random $g \in A_j$, which in turn implies it holds for at least one $g \in A_j$. Table~\ref{tab:fair-hierarchy} summarizes the known existence and algorithmic landscape across this hierarchy.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of additive indivisible-goods fairness notions.}
+\label{tab:fair-hierarchy}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Notion & Quantifier over $g \in A_j$ & General Existence ($n \ge 4$) & Status for $n \le 3$ \\
+\midrule
+EF & None ($v_i(A_i) \ge v_i(A_j)$) & Fails ($n=2, m=1$) & Fails \\
+EFX & Universal ($\forall g \in A_j$) & Open (Amanatidis Open Prob.\ 2) & Exists \cite{PlautRoughgarden2018,ChaudhuryGargMehlhorn2020} \\
+\textbf{EFR} & Uniform expectation ($\mathbb{E}_g$) & Open (Amanatidis Open Prob.\ 7) & \textbf{Exists (verified in Lean~4)} \\
+EF1 & Existential ($\exists g \in A_j$) & Always exists (poly-time) & Always exists \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Farhadi et al.\ \cite{Farhadi2020} proved that unlike EF1, EFR is not guaranteed by maximum Nash social welfare, and gave a polynomial-time $0.73$-EFR algorithm. Amanatidis et al.\ \cite{Amanatidis2022} highlighted ``Do EFR allocations always exist?'' as Open Problem~7. Because EFX implies EFR, proving EFX existence for $n \in \{1, 2, 3\}$ inside Lean~4 establishes the complete $1 \le n \le 3$ regime of \texttt{CS-J-FAIR-0020}.
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+In \nolinkurl{Boundless.Problems.Curated.EnvyFreeRandomGood}, an allocation of $m$ goods to $n$ agents is represented by a function $A : \operatorname{Fin} m \to \operatorname{Fin} n$, where agent $j$'s bundle is $P_j(A) = \{g \in \operatorname{Fin} m : A(g) = j\}$ (\texttt{part A j}) and the bundle value under weight $w : \operatorname{Fin} m \to \mathbb{R}$ is $\operatorname{val}(w, S) = \sum_{g \in S} w(g)$.
+
+\begin{definition}[EFR and EFX Allocations (\texttt{IsEFX}, \texttt{SmallN})]
+Given additive valuations $v : \operatorname{Fin} n \to \operatorname{Fin} m \to \mathbb{R}$ with $v_i(g) \ge 0$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $A : \operatorname{Fin} m \to \operatorname{Fin} n$ is \emph{EFX} (\texttt{IsEFX v A}) if for all $i, j \in \operatorname{Fin} n$ and every $g \in P_j(A)$,
+  \[
+    \operatorname{val}(v_i, P_i(A)) \ge \operatorname{val}(v_i, P_j(A) \setminus \{g\}).
+  \]
+  \item $A$ is \emph{EFR} if for all $i, j \in \operatorname{Fin} n$ with $P_j(A) \ne \emptyset$,
+  \[
+    \operatorname{val}(v_i, P_i(A)) \ge \left(1 - \frac{1}{|P_j(A)|}\right) \operatorname{val}(v_i, P_j(A)).
+  \]
+  \item The formal target \texttt{SmallN} asserts that for all $1 \le n \le 3$, all $m \in \mathbb{N}$, and all nonnegative additive valuations $v : \operatorname{Fin} n \to \operatorname{Fin} m \to \mathbb{R}_{\ge 0}$, there exists an EFR allocation $A : \operatorname{Fin} m \to \operatorname{Fin} n$.
+\end{enumerate}
+\end{definition}
+
+\begin{lemma}[EFX Implies EFR (\texttt{efx\_implies\_efr})]
+If $A : \operatorname{Fin} m \to \operatorname{Fin} n$ satisfies \texttt{IsEFX v A}, then $A$ is EFR.
+\end{lemma}
+
+\begin{proof}
+Fix $i, j \in \operatorname{Fin} n$ with $k = |P_j(A)| \ge 1$. Summing the EFX inequality $\operatorname{val}(v_i, P_i(A)) \ge \operatorname{val}(v_i, P_j(A)) - v_i(g)$ over all $g \in P_j(A)$ gives
+\[
+  k \cdot \operatorname{val}(v_i, P_i(A)) \;\ge\; k \cdot \operatorname{val}(v_i, P_j(A)) - \sum_{g \in P_j(A)} v_i(g) \;=\; (k - 1) \operatorname{val}(v_i, P_j(A)).
+\]
+Dividing both sides by $k > 0$ yields $\operatorname{val}(v_i, P_i(A)) \ge \left(1 - \frac{1}{k}\right)\operatorname{val}(v_i, P_j(A))$.
+\end{proof}
+
+\section{Proof Architecture: Non-Degenerate Perturbation and CGM Potential}
+
+A major technical obstacle in formalizing EFX proofs is tie-breaking: zero-valued goods and equal-valued distinct bundles proliferate edge cases in both Plaut--Roughgarden's cut-and-choose and Chaudhury--Garg--Mehlhorn's three-agent algorithm. The Lean~4 formalization eliminates all ties in one stroke via a binary-power perturbation, then executes a finite-state potential-maximization argument.
+
+Figure~\ref{fig:efr-arch} summarizes the four-stage proof architecture.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={rectangle, draw=brnavy, fill=brfill, rounded corners=4pt, text width=3.2cm, align=center, inner sep=5pt, thick, font=\small},
+  arr/.style={draw=brslate, thick, -{Latex[length=2.4mm]}}
+]
+\node[box] (p1) {\textbf{Stage 1: Perturbation}\\$v_i^\varepsilon(g) = v_i(g) + \varepsilon 2^g$\\(\texttt{exists\_nondeg\_delta})};
+\node[box, right=of p1] (p2) {\textbf{Stage 2: $n=1,2$ \& $m\le n$}\\Singleton \& Cut-and-Choose\\(\texttt{exists\_efx\_two\_nondeg})};
+\node[box, right=of p2] (p3) {\textbf{Stage 3: $n=3$ Potential}\\Max $\phi_3$ over $\operatorname{Inv}_3$\\(\texttt{step\_or\_efx})};
+\node[box, below=0.95cm of p2] (p4) {\textbf{Stage 4: Limit \& EFX $\Rightarrow$ EFR}\\Pigeonhole on $\varepsilon_k \to 0^+$ + \texttt{efx\_implies\_efr} $\Rightarrow$ \texttt{BR.solution}};
+
+\draw[arr] (p1) -- (p2);
+\draw[arr] (p2) -- (p3);
+\draw[arr] (p3.south) |- (p4.east);
+\draw[arr] (p2.south) -- (p4.north);
+\end{tikzpicture}
+\caption{Four-stage verification pipeline in \texttt{proofs/CS-J-FAIR-0020.regime-small-n.lean}.}
+\label{fig:efr-arch}
+\end{figure}
+
+\section{Complete Mathematical Proof and Intermediate Lemmas}
+
+\subsection{Stage 1: Binary-Power Perturbation to Non-Degenerate Valuations}
+
+\begin{definition}[Non-Degenerate Valuations (\texttt{NonDeg})]
+A valuation profile $v : \operatorname{Fin} n \to \operatorname{Fin} m \to \mathbb{R}$ is \emph{non-degenerate} if:
+\begin{enumerate}[leftmargin=1.8em]
+  \item Every good has strictly positive value for every agent: $v_i(g) > 0$ for all $i, g$.
+  \item Distinct bundles have distinct values for every agent: for all $i$ and all $S \ne T \subseteq \operatorname{Fin} m$, $\operatorname{val}(v_i, S) \ne \operatorname{val}(v_i, T)$.
+\end{enumerate}
+\end{definition}
+
+For any subset $S \subseteq \operatorname{Fin} m$, define its binary encoding $\operatorname{natPowSum}(S) = \sum_{g \in S} 2^g \in \mathbb{N}$ and real cast $\operatorname{powSum}(S) = \sum_{g \in S} 2^g \in \mathbb{R}$. Because $\sum_{j < k} 2^j = 2^k - 1 < 2^k$ (\texttt{sum\_two\_pow\_lt}), comparing the maximum element of the symmetric difference $S \triangle T$ proves that $\operatorname{natPowSum}$ is injective (\texttt{natPowSum\_injective}), so $\operatorname{powSum}(S) \ne \operatorname{powSum}(T)$ whenever $S \ne T$ (\texttt{powSum\_ne}).
+
+\begin{lemma}[Existence of Non-Degenerate Perturbation Window (\texttt{exists\_nondeg\_delta})]
+For any nonnegative valuation profile $v : \operatorname{Fin} n \to \operatorname{Fin} m \to \mathbb{R}_{\ge 0}$, define the perturbed profile $v^\varepsilon_i(g) := v_i(g) + \varepsilon \cdot 2^g$ for $\varepsilon > 0$. Then there exists $\delta > 0$ such that for every $\varepsilon \in (0, \delta)$, the profile $v^\varepsilon$ is non-degenerate.
+\end{lemma}
+
+\begin{proof}
+For every $i \in \operatorname{Fin} n$ and every pair of distinct subsets $S \ne T \subseteq \operatorname{Fin} m$, the equation $\operatorname{val}(v^\varepsilon_i, S) = \operatorname{val}(v^\varepsilon_i, T)$ is equivalent to
+\[
+  \operatorname{val}(v_i, S) - \operatorname{val}(v_i, T) \;=\; \varepsilon \bigl(\operatorname{powSum}(T) - \operatorname{powSum}(S)\bigr).
+\]
+Since $\operatorname{powSum}(T) - \operatorname{powSum}(S) \ne 0$, this linear equation has at most one positive root
+\[
+  \varepsilon_{i, S, T} \;=\; \frac{\operatorname{val}(v_i, S) - \operatorname{val}(v_i, T)}{\operatorname{powSum}(T) - \operatorname{powSum}(S)}.
+\]
+Because $\operatorname{Fin} n \times \mathcal{P}(\operatorname{Fin} m) \times \mathcal{P}(\operatorname{Fin} m)$ is finite, the set of strictly positive roots $\varepsilon_{i, S, T} > 0$ is finite. Choosing $\delta > 0$ strictly smaller than the minimum of all positive roots (or $\delta = 1$ if none exist) guarantees that for every $\varepsilon \in (0, \delta)$, we have $v^\varepsilon_i(g) \ge \varepsilon 2^g > 0$ and $\operatorname{val}(v^\varepsilon_i, S) \ne \operatorname{val}(v^\varepsilon_i, T)$ for all $S \ne T$.
+\end{proof}
+
+\begin{proposition}[Transfer from Non-Degenerate EFX to General EFR (\texttt{exists\_efr\_of\_nondeg\_efx})]
+Fix $n, m \in \mathbb{N}$. If every non-degenerate valuation profile admits an EFX allocation, then every nonnegative valuation profile $v$ admits an EFR allocation.
+\end{proposition}
+
+\begin{proof}
+Let $\delta > 0$ be given by \texttt{exists\_nondeg\_delta}. For each $k \in \mathbb{N}$, set $\varepsilon_k = \frac{\delta}{k + 2} \in (0, \delta)$. By hypothesis, each non-degenerate profile $v^{\varepsilon_k}$ admits an EFX allocation $A_k : \operatorname{Fin} m \to \operatorname{Fin} n$. Since the space of all allocations $\operatorname{Fin} m \to \operatorname{Fin} n$ is finite, the infinite pigeonhole principle supplies a single allocation $A^*$ that is EFX for $v^{\varepsilon_k}$ along infinitely many $k$ (and hence for arbitrarily small $\varepsilon > 0$).
+
+Fix any $i, j \in \operatorname{Fin} n$ and $g \in P_j(A^*)$. For arbitrarily small $\varepsilon > 0$,
+\[
+  \operatorname{val}(v_i, P_i(A^*)) + \varepsilon \operatorname{powSum}(P_i(A^*)) \;\ge\; \operatorname{val}(v_i, P_j(A^*) \setminus \{g\}) + \varepsilon \operatorname{powSum}(P_j(A^*) \setminus \{g\}).
+\]
+Letting $\varepsilon \to 0^+$ yields $\operatorname{val}(v_i, P_i(A^*)) \ge \operatorname{val}(v_i, P_j(A^*) \setminus \{g\})$. Thus $A^*$ is EFX for the original profile $v$, and by \texttt{efx\_implies\_efr} it is EFR for $v$.
+\end{proof}
+
+\subsection{Stage 2: Base Cases ($n = 1$, $m \le n$, and $n = 2$ Cut-and-Choose)}
+
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{$n = 1$ (\texttt{exists\_efx\_one}):} Give all $m$ goods to the unique agent $0$; EFX holds vacuously since $j = i = 0$ and removing a nonnegative good cannot increase value.
+  \item \textbf{$m \le n$ (\texttt{exists\_efx\_small\_m}):} Assign each good $g \in \operatorname{Fin} m$ to agent $g$ (via the injection $\operatorname{Fin} m \hookrightarrow \operatorname{Fin} n$). Every bundle has size $\le 1$, so deleting any good $g \in P_j(A)$ leaves the empty set of value $0 \le \operatorname{val}(v_i, P_i(A))$.
+  \item \textbf{$n = 2$ (\texttt{exists\_pr\_part2}, \texttt{exists\_efx\_two\_nondeg}):} Given a non-degenerate profile $v$ on two agents $\{0, 1\}$, consider all $2$-partitions $c : \operatorname{Fin} m \to \operatorname{Fin} 2$ and maximize the minimum bundle value $\operatorname{min}_2(v_0, c) = \min(\operatorname{val}(v_0, P_0(c)), \operatorname{val}(v_0, P_1(c)))$ of agent $0$ over the finite set of all $2$-partitions.
+\end{itemize}
+
+\begin{lemma}[Plaut--Roughgarden Max-Min Partition for $n = 2$ (\texttt{exists\_pr\_part2})]
+Let $w : \operatorname{Fin} m \to \mathbb{R}$ be non-degenerate ($w(g) > 0$ and distinct subsets have distinct values), and let $c^*$ maximize $\operatorname{min}_2(w, c)$. Then for every $i, j \in \{0, 1\}$ and every $g \in P_j(c^*)$, $\operatorname{val}(w, P_i(c^*)) \ge \operatorname{val}(w, P_j(c^*) \setminus \{g\})$.
+\end{lemma}
+
+\begin{proof}
+The case $i = j$ is immediate because $w(g) > 0$. For $i \ne j$, suppose for contradiction that $\operatorname{val}(w, P_i(c^*)) < \operatorname{val}(w, P_j(c^*) \setminus \{g\})$. Because $w(g) > 0$, we also have $\operatorname{val}(w, P_i(c^*)) < \operatorname{val}(w, P_j(c^*))$, so $\operatorname{min}_2(w, c^*) = \operatorname{val}(w, P_i(c^*))$. Move the single good $g$ from $P_j(c^*)$ to $P_i(c^*)$ to obtain a new partition $c'$. Then:
+\[
+  \operatorname{val}(w, P_i(c')) = \operatorname{val}(w, P_i(c^*)) + w(g) > \operatorname{min}_2(w, c^*), \qquad
+  \operatorname{val}(w, P_j(c')) = \operatorname{val}(w, P_j(c^*) \setminus \{g\}) > \operatorname{min}_2(w, c^*).
+\]
+Hence $\operatorname{min}_2(w, c') > \operatorname{min}_2(w, c^*)$, contradicting maximality of $c^*$.
+\end{proof}
+
+Applying \texttt{exists\_pr\_part2} to $w = v_0$ yields a partition $(P_0, P_1)$ that is EFX for agent $0$ regardless of which bundle agent $0$ receives. Letting agent $1$ choose her preferred bundle $\arg\max_{b \in \{0,1\}} \operatorname{val}(v_1, P_b)$ and giving agent $0$ the remaining bundle produces a complete EFX allocation (\texttt{exists\_efx\_two\_nondeg}).
+
+\subsection{Stage 3: Three-Agent EFX via the Chaudhury--Garg--Mehlhorn Potential}
+
+For $n = 3$ and $m \ge 3$ with non-degenerate valuations $v : \operatorname{Fin} 3 \to \operatorname{Fin} m \to \mathbb{R}$, say that bundle $i \in \operatorname{Fin} 3$ is \emph{EFX-feasible} for weight $w$ in partition $c : \operatorname{Fin} m \to \operatorname{Fin} 3$, written $\operatorname{efxFeas}_3(w, c, i)$, if
+\[
+  \forall j \in \operatorname{Fin} 3,\; \forall g \in P_j(c),\quad \operatorname{val}(w, P_i(c)) \ge \operatorname{val}(w, P_j(c) \setminus \{g\}).
+\]
+Note that every agent $a$'s favorite bundle $b^* = \arg\max_b \operatorname{val}(v_a, P_b(c))$ is automatically EFX-feasible for $v_a$ (\texttt{efxFeas3\_of\_max}), and if there exists a permutation $\sigma \in S_3$ such that $\operatorname{efxFeas}_3(v_a, c, \sigma(a))$ holds for all $a \in \{0, 1, 2\}$, then $A(g) = \sigma^{-1}(c(g))$ is a complete EFX allocation (\texttt{efx\_of\_matching}).
+
+\begin{definition}[Three-Agent Invariant $\operatorname{Inv}_3$ and Potential $\phi_3$]
+A $3$-partition $c : \operatorname{Fin} m \to \operatorname{Fin} 3$ satisfies the \emph{CGM invariant} $\operatorname{Inv}_3(v, c)$ if:
+\[
+  \operatorname{efxFeas}_3(v_0, c, 0) \;\wedge\; \operatorname{efxFeas}_3(v_0, c, 1) \;\wedge\; \bigl(\operatorname{efxFeas}_3(v_1, c, 2) \;\vee\; \operatorname{efxFeas}_3(v_2, c, 2)\bigr).
+\]
+Its \emph{potential} is $\phi_3(v, c) := \min\bigl(\operatorname{val}(v_0, P_0(c)),\; \operatorname{val}(v_0, P_1(c))\bigr)$.
+\end{definition}
+
+\begin{lemma}[Non-Emptiness of $\operatorname{Inv}_3$ (\texttt{exists\_pr\_part3}, \texttt{inv\_of\_efx\_agent0})]
+For $m \ge 3$ and non-degenerate $v$, there exists a partition $c_{\mathrm{init}}$ satisfying $\operatorname{Inv}_3(v, c_{\mathrm{init}})$ with $\phi_3(v, c_{\mathrm{init}}) > 0$.
+\end{lemma}
+
+\begin{proof}
+First, maximize $\operatorname{min}_3(v_0, c) = \min_{i \in \{0,1,2\}} \operatorname{val}(v_0, P_i(c))$ over all $3$-partitions $c$. Since $m \ge 3$ and $v_0 > 0$, there exists a partition with all three bundles nonempty, so the maximum $\operatorname{min}_3(v_0, c_0)$ is strictly positive. By the exact same single-good transfer argument as in $n = 2$ (extended to three bundles in \texttt{exists\_pr\_part3}), every bundle $i \in \{0,1,2\}$ is EFX-feasible for $v_0$ in $c_0$. Now let $b \in \{0,1,2\}$ maximize $\operatorname{val}(v_1, P_b(c_0))$ and apply the transposition $\sigma = (b\ 2)$ to relabel bundle $b$ as bundle $2$. Then $c_{\mathrm{init}} = \sigma \circ c_0$ still has all three bundles EFX-feasible for $v_0$ (hence bundles $0$ and $1$ are EFX-feasible for $v_0$), bundle $2$ is EFX-feasible for $v_1$, and $\phi_3(v, c_{\mathrm{init}}) \ge \operatorname{min}_3(v_0, c_0) > 0$.
+\end{proof}
+
+\begin{theorem}[CGM Potential-Improvement Dichotomy (\texttt{step\_or\_efx}, \texttt{exists\_efx\_three\_nondeg})]
+Let $c^*$ maximize $\phi_3(v, c)$ over the finite nonempty set $\{c : \operatorname{Inv}_3(v, c)\}$. Then $v$ admits a complete EFX allocation.
+\end{theorem}
+
+\begin{proof}
+By symmetry between agents $1$ and $2$ (\texttt{efx\_of\_swap\_agents}, \texttt{nondeg\_swap\_agents}), assume without loss of generality that $\operatorname{efxFeas}_3(v_1, c^*, 2)$ holds. By symmetry between bundles $0$ and $1$, assume $\operatorname{val}(v_0, P_0(c^*)) \le \operatorname{val}(v_0, P_1(c^*))$, so $\phi_3(v, c^*) = \operatorname{val}(v_0, P_0(c^*)) > 0$. Let $b_2 \in \{0,1,2\}$ be agent $2$'s favorite bundle under $c^*$.
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Immediate matching ($b_2 \in \{0, 1\}$):} Give bundle $b_2$ to agent $2$, bundle $2$ to agent $1$, and the remaining bundle $\{0, 1\} \setminus \{b_2\}$ to agent $0$. Every agent receives an EFX-feasible bundle, so \texttt{efx\_of\_matching} yields a complete EFX allocation!
+  \item \textbf{Contested bundle $2$ ($b_2 = 2$):} Both agents $1$ and $2$ find bundle $2$ EFX-feasible, while agent $2$ strictly prefers $P_2$ over $P_0$ and $P_1$ (by non-degeneracy). If either agent $1$ or agent $2$ finds $P_0$ or $P_1$ EFX-feasible, a matching immediately exists (\texttt{exists\_efx\_of\_inv\_branch}). Otherwise, \emph{both} agents $1$ and $2$ strictly envy $P_2 \setminus \{g\}$ from $P_0$ and $P_1$ for some goods $g \in P_2$.
+  \item \textbf{Minimal envious subset and potential increase (\texttt{exists\_min\_subset\_gt}, \texttt{obs7\_aux}, \texttt{case1\_improve}, \texttt{case2\_sub2c}):} Choose a minimal subset $S \subsetneq P_2$ such that $\operatorname{val}(v_a, S) > \max(\operatorname{val}(v_a, P_0), \operatorname{val}(v_a, P_1))$ for some $a \in \{1, 2\}$ (such an $S$ exists because removing a single good from $P_2$ still beats $P_0$ and $P_1$). Partitioning $P_2$ into $S$ and $R = P_2 \setminus S \ne \emptyset$ and redistributing $R$ into $P_0$ (or combining $P_0 \cup R$ against $P_1$ and $S$) either yields an immediate EFX triple (\texttt{efx\_of\_triple}) or constructs a new $3$-partition $c'$ satisfying $\operatorname{Inv}_3(v, c')$ with strictly larger potential $\phi_3(v, c') > \phi_3(v, c^*)$ (\texttt{case1\_improve} when $P_0 \cup R$ preserves feasibility, and \texttt{case2\_sub2c} via \texttt{obs7\_aux} when $P_1$ must be trimmed against $S$).
+\end{itemize}
+Because $c^*$ maximizes $\phi_3$ over the finite set $\{c : \operatorname{Inv}_3(v, c)\}$, no strictly improving $c'$ can exist, forcing \texttt{step\_or\_efx} to output a complete EFX allocation.
+\end{proof}
+
+Combining \texttt{exists\_efx\_one}, \texttt{exists\_efx\_small\_m}, \texttt{exists\_efx\_two\_nondeg}, and \texttt{exists\_efx\_three\_nondeg} with \texttt{exists\_efr\_of\_nondeg\_efx} establishes \texttt{SmallN} (\texttt{small\_n\_aux}, \texttt{BR.solution}).
+
+
+\subsection{Detailed Case Analysis of the Three-Agent Potential Step}
+
+To make the Chaudhury--Garg--Mehlhorn three-agent proof completely self-contained, we unpack the three core technical lemmas inside \texttt{step\_or\_efx}: minimal envious subset extraction (\texttt{exists\_min\_subset\_gt}), Observation~7 (\texttt{obs7\_aux}), and the two-branch potential increase (\texttt{case1\_improve} and \texttt{case2\_sub2c}).
+
+\begin{lemma}[Minimal Envious Subset Property (\texttt{exists\_min\_subset\_gt})]
+Let $w : \operatorname{Fin} m \to \mathbb{R}$ satisfy $w(g) > 0$ for all $g$, let $B \subseteq \operatorname{Fin} m$ be a finite set of goods, and let $t \in \mathbb{R}$ satisfy $\operatorname{val}(w, B) > t$. Then there exists a subset $S \subseteq B$ such that:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $\operatorname{val}(w, S) > t$, and
+  \item for every $g \in S$, $\operatorname{val}(w, S \setminus \{g\}) \le t$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Consider the nonempty finite family $\mathcal{F} = \{S \subseteq B : \operatorname{val}(w, S) > t\}$ (nonempty because $B \in \mathcal{F}$). Choose $S \in \mathcal{F}$ of minimum cardinality $|S|$. For any $g \in S$, $|S \setminus \{g\}| = |S| - 1 < |S|$, so $S \setminus \{g\} \notin \mathcal{F}$, which means $\operatorname{val}(w, S \setminus \{g\}) \le t$.
+\end{proof}
+
+Notice the fairness meaning of property~(2): if an agent with valuation $w$ receives a bundle of value at least $t$, then that agent is \emph{automatically EFX-satisfied} with respect to $S$! In the three-agent proof, we apply this lemma to the contested bundle $P_2(c^*)$ with threshold $t_a = \max(\operatorname{val}(v_a, P_0), \operatorname{val}(v_a, P_1))$ for each envious agent $a \in \{1, 2\}$.
+
+\begin{lemma}[Observation 7: Trimming and Champion Reallocation (\texttt{obs7\_aux}, \texttt{efx\_of\_triple})]
+Suppose $c^*$ satisfies $\operatorname{Inv}_3(v, c^*)$ with $\operatorname{efxFeas}_3(v_1, c^*, 2)$ and $\operatorname{val}(v_0, P_0) \le \operatorname{val}(v_0, P_1)$, and suppose no permutation $\sigma \in S_3$ yields an immediate EFX matching from $c^*$. Let $S \subsetneq P_2$ be a minimal subset such that some agent $a \in \{1, 2\}$ strictly prefers $S$ over both $P_0$ and $P_1$, and let $R = P_2 \setminus S \ne \emptyset$. Consider the three candidate bundles $(P_0 \cup R, P_1, S)$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Case 1 (\texttt{case1\_improve}):} If $P_0 \cup R$ does not break agent $0$'s EFX-feasibility on $P_1$ (i.e., for every $g \in P_0 \cup R$, $\operatorname{val}(v_0, P_1) \ge \operatorname{val}(v_0, (P_0 \cup R) \setminus \{g\})$), then either $(P_0 \cup R, P_1, S)$ directly admits a complete EFX matching (\texttt{efx\_of\_triple}), or relabeling the two bundles $P_0 \cup R$ and $P_1$ as bundles $0, 1$ and $S$ as bundle $2$ preserves $\operatorname{Inv}_3(v, c')$ while strictly increasing the potential:
+  \[
+    \phi_3(v, c') = \min\bigl(\operatorname{val}(v_0, P_0 \cup R),\; \operatorname{val}(v_0, P_1)\bigr) > \operatorname{val}(v_0, P_0) = \phi_3(v, c^*),
+  \]
+  where the strict inequality uses $R \ne \emptyset$, $v_0 > 0$, and non-degeneracy $\operatorname{val}(v_0, P_0) < \operatorname{val}(v_0, P_1)$ (since $P_0 \ne P_1$ are disjoint nonempty bundles).
+  \item \textbf{Case 2 (\texttt{case2\_sub2c}):} Suppose instead that agent $0$ strictly envies $(P_0 \cup R) \setminus \{g\}$ from $P_1$ for some $g \in P_0 \cup R$. Then $\operatorname{val}(v_0, P_0 \cup R) > \operatorname{val}(v_0, P_1) > \operatorname{val}(v_0, P_0)$. Applying \texttt{exists\_min\_subset\_gt} to $P_0 \cup R$ under $v_0$ with threshold $\operatorname{val}(v_0, P_1)$ extracts a minimal subset $Z \subseteq P_0 \cup R$ with $\operatorname{val}(v_0, Z) > \operatorname{val}(v_0, P_1)$ and $\operatorname{val}(v_0, Z \setminus \{g\}) \le \operatorname{val}(v_0, P_1)$ for all $g \in Z$. Moving the leftover $L = (P_0 \cup R) \setminus Z$ into $S$ produces the triple $(Z, P_1, S \cup L)$:
+  \begin{itemize}[leftmargin=1.5em]
+    \item Agent $0$ finds $Z$ and $P_1$ EFX-feasible against each other and strictly prefers both over $P_0$, raising the minimum of bundles $0$ and $1$ to at least $\operatorname{val}(v_0, P_1) > \operatorname{val}(v_0, P_0)$.
+    \item If agent $0$ also finds $Z$ and $P_1$ EFX-feasible against $S \cup L$, then either a matching exists or $\operatorname{Inv}_3$ holds with strictly higher $\phi_3$.
+    \item Otherwise, \texttt{obs7\_aux} and \texttt{case2\_sub2c} trim $S \cup L$ to a minimal subset $T$ preferred by the non-champion agent, proving that every remaining subcase either outputs a complete EFX allocation or strictly increases $\phi_3$ while maintaining $\operatorname{Inv}_3$.
+  \end{itemize}
+\end{enumerate}
+\end{lemma}
+
+This finite-set maximum formulation in Lean~4 (\texttt{Finset.exists\_max\_image invSet (phi3 v) hne}) is substantially cleaner to formalize than an imperative while-loop: instead of proving termination via a well-founded recursion measure on real numbers, the formalization simply selects a global maximizer $c^*$ of $\phi_3$ over the finite nonempty set $\mathrm{invSet} = \{c : \operatorname{Fin} m \to \operatorname{Fin} 3 \mid \operatorname{Inv}_3(v, c)\}$ and derives a contradiction from any strict improvement $\phi_3(v, c') > \phi_3(v, c^*)$.
+
+\section{Worked Three-Agent Example and Potential Progression}
+
+To illustrate the invariant $\operatorname{Inv}_3$, potential $\phi_3$, and the EFX-to-EFR margin concretely, consider $n = 3$ agents and $m = 4$ goods $\{g_0, g_1, g_2, g_3\}$ with non-degenerate additive valuations in Table~\ref{tab:efr-example}.
+
+\begin{table}[h]
+\centering
+\caption{Worked $3$-agent, $4$-good instance illustrating $\operatorname{Inv}_3$, $\phi_3$, and the EFX $\Rightarrow$ EFR guarantee.}
+\label{tab:efr-example}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Agent & $g_0$ & $g_1$ & $g_2$ & $g_3$ \\
+\midrule
+Agent $0$ ($v_0$) & $10$ & $9$ & $6$ & $5$ \\
+Agent $1$ ($v_1$) & $3$ & $4$ & $11$ & $12$ \\
+Agent $2$ ($v_2$) & $4$ & $3$ & $12$ & $11$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Initial max-min partition for agent $0$:} Splitting $\{g_0, g_1, g_2, g_3\}$ into $P_0 = \{g_1\}$ ($v_0 = 9$), $P_1 = \{g_0\}$ ($v_0 = 10$), and $P_2 = \{g_2, g_3\}$ ($v_0 = 11$) achieves $\operatorname{min}_3(v_0) = 9$, which is optimal since any $3$-partition has a singleton of value $\le 10$ and at most one singleton can be $\{g_0\}$. For agent $0$, removing any good from $P_2$ leaves value $\le 6 < 9$, so all three bundles are EFX-feasible for $v_0$.
+  \item \textbf{Contested bundle $2$:} Both agents $1$ and $2$ strongly prefer $P_2 = \{g_2, g_3\}$ ($v_1(P_2) = 23$, $v_2(P_2) = 23$) and even after deleting one good from $P_2$, they value the remainder at $11$ or $12$, exceeding $v_1(P_0) = 4$, $v_1(P_1) = 3$, $v_2(P_0) = 3$, and $v_2(P_1) = 4$. Thus $\operatorname{Inv}_3$ holds with $\phi_3 = \min(9, 10) = 9$, and no matching exists yet.
+  \item \textbf{Potential-increasing transfer (\texttt{case1\_improve}):} Take the minimal subset $S = \{g_2\} \subsetneq P_2$ ($v_2(S) = 12 > 4$) and move $R = \{g_3\}$ from $P_2$ into $P_0$, producing the new partition
+  \[
+    P'_0 = \{g_1, g_3\} \;(v_0 = 14), \qquad P'_1 = \{g_0\} \;(v_0 = 10), \qquad P'_2 = \{g_2\} \;(v_0 = 6).
+  \]
+  Now $\phi_3$ increases strictly from $9$ to $\min(14, 10) = 10$! Moreover, agent $1$ now values $P'_0 = \{g_1, g_3\}$ at $16 > 11 = v_1(P'_2)$, agent $2$ values $P'_2 = \{g_2\}$ at $12$ (and after deleting $g_3$ from $P'_0$, $v_2(\{g_1\}) = 3 \le 12$; after deleting $g_1$, $v_2(\{g_3\}) = 11 \le 12$), and agent $0$ values $P'_1 = \{g_0\}$ at $10$ (and after deleting either good from $P'_0$, $v_0 \le 9 \le 10$).
+  \item \textbf{Final EFX and EFR allocation:} Assigning $A_0 = \{g_0\}$, $A_1 = \{g_1, g_3\}$, $A_2 = \{g_2\}$ is EFX for all three agents, and hence satisfies the EFR inequality with strict slack: for agent $0$ against $A_1$, $v_0(A_0) = 10 > \left(1 - \frac{1}{2}\right)(14) = 7$; for agent $2$ against $A_1$, $v_2(A_2) = 12 > \left(1 - \frac{1}{2}\right)(14) = 7$.
+\end{enumerate}
+
+
+\subsection{Why Maximum Nash Social Welfare Does Not Imply EFR}
+
+A classical result of Caragiannis et al.\ \cite{Caragiannis2019} shows that every allocation maximizing the Nash social welfare $\prod_{i=1}^n v_i(A_i)$ is automatically EF1 (and Pareto optimal). One might hope that Maximum Nash Social Welfare (MNW) also guarantees EFR, which would immediately settle EFR existence for all $n \ge 1$. Farhadi et al.\ \cite{Farhadi2020} proved that MNW fails to imply EFR, as demonstrated by the following explicit $2$-agent, $4$-good instance.
+
+\begin{example}[Unique MNW Allocation Violating EFR]
+Consider $n = 2$ agents and $m = 4$ goods $\{g_0, g_1, g_2, g_3\}$ with additive valuations
+\[
+  v_0 = (1.9,\; 1.9,\; 0.5,\; 0.5), \qquad v_1 = (0,\; 100,\; 40,\; 40).
+\]
+Evaluate the Nash social welfare $v_0(A_0) \cdot v_1(A_1)$ over all partitions with $g_0 \in A_0$ (since $v_1(g_0) = 0$):
+\begin{itemize}[leftmargin=1.8em]
+  \item $A_0 = \{g_0\},\; A_1 = \{g_1, g_2, g_3\}$: $v_0(A_0) \cdot v_1(A_1) = 1.9 \times 180 = \mathbf{342}$.
+  \item Moving $g_2$ (or $g_3$) to $A_0$: $2.4 \times 140 = 336 < 342$.
+  \item Moving $\{g_2, g_3\}$ to $A_0$: $2.9 \times 100 = 290 < 342$.
+  \item Moving $g_1$ to $A_0$: $3.8 \times 80 = 304 < 342$.
+  \item Moving $\{g_1, g_2\}$ to $A_0$: $4.3 \times 40 = 172 < 342$.
+\end{itemize}
+Thus $A^* = (\{g_0\}, \{g_1, g_2, g_3\})$ is the \emph{unique} MNW allocation. It is indeed EF1 because deleting $g_1$ from $A_1$ leaves $v_0(\{g_2, g_3\}) = 1.0 \le 1.9 = v_0(A_0)$. Yet $A^*$ \emph{fails EFR}:
+\[
+  v_0(A_0) = 1.9 \;<\; \left(1 - \frac{1}{3}\right) v_0(A_1) = \frac{2}{3} \cdot 2.9 = 1.9333\dots
+\]
+By contrast, the allocation $A^{\mathrm{EFX}} = (\{g_0, g_2\}, \{g_1, g_3\})$ is both EFX and EFR ($v_0(A_0) = 2.4 \ge 1.9 = \max(v_0(g_1), v_0(g_3))$ and $v_1(A_1) = 140 > 40 = v_1(A_0)$).
+\end{example}
+
+This separation explains why the Lean~4 proof of \texttt{CS-J-FAIR-0020} cannot rely on Nash social welfare and must instead formalize the full Plaut--Roughgarden and Chaudhury--Garg--Mehlhorn EFX machinery.
+
+
+\subsection{Complete Proof of Binary-Power Injectivity (\texttt{natPowSum\_injective})}
+
+Because the entire non-degeneracy reduction rests on the fact that $\operatorname{powSum}(S) \ne \operatorname{powSum}(T)$ whenever $S \ne T$, we record the self-contained proof formalized in \texttt{sum\_two\_pow\_lt}, \texttt{natPowSum\_lt\_pow}, and \texttt{natPowSum\_injective}.
+
+\begin{lemma}[Geometric-Series Dominance (\texttt{sum\_two\_pow\_lt}, \texttt{natPowSum\_lt\_pow})]
+For every natural number $k \in \mathbb{N}$, $\sum_{j=0}^{k-1} 2^j < 2^k$. Consequently, for any subset $S \subseteq \operatorname{Fin} m$ whose elements all satisfy $g < k$, $\operatorname{natPowSum}(S) = \sum_{g \in S} 2^g < 2^k$.
+\end{lemma}
+
+\begin{proof}
+By induction on $k$: for $k = 0$ the empty sum is $0 < 1 = 2^0$; for the inductive step,
+\[
+  \sum_{j=0}^{k} 2^j = \left(\sum_{j=0}^{k-1} 2^j\right) + 2^k < 2^k + 2^k = 2^{k+1}.
+\]
+If every $g \in S$ satisfies $g < k$, then $S$ embeds into $\{0, \dots, k-1\}$, so $\sum_{g \in S} 2^g \le \sum_{j=0}^{k-1} 2^j < 2^k$.
+\end{proof}
+
+\begin{proposition}[Injectivity of Binary Subset Encoding (\texttt{natPowSum\_injective})]
+For all $S, T \subseteq \operatorname{Fin} m$, if $\operatorname{natPowSum}(S) = \operatorname{natPowSum}(T)$, then $S = T$.
+\end{proposition}
+
+\begin{proof}
+Suppose for contradiction that $S \ne T$. Then the symmetric difference $D = (S \setminus T) \cup (T \setminus S)$ is nonempty; let $k = \max D$. Without loss of generality, assume $k \in S \setminus T$. Split $S$ and $T$ into elements strictly larger than $k$ (where $S_{>k} = T_{>k}$ by maximality of $k$) and elements at most $k$. Canceling the identical tail sum $\sum_{g \in S_{>k}} 2^g = \sum_{g \in T_{>k}} 2^g$ from $\operatorname{natPowSum}(S) = \operatorname{natPowSum}(T)$ yields
+\[
+  2^k \;\le\; \sum_{g \in S,\; g \le k} 2^g \;=\; \sum_{g \in T,\; g < k} 2^g \;<\; 2^k,
+\]
+where the final strict inequality follows from \texttt{natPowSum\_lt\_pow}. This contradiction proves $S = T$.
+\end{proof}
+
+\subsection{Summary of Regime Dispatch in \texttt{small\_n\_aux}}
+
+Table~\ref{tab:regime-dispatch} summarizes how the top-level theorem \texttt{small\_n\_aux} dispatches every valid pair $(n, m)$ with $1 \le n \le 3$ to its dedicated existence lemma before invoking \texttt{exists\_efr\_of\_nondeg\_efx}.
+
+\begin{table}[h]
+\centering
+\caption{Complete case dispatch in \texttt{small\_n\_aux} for $1 \le n \le 3$.}
+\label{tab:regime-dispatch}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Case & Lean Lemma & Core Mechanism & Perturbation Needed? \\
+\midrule
+$n = 1$, any $m$ & \texttt{exists\_efx\_one} & Assign all goods to agent $0$ & No (direct) \\
+$m \le n$ & \texttt{exists\_efx\_small\_m} & At most one good per agent & No (direct) \\
+$n = 2$, $m \ge 2$ & \texttt{exists\_efx\_two\_nondeg} & Max-min $2$-partition + chooser & Yes (\texttt{NonDeg}) \\
+$n = 3$, $m \ge 3$ & \texttt{exists\_efx\_three\_nondeg} & Max $\phi_3$ over $\operatorname{Inv}_3$ (CGM) & Yes (\texttt{NonDeg}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/CS-J-FAIR-0020.regime-small-n.lean} (commit \texttt{1eb2f19db48f56e7e021a23dce839d89c91d0a47}) spans 1,502 lines and 64 declarations, culminating in \texttt{theorem BR.solution}. Table~\ref{tab:inv-fair20} catalogs all verified layers.
+
+\begin{table}[h]
+\centering
+\caption{Declaration inventory of \texttt{proofs/CS-J-FAIR-0020.regime-small-n.lean}.}
+\label{tab:inv-fair20}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Count & Key Lean 4 Declarations \\
+\midrule
+Bundle arithmetic \& EFX$\Rightarrow$EFR & 10 & \texttt{val}, \texttt{part}, \texttt{IsEFX}, \texttt{val\_erase}, \texttt{val\_insert}, \texttt{efx\_implies\_efr} \\
+Binary-power perturbation & 9 & \texttt{natPowSum}, \texttt{natPowSum\_injective}, \texttt{NonDeg}, \texttt{exists\_nondeg\_delta}, \texttt{exists\_efr\_of\_nondeg\_efx} \\
+Base cases ($n=1,2$, $m \le n$) & 10 & \texttt{exists\_efx\_one}, \texttt{exists\_efx\_small\_m}, \texttt{part2}, \texttt{exists\_pr\_part2}, \texttt{exists\_efx\_two\_nondeg} \\
+Three-agent partition tools & 14 & \texttt{efxFeas3}, \texttt{min3}, \texttt{exists\_pr\_part3}, \texttt{Inv3}, \texttt{phi3}, \texttt{efx\_of\_matching} \\
+CGM potential \& main proof & 21 & \texttt{inv\_of\_efx\_agent0}, \texttt{efx\_of\_triple}, \texttt{obs7\_aux}, \texttt{case1\_improve}, \texttt{case2\_sub2c}, \texttt{step\_or\_efx}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51803314130}), confirming exact type match against \nolinkurl{Boundless.Problems.Curated.EnvyFreeRandomGood.SmallN}, zero \texttt{sorry}, and standard Lean axioms only.
+
+\section{Implications and Open Directions}
+
+This machine-verified formalization establishes both a self-contained Lean~4 proof of the celebrated Chaudhury--Garg--Mehlhorn three-agent EFX theorem \cite{ChaudhuryGargMehlhorn2020} and the $1 \le n \le 3$ regime of EFR existence. Key open directions include:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{EFR existence for $n \ge 4$ agents (Open Problem~7 of \cite{Amanatidis2022}):} Because EFR averages over all single-good deletions rather than taking the worst-case deletion, EFR may admit a direct existence proof for $n \ge 4$ via probabilistic rounding, envy-graph invariants, or fractional-to-integral methods even before EFX for $n = 4$ is settled.
+  \item \textbf{Tightening approximate EFR in polynomial time:} Closing the gap between the $0.73$-EFR polynomial-time guarantee of Farhadi et al.\ \cite{Farhadi2020} and exact $1$-EFR for $n \ge 4$ remains open.
+  \item \textbf{Reusable Mathlib fair-division infrastructure:} The perturbation framework (\texttt{exists\_nondeg\_delta}) and finite-partition potential machinery in this proof are directly reusable for formalizing EFX with charity, EF1+PO, and bi-valued EFX in Lean~4.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
