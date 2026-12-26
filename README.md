@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 240"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 226"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 227"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 240 merged proofs · 226 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 240 merged proofs · 227 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,829 open · 107 partial · 155 claimed · 46 known · 62 solved · 67 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**240 community-verified proof(s) merged** · **62** solved · **107** partial · **67** refuted · **226** PDF preprint(s)
+**240 community-verified proof(s) merged** · **62** solved · **107** partial · **67** refuted · **227** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-E-STRM-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0100) | Can Reed–Solomon codeword testing with $k=\tau_1=\sqrt n$ be done in one pass with $o(\sqrt n)… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0100.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51936905309) · [PDF](preprints/CS-E-STRM-0100-Refutation-One-Pass-Sublinear-Space-Reed-Solomon-Codeword-Testing-December-26-2026/article.pdf) |
-| [`CS-H-ROB-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0013) | Online search for a hyperplane in $\mathbb R^d$: is the optimal competitive ratio $\Theta(d^{3… | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0013.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790875921) |
+| [`CS-H-ROB-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0013) | Online search for a hyperplane in $\mathbb R^d$: is the optimal competitive ratio $\Theta(d^{3… | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0013.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790875921) · [PDF](preprints/CS-H-ROB-0013-Cross-Polytope-Upper-Bound-High-Dimensional-Sphere-Inspection-December-25-2026/article.pdf) |
 | [`CS-C-CRYP-0222`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0222) | Is the DDT-equivalence class of a permutation with pairwise distinct DDT rows trivial (Boura–C… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0222/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931095285) |
 | [`CS-A-SYS-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0010) | Does Reduce-Max achieve backlog 2 in bamboo trimming? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931089936) · [PDF](preprints/CS-A-SYS-0010-Refuting-Backlog-Two-Reduce-Max-Bamboo-Trimming-December-26-2026/article.pdf) |
 | [`CS-F-GRPH-0455`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0455) | Transferring completely independent spanning trees from hypercubes to dual-cubes | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0455/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931093510) · [PDF](preprints/CS-F-GRPH-0455-Completely-Independent-Spanning-Trees-Hypercubes-To-Dual-Cubes-December-26-2026/article.pdf) |
