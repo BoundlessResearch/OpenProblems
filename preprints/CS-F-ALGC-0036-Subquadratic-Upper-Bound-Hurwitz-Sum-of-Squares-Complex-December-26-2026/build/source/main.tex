@@ -1,0 +1,443 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\setlist[itemize]{itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{itemsep=2pt,topsep=4pt}
+
+\title{A Machine-Checked Subquadratic Upper Bound for Hurwitz's Complex Sum-of-Squares Problem via Iterated Hurwitz--Radon Families}
+\author{Boundless Research Team\thanks{\textbf{Attribution and Provenance.} Problem ID: \texttt{CS-F-ALGC-0036} (Track: \texttt{upper}; Status: \texttt{partial}). Proof and Lean~4 solution authored by \texttt{tonerio}. Problem formalization (\texttt{Boundless.Problems.Curated.HurwitzSumOfSquares}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Disclosed AI or automated tools: none disclosed in repository metadata. Problem Sponsor: none registered. Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789516849}. \textbf{Intellectual Property Notice.} This technical report documents and communicates a community-verified formal proof; it does not claim or supersede the primary authorship or inventorship of the solution author.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 proof resolving the \texttt{upper} track of Hurwitz's complex sum-of-squares problem (\texttt{CS-F-ALGC-0036}). Let $\sigma(n)$ denote the minimum number $s$ of bilinear forms $f_1, \dots, f_s \in \mathbb{C}[x_1, \dots, x_n, y_1, \dots, y_n]$ satisfying the composition identity $(x_1^2 + \dots + x_n^2)(y_1^2 + \dots + y_n^2) = f_1^2 + \dots + f_s^2$. While Hurwitz's classical 1898 theorem shows $\sigma(n) = n$ if and only if $n \in \{1, 2, 4, 8\}$, and the trivial expansion gives $\sigma(n) \le n^2$, Hrube\v{s}, Wigderson, and Yehudayoff (2010) linked superlinear lower bounds $\sigma(n) = \Omega(n^{1+\varepsilon})$ to lower bounds for non-commutative arithmetic circuits, and Golovnev, Ilango, Impagliazzo, Kabanets, Kolokolova, and Tal (2024) recently broke the quadratic barrier with the first subquadratic upper bound $\sigma(n) = O(n^{1.62})$. Our $1{,}419$-line Lean~4 proof formalizes this subquadratic upper bound in full: starting from $2 \times 2$ Pauli-like matrices, it builds an explicit $16 \times 16$ skew-symmetric anticommuting Hurwitz--Radon family of size $8$, iterates via Kronecker products to obtain $8r$ anticommuting orthogonal matrices of order $16^r$, extracts parity-constrained subset products satisfying pairwise anticommutation, constructs an exact rational binomial-polynomial representation of the $0/1$ parity indicator over $\mathbb{C}$, and bounds the resulting binomial tail to prove $\sigma(n) \le C\, n^{1.62}$ for all $n \ge 1$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In 1898, Adolf Hurwitz posed a foundational question in algebra and quadratic forms: for which integers $n$ and $s$ does there exist a polynomial identity
+\begin{equation}\label{eq:hurwitz-sos}
+  (x_1^2 + x_2^2 + \dots + x_n^2)(y_1^2 + y_2^2 + \dots + y_n^2)
+  = f_1(x, y)^2 + f_2(x, y)^2 + \dots + f_s(x, y)^2,
+\end{equation}
+where each $f_k(x, y) = \sum_{i,j=1}^n c^{(k)}_{ij} x_i y_j$ is a bilinear form with coefficients in $\mathbb{C}$? Let $\sigma(n)$ denote the minimum such $s$.
+
+\subsection{From Classical Division Algebras to Algebraic Circuit Complexity}
+
+Hurwitz's 1898 theorem settled the exact case $s = n$: $\sigma(n) = n$ holds if and only if $n \in \{1, 2, 4, 8\}$, corresponding to the real, complex, quaternion, and octonion norm-multiplicative algebras. Over $\mathbb{R}$, the Adem--Lam--Yiu and Hurwitz--Radon theory yields sharp bounds for small $n$, whereas over $\mathbb{C}$ (where $-1$ has a square root $i$, dramatically enlarging the space of bilinear decompositions) the asymptotic growth of $\sigma(n)$ remained largely mysterious for over a century.
+
+In 2010, Hrube\v{s}, Wigderson, and Yehudayoff~\cite{hwy2010} proved a remarkable complexity-theoretic bridge: establishing a strong superlinear lower bound $\sigma(n) \ge n^{1 + \varepsilon}$ (for any constant $\varepsilon > 0$) would yield an explicit exponential lower bound for \emph{non-commutative} arithmetic circuits computing the permanent—a major open frontier in algebraic complexity. Subsequent work (including multiquadratic extensions~\cite{multiquad2025}) deepened this connection to $\mathrm{VNC}^1 \neq \mathrm{VNP}$.
+
+On the upper-bound side, for more than a century the best general bound over $\mathbb{C}$ was the trivial $n^2$ expansion (taking the $n^2$ monomials $x_i y_j$), improved only by constant factors (such as $n^2/2$ via complex $2$-square identities or $O(n^2 / \log n)$ via classical Hurwitz--Radon blocks). In 2024, Golovnev, Ilango, Impagliazzo, Kabanets, Kolokolova, and Tal~\cite{golovnev2024} achieved a breakthrough: by combining iterated Hurwitz--Radon Clifford matrix families with parity-filtered subset products and complex square-root polynomial interpolation, they proved the first genuinely \emph{subquadratic} upper bound $\sigma(n) = O(n^{1.62})$ over $\mathbb{C}$.
+
+\begin{table}[ht]
+\centering
+\caption{Historical progression of bounds on Hurwitz's complex sum-of-squares function $\sigma(n)$.}
+\label{tab:hurwitz-landscape}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result / Reference & Bound on $\sigma(n)$ over $\mathbb{C}$ & Key Technique \\
+\midrule
+Hurwitz (1898) & $\sigma(n) = n \iff n \in \{1,2,4,8\}$ & Hurwitz--Radon matrix equations \\
+Trivial expansion & $\sigma(n) \le n^2$ & Monomials $f_{ij} = x_i y_j$ \\
+Hrube\v{s}--Wigderson--Yehudayoff~\cite{hwy2010} & Lower bound $\Omega(n^{1+\varepsilon}) \implies$ NC lower bounds & Non-commutative circuit reduction \\
+Golovnev et al.~\cite{golovnev2024} & $\sigma(n) = O(n^{1.62})$ & Clifford subset products + parity polynomial \\
+\textbf{This formalization (\texttt{CS-F-ALGC-0036})} & $\mathbf{\exists C > 0,\ \forall n \ge 1,\ \sigma(n) \le C n^{1.62}}$ & \textbf{Complete Lean~4 proof ($1{,}419$ lines)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $\mathrm{Mat}(n) \coloneqq \mathrm{Fin}\,n \to \mathrm{Fin}\,n \to \mathbb{C}$ denote the algebra of $n \times n$ complex matrices with multiplication $\mathrm{matMul}$, transpose $A^\top = \mathrm{matTrans}(A)$, identity $I_n = \mathrm{matId}(n)$, and Kronecker product $A \otimes B = \mathrm{matKron}(A, B) \in \mathrm{Mat}(mn)$ indexed via the canonical bijection $\mathrm{finProdFinEquiv} : \mathrm{Fin}\,m \times \mathrm{Fin}\,n \simeq \mathrm{Fin}(mn)$.
+
+\begin{definition}[Complex sum-of-squares identity \texttt{HasIdentity}]\label{def:has-identity}
+For $n, s \in \mathbb{N}$, the predicate $\mathrm{HasIdentity}(n, s)$ asserts the existence of $s$ bilinear forms $f_1, \dots, f_s$ over $\mathbb{C}$ in $x \in \mathbb{C}^n$ and $y \in \mathbb{C}^n$ satisfying~\eqref{eq:hurwitz-sos} identically. Equivalently, there exist $n \times s$ matrices $A_1, \dots, A_n$ (where column $k$ of $A_i$ holds the coefficients of $x_i y_j$ in $f_k$) satisfying the \emph{Hurwitz matrix equations}:
+\begin{equation}\label{eq:hurwitz-mat}
+  A_i A_i^\top = I_n \quad (\forall i), \qquad
+  A_i A_j^\top + A_j A_i^\top = 0 \quad (\forall i \neq j).
+\end{equation}
+\end{definition}
+
+\begin{definition}[Skew-symmetric Hurwitz--Radon family \texttt{HRFamily}]\label{def:hr-family}
+A \emph{Hurwitz--Radon family} of order $n$ and size $t$, written $\mathrm{HRFamily}(n, t)$, is a tuple of $t$ complex $n \times n$ matrices $E_0, \dots, E_{t-1} \in \mathrm{Mat}(n)$ satisfying for all $a, b \in \mathrm{Fin}\,t$:
+\begin{align}
+  E_a^\top &= -E_a, \label{eq:hr-skew} \\
+  E_a^2 &= -I_n, \label{eq:hr-sq} \\
+  E_a E_b &= -E_b E_a \qquad (a \neq b). \label{eq:hr-anti}
+\end{align}
+From~\eqref{eq:hr-skew} and~\eqref{eq:hr-sq}, every generator is complex-orthogonal: $E_a E_a^\top = -E_a^2 = I_n$ (\texttt{HRFamily.orth}).
+\end{definition}
+
+\begin{theorem}[Formalized subquadratic upper bound for Hurwitz's problem]\label{thm:main-hurwitz}
+There exists a real constant $C > 0$ such that for every integer $n \ge 1$, there exists $s \in \mathbb{N}$ satisfying $\mathrm{HasIdentity}(n, s)$ and
+\[
+  s \le C\, n^{1.62}.
+\]
+Consequently, $\sigma(n) = O(n^{1.62})$ over $\mathbb{C}$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+\subsection{Why Classical Hurwitz--Radon Families Alone Only Give $O(n^2 / \log n)$}
+
+The classical Radon--Hurwitz number $\rho(n)$ bounds the maximum size $t$ of a \emph{real} orthogonal anticommuting family of $n \times n$ matrices by $\rho(n) \le 2 \log_2 n + 2$. In particular, for $n = 16^r = 2^{4r}$, a classical Hurwitz--Radon family provides only $t = 8r = 2 \log_2 n$ matrices. Using these directly as $A_1, \dots, A_t$ handles only $2 \log_2 n$ variables in $x$, requiring $O(n / \log n)$ blocks and thus $s = O(n^2 / \log n)$ squares—still nearly quadratic.
+
+\subsection{Breaking the Quadratic Barrier via Subset Products and Parity Interpolation}
+
+The Golovnev et al.~\cite{golovnev2024} breakthrough—formalized end-to-end in \texttt{CS-F-ALGC-0036.upper.lean}—amplifies $t = 8r$ Clifford generators into $\binom{8r}{k} \ge 16^r = n$ pairwise \emph{anticommuting} matrices by taking ordered products $E_A = \prod_{a \in A} E_a$ over $k$-element subsets $A \subseteq \{0, \dots, 8r-1\}$!
+
+The catch is that two $k$-subset products $E_A$ and $E_B$ do not always anticommute: their commutation sign depends on the parity of $|A \cap B|$! Specifically, for $k$-element subsets $A, B \subseteq \mathrm{Fin}\,t$:
+\[
+  E_A E_B^\top + E_B E_A^\top =
+  \begin{cases}
+    2 I_n, & \text{if } A = B, \\
+    0, & \text{if } |A \cap B| \not\equiv k \pmod{2}, \\
+    \pm 2 E_A E_B^\top \neq 0, & \text{if } A \neq B \text{ and } |A \cap B| \equiv k \pmod{2}.
+  \end{cases}
+\]
+How do we kill the unwanted nonzero cross-terms when $|A \cap B| \equiv k \pmod{2}$ while keeping the diagonal term $A = B$ equal to $1$? We tensor each $E_A$ with a \emph{low-dimensional complex vector} $v_A \in \mathbb{C}^D$ whose bilinear inner product $\langle v_A, v_B \rangle \coloneqq \sum_{\ell=1}^D v_{A,\ell} v_{B,\ell}$ (note: \emph{non-conjugate} complex bilinear form, valid over $\mathbb{C}$!) satisfies
+\begin{equation}\label{eq:parity-rep}
+  \langle v_A, v_B \rangle =
+  \begin{cases}
+    1, & \text{if } |A \cap B| = k \text{ (i.e., } A = B\text{)}, \\
+    0, & \text{if } |A \cap B| < k \text{ and } |A \cap B| \equiv k \pmod{2}.
+  \end{cases}
+\end{equation}
+Notice that for $|A \cap B| \not\equiv k \pmod{2}$, the matrix factor $E_A E_B^\top + E_B E_A^\top$ is \emph{already zero}, so $\langle v_A, v_B \rangle$ is completely unconstrained on odd-difference intersections! This allows us to build a polynomial $P(z)$ of degree only $d = \lfloor k/2 \rfloor$ that vanishes at all $k - 2, k - 4, \dots, k - 2d$ and satisfies $P(k) = 1$:
+\[
+  P(z) = \prod_{j=1}^{\lfloor k/2 \rfloor} \frac{z - (k - 2j)}{2j}.
+\]
+Expanding $P(|A \cap B|)$ in the binomial basis $\binom{|A \cap B|}{j}$ (for $0 \le j \le \lfloor k/2 \rfloor$) expresses $P(|A \cap B|)$ as a linear combination of $\sum_{j=0}^{\lfloor k/2 \rfloor} \binom{t}{j}$ rank-$1$ incidence vectors, and taking complex square roots $\sqrt{c_j} \in \mathbb{C}$ (\texttt{csqrt}) realizes~\eqref{eq:parity-rep} in dimension
+\[
+  D = \sum_{j=0}^{\lfloor k/2 \rfloor} \binom{t}{j}.
+\]
+Choosing $t = 8r$ and $k = \lfloor (8r + 1)/9 \rfloor \approx \frac{8}{9} r$ gives:
+\begin{itemize}
+  \item \textbf{Enough variables:} $\binom{8r}{k} \approx 2^{8r \cdot H(1/9)} \approx 2^{4.026 r} > 16^r = 2^{4r}$ for all $r \ge R_0$ (\texttt{choose\_ge\_pow16});
+  \item \textbf{Subquadratic number of squares:} $s = n \cdot D = 16^r \sum_{j=0}^{\lfloor k/2 \rfloor} \binom{8r}{j} \approx 16^r \cdot 2^{8r \cdot H(1/18)} \approx 16^r \cdot (16^r)^{0.619} \le 17 (16^r)^{1.62}$ (\texttt{choose\_tail\_bound})!
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Parameter scaling in the Hurwitz--Radon Clifford parity-interpolation construction for $n = 16^r = 2^{4r}$.}
+\label{tab:hurwitz-params}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Quantity & Exact Formula & Asymptotic Exponent in $n = 2^{4r}$ & Lean~4 Lemma \\
+\midrule
+Generators $t$ & $8r$ & $2 \log_2 n$ & \texttt{hrPow} \\
+Subset size $k$ & $\lfloor (8r + 1)/9 \rfloor$ & $\approx \frac{2}{9} \log_2 n$ & \texttt{BR.solution} \\
+Available matrices $\binom{t}{k}$ & $\binom{8r}{\lfloor (8r+1)/9 \rfloor}$ & $2^{8r H(1/9)} \approx n^{1.0066} \ge n$ & \texttt{choose\_ge\_pow16} \\
+Polynomial degree $d$ & $\lfloor k/2 \rfloor$ & $\approx \frac{1}{9} \log_2 n$ & \texttt{parity\_rep\_exists} \\
+Vector dimension $D$ & $\sum_{j=0}^{\lfloor k/2 \rfloor} \binom{8r}{j}$ & $2^{8r H(1/18)} \approx n^{0.619} \le 17 n^{0.62}$ & \texttt{choose\_tail\_bound} \\
+Total squares $s = n D$ & $16^r \sum_{j=0}^{\lfloor k/2 \rfloor} \binom{8r}{j}$ & $\le 17 (16^r)^{1.62} = O(n^{1.62})$ & \texttt{hasIdentity\_pow16} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Explicit Construction of $\mathrm{HRFamily}(16^r, 8r)$}
+
+We build the $16 \times 16$ Clifford seed from three $2 \times 2$ real matrices:
+\[
+  m_A = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}, \qquad
+  m_B = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}, \qquad
+  m_C = \begin{pmatrix} 0 & -1 \\ 1 & 0 \end{pmatrix}.
+\]
+Direct entrywise verification (\texttt{mA\_trans}--\texttt{mB\_mC}) shows $m_A^\top = m_A$, $m_B^\top = m_B$, $m_C^\top = -m_C$, $m_A^2 = m_B^2 = I_2$, $m_C^2 = -I_2$, and all three pairwise anticommute.
+
+\begin{lemma}[Stepwise Bott-periodicity seed of order $16$]\label{lem:hr-seed}
+Using Kronecker products of $I_2, m_A, m_B, m_C$:
+\begin{enumerate}
+  \item There exist two mutually commuting triples of $4 \times 4$ skew-symmetric anticommuting matrices $(q_0, q_1, q_2)$ and $(r_0, r_1, r_2)$ (\texttt{qMat}, \texttt{rMat}) with $q_i^2 = r_i^2 = -I_4$ and $q_i r_j = r_j q_i$.
+  \item Combining them into $8 \times 8$ matrices yields $7$ skew-symmetric anticommuting matrices $j_0, \dots, j_6 \in \mathrm{Mat}(8)$ (\texttt{jMat}) with $j_i^2 = -I_8$.
+  \item Lifting to $16 \times 16$ yields $8$ skew-symmetric anticommuting matrices $e_0, \dots, e_7 \in \mathrm{Mat}(16)$ (\texttt{e16}) with $e_i^2 = -I_{16}$, together with a symmetric involution $s_{16} \coloneqq m_B \otimes I_8 \in \mathrm{Mat}(16)$ (\texttt{s16}) satisfying $s_{16}^\top = s_{16}$, $s_{16}^2 = I_{16}$, and $s_{16} e_i = -e_i s_{16}$ for all $i \in \mathrm{Fin}\,8$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Each identity follows immediately from the mixed-product rule $(A_1 \otimes B_1)(A_2 \otimes B_2) = (A_1 A_2) \otimes (B_1 B_2)$ (\texttt{matKron\_mul}) and $(A \otimes B)^\top = A^\top \otimes B^\top$ (\texttt{matKron\_trans}). In Lean~4, every relation on \texttt{qMat}, \texttt{rMat}, \texttt{jMat}, \texttt{e16}, and \texttt{s16} is verified by finite case-splitting on indices and rewriting via the $2 \times 2$ matrix identities.
+\end{proof}
+
+\begin{proposition}[Iterated Hurwitz--Radon family of order $16^r$]\label{prop:hr-pow}
+For every $r \in \mathbb{N}$, there exists $\mathrm{hrPow}(r) : \mathrm{HRFamily}(16^r, 8r)$.
+\end{proposition}
+\begin{proof}
+We induct on $r$. For $r = 0$, $\mathrm{hrBase} : \mathrm{HRFamily}(1, 0)$ is vacuously valid. Given $F : \mathrm{HRFamily}(n, t)$, define $\mathrm{hrStep}(F) : \mathrm{HRFamily}(16n, 8 + t)$ by
+\[
+  G_k \coloneqq
+  \begin{cases}
+    e_k \otimes I_n, & \text{if } 0 \le k < 8, \\
+    s_{16} \otimes F_{k - 8}, & \text{if } 8 \le k < 8 + t.
+  \end{cases}
+\]
+We verify the three axioms of \Cref{def:hr-family}:
+\begin{itemize}
+  \item \emph{Skew-symmetry:} $(e_k \otimes I_n)^\top = (-e_k) \otimes I_n = -(e_k \otimes I_n)$ and $(s_{16} \otimes F_j)^\top = s_{16} \otimes (-F_j) = -(s_{16} \otimes F_j)$.
+  \item \emph{Square:} $(e_k \otimes I_n)^2 = (-I_{16}) \otimes I_n = -I_{16n}$ and $(s_{16} \otimes F_j)^2 = I_{16} \otimes (-I_n) = -I_{16n}$.
+  \item \emph{Anticommutation:} For $a, b < 8$, $e_a e_b = -e_b e_a$; for $a, b \ge 8$, $s_{16}^2 = I_{16}$ and $F_{a-8} F_{b-8} = -F_{b-8} F_{a-8}$; for $a < 8 \le b$,
+  \[
+    (e_a \otimes I_n)(s_{16} \otimes F_{b-8}) = (e_a s_{16}) \otimes F_{b-8} = (-s_{16} e_a) \otimes F_{b-8} = -(s_{16} \otimes F_{b-8})(e_a \otimes I_n). \qedhere
+  \]
+\end{itemize}
+\end{proof}
+
+\subsection{Subset Products and Parity-Dependent Anticommutation}
+
+For a family $F : \mathrm{HRFamily}(n, t)$ and a subset $A \subseteq \mathrm{Fin}\,t$, let $\mathrm{prodMat}(F, A)$ be the ordered matrix product $\prod_{a \in A} F_a$ (ordered increasingly by index).
+
+\begin{lemma}[Commutation parity of $k$-subset Clifford products]\label{lem:prod-parity}
+Let $F : \mathrm{HRFamily}(n, t)$ and let $A, B \subseteq \mathrm{Fin}\,t$ satisfy $|A| = |B| = k$.
+\begin{enumerate}
+  \item $\mathrm{prodMat}(F, A)$ is complex-orthogonal: $\mathrm{prodMat}(F, A)\, \mathrm{prodMat}(F, A)^\top = I_n$.
+  \item If $|A \cap B| \not\equiv k \pmod{2}$, then $\mathrm{prodMat}(F, A)$ and $\mathrm{prodMat}(F, B)$ satisfy the Hurwitz anticommutation relation:
+  \[
+    \mathrm{prodMat}(F, A)\,\mathrm{prodMat}(F, B)^\top + \mathrm{prodMat}(F, B)\,\mathrm{prodMat}(F, A)^\top = 0.
+  \]
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Part~(1) follows by induction on the sorted list of $A$ using $F_a F_a^\top = I_n$ (\texttt{prodList\_orth}). For~(2), pulling a single generator $F_x$ past $\mathrm{prodMat}(F, A)$ introduces a sign $(-1)^{|A \setminus \{x\}|}$ (\texttt{prodMat\_comm\_single}), and taking the transpose of a $k$-fold product reverses the list and flips each sign, yielding
+\[
+  \mathrm{prodMat}(F, A)^\top = (-1)^{k + \binom{k}{2}} \mathrm{prodMat}(F, A)
+\]
+(\texttt{prodMat\_trans}). Commuting $\mathrm{prodMat}(F, A)$ past $\mathrm{prodMat}(F, B)$ multiplies by $(-1)^{\sum_{b \in B} |A \setminus \{b\}|}$. Using the identity $\sum_{b \in B} |A \setminus \{b\}| = k^2 - |A \cap B|$ (\texttt{sum\_erase\_card}), we obtain
+\[
+  \mathrm{prodMat}(F, A)\,\mathrm{prodMat}(F, B)^\top
+  = (-1)^{k^2 - |A \cap B|}\, \mathrm{prodMat}(F, B)\,\mathrm{prodMat}(F, A)^\top.
+\]
+Since $k^2 \equiv k \pmod{2}$, whenever $|A \cap B| \not\equiv k \pmod{2}$ the exponent $k^2 - |A \cap B|$ is odd, so $(-1)^{k^2 - |A \cap B|} = -1$ (\texttt{prodMat\_anti\_of\_parity}).
+\end{proof}
+
+\subsection{Polynomial Parity Representation over $\mathbb{C}$}
+
+\begin{lemma}[Binomial-basis expansion of the parity polynomial]\label{lem:parity-poly}
+Let $t, k \in \mathbb{N}$ and set $d \coloneqq \lfloor k / 2 \rfloor$. There exist rational coefficients $c_0, c_1, \dots, c_d \in \mathbb{Q}$ such that for every integer $m \in \{0, 1, \dots, k\}$:
+\[
+  \sum_{j=0}^{d} c_j \binom{m}{j} =
+  \begin{cases}
+    1, & \text{if } m = k, \\
+    0, & \text{if } m < k \text{ and } m \equiv k \pmod{2}.
+  \end{cases}
+\]
+Consequently, letting $D = \sum_{j=0}^d \binom{t}{j}$, there exist complex vectors $v_A \in \mathbb{C}^D$ indexed by $k$-element subsets $A \subseteq \mathrm{Fin}\,t$ satisfying~\eqref{eq:parity-rep}.
+\end{lemma}
+\begin{proof}
+Consider the degree-$d$ polynomial $P(m) = \prod_{s=1}^d \frac{m - (k - 2s)}{2s}$. By construction, $P(k) = \prod_{s=1}^d \frac{2s}{2s} = 1$, and for every $m = k - 2s$ ($1 \le s \le d$), the $s$-th factor vanishes so $P(m) = 0$. Inducting on $d$ using the absorption identity $m \binom{m}{j} = (j + 1)\binom{m}{j + 1} + j \binom{m}{j}$ (\texttt{mul\_choose\_rat}) expands $P(m) = \sum_{j=0}^d c_j \binom{m}{j}$ with exact rational coefficients $c_j \in \mathbb{Q}$ (\texttt{prod\_linear\_choose\_expansion}).
+
+Now index coordinates of $\mathbb{C}^D$ by all subsets $S \subseteq \mathrm{Fin}\,t$ of size $|S| \le d$, and define
+\[
+  (v_A)_S \coloneqq
+  \begin{cases}
+    \mathrm{csqrt}(c_{|S|}), & \text{if } S \subseteq A, \\
+    0, & \text{otherwise,}
+  \end{cases}
+\]
+where $\mathrm{csqrt}(q) \in \mathbb{C}$ satisfies $\mathrm{csqrt}(q)^2 = q$ for every $q \in \mathbb{Q}$ (\texttt{csqrt\_mul\_self}). Then for any two $k$-subsets $A, B \subseteq \mathrm{Fin}\,t$,
+\[
+  \sum_{|S| \le d} (v_A)_S (v_B)_S
+  = \sum_{S \subseteq A \cap B,\ |S| \le d} c_{|S|}
+  = \sum_{j=0}^d c_j \binom{|A \cap B|}{j}
+  = P(|A \cap B|),
+\]
+establishing~\eqref{eq:parity-rep} (\texttt{parity\_rep\_exists}).
+\end{proof}
+
+\subsection{Worked Example of the Parity Polynomial for $k = 4$}
+
+\begin{example}[Parity polynomial and binomial coefficients for $k = 4$, $d = 2$]\label{ex:hurwitz-k4}
+For $k = 4$ ($d = \lfloor 4/2 \rfloor = 2$), the required zeros are $m \in \{0, 2\}$ and $P(4) = 1$, giving
+\[
+  P(m) = \frac{m(m - 2)}{8} = \frac{1}{4}\binom{m}{2} - \frac{1}{8}\binom{m}{1}.
+\]
+Checking all $m \in \{0, 1, 2, 3, 4\}$:
+\begin{itemize}
+  \item $m = 4$ ($A = B$): $P(4) = \frac{1}{4}(6) - \frac{1}{8}(4) = \frac{3}{2} - \frac{1}{2} = 1$.
+  \item $m = 2$ (even, $< 4$): $P(2) = \frac{1}{4}(1) - \frac{1}{8}(2) = 0$ (kills commuting cross-term!).
+  \item $m = 0$ (even, $< 4$): $P(0) = 0$ (kills commuting cross-term!).
+  \item $m \in \{1, 3\}$ (odd): $P(1) = -\frac{1}{8}$, $P(3) = \frac{3}{8}$—nonzero, yet harmless because $\mathrm{prodMat}(F, A)$ and $\mathrm{prodMat}(F, B)$ already anticommute by \Cref{lem:prod-parity}!
+\end{itemize}
+Here $c_0 = 0$, $c_1 = -1/8$ (so $\mathrm{csqrt}(c_1) = i / (2\sqrt{2})$), and $c_2 = 1/4$ (so $\mathrm{csqrt}(c_2) = 1/2$).
+\end{example}
+
+
+\subsection{Explicit Tensor Assembly of the Bilinear Forms (\texttt{hasIdentity\_of\_hr\_matrices})}
+
+To bridge the abstract matrix-vector pair $(\mathrm{prodMat}(F, A_i), v_{A_i})$ to the polynomial sum-of-squares identity~\eqref{eq:hurwitz-sos}, we prove the general composition lemma formalized as \texttt{hasIdentity\_of\_hr\_matrices}.
+
+\begin{proposition}[From orthogonal parity-anticommuting matrices to \texttt{HasIdentity}]\label{prop:hr-to-sos}
+Let $n \le m$, and suppose there exist $n$ matrices $M_0, \dots, M_{n-1} \in \mathrm{Mat}(m)$ and $n$ vectors $v_0, \dots, v_{n-1} \in \mathbb{C}^D$ such that for all $i, j \in \mathrm{Fin}\,n$:
+\begin{enumerate}
+  \item $M_i M_i^\top = I_m$ and $\langle v_i, v_i \rangle = 1$;
+  \item for every $i \neq j$, either $M_i M_j^\top + M_j M_i^\top = 0$ or $\langle v_i, v_j \rangle = 0$.
+\end{enumerate}
+Then $\mathrm{HasIdentity}(n, m \cdot D)$ holds.
+\end{proposition}
+\begin{proof}
+Pad any input vector $y \in \mathbb{C}^n$ with $m - n$ trailing zeros to $\tilde{y} \in \mathbb{C}^m$. For each pair $(a, \ell) \in \mathrm{Fin}\,m \times \mathrm{Fin}\,D$, define the bilinear form
+\[
+  f_{a, \ell}(x, y) \coloneqq \sum_{i=0}^{n-1} x_i\, (v_i)_\ell\, (M_i^\top \tilde{y})_a.
+\]
+Summing $f_{a, \ell}(x, y)^2$ over all $(a, \ell) \in \mathrm{Fin}\,m \times \mathrm{Fin}\,D$ and exchanging finite sums gives
+\begin{align*}
+  \sum_{a=0}^{m-1} \sum_{\ell=0}^{D-1} f_{a, \ell}(x, y)^2
+  &= \sum_{i=0}^{n-1} \sum_{j=0}^{n-1} x_i x_j
+     \left(\sum_{\ell=0}^{D-1} (v_i)_\ell (v_j)_\ell\right)
+     \left(\sum_{a=0}^{m-1} (M_i^\top \tilde{y})_a (M_j^\top \tilde{y})_a\right) \\
+  &= \sum_{i=0}^{n-1} \sum_{j=0}^{n-1} x_i x_j\, \langle v_i, v_j \rangle\, \bigl(\tilde{y}^\top M_i M_j^\top \tilde{y}\bigr).
+\end{align*}
+For the diagonal terms $i = j$, hypothesis~(1) gives $\langle v_i, v_i \rangle = 1$ and $M_i M_i^\top = I_m$, so the diagonal contribution is
+\[
+  \sum_{i=0}^{n-1} x_i^2 (\tilde{y}^\top I_m \tilde{y}) = \left(\sum_{i=0}^{n-1} x_i^2\right)\left(\sum_{b=0}^{n-1} y_b^2\right).
+\]
+For every unordered pair $\{i, j\}$ with $i \neq j$, the symmetrized off-diagonal contribution is
+\[
+  x_i x_j\, \langle v_i, v_j \rangle\, \tilde{y}^\top \bigl(M_i M_j^\top + M_j M_i^\top\bigr) \tilde{y},
+\]
+which vanishes identically by hypothesis~(2) since at least one of the two scalar/matrix factors is zero. Indexing the $m D$ forms via $\mathrm{finProdFinEquiv}$ establishes $\mathrm{HasIdentity}(n, m D)$.
+\end{proof}
+
+\subsection{Asymptotic Binomial Bounds and Completion of \Cref{thm:main-hurwitz}}
+
+\begin{lemma}[Binomial sufficiency and tail bound]\label{lem:binom-bounds}
+Let $k(r) \coloneqq \lfloor (8r + 1)/9 \rfloor$.
+\begin{enumerate}
+  \item There exists $R_0 \in \mathbb{N}$ such that for all $r \ge R_0$, $\binom{8r}{k(r)} \ge 16^r$ (\texttt{choose\_ge\_pow16}).
+  \item For every $r \in \mathbb{N}$,
+  \[
+    \sum_{j=0}^{\lfloor k(r)/2 \rfloor} \binom{8r}{j} \le 17 \cdot (16^r)^{0.62}
+  \]
+  (\texttt{choose\_tail\_bound}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), the standard Chernoff/entropy lower bound via the maximal binomial term (\texttt{binomial\_max\_term}) shows $\binom{8r}{k(r)} \ge \frac{1}{8r + 1} \cdot \left(\frac{9}{8}\right)^{8r} \cdot 8^{k(r)}$ (up to boundary rounding), whose exponential base exceeds $16 = 2^4$ because $8 H_2(1/9) \approx 4.026 > 4$. Since exponential growth beats the polynomial factor $8r + 1$ (\texttt{exp\_beats\_poly}), there exists $R_0$ with $\binom{8r}{k(r)} \ge 16^r$ for all $r \ge R_0$.
+
+For~(2), applying the weighted binomial inequality $\sum_{j=0}^{m} \binom{N}{j} \le p^{-m} (1 + p)^N$ with $N = 8r$, $m = \lfloor k(r)/2 \rfloor \le \frac{4r}{9} + \frac{1}{2}$, and an explicit rational weight $p = 1/17$ yields an exponential growth rate bounded by $2^{8 H_2(1/18)} < 16^{0.62}$ (since $8 H_2(1/18) \approx 2.477 < 2.48 = 4 \times 0.62$), with the rounding factor absorbed by the constant $17$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main-hurwitz}]
+Let $R_0$ be given by \Cref{lem:binom-bounds}(1), and set $C_1 \coloneqq (16^{R_0})^2$, $C_2 \coloneqq 17 \cdot 16^{1.62}$, and $C \coloneqq \max(C_1, C_2)$. Fix any $n \ge 1$.
+\begin{itemize}
+  \item \emph{Small $n \le 16^{R_0}$.} By the trivial expansion (\texttt{hasIdentity\_sq}), $\mathrm{HasIdentity}(n, n^2)$ holds, and $n^2 \le C_1 \le C \cdot 1 \le C\, n^{1.62}$.
+  \item \emph{Large $n > 16^{R_0}$.} Choose $r \ge R_0$ with $n \le 16^r \le 16 n$ (\texttt{exists\_pow16\_cover}). By \Cref{lem:binom-bounds}(1), $\binom{8r}{k(r)} \ge 16^r$, so we can select $16^r$ distinct $k(r)$-subsets $A_1, \dots, A_{16^r} \subseteq \mathrm{Fin}(8r)$. Combining \Cref{prop:hr-pow}, \Cref{lem:prod-parity}, and \Cref{lem:parity-poly} via tensoring $M_i \coloneqq v_{A_i}^\top \otimes \mathrm{prodMat}(\mathrm{hrPow}(r), A_i)$ (\texttt{hasIdentity\_of\_hr\_matrices}, \texttt{hasIdentity\_pow16}) yields $\mathrm{HasIdentity}(16^r, s)$ with $s = 16^r \sum_{j=0}^{\lfloor k(r)/2 \rfloor} \binom{8r}{j}$. By monotonicity (\texttt{hasIdentity\_mono}, restricting the $16^r$ variables to the first $n$ via zero-padding), $\mathrm{HasIdentity}(n, s)$ holds. Finally, by \Cref{lem:binom-bounds}(2) and $16^r \le 16 n$,
+  \[
+    s \le 16^r \cdot 17 (16^r)^{0.62} = 17 (16^r)^{1.62} \le 17 \cdot 16^{1.62} n^{1.62} = C_2\, n^{1.62} \le C\, n^{1.62}. \qedhere
+  \]
+\end{itemize}
+\end{proof}
+
+
+\subsection{Explicit Structure of the $4 \times 4$, $8 \times 8$, and $16 \times 16$ Clifford Generators}
+
+To make the Bott-periodicity seed in \Cref{lem:hr-seed} completely self-contained, \Cref{tab:clifford-seed} records the exact Kronecker factorizations of the intermediate families \texttt{qMat}, \texttt{rMat}, \texttt{jMat}, \texttt{e16}, and \texttt{s16} constructed in lines~176--270 of \texttt{proofs/CS-F-ALGC-0036.upper.lean}. Every generator is a real signed permutation matrix (entries in $\{-1, 0, +1\}$), so all matrix multiplications and transposes reduce to elementary sign algebra over $\mathbb{Z} \subset \mathbb{C}$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact Kronecker-product hierarchy building the $16 \times 16$ Hurwitz--Radon seed \texttt{e16} and grading involution \texttt{s16}.}
+\label{tab:clifford-seed}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Family & Order & Count & Explicit Kronecker Construction \\
+\midrule
+$m_A, m_B, m_C$ & $2 \times 2$ & $3$ & Pauli-type generators ($m_A^2 = m_B^2 = I_2$, $m_C^2 = -I_2$) \\
+\texttt{qMat} ($q_0, q_1, q_2$) & $4 \times 4$ & $3$ & $m_C \otimes I_2$, $m_A \otimes m_C$, $m_B \otimes m_C$ (left quaternions) \\
+\texttt{rMat} ($r_0, r_1, r_2$) & $4 \times 4$ & $3$ & Commuting right-quaternion triple ($q_i r_j = r_j q_i$) \\
+\texttt{jMat} ($j_0, \dots, j_6$) & $8 \times 8$ & $7$ & $m_C \otimes I_4$, $m_A \otimes q_i$, $m_B \otimes r_i$ ($i \in \{0,1,2\}$) \\
+\texttt{e16} ($e_0, \dots, e_7$) & $16 \times 16$ & $8$ & $m_C \otimes I_8$, $m_A \otimes j_i$ ($i \in \{0,\dots,6\}$) \\
+\texttt{s16} & $16 \times 16$ & $1$ & $m_B \otimes I_8$ ($s_{16}^\top = s_{16}$, $s_{16}^2 = I_{16}$, $s_{16} e_i = -e_i s_{16}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Real vs.\ complex obstruction]
+Observe that every matrix in \texttt{hrPow r} and every subset product \texttt{prodMat} is purely \emph{real}. The complex numbers $\mathbb{C}$ enter at exactly one point in the entire $1{,}419$-line proof: taking $\mathrm{csqrt}(c_j)$ when a binomial coefficient $c_j$ of the parity polynomial $P(m)$ is negative (as in \Cref{ex:hurwitz-k4}, where $c_1 = -1/8$ yields $i / (2\sqrt{2})$). Over $\mathbb{R}$, no analogous bilinear inner product $\langle v_A, v_B \rangle$ with negative weights exists, which explains why the subquadratic upper bound $O(n^{1.62})$ is genuinely a phenomenon of algebraically closed (or $-1$-square) fields!
+\end{remark}
+
+\section{Lean~4 Formalization Architecture and Engineering}
+
+The $1{,}419$-line proof in \texttt{proofs/CS-F-ALGC-0036.upper.lean} is completely self-contained above standard Mathlib, organized into four clean algebraic and analytic layers:
+\begin{enumerate}
+  \item \textbf{Lightweight matrix algebra (\texttt{Mat}, \texttt{matMul}, \texttt{matKron}).} Rather than fighting polymorphic \texttt{Matrix} universe/ring coercions across nested products $2 \times (2 \times (2 \times 2))$, the proof defines a minimal $\mathbb{C}$-valued matrix wrapper with $20$ clean algebraic lemmas (\texttt{L8}--\texttt{L143}), keeping Kronecker associativity and transpose proofs short and fast.
+  \item \textbf{Exact rational-to-complex square-root bridge (\texttt{csqrt}).} Avoiding non-constructive algebraic closure arguments, the proof computes the parity polynomial strictly over $\mathbb{Q}$ (\texttt{L546}--\texttt{L628}) and lifts each rational coefficient $q \in \mathbb{Q}$ to $\mathbb{C}$ via an explicit piecewise real/imaginary square root \texttt{csqrt q}.
+  \item \textbf{Elementary real-analysis binomial bounds (\texttt{L1046}--\texttt{L1362}).} Rather than invoking Stirling's approximation (which is heavy to instantiate with explicit error bars), the proof establishes $\binom{8r}{k(r)} \ge 16^r$ and the $17 (16^r)^{0.62}$ tail bound via elementary binomial-ratio and exponential-versus-polynomial inequalities, keeping the entire file free of analytic machinery bloat.
+\end{enumerate}
+
+\section{Discussion, Implications, and Open Directions}
+
+This formalization provides the first machine-checked proof that Hurwitz's complex sum-of-squares complexity is strictly subquadratic ($\sigma(n) = O(n^{1.62})$), confirming the 2024 breakthrough of Golovnev et al.~\cite{golovnev2024} inside Lean~4's kernel.
+
+Two major open questions remain on the frontier of \texttt{CS-F-ALGC-0036}:
+\begin{itemize}
+  \item \textbf{Resolving the main conjecture (\texttt{whole} track): is $\sigma(n) \ge n^{1 + \varepsilon}$?} Even showing $\sigma(n) = \omega(n)$ (superlinear) over $\mathbb{C}$ remains open! By~\cite{hwy2010}, any polynomial separation $\sigma(n) \ge n^{1 + \varepsilon}$ would resolve longstanding exponential lower bounds in non-commutative algebraic complexity.
+  \item \textbf{Sharpening the upper-bound exponent below $1.62$.} The exponent $1.62$ arises from optimizing the threshold $k \approx \frac{1}{9} t$ in the parity-degree-$k/2$ polynomial over $t = 2\log_2 n$ Clifford generators. Determining whether non-Clifford associative algebras or higher-modulus root-of-unity phases can push the upper bound toward $n^{1.5}$ or $n^{1 + o(1)}$ is an active direction in algebraic complexity.
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}
+
+The formal proof was submitted in \texttt{proofs/CS-F-ALGC-0036.upper.lean} ($1{,}419$ lines, commit \texttt{ec8ef8e7449088f6060c5ff0bbd1d89d814b24f4}) and verified by the Boundless Research cloud Comparator against \texttt{Boundless.Problems.Curated.HurwitzSumOfSquares.Upper}.
+
+\begin{table}[ht]
+\centering
+\caption{Audit map between paper results and Lean~4 declarations in \texttt{CS-F-ALGC-0036.upper.lean}.}
+\label{tab:hurwitz-audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{lem:hr-seed} & \texttt{mA}--\texttt{mC}, \texttt{qMat}, \texttt{rMat}, \texttt{jMat}, \texttt{e16}, \texttt{s16} & $16 \times 16$ Clifford seed ($8$ matrices) \\
+\Cref{prop:hr-pow} & \texttt{HRFamily}, \texttt{hrBase}, \texttt{hrStep}, \texttt{hrPow} & Iterated $\mathrm{HRFamily}(16^r, 8r)$ \\
+\Cref{lem:prod-parity} & \texttt{prodMat}, \texttt{prodMat\_anti\_of\_parity} & Parity anticommutation of $k$-subset products \\
+\Cref{lem:parity-poly} & \texttt{prod\_linear\_choose\_expansion}, \texttt{parity\_rep\_exists} & Rational parity polynomial \& $\mathbb{C}^D$ vectors \\
+\Cref{lem:binom-bounds} & \texttt{choose\_ge\_pow16}, \texttt{choose\_tail\_bound} & $\binom{8r}{k} \ge 16^r$ \& $17 (16^r)^{0.62}$ tail \\
+\Cref{thm:main-hurwitz} & \texttt{hasIdentity\_pow16}, \texttt{BR.solution} & Target \texttt{HurwitzSumOfSquares.Upper} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Formalization module:} \texttt{Boundless.Problems.Curated.HurwitzSumOfSquares}
+  \item \textbf{Verified target:} \texttt{Boundless.Problems.Curated.HurwitzSumOfSquares.Upper}
+  \item \textbf{Proof file \& commit:} \texttt{proofs/CS-F-ALGC-0036.upper.lean} (\texttt{ec8ef8e7449088f6060c5ff0bbd1d89d814b24f4})
+  \item \textbf{Axiom hygiene:} Standard Lean~4/Mathlib axioms only; zero \texttt{sorry}, zero custom axioms.
+  \item \textbf{Cloud Comparator run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789516849}
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{hwy2010}
+P.~Hrube\v{s}, A.~Wigderson, and A.~Yehudayoff, \emph{Non-commutative circuits and the sum-of-squares problem}, ECCC Report TR10-021 (2010), \url{https://eccc.weizmann.ac.il/report/2010/021}.
+
+\bibitem{golovnev2024}
+A.~Golovnev, R.~Ilango, R.~Impagliazzo, V.~Kabanets, A.~Kolokolova, and A.~Tal, \emph{A subquadratic upper bound on Hurwitz's problem and related non-commutative polynomials}, ECCC Report TR24-099 (2024), \url{https://eccc.weizmann.ac.il/report/2024/099}.
+
+\bibitem{multiquad2025}
+\emph{Multiquadratic sum-of-squares lower bounds imply $\mathrm{VNC}^1 \neq \mathrm{VNP}$}, arXiv:2512.01227 (2025), \url{https://arxiv.org/abs/2512.01227}.
+\end{thebibliography}
+
+\end{document}
