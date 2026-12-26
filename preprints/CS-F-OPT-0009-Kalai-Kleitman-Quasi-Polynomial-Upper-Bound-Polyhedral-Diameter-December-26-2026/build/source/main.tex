@@ -1,0 +1,419 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{fancyhdr}
+\sloppy
+
+\definecolor{brblue}{RGB}{24,64,128}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{242,246,252}
+\definecolor{braccent}{RGB}{180,68,42}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={Formalization of the Kalai--Kleitman Quasi-Polynomial Upper Bound for the Combinatorial Diameter of Polyhedra},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{brgray}Boundless Research Technical Report --- \texttt{CS-F-OPT-0009}}
+\fancyhead[R]{\small\color{brgray}December 25, 2026}
+\fancyfoot[C]{\small\color{brgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\kk}{\mathrm{kk}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\rank}{\mathrm{rowRank}}
+\newcommand{\tight}{\mathrm{tight}}
+
+\title{\vspace{-1.2cm}\textbf{\color{brblue}Formalization of the Kalai--Kleitman Quasi-Polynomial Upper Bound for the Combinatorial Diameter of Polyhedra}\\[0.4em]
+\large Machine-Verified Resolution of the \texttt{upper} Track of \texttt{CS-F-OPT-0009} in Lean 4}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified partial resolution of Boundless Research Open Problem \texttt{CS-F-OPT-0009} (track \texttt{upper}, status \texttt{partial}). The Lean 4 formalization (\texttt{proofs/CS-F-OPT-0009.upper.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic), formalizing the classical quasi-polynomial bound of G.~Kalai and D.~J.~Kleitman (1992). The problem statement formalization (\texttt{Boundless.Problems.Zip.PolynomialHirsch}) is a pre-existing Boundless Research platform specification. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51809781532}. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 formalization of the Kalai--Kleitman quasi-polynomial upper bound on the combinatorial diameter of polyhedra, resolving the \texttt{upper} target of Boundless Research Open Problem \texttt{CS-F-OPT-0009} (the Polynomial Hirsch Conjecture). Specifically, for every dimension $d \ge 1$, every inequality count $f \in \mathbb{N}$, and every polyhedron $P = \{x \in \RR^d : Ax \le b\}$ defined by $A \in \RR^{f \times d}$ and $b \in \RR^f$, any two vertices $u, v$ of $P$ are connected by a path of edges in the $1$-skeleton of $P$ of length at most
+\[
+  \kk(d, f) \;\coloneqq\; \begin{cases} 0 & \text{if } f \le d, \\ f \dbinom{d + \lfloor \log_2 f \rfloor}{d} - 2 & \text{if } f > d, \end{cases}
+  \qquad\text{which satisfies}\qquad \kk(d, f) \;\le\; f^{\lceil \log_2 d \rceil + 2}.
+\]
+Notably, the formalized proof does not require $P$ to be bounded (it holds for arbitrary pointed polyhedra, strictly strengthening the bounded statement in \texttt{Upper}), nor does it assume simplicity or non-degeneracy of vertices. Built from first principles over Mathlib's finite-dimensional linear algebra, the proof develops four modular engines: (i) a strictly decreasing slack-objective simplex pivot (\texttt{simplex\_step}) proving vertex-graph connectivity (\texttt{simplex\_connected}); (ii) affine hyperplane projection onto a shared tight facet (\texttt{facet\_reduction}); (iii) active-row ball restriction (\texttt{kalai\_kleitman\_ball}) lifting shortest paths from a half-facet relaxation back into $P$; and (iv) an elementary Pascal-identity proof of the Kalai--Kleitman recurrence $2\,\kk(d, \lfloor f/2 \rfloor) + \kk(d-1, f-1) + 2 \le \kk(d, f)$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The combinatorial diameter $\Delta(d, f)$---the maximum graph diameter of the vertex-edge $1$-skeleton over all $d$-dimensional convex polytopes with $f$ facets---sits at the heart of linear programming and polyhedral combinatorics \cite{Ziegler1995}. Because every pivot step of the simplex algorithm moves from a vertex to an adjacent vertex along an edge of the feasible polyhedron, $\Delta(d, f)$ provides a universal lower bound on the worst-case iteration count of any simplex pivot rule.
+
+In 1957, Warren Hirsch conjectured that $\Delta(d, f) \le f - d$ for all bounded polytopes. While Klee and Walkup \cite{KleeWalkup1967} disproved the unbounded version in 1967 and confirmed the bounded conjecture for $d \le 3$, Francisco Santos \cite{Santos2012} famously refuted the bounded Hirsch conjecture in 2012 by constructing a $43$-dimensional polytope with $86$ facets and diameter at least $44$. Nevertheless, the \emph{Polynomial Hirsch Conjecture}---asking whether $\Delta(d, f) \le c(f + d)^k$ for absolute constants $c, k$---remains one of the foremost open problems in discrete geometry and optimization, recently revisited alongside breakthroughs on strongly polynomial \emph{circuit} diameters \cite{CircuitDiam2026}.
+
+On the upper-bound frontier, the decisive breakthrough remains the two-page theorem of Kalai and Kleitman \cite{KalaiKleitman1992}, who proved the first subexponential (quasi-polynomial) bound $\Delta(d, f) \le f^{\log_2 d + 2}$ (more sharply, $\Delta(d, f) \le f \binom{d + \lfloor \log_2 f \rfloor}{d}$). Subsequent refinements by Todd \cite{Todd2014} and Sukegawa \cite{Sukegawa2019} improved the base from $f$ to $f - d$, but the quasi-polynomial exponent $\Theta(\log d)$ has stood unbroken for over three decades.
+
+\begin{table}[ht]
+\centering
+\caption{Historical upper bounds on the combinatorial diameter $\Delta(d, f)$ of $d$-dimensional polyhedra with $f$ facets.}
+\label{tab:history-hirsch}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Author(s) \& Year} & \textbf{Upper Bound} & \textbf{Key Technique / Status} \\
+\midrule
+Larman (1970) & $2^{d-3} f$ & Exponential in $d$, linear in $f$ \\
+Kalai--Kleitman (1992) \cite{KalaiKleitman1992} & $f^{\lceil \log_2 d \rceil + 2}$ & Active-row ball dichotomy + facet induction (\textbf{formalized here}) \\
+Todd (2014) \cite{Todd2014} & $(f - d)^{\log_2 d}$ & Refined $t(d, f)$ recurrence over $f - d$ \\
+Sukegawa (2019) \cite{Sukegawa2019} & $(f - d)^{\log_2 O(d/\log d)}$ & Asymptotic refinement of Todd's recurrence \\
+Polynomial Hirsch (Open) & $c(f + d)^k$ & Formalized as \texttt{Goal} in \texttt{CS-F-OPT-0009} (still open) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+In \texttt{Boundless.Problems.Zip.PolynomialHirsch}, a polyhedron in $\RR^d$ is specified directly by a matrix $A : \mathrm{Matrix}\,(\mathrm{Fin}\,f)\,(\mathrm{Fin}\,d)\,\RR$ and right-hand side $b : \mathrm{Fin}\,f \to \RR$, allowing redundant inequalities and arbitrary vertex degeneracy:
+
+\begin{definition}[Feasible Set, Tight Inequalities, Vertices, and Edges]
+Given $A \in \RR^{f \times d}$ and $b \in \RR^f$:
+\begin{itemize}[leftmargin=1.5em]
+  \item $\texttt{Feasible}\,A\,b\,x \iff \forall i : \mathrm{Fin}\,f,\; (Ax)_i \le b_i$.
+  \item $\rank(A, S) \coloneqq \mathrm{Module.finrank}\,\RR\,(\mathrm{Submodule.span}\,\RR\,(A '' S))$ for $S \subseteq \mathrm{Fin}\,f$.
+  \item $\tight(A, b, x) \coloneqq \{i : \mathrm{Fin}\,f \mid (Ax)_i = b_i\}$.
+  \item $\texttt{IsVertex}\,A\,b\,x \iff \texttt{Feasible}\,A\,b\,x \;\wedge\; \rank(A, \tight(A, b, x)) = d$.
+  \item $\texttt{Adjacent}\,A\,b\,u\,v \iff \texttt{IsVertex}\,A\,b\,u \;\wedge\; \texttt{IsVertex}\,A\,b\,v \;\wedge\; u \neq v \;\wedge\; \rank(A, \tight(A,b,u) \cap \tight(A,b,v)) = d - 1$.
+  \item $\texttt{ReachIn}\,A\,b\,k\,u\,v$ is the inductive $k$-step reachability relation along \texttt{Adjacent}; $\texttt{DiameterAtMost}\,A\,b\,D$ asserts $\forall u, v,\; \texttt{IsVertex}\,u \to \texttt{IsVertex}\,v \to \texttt{ReachIn}\,A\,b\,D\,u\,v$.
+\end{itemize}
+\end{definition}
+
+The target \texttt{Upper} asserts that for every $d \ge 1$, $f \in \mathbb{N}$, and bounded polyhedron $(A, b)$ (i.e., $\exists R,\, \forall x,\, \texttt{Feasible}\,A\,b\,x \to \forall j,\, |x_j| \le R$), $\texttt{DiameterAtMost}\,A\,b\,(f^{\lceil \log_2 d \rceil + 2})$ holds. Remarkably, our proof establishes \texttt{DiameterAtMost} for \emph{all} $(A, b)$ without ever invoking boundedness!
+
+\section{Proof Strategy and Inductive Architecture}
+
+The Kalai--Kleitman proof rests on an elegant double induction on dimension $d \ge 1$ and inequality count $f \in \mathbb{N}$. Given two vertices $u, v$ of $P = \{Ax \le b\}$ with $d \ge 2$ and $f > d$, set $K \coloneqq \kk(d, \lfloor f/2 \rfloor)$ and inspect the two sets of inequalities that become tight at some vertex within graph distance $K + 1$ of $u$ or $v$:
+\[
+  S_u \;\coloneqq\; \texttt{activeRows}(A, b, u, K+1), \qquad S_v \;\coloneqq\; \texttt{activeRows}(A, b, v, K+1).
+\]
+There are only two possibilities:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Small Active Ball ($|S_u| \le \lfloor f/2 \rfloor$ or $|S_v| \le \lfloor f/2 \rfloor$):} Suppose $|S_u| \le \lfloor f/2 \rfloor$. By the \emph{Active-Row Ball Lemma} (\texttt{kalai\_kleitman\_ball}), every vertex $w$ reachable from $u$ in $K+1$ steps is already reachable in the relaxed polyhedron $Q = \{A_{S_u} x \le b_{S_u}\}$ (which has at most $\lfloor f/2 \rfloor$ inequalities), hence by the induction hypothesis on $f$, $w$ is reachable from $u$ in at most $K$ steps! Thus the $(K+1)$-ball around $u$ collapses into the $K$-ball (\texttt{reachIn\_collapse}). Since the vertex graph of $P$ is connected (\texttt{simplex\_connected}), $v$ must already lie inside the $K$-ball around $u$, giving $\mathrm{dist}(u, v) \le K \le \kk(d, f)$!
+  \item \textbf{Large Active Balls ($|S_u| > \lfloor f/2 \rfloor$ and $|S_v| > \lfloor f/2 \rfloor$):} Since $|S_u| + |S_v| > 2\lfloor f/2 \rfloor \ge f - 1$ (and for odd $f$, both are $\ge (f+1)/2$ so $|S_u| + |S_v| \ge f + 1 > f$), the pigeonhole principle yields a \emph{shared active inequality} $i_0 \in S_u \cap S_v$! By definition of $S_u$ and $S_v$, there exist vertices $w_u$ (within $K+1$ steps of $u$) and $w_v$ (within $K+1$ steps of $v$) both tight at $i_0$. Restricting $P$ to the facet $F_{i_0} = P \cap \{A_{i_0} x = b_{i_0}\}$ reduces the dimension to $d - 1$ and the remaining inequality count to $f - 1$ (\texttt{facet\_reduction}), connecting $w_u$ to $w_v$ in at most $\kk(d - 1, f - 1)$ steps. Concatenating $u \leadsto w_u \leadsto w_v \leadsto v$ uses at most
+  \[
+    (K + 1) + \kk(d - 1, f - 1) + (K + 1) \;=\; 2\,\kk\bigl(d, \lfloor f/2 \rfloor\bigr) + \kk(d - 1, f - 1) + 2 \;\le\; \kk(d, f)
+  \]
+  edges!
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=brblue, fill=brlight, rounded corners=4pt, thick, minimum width=3.5cm, minimum height=1.05cm, align=center, font=\small},
+  accent/.style={draw=braccent, fill=white, rounded corners=4pt, thick, minimum width=3.5cm, minimum height=1.05cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=6pt]}, thick, brblue}
+]
+  \node[box] (lin) {Linear Algebra Core\\\texttt{eq\_of\_rowRank\_eq\_dim}\\\texttt{exists\_nonzero\_orth}};
+  \node[box, right=1.0cm of lin] (simp) {Simplex Connectivity\\\texttt{simplex\_step} (slack $\Phi_v$)\\\texttt{simplex\_connected}};
+  \node[box, right=1.0cm of simp] (base) {Base Cases\\$f \le d \implies \mathrm{diam} = 0$\\$d = 1 \implies \mathrm{diam} \le 1$};
+
+  \node[accent, below=1.2cm of lin] (ball) {Active-Row Ball\\\texttt{kalai\_kleitman\_ball}\\$|S_u| \le \lfloor f/2 \rfloor \Rightarrow$ collapse};
+  \node[accent, below=1.2cm of simp] (facet) {Facet Projection\\\texttt{facet\_reduction}\\$i_0 \in S_u \cap S_v \Rightarrow (d{-}1, f{-}1)$};
+  \node[accent, below=1.2cm of facet] (main) {Main Induction\\\texttt{kalai\_kleitman\_main}\\$\mathrm{diam} \le \kk(d, f)$};
+  \node[accent, right=1.0cm of main] (pow) {Binomial Bound\\\texttt{kkBound\_le\_pow}\\$\kk(d, f) \le f^{\lceil \log_2 d \rceil + 2}$};
+
+  \draw[arr] (lin) -- (simp);
+  \draw[arr] (lin) -- (ball);
+  \draw[arr] (lin) -- (facet);
+  \draw[arr] (simp) -- (main);
+  \draw[arr] (base) -- (main);
+  \draw[arr] (ball) -- (main);
+  \draw[arr] (facet) -- (main);
+  \draw[arr] (main) -- (pow);
+\end{tikzpicture}%
+}
+\caption{Modular proof architecture of \texttt{proofs/CS-F-OPT-0009.upper.lean} (1,286 lines, 39 declarations).}
+\label{fig:arch0009}
+\end{figure}
+
+\section{Linear-Algebraic Foundations and Simplex Connectivity}
+
+A crucial technical strength of the formalization is that it handles \emph{unbounded} and \emph{degenerate} polyhedra without invoking external LP solvers or polytope libraries. Let $T_v = \tight(A, b, v)$ for a target vertex $v$. Define the non-negative slack objective
+\[
+  \Phi_v(x) \;\coloneqq\; \sum_{i \in T_v} \bigl(b_i - (Ax)_i\bigr) \;=\; \Phi_v(y) + \langle c, x - y \rangle, \qquad c \coloneqq -\sum_{i \in T_v} A_i.
+\]
+For every feasible point $x$, $\Phi_v(x) \ge 0$, and $\Phi_v(x) = 0$ if and only if $x = v$ (because $\Phi_v(x) = 0$ forces $(Ax)_i = b_i = (Av)_i$ for all $i \in T_v$, and since $\mathrm{span}\{A_i : i \in T_v\} = \RR^d$, \texttt{eq\_of\_rowRank\_eq\_dim} forces $x = v$!).
+
+\begin{lemma}[Strict Simplex Step and Connectivity, \texttt{simplex\_step} \& \texttt{simplex\_connected}]
+\label{lem:simplex}
+Let $d \ge 1$ and let $w \neq v$ be two vertices of $P = \{Ax \le b\}$. Then there exists a vertex $w'$ adjacent to $w$ such that $\Phi_v(w') < \Phi_v(w)$. Consequently, since $P$ has only finitely many vertices (\texttt{vertices\_finite}, each uniquely determined by its tight set $T_w \subseteq \mathrm{Fin}\,f$), every pair of vertices $u, v$ is connected by a finite path of edges in $P$.
+\end{lemma}
+\begin{proof}
+Since $w \neq v$ and $\Phi_v(v) = 0 < \Phi_v(w)$, we have $\langle c, v - w \rangle < 0$. Choose a minimal subset $B \subseteq T_w$ of size $d$ whose rows $A_i$ ($i \in B$) form a basis of $\RR^d$. Expressing $v - w$ in the dual basis of $\{A_i : i \in B\}$ (or examining the extreme rays of the tangent cone $C_w = \{z \in \RR^d : \forall i \in T_w,\, \langle A_i, z \rangle \le 0\}$): because $v - w \in C_w$ satisfies $\langle c, v - w \rangle < 0$, there exists an extreme ray direction $z \in C_w \setminus \{0\}$ spanning a $1$-dimensional intersection of $d-1$ linearly independent hyperplanes from $T_w$ such that $\langle c, z \rangle < 0$.
+
+Now consider the ray $w(t) = w + t z$ for $t \ge 0$. Could $w(t)$ remain feasible for all $t \ge 0$? No! Since $\Phi_v(w + tz) = \Phi_v(w) + t \langle c, z \rangle$ and $\langle c, z \rangle < 0$, for $t > \Phi_v(w) / (-\langle c, z \rangle)$ we would get $\Phi_v(w + tz) < 0$, contradicting feasibility (since $\Phi_v \ge 0$ on $P$)! Therefore, some inequality $j \notin T_w$ has $\langle A_j, z \rangle > 0$, and the maximum feasible step size
+\[
+  t^* \;\coloneqq\; \min \Bigl\{\frac{b_j - (Aw)_j}{\langle A_j, z \rangle} \;\Big|\; j \in \mathrm{Fin}\,f,\; \langle A_j, z \rangle > 0\Bigr\} \;>\; 0
+\]
+is well-defined and strictly positive! Setting $w' \coloneqq w + t^* z$ satisfies: (i) $w'$ is feasible; (ii) the minimizing inequality $j^*$ becomes tight at $w'$ with $\langle A_{j^*}, z \rangle > 0$, so $A_{j^*}$ does not lie in the $(d-1)$-dimensional span of $T_w \cap T_{w'}$, boosting $\rank(A, T_{w'}) = d$; (iii) $w' \neq w$ and $\rank(A, T_w \cap T_{w'}) = d - 1$, so $\texttt{Adjacent}\,A\,b\,w\,w'$; and (iv) $\Phi_v(w') = \Phi_v(w) + t^* \langle c, z \rangle < \Phi_v(w)$. Iterating this step cannot revisit any vertex (by strict decrease of $\Phi_v$) and must terminate at $v$ because the vertex set is finite!
+\end{proof}
+
+Notice why boundedness is completely unnecessary in Lemma~\ref{lem:simplex}: the slack objective $\Phi_v$ itself is bounded below by $0$ on the entire polyhedron $P$, automatically blocking unbounded descent along $z$!
+
+\section{Facet Reduction and the Active-Row Ball Lemma}
+
+\begin{lemma}[Facet Reduction, \texttt{facet\_reduction}]
+\label{lem:facet}
+Suppose $A \in \RR^{(f'+1) \times (d'+1)}$ has a non-zero row $a = A_{i_0} \neq 0$, and every $(d')$-dimensional polyhedron with $f'$ inequalities has diameter at most $D$. If $u, v$ are vertices of $P = \{Ax \le b\}$ both tight at $i_0$ ($i_0 \in T_u \cap T_v$), then $\texttt{ReachIn}\,A\,b\,D\,u\,v$.
+\end{lemma}
+\begin{proof}
+Let $L_0 : \RR^{d'+1} \to \RR$ be the linear functional $z \mapsto \langle a, z \rangle$ with kernel $H_0 = \ker L_0$. Since $a \neq 0$, $L_0$ is surjective, so $\dim H_0 = d'$. Pick a linear equivalence $e : \RR^{d'} \simeq H_0$ and let $\iota : \RR^{d'} \hookrightarrow \RR^{d'+1}$ be the inclusion $H_0 \hookrightarrow \RR^{d'+1}$ composed with $e$. Parameterize the affine hyperplane $\{x : \langle a, x \rangle = b_{i_0}\}$ by $y \mapsto u + \iota(y)$.
+
+Deleting row $i_0$ yields an $f'$-row system $(A', b')$ in $\RR^{d'}$ defined by $(A' y)_k = \langle A_{\mathrm{succAbove}(i_0, k)}, \iota(y) \rangle$ and $b'_k = b_{\mathrm{succAbove}(i_0, k)} - (Au)_{\mathrm{succAbove}(i_0, k)}$. For every $y \in \RR^{d'}$:
+\begin{itemize}[leftmargin=1.5em]
+  \item $y$ is feasible for $(A', b')$ iff $u + \iota(y)$ is feasible for $(A, b)$ (since $i_0$ is automatically tight).
+  \item For any subset $S' \subseteq \mathrm{Fin}\,f'$, adding row $a = A_{i_0}$ (which is orthogonal to $\iota(\RR^{d'})$) increases row rank by exactly $1$: $\rank(A, \{i_0\} \cup \mathrm{succAbove}(i_0, S')) = \rank(A', S') + 1$.
+\end{itemize}
+Therefore $y$ is a vertex of $(A', b')$ iff $u + \iota(y)$ is a vertex of $(A, b)$, and $y_1, y_2$ are adjacent in $(A', b')$ iff $u + \iota(y_1), u + \iota(y_2)$ are adjacent in $(A, b)$! Since $u = u + \iota(0)$ and $v = u + \iota(y_v)$ for a unique $y_v \in \RR^{d'}$ (as $\langle a, v - u \rangle = b_{i_0} - b_{i_0} = 0$), applying the induction hypothesis to $(A', b')$ connects $0$ to $y_v$ in $\le D$ steps, which lifts directly to a $D$-step path from $u$ to $v$ in $(A, b)$.
+\end{proof}
+
+\begin{lemma}[Active-Row Ball Lemma, \texttt{kalai\_kleitman\_ball}]
+\label{lem:ball}
+Let $u$ be a vertex of $P = \{Ax \le b\}$, $r \in \mathbb{N}$, and $S = \texttt{activeRows}(A, b, u, r)$ the finite set of rows tight at some vertex reachable from $u$ in $\le r$ steps. Suppose every $d$-dimensional polyhedron with $|S|$ inequalities has diameter at most $D$. Then every vertex $w$ reachable from $u$ in $\le r$ steps is already reachable from $u$ in $\le D$ steps!
+\end{lemma}
+\begin{proof}
+If $r \le D$, monotonicity (\texttt{reachIn\_mono}) is immediate. Assume $D < r$, and let $Q = \{A' x \le b'\}$ be the sub-system indexed by $S$. Every vertex $z$ in the $r$-ball of $u$ in $P$ has $T_z \subseteq S$ (by definition of $S$), so $z$ is also a vertex of $Q$ with the exact same tight set! By hypothesis on $Q$, $u$ and $w$ are joined by a path $u = z_0, z_1, \dots, z_m = w$ of length $m \le D$ in $Q$.
+
+We prove by induction on $k \le m$ that $z_k$ is reachable from $u$ in $k$ steps \emph{inside $P$}! The base $k = 0$ is $z_0 = u$. For the step $z_k \to z_{k+1}$ with $k < D < r$: by IH, $z_k$ is reachable from $u$ in $k < r$ steps in $P$, so $z_k$ is a vertex of $P$ with $T^P_{z_k} = T^Q_{z_k} \subseteq S$. Since $z_k$ and $z_{k+1}$ are adjacent in $Q$, the segment $[z_k, z_{k+1}]$ lies on a $1$-dimensional line where $d - 1$ linearly independent rows of $S$ are tight. If $z_{k+1}$ were \emph{infeasible} for some row $j \notin S$ of $P$, then moving from $z_k$ toward $z_{k+1}$ would hit a first blocking hyperplane $j^* \notin S$ at some intermediate point $z^*$ on the open segment $(z_k, z_{k+1})$. That point $z^*$ would be a vertex of $P$ adjacent to $z_k$, hence reachable from $u$ in $k + 1 \le D < r$ steps in $P$, forcing $j^* \in S$ by definition of $S$---contradiction! Hence $z_{k+1}$ is feasible in $P$, is a vertex of $P$ adjacent to $z_k$, and reaches $w = z_m$ in $m \le D$ steps in $P$.
+\end{proof}
+
+
+\begin{figure}[ht]
+\centering
+\resizebox{0.94\textwidth}{!}{%
+\begin{tikzpicture}[
+  ball/.style={draw=brblue, fill=brlight, thick, ellipse, minimum width=3.4cm, minimum height=2.2cm, align=center},
+  vtx/.style={circle, fill=brblue, inner sep=2pt},
+  wtx/.style={circle, fill=braccent, inner sep=2.2pt},
+  arr/.style={-{Stealth[length=5pt]}, thick, brblue},
+  farr/.style={-{Stealth[length=5pt]}, very thick, dashed, braccent}
+]
+  % Left ball around u
+  \node[ball] (Bu) at (0, 0) {};
+  \node[vtx, label=left:$u$] (u) at (-1.0, 0) {};
+  \node[wtx, label=above right:$w_u$] (wu) at (1.1, 0.35) {};
+  \node[font=\scriptsize, brblue] at (-0.1, -1.4) {$B_{K+1}(u)$: active rows $S_u$};
+
+  % Right ball around v
+  \node[ball] (Bv) at (7.4, 0) {};
+  \node[vtx, label=right:$v$] (v) at (8.4, 0) {};
+  \node[wtx, label=above left:$w_v$] (wv) at (6.3, 0.35) {};
+  \node[font=\scriptsize, brblue] at (7.5, -1.4) {$B_{K+1}(v)$: active rows $S_v$};
+
+  % Shared facet hyperplane F_{i_0}
+  \draw[very thick, braccent!70] (0.5, 0.95) -- (6.9, 0.95);
+  \node[font=\scriptsize\bfseries, braccent] at (3.7, 1.25) {Shared Facet $F_{i_0} = P \cap \{A_{i_0} x = b_{i_0}\}$ ($i_0 \in S_u \cap S_v$)};
+
+  % Paths
+  \draw[arr] (u) to[bend left=15] node[above, font=\scriptsize] {$\le K+1$} (wu);
+  \draw[farr] (wu) -- node[below, font=\scriptsize, braccent] {$\le \kk(d-1, f-1)$ inside $F_{i_0}$} (wv);
+  \draw[arr] (wv) to[bend left=15] node[above, font=\scriptsize] {$\le K+1$} (v);
+\end{tikzpicture}%
+}
+\caption{Geometric picture of the Kalai--Kleitman bridge when $|S_u|, |S_v| > \lfloor f/2 \rfloor$: pigeonhole produces a shared tight facet $F_{i_0}$ reached from $u$ and $v$ in at most $K+1$ steps each, reducing the middle leg to dimension $d-1$ and $f-1$ inequalities.}
+\label{fig:kk-bridge}
+\end{figure}
+
+\section{The Kalai--Kleitman Recurrence and Binomial Upper Bound}
+
+Define the explicit bound function
+\[
+  \kk(d, f) \;\coloneqq\; \begin{cases} 0 & \text{if } f \le d, \\ f \dbinom{d + \lfloor \log_2 f \rfloor}{d} - 2 & \text{if } f > d. \end{cases}
+\]
+
+\begin{lemma}[Kalai--Kleitman Recurrence, \texttt{kkBound\_rec}]
+\label{lem:kkrec}
+For all $d \ge 2$ and $f > d$,
+\[
+  2\,\kk\bigl(d, \lfloor f/2 \rfloor\bigr) + \kk(d - 1, f - 1) + 2 \;\le\; \kk(d, f).
+\]
+\end{lemma}
+\begin{proof}
+Set $k = \lfloor \log_2 f \rfloor \ge 1$ (since $f \ge 3$). Then $\lfloor \log_2 \lfloor f/2 \rfloor \rfloor = k - 1$ and $\lfloor \log_2 (f - 1) \rfloor \le k$. By Pascal's identity,
+\[
+  \binom{d + k}{d} \;=\; \binom{d + k - 1}{d} + \binom{d - 1 + k}{d - 1}.
+\]
+Using $2 \lfloor f/2 \rfloor \le f$ and $f - 1 \le f$:
+\begin{align*}
+  2\,\kk\bigl(d, \lfloor f/2 \rfloor\bigr) + \kk(d-1, f-1) + 2
+  &\;\le\; 2\Bigl(\lfloor f/2 \rfloor \binom{d + k - 1}{d} - 2\Bigr) + \Bigl((f - 1) \binom{d - 1 + k}{d - 1} - 2\Bigr) + 2 \\
+  &\;\le\; f \binom{d + k - 1}{d} + f \binom{d - 1 + k}{d - 1} - 4 \\
+  &\;=\; f \binom{d + k}{d} - 4 \;\le\; \kk(d, f).
+\end{align*}
+(When $\lfloor f/2 \rfloor \le d$, $\kk(d, \lfloor f/2 \rfloor) = 0$ and the inequality holds even more easily since $f \binom{d+k-1}{d} \ge 3 \ge 2$.)
+\end{proof}
+
+\begin{theorem}[Kalai--Kleitman Main Theorem and Quasi-Polynomial Bound]
+\label{thm:kk-main}
+For every $d \ge 1$, $f \in \mathbb{N}$, and polyhedron $(A, b)$ in $\RR^d$ with $f$ inequalities,
+\[
+  \texttt{DiameterAtMost}\,A\,b\,(\kk(d, f)) \qquad\text{and}\qquad \kk(d, f) \;\le\; f^{\lceil \log_2 d \rceil + 2}.
+\]
+\end{theorem}
+\begin{proof}
+\emph{Part 1 (\texttt{kalai\_kleitman\_main}):} By induction on $d \ge 1$, and for fixed $d$ by strong induction on $f$. If $f \le d$, at most one vertex can exist (\texttt{diameter\_of\_le\_dim}), giving diameter $0$. If $d = 1$, a $1$-dimensional polyhedron is an interval with at most $2$ vertices (\texttt{diameter\_dim\_one}), giving diameter $\le 1 \le \kk(1, f)$. For $d \ge 2$ and $f > d$, if any row $A_{i_0} = 0$, drop it via \texttt{drop\_zero\_row} and apply the IH on $f - 1$. Otherwise all rows are non-zero; apply the active-ball dichotomy on $S_u, S_v$ at radius $K + 1 = \kk(d, \lfloor f/2 \rfloor) + 1$, using Lemma~\ref{lem:ball} + Lemma~\ref{lem:simplex} when $|S_u| \le \lfloor f/2 \rfloor$ or $|S_v| \le \lfloor f/2 \rfloor$, and pigeonhole + Lemma~\ref{lem:facet} + Lemma~\ref{lem:kkrec} when both exceed $\lfloor f/2 \rfloor$.
+
+\emph{Part 2 (\texttt{kkBound\_le\_pow}):} If $f \le d$, $\kk(d, f) = 0$. For $d = 1 < f$, $\lceil \log_2 1 \rceil = 0$ and $f(1 + \lfloor \log_2 f \rfloor) - 2 \le f^2$. For $d \ge 2$ and $f > d$, set $k = \lfloor \log_2 f \rfloor$ and $c = \lceil \log_2 d \rceil$, so $d \le 2^c$ and $2^k \le f$. By \texttt{choose\_add\_le\_two\_mul\_pow}, $\binom{d + k}{d} = \binom{d + k}{k} \le 2 d^k$ (proved by induction on $k$: $\binom{d+k+1}{k+1} = \frac{d+k+1}{k+1}\binom{d+k}{k} \le d \cdot 2 d^k = 2 d^{k+1}$ for $d \ge 2$). Therefore
+\[
+  \kk(d, f) \;\le\; f \cdot 2 d^k \;\le\; f \cdot 2 (2^c)^k \;=\; f \cdot 2 (2^k)^c \;\le\; f \cdot 2 f^c \;\le\; f \cdot f \cdot f^c \;=\; f^{c + 2}.
+\]
+\end{proof}
+
+
+\subsection{Base Cases, Zero-Row Elimination, and the Binomial Lemma}
+
+For completeness, we record the exact proofs of the auxiliary lemmas closing the double induction in \texttt{kalai\_kleitman\_main} and the final arithmetic bound in \texttt{kkBound\_le\_pow}.
+
+\begin{lemma}[Base Cases $f \le d$ and $d = 1$, \texttt{diameter\_of\_le\_dim} \& \texttt{diameter\_dim\_one}]
+\begin{enumerate}[leftmargin=1.5em]
+  \item If $f \le d$, then any two vertices $u, v$ of $P = \{Ax \le b\}$ satisfy $u = v$, so $\texttt{DiameterAtMost}\,A\,b\,0$.
+  \item If $d = 1$, then any two vertices $u, v$ of $P$ satisfy $\texttt{ReachIn}\,A\,b\,1\,u\,v$, so $\texttt{DiameterAtMost}\,A\,b\,1$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(1) At any vertex $u$, $\rank(A, T_u) = d$ while $|T_u| \le f \le d$, forcing $T_u = \mathrm{Fin}\,f$ (every inequality is tight at $u$!). The same holds for $v$, so $T_u = T_v = \mathrm{Fin}\,f$, and \texttt{eq\_of\_rowRank\_eq\_dim} yields $u = v$.
+(2) In dimension $d = 1$, if $u \neq v$ are both vertices, then $\rank(A, T_u \cap T_v) \ge 0 = d - 1$; since $u \neq v$, $T_u \cap T_v$ cannot contain any non-zero row (otherwise $a u = b = a v \implies u = v$), so $\rank(A, T_u \cap T_v) = 0 = d - 1$. Hence $u$ and $v$ are directly adjacent (\texttt{Adjacent A b u v}), giving $\texttt{ReachIn}\,A\,b\,1\,u\,v$.
+\end{proof}
+
+\begin{lemma}[Binomial Growth Bound, \texttt{choose\_add\_le\_two\_mul\_pow}]
+For all $d \ge 2$ and $k \in \mathbb{N}$,
+\[
+  \binom{d + k}{k} \;\le\; 2 \cdot d^k.
+\]
+\end{lemma}
+\begin{proof}
+By induction on $k$. For $k = 0$, $\binom{d}{0} = 1 \le 2 \cdot 1 = 2$. For $k \to k + 1$, recall the absorption identity $(k + 1)\binom{d + k + 1}{k + 1} = (d + k + 1)\binom{d + k}{k}$. Since $d \ge 2$, we have $d + k + 1 \le d(k + 1)$ (as $d(k+1) - (d+k+1) = (d-1)k - 1 \ge 0$ for $k \ge 1$; for $k = 0$, $\binom{d+1}{1} = d + 1 \le 2d$ directly). Dividing by $k + 1$ and applying the induction hypothesis yields
+\[
+  \binom{d + k + 1}{k + 1} \;\le\; d \cdot \binom{d + k}{k} \;\le\; d \cdot (2 d^k) \;=\; 2 d^{k+1}.
+\]
+\end{proof}
+
+\begin{remark}[Independence of Boundedness and Degeneracy]
+Unlike textbook expositions of the Kalai--Kleitman theorem that first perturb $P$ into a \emph{simple} bounded polytope via symbolic perturbation, \texttt{proofs/CS-F-OPT-0009.upper.lean} works directly on arbitrary (possibly unbounded, possibly degenerate, possibly redundant) systems $Ax \le b$. Dropping zero rows via \texttt{drop\_zero\_row} preserves feasibility, tight sets, and row ranks verbatim, while Lemma~\ref{lem:simplex} guarantees $1$-skeleton connectivity for every pointed polyhedron without ever invoking boundedness.
+\end{remark}
+
+\section{Worked Numerical Comparison of Polyhedral Diameter Bounds}
+
+Table~\ref{tab:num-kk} illustrates how the exact binomial bound $\kk(d, f)$ compares against the simplified quasi-polynomial bound $f^{\lceil \log_2 d \rceil + 2}$ and the (refuted) linear Hirsch benchmark $f - d$ across representative $(d, f)$ pairs.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of the Hirsch benchmark $f - d$, the exact formalized bound $\kk(d, f) = f\binom{d+\lfloor\log_2 f\rfloor}{d}-2$, and the headline target $f^{\lceil\log_2 d\rceil+2}$.}
+\label{tab:num-kk}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$d$ & $f$ & $\lfloor \log_2 f \rfloor$ & $f - d$ (Hirsch) & $\kk(d, f)$ (Formalized) & $f^{\lceil \log_2 d \rceil + 2}$ (\texttt{Upper}) \\
+\midrule
+$2$ & $8$ & $3$ & $6$ & $78$ & $512$ \\
+$3$ & $8$ & $3$ & $5$ & $158$ & $4{,}096$ \\
+$4$ & $16$ & $4$ & $12$ & $1{,}118$ & $65{,}536$ \\
+$8$ & $32$ & $5$ & $24$ & $41{,}182$ & $33{,}554{,}432$ \\
+$16$ & $64$ & $6$ & $48$ & $4{,}775{,}230$ & $6.87 \times 10^{10}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Worked Geometric Illustration: Active-Row Dichotomy on the $3$-Cube}
+
+To visualize the interplay between \texttt{activeRows}, \texttt{kalai\_kleitman\_ball}, and \texttt{facet\_reduction}, consider the $3$-dimensional unit cube $[0, 1]^3 = \{x \in \RR^3 : 0 \le x_i \le 1,\; i \in \{1,2,3\}\}$, which has dimension $d = 3$ and $f = 6$ defining inequalities:
+\[
+  i_1: x_1 \ge 0,\quad i_2: x_2 \ge 0,\quad i_3: x_3 \ge 0,\quad i_4: x_1 \le 1,\quad i_5: x_2 \le 1,\quad i_6: x_3 \le 1.
+\]
+Take antipodal vertices $u = (0,0,0)$ (tight set $\{i_1, i_2, i_3\}$) and $v = (1,1,1)$ (tight set $\{i_4, i_5, i_6\}$).
+\begin{itemize}[leftmargin=1.5em]
+  \item Here $\lfloor f / 2 \rfloor = 3 \le d = 3$, so $K = \kk(3, 3) = 0$ and the active-row ball radius is $K + 1 = 1$.
+  \item The $1$-ball around $u$ contains $u = (0,0,0)$ and its three neighbors $(1,0,0), (0,1,0), (0,0,1)$, whose tight sets collectively touch \emph{all} six facets: $S_u = \{i_1, i_2, i_3, i_4, i_5, i_6\}$ ($|S_u| = 6 > 3$). Similarly $|S_v| = 6 > 3$.
+  \item Pigeonhole guarantees a shared active facet $i_0 \in S_u \cap S_v$, say $i_0 = i_4$ ($x_1 = 1$). The witness in $B_1(u)$ is $w_u = (1,0,0)$ (distance $1$ from $u$), and the witness in $B_1(v)$ is $w_v = v = (1,1,1)$ (distance $0$ from $v$).
+  \item Applying \texttt{facet\_reduction} onto the square face $F_{i_4} = \{x_1 = 1\} \cap [0,1]^3$ reduces the problem to $(d', f') = (2, 5)$, connecting $w_u = (1,0,0)$ to $w_v = (1,1,1)$ in $2$ edges $(1,0,0) \to (1,1,0) \to (1,1,1)$, yielding the exact $3$-edge shortest path from $u$ to $v$.
+\end{itemize}
+
+\subsection{Complete Lean 4 Declaration Inventory}
+
+Table~\ref{tab:decls0009} catalogs the primary theorems and lemmas in \texttt{proofs/CS-F-OPT-0009.upper.lean} (1,286 lines, 39 declarations).
+
+\begin{table}[ht]
+\centering
+\caption{Key declarations in \texttt{proofs/CS-F-OPT-0009.upper.lean} organized by proof stage.}
+\label{tab:decls0009}
+\renewcommand{\arraystretch}{1.15}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Stage} & \textbf{Declarations} & \textbf{Mathematical Function} \\
+\midrule
+Linear Algebra & \texttt{eq\_of\_rowRank\_eq\_dim}, \texttt{exists\_nonzero\_orth\_of\_finrank\_lt} & Uniqueness of vertices from tight sets; orthogonal ray construction in $\RR^d$ \\
+Reachability & \texttt{reachIn\_trans}, \texttt{reachIn\_symm}, \texttt{reachIn\_collapse} & Path concatenation, reversal, and ball-collapse principle \\
+Simplex Engine & \texttt{simplex\_step}, \texttt{vertices\_finite}, \texttt{simplex\_connected} & Strictly decreasing slack objective $\Phi_v$ proving $1$-skeleton connectivity \\
+Base Cases & \texttt{diameter\_of\_le\_dim}, \texttt{diameter\_dim\_one} & Handles $f \le d$ ($\mathrm{diam} = 0$) and $d = 1$ ($\mathrm{diam} \le 1$) \\
+Facet Projection & \texttt{drop\_zero\_row}, \texttt{facet\_reduction} & Removes zero rows; projects shared facet $\{A_{i_0}x = b_{i_0}\}$ to $\RR^{d-1}$ \\
+Active-Row Ball & \texttt{activeRows}, \texttt{kalai\_kleitman\_ball} & Lifts paths in the $S$-sub-system back into $P$ inside the $r$-ball \\
+Recurrence & \texttt{kkBound}, \texttt{kkBound\_rec}, \texttt{kalai\_kleitman\_main} & Pascal-identity recurrence and double induction on $(d, f)$ \\
+Final Bound & \texttt{choose\_add\_le\_two\_mul\_pow}, \texttt{kkBound\_le\_pow}, \texttt{BR.solution} & Bounds $\kk(d, f) \le f^{\lceil \log_2 d \rceil + 2}$ without using boundedness \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Lean 4 Architecture and Axiom Audit}
+
+The formalization \texttt{proofs/CS-F-OPT-0009.upper.lean} spans 1,286 lines and 39 declarations, relying solely on Mathlib's linear algebra and \texttt{Nat.Log} modules:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Linear Algebra \& Graph Primitives (Lines 1--212):} Dot products, rank monotonicity, orthogonal complements (\texttt{exists\_nonzero\_orth\_of\_finrank\_lt}), reachability transitivity/symmetry/collapse.
+  \item \textbf{Simplex Connectivity \& Base Cases (Lines 213--549):} \texttt{simplex\_step}, \texttt{vertices\_finite}, \texttt{simplex\_connected}, \texttt{diameter\_of\_le\_dim}, and \texttt{diameter\_dim\_one}.
+  \item \textbf{Facet Reduction \& Ball Restriction (Lines 550--1044):} \texttt{drop\_zero\_row}, \texttt{facet\_reduction}, \texttt{activeRows}, and \texttt{kalai\_kleitman\_ball}.
+  \item \textbf{Recurrence \& Quasi-Polynomial Bound (Lines 1045--1286):} \texttt{kkBound}, \texttt{kkBound\_rec}, \texttt{kalai\_kleitman\_main}, \texttt{choose\_add\_le\_two\_mul\_pow}, \texttt{kkBound\_le\_pow}, and \texttt{BR.solution}.
+\end{itemize}
+The cloud comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51809781532}) verified \texttt{BR.solution : Upper} with zero \texttt{sorry}s and only standard classical axioms.
+
+\section{Implications and Open Directions}
+
+Machine-verifying the Kalai--Kleitman theorem in Lean 4 establishes a reusable formal library for polyhedral $1$-skeletons (vertices, adjacencies, simplex pivots, hyperplane projections, and sub-system relaxations). Natural next steps include:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Formalizing Todd's and Sukegawa's Refinements:} Replacing $f$ by $f - d$ in the recurrence \cite{Todd2014,Sukegawa2019} would tighten the verified bound from $f^{\lceil \log_2 d \rceil + 2}$ to $(f - d)^{\log_2 d}$ using the same \texttt{facet\_reduction} and \texttt{kalai\_kleitman\_ball} infrastructure.
+  \item \textbf{Circuit Diameter vs.\ Combinatorial Diameter:} Given the recent strongly polynomial upper bound for the \emph{circuit diameter} of polyhedra \cite{CircuitDiam2026}, formalizing circuit walks alongside edge walks could help bridge the gap toward the still-open \texttt{Goal} (the Polynomial Hirsch Conjecture).
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

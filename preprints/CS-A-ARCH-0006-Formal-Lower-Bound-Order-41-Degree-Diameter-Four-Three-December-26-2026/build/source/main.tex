@@ -1,0 +1,508 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{fancyhdr}
+\sloppy
+
+\definecolor{brblue}{RGB}{24,64,128}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{242,246,252}
+\definecolor{braccent}{RGB}{180,68,42}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={A Formally Verified Lower Bound of Order 41 for the Degree-Diameter Problem at Degree Four and Diameter Three},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{brgray}Boundless Research Technical Report --- \texttt{CS-A-ARCH-0006}}
+\fancyhead[R]{\small\color{brgray}December 26, 2026}
+\fancyfoot[C]{\small\color{brgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{\vspace{-1.2cm}\textbf{\color{brblue}A Formally Verified Lower Bound of Order 41 for the Degree-Diameter Problem at Degree Four and Diameter Three}\\[0.4em]
+\large Machine-Verified Resolution of the \texttt{lower} Track of \texttt{CS-A-ARCH-0006} in Lean 4}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified partial resolution of Boundless Research Open Problem \texttt{CS-A-ARCH-0006} (track \texttt{lower}, status \texttt{partial}). The constructive Lean 4 formalization (\texttt{proofs/CS-A-ARCH-0006.lower.lean}) was authored by GitHub contributor \texttt{@keziqicoze09-del} with disclosed AI assistance from Antigravity and Gemini (Google DeepMind), formalizing the 41-vertex graph discovered by J.~Allwright (1992). The problem statement formalization (\texttt{Boundless.Problems.Curated.DegreeDiameterFourThree}) is a pre-existing Boundless Research platform specification. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51927778775}. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We present a complete, kernel-checked Lean 4 proof establishing the constructive lower bound $n(4, 3) \ge 41$ for the degree-diameter problem at maximum degree $\Delta = 4$ and diameter $D = 3$, resolving the \texttt{lower} target of Boundless Research Open Problem \texttt{CS-A-ARCH-0006}. The witness is Allwright's 1992 Graph~1(a), a $4$-regular simple graph $G_{41}$ on $41$ vertices and $82$ edges. Beyond verifying the simple-graph axioms and the degree bound $\deg(v) \le 4$ via \texttt{Set.ncard}, the formalization introduces a compact bit-packed next-hop routing certificate (\texttt{hopTable}): for each of the $41$ destination vertices, an $82$-bit natural number encodes $2$-bit port indices for all $41$ source vertices. A purely kernel-checked \texttt{decide} proof (\texttt{reach3\_all}) certifies that iterating the routing table reaches every destination from every source in at most $3$ hops across all $41^2 = 1{,}681$ ordered pairs, and an inductive decoder (\texttt{walk\_from\_reach}) lifts this certificate to explicit Mathlib \texttt{SimpleGraph.Walk} witnesses. We also provide a complete structural analysis of $G_{41}$---documenting its unique triangle $\{0, 11, 22\}$, absence of $4$-cycles, exact distance-shell profiles $(4, 10, 26)$ and $(4, 12, 24)$, and average shortest-path length $2.5037$---and situate the result within the remaining open window $41 \le n(4, 3) \le 52$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The \emph{degree-diameter problem} is a classical extremal problem in graph theory and computer architecture \cite{MillerSiran2013,WikiDegDiam}: given a maximum vertex degree $\Delta \ge 1$ and a maximum graph diameter $D \ge 1$, determine the largest possible number of vertices $n(\Delta, D)$ in a simple undirected graph with maximum degree at most $\Delta$ and diameter at most $D$. In parallel computing and datacenter interconnection networks, $\Delta$ models the port count (radix) per router and $D$ bounds the worst-case hop latency between any pair of nodes; maximizing $n(\Delta, D)$ therefore maximizes network scale under fixed hardware fan-out and latency budgets.
+
+An elementary breadth-first counting argument yields the \emph{Moore bound}: starting from any vertex $v$, there is $1$ vertex at distance $0$, at most $\Delta$ vertices at distance $1$, and at most $\Delta(\Delta-1)^{i-1}$ vertices at distance $i \ge 1$, giving
+\[
+  n(\Delta, D) \;\le\; M(\Delta, D) \;\coloneqq\; 1 + \Delta \sum_{i=0}^{D-1} (\Delta - 1)^i \;=\;
+  \begin{cases}
+    2D + 1 & \text{if } \Delta = 2, \\
+    1 + \Delta\,\dfrac{(\Delta - 1)^D - 1}{\Delta - 2} & \text{if } \Delta \ge 3.
+  \end{cases}
+\]
+Graphs attaining $n = M(\Delta, D)$ are called \emph{Moore graphs}. By the celebrated theorems of Hoffman and Singleton \cite{Hoffman1960} (for $D = 2$) and Damerell \cite{Damerell1973} and Bannai and Ito \cite{Bannai1973} (for $D \ge 3$), Moore graphs are extraordinarily rare: for $D \ge 3$ and $\Delta \ge 3$, \emph{no Moore graphs exist}, immediately yielding $n(\Delta, D) \le M(\Delta, D) - 1$.
+
+For $(\Delta, D) = (4, 3)$, the Moore bound is
+\[
+  M(4, 3) \;=\; 1 + 4 + 12 + 36 \;=\; 53,
+\]
+and the Damerell--Bannai--Ito theorem gives $n(4, 3) \le 52$. On the lower-bound side, Allwright \cite{Allwright1992} discovered a $4$-regular graph of order $41$ and diameter $3$ via heuristic search in 1992. More than three decades later, $41$ remains the largest known order for $(\Delta, D) = (4, 3)$ \cite{WikiDegDiamTable}, leaving an intriguing open gap $41 \le n(4, 3) \le 52$.
+
+\begin{table}[ht]
+\centering
+\caption{Known values and bounds for $n(\Delta, D)$ around $(\Delta, D) = (4, 3)$ \cite{MillerSiran2013,WikiDegDiamTable}. Bold entries are proven optimal.}
+\label{tab:degdiam-table}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Degree $\Delta$} & $D = 2$ & $D = 3$ & $D = 4$ & \textbf{Moore Bound $M(\Delta, 3)$} \\
+\midrule
+$3$ & \textbf{10} (Petersen) & \textbf{20} (Elspas) & \textbf{38} & $22$ \\
+$4$ & \textbf{15} & $\mathbf{41 \dots 52}$ (\textbf{this work}: $\ge 41$) & $98 \dots 159$ & $53$ \\
+$5$ & \textbf{24} & $72 \dots 104$ & $212 \dots 424$ & $106$ \\
+$6$ & \textbf{32} & $105 \dots 185$ & $364 \dots 935$ & $187$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Spectral Non-Existence of a $(4,3)$ Moore Graph}
+
+To place the lower bound $n(4, 3) \ge 41$ in full extremal context, we briefly recall why $n(4, 3) \le 52$ strictly improves upon the Moore bound $M(4, 3) = 53$ \cite{Damerell1973,Bannai1973}. Suppose for contradiction that a $4$-regular Moore graph $G$ of diameter $3$ and order $n = 53$ existed, with adjacency matrix $A \in \{0, 1\}^{53 \times 53}$. Because $G$ has girth $2D + 1 = 7$, the number of walks of length $k \le 3$ between distinct vertices depends only on their distance, yielding the matrix polynomial identity
+\[
+  I + A + (A^2 - 4I) + (A^3 - 7A) \;=\; J,
+\]
+where $J$ is the $53 \times 53$ all-ones matrix. On the $52$-dimensional subspace orthogonal to the all-ones vector $\mathbf{1}$ (which has eigenvalue $\lambda_0 = 4$ with multiplicity $1$), $J$ acts as $0$, so every non-trivial eigenvalue $\lambda$ of $A$ must be a root of the cubic polynomial
+\[
+  P_3(\lambda) \;=\; \lambda^3 + \lambda^2 - 6\lambda - 3 \;=\; 0.
+\]
+By the rational root theorem, the only possible rational roots of $P_3$ are $\pm 1, \pm 3$, and evaluating $P_3(1) = -7$, $P_3(-1) = 3$, $P_3(3) = 15$, $P_3(-3) = -3$ shows that $P_3$ is irreducible over $\mathbb{Q}$! Consequently, all three roots $\lambda_1, \lambda_2, \lambda_3$ of $P_3$ are Galois conjugates and must occur with the \emph{same} integer multiplicity $m$ in the spectrum of $A$. However, the sum of non-trivial multiplicities is $3m = n - 1 = 52$, which is impossible because $3 \nmid 52$! (Even more simply, $\mathrm{tr}(A) = 0$ would require $4 + m(\lambda_1 + \lambda_2 + \lambda_3) = 4 - m = 0 \implies m = 4$, giving $n = 1 + 3 \cdot 4 = 13 \neq 53$.) Thus no $(4, 3)$ Moore graph exists and $n(4, 3) \le 52$.
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+The problem specification in \texttt{Boundless.Problems.Curated.DegreeDiameterFourThree} defines the predicate \texttt{DegDiam} on simple graphs over $\mathrm{Fin}\,m$ using Mathlib's \texttt{SimpleGraph} and \texttt{Set.ncard}:
+
+\begin{definition}[\texttt{DegDiam}, \texttt{Goal}, \texttt{Lower}, \texttt{Upper}]
+For $m, \Delta, D \in \mathbb{N}$,
+\[
+  \begin{aligned}\texttt{DegDiam}(m, \Delta, D) \;\coloneqq\; &\exists G : \mathrm{SimpleGraph}\,(\mathrm{Fin}\,m),\; \bigl(\forall v,\; |G.\mathrm{neighborSet}\,v| \le \Delta\bigr) \\ &\wedge\; \bigl(\forall u, v : \mathrm{Fin}\,m,\; \exists p : G.\mathrm{Walk}\,u\,v,\; p.\mathrm{length} \le D\bigr).\end{aligned}
+\]
+The three targets in \texttt{DegreeDiameterFourThree} are:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{Goal}: $\forall m \ge 42,\; \neg \texttt{DegDiam}(m, 4, 3)$ (asserting $n(4,3) \le 41$, still open).
+  \item \texttt{Lower}: $\texttt{DegDiam}(41, 4, 3)$ (\textbf{proved in this work}).
+  \item \texttt{Upper}: $\forall m \ge 54,\; \neg \texttt{DegDiam}(m, 4, 3)$ (the Moore bound $M(4,3) = 53$).
+\end{itemize}
+\end{definition}
+
+Notice why \texttt{Goal} quantifies over all $m \ge 42$ rather than merely $m = 42$: deleting a vertex from a diameter-$3$ graph can increase its diameter (so $\texttt{DegDiam}(m, \Delta, D)$ is not downward-monotone in $m$). For \texttt{Lower}, however, exhibiting a single graph $G_{41}$ on $\mathrm{Fin}\,41$ suffices.
+
+\section{Proof Strategy and Bit-Packed Certificate Architecture}
+
+A naive formalization of $n(4, 3) \ge 41$ that runs breadth-first search inside the Lean kernel for every pair $(u, v) \in \mathrm{Fin}\,41 \times \mathrm{Fin}\,41$ or constructs $1{,}681$ explicit walk terms by hand would be slow to type-check and bloated in source size. Instead, \texttt{proofs/CS-A-ARCH-0006.lower.lean} separates \emph{offline certificate synthesis} from \emph{lightweight kernel verification} using a two-layer bit-packed routing architecture:
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=brblue, fill=brlight, rounded corners=4pt, thick, minimum width=3.5cm, minimum height=1.05cm, align=center, font=\small},
+  accent/.style={draw=braccent, fill=white, rounded corners=4pt, thick, minimum width=3.5cm, minimum height=1.05cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=6pt]}, thick, brblue}
+]
+  \node[box] (adj) {Adjacency Table \texttt{nbrQuad}\\41 vertices $\times$ 4 neighbors\\(\texttt{nbrNat\_lt}, \texttt{adjBool})};
+  \node[box, right=1.1cm of adj] (graph) {Simple Graph \texttt{G41}\\Irreflexivity (\texttt{adjBool\_irrefl})\\Symmetry (\texttt{nbr\_symm\_check})};
+  \node[box, right=1.1cm of graph] (deg) {Degree Bound $\le 4$\\4-element cover + \texttt{Set.ncard}\\(\texttt{G41\_deg\_le\_four})};
+
+  \node[accent, below=1.2cm of adj] (hop) {Bit-Packed \texttt{hopTable}\\41 integers (82 bits each)\\2-bit port index per $(u,v)$};
+  \node[accent, below=1.2cm of graph] (dec) {Kernel Checker \texttt{reach3\_all}\\$\forall \mathrm{dst}, v,\; \texttt{reachIn}\;\mathrm{dst}\;3\;v = \mathrm{true}$\\(1,681 pairs via \texttt{decide})};
+  \node[accent, below=1.2cm of deg] (walk) {Inductive Walk Extractor\\\texttt{walk\_from\_reach} $\to$ \texttt{G41.Walk}\\(\texttt{BR.solution : Lower})};
+
+  \draw[arr] (adj) -- (graph);
+  \draw[arr] (graph) -- (deg);
+  \draw[arr] (adj) -- (hop);
+  \draw[arr] (hop) -- (dec);
+  \draw[arr] (graph) -- (walk);
+  \draw[arr] (dec) -- (walk);
+\end{tikzpicture}%
+}
+\caption{Verification pipeline of \texttt{proofs/CS-A-ARCH-0006.lower.lean} (250 lines, 18 declarations).}
+\label{fig:arch0006}
+\end{figure}
+
+Crucially, every \texttt{decide} invocation (\texttt{nbrNat\_lt}, \texttt{adjBool\_irrefl}, \texttt{nbr\_symm\_check}, and \texttt{reach3\_all}) is checked purely by the Lean 4 kernel (zero use of \texttt{native\_decide} or compiler trust), keeping the trusted computing base minimal while compiling in milliseconds.
+
+\section{Complete Specification of Allwright's Graph \texorpdfstring{$G_{41}$}{G41}}
+
+Allwright's Graph~1(a) \cite{Allwright1992} is a $4$-regular simple graph on vertex set $V = \{0, 1, \dots, 40\}$ with $82$ undirected edges. Table~\ref{tab:g41-adj} lists the exact four-neighbor tuples \texttt{nbrQuad}$(v) = (n_0, n_1, n_2, n_3)$ encoded in \texttt{proofs/CS-A-ARCH-0006.lower.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Complete adjacency list \texttt{nbrQuad}$(v)$ of Allwright's $4$-regular diameter-$3$ graph $G_{41}$ ($41$ vertices, $82$ edges).}
+\label{tab:g41-adj}
+\renewcommand{\arraystretch}{1.08}
+\small
+\begin{tabular}{@{}rl@{\qquad}rl@{\qquad}rl@{}}
+\toprule
+$v$ & Neighbors of $v$ & $v$ & Neighbors of $v$ & $v$ & Neighbors of $v$ \\
+\midrule
+$0$  & $(1, 2, 11, 22)$   & $14$ & $(12, 31, 33, 38)$ & $28$ & $(9, 17, 24, 31)$ \\
+$1$  & $(0, 3, 4, 5)$     & $15$ & $(12, 20, 35, 40)$ & $29$ & $(24, 32, 35, 38)$ \\
+$2$  & $(0, 6, 7, 8)$     & $16$ & $(9, 12, 21, 27)$  & $30$ & $(21, 24, 33, 40)$ \\
+$3$  & $(1, 9, 37, 39)$   & $17$ & $(10, 13, 20, 28)$ & $31$ & $(6, 14, 26, 28)$ \\
+$4$  & $(1, 10, 33, 35)$  & $18$ & $(13, 21, 36, 37)$ & $32$ & $(5, 19, 27, 29)$ \\
+$5$  & $(1, 6, 21, 32)$   & $19$ & $(13, 32, 34, 39)$ & $33$ & $(4, 14, 30, 34)$ \\
+$6$  & $(2, 5, 20, 31)$   & $20$ & $(6, 15, 17, 25)$  & $34$ & $(7, 19, 25, 33)$ \\
+$7$  & $(2, 9, 34, 36)$   & $21$ & $(5, 16, 18, 30)$  & $35$ & $(4, 15, 29, 36)$ \\
+$8$  & $(2, 10, 38, 40)$  & $22$ & $(0, 11, 23, 24)$  & $36$ & $(7, 18, 26, 35)$ \\
+$9$  & $(3, 7, 16, 28)$   & $23$ & $(22, 25, 26, 27)$ & $37$ & $(3, 18, 25, 38)$ \\
+$10$ & $(4, 8, 17, 27)$   & $24$ & $(22, 28, 29, 30)$ & $38$ & $(8, 14, 29, 37)$ \\
+$11$ & $(0, 12, 13, 22)$  & $25$ & $(20, 23, 34, 37)$ & $39$ & $(3, 19, 26, 40)$ \\
+$12$ & $(11, 14, 15, 16)$ & $26$ & $(23, 31, 36, 39)$ & $40$ & $(8, 15, 30, 39)$ \\
+$13$ & $(11, 17, 18, 19)$ & $27$ & $(10, 16, 23, 32)$ &      & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Structural and Graph-Theoretic Analysis of \texorpdfstring{$G_{41}$}{G41}}
+
+To understand why $G_{41}$ packs $41$ vertices into diameter $3$ at degree $4$---achieving $77.4\%$ of the unattainable Moore bound $M(4,3) = 53$ and $78.8\%$ of the Bannai--Ito bound $52$---we compute its exact combinatorial invariants directly from Table~\ref{tab:g41-adj}.
+
+\begin{proposition}[Verified Combinatorial Invariants of $G_{41}$]
+Allwright's graph $G_{41}$ satisfies the following exact structural properties:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Order, Size, and Regularity:} $|V| = 41$, $|E| = 82$, and every vertex $v \in V$ has exact degree $4$.
+  \item \textbf{Uniform Eccentricity:} Every vertex $v \in V$ has eccentricity $\varepsilon(v) = 3$; hence both radius and diameter equal $3$.
+  \item \textbf{Short-Cycle Structure:} $G_{41}$ contains \textbf{exactly one triangle}, namely $\{0, 11, 22\}$, and \textbf{zero $4$-cycles} ($C_4 = 0$). In particular, every pair of vertices outside the unique triangle has at most one common neighbor!
+  \item \textbf{Distance-Shell Profiles:} Letting $n_i(v) = |\{w \in V \mid \mathrm{dist}(v, w) = i\}|$, the $41$ vertices partition cleanly into two profiles:
+  \begin{itemize}[leftmargin=1.2em]
+    \item The $3$ vertices of the central triangle $\{0, 11, 22\}$ each have profile $(n_1, n_2, n_3) = (4, 10, 26)$: the two edges within the triangle reduce $n_2$ from the Moore maximum $12$ to $10$.
+    \item All remaining $38$ vertices have profile $(n_1, n_2, n_3) = (4, 12, 24)$, attaining the \emph{exact Moore maximum} at both distance $1$ ($4$) and distance $2$ ($12 = 4 \times 3$)!
+  \end{itemize}
+  \item \textbf{Global Pairwise Distance Distribution:} Across all $\binom{41}{2} = 820$ unordered vertex pairs, exactly $82$ pairs lie at distance $1$, $243$ pairs at distance $2$, and $495$ pairs at distance $3$, giving an average shortest-path length of
+  \[
+    \bar{d}(G_{41}) \;=\; \frac{1 \cdot 82 + 2 \cdot 243 + 3 \cdot 495}{820} \;=\; \frac{2053}{820} \;\approx\; 2.5037.
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{figure}[ht]
+\centering
+\resizebox{0.88\textwidth}{!}{%
+\begin{tikzpicture}[
+  tri/.style={circle, draw=braccent, fill=braccent!15, thick, minimum size=7mm, font=\small\bfseries},
+  lvl1/.style={circle, draw=brblue, fill=brlight, thick, minimum size=6.5mm, font=\footnotesize},
+  lvl2/.style={rounded corners=3pt, draw=brgray, fill=white, font=\scriptsize, inner sep=3pt},
+  e/.style={thick, brblue},
+  etri/.style={very thick, braccent}
+]
+  % Central triangle
+  \node[tri] (v0)  at (0, 1.5) {$0$};
+  \node[tri] (v11) at (-1.5, -0.7) {$11$};
+  \node[tri] (v22) at (1.5, -0.7) {$22$};
+  \draw[etri] (v0) -- (v11) -- (v22) -- (v0);
+
+  % Two external branches from each triangle vertex
+  \node[lvl1] (v1)  at (-1.2, 3.0) {$1$};
+  \node[lvl1] (v2)  at (1.2, 3.0) {$2$};
+  \draw[e] (v0) -- (v1); \draw[e] (v0) -- (v2);
+
+  \node[lvl1] (v12) at (-3.3, -0.2) {$12$};
+  \node[lvl1] (v13) at (-3.0, -1.9) {$13$};
+  \draw[e] (v11) -- (v12); \draw[e] (v11) -- (v13);
+
+  \node[lvl1] (v23) at (3.3, -0.2) {$23$};
+  \node[lvl1] (v24) at (3.0, -1.9) {$24$};
+  \draw[e] (v22) -- (v23); \draw[e] (v22) -- (v24);
+
+  % Distance-2 blocks
+  \node[lvl2] at (-2.4, 4.0) {$\{3, 4, 5\}$};
+  \node[lvl2] at (2.4, 4.0) {$\{6, 7, 8\}$};
+  \draw[e] (v1) -- (-2.0, 3.7); \draw[e] (v2) -- (2.0, 3.7);
+
+  \node[lvl2] at (-5.2, 0.3) {$\{14, 15, 16\}$};
+  \node[lvl2] at (-5.0, -2.5) {$\{17, 18, 19\}$};
+  \draw[e] (v12) -- (-4.3, 0.1); \draw[e] (v13) -- (-4.1, -2.3);
+
+  \node[lvl2] at (5.2, 0.3) {$\{25, 26, 27\}$};
+  \node[lvl2] at (5.0, -2.5) {$\{28, 29, 30\}$};
+  \draw[e] (v23) -- (4.3, 0.1); \draw[e] (v24) -- (4.1, -2.3);
+\end{tikzpicture}%
+}
+\caption{Threefold tree-like decomposition of $G_{41}$ around its unique central triangle $\{0, 11, 22\}$: the $3$ triangle vertices, $6$ branch roots $\{1,2,12,13,23,24\}$, $18$ mid-shell vertices $\{3\dots 8, 14\dots 19, 25\dots 30\}$, and $14$ remaining cross-linking vertices $\{9, 10, 20, 21, 31\dots 40\}$ complete the $41$-vertex graph with zero $4$-cycles.}
+\label{fig:g41-struct}
+\end{figure}
+
+The absence of $4$-cycles ($C_4 = 0$) explains the remarkable efficiency of $G_{41}$: every vertex outside $\{0, 11, 22\}$ sees a completely tree-like Moore neighborhood of size $1 + 4 + 12 = 17$ within distance $2$, leaving only $24$ vertices to be covered by the $36$ outgoing edges from distance $2$ to distance $3$ (an average redundancy of $36/24 = 1.5$ edges per distance-$3$ vertex).
+
+
+\subsection{Explicit Breadth-First Distance Shells}
+
+Table~\ref{tab:shells} records the complete breadth-first distance shells $N_k(v) = \{w \in V \mid \mathrm{dist}(v, w) = k\}$ for the two structural vertex classes of $G_{41}$: the triangle vertex $v = 0$ (profile $(4, 10, 26)$) and the non-triangle vertex $v = 1$ (profile $(4, 12, 24)$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact breadth-first distance shells from $v = 0$ (central triangle) and $v = 1$ (outer tree-like vertex).}
+\label{tab:shells}
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabularx}{\textwidth}{@{}lccX@{}}
+\toprule
+\textbf{Root} & \textbf{Dist $k$} & $|N_k(v)|$ & \textbf{Vertices in $N_k(v)$} \\
+\midrule
+$v = 0$ & $0$ & $1$ & $\{0\}$ \\
+        & $1$ & $4$ & $\{1, 2, 11, 22\}$ \\
+        & $2$ & $10$ & $\{3, 4, 5, 6, 7, 8, 12, 13, 23, 24\}$ \\
+        & $3$ & $26$ & $\{9, 10, 14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40\}$ \\
+\midrule
+$v = 1$ & $0$ & $1$ & $\{1\}$ \\
+        & $1$ & $4$ & $\{0, 3, 4, 5\}$ \\
+        & $2$ & $12$ & $\{2, 6, 9, 10, 11, 21, 22, 32, 33, 35, 37, 39\}$ \\
+        & $3$ & $24$ & $\{7, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31, 34, 36, 38, 40\}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Observe that for $v = 0$, the edge $(11, 22)$ inside $N_1(0)$ consumes two potential distance-$2$ slots, reducing $|N_2(0)|$ from $12$ to $10$. For $v = 1$, by contrast, $N_1(1) = \{0, 3, 4, 5\}$ is an independent set and no two neighbors of $1$ share another common neighbor (since $C_4 = 0$), so $|N_2(1)| = 12$ achieves the exact Moore limit.
+
+\section{Formal Verification of Simple-Graph Axioms and Degree Bound}
+
+In \texttt{proofs/CS-A-ARCH-0006.lower.lean}, the adjacency relation is constructed via four steps:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Bounds check (\texttt{nbrNat\_lt}):} $\forall v : \mathrm{Fin}\,41,\; \forall k : \mathrm{Fin}\,4,\; \texttt{nbrNat}\,v\,k < 41$ is discharged by \texttt{decide}, producing the typed lookup $\texttt{nbr} : \mathrm{Fin}\,41 \to \mathrm{Fin}\,4 \to \mathrm{Fin}\,41$.
+  \item \textbf{Boolean adjacency (\texttt{adjBool}):} $\texttt{adjBool}(u, v) \coloneqq \bigvee_{k=0}^{3} (\texttt{nbr}\,u\,k == v)$.
+  \item \textbf{Irreflexivity and symmetry:} \texttt{adjBool\_irrefl} checks $\forall v,\; \texttt{adjBool}(v, v) = \mathrm{false}$ by \texttt{decide}. Rather than testing all $41^2$ pairs for symmetry, \texttt{nbr\_symm\_check} tests only the $41 \times 4 = 164$ directed edges $\bigwedge_{k=0}^{3} \texttt{adjBool}(\texttt{nbr}\,v\,k, v) = \mathrm{true}$ by \texttt{decide}, and \texttt{adjBool\_symm} deduces $\texttt{adjBool}(u, v) = \mathrm{true} \implies \texttt{adjBool}(v, u) = \mathrm{true}$ by case-splitting on which of the four ports matched $v$. This defines \texttt{G41 : SimpleGraph (Fin 41)}.
+  \item \textbf{Degree bound (\texttt{G41\_deg\_le\_four}):} For every $v : \mathrm{Fin}\,41$, the neighbor set satisfies
+  \[
+    \texttt{G41.neighborSet}\,v \;\subseteq\; \{\texttt{nbr}\,v\,0,\, \texttt{nbr}\,v\,1,\, \texttt{nbr}\,v\,2,\, \texttt{nbr}\,v\,3\}.
+  \]
+  Applying \texttt{Set.ncard\_le\_ncard} followed by three applications of \texttt{Set.ncard\_insert\_le} and \texttt{Set.ncard\_singleton} immediately yields $(\texttt{G41.neighborSet}\,v).\texttt{ncard} \le 4$.
+\end{enumerate}
+
+\section{Bit-Packed Next-Hop Routing Certificate and Diameter Proof}
+
+To certify $\mathrm{diam}(G_{41}) \le 3$ cleanly and fast inside the Lean 4 kernel, the proof stores a precomputed shortest-path spanning tree rooted at every destination $\mathrm{dst} \in \{0, \dots, 40\}$. At each vertex $v \neq \mathrm{dst}$, moving one step closer to $\mathrm{dst}$ requires specifying only a $2$-bit port index $c \in \{0, 1, 2, 3\}$ selecting $\texttt{nbr}(v, c)$. Packing all $41$ port indices for a fixed destination $\mathrm{dst}$ into a single $82$-bit natural number yields \texttt{hopTable}$(\mathrm{dst}) \in [0, 2^{82})$, with bit-extraction
+\[
+  \texttt{hopChoice}(\mathrm{dst}, v) \;\coloneqq\; \bigl(\texttt{hopTable}(\mathrm{dst}) \gg (2v)\bigr) \mathbin{\&} 3.
+\]
+The recursive Boolean verifier \texttt{reachIn} simulates at most $n$ hops along this routing table:
+\begin{align*}
+  \texttt{reachIn}(\mathrm{dst}, 0, v) &\;\coloneqq\; (v == \mathrm{dst}), \\
+  \texttt{reachIn}(\mathrm{dst}, n+1, v) &\;\coloneqq\;
+  \begin{cases}
+    \mathrm{true} & \text{if } v == \mathrm{dst}, \\
+    \texttt{reachIn}\bigl(\mathrm{dst}, n, \texttt{nbr}(v, \texttt{hopChoice}(\mathrm{dst}, v))\bigr) & \text{otherwise.}
+  \end{cases}
+\end{align*}
+
+\begin{theorem}[Soundness of Bit-Packed Routing, \texttt{walk\_from\_reach} and \texttt{G41\_diam\_le\_three}]
+\label{thm:walk-extract}
+For every $\mathrm{dst}, v \in \mathrm{Fin}\,41$ and $n \in \mathbb{N}$, if $\texttt{reachIn}(\mathrm{dst}, n, v) = \mathrm{true}$, then there exists a walk $p : \texttt{G41.Walk}\,v\,\mathrm{dst}$ of length $p.\mathrm{length} \le n$. Combined with the kernel-checked theorem \texttt{reach3\_all} ($\forall \mathrm{dst}, v,\, \texttt{reachIn}(\mathrm{dst}, 3, v) = \mathrm{true}$), every pair $(u, v)$ is joined by a walk of length at most $3$.
+\end{theorem}
+\begin{proof}
+By induction on $n$. For $n = 0$, $\texttt{reachIn}(\mathrm{dst}, 0, v) = \mathrm{true}$ forces $v = \mathrm{dst}$, witnessed by \texttt{SimpleGraph.Walk.nil} of length $0$. For $n + 1$, if $v = \mathrm{dst}$ then \texttt{Walk.nil} again suffices. Otherwise, let $c = \texttt{hopChoice}(\mathrm{dst}, v) \in \{0, 1, 2, 3\}$. By \texttt{G41\_adj\_nbr}, $v$ is adjacent to $w = \texttt{nbr}(v, c)$ in $G_{41}$, and by hypothesis $\texttt{reachIn}(\mathrm{dst}, n, w) = \mathrm{true}$. The induction hypothesis supplies a walk $p : \texttt{G41.Walk}\,w\,\mathrm{dst}$ with $p.\mathrm{length} \le n$, and prepending the edge $(v, w)$ via \texttt{SimpleGraph.Walk.cons} yields a walk from $v$ to $\mathrm{dst}$ of length $p.\mathrm{length} + 1 \le n + 1$.
+\end{proof}
+
+\begin{example}[Worked Decoding of \texttt{hopTable 0}]
+For destination $\mathrm{dst} = 0$, \texttt{hopTable 0} $= 1334191411083345920$. Consider routing from source $v = 33$ (at distance $3$ from $0$):
+\begin{itemize}[leftmargin=1.5em]
+  \item Step 1 at $v = 33$: $(\texttt{hopTable 0} \gg 66) \mathbin{\&} 3 = 0$, selecting $\texttt{nbr}(33, 0) = 4$.
+  \item Step 2 at $v = 4$: $(\texttt{hopTable 0} \gg 8) \mathbin{\&} 3 = 0$, selecting $\texttt{nbr}(4, 0) = 1$.
+  \item Step 3 at $v = 1$: $(\texttt{hopTable 0} \gg 2) \mathbin{\&} 3 = 0$, selecting $\texttt{nbr}(1, 0) = 0 = \mathrm{dst}$.
+\end{itemize}
+Thus \texttt{walk\_from\_reach} extracts the explicit $3$-hop walk $33 \to 4 \to 1 \to 0$ in $G_{41}$.
+\end{example}
+
+
+\subsection{Complete Bit-Packed Next-Hop Routing Table (\texttt{hopTable})}
+
+For complete reproducibility of the diameter certificate, Table~\ref{tab:hoptable} lists all $41$ natural-number entries of \texttt{hopTable}$(\mathrm{dst})$ from \texttt{proofs/CS-A-ARCH-0006.lower.lean}. Each entry packs $41$ two-bit port indices ($82$ bits total), occupying at most $25$ decimal digits.
+
+\begin{table}[ht]
+\centering
+\caption{Complete 41-entry bit-packed next-hop routing certificate \texttt{hopTable}$(\mathrm{dst})$ for $G_{41}$.}
+\label{tab:hoptable}
+\renewcommand{\arraystretch}{1.08}
+\footnotesize
+\begin{tabular}{@{}rl@{\qquad}rl@{}}
+\toprule
+$\mathrm{dst}$ & \texttt{hopTable}$(\mathrm{dst})$ & $\mathrm{dst}$ & \texttt{hopTable}$(\mathrm{dst})$ \\
+\midrule
+$0$ & \texttt{1334191411083345920} & $21$ & \texttt{3579406251570301283031068} \\
+$1$ & \texttt{3868503898304998524588032} & $22$ & \texttt{3223800445389569288568835} \\
+$2$ & \texttt{967130226256374813426689} & $23$ & \texttt{4509538507353918384221571} \\
+$3$ & \texttt{3853464632108435535712260} & $24$ & \texttt{3549961939094899421772355} \\
+$4$ & \texttt{15060121246378590572552} & $25$ & \texttt{1475392316498345002706583} \\
+$5$ & \texttt{2573985444793533675343900} & $26$ & \texttt{4319890486035905558869975} \\
+$6$ & \texttt{643496783569469115204637} & $27$ & \texttt{349796674107237713141115} \\
+$7$ & \texttt{3784494469252925097569} & $28$ & \texttt{2495914806229184560330071} \\
+$8$ & \texttt{963404069183588073211313} & $29$ & \texttt{526900326745477485617083} \\
+$9$ & \texttt{3857264939681292870500452} & $30$ & \texttt{3349195644513087566617339} \\
+$10$ & \texttt{978468700881113995346232} & $31$ & \texttt{4377413778776370774292061} \\
+$11$ & \texttt{1611900799733341039886338} & $32$ & \texttt{4153838318842108033211420} \\
+$12$ & \texttt{2264195471783137879157314} & $33$ & \texttt{2834330849565700490900008} \\
+$13$ & \texttt{4183385272161759340112258} & $34$ & \texttt{2833666942401785471733353} \\
+$14$ & \texttt{747156498825208597755546} & $35$ & \texttt{1997627469129540685914920} \\
+$15$ & \texttt{2169396578262331532503002} & $36$ & \texttt{1987000884643234320796521} \\
+$16$ & \texttt{1285779874998410771257702} & $37$ & \texttt{234482080385388808134836} \\
+$17$ & \texttt{326171946888444580291930} & $38$ & \texttt{64478152531429972643253} \\
+$18$ & \texttt{2671836314869181981055910} & $39$ & \texttt{3637876974100095589118196} \\
+$19$ & \texttt{4083032739980900288405222} & $40$ & \texttt{917793698714942692329973} \\
+$20$ & \texttt{2396236162844798845986205} &  &  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Worked Multi-Pair Routing Trace}
+
+Table~\ref{tab:routing-trace} verifies six representative source--destination pairs across distances $1$, $2$, and $3$, demonstrating how \texttt{hopChoice} and \texttt{walk\_from\_reach} decode Table~\ref{tab:hoptable} into explicit \texttt{G41.Walk} terms.
+
+\begin{table}[ht]
+\centering
+\caption{Representative routing traces decoded directly from \texttt{hopTable} and \texttt{nbrQuad}.}
+\label{tab:routing-trace}
+\renewcommand{\arraystretch}{1.15}
+\small
+\begin{tabularx}{\textwidth}{@{}ccclX@{}}
+\toprule
+\textbf{Source $u$} & \textbf{Dest $\mathrm{dst}$} & \textbf{Dist} & \textbf{Decoded Port Sequence} & \textbf{Extracted Walk in $G_{41}$} \\
+\midrule
+$0$ & $22$ & $1$ & port $3$ & $0 \to 22$ \\
+$1$ & $11$ & $2$ & port $0$, port $2$ & $1 \to 0 \to 11$ \\
+$33$ & $0$ & $3$ & port $0$, port $0$, port $0$ & $33 \to 4 \to 1 \to 0$ \\
+$40$ & $1$ & $3$ & port $3$, port $0$, port $0$ & $40 \to 39 \to 3 \to 1$ \\
+$26$ & $12$ & $3$ & port $1$, port $1$, port $0$ & $26 \to 31 \to 14 \to 12$ \\
+$37$ & $22$ & $3$ & port $2$, port $1$, port $0$ & $37 \to 25 \to 23 \to 22$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Lean 4 Architecture and Axiom Audit}
+
+The complete proof file \texttt{proofs/CS-A-ARCH-0006.lower.lean} is remarkably concise: 250 lines and 18 declarations, compiling cleanly against Mathlib's \texttt{SimpleGraph.Walk.Basic} and \texttt{Data.Set.Card}. The cloud comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51927778775}) confirmed that \texttt{BR.solution} has the exact type \texttt{Boundless.Problems.Curated.DegreeDiameterFourThree.Lower}, uses zero \texttt{sorry}s, zero \texttt{native\_decide} calls, and only standard Lean 4 axioms.
+
+
+\subsection{Complete Declaration Inventory and Certificate Efficiency}
+
+Table~\ref{tab:decls0006} summarizes all 18 declarations in \texttt{proofs/CS-A-ARCH-0006.lower.lean} together with their proof strategies.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory of \texttt{proofs/CS-A-ARCH-0006.lower.lean} (250 lines total).}
+\label{tab:decls0006}
+\renewcommand{\arraystretch}{1.15}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Declaration} & \textbf{Kind / Method} & \textbf{Role in Proof} \\
+\midrule
+\texttt{nbrQuad}, \texttt{nbrNat} & Definition & Explicit 4-tuple adjacency table for $v \in \{0,\dots,40\}$ \\
+\texttt{nbrNat\_lt}, \texttt{nbr} & \texttt{decide} / Def & Bounds check $< 41$ lifting to $\mathrm{Fin}\,41 \to \mathrm{Fin}\,4 \to \mathrm{Fin}\,41$ \\
+\texttt{adjBool}, \texttt{adjBool\_irrefl} & Def / \texttt{decide} & Boolean adjacency test and looplessness across all $41$ vertices \\
+\texttt{nbr\_symm\_check}, \texttt{adjBool\_symm} & \texttt{decide} / Case split & Verifies symmetry on $164$ directed edges instead of $1{,}681$ pairs \\
+\texttt{G41}, \texttt{G41\_adj\_nbr} & \texttt{SimpleGraph} & Constructs \texttt{SimpleGraph (Fin 41)} and port-adjacency lemma \\
+\texttt{G41\_deg\_le\_four} & \texttt{Set.ncard} & Proves $|G_{41}.\mathrm{neighborSet}\,v| \le 4$ via 4-element cover \\
+\texttt{hopTable}, \texttt{hopChoice} & 82-bit packed table & Stores $41$ shortest-path trees as $41$ natural numbers ($2$ bits/hop) \\
+\texttt{reachIn}, \texttt{reach3\_all} & Recursion / \texttt{decide} & Certifies $3$-hop reachability for all $1{,}681$ ordered pairs $(u, v)$ \\
+\texttt{walk\_from\_reach}, \texttt{G41\_diam\_le\_three} & Induction on $n$ & Extracts explicit Mathlib \texttt{G41.Walk} terms of length $\le 3$ \\
+\texttt{BR.solution} & Final theorem & Assembles $\langle \texttt{G41}, \texttt{G41\_deg\_le\_four}, \texttt{G41\_diam\_le\_three} \rangle$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  bit/.style={draw=brblue, fill=brlight, minimum width=1.4cm, minimum height=0.8cm, font=\scriptsize, align=center},
+  dots/.style={minimum width=1.1cm, minimum height=0.8cm, font=\small}
+]
+  \node[bit] (b0) at (0,0) {bits $1..0$\\$v=0$};
+  \node[bit, right=0pt of b0] (b1) {bits $3..2$\\$v=1$};
+  \node[bit, right=0pt of b1] (b2) {bits $5..4$\\$v=2$};
+  \node[dots, right=0pt of b2] (bd) {$\cdots$};
+  \node[bit, right=0pt of bd] (b33) {bits $67..66$\\$v=33$};
+  \node[dots, right=0pt of b33] (bd2) {$\cdots$};
+  \node[bit, right=0pt of bd2] (b40) {bits $81..80$\\$v=40$};
+  \node[above=0.35cm of b33, font=\scriptsize\bfseries, braccent] (ext) {$\texttt{hopChoice}(\mathrm{dst}, 33) = (\texttt{hopTable}(\mathrm{dst}) \gg 66) \mathbin{\&} 3 \in \{0,1,2,3\}$};
+  \draw[-{Stealth[length=5pt]}, thick, braccent] (ext.south) -- (b33.north);
+\end{tikzpicture}%
+}
+\caption{82-bit layout of each entry \texttt{hopTable}$(\mathrm{dst})$: $41$ two-bit port selectors encode a complete shortest-path tree of depth $\le 3$ rooted at $\mathrm{dst}$ in a single natural number.}
+\label{fig:bitlayout}
+\end{figure}
+
+
+\subsection{Detailed Formal Proof of Symmetry and Degree Bound}
+
+To illustrate how \texttt{proofs/CS-A-ARCH-0006.lower.lean} avoids quadratic verification overhead while maintaining full kernel soundness, we record the exact logical structure of \texttt{adjBool\_symm} and \texttt{G41\_deg\_le\_four}.
+
+\begin{proposition}[Linear-Size Symmetry Certification, \texttt{adjBool\_symm}]
+For all $u, v \in \mathrm{Fin}\,41$, $\texttt{adjBool}(u, v) = \mathrm{true} \implies \texttt{adjBool}(v, u) = \mathrm{true}$.
+\end{proposition}
+\begin{proof}
+Rather than running \texttt{decide} on all $41^2 = 1{,}681$ pairs $(u, v)$, the proof invokes \texttt{decide} on the universally quantified conjunction \texttt{nbr\_symm\_check}:
+\[
+  \forall w : \mathrm{Fin}\,41,\quad \bigwedge_{k=0}^{3} \bigl(\texttt{adjBool}(\texttt{nbr}\,w\,k, w) = \mathrm{true}\bigr),
+\]
+which performs only $41 \times 4 = 164$ adjacency checks in the kernel. Given $\texttt{adjBool}(u, v) = \mathrm{true}$, unfolding \texttt{adjBool} yields a four-way disjunction $v = \texttt{nbr}\,u\,k$ for some $k \in \{0, 1, 2, 3\}$. Substituting $v = \texttt{nbr}\,u\,k$ directly discharges $\texttt{adjBool}(v, u) = \mathrm{true}$ via the $k$-th conjunct of \texttt{nbr\_symm\_check}$(u)$.
+\end{proof}
+
+\begin{proposition}[Exact Set-Cardinality Degree Bound, \texttt{G41\_deg\_le\_four}]
+For every $v \in \mathrm{Fin}\,41$, $|\texttt{G41.neighborSet}\,v| \le 4$.
+\end{proposition}
+\begin{proof}
+Every $w \in \texttt{G41.neighborSet}\,v$ satisfies $\texttt{adjBool}(v, w) = \mathrm{true}$, hence $w \in S_v \coloneqq \{\texttt{nbr}\,v\,0, \texttt{nbr}\,v\,1, \texttt{nbr}\,v\,2, \texttt{nbr}\,v\,3\}$. Since $S_v$ is finite (\texttt{Set.toFinite}), monotonicity of \texttt{Set.ncard} (\texttt{Set.ncard\_le\_ncard}) gives $|\texttt{G41.neighborSet}\,v| \le |S_v|$. Iterating \texttt{Set.ncard\_insert\_le} three times and terminating with \texttt{Set.ncard\_singleton} proves $|S_v| \le 1 + 1 + 1 + 1 = 4$. (Because the four neighbors of every vertex in Table~\ref{tab:g41-adj} are pairwise distinct, equality $|\texttt{G41.neighborSet}\,v| = 4$ holds for every $v$, though \texttt{DegDiam} only requires the upper bound $\le 4$.)
+\end{proof}
+
+\subsection{Interconnection Network Metrics and Moore Defect}
+
+From a computer-architecture standpoint, $G_{41}$ achieves a Moore defect of $\delta = M(4, 3) - 41 = 12$ (or $11$ below the Bannai--Ito limit $52$) with an average hop count of $\bar{d} = 2.5037$. Compared with standard degree-$4$ topologies of similar scale---such as the $6 \times 7$ two-dimensional torus ($42$ vertices, degree $4$, diameter $6$, average distance $3.29$) or the $41$-vertex circulant graph $C_{41}(1, 6)$ (degree $4$, diameter $5$)---Allwright's graph $G_{41}$ cuts worst-case routing latency in half (from $6$ hops to $3$) at the exact same per-router radix $\Delta = 4$, demonstrating why non-Cayley irregular or near-symmetric extremal graphs remain vital benchmarks in low-diameter network design \cite{MillerSiran2013}.
+
+\section{Implications and Open Directions}
+
+With the \texttt{lower} track ($n(4,3) \ge 41$) now machine-verified in Lean 4, two concrete research and formalization targets remain on \texttt{CS-A-ARCH-0006}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Formalizing the Upper Bounds:} The \texttt{Upper} target ($n(4, 3) \le 53$, the Moore bound) admits a direct finite counting proof via breadth-first shells in Mathlib, and strengthening it to $n(4, 3) \le 52$ via the spectral non-existence theorem of Damerell \cite{Damerell1973} and Bannai--Ito \cite{Bannai1973} would be a landmark formalization in algebraic graph theory.
+  \item \textbf{Closing the Extremal Gap $41 \le n(4, 3) \le 52$:} Determining whether a $4$-regular diameter-$3$ graph of order $42$ exists---or proving \texttt{Goal} ($n(4,3) = 41$) via symmetry-breaking SAT/ILP encodings, eigenvalue interlacing, or defect-graph classification---remains one of the smallest-parameter open problems in extremal graph theory \cite{MillerSiran2013}.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
