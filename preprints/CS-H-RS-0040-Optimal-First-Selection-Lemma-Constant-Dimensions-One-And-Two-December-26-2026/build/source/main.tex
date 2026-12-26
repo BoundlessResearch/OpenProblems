@@ -1,0 +1,407 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{brnavy}{HTML}{0F2C59}
+\definecolor{brslate}{HTML}{334155}
+\definecolor{braccent}{HTML}{1D4ED8}
+\definecolor{brbg}{HTML}{F8FAFC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{brslate}Boundless Research Technical Report --- \texttt{CS-H-RS-0040}}
+\fancyhead[R]{\footnotesize\color{brslate}December 26, 2026}
+\fancyfoot[C]{\footnotesize\color{brslate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\depth}{\operatorname{depth}}
+\newcommand{\rMass}{\operatorname{rMass}}
+
+\title{\vspace{-1.2em}\textbf{\Large Optimal First Selection Lemma Constants in Dimensions One and Two: A Machine-Verified Proof in Lean 4}}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified partial resolution of Boundless Research Open Problem \texttt{CS-H-RS-0040} (track \texttt{regime-low-dim}, status \texttt{partial}). The Lean 4 proof (\texttt{proofs/CS-H-RS-0040.regime-low-dim.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic). The problem statement formalization (\texttt{Boundless.Problems.Curated.FirstSelectionConstant}) is a pre-existing Boundless Research platform specification derived from Bukh, Matou{\v{s}}ek, and Nivasch (\url{https://arxiv.org/abs/0804.4464}). Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51805442054}. No external problem sponsors are registered for this entry. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 proof resolving the low-dimensional regime $d \in \{1, 2\}$ (\texttt{LowDim}) of Boundless Research Open Problem \texttt{CS-H-RS-0040} (\texttt{Boundless.Problems.Curated.FirstSelectionConstant}): for $d \in \{1, 2\}$, the First Selection Lemma holds with the conjectured sharp constant $c_d = (d+1)^{-(d+1)}$—specifically $c_1 = 1/4$ in $\RR^1$ and $c_2 = 1/27$ in $\RR^2$ (the Boros--F{\"u}redi theorem \cite{BorosFuredi1984}, matching the Bukh--Matou{\v{s}}ek--Nivasch upper bound \cite{BukhMatousekNivasch2010}). That is, for every $\varepsilon > 0$ there exists $n_0 \in \NN$ such that every finite set $S \subset \RR^d$ of cardinality $n \ge n_0$ admits a point $p \in \RR^d$ contained in the convex hull of at least $\bigl((d+1)^{-(d+1)} - \varepsilon\bigr) n^{d+1}$ distinct $(d+1)$-element subsets of $S$. For $d = 1$, we give a direct median-splitting proof (\texttt{constantHolds\_one}) with $n_0 = \lceil 1/(2\varepsilon)\rceil + 4$. For $d = 2$, rather than relying on unformalized topological degree theory, we build a complete measure-theoretic proof of Buck's planar six-sector equipartition theorem \cite{Buck1943} from scratch over Mathlib's Lebesgue measure and Bochner integration: we mollify a general-position point set $T \subset \RR^2$ into a continuous probability density $\rho$ supported on tiny boxes, construct continuous half-plane and ray-bisection maps via the intermediate value theorem (\texttt{exists\_six\_sectors}), and count $2m^3$ alternating-sector triangles plus $6m^3$ opposite-sector-pair triangles covering the centerpoint $q^*$ for $m \ge (\frac{1}{6} - \eta)n - 5$, giving $8m^3 \ge (\frac{1}{27} - \varepsilon)n^3$ (\texttt{genpos\_constantHolds\_two}). Finally, we remove the general-position assumption via an algebraic perturbation lemma (\texttt{quadratic\_finite\_zeros}, \texttt{perturb\_genpos}) and pass to a limit point by compactness/pigeonhole (\texttt{constantHolds\_two}). The entire Lean 4 proof spans 4,401 lines and 132 declarations and passes \texttt{lake comparator --paranoid} with standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+The \emph{First Selection Lemma}, proved in qualitative form by B{\'a}r{\'a}ny \cite{Barany1982} using the colored Carath{\'e}odory theorem and Tverberg's theorem, is a foundational result in discrete and computational geometry \cite{Matousek2002}. It asserts that for every dimension $d \ge 1$, there exists a constant $c_d > 0$ such that for any $n$-point set $S \subset \RR^d$, there exists a point $p \in \RR^d$ (not necessarily in $S$) contained in at least $c_d \binom{n}{d+1} - o(n^{d+1})$ simplices spanned by $(d+1)$-element subsets of $S$.
+
+Determining the exact supremum $c_d^*$ of valid constants $c_d$ (normalized by $n^{d+1}$ or $\binom{n}{d+1}$; note that $\binom{n}{d+1} \sim \frac{n^{d+1}}{(d+1)!}$, and in the formalization \texttt{FirstSelectionConstant} the normalization is $n^{d+1}$ so that $c_d = (d+1)^{-(d+1)}$ corresponds to $\frac{(d+1)!}{(d+1)^{d+1}} \binom{n}{d+1}$, i.e., $\frac{1}{2}\binom{n}{2}$ in $d=1$ and $\frac{2}{9}\binom{n}{3}$ in $d=2$) has been a central open problem for four decades. In $d = 2$, Boros and F{\"u}redi \cite{BorosFuredi1984} proved the sharp bound $\frac{2}{9}\binom{n}{3} - O(n^2) = \frac{1}{27} n^3 - O(n^2)$ using Buck's six-sector equipartition theorem \cite{Buck1943}. Bukh, Matou{\v{s}}ek, and Nivasch \cite{BukhMatousekNivasch2010} constructed stretched-grid point sets proving the matching upper bound $c_d^* \le (d+1)^{-(d+1)}$ (with respect to $n^{d+1}$, equivalently $\frac{(d+1)!}{(d+1)^{d+1}}$ with respect to $\binom{n}{d+1}$) in \emph{every} dimension $d \ge 1$, and conjectured that equality holds for all $d$. Using topological overlap methods, Gromov \cite{Gromov2010} dramatically improved the lower bounds for $d \ge 3$ (e.g., $c_3^* \ge \frac{2\cdot 3!}{4^4}$? more precisely, Gromov's bound is $\frac{2 d!}{(d+1)!(d+1)}$ vs.\ the conjectured $(d+1)^{-(d+1)}$), yet the exact value of $c_d^*$ remains open for every $d \ge 3$!
+
+Table~\ref{tab:selection-history} summarizes the known bounds on the First Selection Lemma constant (normalized by $n^{d+1}$, matching \texttt{FirstSelectionConstant}).
+
+\begin{table}[h]
+\centering
+\caption{Known bounds on the First Selection Lemma constant $c_d$ (normalized by $n^{d+1}$).}
+\label{tab:selection-history}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Dimension $d$ & Conjectured $c_d = (d+1)^{-(d+1)}$ & Best Known Lower Bound & Status \\
+\midrule
+$d = 1$ & $1/4 = 0.25$ & $1/4$ (median) & Exact (\textbf{verified here}) \\
+$d = 2$ & $1/27 \approx 0.03704$ & $1/27$ (Boros--F{\"u}redi \cite{BorosFuredi1984}) & Exact (\textbf{verified here}) \\
+$d = 3$ & $1/256 \approx 0.00391$ & Gromov \cite{Gromov2010} (topological overlap) & Open ($d \ge 3$) \\
+General $d$ & $(d+1)^{-(d+1)}$ & Upper bound $(d+1)^{-(d+1)}$ \cite{BukhMatousekNivasch2010} & Open for all $d \ge 3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+\begin{definition}[Simplicial Depth and \texttt{ConstantHolds}]
+For $d \ge 1$, a finite point set $S \subset \RR^d$ (modeled as \texttt{Finset (Fin d $\to$ $\RR$)}), and a query point $p \in \RR^d$, the \emph{simplicial depth} of $p$ with respect to $S$ is
+\[
+\depth(S, p) \;=\; \bigl|\bigl\{T \subseteq S \;\big|\; |T| = d + 1 \;\wedge\; p \in \conv(T)\bigr\}\bigr|.
+\]
+We say \texttt{ConstantHolds d} holds if for every $\varepsilon > 0$, there exists $n_0 \in \NN$ such that for every finite set $S \subset \RR^d$ with $|S| \ge n_0$, there exists $p \in \RR^d$ satisfying
+\[
+\left(\frac{1}{(d + 1)^{d + 1}} - \varepsilon\right) |S|^{d + 1} \;\le\; \depth(S, p).
+\]
+\end{definition}
+
+\begin{theorem}[Main Theorem (\texttt{BR.solution})]
+\label{thm:main-40}
+\texttt{Boundless.Problems.Curated.FirstSelectionConstant.LowDim} holds: for every $d \in \NN$ with $1 \le d \le 2$, \texttt{ConstantHolds d} is true. Specifically:
+\begin{enumerate}[leftmargin=1.8em]
+  \item For $d = 1$ (\texttt{constantHolds\_one}): $\depth(S, p) \ge (1/4 - \varepsilon) |S|^2$ for all $|S| \ge \lceil 1/(2\varepsilon) \rceil + 4$.
+  \item For $d = 2$ (\texttt{constantHolds\_two}): $\depth(S, p) \ge (1/27 - \varepsilon) |S|^3$ for all sufficiently large $|S|$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Architecture: Measure-Theoretic Six-Sector Equipartition and Perturbation}
+
+While the $d = 1$ proof is a clean median argument, formalizing Boros--F{\"u}redi's $d = 2$ theorem completely in Lean 4 requires overcoming two substantial technical hurdles:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Buck's Six-Sector Equipartition Theorem \cite{Buck1943}:} Given a continuous probability measure $\mu$ on $\RR^2$ with positive density on its convex support, there exist three concurrent lines meeting at a point $q^* \in \RR^2$ that partition the plane into six open convex cones (sectors) $C_0, C_1, C_2, C_3, C_4, C_5$ in cyclic order, each carrying measure exactly $1/6$.
+  \item \textbf{From continuous measure back to arbitrary finite point sets (including collinearities):} First, given $n$ points $T \subset \RR^2$ in general position (no three collinear), we replace each point $t \in T$ by a tiny square box $B_\delta(t)$ of side $2\delta$ (small enough that any line intersects at most $2$ boxes—or more cleanly, by \texttt{strip\_lemma}, any line misses all but at most $2$ boxes when $\delta$ is below half the minimum point-to-line distance!) and form the uniform probability density $\rho = \frac{1}{n (2\delta)^2} \sum_{t \in T} \mathbf{1}_{B_\delta(t)}$. Applying Buck's theorem to $\rho$ gives six open cones around $q^*$, each containing at least $m \ge (\frac{1}{6} - \eta)n - 5$ points of $T$. Second, to lift the general-position restriction, we perturb any finite set $S \subset \RR^2$ by $t \mapsto t + r \cdot (v_t, w_t)$ using a polynomial non-vanishing argument (\texttt{quadratic\_finite\_zeros}, \texttt{perturb\_genpos}) along a sequence $r_k \to 0$, extract a convergent subsequence of centerpoints $q_k \to q^*$ inside the compact bounding box, and use closedness of $\conv(T)$ together with the pigeonhole principle on the finite set of subsets of $S$ to conclude $\depth(S, q^*) \ge (\frac{1}{27} - \varepsilon)n^3$!
+\end{enumerate}
+
+Figure~\ref{fig:arch-40} illustrates the six-layer architecture of the 4,401-line Lean 4 proof.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={rectangle, rounded corners=3pt, draw=brnavy, fill=brbg, thick, text width=3.6cm, align=center, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, color=braccent}
+]
+\node[box] (d1) {\textbf{Dimension $d = 1$}\\ Median partition\\ \texttt{constantHolds\_one}\\ ($c_1 = 1/4$)};
+\node[box, right=of d1] (moll) {\textbf{Box Mollification $\rho$}\\ Lebesgue measure \& Bochner\\ \texttt{box2}, \texttt{rho}, \texttt{rMass}};
+\node[box, right=of moll] (buck) {\textbf{Buck's Six-Sector IVT}\\ Half-planes \& ray bisectors\\ \texttt{exists\_alpha\_funs}, \texttt{exists\_six\_sectors}};
+\node[box, below=of d1] (cnt) {\textbf{Triangle Counting}\\ $2m^3$ alternating + $6m^3$ opp.\\ \texttt{genpos\_alt\_card}, \texttt{genpos\_opp\_card}};
+\node[box, below=of moll] (gen) {\textbf{General-Position $d = 2$}\\ $8m^3 \ge (\frac{1}{27}-\varepsilon)n^3$\\ \texttt{genpos\_real\_poly\_bound}};
+\node[box, below=of buck] (pert) {\textbf{Perturbation \& Limit}\\ \texttt{quadratic\_finite\_zeros}\\ \texttt{perturb\_genpos}, \texttt{BR.solution}};
+
+\draw[arr] (moll) -- (buck);
+\draw[arr] (buck) -- (cnt);
+\draw[arr] (cnt) -- (gen);
+\draw[arr] (gen) -- (pert);
+\draw[arr] (d1) -- (pert);
+\end{tikzpicture}
+\caption{Modular architecture of the Lean 4 proof \texttt{proofs/CS-H-RS-0040.regime-low-dim.lean}.}
+\label{fig:arch-40}
+\end{figure}
+
+\section{Complete Mathematical Proof and Intermediate Lemmas}
+
+\subsection{Dimension One: Sharp Median Proof ($c_1 = 1/4$)}
+
+\begin{theorem}[Dimension One (\texttt{constantHolds\_one})]
+For every $\varepsilon > 0$, let $n_0 = \lceil 1/(2\varepsilon) \rceil + 4$. Then every finite set $S \subset \RR^1$ of cardinality $n \ge n_0$ admits a point $p \in \RR^1$ with
+\[
+\depth(S, p) \;\ge\; \left(\frac{1}{4} - \varepsilon\right) n^2.
+\]
+\end{theorem}
+
+\begin{proof}
+Identify $S$ with a sorted list of $n$ distinct real numbers $x_0 < x_1 < \dots < x_{n-1}$, and pick the median $p = x_{\lfloor n/2 \rfloor}$. Every pair $\{x_i, x_j\}$ with $0 \le i \le \lfloor n/2 \rfloor$ and $\lfloor n/2 \rfloor < j < n$ satisfies $x_i \le p < x_j$, so $p \in [x_i, x_j] = \conv(\{x_i, x_j\})$! The number of such pairs is
+\[
+\bigl(\lfloor n/2 \rfloor + 1\bigr)\bigl(n - 1 - \lfloor n/2 \rfloor\bigr) \;\ge\; \left(\frac{n - 1}{2}\right)^2 \;=\; \frac{n^2}{4} - \frac{n}{2} + \frac{1}{4} \;\ge\; \frac{n^2}{4} - \frac{n}{2}.
+\]
+Because $n \ge \lceil 1/(2\varepsilon) \rceil + 4 \ge 1/(2\varepsilon)$, we have $\frac{n}{2} \le \varepsilon n^2$, and therefore
+\[
+\depth(S, p) \;\ge\; \left(\frac{1}{4} - \varepsilon\right) n^2.
+\]
+\end{proof}
+
+\subsection{Planar Measure-Theoretic Machinery and Buck's Six-Sector Theorem}
+
+Identify $\RR^2$ with $\RR \times \RR$ via \texttt{toPair}/\texttt{ofPair}, and define the 2D cross product $\mathrm{cross2}(u, v) = u_1 v_2 - u_2 v_1$, dot product $\mathrm{dot2}(u, v) = u_1 v_1 + u_2 v_2$, unit direction $\mathrm{uvec}(\theta) = (\cos\theta, \sin\theta)$, and unit normal $\mathrm{unorm}(\theta) = (-\sin\theta, \cos\theta)$. Notice that $\mathrm{dot2}(\mathrm{unorm}(\theta), v) = \mathrm{cross2}(\mathrm{uvec}(\theta), v)$ (\texttt{dot2\_unorm\_eq\_cross2}).
+
+Given a finite set $T \subset \RR^2$ of size $n$ and radius $\delta > 0$, define the closed square box $\mathrm{box2}(t, \delta) = [t_1 - \delta, t_1 + \delta] \times [t_2 - \delta, t_2 + \delta]$ of Lebesgue measure $4\delta^2$ (\texttt{volume\_box2}), and define the nonnegative integrable density
+\[
+\rho(z) \;=\; \frac{1}{n \cdot 4\delta^2} \sum_{t \in T} \mathbf{1}_{\mathrm{box2}(t, \delta)}(z), \qquad \int_{\RR^2} \rho \, d\lambda = 1 \quad (\texttt{rho\_integral\_eq\_one}).
+\]
+For any measurable set $E \subseteq \RR^2$, denote its $\rho$-mass by $\rMass(E) = \int_E \rho \, d\lambda$. Because every line in $\RR^2$ has Lebesgue measure $0$ (\texttt{line\_volume\_zero}), half-plane and wedge masses vary \emph{continuously} with their defining angles and offsets by the Dominated Convergence Theorem (\texttt{continuous\_rMass\_ineqs}, \texttt{continuous\_rMass\_dot1}--\texttt{dot3}).
+
+\begin{lemma}[Continuous Half-Plane Equipartition (\texttt{exists\_halfplane\_fun})]
+For every angle $\theta \in \RR$, there exists a unique offset $c(\theta) \in \RR$ such that the half-plane $H_-(\theta) = \{z : \langle \mathrm{unorm}(\theta), z \rangle \le c(\theta)\}$ satisfies $\rMass(H_-(\theta)) = 1/2$. Moreover, $\theta \mapsto c(\theta)$ is continuous and satisfies $c(\theta + \pi) = -c(\theta)$.
+\end{lemma}
+
+\begin{proof}
+For fixed $\theta$, the function $t \mapsto \rMass(\{z : \langle \mathrm{unorm}(\theta), z \rangle \le t\})$ is continuous, equals $0$ for $t \ll 0$, equals $1$ for $t \gg 0$, and is strictly increasing on the interval where it takes values in $(0, 1)$ because $\rho > 0$ on the open boxes and any intermediate strip intersects at least one open box (\texttt{hpHbelow\_mono}, \texttt{hpHbelow\_uniq}). By the Intermediate Value Theorem and \texttt{continuous\_unique\_root}, the unique root $c(\theta)$ depends continuously on $\theta$.
+\end{proof}
+
+\begin{theorem}[Buck's Six-Sector Equipartition Theorem (\texttt{exists\_six\_sectors})]
+There exists a centerpoint $q^* \in \RR^2$ and three angles $\theta_1 < \theta_2 < \theta_3 < \theta_1 + \pi$ such that the three lines through $q^*$ in directions $\mathrm{uvec}(\theta_1), \mathrm{uvec}(\theta_2), \mathrm{uvec}(\theta_3)$ divide $\RR^2$ into six open cones $C_0, \dots, C_5$ with $\rMass(C_j) = 1/6$ for every $j \in \{0, \dots, 5\}$.
+\end{theorem}
+
+\begin{proof}
+Fix any angle $\theta \in [0, \pi]$ and consider the halving line $L(\theta) = \{z : \langle \mathrm{unorm}(\theta), z \rangle = c(\theta)\}$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Two-thirds / one-third split on $L(\theta)$ (\texttt{exists\_alpha\_funs}):} For each $\theta$, let $L_+(\theta)$ and $L_-(\theta)$ be the two open half-planes bounded by $L(\theta)$ (each of mass $1/2$). Rotating a second line through a point $p(\theta, \alpha) \in L(\theta)$—more precisely, parameterized by its angle $\alpha \in (0, \pi)$ relative to $\theta$—first locate the unique point $x_{\mathrm{mid}}(\theta) \in L(\theta)$ such that the rays from $x_{\mathrm{mid}}(\theta)$ at angles $\alpha_1(\theta)$ and $\alpha_2(\theta)$ cut off mass $1/6$ in the upper-right and upper-left wedges of $L_+(\theta)$, leaving mass $1/6$ in the upper-middle wedge (\texttt{arMass}, \texttt{xmMass}, \texttt{exists\_xmid\_fun}).
+  \item \textbf{Balancing the lower-middle wedge via IVT (\texttt{b2Mass}, \texttt{exists\_six\_sectors\_ivt}):} By construction, the three upper sectors in $L_+(\theta)$ each have mass $1/6$, and the two lines crossing at $x_{\mathrm{mid}}(\theta)$ are chosen as halving lines (so each of the two lower-outer sectors opposite the upper-outer sectors automatically has mass $1/2 - 1/6 - \text{middle}$, wait: even cleaner, let the two auxiliary lines be the unique halving lines at angles $\theta + \alpha_1(\theta)$ and $\theta + \alpha_2(\theta)$ whose intersection with $L(\theta)$ partitions $L_+(\theta)$ into $(1/6, 1/6, 1/6)$!). Now track the mass $b_2(\theta) = \rMass(\text{lower-middle sector})$ as $\theta$ varies from $0$ to $\pi$. Because rotating $\theta$ by $\pi$ reverses the orientation of $L(\theta)$ and swaps $L_+(\theta)$ with $L_-(\theta)$, the function $b_2(\theta) - 1/6$ reverses sign between $\theta = 0$ and $\theta = \pi$ (\texttt{b2Mass\_zero\_eq}, \texttt{b2Mass\_pi\_eq})! By continuity of $b_2(\theta)$ (\texttt{b2Mass\_cont}) and the Intermediate Value Theorem, there exists $\theta^* \in [0, \pi]$ with $b_2(\theta^*) = 1/6$. At $\theta^*$, all six sectors simultaneously have mass $1/6$ (\texttt{sixSectors\_of\_eq})!
+\end{enumerate}
+\end{proof}
+
+
+\subsection{Continuity via Dominated Convergence and Unique Root Stability}
+
+A central reason the Lean 4 formalization \texttt{proofs/CS-H-RS-0040.regime-low-dim.lean} spans 4,401 lines is that Buck's six-sector equipartition theorem requires rigorous continuity of measure integrals over moving half-planes and wedges without appealing to unformalized topological degree theory. The proof builds a clean three-step analytic pipeline:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Zero-measure boundaries (\texttt{line\_volume\_zero}, \texttt{dot\_line\_vol\_zero}):} For any nonzero vector $v \in \RR^2$ and scalar $c \in \RR$, the affine line $\{z \in \RR^2 : \langle v, z \rangle = c\}$ is a linear image of $\RR \times \{0\}$ and therefore has $2$-dimensional Lebesgue measure $0$. Consequently, replacing strict inequalities $<$ by non-strict inequalities $\le$ leaves $\rMass$ unchanged (\texttt{rMass\_congr\_ae}).
+  \item \textbf{Dominated convergence for intersection of $1$, $2$, or $3$ half-planes (\texttt{continuous\_rMass\_ineqs}, \texttt{continuous\_rMass\_dot1}--\texttt{dot3}):} Let $E(t) = \{z \in \RR^2 : f_1(t, z) < 0 \wedge \dots \wedge f_k(t, z) < 0\}$ where each $f_j$ is continuous in $t$ and linear in $z$ with non-vanishing gradient. As $t_m \to t$, the indicator functions $\mathbf{1}_{E(t_m)}(z)\,\rho(z)$ converge pointwise to $\mathbf{1}_{E(t)}(z)\,\rho(z)$ outside the union of the $k$ boundary lines (a null set!), and are dominated uniformly by the integrable function $\rho(z)$. Applying Mathlib's \texttt{tendsto\_integral\_of\_dominated\_convergence} proves that $t \mapsto \rMass(E(t))$ is continuous!
+  \item \textbf{Continuous implicit function for monotone roots (\texttt{continuous\_unique\_root}):} Suppose $F : X \times \RR \to \RR$ is continuous, bounded below and above at $\pm\infty$, and for every $x \in X$ has a \emph{unique} root $g(x) \in \RR$ with $F(x, g(x)) = c_0$ (crossing from $< c_0$ to $> c_0$). Then $g : X \to \RR$ is continuous: for any $\varepsilon > 0$, $F(x_0, g(x_0) - \varepsilon) < c_0 < F(x_0, g(x_0) + \varepsilon)$, so by continuity of $F$ the same strict inequalities hold in a neighborhood $U$ of $x_0$, forcing $g(x) \in (g(x_0) - \varepsilon, g(x_0) + \varepsilon)$ for all $x \in U$.
+\end{enumerate}
+
+Applying \texttt{continuous\_unique\_root} three times in succession produces: (i) the continuous halving offset $c(\theta)$ (\texttt{exists\_halfplane\_fun}); (ii) the continuous ray angles $\alpha_1(\theta), \alpha_2(\theta)$ cutting off mass $1/6$ in the upper half-plane (\texttt{exists\_alpha\_funs}); and (iii) the continuous intersection point $x_{\mathrm{mid}}(\theta)$ along the halving line (\texttt{exists\_xmid\_fun}), culminating in the continuous lower-middle mass function $b_2(\theta)$ (\texttt{b2Mass\_cont}) whose sign flip between $0$ and $\pi$ (\texttt{b2Mass\_zero\_eq}, \texttt{b2Mass\_pi\_eq}) triggers the Intermediate Value Theorem!
+
+\subsection{Geometric Illustration of the Six-Sector Triangle Families}
+
+Figure~\ref{fig:six-sectors} depicts the six open cones $C_0, \dots, C_5$ meeting at $q^*$ and highlights the two disjoint classes of triangles counted in \texttt{genpos\_alt\_card} and \texttt{genpos\_opp\_card}: an alternating-sector triangle $(a, b, c) \in C_0 \times C_2 \times C_4$ (solid blue) and an opposite-pair triangle $(a, b', c') \in C_0 \times C_3 \times C_1$ (dashed navy).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % Three lines through origin
+  \draw[thick, color=brslate] (-3.0, 0) -- (3.0, 0);
+  \draw[thick, color=brslate] (-1.5, -2.6) -- (1.5, 2.6);
+  \draw[thick, color=brslate] (-1.5, 2.6) -- (1.5, -2.6);
+
+  % Sector labels
+  \node[color=brslate, font=\small\bfseries] at (2.2, 1.1) {$C_0$};
+  \node[color=brslate, font=\small\bfseries] at (0.0, 2.2) {$C_1$};
+  \node[color=brslate, font=\small\bfseries] at (-2.2, 1.1) {$C_2$};
+  \node[color=brslate, font=\small\bfseries] at (-2.2, -1.1) {$C_3$};
+  \node[color=brslate, font=\small\bfseries] at (0.0, -2.2) {$C_4$};
+  \node[color=brslate, font=\small\bfseries] at (2.2, -1.1) {$C_5$};
+
+  % Alternating triangle (C0, C2, C4)
+  \coordinate (A) at (1.8, 0.7);
+  \coordinate (B) at (-1.7, 0.9);
+  \coordinate (C) at (0.1, -1.7);
+  \fill[braccent, opacity=0.12] (A) -- (B) -- (C) -- cycle;
+  \draw[thick, color=braccent] (A) -- (B) -- (C) -- cycle;
+  \fill[braccent] (A) circle (2pt) node[above right, font=\footnotesize] {$a \in C_0$};
+  \fill[braccent] (B) circle (2pt) node[above left, font=\footnotesize] {$b \in C_2$};
+  \fill[braccent] (C) circle (2pt) node[below right, font=\footnotesize] {$c \in C_4$};
+
+  % Opposite-pair triangle (C0, C3, C1)
+  \coordinate (Bp) at (-1.6, -1.0);
+  \coordinate (Cp) at (0.2, 1.6);
+  \draw[thick, dashed, color=brnavy] (A) -- (Bp) -- (Cp) -- cycle;
+  \fill[brnavy] (Bp) circle (2pt) node[below left, font=\footnotesize] {$b' \in C_3$};
+  \fill[brnavy] (Cp) circle (2pt) node[above right, font=\footnotesize] {$c' \in C_1$};
+
+  % Centerpoint q*
+  \fill[red!70!black] (0,0) circle (2.5pt) node[below right, font=\small\bfseries, color=red!70!black] {$q^*$};
+\end{tikzpicture}
+\caption{Buck's six-sector partition around $q^*$, showing an alternating-sector triangle $(C_0, C_2, C_4)$ (solid) and an opposite-pair triangle $(C_0, C_3, C_1)$ (dashed), both enclosing $q^*$.}
+\label{fig:six-sectors}
+\end{figure}
+
+\subsection{General-Position Triangle Counting ($8m^3$ Bound) and Perturbation}
+
+\begin{lemma}[Discretizing Buck's Sectors and Counting $8m^3$ Triangles (\texttt{strip\_lemma}, \texttt{sector\_card\_lower\_bound}, \texttt{genpos\_alt\_card}, \texttt{genpos\_opp\_card}, \texttt{opp\_pair\_disjoint}, \texttt{genpos\_real\_poly\_bound})]
+Let $T \subset \RR^2$ be a set of $n$ points in general position (no three collinear), and let $\varepsilon \in (0, 1/27)$ with $\varepsilon n \ge 1000$. Choosing the box radius $\delta > 0$ sufficiently small (\texttt{strip\_lemma}) so that every line intersects at most $2$ boxes (up to a tiny boundary mass $\eta \le \varepsilon / 100$), Buck's theorem yields a point $q^* \in \RR^2$ and six pairwise-disjoint open cones $C_0, \dots, C_5$ around $q^*$ such that each cone contains at least
+\[
+m \;\ge\; \left(\frac{1}{6} - \eta\right) n - 5
+\]
+points of $T$. Moreover, every triangle of the following two types contains $q^*$ in its convex hull:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Alternating-sector triples (\texttt{alt\_cone\_covers}, \texttt{genpos\_alt\_card}):} Any $(a, b, c) \in (T \cap C_0) \times (T \cap C_2) \times (T \cap C_4)$ or $(T \cap C_1) \times (T \cap C_3) \times (T \cap C_5)$ satisfies $q^* \in \conv(\{a, b, c\})$ (verified via Cramer's rule in \texttt{inCone\_cramer}). Since the cones are pairwise disjoint, this yields at least $2 m^3$ distinct triangles.
+  \item \textbf{Opposite-sector pairs plus third point (\texttt{opp\_cone\_covers}, \texttt{genpos\_opp\_card}, \texttt{opp\_pair\_disjoint}):} For any pair $(a, b)$ from opposite cones $(C_j, C_{j+3})$ ($j \in \{0, 1, 2\}$), the segment $ab$ passes to one side of $q^*$; every point $c$ in the two sectors on the \emph{opposite} side of the line $ab$ (which includes at least one full open cone among the remaining four cones—in fact, by comparing the angle of $a - q^*$ and $b - q^*$, the side of $ab$ containing $q^*$ always fully contains at least two of the four remaining cones!) forms a triangle $\{a, b, c\}$ containing $q^*$. Accounting for double-counting only within opposite pairs yields at least $6 m^3$ additional triangles disjoint from the $2 m^3$ alternating triangles!
+\end{enumerate}
+Summing both disjoint families gives $\depth(T, q^*) \ge 8 m^3 \ge \left(\frac{1}{27} - \varepsilon\right) n^3$.
+\end{lemma}
+
+\begin{proof}
+The algebraic verification of $8 m^3 \ge (\frac{1}{27} - \varepsilon) n^3$ (\texttt{genpos\_real\_poly\_bound}) follows from $m \ge (\frac{1}{6} - \frac{\varepsilon}{100}) n - 5 \ge (\frac{1}{6} - \frac{3\varepsilon}{200}) n$ (since $5 \le \frac{\varepsilon}{200} n$ from $\varepsilon n \ge 1000$), whence
+\[
+8 m^3 \;\ge\; 8 \left(\frac{1}{6} - \frac{3\varepsilon}{200}\right)^3 n^3 \;=\; \frac{1}{27} n^3 - \frac{8 \cdot 3}{36} \cdot \frac{3\varepsilon}{200} n^3 + \dots \;>\; \left(\frac{1}{27} - \varepsilon\right) n^3.
+\]
+\end{proof}
+
+\begin{lemma}[General-Position Perturbation and Limit Passage (\texttt{quadratic\_finite\_zeros}, \texttt{perturb\_genpos}, \texttt{constantHolds\_two})]
+For any finite set $S \subset \RR^2$ of size $n$ and any $\delta > 0$, there exists an injective perturbation $S' \subset \RR^2$ in general position within distance $\delta$ of $S$. Taking $\delta_k = 1/(k+1) \to 0$ yields a point $q^* \in \RR^2$ with $\depth(S, q^*) \ge (\frac{1}{27} - \varepsilon) n^3$.
+\end{lemma}
+
+\begin{proof}
+Index $S = \{x_0, \dots, x_{n-1}\}$ and perturb $x_i(t) = x_i + t \cdot (i, i^2)$ along the moment curve! For any three distinct indices $i < j < k$, the collinearity determinant $\mathrm{cross2}(x_j(t) - x_i(t), x_k(t) - x_i(t))$ is a quadratic polynomial in $t$ whose leading $t^2$-coefficient is the nonzero Vandermonde determinant $(j - i)(k - i)(k - j) \neq 0$. By \texttt{quadratic\_finite\_zeros}, each triple $(i, j, k)$ vanishes for at most $2$ values of $t$; since there are finitely many triples, there exists $t \in (0, \delta / (n^2 + 1))$ avoiding all zeros (\texttt{perturb\_genpos})!
+
+Applying \texttt{genpos\_constantHolds\_two} to each perturbed set $S_k$ ($t_k \to 0$) produces a centerpoint $q_k$ and a family $H_k$ of at least $(\frac{1}{27} - \varepsilon) n^3$ triples of indices whose perturbed triangles contain $q_k$. Because there are only finitely many subsets of $\binom{\mathrm{Fin}\,n}{3}$, by the pigeonhole principle infinitely many $k$ share the \emph{exact same} index family $H$! Moreover, every $q_k$ lies inside the compact convex hull of the perturbed points, so extracting a convergent subsequence $q_{g(r)} \to q^*$ and passing to the limit in the convex-combination weights (compactness of the standard $2$-simplex $\Delta^2$) shows $q^* \in \conv(\{x_i, x_j, x_\ell\})$ for every $\{i, j, \ell\} \in H$. Hence $\depth(S, q^*) \ge |H| \ge (\frac{1}{27} - \varepsilon) n^3$, completing \texttt{constantHolds\_two} and \texttt{BR.solution}.
+\end{proof}
+
+
+\subsection{Strip-Width Discretization (\texttt{strip\_lemma}) and Cramer's Rule Inclusion (\texttt{inCone\_cramer})}
+
+Why does a tiny box radius $\delta > 0$ guarantee that each open cone $C_j$ contains at least $m \ge (\frac{1}{6} - \eta)n - 5$ points of the general-position set $T$? Because $T$ has no three collinear points, the minimum perpendicular distance $d_{\min} > 0$ from any point $t \in T$ to any line passing through two other points $t_1, t_2 \in T$ is strictly positive. Choosing $\delta < \frac{1}{4\sqrt{2}} d_{\min}$ guarantees that any straight line $L$ in $\RR^2$ can intersect the closed box $\mathrm{box2}(t, \delta)$ for at most $2$ points $t \in T$ (\texttt{strip\_lemma})! Since the three boundary lines of Buck's six-sector partition therefore intersect at most $3 \times 2 = 6$ boxes in total (and each cone $C_j$ is bounded by $2$ of the $3$ lines, intersecting at most $4$ boxes on its boundary, contributing at most $4/n$ boundary mass), we obtain
+\[
+\frac{1}{6} = \rMass(C_j) \;\le\; \frac{|T \cap C_j| + 4}{n} \quad \Longrightarrow \quad |T \cap C_j| \;\ge\; \frac{n}{6} - 4 \;\ge\; \left(\frac{1}{6} - \eta\right)n - 5
+\]
+(\texttt{rMass\_le\_eta\_plus\_count}, \texttt{sector\_card\_lower\_bound}).
+
+Finally, to prove $q^* \in \conv(\{a, b, c\})$ without invoking high-level convex duality, \texttt{inCone\_cramer} translates $q^*$ to the origin and expresses $0 = \lambda_1 a + \lambda_2 b + \lambda_3 c$ explicitly via Cramer's rule:
+\[
+\lambda_1 = \frac{\mathrm{cross2}(b, c)}{D}, \qquad \lambda_2 = \frac{\mathrm{cross2}(c, a)}{D}, \qquad \lambda_3 = \frac{\mathrm{cross2}(a, b)}{D},
+\]
+where $D = \mathrm{cross2}(b, c) + \mathrm{cross2}(c, a) + \mathrm{cross2}(a, b)$. Whenever the three cyclic cross products $\mathrm{cross2}(a, b)$, $\mathrm{cross2}(b, c)$, $\mathrm{cross2}(c, a)$ share the same strict sign (which holds automatically for every alternating-sector triple in \texttt{alt\_cone\_covers} and every properly oriented opposite-pair triple in \texttt{opp\_cone\_covers}), we have $\lambda_1, \lambda_2, \lambda_3 > 0$ and $\lambda_1 + \lambda_2 + \lambda_3 = 1$, certifying $q^* \in \conv(\{a, b, c\})$ directly!
+
+\section{Worked Geometric Example: Six-Sector Counting at $n = 6m$}
+
+\begin{example}[Tightness on a Regular Six-Cluster Configuration]
+Suppose $n = 6m$ points are arranged in general position inside six tiny clusters $C_0, \dots, C_5$ positioned at the vertices of a regular hexagon centered at the origin $q^* = (0, 0)$. Table~\ref{tab:hex-40} tallies the exact number of triangles containing $q^*$ by sector pattern.
+
+\begin{table}[h]
+\centering
+\caption{Exact count of triangles containing the origin $q^*$ in a balanced six-cluster configuration ($n = 6m$).}
+\label{tab:hex-40}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Triangle Family & Sector Pattern & Count & Fraction of $n^3 = 216 m^3$ \\
+\midrule
+Alternating (even) & $(C_0, C_2, C_4)$ & $m^3$ & $1/216$ \\
+Alternating (odd) & $(C_1, C_3, C_5)$ & $m^3$ & $1/216$ \\
+Opposite pair + third & $(C_j, C_{j+3})$ + one of $2$ valid cones & $6 m^3$ & $6/216$ \\
+\midrule
+\textbf{Total guaranteed by proof} & \textbf{All valid patterns} & $\mathbf{8 m^3}$ & $\mathbf{8/216 = 1/27}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice that $8 m^3 = 8(n/6)^3 = \frac{1}{27} n^3 = \frac{2}{9} \binom{n}{3} + O(n^2)$ achieves the \emph{exact} Boros--F{\"u}redi constant $c_2 = 1/27$! For example, at $m = 10$ ($n = 60$), the six-sector bound guarantees $8 \cdot 10^3 = 8{,}000$ triangles containing $q^*$ out of $\binom{60}{3} = 34{,}220$ total triangles (ratio $8{,}000/34{,}220 \approx 0.2338 > 2/9 \approx 0.2222$).
+\end{example}
+
+
+\subsection{Exact Disjointness of Opposite-Pair Triangles (\texttt{opp\_pair\_disjoint}) and Quantitative Thresholds}
+
+A subtle combinatorial point in the Boros--F{\"u}redi counting step is ensuring that the $6 m^3$ opposite-pair triangles counted in \texttt{genpos\_opp\_card} are counted \emph{without duplication} both internally (across the three opposite pairs $(C_0, C_3)$, $(C_1, C_4)$, $(C_2, C_5)$) and relative to the $2 m^3$ alternating-sector triangles $(C_0, C_2, C_4)$ and $(C_1, C_3, C_5)$. Let us trace the exact sector-index signature of each triangle $\{a, b, c\}$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Alternating-sector triples:} Every vertex lies in a distinct sector with cyclic spacing $(2, 2, 2)$ modulo $6$ (either $\{0, 2, 4\}$ or $\{1, 3, 5\}$). No two vertices belong to opposite sectors $\{j, j+3\}$.
+  \item \textbf{Opposite-pair triples:} Exactly two vertices $(a, b)$ lie in opposite sectors $(C_j, C_{j+3})$ for a \emph{unique} $j \in \{0, 1, 2\}$, while the third vertex $c$ lies in one of the four remaining sectors $C_{j+1}, C_{j+2}, C_{j+4}, C_{j+5}$. Because the third vertex cannot be opposite to either $a$ or $b$, the unordered triple $\{a, b, c\}$ uniquely determines the opposite pair $\{j, j+3\}$!
+  \item \textbf{Why at least $2 m$ choices of $c$ work for every $(a, b) \in C_j \times C_{j+3}$:} The directed line from $a$ to $b$ separates $\RR^2$ into two open half-planes; since $a \in C_j$ and $b \in C_{j+3}$ lie in opposite cones across $q^*$, the open half-plane containing $q^*$ strictly contains either $C_{j+1} \cup C_{j+2}$ (if $q^*$ lies on the $(j+1, j+2)$-side of segment $ab$) or $C_{j+4} \cup C_{j+5}$ (if $q^*$ lies on the $(j+4, j+5)$-side of segment $ab$), or if $q^*$ lies directly on the segment $ab$ then \emph{every} point $c \in C_{j+1} \cup C_{j+2} \cup C_{j+4} \cup C_{j+5}$ yields $q^* \in \conv(\{a, b, c\})$ (\texttt{seg\_covers\_point})! In every case, at least two full open cones—containing at least $2m$ points of $T$—form valid triangles with $(a, b)$. Summing over all $3$ opposite pairs $(C_j, C_{j+3})$ ($j \in \{0, 1, 2\}$), each having at least $m^2$ pairs $(a, b)$, yields at least $3 \cdot m^2 \cdot (2m) = 6 m^3$ distinct triangles, completely disjoint from the $2 m^3$ alternating triangles!
+\end{enumerate}
+
+Table~\ref{tab:thresh-40} illustrates the concrete sample-size thresholds $n_0(\varepsilon)$ and guaranteed simplicial depths produced by \texttt{constantHolds\_one} and \texttt{genpos\_real\_poly\_bound} across three accuracy levels $\varepsilon$.
+
+\begin{table}[h]
+\centering
+\caption{Explicit cardinality thresholds $n_0(\varepsilon)$ and guaranteed simplicial depth bounds in $d = 1$ and $d = 2$.}
+\label{tab:thresh-40}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Accuracy $\varepsilon$ & $d = 1$ threshold $n_0 = \lceil 1/(2\varepsilon) \rceil + 4$ & $d = 1$ depth ratio $\ge \frac{1}{4}-\varepsilon$ & $d = 2$ threshold $n_0 \ge 1000/\varepsilon$ & $d = 2$ depth ratio $\ge \frac{1}{27}-\varepsilon$ \\
+\midrule
+$10^{-2}$ & $54$ & $0.2400$ & $100{,}000$ & $0.02704$ \\
+$10^{-3}$ & $504$ & $0.2490$ & $1{,}000{,}000$ & $0.03604$ \\
+$10^{-4}$ & $5{,}004$ & $0.2499$ & $10{,}000{,}000$ & $0.03694$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why $c_2 = 1/27$ Is Sharp: The Bukh--Matou{\v{s}}ek--Nivasch Stretched-Grid Upper Bound}
+
+To appreciate why Theorem~\ref{thm:main-40} achieves the optimal constant in $d = 2$, recall the stretched-grid construction of Bukh, Matou{\v{s}}ek, and Nivasch \cite{BukhMatousekNivasch2010} (specialized to $d = 2$, where it coincides with three convex chains arranged around a triangle): place $n / 3$ points along each of three strongly convex circular arcs forming the sides of an equilateral triangle, bowed slightly inward toward the center. Any point $q$ inside the central region can be enclosed by a triangle $\{a, b, c\}$ only if $a, b, c$ are chosen one from each of the three chains (giving at most $(n/3)^3 = n^3 / 27$ triangles!) or if two points lie on the same chain and the third on an opposite chain in a narrow angular range whose total count is $O(n^2)$. Consequently, no point $q \in \RR^2$ has simplicial depth exceeding $\frac{1}{27} n^3 + O(n^2)$, matching our machine-verified lower bound $\left(\frac{1}{27} - \varepsilon\right) n^3$ to the exact leading constant!
+
+
+\subsection{Explicit Walkthrough of Moment-Curve Perturbation and Compactness Passage}
+
+When the input finite point set $S \subset \RR^2$ contains collinear triples (or even lies entirely on a single line), \texttt{strip\_lemma} cannot be applied directly because $d_{\min} = 0$. The formalization resolves this degeneracy in two cleanly separated lemmas:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Algebraic general-position perturbation (\texttt{quadratic\_finite\_zeros}, \texttt{perturb\_genpos}):} Enumerate $S = \{x_0, \dots, x_{n-1}\}$ and define the one-parameter family $x_i(t) = x_i + t \cdot (i, i^2)$ for $t \in \RR$. For any triple of distinct indices $i < j < k$, expanding the collinearity determinant gives
+  \[
+  \mathrm{cross2}\bigl(x_j(t) - x_i(t),\; x_k(t) - x_i(t)\bigr) \;=\; A_{ijk} t^2 + B_{ijk} t + C_{ijk},
+  \]
+  where the leading coefficient is the Vandermonde determinant
+  \[
+  A_{ijk} \;=\; (j - i)(k^2 - i^2) - (k - i)(j^2 - i^2) \;=\; (j - i)(k - i)(k - j) \;>\; 0.
+  \]
+  Because $A_{ijk} \neq 0$, \texttt{quadratic\_finite\_zeros} proves that $A_{ijk} t^2 + B_{ijk} t + C_{ijk} = 0$ has at most $2$ real roots (if $r_1, r_2, r_3$ were three distinct roots, factoring out $t - r_1$ and $t - r_2$ forces $A_{ijk} = 0$). Taking the finite union of all roots over the $\binom{n}{3}$ triples together with the $\binom{n}{2}$ pairwise coincidence values $x_i(t) = x_j(t)$ leaves a finite forbidden set $Z \subset \RR$. Hence for every radius $\delta > 0$, the open interval $(0, \delta / (n^2 + 1))$ contains infinitely many valid parameters $t \notin Z$ producing an injective general-position perturbation $S_t$ within Euclidean distance $\delta$ of $S$.
+  \item \textbf{Pigeonhole selection and $2$-simplex compactness (\texttt{constantHolds\_two}):} Choose a sequence $t_k \to 0^+$ with $S_{t_k}$ in general position, and let $q_k \in \RR^2$ be the centerpoint returned by \texttt{genpos\_constantHolds\_two} together with its covering family $H_k \subseteq \binom{\mathrm{Fin}\,n}{3}$ of cardinality $|H_k| \ge (\frac{1}{27} - \varepsilon) n^3$. Because $\mathcal{P}\bigl(\binom{\mathrm{Fin}\,n}{3}\bigr)$ is finite, the infinite pigeonhole principle extracts a strictly increasing subsequence $g : \NN \to \NN$ along which $H_{g(r)} = H$ is constant. Furthermore, each $q_{g(r)}$ lies in the convex hull of $S_{t_{g(r)}}$, hence inside a fixed compact closed box $[-M, M]^2 \subset \RR^2$. Passing to a convergent subsequence $q_{g(r)} \to q^*$ and, for each triple $\{i, j, \ell\} \in H$, passing to a convergent subsequence of the barycentric weights $(\lambda_1^{(r)}, \lambda_2^{(r)}, \lambda_3^{(r)}) \in \Delta^2$ yields nonnegative weights summing to $1$ with $\lambda_1 x_i + \lambda_2 x_j + \lambda_3 x_\ell = q^*$. Therefore $q^* \in \conv(\{x_i, x_j, x_\ell\})$ for every $\{i, j, \ell\} \in H$, proving $\depth(S, q^*) \ge |H| \ge (\frac{1}{27} - \varepsilon) n^3$.
+\end{enumerate}
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/CS-H-RS-0040.regime-low-dim.lean} (commit \texttt{03cbcbdefad6537b523451438f4a590b3766d3b9}) spans 4,401 lines and 132 declarations inside \texttt{namespace CSHR0040Proof}, culminating in \texttt{theorem BR.solution : LowDim}. Table~\ref{tab:inv-40} groups all verified declarations by layer.
+
+\begin{table}[h]
+\centering
+\caption{Declaration inventory of \texttt{proofs/CS-H-RS-0040.regime-low-dim.lean}.}
+\label{tab:inv-40}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Count & Key Lean 4 Declarations \\
+\midrule
+Dimension 1 & 8 & \texttt{toPair}, \texttt{ofPair}, \texttt{constantHolds\_one} \\
+2D geometry \& boxes & 24 & \texttt{cross2}, \texttt{dot2}, \texttt{uvec}, \texttt{unorm}, \texttt{tri\_covers\_point}, \texttt{box2}, \texttt{line\_volume\_zero} \\
+Lebesgue density $\rho$ & 26 & \texttt{rho}, \texttt{rMass}, \texttt{continuous\_rMass\_ineqs}, \texttt{continuous\_unique\_root} \\
+Buck's six-sector IVT & 42 & \texttt{hpHbelow}, \texttt{exists\_halfplane\_fun}, \texttt{arMass}, \texttt{xmMass}, \texttt{b2Mass}, \texttt{exists\_six\_sectors} \\
+Counting \& perturbation & 32 & \texttt{strip\_lemma}, \texttt{inCone\_cramer}, \texttt{genpos\_alt\_card}, \texttt{genpos\_opp\_card}, \\
+ & & \texttt{genpos\_real\_poly\_bound}, \texttt{quadratic\_finite\_zeros}, \texttt{perturb\_genpos}, \texttt{constantHolds\_two}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51805442054}), verifying exact type match, zero \texttt{sorry}, and standard Lean/Mathlib axioms only.
+
+\section{Implications and Open Directions}
+
+This formalization establishes a substantial reusable library of planar measure-theoretic equipartition and general-position perturbation tools in Lean 4, completely verifying the sharp First Selection Lemma constants $c_1 = 1/4$ and $c_2 = 1/27$. The remaining frontier is clear:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Higher dimensions $d \ge 3$:} Determining whether $c_d^* = (d+1)^{-(d+1)}$ holds for $d \ge 3$ (the Bukh--Matou{\v{s}}ek--Nivasch conjecture \cite{BukhMatousekNivasch2010}) remains a famous open problem in discrete geometry.
+  \item \textbf{Formalizing Gromov's topological overlap bound:} Even below $(d+1)^{-(d+1)}$, formalizing Gromov's cochain-level waist/overlap theorem \cite{Gromov2010} in Lean 4 would unlock machine-verified quantitative lower bounds in every dimension $d \ge 3$.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

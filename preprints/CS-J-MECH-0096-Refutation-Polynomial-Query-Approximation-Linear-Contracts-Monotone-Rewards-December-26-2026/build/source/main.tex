@@ -1,0 +1,477 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{brnavy}{HTML}{0F2C59}
+\definecolor{brslate}{HTML}{334155}
+\definecolor{braccent}{HTML}{1D4ED8}
+\definecolor{brbg}{HTML}{F8FAFC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{brslate}Boundless Research Technical Report --- \texttt{CS-J-MECH-0096}}
+\fancyhead[R]{\footnotesize\color{brslate}December 26, 2026}
+\fancyfoot[C]{\footnotesize\color{brslate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\bits}{\operatorname{bits}}
+\newcommand{\idx}{\operatorname{idx}}
+\newcommand{\loc}{\operatorname{loc}}
+\newcommand{\profit}{\operatorname{profit}}
+\newcommand{\Win}{\operatorname{Window}}
+
+\title{\vspace{-1.2em}\textbf{\Large Refutation of Polynomial-Query Approximation for Optimal Linear Contracts with Monotone Rewards and Arbitrary Costs}}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified refutation of Boundless Research Open Problem \texttt{CS-J-MECH-0096} (track \texttt{whole}, status \texttt{refuted}). The Lean 4 disproof (\texttt{proofs/CS-J-MECH-0096.disproof.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Claude (Anthropic) and GPT (OpenAI). The problem statement formalization (\nolinkurl{Boundless.Problems.Curated.CombinatorialContractsMonotoneRewards}) is a pre-existing Boundless Research platform specification derived from \url{https://arxiv.org/abs/2609.35803}. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51962268143}. No external problem sponsors are registered for this entry. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 refutation of Boundless Research Open Problem \texttt{CS-J-MECH-0096}, proving $\neg\,\mathrm{Goal}$ for the module \nolinkurl{Boundless.Problems.Curated.CombinatorialContractsMonotoneRewards}. The target conjecture asks whether there exists a deterministic adaptive query algorithm making $\mathrm{poly}(n, 1/\varepsilon)$ best-response and reward value queries that computes a $(1-\varepsilon)$-approximately optimal linear contract for every combinatorial contract instance on $n$ actions with monotone normalized rewards $r : 2^{[n]} \to \RR_{\ge 0}$ and arbitrary nonnegative costs $c : 2^{[n]} \to \RR_{\ge 0}$. Our disproof resolves this question negatively in strong form: even at constant accuracy $\varepsilon = 1/2$, \emph{no} deterministic adaptive query tree of depth $d = c(n+1)^k 3^\ell$ can achieve a $1/2$-approximation (let alone a $(1-\varepsilon)$-approximation) across all monotone-reward, arbitrary-cost instances. The construction embeds an exponential family of $2^n$ subsets indexed by their bitmasks $i \in \{0,\dots,2^n-1\}$, pairing a common super-exponential baseline reward $R(i) = 16^i - 1$ and cost $c(i) = R(i) - i$ with a hidden single-set reward bump of magnitude $+6$ at an adversary-chosen index $h = \loc(j) = 8(j+1)$. For every contract parameter $\alpha \in [0,1]$, the agent compares the family of linear functions $i - (1-\alpha)R(i)$, ensuring that the hidden bump alters the agent's best response \emph{only} inside a narrow, pairwise-disjoint parameter window $\Win(j,\alpha)$ defined by $(1-\alpha)R(\loc(j)) \le 9$ and $1 \le (1-\alpha)R(\loc(j)+7)$. Because any adaptive query tree of depth $d$ visits at most $d+1$ windows along the baseline execution transcript (including its final output contract), choosing $n$ so that $8(d+2)+7 < 2^n$ guarantees an unvisited index $j^*$ whose instance agrees with the baseline on every query yet admits a peak profit exceeding $4$ against a baseline profit bounded by $16/15$. The entire Lean 4 proof spans 360 lines and 36 declarations and passes \texttt{lake comparator --paranoid} with standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Principal--agent contracting under moral hazard is a foundational topic in microeconomic theory \cite{Holmstrom1979,GrossmanHart1983}, and linear contracts occupy a central role both in practice and in robust mechanism design \cite{Carroll2015}. In the combinatorial contracts model introduced by D{\"u}tting, Ezra, Feldman, and Kesselheim \cite{DuettingEtAl2021}, a principal delegates a project to an agent who can select any subset $S \subseteq [n]$ of $n$ costly actions. Each action subset $S$ incurs a private cost $c(S) \ge 0$ to the agent and yields an expected project reward $r(S) \ge 0$ to the principal. Because the principal cannot observe $S$ directly, the principal offers a \emph{linear contract} parameterized by a revenue share $\alpha \in [0,1]$: the agent receives $\alpha\, r(S)$ upon project success and therefore selects a best-response subset
+\[
+S^*(\alpha) \in \arg\max_{S \subseteq [n]} \bigl(\alpha\, r(S) - c(S)\bigr),
+\]
+leaving the principal with expected net profit $(1-\alpha)\, r(S^*(\alpha))$.
+
+Understanding the algorithmic and query-complexity landscape of optimal linear contracts has emerged as a major research agenda in algorithmic game theory \cite{DuettingEtAl2021,DuettingEtAl2023,EzraFeldmanSchlesinger2024,DuettingEtAl2026ArbitraryCosts}. When costs are additive ($c(S) = \sum_{x \in S} c_x$) and rewards satisfy the gross substitutes property, the upper envelope of agent utilities has polynomially many breakpoints and the optimal linear contract can be computed in polynomial time using demand/best-response oracles \cite{DuettingEtAl2021}. When rewards are submodular or XOS under additive costs, approximation algorithms and hardness results delineate sharp boundaries \cite{EzraFeldmanSchlesinger2024}. A fundamental frontier question raised in the study of combinatorial contracts with \emph{arbitrary nonnegative costs} \cite{DuettingEtAl2026ArbitraryCosts} is whether monotonicity of the reward function alone—without additive cost structure—suffices for a polynomial-query $(1-\varepsilon)$-approximation scheme given access to both reward value queries and agent best-response queries.
+
+Table~\ref{tab:contracts-landscape} situates our machine-verified refutation within the combinatorial contracts query-complexity literature.
+
+\begin{table}[h]
+\centering
+\caption{Query-complexity landscape for computing optimal linear contracts across reward and cost classes.}
+\label{tab:contracts-landscape}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Reward class $r(S)$ & Cost class $c(S)$ & Oracle access & Optimal linear contract complexity \\
+\midrule
+Gross substitutes & Additive & Value + Demand & Exact polynomial time \cite{DuettingEtAl2021} \\
+Submodular / XOS & Additive & Value + Demand & Constant-factor approx / APX-hard \cite{EzraFeldmanSchlesinger2024} \\
+Monotone & Additive & Value + Demand & Exponential exact lower bounds; structured PTAS \\
+\textbf{Monotone} & \textbf{Arbitrary $\ge 0$} & \textbf{Best-response + Value} & \textbf{No $\mathrm{poly}(n,1/\varepsilon)$ $(1-\varepsilon)$-approx (Refuted here)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, our refutation does not rely on computational hardness assumptions (such as $\mathrm{P} \neq \mathrm{NP}$) nor on randomized oracle ambiguity; it establishes an \emph{unconditional information-theoretic lower bound} against arbitrary deterministic adaptive query trees, even when the algorithm is allowed exact real-valued contract queries $\alpha \in \RR$ and receives both the best-response subset and its exact reward. Moreover, the approximation gap is not merely $1 - o(1)$: the adversary creates a multiplicative gap exceeding $15/4 = 3.75$ between the true optimal profit ($> 4$) and the profit of the algorithm's output ($\le 16/15$), falsifying any $(1-\varepsilon)$-approximation already at $\varepsilon = 1/2$ (and in fact any approximation ratio better than $4/15$).
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+We state the exact formal model from \nolinkurl{Boundless.Problems.Curated.CombinatorialContractsMonotoneRewards} and map each mathematical object to its Lean 4 representation.
+
+\begin{definition}[Combinatorial Contract Instance with Monotone Rewards and Arbitrary Costs]
+For $n \in \NN$, a combinatorial contract instance consists of a reward function $r : \mathrm{Finset}(\mathrm{Fin}\,n) \to \RR$ and a cost function $c : \mathrm{Finset}(\mathrm{Fin}\,n) \to \RR$ satisfying:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Normalization:} $r(\emptyset) = 0$ and $c(\emptyset) = 0$.
+  \item \textbf{Nonnegativity:} $r(S) \ge 0$ and $c(S) \ge 0$ for all $S \subseteq \mathrm{Fin}\,n$.
+  \item \textbf{Monotonicity of rewards:} $S \subseteq T \implies r(S) \le r(T)$.
+\end{enumerate}
+No monotonicity, subadditivity, or additivity restriction is imposed on $c$.
+\end{definition}
+
+\begin{definition}[Best-Response Oracle and Principal Profit]
+Given a contract instance $M = (r, c)$ and a linear contract share $\alpha \in [0,1]$, a subset $S \subseteq \mathrm{Fin}\,n$ is a \emph{best response} to $\alpha$ if
+\[
+\alpha\, r(T) - c(T) \le \alpha\, r(S) - c(S) \qquad \forall\, T \subseteq \mathrm{Fin}\,n.
+\]
+A valid oracle $O : \RR \to \mathrm{Finset}(\mathrm{Fin}\,n)$ returns a best response $O(\alpha)$ for every $\alpha \in [0,1]$. The principal's profit under $(M, O)$ at contract $\alpha$ is
+\[
+\profit(M, O, \alpha) = (1 - \alpha)\, r(O(\alpha)).
+\]
+\end{definition}
+
+\begin{definition}[Adaptive Query Trees and Polynomial-Query Approximation (\texttt{Goal})]
+A deterministic adaptive query algorithm of depth $d$ is represented inductively as a \texttt{QueryTree n d}, which at each internal node inspects either a reward value query $r(S)$ or a best-response query $O(\alpha)$ (together with $r(O(\alpha))$) and branches arbitrarily based on the exact real/set answer, terminating at a leaf that outputs a contract share $\alpha_{\mathrm{out}} = A.\mathrm{run}(M, O) \in \RR$.
+
+The proposition \texttt{Goal} asserts that there exist constants $c, k, \ell \in \NN$ such that for every $n \ge 1$ and every accuracy parameter $m \ge 1$ (representing $\varepsilon = 1/m$), there exists a query tree $A : \mathrm{QueryTree}\, n\, \bigl(c(n+1)^k(m+1)^\ell\bigr)$ such that for every valid monotone-reward instance $M$ and valid best-response oracle $O$, the output $\alpha_{\mathrm{out}} = A.\mathrm{run}(M, O)$ satisfies $\alpha_{\mathrm{out}} \in [0,1]$ and
+\[
+\profit(M, O, \alpha_{\mathrm{out}}) \ge \left(1 - \frac{1}{m}\right) \profit(M, O, \alpha) \qquad \forall\, \alpha \in [0,1].
+\]
+\end{definition}
+
+\begin{theorem}[Main Refutation (\texttt{BR.solution})]
+\label{thm:main}
+The proposition \texttt{Goal} is false:
+\[
+\neg\, \texttt{Boundless.Problems.Curated.CombinatorialContractsMonotoneRewards.Goal}.
+\]
+Specifically, for every $c, k, \ell \in \NN$, there exists $n \ge 1$ such that no deterministic adaptive query tree of depth $d = c(n+1)^k 3^\ell$ achieves a $1/2$-approximation ($m = 2$) across all monotone-reward, arbitrary-cost contract instances on $n$ actions.
+\end{theorem}
+
+\section{Proof Architecture and Intuition}
+
+Why can an adversary hide a high-profit contract from any polynomial-depth adaptive query tree, even when rewards must be monotone? The central mechanism is that \emph{arbitrary costs completely decouple the agent's utility from the reward scale}. Suppose we index every subset $S \subseteq \mathrm{Fin}\,n$ by its binary bitmask
+\[
+\bits(S) = \sum_{x \in S} 2^{x.\mathrm{val}} \in \{0, 1, \dots, 2^n - 1\}.
+\]
+Because $S \subseteq T \implies \bits(S) \le \bits(T)$, any nondecreasing function of $\bits(S)$ automatically defines a monotone reward function on the Boolean lattice $2^{[n]}$. Moreover, if we define a super-exponential baseline reward
+\[
+R(i) = 16^i - 1 \qquad (i \in \NN)
+\]
+and set the \emph{common} cost function across all instances in our hard family to
+\[
+c(S) = R(\bits(S)) - \bits(S),
+\]
+then the agent's utility for subset $S$ with bitmask $i = \bits(S)$ under linear contract $\alpha \in [0,1]$ simplifies to an affine function of $1 - \alpha$:
+\[
+\alpha\, R(i) - c(i) = \alpha\, R(i) - (R(i) - i) = i - (1 - \alpha)\, R(i).
+\]
+This single algebraic cancellation drives four interlocking properties:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Tight baseline profit ($\le 16/15$).} Under the baseline reward $r_0(S) = R(\bits(S))$, if $i \ge 1$ is a best response to $\alpha$, comparing $i$ against $i-1$ gives $i - (1-\alpha)R(i) \ge (i-1) - (1-\alpha)R(i-1)$, hence $(1-\alpha)(R(i) - R(i-1)) \le 1$. Because $R(i) = 16^i - 1$ grows by a factor of $16$ at every step, $15\,R(i) \le 16(R(i) - R(i-1))$, forcing $(1-\alpha)R(i) \le 16/15$ uniformly across all $\alpha \in [0,1]$.
+  \item \textbf{Monotonicity preserved under a single-index bump.} Because $R(i+1) - R(i) = 15 \cdot 16^i \ge 15 > 6$ for every $i \ge 0$, adding $+6$ to the reward of a single nonzero index $h \ge 1$ keeps $r_h(S) = R(\bits(S)) + 6 \cdot \mathbf{1}_{\bits(S) = h}$ strictly increasing in $\bits(S)$, hence monotone in $S$ without altering any other subset's reward.
+  \item \textbf{Narrow, pairwise-disjoint detection windows.} The hidden bump $+6$ at $h = \loc(j) = 8(j+1)$ can alter the agent's best response at contract $\alpha \in [0,1]$ \emph{only} if $\alpha$ falls inside the window
+  \[
+  \Win(j, \alpha) \;\Longleftrightarrow\; \alpha \le 1 \;\wedge\; (1-\alpha) R(\loc(j)) \le 9 \;\wedge\; 1 \le (1-\alpha) R(\loc(j) + 7).
+  \]
+  Because $\loc(j+1) = \loc(j) + 8$, we have $R(\loc(j+1)) = 16\,R(\loc(j)+7) + 15 > 9\,R(\loc(j) + 7)$, so the windows $\{\Win(j, \cdot)\}_{j \ge 0}$ are \emph{pairwise disjoint} on $\RR$.
+  \item \textbf{Adaptive query-tree indistinguishability.} Along the baseline execution transcript of any depth-$d$ query tree $A$, each of the at most $d$ queries (whether a value query at some set $S$ or a best-response query at some $\alpha$) can hit at most one index $j$ (either $\bits(S) = \loc(j)$ or $\Win(j,\alpha)$ holds), and the final output $\alpha_{\mathrm{out}}$ can lie in at most one window. Thus at most $d+1$ indices $j$ are ``touched'' by $A$. Choosing $n$ large enough that $8(d+2) + 7 < 2^n$ yields an untouched index $j^* \in \{0, \dots, d+1\}$ on which $A$ receives identical answers and outputs the exact same $\alpha_{\mathrm{out}}$ as on the baseline, suffering profit $\le 16/15$ while the peak contract $\alpha^* = 1 - 4/R(\loc(j^*))$ achieves profit $> 4$.
+\end{enumerate}
+
+Figure~\ref{fig:arch-96} illustrates the complete logical architecture of the Lean 4 disproof.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={rectangle, rounded corners=3pt, draw=brnavy, fill=brbg, thick, text width=3.6cm, align=center, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, color=braccent}
+]
+\node[box] (bits) {\textbf{Bitmask Encoding}\\ $\bits : 2^{[n]} \leftrightarrow [2^n)$\\ \texttt{bits\_onto}, \texttt{realize}};
+\node[box, right=of bits] (base) {\textbf{Baseline Instance}\\ $R(i) = 16^i - 1$\\ $c(i) = R(i) - i$\\ \texttt{baseline}, \texttt{usual\_ok}};
+\node[box, right=of base] (bump) {\textbf{Single-Set Bump}\\ $r_h(i) = R(i) + 6\mathbf{1}_{i=h}$\\ $h = \loc(j) = 8(j+1)$\\ \texttt{model}, \texttt{peak}};
+\node[box, below=of bits] (win) {\textbf{Disjoint Windows}\\ $\Win(j,\alpha)$\\ \texttt{separated}, \texttt{visible}};
+\node[box, below=of base] (oracle) {\textbf{Adversarial Oracle}\\ \texttt{oracle}, \texttt{oracle\_ok}\\ \texttt{usual\_safe}, \texttt{exception}};
+\node[box, below=of bump] (tree) {\textbf{Query-Tree Lower Bound}\\ \texttt{transcript}, \texttt{room}\\ \texttt{BR.solution} ($\neg\mathrm{Goal}$)};
+
+\draw[arr] (bits) -- (base);
+\draw[arr] (base) -- (bump);
+\draw[arr] (base) -- (win);
+\draw[arr] (bump) -- (oracle);
+\draw[arr] (win) -- (oracle);
+\draw[arr] (oracle) -- (tree);
+\end{tikzpicture}
+\caption{Modular architecture of the Lean 4 refutation \texttt{proofs/CS-J-MECH-0096.disproof.lean}.}
+\label{fig:arch-96}
+\end{figure}
+
+\section{Complete Mathematical Proof and Intermediate Lemmas}
+\label{sec:lemmas}
+
+We now present the complete, step-by-step proof of every intermediate lemma in \texttt{proofs/CS-J-MECH-0096.disproof.lean}, preserving the exact constants and structure of the machine-checked derivation.
+
+\subsection{Bitmask Bijection and Exponential Reward Scale}
+
+\begin{lemma}[Bitmask Surjectivity and Monotonicity (\texttt{bits\_onto}, \texttt{realize})]
+For every $n \in \NN$ and every $i < 2^n$, there exists a subset $\idx(n, i) \subseteq \mathrm{Fin}\,n$ such that $\bits(\idx(n, i)) = i$. Moreover, for all $S, T \subseteq \mathrm{Fin}\,n$, $S \subseteq T \implies \bits(S) \le \bits(T)$, and $\bits(\emptyset) = 0$.
+\end{lemma}
+
+\begin{proof}
+We first prove \texttt{bits\_onto} by induction on $n$: for $n = 0$, $i < 1 \implies i = 0 = \bits(\emptyset)$. For $n + 1$, given $i < 2^{n+1}$, write $i = 2 q + r$ with $q = i / 2 < 2^n$ and $r = i \bmod 2 \in \{0, 1\}$. By the induction hypothesis, there exists $S \subseteq \mathrm{Fin}\,n$ with $\bits(S) = q$. Shift every element of $S$ by $+1$ into $\mathrm{Fin}(n+1)$ (doubling each $2^{x.\mathrm{val}}$) and include $0 \in \mathrm{Fin}(n+1)$ if and only if $r = 1$. The resulting subset $S' \subseteq \mathrm{Fin}(n+1)$ satisfies $\bits(S') = 2q + r = i$. Choosing $\idx(n,i)$ via \texttt{Classical.choose} establishes \texttt{realize}. Monotonicity $S \subseteq T \implies \bits(S) \le \bits(T)$ follows from $\sum_{x \in S} 2^{x.\mathrm{val}} \le \sum_{x \in T} 2^{x.\mathrm{val}}$ since every term is nonnegative.
+\end{proof}
+
+\begin{lemma}[Growth and Gap Properties of $R(i) = 16^i - 1$ (\texttt{R\_zero}, \texttt{step}, \texttt{enough}, \texttt{R\_pos}, \texttt{growth}, \texttt{gap})]
+Define $R : \NN \to \RR$ by $R(i) = 16^i - 1$. Then for all $i, j \in \NN$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $R(0) = 0$, and $R(i) > 0$ whenever $i \ge 1$.
+  \item $R(i + 1) = 16\, R(i) + 15$, so $R(i + 1) - R(i) = 15 \cdot 16^i \ge 15$.
+  \item $R(i) \ge i$ for all $i \in \NN$ (\texttt{enough}).
+  \item If $i \le j$, then $R(i) \le R(j)$ (\texttt{growth}); if $i < j$, then $R(i) + 15 \le R(j)$ and $16\, R(i) + 15 \le R(j)$.
+  \item For every $i \ge 1$, $15\, R(i) \le 16\bigl(R(i) - R(i - 1)\bigr)$, and for every $i \in \NN$, $9\, R(i) < R(i + 1)$ (\texttt{gap}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Items (1) and (2) are immediate from $16^{i+1} - 1 = 16(16^i - 1) + 15$. For (3), induction on $i$: at $i = 0$, $R(0) = 0 \ge 0$; at $i + 1$, $R(i+1) = 16 R(i) + 15 \ge R(i) + 15 \ge i + 1$. Item (4) follows by iterating $R(k+1) = 16 R(k) + 15 \ge R(k) + 15$. For (5), when $i \ge 1$,
+\[
+16\bigl(R(i) - R(i - 1)\bigr) = 16 \cdot 15 \cdot 16^{i-1} = 15 \cdot 16^i > 15(16^i - 1) = 15\, R(i).
+\]
+Furthermore, $R(i+1) - 9 R(i) = 7 R(i) + 15 \ge 15 > 0$ for every $i \in \NN$.
+\end{proof}
+
+\subsection{The Hard Instance Family and Baseline Profit Bound}
+
+For a hidden target index $h \in \NN$, define the single-set reward bump and contract model \texttt{model n h} by
+\[
+\mathrm{bonus}(h, i) = \begin{cases} 6 & \text{if } i = h \text{ and } h \neq 0, \\ 0 & \text{otherwise}, \end{cases}
+\qquad
+r_h(S) = R(\bits(S)) + \mathrm{bonus}(h, \bits(S)),
+\qquad
+c(S) = R(\bits(S)) - \bits(S).
+\]
+Setting $h = 0$ yields the unbumped \emph{baseline} instance $M_0 = \texttt{model n 0}$ with $r_0(S) = R(\bits(S))$.
+
+\begin{lemma}[Validity of \texttt{model n h} and Utility Identity (\texttt{base\_r}, \texttt{same\_r}, \texttt{line}, \texttt{base\_line})]
+For every $n, h \in \NN$, \texttt{model n h} is a valid monotone-reward, arbitrary-cost combinatorial contract instance. Furthermore, for any $\alpha \in \RR$ and $S \subseteq \mathrm{Fin}\,n$ with $i = \bits(S)$:
+\[
+\alpha\, r_h(S) - c(S) = i - (1 - \alpha)\, R(i) + \alpha\, \mathrm{bonus}(h, i).
+\]
+In particular, if $\bits(S) \neq h$, then $r_h(S) = r_0(S)$ (\texttt{same\_r}) and $\alpha\, r_h(S) - c(S) = i - (1-\alpha)R(i)$ (\texttt{base\_line}).
+\end{lemma}
+
+\begin{proof}
+At $S = \emptyset$, $\bits(\emptyset) = 0$, so $\mathrm{bonus}(h, 0) = 0$, $r_h(\emptyset) = R(0) = 0$, and $c(\emptyset) = R(0) - 0 = 0$. By \texttt{enough}, $c(S) = R(\bits(S)) - \bits(S) \ge 0$, and $r_h(S) \ge R(\bits(S)) \ge 0$. For monotonicity, suppose $S \subseteq T$, so $i = \bits(S) \le \bits(T) = j$. If $i = j$, then $r_h(S) = r_h(T)$ directly. If $i < j$, then $\mathrm{bonus}(h, i) \le 6 < 15$, so
+\[
+r_h(S) \le R(i) + 6 < R(i) + 15 \le R(j) \le r_h(T).
+\]
+Finally, the utility identity $\alpha(R(i) + \mathrm{bonus}(h, i)) - (R(i) - i) = i - (1-\alpha)R(i) + \alpha\,\mathrm{bonus}(h,i)$ holds by ring arithmetic.
+\end{proof}
+
+\begin{lemma}[Baseline Profit Bound (\texttt{baseline})]
+Let $\alpha \in [0, 1]$ and let $S \subseteq \mathrm{Fin}\,n$ be any best response to $\alpha$ in the baseline instance $M_0 = \texttt{model n 0}$. Then
+\[
+(1 - \alpha)\, r_0(S) \le \frac{16}{15}.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $i = \bits(S) < 2^n$. If $i = 0$, then $r_0(S) = R(0) = 0$, so $(1-\alpha)r_0(S) = 0 \le 16/15$. If $i \ge 1$, then $i - 1 < 2^n$, so by \texttt{realize} the subset $T = \idx(n, i - 1)$ satisfies $\bits(T) = i - 1$. Since $S$ is a best response to $\alpha$ in $M_0$,
+\[
+(i - 1) - (1 - \alpha)\, R(i - 1) \le i - (1 - \alpha)\, R(i),
+\]
+which rearranges to $(1 - \alpha)\bigl(R(i) - R(i - 1)\bigr) \le 1$. Since $1 - \alpha \ge 0$ and $15\, R(i) \le 16\bigl(R(i) - R(i - 1)\bigr)$, multiplying by $16/15$ gives
+\[
+(1 - \alpha)\, R(i) \le \frac{16}{15}\,(1 - \alpha)\bigl(R(i) - R(i - 1)\bigr) \le \frac{16}{15}.
+\]
+\end{proof}
+
+\subsection{Disjoint Detection Windows and Adversarial Oracle Construction}
+
+For each $j \in \NN$, define the $j$-th hidden index by $\loc(j) = 8(j + 1) \ge 8$, and define the detection window of $j$ at contract share $\alpha \in \RR$ by
+\[
+\Win(j, \alpha) \;\Longleftrightarrow\; \alpha \le 1 \;\wedge\; (1 - \alpha)\, R(\loc(j)) \le 9 \;\wedge\; 1 \le (1 - \alpha)\, R(\loc(j) + 7).
+\]
+
+\begin{lemma}[Pairwise Disjointness of Detection Windows (\texttt{separated})]
+For any $j_1, j_2 \in \NN$ and $\alpha \in \RR$, if $\Win(j_1, \alpha)$ and $\Win(j_2, \alpha)$ both hold, then $j_1 = j_2$.
+\end{lemma}
+
+\begin{proof}
+Suppose for contradiction that $j_1 \neq j_2$; without loss of generality assume $j_1 < j_2$, so $j_1 + 1 \le j_2$. Then
+\[
+\loc(j_1) + 7 = 8(j_1 + 1) + 7 < 8(j_1 + 2) = \loc(j_1 + 1) \le \loc(j_2),
+\]
+whence $\loc(j_1) + 8 \le \loc(j_2)$. Applying \texttt{gap} and \texttt{growth},
+\[
+9\, R(\loc(j_1) + 7) < R(\loc(j_1) + 8) \le R(\loc(j_2)).
+\]
+Since $\Win(j_1, \alpha)$ implies $1 \le (1-\alpha)R(\loc(j_1)+7)$ and $\alpha \le 1$, we must have $1 - \alpha > 0$. Multiplying the strict inequality above by $1 - \alpha$ gives
+\[
+9 \le 9(1-\alpha)\, R(\loc(j_1) + 7) < (1-\alpha)\, R(\loc(j_2)) \le 9,
+\]
+a contradiction.
+\end{proof}
+
+Next, because $\mathrm{Finset}(\mathrm{Fin}\,n)$ is finite and nonempty, for every instance $M$ and $\alpha \in \RR$ there exists a maximizing subset $\texttt{best}\, M\, \alpha$ (\texttt{best\_exists}, \texttt{best}, \texttt{best\_ok}). Define the canonical baseline oracle $\texttt{usual}\, n\, \alpha = \texttt{best}\, (\texttt{model}\, n\, 0)\, \alpha$ (\texttt{usual\_ok}), and for each $j \in \NN$ define the adversarial oracle for $M_{\loc(j)}$ by
+\[
+\texttt{oracle}\, n\, j\, \alpha = \begin{cases} \texttt{best}\, (\texttt{model}\, n\, (\loc\, j))\, \alpha & \text{if } \Win(j, \alpha), \\ \texttt{usual}\, n\, \alpha & \text{otherwise.} \end{cases}
+\]
+
+\begin{lemma}[Outside-Window Invisibility and Oracle Validity (\texttt{visible}, \texttt{usual\_safe}, \texttt{oracle\_ok})]
+Suppose $\loc(j) + 7 < 2^n$ and $\alpha \in [0, 1]$ satisfies $\neg\, \Win(j, \alpha)$. Let $h = \loc(j)$ and $S_0 = \texttt{usual}\, n\, \alpha$. Then:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $\bits(S_0) \neq h$ (\texttt{usual\_safe}), so $r_h(S_0) = r_0(S_0)$.
+  \item $S_0$ is a valid best response to $\alpha$ in the bumped instance $M_h = \texttt{model}\, n\, h$ (\texttt{oracle\_ok}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $\alpha \in [0, 1]$ and $\neg\,\Win(j, \alpha)$, either $(1-\alpha)R(h) > 9$ or $(1-\alpha)R(h+7) < 1$. Let $u_0(S) = \alpha r_0(S) - c(S)$ and $u_h(S) = \alpha r_h(S) - c(S)$ denote the baseline and bumped agent utilities. Because $u_h(S) = u_0(S)$ whenever $\bits(S) \neq h$, to prove both (1) and (2) it suffices to show $u_h(H) < u_0(S_0)$ for the unique subset $H = \idx(n, h)$ (since $u_0(H) \le u_h(H) < u_0(S_0)$ immediately implies $S_0 \neq H$, hence $\bits(S_0) \neq h$, and also $u_h(S) \le u_0(S_0) = u_h(S_0)$ for every $S$).
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Case 1: $(1-\alpha)R(h) > 9$.} Since $h = 8(j+1) \ge 8 \ge 1$, the subset $P = \idx(n, h-1)$ exists. Using $15 R(h) \le 16(R(h) - R(h-1))$, we obtain
+  \[
+  (1-\alpha)\bigl(R(h) - R(h-1)\bigr) \ge \frac{15}{16}(1-\alpha)R(h) > \frac{135}{16} > 7 \ge 1 + 6\alpha.
+  \]
+  Rearranging yields
+  \[
+  u_h(H) = h - (1-\alpha)R(h) + 6\alpha < (h - 1) - (1-\alpha)R(h-1) = u_0(P) \le u_0(S_0).
+  \]
+  \item \textbf{Case 2: $(1-\alpha)R(h+7) < 1$.} By hypothesis $h + 7 < 2^n$, so the subset $Q = \idx(n, h+7)$ exists. Its baseline utility satisfies
+  \[
+  u_0(Q) = (h + 7) - (1-\alpha)R(h+7) > h + 6 \ge h - (1-\alpha)R(h) + 6\alpha = u_h(H),
+  \]
+  where the second inequality uses $(1-\alpha)R(h) \ge 0$ and $\alpha \le 1$. Since $S_0$ maximizes $u_0$, $u_h(H) < u_0(Q) \le u_0(S_0)$.
+\end{itemize}
+In both cases $u_h(H) < u_0(S_0)$, proving both \texttt{usual\_safe} and \texttt{oracle\_ok}.
+\end{proof}
+
+\subsection{Peak Profit Witness and Adaptive Query-Tree Indistinguishability}
+
+\begin{lemma}[Peak Profit of the Bumped Instance (\texttt{ordinary\_bound}, \texttt{peak})]
+Suppose $h = \loc(j)$ satisfies $h + 7 < 2^n$. Set $t = 4 / R(h)$ and $\alpha^* = 1 - t$. Then $\alpha^* \in [0, 1]$, $\Win(j, \alpha^*)$ holds, and
+\[
+\profit\bigl(M_h, \texttt{oracle}\, n\, j, \alpha^*\bigr) > 4.
+\]
+\end{lemma}
+
+\begin{proof}
+Because $h = 8(j+1) \ge 8$, $R(h) = 16^h - 1 \ge 16^8 - 1 > 4$, so $t = 4/R(h) \in (0, 1)$ and $\alpha^* = 1 - t \in (0, 1)$. Moreover, $(1-\alpha^*)R(h) = 4 \le 9$ and $(1-\alpha^*)R(h+7) = 4\,R(h+7)/R(h) > 4 > 1$, so $\Win(j, \alpha^*)$ holds. Now evaluate agent utilities in $M_h$ at $\alpha^*$:
+\begin{itemize}[leftmargin=1.8em]
+  \item For $H = \idx(n, h)$:
+  \[
+  u_h(H) = h - t R(h) + 6(1 - t) = h + 2 - \frac{24}{R(h)}.
+  \]
+  Since $R(h) \ge 16^8 - 1 > 24$, we have $24/R(h) < 1$, hence $u_h(H) > h + 1$.
+  \item For any $S$ with $i = \bits(S) < h$:
+  \[
+  u_h(S) = i - t R(i) \le i \le h - 1 < h + 1 < u_h(H).
+  \]
+  \item For any $S$ with $i = \bits(S) > h$ (\texttt{ordinary\_bound}): write $i = h + k$ with $k \ge 1$. Since $R(h+k) \ge 16^k R(h)$, we have $t R(h+k) \ge 4 \cdot 16^k$. By induction on $k \ge 1$, $4 \cdot 16^k \ge k + 3$ (base $k=1$: $64 \ge 4$; inductive step: $4 \cdot 16^{k+1} = 16(4\cdot 16^k) \ge 16(k+3) \ge (k+1)+3$). Thus
+  \[
+  u_h(S) = (h + k) - t R(h+k) \le h + k - (k + 3) = h - 3 < u_h(H).
+  \]
+\end{itemize}
+Consequently, $H$ is the unique best response to $\alpha^*$ in $M_h$, so $\texttt{oracle}\, n\, j\, \alpha^*$ must have bitmask $h$, giving
+\[
+\profit\bigl(M_h, \texttt{oracle}\, n\, j, \alpha^*\bigr) = (1 - \alpha^*)\, r_h(H) = t\bigl(R(h) + 6\bigr) = 4 + \frac{24}{R(h)} > 4.
+\]
+\end{proof}
+
+\begin{lemma}[Adaptive Query-Tree Transcript Lemma (\texttt{exception}, \texttt{transcript})]
+For any $n, d \in \NN$ and any query tree $A : \mathrm{QueryTree}\, n\, d$, there exists a finite set $B \subseteq \NN$ with $|B| \le d + 1$ such that for every $j \notin B$ satisfying $\loc(j) + 7 < 2^n$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $A.\mathrm{run}(M_{\loc(j)}, \texttt{oracle}\, n\, j) = A.\mathrm{run}(M_0, \texttt{usual}\, n)$, and
+  \item $\neg\, \Win\bigl(j, A.\mathrm{run}(M_0, \texttt{usual}\, n)\bigr)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on the structure of $A : \mathrm{QueryTree}\, n\, d$.
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Leaf outputting $\alpha_{\mathrm{out}}$:} By \texttt{separated}, the set $\{j \in \NN : \Win(j, \alpha_{\mathrm{out}})\}$ has cardinality at most $1$; encapsulate this as a finite set $B$ with $|B| \le 1$ (\texttt{exception}). For every $j \notin B$, $\neg\,\Win(j, \alpha_{\mathrm{out}})$ and both runs output $\alpha_{\mathrm{out}}$.
+  \item \textbf{Value query at subset $S$:} Since $\loc(j) = 8(j+1)$ is injective, at most one $j$ satisfies $\loc(j) = \bits(S)$; put it into $B_0$ ($|B_0| \le 1$). Let $A'$ be the subtree taken upon receiving $r_0(S)$, and let $B'$ ($|B'| \le d$) be its exception set from the induction hypothesis. Set $B = B_0 \cup B'$, so $|B| \le d + 1$. For any $j \notin B$, $\loc(j) \neq \bits(S)$, hence $r_{\loc(j)}(S) = r_0(S)$ by \texttt{same\_r}, so $A$ branches identically into $A'$.
+  \item \textbf{Best-response query at share $\alpha$:} By \texttt{separated}, at most one $j$ satisfies $\Win(j, \alpha)$; put it into $B_0$ ($|B_0| \le 1$). Let $S_0 = \texttt{usual}\, n\, \alpha$, let $A'$ be the subtree taken on $(S_0, r_0(S_0))$, and let $B'$ ($|B'| \le d$) be its exception set. Set $B = B_0 \cup B'$ ($|B| \le d + 1$). For any $j \notin B$ with $\loc(j) + 7 < 2^n$, $\neg\,\Win(j, \alpha)$ holds, so $\texttt{oracle}\, n\, j\, \alpha = S_0$ and by \texttt{usual\_safe} and \texttt{same\_r}, $r_{\loc(j)}(S_0) = r_0(S_0)$. Thus $A$ follows the identical branch into $A'$.
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Exponential Dimension Margin (\texttt{room}) and Proof of Theorem~\ref{thm:main}]
+For every $c, k, \ell \in \NN$, there exists $n \ge 1$ such that $8\bigl(c(n+1)^k 3^\ell + 2\bigr) + 7 < 2^n$.
+\end{lemma}
+
+\begin{proof}
+Since $2^n$ dominates any polynomial $P(n) = 8(c(n+1)^k 3^\ell + 2) + 7$ (verified constructively in \texttt{room}), pick such an $n \ge 1$. Assume for contradiction that \texttt{Goal} holds with $(c, k, \ell)$. Instantiating \texttt{Goal} at $(n, m = 2)$ yields a query tree $A$ of depth $d = c(n+1)^k 3^\ell$ achieving a $1/2$-approximation on every valid instance. By \texttt{transcript}, there exists $B$ with $|B| \le d + 1 < d + 2 = |\mathrm{range}(d + 2)|$, so there exists $j^* \in \{0, \dots, d+1\} \setminus B$. Then $\loc(j^*) + 7 \le 8(d + 2) + 7 < 2^n$. Writing $\alpha_{\mathrm{out}} = A.\mathrm{run}(M_0, \texttt{usual}\, n)$, \texttt{transcript} guarantees $A.\mathrm{run}(M_{\loc(j^*)}, \texttt{oracle}\, n\, j^*) = \alpha_{\mathrm{out}}$ and $\neg\,\Win(j^*, \alpha_{\mathrm{out}})$. Applying \texttt{oracle\_ok}, \texttt{usual\_safe}, \texttt{baseline}, and \texttt{peak} simultaneously gives
+\[
+\frac{16}{15} \;\ge\; \profit(M_0, \texttt{usual}\, n, \alpha_{\mathrm{out}}) \;=\; \profit(M_{\loc(j^*)}, \texttt{oracle}\, n\, j^*, \alpha_{\mathrm{out}}) \;\ge\; \frac{1}{2}\,\profit(M_{\loc(j^*)}, \texttt{oracle}\, n\, j^*, \alpha^*) \;>\; 2,
+\]
+a contradiction. Thus $\neg\,\mathrm{Goal}$ holds.
+\end{proof}
+
+\section{Worked Structural Example and Quantitative Profile}
+
+To make the window separation and profit discontinuity concrete, Table~\ref{tab:worked-96} evaluates the first four hidden indices $j \in \{0, 1, 2, 3\}$ (corresponding to $h = \loc(j) \in \{8, 16, 24, 32\}$, all realizable for $n \ge 6$).
+
+\begin{table}[h]
+\centering
+\caption{Concrete numerical parameters of the hard instance family \texttt{model n (loc j)} for $j \in \{0, 1, 2, 3\}$.}
+\label{tab:worked-96}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$j$ & $h = \loc(j)$ & $R(h) = 16^h - 1$ & Peak $1 - \alpha^* = 4/R(h)$ & Detection window for $1 - \alpha$ \\
+\midrule
+$0$ & $8$ & $16^8 - 1 \approx 4.29 \times 10^9$ & $\approx 9.31 \times 10^{-10}$ & $[1/(16^{15}-1),\; 9/(16^8-1)]$ \\
+$1$ & $16$ & $16^{16} - 1 \approx 1.84 \times 10^{19}$ & $\approx 2.17 \times 10^{-19}$ & $[1/(16^{23}-1),\; 9/(16^{16}-1)]$ \\
+$2$ & $24$ & $16^{24} - 1 \approx 7.92 \times 10^{28}$ & $\approx 5.05 \times 10^{-29}$ & $[1/(16^{31}-1),\; 9/(16^{24}-1)]$ \\
+$3$ & $32$ & $16^{32} - 1 \approx 3.40 \times 10^{38}$ & $\approx 1.18 \times 10^{-38}$ & $[1/(16^{39}-1),\; 9/(16^{32}-1)]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{example}[Agent Utility Comparison at Peak Contract $\alpha^*$ for $j = 0$]
+For $j = 0$ ($h = 8$), set $t = 1 - \alpha^* = 4 / (16^8 - 1) \approx 9.31 \times 10^{-10}$. Table~\ref{tab:util-96} compares the agent's baseline utility $u_0(i) = i - t R(i)$ against the bumped utility $u_8(i)$ for neighboring bitmasks $i \in \{6, 7, 8, 9, 10\}$.
+
+\begin{table}[h]
+\centering
+\caption{Agent utilities and principal profits at $\alpha^* = 1 - 4/(16^8-1)$ for bitmasks $i \in \{6, 7, 8, 9, 10\}$.}
+\label{tab:util-96}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Bitmask $i$ & $t R(i) = 4 R(i)/R(8)$ & Baseline $u_0(i)$ & Bumped $u_8(i)$ & Principal profit $t\, r_8(i)$ \\
+\midrule
+$6$ & $\approx 0.0156$ & $\approx 5.9844$ & $\approx 5.9844$ & $\approx 0.0156$ \\
+$7$ & $\approx 0.2500$ & $\approx \mathbf{6.7500}$ & $\approx 6.7500$ & $\approx 0.2500$ \\
+$8$ & $4.0000$ & $4.0000$ & $\approx \mathbf{10.0000}$ & $\mathbf{4 + 24/(16^8 - 1) > 4}$ \\
+$9$ & $\approx 64.0000$ & $\approx -55.0000$ & $\approx -55.0000$ & $\approx 64.0000$ (unincentivized) \\
+$10$ & $\approx 1024.00$ & $\approx -1014.00$ & $\approx -1014.00$ & $\approx 1024.00$ (unincentivized) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under the baseline instance, $i = 7$ uniquely maximizes agent utility ($6.75 > 5.9844 > 4.00$), giving the principal a meager profit of $\approx 0.25 \le 16/15$. Adding the tiny $+6$ reward bump at $i = 8$ (less than $1.4 \times 10^{-9}$ relative to $R(8)$!) lifts $u_8(8)$ to $\approx 10.00 > 6.75$, inducing the agent to switch to $i = 8$ and boosting principal profit by a factor of $16$ to $> 4$.
+\end{example}
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/CS-J-MECH-0096.disproof.lean} (commit \texttt{a35361fda7dd4e53aae3d14e0e43588d59ef7857}) consists of 360 lines and 36 declarations inside \texttt{namespace ContractWindows}, culminating in \texttt{theorem BR.solution : $\neg$Goal}. Table~\ref{tab:inv-96} catalogs all verified declarations by layer.
+
+\begin{table}[h]
+\centering
+\caption{Complete declaration inventory of \texttt{proofs/CS-J-MECH-0096.disproof.lean}.}
+\label{tab:inv-96}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Count & Lean 4 Declarations \\
+\midrule
+Bitmask encoding & 4 & \texttt{bits}, \texttt{bits\_onto}, \texttt{idx}, \texttt{realize} \\
+Exponential scale $R(i)$ & 7 & \texttt{R}, \texttt{R\_zero}, \texttt{step}, \texttt{enough}, \texttt{R\_pos}, \texttt{growth}, \texttt{gap} \\
+Contract model & 10 & \texttt{bonus}, \texttt{model}, \texttt{base\_r}, \texttt{same\_r}, \texttt{line}, \texttt{base\_line}, \\
+ & & \texttt{best\_exists}, \texttt{best}, \texttt{best\_ok}, \texttt{baseline} \\
+Windows \& oracle & 9 & \texttt{loc}, \texttt{Window}, \texttt{separated}, \texttt{visible}, \texttt{usual}, \texttt{usual\_ok}, \\
+ & & \texttt{oracle}, \texttt{usual\_safe}, \texttt{oracle\_ok} \\
+Peak \& lower bound & 6 & \texttt{ordinary\_bound}, \texttt{peak}, \texttt{exception}, \texttt{transcript}, \texttt{room}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51962268143}), verifying that: (i) \texttt{BR.solution} has the exact negated type $\neg\,\texttt{CombinatorialContractsMonotoneRewards.Goal}$; (ii) zero \texttt{sorry} or \texttt{admit} terms appear; (iii) only standard Lean/Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) are used; and (iv) the problem specification file is untouched.
+
+\section{Implications and Open Directions}
+
+This refutation demonstrates that reward monotonicity alone cannot compensate for arbitrary cost structure in combinatorial contracts: once arbitrary nonnegative costs are permitted, even exact real-valued adaptive queries cannot escape exponential query complexity for any approximation ratio better than $4/15$. Several natural directions emerge from this boundary:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Amplifying the inapproximability factor:} Parameterizing the exponential base $M$ (here $16$) and reward bump $B$ (here $6$) shows that the ratio between peak profit and baseline profit scales linearly with $B$, suggesting arbitrarily small constant—or even $\Omega(2^{-n})$—inapproximability thresholds when arbitrary costs are combined with monotone rewards.
+  \item \textbf{Minimal cost structure for tractability:} Identifying the weakest structural constraint on $c(S)$—such as subadditivity, supermodularity, or bounded marginal-cost ratios—under which polynomial-query approximation of linear contracts becomes feasible \cite{DuettingEtAl2026ArbitraryCosts}.
+  \item \textbf{Randomized query lower bounds:} Lifting the deterministic transcript argument via Yao's minimax principle (uniformly sampling $j^* \in \{0, \dots, \lfloor 2^n/8 \rfloor - 2\}$) immediately implies that randomized query algorithms also require $\Omega(2^n)$ queries to achieve expected approximation better than $1/2$.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

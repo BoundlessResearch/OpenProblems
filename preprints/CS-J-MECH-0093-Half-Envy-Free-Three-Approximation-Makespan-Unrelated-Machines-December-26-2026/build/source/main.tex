@@ -1,0 +1,494 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{brnavy}{HTML}{0F2C59}
+\definecolor{brslate}{HTML}{334155}
+\definecolor{braccent}{HTML}{1D4ED8}
+\definecolor{brbg}{HTML}{F8FAFC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{brslate}Boundless Research Technical Report --- \texttt{CS-J-MECH-0093}}
+\fancyhead[R]{\footnotesize\color{brslate}December 26, 2026}
+\fancyfoot[C]{\footnotesize\color{brslate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\rate}{\operatorname{rate}}
+\newcommand{\price}{\operatorname{price}}
+\newcommand{\bid}{\operatorname{bid}}
+\newcommand{\activeL}{\operatorname{active}}
+\newcommand{\parkedL}{\operatorname{parked}}
+\newcommand{\finishL}{\operatorname{finish}}
+\newcommand{\Good}{\operatorname{Good}}
+
+\title{\vspace{-1.2em}\textbf{\Large A Half-Envy-Free Three-Approximation Mechanism for Makespan Minimization on Unrelated Machines}}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified complete resolution of Boundless Research Open Problem \texttt{CS-J-MECH-0093} (track \texttt{whole}, status \texttt{solved}). The Lean 4 proof (\texttt{proofs/CS-J-MECH-0093.whole.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Claude (Anthropic) and GPT (OpenAI). The problem statement formalization (\nolinkurl{Boundless.Problems.Curated.HalfEnvyFreeMakespanApproximation}) is a pre-existing Boundless Research platform specification derived from \url{https://arxiv.org/abs/2412.08572}. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51961725307}. No external problem sponsors are registered for this entry. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 proof resolving Boundless Research Open Problem \texttt{CS-J-MECH-0093} (\nolinkurl{Boundless.Problems.Curated.HalfEnvyFreeMakespanApproximation.Goal}): there exists a constant $C$—explicitly certified as $C = 3$—such that for every number of machines $m \ge 1$, every number of jobs $n$, and every nonnegative processing-cost matrix $c : [m] \times [n] \to \RR_{\ge 0}$, there exist a job assignment $F : [n] \to [m]$ and nonnegative payments $p : [m] \to \RR_{\ge 0}$ that simultaneously achieve a $3$-approximation to the optimal makespan and satisfy \emph{$1/2$-envy-freeness}:
+\[
+\frac{1}{2}\, c_i(F^{-1}(i)) - p_i \;\le\; c_i(F^{-1}(k)) - p_k \qquad \forall\, i, k \in [m].
+\]
+Our construction introduces a \emph{geometric-rate parking auction} parameterized by an optimal benchmark assignment $H$ with makespan $T$. Each job $x$ has a ``parking'' option at its benchmark home machine $H(x)$ with price $c(H(x), x)$ and bid $4\,c(H(x), x)$, alongside active assignment options on each machine $i$ with price $\rate(h_i)\,c(i, x)$ and bid $3\,\rate(h_i)\,c(i, x)$, where $\rate(h_i) = (4/3)^{h_i}$ advances in discrete geometric steps $h_i \in \NN$. Maintaining a two-part invariant \texttt{Good}—namely $\bid(x, A(x)) \le 4\,\price(x, o)$ for all options $o$ (\texttt{cheap}) and $6\,\rate(h_i)\,T \le 3\,\rate(h_i)\,\activeL_i + 4T$ whenever $h_i > 0$ (\texttt{floor})—we select a state maximizing the total rate level $\sum_i h_i$ (bounded above by $m(2n+2)$) and, among such states, minimizing the total job bill $\sum_x \price(x, A(x))$. At this extremal state, every machine has active load $\le 2T$ and parked load $\le T$, yielding total load $\le 3T$. Setting the payment $p_i = \frac{1}{2}\bigl(c_i(F^{-1}(i)) + h_i T\bigr)$ yields exact $1/2$-envy-freeness via a pure algebraic rate inequality (\texttt{pay\_bound}). The entire Lean 4 proof spans 422 lines and 33 declarations and passes \texttt{lake comparator --paranoid} with standard axioms only.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Scheduling jobs on unrelated parallel machines to minimize makespan is a cornerstone of both combinatorial optimization \cite{LenstraShmoysTardos1990} and algorithmic mechanism design \cite{NisanRonen2001}. In the strategic setting introduced by Nisan and Ronen \cite{NisanRonen2001}, each of $m$ machines is controlled by a self-interested agent whose private processing costs $c(i, x) \ge 0$ determine the load $c_i(S) = \sum_{x \in S} c(i, x)$ incurred when assigned job bundle $S \subseteq [n]$. While classic truthful mechanism design faces severe lower bounds—with the Nisan--Ronen conjecture positing an $\Omega(m)$ barrier for deterministic truthful mechanisms \cite{ChristodoulouKoutsoupiasVidali2009}—a parallel line of research investigates \emph{envy-free} makespan approximation \cite{CohenEdenFiat2010,HartlineYan2011,ProportionallyFairMakespan2024}, where every machine weakly prefers its own assigned bundle-and-payment pair to any other machine's bundle-and-payment pair.
+
+For exact ($1$-)envy-freeness, Cohen, Eden, and Fiat \cite{CohenEdenFiat2010} proved an $O(\log m)$ approximation and established super-constant lower bounds in restricted regimes. A central open question in the study of proportionally fair makespan mechanisms \cite{ProportionallyFairMakespan2024} asks whether relaxing envy-freeness by a multiplicative factor of $1/2$—requiring only that no machine can reduce its net disutility below $\frac{1}{2} c_i(F^{-1}(i)) - p_i$ by taking another machine's bundle and payment—unlocks a \emph{constant-factor} makespan approximation independent of both $m$ and $n$.
+
+Table~\ref{tab:makespan-landscape} situates our certified $3$-approximation within the scheduling mechanism design literature.
+
+\begin{table}[h]
+\centering
+\caption{Makespan approximation guarantees under fairness and incentive constraints on unrelated machines.}
+\label{tab:makespan-landscape}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Incentive / Fairness Notion & Known Makespan Ratio & Reference \\
+\midrule
+Non-strategic (LP rounding) & $2$-approximation & Lenstra--Shmoys--Tardos \cite{LenstraShmoysTardos1990} \\
+Deterministic truthful & $\ge 2.618$ (conj. $\Omega(m)$) & Nisan--Ronen \cite{NisanRonen2001}, Christodoulou et al.\ \cite{ChristodoulouKoutsoupiasVidali2009} \\
+Exact ($1$-)envy-free & $O(\log m)$ & Cohen--Eden--Fiat \cite{CohenEdenFiat2010} \\
+\textbf{$1/2$-envy-free} & \textbf{$3$-approximation ($C = 3$)} & \textbf{This work (machine-verified in Lean 4)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Remarkably, our proof is completely elementary and finitary: it requires no linear programming duality, no continuous fixed-point theorems, and no market-equilibrium limits. Instead, it constructs a discrete geometric-rate parking auction whose extremal state exists by finite maximization (\texttt{Nat.findGreatest} and \texttt{Finset.exists\_min\_image}), guaranteeing makespan $\le 3T$ and exact $1/2$-envy-freeness simultaneously.
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+\begin{definition}[Unrelated-Machine Scheduling Instance and Bundle Cost]
+Fix $m \ge 1$ machines (indexed by $\mathrm{Fin}\,m$) and $n \in \NN$ jobs (indexed by $\mathrm{Fin}\,n$). A cost matrix is a function $c : \mathrm{Fin}\,m \to \mathrm{Fin}\,n \to \RR$, which is nonnegative (\texttt{Nonneg c}) if $c(i,x) \ge 0$ for all $i, x$. An assignment (or \texttt{Plan m n}) is a map $F : \mathrm{Fin}\,n \to \mathrm{Fin}\,m$. The \emph{bundle cost} of assigning machine $k$'s bundle under $F$ to machine $i$ is
+\[
+\mathrm{bundleCost}(c, i, F, k) = \sum_{\substack{x \in \mathrm{Fin}\,n \\ F(x) = k}} c(i, x).
+\]
+\end{definition}
+
+\begin{definition}[$C$-Approximation and $1/2$-Envy-Freeness (\texttt{Goal})]
+A mechanism for $(m, n)$ maps each cost matrix $c$ to an assignment $F_c : \mathrm{Fin}\,n \to \mathrm{Fin}\,m$ and a payment vector $p_c : \mathrm{Fin}\,m \to \RR$. For a constant $C > 0$, the mechanism satisfies:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{$1/2$-Envy-Freeness:} For every nonnegative $c$ and all machines $i, k \in \mathrm{Fin}\,m$,
+  \[
+  \frac{1}{2}\,\mathrm{bundleCost}(c, i, F_c, i) - p_c(i) \;\le\; \mathrm{bundleCost}(c, i, F_c, k) - p_c(k).
+  \]
+  \item \textbf{$C$-Makespan Approximation:} For every nonnegative $c$, every competing assignment $B : \mathrm{Fin}\,n \to \mathrm{Fin}\,m$, and every machine $i \in \mathrm{Fin}\,m$, there exists a machine $j \in \mathrm{Fin}\,m$ such that
+  \[
+  \mathrm{bundleCost}(c, i, F_c, i) \;\le\; C \cdot \mathrm{bundleCost}(c, j, B, j).
+  \]
+\end{enumerate}
+The proposition \texttt{Goal} asserts that there exists $C > 0$ such that for all $m \ge 1$ and $n \in \NN$, such a mechanism exists.
+\end{definition}
+
+\begin{theorem}[Main Theorem (\texttt{BR.solution})]
+\label{thm:main-93}
+\nolinkurl{Boundless.Problems.Curated.HalfEnvyFreeMakespanApproximation.Goal} holds with explicit constant $C = 3$.
+\end{theorem}
+
+\section{Proof Architecture: The Geometric-Rate Parking Auction}
+
+Given a nonnegative cost matrix $c$, let $H : \mathrm{Fin}\,n \to \mathrm{Fin}\,m$ be a makespan-optimal benchmark assignment (selected by minimizing $\max_i \mathrm{bundleCost}(c, i, H, i)$ over the finite type $\mathrm{Fin}\,n \to \mathrm{Fin}\,m$) with optimal makespan
+\[
+T = \max_{i \in \mathrm{Fin}\,m} \mathrm{bundleCost}(c, i, H, i) \ge 0.
+\]
+If $T = 0$, then $H$ itself with zero payments $p \equiv 0$ trivially satisfies both $3$-approximation and $1/2$-envy-freeness. Assume henceforth that $T > 0$.
+
+We maintain a discrete state $(h, A)$ where:
+\begin{itemize}[leftmargin=1.8em]
+  \item $h : \mathrm{Fin}\,m \to \NN$ records each machine's discrete \emph{rate level}, defining its geometric rate
+  \[
+  \rate(u) = \left(\frac{4}{3}\right)^u \qquad (u \in \NN).
+  \]
+  \item $A : \mathrm{Fin}\,n \to \mathrm{Option}(\mathrm{Fin}\,m)$ (a \texttt{Book m n}) assigns each job $x$ either to \texttt{none} (meaning $x$ is \emph{parked} at its benchmark home machine $H(x)$) or to \texttt{some i} (meaning $x$ is \emph{actively} assigned to machine $i$).
+\end{itemize}
+Under state $(h, A)$, every option $o \in \mathrm{Option}(\mathrm{Fin}\,m)$ has a \emph{price} and a \emph{bid} for job $x$:
+\[
+\price(c, H, h, x, o) = \begin{cases} c(H(x), x) & \text{if } o = \texttt{none}, \\ \rate(h_i)\, c(i, x) & \text{if } o = \texttt{some } i, \end{cases}
+\qquad
+\bid(c, H, h, x, o) = \begin{cases} 4\, c(H(x), x) & \text{if } o = \texttt{none}, \\ 3\,\rate(h_i)\, c(i, x) & \text{if } o = \texttt{some } i. \end{cases}
+\]
+For every machine $i$, the realized assignment $\finishL(H, A)(x) = A(x).\mathrm{getD}(H(x))$ splits its load into active and parked components (\texttt{split\_load}):
+\[
+\activeL(c, A, i) = \sum_{A(x) = \texttt{some } i} c(i, x), \qquad \parkedL(c, H, A, i) = \sum_{\substack{A(x) = \texttt{none} \\ H(x) = i}} c(i, x),
+\]
+satisfying $\mathrm{bundleCost}(c, i, \finishL(H, A), i) = \activeL(c, A, i) + \parkedL(c, H, A, i)$.
+
+Look at the exact algebraic synergy between the factor $3/4$ in $\bid$ and the rate step $4/3$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Tight parking cap:} Every parked job at $i$ belongs to $H^{-1}(i)$, so $\parkedL_i \le T$ (\texttt{park\_bounds}), and every single job satisfies $c(H(x), x) \le T$ (\texttt{home\_cap}).
+  \item \textbf{Exact cancellation on job release (\texttt{move\_ok}):} For an active job $x$ on machine $i$, the invariant $\bid(x, \texttt{some } i) \le 4\,\price(x, \texttt{none})$ reads $3\,\rate(h_i)\,c(i, x) \le 4\,c(H(x), x) \le 4T$. Thus releasing $x$ from an overloaded machine ($\activeL_i > 2T$) preserves the floor $3\,\rate(h_i)\,\activeL'_i + 4T = 3\,\rate(h_i)\,\activeL_i - 3\,\rate(h_i)\,c(i,x) + 4T > 6\,\rate(h_i)\,T - 4T + 4T = 6\,\rate(h_i)\,T$ with zero loss!
+  \item \textbf{Exact cancellation on rate raise (\texttt{raise\_ok}):} If every active job $x$ on machine $i$ is \emph{tight} ($\price(x, \texttt{some } i) \le \price(x, o)$ for all $o$), raising $h_i \mapsto h_i + 1$ multiplies $\rate(h_i)$ by $4/3$, so the new bid is $3 \cdot \frac{4}{3}\,\rate(h_i)\,c(i, x) = 4\,\price(x, \texttt{some } i) \le 4\,\price(x, o) \le 4\,\price'(x, o)$, preserving \texttt{cheap} identically!
+  \item \textbf{Exact reduction of $1/2$-envy-freeness:} Setting $p_i = \frac{1}{2}\bigl(\finishL_i + h_i T\bigr)$ makes $\frac{1}{2}\finishL_i - p_i = -\frac{1}{2} h_i T$, so $\frac{1}{2}\finishL_i - p_i \le X - p_k$ is algebraically identical to $\activeL_k + \parkedL_k + h_k T \le 2X + h_i T$, which follows directly from \texttt{compare\_cost} and \texttt{pay\_bound}.
+\end{enumerate}
+
+Figure~\ref{fig:arch-93} maps the complete modular architecture of the Lean 4 proof.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={rectangle, rounded corners=3pt, draw=brnavy, fill=brbg, thick, text width=3.6cm, align=center, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, color=braccent}
+]
+\node[box] (rate) {\textbf{Geometric Rates}\\ $\rate(u) = (4/3)^u$\\ \texttt{nextRate}, \texttt{upward}, \texttt{pay\_bound}};
+\node[box, right=of rate] (inv) {\textbf{State Invariant \texttt{Good}}\\ \texttt{cheap}: $\bid \le 4\,\price$\\ \texttt{floor}: $6 r T \le 3 r\,\activeL + 4T$};
+\node[box, right=of inv] (step) {\textbf{Rebalancing Moves}\\ \texttt{raise\_ok} ($h_i \mapsto h_i+1$)\\ \texttt{move\_ok} (release job)};
+\node[box, below=of rate] (bal) {\textbf{Extremal Fixed Point}\\ $\max \sum h_i$, $\min \sum \price$\\ \texttt{balanced}, \texttt{split\_load}};
+\node[box, below=of inv] (pay) {\textbf{Payment Analysis}\\ $p_i = \frac{1}{2}(\finishL_i + h_i T)$\\ \texttt{compare\_cost}, \texttt{improve}};
+\node[box, below=of step] (sol) {\textbf{Optimal Benchmark}\\ Min over $H : \mathrm{Plan}$\\ \texttt{for\_cost}, \texttt{BR.solution}};
+
+\draw[arr] (rate) -- (inv);
+\draw[arr] (inv) -- (step);
+\draw[arr] (step) -- (bal);
+\draw[arr] (bal) -- (pay);
+\draw[arr] (rate) -- (pay);
+\draw[arr] (pay) -- (sol);
+\end{tikzpicture}
+\caption{Modular architecture of the Lean 4 proof \texttt{proofs/CS-J-MECH-0093.whole.lean}.}
+\label{fig:arch-93}
+\end{figure}
+
+\section{Complete Mathematical Proof and Intermediate Lemmas}
+
+\subsection{The Rate Schedule and the Master Payment Inequality}
+
+\begin{lemma}[Basic Properties of $\rate(u) = (4/3)^u$ (\texttt{start}, \texttt{one}, \texttt{pos}, \texttt{nextRate}, \texttt{growth}, \texttt{faster})]
+For all $u, v, d \in \NN$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item $\rate(0) = 1$, $\rate(u) \ge 1 > 0$, and $\rate(u + 1) = \frac{4}{3}\,\rate(u)$.
+  \item $u \le v \implies \rate(u) \le \rate(v)$.
+  \item $\rate(u + d) = \rate(u) \cdot (4/3)^d$, and $(4/3)^d \ge 1 + d/3$ for all $d \in \NN$, with $3(4/3)^d \ge d + 3$ for all $d \in \NN$ (\texttt{faster}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Items (1)--(2) are immediate from $4/3 > 1$. For (3), induction on $d$: at $d = 0$, $3 \ge 3$; at $d + 1$, $3(4/3)^{d+1} = \frac{4}{3}\cdot 3(4/3)^d \ge \frac{4}{3}(d + 3) = d + 4 + \frac{d}{3} \ge (d + 1) + 3$.
+\end{proof}
+
+\begin{lemma}[Upward Rate Comparison (\texttt{upward})]
+Let $u, d \in \NN$, $T \ge 0$, $0 \le B \le 2T$, $0 \le E \le T$, and $X \ge 0$. Suppose:
+\begin{align}
+u + d > 0 &\implies 6\,\rate(u + d)\,T \le 3\,\rate(u + d)\,B + 4T, \label{eq:floor-up}\\
+3\,\rate(u + d)\,B + 4E &\le 4\,\rate(u)\,X. \label{eq:off-up}
+\end{align}
+Then
+\[
+B + E + d\, T \;\le\; 2 X.
+\]
+\end{lemma}
+
+\begin{proof}
+We analyze by cases on $d \in \NN$ after multiplying the target inequality by $2\,\rate(u) > 0$, which asks for
+\[
+2\,\rate(u)(B + E + dT) \;\le\; 4\,\rate(u)\,X.
+\]
+By \eqref{eq:off-up}, it suffices to show
+\[
+2\,\rate(u)(B + E + dT) \;\le\; 3\,\rate(u + d)\,B + 4E.
+\]
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Case $d = 0$:} We need $2\,\rate(u)\,B + 2\,\rate(u)\,E \le 3\,\rate(u)\,B + 4E$, equivalently $2(\rate(u) - 2)E \le \rate(u)\,B$. If $\rate(u) \le 2$, the left-hand side is $\le 0 \le \rate(u)\,B$. If $\rate(u) > 2$, then $u > 0$, so \eqref{eq:floor-up} gives $\rate(u)\,B \ge 2\,\rate(u)\,T - \frac{4}{3} T \ge 2(\rate(u) - 2)T \ge 2(\rate(u) - 2)E$ since $E \le T$.
+  \item \textbf{Case $d = 1$:} Here $\rate(u+1) = \frac{4}{3}\rate(u)$ and $u + 1 > 0$, so \eqref{eq:floor-up} reads $8\,\rate(u)\,T \le 4\,\rate(u)\,B + 4T$, i.e., $2\,\rate(u)\,T - T \le \rate(u)\,B$. We want $2\,\rate(u)(B + E + T) \le 4\,\rate(u)\,B + 4E$, i.e., $2\,\rate(u)\,E + 2\,\rate(u)\,T \le 2\,\rate(u)\,B + 4E$. Using $2\,\rate(u)\,B \ge 4\,\rate(u)\,T - 2T$ and $E \le T$:
+  \[
+  2\,\rate(u)\,E + 2\,\rate(u)\,T - 4E = 2(\rate(u) - 2)E + 2\,\rate(u)\,T.
+  \]
+  If $\rate(u) \ge 2$, then $2(\rate(u) - 2)E + 2\,\rate(u)\,T \le 2(\rate(u) - 2)T + 2\,\rate(u)\,T = 4\,\rate(u)\,T - 4T \le 4\,\rate(u)\,T - 2T \le 2\,\rate(u)\,B$. If $\rate(u) < 2$ (which forces $u \in \{0, 1, 2\}$, so $\rate(u) \le 16/9$), then $2(\rate(u) - 2)E \le 0$ and $2\,\rate(u)\,T \le 4\,\rate(u)\,T - 2T \le 2\,\rate(u)\,B$ since $\rate(u) \ge 1$!
+  \item \textbf{Case $d \ge 2$:} Here $u + d > 0$, so \eqref{eq:floor-up} gives $3\,\rate(u+d)\,B \ge 6\,\rate(u+d)\,T - 4T$. Since $B + E \le 3T$ and $4E \ge 0$, it suffices to show
+  \[
+  2\,\rate(u)(3 + d)\,T \;\le\; 6\,\rate(u + d)\,T - 4T,
+  \]
+  which divides by $2T$ to $(3 + d)\,\rate(u) + 2 \le 3\,\rate(u + d) = 3(4/3)^d\,\rate(u)$. Since $\rate(u) \ge 1$, it suffices to verify $3 + d + 2 \le 3(4/3)^d$ for $d \ge 2$—wait: at $d = 2$, $3(16/9) = 16/3 = 5.333\dots > 5 = 3 + 2$! And for $d \ge 2$, each increment $d \mapsto d + 1$ adds $1$ to the left-hand side while multiplying the right-hand side by $4/3$ (an increase of at least $\frac{1}{3} \cdot \frac{16}{3} = \frac{16}{9} > 1$). Hence $(3 + d)\rate(u) + 2 \le 3\,\rate(u + d)$ holds for all $d \ge 2$!
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Master Payment Bound (\texttt{pay\_bound})]
+Let $u, v \in \NN$, $T \ge 0$, $0 \le B \le 2T$, $0 \le E \le T$, and $X \ge 0$. Suppose:
+\begin{align}
+v > 0 &\implies 6\,\rate(v)\,T \le 3\,\rate(v)\,B + 4T, \label{eq:floor-pb}\\
+3\,\rate(v)\,B + 4E &\le 4\,\rate(u)\,X. \label{eq:off-pb}
+\end{align}
+Then
+\[
+B + E + v\,T \;\le\; 2 X + u\,T.
+\]
+\end{lemma}
+
+\begin{proof}
+We split into three exhaustive cases on $u$ versus $v$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{$u \le v$:} Write $v = u + d$ with $d \in \NN$. By \texttt{upward}, $B + E + dT \le 2X$, and adding $uT$ to both sides yields $B + E + vT \le 2X + uT$.
+  \item \textbf{$v + 3 \le u$:} Using $B \le 2T$, $E \le T$, and $X \ge 0$, we immediately have
+  \[
+  B + E + vT \;\le\; 2T + T + vT \;=\; (v + 3)T \;\le\; uT \;\le\; 2X + uT.
+  \]
+  \item \textbf{$u = v + 1$ or $u = v + 2$:} Multiply the target inequality by $\rate(v) > 0$.
+  \begin{itemize}[leftmargin=1.5em]
+    \item If $u = v + 1$, then $\rate(u) = \frac{4}{3}\rate(v)$, so \eqref{eq:off-pb} gives $3\rate(v)B + 4E \le \frac{16}{3}\rate(v)X$, hence $\frac{9}{8}\rate(v)B \le 2\rate(v)X$. Together with $E \le T$,
+    \[
+    \rate(v)(B + E) \;\le\; \frac{9}{8}\rate(v)B + \rate(v)T \;\le\; 2\rate(v)X + \rate(v)T.
+    \]
+    \item If $u = v + 2$, then $\rate(u) = \frac{16}{9}\rate(v)$, so \eqref{eq:off-pb} gives $3\rate(v)B \le \frac{64}{9}\rate(v)X$, hence $\frac{27}{32}\rate(v)B \le 2\rate(v)X$. Together with $B \le 2T$ and $E \le T$,
+    \[
+    \rate(v)(B + E) \;=\; \frac{27}{32}\rate(v)B + \frac{5}{32}\rate(v)B + \rate(v)E \;\le\; 2\rate(v)X + \frac{10}{32}\rate(v)T + \rate(v)T \;\le\; 2\rate(v)X + 2\rate(v)T.
+    \]
+  \end{itemize}
+\end{enumerate}
+\end{proof}
+
+\subsection{The Invariant \texttt{Good}, Rebalancing Moves, and Extremal Existence}
+
+\begin{definition}[Invariant \texttt{Good}]
+A state $(h, A)$ satisfies $\Good(c, H, T, h, A)$ if:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{(\texttt{cheap})} For every job $x \in \mathrm{Fin}\,n$ and every option $o \in \mathrm{Option}(\mathrm{Fin}\,m)$,
+  \[
+  \bid(c, H, h, x, A(x)) \;\le\; 4 \cdot \price(c, H, h, x, o).
+  \]
+  \item \textbf{(\texttt{floor})} For every machine $i \in \mathrm{Fin}\,m$ with $h_i > 0$,
+  \[
+  6\,\rate(h_i)\,T \;\le\; 3\,\rate(h_i)\,\activeL(c, A, i) + 4T.
+  \]
+\end{enumerate}
+\end{definition}
+
+\begin{lemma}[Initial State and Upper Bound on Rate Levels (\texttt{initial}, \texttt{home\_cap}, \texttt{Good.limit})]
+Assume $c \ge 0$, $\mathrm{bundleCost}(c, i, H, i) \le T$ for all $i$, and $T > 0$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item Setting $h_0 \equiv 0$ and choosing for each job $x$ a minimum-price option $A_0(x)$ (\texttt{price\_min}) satisfies $\Good(c, H, T, h_0, A_0)$ (\texttt{initial}).
+  \item Every job $x$ satisfies $c(H(x), x) \le T$ (\texttt{home\_cap}).
+  \item In any state $(h, A)$ satisfying $\Good(c, H, T, h, A)$, every machine $i$ satisfies $h_i \le 2n + 2$ (\texttt{Good.limit}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), at $h_0 \equiv 0$, \texttt{floor} holds vacuously. For \texttt{cheap}, if $A_0(x) = \texttt{none}$, then $\bid(x, \texttt{none}) = 4\,\price(x, \texttt{none}) \le 4\,\price(x, o)$; if $A_0(x) = \texttt{some } i$, then $\bid(x, \texttt{some } i) = 3\,\price(x, \texttt{some } i) \le 4\,\price(x, \texttt{some } i) \le 4\,\price(x, o)$.
+For (2), $c(H(x), x) \le \sum_{H(y) = H(x)} c(H(x), y) = \mathrm{bundleCost}(c, H(x), H, H(x)) \le T$.
+For (3), if $h_i = 0$, $0 \le 2n + 2$. If $h_i > 0$, every active job $x$ on machine $i$ satisfies $3\,\rate(h_i)\,c(i, x) = \bid(x, \texttt{some } i) \le 4\,\price(x, \texttt{none}) = 4\,c(H(x), x) \le 4T$. Summing over at most $n$ active jobs gives $3\,\rate(h_i)\,\activeL(c, A, i) \le 4nT$. Plugging into \texttt{floor} yields
+\[
+6\,\rate(h_i)\,T \;\le\; 4nT + 4T,
+\]
+and dividing by $2T > 0$ gives $3\,\rate(h_i) \le 2n + 2$. Since $h_i + 3 \le 3\,\rate(h_i)$ by \texttt{faster}, we conclude $h_i \le 2n + 2$.
+\end{proof}
+
+\begin{lemma}[Rebalancing Moves Preserve \texttt{Good} (\texttt{raise\_ok}, \texttt{move\_ok})]
+Suppose $\Good(c, H, T, h, A)$ holds and machine $i$ is overloaded: $\activeL(c, A, i) > 2T$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Rate-raise move (\texttt{raise\_ok}):} If every active job $x$ on machine $i$ is tight ($\price(x, \texttt{some } i) \le \price(x, o)$ for all $o$), then updating $h' = \mathrm{update}\, h\, i\, (h_i + 1)$ preserves $\Good(c, H, T, h', A)$.
+  \item \textbf{Release move (\texttt{move\_ok}):} For any active job $x$ on machine $i$ ($A(x) = \texttt{some } i$) and any minimum-price option $w$ for $x$ ($\price(x, w) \le \price(x, o)$ for all $o$), updating $A' = \mathrm{update}\, A\, x\, w$ preserves $\Good(c, H, T, h, A')$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), increasing $h_i$ only increases $\price(x, o)$ for $o = \texttt{some } i$ and leaves all other prices unchanged. For any job $x$ with $A(x) \neq \texttt{some } i$, $\bid'(x, A(x)) = \bid(x, A(x)) \le 4\,\price(x, o) \le 4\,\price'(x, o)$. For any job $x$ with $A(x) = \texttt{some } i$, tightness gives
+\[
+\bid'(x, \texttt{some } i) = 3\,\rate(h_i + 1)\,c(i, x) = 3 \cdot \frac{4}{3}\,\rate(h_i)\,c(i, x) = 4\,\price(x, \texttt{some } i) \le 4\,\price(x, o) \le 4\,\price'(x, o).
+\]
+For \texttt{floor} on machine $i$, since $\activeL(c, A, i) > 2T$ and $T \ge 0$, we immediately have $6\,\rate(h_i + 1)\,T < 3\,\rate(h_i + 1)\,\activeL(c, A, i) \le 3\,\rate(h_i + 1)\,\activeL(c, A, i) + 4T$; other machines are unchanged.
+
+For (2), at job $x$, $A'(x) = w$ minimizes $\price(x, \cdot)$, so $\bid(x, w) \le 4\,\price(x, w) \le 4\,\price(x, o)$ for all $o$, while other jobs are unchanged, preserving \texttt{cheap}. For \texttt{floor}, every machine $j \neq i$ has $\activeL(c, A', j) \ge \activeL(c, A, j)$, preserving its floor. On machine $i$, $\activeL(c, A, i) \le \activeL(c, A', i) + c(i, x)$, and by \texttt{cheap} against $o = \texttt{none}$ plus \texttt{home\_cap}, $3\,\rate(h_i)\,c(i, x) \le 4\,c(H(x), x) \le 4T$. Since $\activeL(c, A, i) > 2T$,
+\[
+6\,\rate(h_i)\,T \;<\; 3\,\rate(h_i)\,\activeL(c, A, i) \;\le\; 3\,\rate(h_i)\,\activeL(c, A', i) + 3\,\rate(h_i)\,c(i, x) \;\le\; 3\,\rate(h_i)\,\activeL(c, A', i) + 4T.
+\]
+\end{proof}
+
+\begin{lemma}[Existence of a Balanced State (\texttt{balanced})]
+Assuming $c \ge 0$, $\mathrm{bundleCost}(c, i, H, i) \le T$ for all $i$, and $T > 0$, there exist $h : \mathrm{Fin}\,m \to \NN$ and $A : \mathrm{Book}\,m\,n$ such that $\Good(c, H, T, h, A)$ holds and $\activeL(c, A, i) \le 2T$ for every machine $i \in \mathrm{Fin}\,m$.
+\end{lemma}
+
+\begin{proof}
+By \texttt{Good.limit}, every state $(h, A)$ satisfying $\Good(c, H, T, h, A)$ has total rate level $\sum_i h_i \le m(2n + 2)$. Since $0$ is feasible by \texttt{initial}, \texttt{Nat.findGreatest} yields a state $(h, V)$ attaining the maximum possible value of $\sum_i h_i$. Next, among the finite nonempty set of all books $B : \mathrm{Book}\,m\,n$ satisfying $\Good(c, H, T, h, B)$ (with this fixed $h$), choose $A$ minimizing the total job bill $\mathrm{bill}(B) = \sum_{x} \price(c, H, h, x, B(x))$.
+
+Suppose for contradiction that some machine $i$ has $\activeL(c, A, i) > 2T$. First, we claim every active job $x$ on machine $i$ must be tight: otherwise, letting $w$ minimize $\price(x, \cdot)$, we have $\price(x, w) < \price(x, \texttt{some } i)$, so $A' = \mathrm{update}\, A\, x\, w$ satisfies $\Good(c, H, T, h, A')$ by \texttt{move\_ok} while strictly decreasing $\mathrm{bill}(A') < \mathrm{bill}(A)$, contradicting minimality of $A$. Since every active job on $i$ is tight, \texttt{raise\_ok} produces a valid state $(h', A)$ with $\sum_j h'_j = (\sum_j h_j) + 1$, contradicting maximality of $\sum_j h_j$. Therefore $\activeL(c, A, i) \le 2T$ for all $i$.
+\end{proof}
+
+\subsection{Cross-Bundle Comparison, Payments, and Proof of Theorem~\ref{thm:main-93}}
+
+\begin{lemma}[Cross-Bundle Price Comparison (\texttt{compare\_cost})]
+For any state $(h, A)$ satisfying $\Good(c, H, T, h, A)$ and any machines $i, k \in \mathrm{Fin}\,m$,
+\[
+3\,\rate(h_k)\,\activeL(c, A, k) + 4\,\parkedL(c, H, A, k) \;\le\; 4\,\rate(h_i)\,\mathrm{bundleCost}\bigl(c, i, \finishL(H, A), k\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Expand all three sums over $x \in \mathrm{Fin}\,n$ and compare term-by-term. For each job $x$ assigned to machine $k$ under $\finishL(H, A)$, either:
+\begin{itemize}[leftmargin=1.8em]
+  \item $A(x) = \texttt{none}$ and $H(x) = k$: the left-hand term is $4\,c(k, x) = \bid(x, \texttt{none}) \le 4\,\price(x, \texttt{some } i) = 4\,\rate(h_i)\,c(i, x)$ by \texttt{cheap}.
+  \item $A(x) = \texttt{some } k$: the left-hand term is $3\,\rate(h_k)\,c(k, x) = \bid(x, \texttt{some } k) \le 4\,\price(x, \texttt{some } i) = 4\,\rate(h_i)\,c(i, x)$ by \texttt{cheap}.
+\end{itemize}
+For all jobs with $\finishL(H, A)(x) \neq k$, both sides contribute $0$. Summing over $x$ completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-93} (\texttt{improve}, \texttt{for\_cost}, \texttt{BR.solution})]
+Given a nonnegative cost matrix $c$, choose $H : \mathrm{Plan}\,m\,n$ minimizing the makespan $T = \max_j \mathrm{bundleCost}(c, j, H, j)$ over the finite nonempty set of all plans. If $T = 0$, return $F = H$ and $p \equiv 0$. If $T > 0$, let $(h, A)$ be the balanced state from \texttt{balanced}, and set
+\[
+F = \finishL(H, A), \qquad p_i = \frac{1}{2}\Bigl(\mathrm{bundleCost}(c, i, F, i) + h_i T\Bigr).
+\]
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{$3$-Approximation:} By \texttt{split\_load}, \texttt{balanced}, and \texttt{park\_bounds}, for every machine $i$,
+  \[
+  \mathrm{bundleCost}(c, i, F, i) = \activeL(c, A, i) + \parkedL(c, H, A, i) \le 2T + T = 3T.
+  \]
+  By optimality of $H$, for any competing plan $B$ there exists $j = \arg\max_\ell \mathrm{bundleCost}(c, \ell, B, \ell)$ with $T \le \mathrm{bundleCost}(c, j, B, j)$, so $\mathrm{bundleCost}(c, i, F, i) \le 3\,\mathrm{bundleCost}(c, j, B, j)$.
+  \item \textbf{$1/2$-Envy-Freeness:} Fix any machines $i, k \in \mathrm{Fin}\,m$, and set $u = h_i$, $v = h_k$, $B = \activeL(c, A, k) \in [0, 2T]$, $E = \parkedL(c, H, A, k) \in [0, T]$, and $X = \mathrm{bundleCost}(c, i, F, k) \ge 0$. By \texttt{Good.floor} and \texttt{compare\_cost}, all hypotheses of \texttt{pay\_bound} hold, giving $B + E + vT \le 2X + uT$. Dividing by $2$ and noting that $\mathrm{bundleCost}(c, k, F, k) = B + E$ gives
+  \[
+  \frac{1}{2}\,\mathrm{bundleCost}(c, i, F, i) - p_i = -\frac{1}{2} uT \;\le\; X - \frac{1}{2}(B + E + vT) = \mathrm{bundleCost}(c, i, F, k) - p_k.
+  \]
+\end{enumerate}
+Packaging $(F, p)$ via \texttt{Classical.choose} over all $c$ (\texttt{for\_cost}) proves \texttt{BR.solution} with $C = 3$.
+\end{proof}
+
+\section{Worked Numerical Example of the Parking Auction}
+
+\begin{example}[Two Machines, Three Jobs]
+Consider $m = 2$ machines and $n = 3$ jobs with cost matrix
+\[
+c = \begin{pmatrix} 1 & 1 & 1 \\ 10 & 10 & 2 \end{pmatrix},
+\]
+where row $i \in \{0, 1\}$ gives $c(i, x)$ for $x \in \{0, 1, 2\}$. The optimal benchmark assignment is $H = (0, 0, 1)$ (jobs $0, 1$ on machine $0$; job $2$ on machine $1$) with optimal makespan $T = 2$. Table~\ref{tab:worked-93} traces the parking auction from initialization to the balanced fixed point.
+
+\begin{table}[h]
+\centering
+\caption{Execution trace of the geometric-rate parking auction on the $2 \times 3$ instance ($T = 2$).}
+\label{tab:worked-93}
+\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Stage & Rate levels $h$ & Rates $\rate(h)$ & Assignment $A$ & Active / Parked loads & Status \\
+\midrule
+Initial ($h_0$) & $(0, 0)$ & $(1, 1)$ & $(\texttt{some } 0, \texttt{some } 0, \texttt{some } 0)$ & $\activeL = (3, 0)$, $\parkedL = (0, 0)$ & Balanced! ($\le 2T = 4$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $h = (0, 0)$, all three jobs select machine $0$ ($\price = 1$ vs.\ parking $\price \in \{1, 1, 2\}$), giving $\activeL_0 = 3 \le 2T = 4$ and $\finishL = (3, 0) \le 3T = 6$. The payments are $p_0 = \frac{1}{2}(3 + 0) = 1.5$ and $p_1 = 0$. Checking $1/2$-envy-freeness:
+\begin{itemize}[leftmargin=1.8em]
+  \item Machine $0$ vs.\ $1$: $\frac{1}{2}(3) - 1.5 = 0 \le c_0(\emptyset) - 0 = 0$.
+  \item Machine $1$ vs.\ $0$: $\frac{1}{2}(0) - 0 = 0 \le c_1(\{0,1,2\}) - 1.5 = 22 - 1.5 = 20.5$.
+\end{itemize}
+If instead we add two more copies of job $2$ (cost $1$ on machine $0$, cost $2$ on machine $1$, with $H$ placing jobs on machine $1$ up to $T = 2$ per machine across $m$ machines), machine $0$ becomes overloaded ($\activeL_0 = 5 > 4$). First, jobs whose home parking price is $< 1$ or whose rate-weighted price exceeds another option are released via \texttt{move\_ok}; once all active jobs on machine $0$ are tight, \texttt{raise\_ok} increments $h_0 \mapsto 1$ ($\rate = 4/3$), then $h_0 \mapsto 2$ ($\rate = 16/9$), then $h_0 \mapsto 3$ ($\rate = 64/27 > 2$), at which point job $2$ prefers parking at machine $1$ ($\price = 2 < 64/27$) and is released, dropping $\activeL_0 \le 4$ while keeping $\finishL_1 \le 2T + T = 3T$.
+\end{example}
+
+
+\subsection{Detailed Multi-Step Rebalancing Trace with Rate Raises and Job Releases}
+
+To illustrate the full interplay between \texttt{move\_ok}, \texttt{raise\_ok}, \texttt{Good.floor}, and \texttt{pay\_bound}, consider an instance with $m = 3$ machines and $n = 6$ jobs where the optimal benchmark assignment $H = (0, 0, 1, 1, 2, 2)$ achieves makespan $T = 2$, and the processing-cost matrix is:
+\[
+c = \begin{pmatrix}
+1 & 1 & 1 & 1 & 1 & 1 \\
+10 & 10 & 1 & 1 & 10 & 10 \\
+10 & 10 & 10 & 10 & 1 & 1
+\end{pmatrix}
+\qquad \text{modified slightly on jobs } 2, 3, 4, 5 \text{ to }
+c = \begin{pmatrix}
+1 & 1 & 0.8 & 0.8 & 0.8 & 0.8 \\
+10 & 10 & 1.0 & 1.0 & 10 & 10 \\
+10 & 10 & 10 & 10 & 1.0 & 1.0
+\end{pmatrix}.
+\]
+Here $H = (0, 0, 1, 1, 2, 2)$ has $\mathrm{bundleCost}(c, i, H, i) = 2$ for every $i \in \{0, 1, 2\}$, so $T = 2$ and the active overload threshold is $2T = 4$. Table~\ref{tab:trace-93} records the evolution of the parking auction from $h = (0,0,0)$ to the balanced fixed point.
+
+\begin{table}[h]
+\centering
+\caption{Multi-step rebalancing trace on the $3 \times 6$ instance ($T = 2$, active threshold $2T = 4$).}
+\label{tab:trace-93}
+\small
+\begin{tabular}{@{}clllll@{}}
+\toprule
+Step & Operation & Rate levels $h$ & $\rate(h_0)$ & Active loads $(\activeL_0, \activeL_1, \activeL_2)$ & Parked loads $(\parkedL_0, \parkedL_1, \parkedL_2)$ \\
+\midrule
+$0$ & \texttt{initial} & $(0, 0, 0)$ & $1.000$ & $(5.2,\; 0,\; 0)$ & $(0,\; 0,\; 0)$ \\
+$1$ & \texttt{raise\_ok} ($i=0$) & $(1, 0, 0)$ & $1.333$ & $(5.2,\; 0,\; 0)$ & $(0,\; 0,\; 0)$ \\
+$2$ & \texttt{move\_ok} (job $0 \to \texttt{none}$) & $(1, 0, 0)$ & $1.333$ & $(4.2,\; 0,\; 0)$ & $(1,\; 0,\; 0)$ \\
+$3$ & \texttt{move\_ok} (job $1 \to \texttt{none}$) & $(1, 0, 0)$ & $1.333$ & $(3.2,\; 0,\; 0)$ & $(2,\; 0,\; 0)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Let us verify every invariant and payment inequality on this terminal state $(h, A)$ with $h = (1, 0, 0)$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Tightness before Step 1:} At $h = (0, 0, 0)$, jobs $0, 1$ have $\price(\texttt{some } 0) = 1 \le 1 = \price(\texttt{none})$, and jobs $2,3,4,5$ have $\price(\texttt{some } 0) = 0.8 < 1.0 = \price(\texttt{none})$. Hence every active job on machine $0$ is tight, enabling \texttt{raise\_ok} to set $h_0 = 1$ ($\rate(1) = 4/3$).
+  \item \textbf{Job releases in Steps 2--3:} At $h_0 = 1$, jobs $0, 1$ now have $\price(\texttt{some } 0) = 4/3 > 1 = \price(\texttt{none})$, so \texttt{move\_ok} releases job $0$ (dropping $\activeL_0$ from $5.2$ to $4.2 > 4$) and then job $1$ (dropping $\activeL_0$ from $4.2$ to $3.2 \le 4$). Jobs $2,3,4,5$ remain active on machine $0$ with $\bid = 3 \cdot \frac{4}{3} \cdot 0.8 = 3.2 \le 4.0 = 4\,\price(\texttt{none})$.
+  \item \textbf{Verification of \texttt{Good.floor} at $h_0 = 1$:} $6\,\rate(1)\,T = 6 \cdot \frac{4}{3} \cdot 2 = 16$, while $3\,\rate(1)\,\activeL_0 + 4T = 4(3.2) + 8 = 20.8 \ge 16$.
+  \item \textbf{Final loads and payments:} Machine $0$ has $\finishL_0 = \activeL_0 + \parkedL_0 = 3.2 + 2.0 = 5.2 \le 6 = 3T$, and $p_0 = \frac{1}{2}(5.2 + 1 \cdot 2) = 3.6$. Machines $1$ and $2$ have $\finishL_1 = \finishL_2 = 0$ and $p_1 = p_2 = 0$.
+  \item \textbf{Verification of $1/2$-envy-freeness:}
+  \begin{itemize}[leftmargin=1.5em]
+    \item Machine $0$ vs.\ $1$: $\frac{1}{2}(5.2) - 3.6 = -1.0 \le c_0(\emptyset) - 0 = 0$.
+    \item Machine $1$ vs.\ $0$: $\frac{1}{2}(0) - 0 = 0 \le c_1(\{0,1,2,3,4,5\}) - 3.6 = 42 - 3.6 = 38.4$.
+  \end{itemize}
+\end{enumerate}
+Observe how the floor inequality prevented machine $0$ from undershooting $T$ during Step 3, and how adding $h_0 T = 2$ inside $p_0$ gave machine $0$ the exact $-1.0$ cushion needed to prefer its $5.2$-load bundle over the empty bundle on machine $1$.
+
+\section{Lean 4 Verification, Declaration Inventory, and Axiom Audit}
+
+The formalization \texttt{proofs/CS-J-MECH-0093.whole.lean} (commit \texttt{a9fb498c15de3eeea8b9b10a5b0dc201608dbfd7}) consists of 422 lines and 33 declarations inside \texttt{namespace Parking}, culminating in \texttt{theorem BR.solution : Goal}. Table~\ref{tab:inv-93} catalogs all verified declarations.
+
+\begin{table}[h]
+\centering
+\caption{Complete declaration inventory of \texttt{proofs/CS-J-MECH-0093.whole.lean}.}
+\label{tab:inv-93}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Count & Lean 4 Declarations \\
+\midrule
+Geometric rate algebra & 9 & \texttt{rate}, \texttt{start}, \texttt{one}, \texttt{pos}, \texttt{nextRate}, \texttt{growth}, \texttt{faster}, \texttt{upward}, \texttt{pay\_bound} \\
+Parking auction model & 8 & \texttt{Costs}, \texttt{Plan}, \texttt{Book}, \texttt{price}, \texttt{bid}, \texttt{active}, \texttt{parked}, \texttt{finish} \\
+Invariant \& bounds & 7 & \texttt{Good}, \texttt{price\_min}, \texttt{exact\_bid}, \texttt{initial}, \texttt{cost\_nonneg}, \texttt{home\_cap}, \texttt{Good.limit} \\
+Rebalancing \& existence & 5 & \texttt{raise\_ok}, \texttt{move\_ok}, \texttt{balanced}, \texttt{split\_load}, \texttt{park\_bounds} \\
+Mechanism \& main thm & 4 & \texttt{compare\_cost}, \texttt{improve}, \texttt{for\_cost}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud CI executed Lean FRO's \texttt{lake comparator --paranoid} (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51961725307}), verifying that \texttt{BR.solution} matches the exact target type with $C = 3$, uses zero \texttt{sorry} placeholders, and depends only on standard Lean/Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\section{Implications and Open Directions}
+
+Our certified $3$-approximation demonstrates that $1/2$-envy-freeness permits constant-factor makespan approximation on unrelated machines via a remarkably compact discrete auction. Three natural open directions follow:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Tightening the approximation constant:} Can the factor $C = 3$ be improved toward the non-strategic $2$-approximation barrier of Lenstra, Shmoys, and Tardos \cite{LenstraShmoysTardos1990}, or is there a lower bound strictly above $2$ for $1/2$-envy-free mechanisms?
+  \item \textbf{Polynomial-time computation:} While our proof uses the optimal benchmark $H$ (whose exact computation is NP-hard), replacing $H$ with the Lenstra--Shmoys--Tardos $2$-approximation immediately yields a polynomial-time $6$-approximation; tightening the polynomial-time ratio remains an attractive algorithmic challenge.
+  \item \textbf{General $\alpha$-envy-freeness trade-off:} Characterizing the optimal makespan approximation ratio $C(\alpha)$ as a function of the envy-freeness parameter $\alpha \in (0, 1]$ interpolating between $C(1/2) \le 3$ and the $O(\log m)$ regime at $\alpha = 1$ \cite{CohenEdenFiat2010,ProportionallyFairMakespan2024}.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
