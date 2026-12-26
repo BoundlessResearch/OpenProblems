@@ -359,7 +359,6 @@ def build_metadata(
             {
                 "identifier": f"{REPO_BLOB_BASE}/{pdf_path}",
                 "relation": "isIdenticalTo",
-                "resource_type": "publication-preprint",
             }
         )
     if proof_file and (REPO_ROOT / proof_file).is_file():
