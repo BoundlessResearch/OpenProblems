@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 221"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 183"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 185"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,819 Lean 4 stated (53.5%) · 221 merged proofs · 183 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,819 Lean 4 stated (53.5%) · 221 merged proofs · 185 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,853 open · 107 partial · 155 claimed · 39 known · 56 solved · 56 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**221 community-verified proof(s) merged** · **56** solved · **107** partial · **56** refuted · **183** PDF preprint(s)
+**221 community-verified proof(s) merged** · **56** solved · **107** partial · **56** refuted · **185** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-E-DB-0113`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0113) | Can the CI-polymatroid bound on the output size of a join query be strictly smaller than the p… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0113.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891511835) |
-| [`CS-H-OL-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0116) | Is there an integral 3/2-competitive algorithm for incremental vertex cover on forests? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891046228) |
+| [`CS-E-DB-0113`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0113) | Can the CI-polymatroid bound on the output size of a join query be strictly smaller than the p… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0113.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891511835) · [PDF](preprints/CS-E-DB-0113-Strict-Separation-Conditional-Independence-Polymatroid-Bound-December-26-2026/article.pdf) |
+| [`CS-H-OL-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0116) | Is there an integral 3/2-competitive algorithm for incremental vertex cover on forests? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891046228) · [PDF](preprints/CS-H-OL-0116-Refutation-Three-Halves-Incremental-Forest-Vertex-Cover-December-26-2026/article.pdf) |
 | [`CS-F-GRPH-0063`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0063) | Higher-order Cheeger inequalities without polynomial losses in k | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0063.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51890226786) |
 | [`MATH-GE-DG-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0051) | Heilbronn's triangle problem: is the smallest triangle among $n$ points in the unit square of… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0051.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51889526430) |
 | [`CS-F-SCI-0031`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0031) | Is the growth factor of Gaussian elimination with complete pivoting polynomially bounded? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-SCI-0031.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51888626621) |
