@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 255"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 245"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 257"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 249"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 255 merged proofs · 245 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 257 merged proofs · 249 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,816 open · 111 partial · 153 claimed · 46 known · 68 solved · 72 refuted · 3 retired
+**Status breakdown:** 4,814 open · 111 partial · 153 claimed · 46 known · 69 solved · 73 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 559 | 176 | `███░░░░░░░` 28.5% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 151 | 38 | `██░░░░░░░░` 24.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 187 | 125 | `█████░░░░░` 53.6% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 185 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 174 | 183 | `█████████░` 92.0% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 200 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**255 community-verified proof(s) merged** · **68** solved · **111** partial · **72** refuted · **245** PDF preprint(s)
+**257 community-verified proof(s) merged** · **69** solved · **111** partial · **73** refuted · **249** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`MATH-NT-AC-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0002) | Erdős's conjecture on arithmetic progressions: four terms and beyond | `regime-short-progressions` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0002.regime-short-progressions.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958861993) |
+| [`CS-J-MECH-0096`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0096) | Is there a polynomial-query $(1-\varepsilon)$-approximation of the best linear contract for mo… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0096.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51962268143) |
+| [`CS-J-MECH-0093`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0093) | Can a $1/2$-envy-free mechanism approximate the makespan on unrelated machines within a consta… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0093.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51961725307) |
+| [`MATH-NT-AC-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0002) | Erdős's conjecture on arithmetic progressions: four terms and beyond | `regime-short-progressions` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0002.regime-short-progressions.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958861993) · [PDF](preprints/MATH-NT-AC-0002-Erdos-Conjecture-Arithmetic-Progressions-Length-At-Most-Three-December-26-2026/article.pdf) |
 | [`MATH-AN-AN-0071`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0071) | Sadr's rectangular table conjecture: does every continuous function on a bounded convex domain… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0071.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958114623) · [PDF](preprints/MATH-AN-AN-0071-Refutation-Sadrs-Rectangular-Table-Conjecture-December-26-2026/article.pdf) |
 | [`MATH-AN-PR-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0050) | Does the generalized join-the-shortest-orbit-queue retrial system have the same ergodicity con… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-PR-0050.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51957572522) · [PDF](preprints/MATH-AN-PR-0050-Exact-Ergodicity-Conditions-Two-Orbit-Generalized-Join-Shortest-Orbit-Queue-December-26-2026/article.pdf) |
-| [`MATH-AN-AN-0060`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0060) | Is every injective max filter bank for an infinite compact group $G\le O(d)$ bilipschitz on th… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0060.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51957007281) |
-| [`CS-E-STRM-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0090) | Can the exact $\varepsilon F_2$-heavy hitters of a stream be computed in $O(1)$ passes in the… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0090.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954559592) |
-| [`CS-E-IR-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0040) | Is the greedy LZ-Begin-End factorization a 2-approximation of the smallest one? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-IR-0040.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954068131) |
+| [`MATH-AN-AN-0060`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0060) | Is every injective max filter bank for an infinite compact group $G\le O(d)$ bilipschitz on th… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0060.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51957007281) · [PDF](preprints/MATH-AN-AN-0060-Refutation-Global-Bilipschitz-Stability-Injective-Max-Filter-Banks-December-26-2026/article.pdf) |
+| [`CS-E-STRM-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0090) | Can the exact $\varepsilon F_2$-heavy hitters of a stream be computed in $O(1)$ passes in the… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0090.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954559592) · [PDF](preprints/CS-E-STRM-0090-Exact-F2-Heavy-Hitters-Eight-Passes-Catalytic-Streaming-December-26-2026/article.pdf) |
+| [`CS-E-IR-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0040) | Is the greedy LZ-Begin-End factorization a 2-approximation of the smallest one? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-IR-0040.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954068131) · [PDF](preprints/CS-E-IR-0040-Refutation-Factor-Two-Approximation-Greedy-Lempel-Ziv-Begin-End-Factorization-December-26-2026/article.pdf) |
 | [`CS-I-VIS-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-VIS-0011) | Two-bend 3D orthogonal drawings of graphs of maximum degree six | `regime-max-degree-5` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-VIS-0011.regime-max-degree-5.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51953182957) · [PDF](preprints/CS-I-VIS-0011-Two-Bend-Three-Dimensional-Orthogonal-Drawings-Max-Degree-Five-December-26-2026/article.pdf) |
 | [`CS-B-ROUT-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0017) | Does every weighted graph have a spanning tree of average stretch $O(\log n)$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0017.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51952472910) · [PDF](preprints/CS-B-ROUT-0017-Low-Stretch-Spanning-Trees-Petal-Decomposition-Upper-Bound-December-26-2026/article.pdf) |
-| [`CS-F-GRPH-0089`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0089) | The Lovász theta number of random circulant graphs | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0089.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51951754292) · [PDF](preprints/CS-F-GRPH-0089-Upper-Bound-Expected-Lovasz-Theta-Random-Circulant-Graphs-December-26-2026/article.pdf) |
-| [`CS-F-GRPH-0552`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0552) | Does the hypercube $Q_n$ with $n=2^r$, $r\ge3$, have $n/2$ completely independent spanning tre… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0552.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51949971852) · [PDF](preprints/CS-F-GRPH-0552-Completely-Independent-Spanning-Trees-Power-Of-Two-Hypercubes-December-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
