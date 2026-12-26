@@ -37,7 +37,7 @@ on:
           - "https://sandbox.zenodo.org"
 
 concurrency:
-  group: main-catalog-write
+  group: zenodo-publish-${{ github.event.inputs.problem_id || github.sha }}
   cancel-in-progress: false
 
 permissions:
@@ -94,12 +94,14 @@ jobs:
               --base-url "https://zenodo.org" \
               --community "boundless-research-openproblems" \
               --max-count 10 \
+              --results-out /tmp/zenodo_results.json \
               --files "${PDF_LIST[@]}"
           else
             ARGS=(
               --base-url "${INPUT_BASE_URL:-https://zenodo.org}"
               --community "boundless-research-openproblems"
               --max-count "${INPUT_MAX_COUNT:-1}"
+              --results-out /tmp/zenodo_results.json
             )
             if [ -n "${INPUT_PROBLEM_ID:-}" ]; then
               ARGS+=(--problem "${INPUT_PROBLEM_ID}")
@@ -127,8 +129,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Save our exact patch so concurrent pushes on main can never lose minted DOIs
-          git diff -- site/data/preprints.json site/data/solved.json site/data/p preprints > /tmp/zenodo.patch
           git add -- site/data/preprints.json site/data/solved.json site/data/p preprints
           git commit -m "chore(zenodo): register Zenodo DOI metadata"
 
@@ -137,14 +137,16 @@ jobs:
               echo "published=true" >> "${GITHUB_OUTPUT}"
               exit 0
             fi
-            echo "Push raced on attempt ${attempt}; fetching and rebasing onto origin/main..."
+            echo "Push raced on attempt ${attempt}; resetting to origin/main and re-applying minted DOIs..."
             git fetch origin main
-            if git rebase origin/main; then
-              continue
-            fi
-            git rebase --abort || true
             git reset --hard origin/main
-            git apply --3way /tmp/zenodo.patch
+            python3 tools/publish_zenodo.py --apply-results /tmp/zenodo_results.json
+            python3 tools/validate_problem.py
+            if git diff --quiet -- site/data/preprints.json site/data/solved.json site/data/p preprints; then
+              echo "published=false" >> "${GITHUB_OUTPUT}"
+              echo "DOI metadata already present on origin/main."
+              exit 0
+            fi
             git add -- site/data/preprints.json site/data/solved.json site/data/p preprints
             git commit -m "chore(zenodo): register Zenodo DOI metadata"
             sleep 3

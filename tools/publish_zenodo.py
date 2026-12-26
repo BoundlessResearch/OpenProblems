@@ -428,6 +428,7 @@ class ZenodoClient:
         json_body: dict[str, Any] | None = None,
         content_type: str | None = None,
         auth: bool = True,
+        accept: str = "application/json",
         max_retries: int = 4,
         timeout: int | None = None,
     ) -> tuple[int, Any]:
@@ -435,7 +436,7 @@ class ZenodoClient:
         body = data
         headers = {
             "User-Agent": USER_AGENT,
-            "Accept": "application/json",
+            "Accept": accept,
         }
         if auth:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -597,22 +598,51 @@ class ZenodoClient:
         _, pub = self._request("POST", f"/api/deposit/depositions/{new_draft_id}/actions/publish")
         return pub
 
-    def ensure_community_attached(self, record_id: int, community_uuid: str) -> str:
-        _, rec = self._request("GET", f"/api/records/{record_id}", auth=True)
-        parent_comm = (rec.get("parent") or {}).get("communities") or {}
-        ids = set(str(x) for x in (parent_comm.get("ids") or []))
-        for ent in parent_comm.get("entries") or []:
-            if isinstance(ent, dict) and ent.get("id"):
-                ids.add(str(ent["id"]))
-        if community_uuid in ids:
+    def ensure_community_attached(
+        self, record_id: int, community_uuid: str, community_slug: str = ""
+    ) -> str:
+        def _is_member(rec_obj: dict[str, Any]) -> bool:
+            parent_comm = (rec_obj.get("parent") or {}).get("communities") or {}
+            ids = set(str(x) for x in (parent_comm.get("ids") or []))
+            slugs: set[str] = set()
+            for ent in parent_comm.get("entries") or []:
+                if isinstance(ent, dict):
+                    if ent.get("id"):
+                        ids.add(str(ent["id"]))
+                    if ent.get("slug"):
+                        slugs.add(str(ent["slug"]))
+            meta_comm = (rec_obj.get("metadata") or {}).get("communities") or []
+            for mc in meta_comm:
+                if isinstance(mc, dict) and mc.get("id"):
+                    slugs.add(str(mc["id"]))
+                    ids.add(str(mc["id"]))
+            if community_uuid in ids:
+                return True
+            if community_slug and community_slug in slugs:
+                return True
+            return False
+
+        _, rec = self._request(
+            "GET",
+            f"/api/records/{record_id}",
+            auth=True,
+            accept="application/vnd.inveniordm.v1+json",
+        )
+        if _is_member(rec):
             return "already_attached"
 
-        _, resp = self._request(
-            "POST",
-            f"/api/records/{record_id}/communities",
-            json_body={"communities": [{"id": community_uuid}]},
-            auth=True,
-        )
+        try:
+            _, resp = self._request(
+                "POST",
+                f"/api/records/{record_id}/communities",
+                json_body={"communities": [{"id": community_uuid}]},
+                auth=True,
+            )
+        except RuntimeError as exc:
+            if "HTTP 400" in str(exc) and "already included in this community" in str(exc).lower():
+                return "already_attached"
+            raise
+
         # Inspect returned entries/requests for any pending inclusion request
         req_ids: list[tuple[str, str]] = []
         if isinstance(resp, dict):
@@ -642,13 +672,13 @@ class ZenodoClient:
                 accepted_any = True
 
         # Re-verify membership
-        _, rec2 = self._request("GET", f"/api/records/{record_id}", auth=True)
-        parent_comm2 = (rec2.get("parent") or {}).get("communities") or {}
-        ids2 = set(str(x) for x in (parent_comm2.get("ids") or []))
-        for ent in parent_comm2.get("entries") or []:
-            if isinstance(ent, dict) and ent.get("id"):
-                ids2.add(str(ent["id"]))
-        if community_uuid in ids2:
+        _, rec2 = self._request(
+            "GET",
+            f"/api/records/{record_id}",
+            auth=True,
+            accept="application/vnd.inveniordm.v1+json",
+        )
+        if _is_member(rec2):
             return "attached_and_accepted" if accepted_any else "attached"
         return f"requested_pending({resp})"
 
@@ -814,6 +844,75 @@ def parse_file_filter(raw_files: list[str] | None) -> set[str] | None:
     return out or None
 
 
+def apply_results_file(results_path: Path) -> int:
+    """Offline idempotent re-application of minted Zenodo DOI records onto current repo files."""
+    items = json.loads(results_path.read_text(encoding="utf-8"))
+    if not isinstance(items, list):
+        raise RuntimeError(f"Expected a JSON list in {results_path}")
+    if not items:
+        print(f"No records to apply from {results_path}.")
+        return 0
+
+    preprints_data = json.loads(PREPRINTS_JSON.read_text(encoding="utf-8"))
+    solved_data = json.loads(SOLVED_JSON.read_text(encoding="utf-8")) if SOLVED_JSON.is_file() else {}
+    applied = 0
+
+    for item in items:
+        if not isinstance(item, dict) or item.get("dry_run"):
+            continue
+        doi = str(item.get("doi", "")).strip()
+        record_id = item.get("record_id")
+        if not doi or not record_id:
+            print(f"[skip] Incomplete result entry: {item}", file=sys.stderr)
+            continue
+        pdf_rel = str(item.get("pdf", "")).strip()
+        pid = str(item.get("problem", "")).strip()
+        track = str(item.get("track", "whole")).strip()
+        concept_doi = str(item.get("concept_doi", "")).strip()
+        doi_url = str(item.get("doi_url", "")).strip() or f"https://doi.org/{doi}"
+
+        target_entry: dict[str, Any] | None = None
+        if pdf_rel:
+            for e in preprints_data:
+                if isinstance(e, dict) and str(e.get("pdf", "")).strip() == pdf_rel:
+                    target_entry = e
+                    break
+        if target_entry is None and pid:
+            for e in preprints_data:
+                if (
+                    isinstance(e, dict)
+                    and str(e.get("problem", "")).strip() == pid
+                    and str(e.get("track", "whole")).strip() == track
+                ):
+                    target_entry = e
+                    break
+        if target_entry is None:
+            print(f"[warn] No matching preprints.json entry for {pid} ({track}) pdf={pdf_rel}", file=sys.stderr)
+            continue
+
+        cur_sha = str(item.get("pdf_sha256", "")).strip()
+        if not cur_sha:
+            p = REPO_ROOT / str(target_entry.get("pdf", ""))
+            if p.is_file():
+                cur_sha = sha256_file(p)
+
+        modified = write_back_metadata(
+            preprints_data,
+            target_entry,
+            solved_data,
+            doi=doi,
+            concept_doi=concept_doi,
+            record_id=int(record_id),
+            doi_url=doi_url,
+            pdf_sha256=cur_sha,
+        )
+        print(f"Applied {doi} -> {target_entry.get('problem')} ({target_entry.get('track', 'whole')}); updated={modified}")
+        applied += 1
+
+    print(f"Applied {applied} Zenodo DOI record(s) from {results_path}.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Publish OpenProblems preprints to Zenodo with DOIs.")
     parser.add_argument("--base-url", default="https://zenodo.org", help="Zenodo base URL")
@@ -834,7 +933,16 @@ def main() -> int:
     parser.add_argument("--delay", type=float, default=2.5, help="Delay in seconds between records")
     parser.add_argument("--dry-run", action="store_true", help="Print payload without calling Zenodo write APIs")
     parser.add_argument("--token-env", default="ZENODO_TOKEN", help="Environment variable holding Zenodo token")
+    parser.add_argument("--results-out", default="", help="Write JSON list of minted DOI results to this path")
+    parser.add_argument(
+        "--apply-results",
+        default="",
+        help="Offline mode: re-apply minted DOI results JSON onto current repo files without calling Zenodo",
+    )
     args = parser.parse_args()
+
+    if args.apply_results:
+        return apply_results_file(Path(args.apply_results))
 
     file_filter = parse_file_filter(args.files)
     problem_filter = args.problem.strip()
@@ -870,6 +978,8 @@ def main() -> int:
 
     if not candidates:
         print("No eligible preprints need Zenodo publishing.")
+        if args.results_out:
+            Path(args.results_out).write_text("[]\n", encoding="utf-8")
         gh_out = os.environ.get("GITHUB_OUTPUT")
         if gh_out:
             with open(gh_out, "a", encoding="utf-8") as fh:
@@ -963,7 +1073,9 @@ def main() -> int:
         comm_status = "skipped"
         if community_uuid:
             try:
-                comm_status = client.ensure_community_attached(record_id, community_uuid)
+                comm_status = client.ensure_community_attached(
+                    record_id, community_uuid, community_slug=args.community
+                )
             except Exception as exc:
                 comm_status = f"WARNING_FAILED: {exc}"
                 print(f"  [warning] Community attachment failed for {record_id}: {exc}", file=sys.stderr)
@@ -971,6 +1083,8 @@ def main() -> int:
         summary = {
             "problem": pid,
             "track": entry.get("track", "whole"),
+            "pdf": pdf_rel,
+            "pdf_sha256": cur_sha,
             "action": action,
             "record_id": record_id,
             "doi": doi,
@@ -985,6 +1099,9 @@ def main() -> int:
 
         if idx + 1 < len(candidates) and args.delay > 0:
             time.sleep(args.delay)
+
+    if args.results_out:
+        Path(args.results_out).write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     print("\n=== Zenodo Publish Summary ===")
     print(json.dumps(results, indent=2, ensure_ascii=False))
