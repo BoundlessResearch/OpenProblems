@@ -44,7 +44,7 @@
 
 **Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 205 merged proofs · 164 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,866 open · 104 partial · 158 claimed · 38 known · 52 solved · 48 refuted · 3 retired
+**Status breakdown:** 4,866 open · 103 partial · 158 claimed · 39 known · 52 solved · 48 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**205 community-verified proof(s) merged** · **52** solved · **104** partial · **48** refuted · **164** PDF preprint(s)
+**205 community-verified proof(s) merged** · **52** solved · **103** partial · **48** refuted · **164** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
