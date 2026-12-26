@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 229"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 212"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 213"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 229 merged proofs · 212 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 229 merged proofs · 213 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,841 open · 107 partial · 155 claimed · 44 known · 57 solved · 62 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**229 community-verified proof(s) merged** · **57** solved · **107** partial · **62** refuted · **212** PDF preprint(s)
+**229 community-verified proof(s) merged** · **57** solved · **107** partial · **62** refuted · **213** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`MATH-CO-COMB-0097`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0097) | Simonyi's sandglass conjecture: does every recovering pair satisfy $/\mathcal A//\mathcal B/\l… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0097.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51918398707) · [PDF](preprints/MATH-CO-COMB-0097-Mond-Souza-Versteegen-Upper-Bound-Recovering-Pairs-December-26-2026/article.pdf) |
-| [`CS-B-ROUT-0031`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0031) | Is the integrality gap of the natural LP for weighted multicommodity flow (capacitated path pa… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0031.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51916636900) |
+| [`CS-B-ROUT-0031`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0031) | Is the integrality gap of the natural LP for weighted multicommodity flow (capacitated path pa… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0031.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51916636900) · [PDF](preprints/CS-B-ROUT-0031-Two-Fifths-Lower-Bound-Tree-Multicommodity-Flow-Integrality-Gap-December-26-2026/article.pdf) |
 | [`CS-D-LANG-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0101) | Do the language-model equational theories $\mathsf{LANG}_n$ of Kleene algebra with variable an… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-LANG-0101.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51915870785) |
 | [`MATH-AN-AN-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0029) | Do regular polygons maximise the product of pairwise distances of $n$ points of diameter $2$ w… | `regime-small-odd` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0029.regime-small-odd.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51914862182) |
 | [`CS-H-KR-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-KR-0002) | Is the Frame–Stewart algorithm optimal for the Tower of Hanoi with five or more pegs? | `regime-four-pegs` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-KR-0002.regime-four-pegs.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51914193945) · [PDF](preprints/CS-H-KR-0002-Optimality-Frame-Stewart-Algorithm-Four-Peg-Tower-of-Hanoi-December-26-2026/article.pdf) |
