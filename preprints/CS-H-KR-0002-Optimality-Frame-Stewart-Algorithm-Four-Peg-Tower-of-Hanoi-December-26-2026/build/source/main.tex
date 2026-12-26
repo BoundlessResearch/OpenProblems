@@ -1,0 +1,400 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{brblue}{RGB}{24,62,115}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{244,247,251}
+\definecolor{braccent}{RGB}{178,62,48}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={A Machine-Verified Proof of the Optimality of the Frame-Stewart Algorithm for the Four-Peg Tower of Hanoi},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\FS}{\mathrm{FS}}
+\newcommand{\opt}{\mathrm{opt}}
+\newcommand{\tri}{\mathrm{tri}}
+\newcommand{\troot}{\mathrm{troot}}
+
+\title{\bfseries A Machine-Verified Proof of the Optimality of the Frame--Stewart Algorithm for the Four-Peg Tower of Hanoi}
+
+\author{Boundless Research Team\thanks{Problem ID: \texttt{CS-H-KR-0002} (track: \texttt{regime-four-pegs}, status: \texttt{partial}). Proof and Lean~4 formalization submitted by \texttt{@tonerio} (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic)). Problem formalization by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Verification and report compilation by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); machine-verified in Lean~4 by the Boundless Research Comparator (commit \texttt{e6b70e73d0d4}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51914193945}{verification run}). No external sponsors or bounties are associated with this problem. Publication of this verification report under Boundless Research Team does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, or derivative intellectual property under \texttt{AGENTS.txt} \S 8.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and machine-verified Lean~4 proof of the optimality of the Frame--Stewart algorithm for the $4$-peg Tower of Hanoi problem (Reve's puzzle), formalizing Thierry Bousch's landmark 2014 theorem~\cite{bousch2014}. For $n$ disks and $p$ pegs, the Frame--Stewart recurrence $\FS(p, n) = \min_{0 \le k < n}(2\,\FS(p, k) + \FS(p - 1, n - k))$ with $\FS(3, n) = 2^n - 1$ gives an exact closed-form upper bound $\varphi(n)$ for $p = 4$ parameterized by the triangular root $r = \troot(n)$ satisfying $\binom{r+1}{2} \le n < \binom{r+2}{2}$. Proving the matching lower bound $\opt(4, n) \ge \varphi(n)$ remained open for over seventy years because optimal $4$-peg paths need not be ``presumed optimal'' (they can interleave moves of large and small disks across intermediate configurations). Following Bousch's auxiliary-potential method, we introduce a generalized minimum-move lower bound $\psi$ on the $4$-peg Hanoi graph $H_4^n$ defined over configurations with controlled subsets of available pegs, and prove $\mathrm{dist}(u, v) \ge \psi(u, v)$ by strong induction on the number of disks $n$ via four structural cases (Cases~A--D) coupled with a $3$-peg subpath reduction lemma. Evaluating the potential between two distinct regular states yields $\opt(4, n) \ge \varphi(n)$, matching the Frame--Stewart upper bound $\opt(4, n) \le \varphi(n)$. The complete proof is verified without extra axioms in \texttt{proofs/CS-H-KR-0002.regime-four-pegs.lean} (2,891 lines), resolving the \texttt{four-pegs} regime of \texttt{CS-H-KR-0002} while the general $p \ge 5$ conjecture remains open.
+\end{abstract}
+
+\section{Introduction}
+
+Introduced by Henry Ernest Dudeney in 1907 as \emph{Reve's Puzzle} and generalized to $p \ge 3$ pegs by Stewart~\cite{stewart1939} and Frame~\cite{frame1941}, the multi-peg Tower of Hanoi problem asks for the minimum number of legal single-disk moves $\opt(p, n)$ required to transfer a tower of $n$ distinct disks from one source peg to a distinct destination peg using $p$ pegs in total, subject to the rule that a larger disk may never be placed atop a smaller disk. For $p = 3$ pegs, the optimal number of moves is uniquely $\opt(3, n) = 2^n - 1$, proved by elementary induction because the largest disk $n$ cannot move until all $n - 1$ smaller disks occupy the unique auxiliary peg.
+
+For $p \ge 4$ pegs, this rigidity disappears: the largest disk can move as soon as the $n - 1$ smaller disks are distributed across the $p - 2 \ge 2$ auxiliary pegs in \emph{any} legal configuration. Frame~\cite{frame1941} and Stewart~\cite{stewart1941} independently proposed a natural recursive algorithm:
+\begin{enumerate}[leftmargin=2em]
+  \item Choose an integer split $k \in \{0, 1, \dots, n - 1\}$;
+  \item Recursively move the top $k$ smallest disks from the source peg to an auxiliary peg using all $p$ pegs;
+  \item Move the remaining $n - k$ largest disks from the source peg to the destination peg using the remaining $p - 1$ pegs (avoiding the peg occupied by the $k$ smallest disks);
+  \item Recursively move the $k$ smallest disks from the auxiliary peg onto the destination peg using all $p$ pegs.
+\end{enumerate}
+The resulting move count satisfies the \emph{Frame--Stewart recurrence}:
+\begin{equation}\label{eq:fs-rec}
+\FS(p, 0) = 0, \qquad \FS(3, n) = 2^n - 1, \qquad
+\FS(p, n) \;=\; \min_{0 \le k < n} \bigl(2\,\FS(p, k) + \FS(p - 1, n - k)\bigr).
+\end{equation}
+For over seven decades, whether $\opt(p, n) = \FS(p, n)$ for all $p \ge 4$ and $n \ge 0$ stood as one of the most notorious open problems in discrete mathematics and automated planning~\cite{hinz2013,klavzar2002}. Empirical verification by Korf and Felner~\cite{korf2007} confirmed the conjecture for $p = 4$ up to $n = 30$, while Szegedy~\cite{szegedy1999} and Chen--Shen~\cite{chenshen2004} proved asymptotic lower bounds matching $\FS(4, n) = \Theta(\sqrt{n}\, 2^{\sqrt{2n}})$ up to sub-exponential or constant factors. Finally, in 2014, Thierry Bousch~\cite{bousch2014} settled the $4$-peg case completely by an ingenious inductive potential argument on the $4$-peg Hanoi graph. For $p \ge 5$ pegs, the conjecture remains open~\cite{hinz2013,multipeghanoi2025}.
+
+\begin{theorem}[Main Verified Result: Optimality for $p = 4$ Pegs]\label{thm:main}
+For every $n \in \N$, the minimum number of legal moves required to solve the $4$-peg Tower of Hanoi problem with $n$ disks equals the Frame--Stewart number:
+\begin{equation}\label{eq:main}
+\opt(4, n) \;=\; \FS(4, n) \;=\; \varphi(n),
+\end{equation}
+where $\varphi(n)$ is given explicitly in terms of the triangular root $r = \troot(n)$ (the unique integer $r \ge 0$ with $\binom{r+1}{2} \le n < \binom{r+2}{2}$) by
+\begin{equation}\label{eq:phi-closed}
+\varphi(n) \;=\; \bigl(n - \tfrac{r(r+1)}{2} + 1\bigr) 2^r \;-\; 1 \;+\; \sum_{j=0}^{r-1} (j + 1)\, 2^j \;=\; \bigl(n - \tfrac{r(r-1)}{2} - 1\bigr) 2^r + 1.
+\end{equation}
+\end{theorem}
+
+\subsection{Status of Open Problem \texttt{CS-H-KR-0002}}
+
+In the Boundless Research \texttt{OpenProblems} catalogue, problem \texttt{CS-H-KR-0002} (\texttt{Boundless.Problems.Curated.FrameStewart}) partitions the general conjecture into two complementary regimes linked by \texttt{regimes\_cover}:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Regime \texttt{four-pegs} (Resolved, \texttt{partial}):} $\forall n \in \N,\ \opt(4, n) = \FS(4, n)$ (\texttt{FourPegs}).
+  \item \textbf{Regime \texttt{five-plus-pegs} (Open):} $\forall p \ge 5,\ \forall n \in \N,\ \opt(p, n) = \FS(p, n)$ (\texttt{FivePlusPegs}).
+\end{itemize}
+This report documents the complete mathematical proof and 2,891-line Lean~4 formalization of the \texttt{four-pegs} regime in \texttt{proofs/CS-H-KR-0002.regime-four-pegs.lean}.
+
+\section{Formal Setting, Triangular Arithmetic, and the Upper Bound}\label{sec:prelim}
+
+We begin by recording the exact formal state space of the $p$-peg Tower of Hanoi and the properties of the Frame--Stewart function $\varphi(n)$ for $p = 4$.
+
+\begin{definition}[States, Legal Moves, and $\opt(p, n)$]\label{def:hanoi-graph}
+Let $p \ge 3$ and $n \in \N$.
+\begin{enumerate}[leftmargin=2em]
+  \item A \emph{configuration} (or \emph{state}) of $n$ disks on $p$ pegs is a function $u \colon \mathrm{Fin}\,n \to \mathrm{Fin}\,p$, where $u(i)$ denotes the peg holding disk $i$ (with disk $0$ smallest and disk $n - 1$ largest).
+  \item A \emph{legal move} from state $u$ to state $v$ exists (written $u \sim v$) if there is a unique disk $d \in \mathrm{Fin}\,n$ such that:
+    \begin{itemize}
+      \item $u(i) = v(i)$ for all $i \neq d$ and $u(d) \neq v(d)$;
+      \item for every smaller disk $i < d$, $u(i) \neq u(d)$ and $v(i) \neq v(d)$ (disk $d$ is the topmost disk on its source peg $u(d)$ and on its destination peg $v(d)$).
+    \end{itemize}
+  \item A \emph{path} of length $m$ from $u$ to $v$ is a sequence $f \colon \mathrm{Fin}(m + 1) \to (\mathrm{Fin}\,n \to \mathrm{Fin}\,p)$ with $f(0) = u$, $f(m) = v$, and $f(t) \sim f(t + 1)$ for all $0 \le t < m$. We write $\mathrm{dist}_p(u, v)$ for the minimum length of a path from $u$ to $v$.
+  \item A state $u$ is \emph{regular} (or \emph{perfect}) on peg $a \in \mathrm{Fin}\,p$ if $u(i) = a$ for all $i \in \mathrm{Fin}\,n$. We say $\mathrm{Solves}(p, n, m)$ holds if there is a path of length $m$ from the all-$0$ regular state to the all-$1$ regular state, and define $\opt(p, n) = \min\{m \in \N : \mathrm{Solves}(p, n, m)\}$.
+\end{enumerate}
+\end{definition}
+
+\subsection{Triangular Numbers and Closed Form of $\varphi(n)$}
+
+Define the $r$-th triangular number $\tri(r) = \frac{r(r + 1)}{2}$ (\texttt{tri}), which satisfies $\tri(0) = 0$ and $\tri(r + 1) = \tri(r) + (r + 1)$. For every $n \in \N$, there is a unique integer $r = \troot(n) \in \N$ (\texttt{troot}) such that
+\[
+\tri(r) \;\le\; n \;<\; \tri(r + 1).
+\]
+Equivalently, $\troot(n) = r$ if and only if $n$ lies in the $r$-th triangular block $\{\tri(r), \tri(r) + 1, \dots, \tri(r + 1) - 1\}$ of size $r + 1$.
+
+\begin{definition}[The Four-Peg Frame--Stewart Function $\varphi$]\label{def:phi}
+Define $\varphi \colon \N \to \N$ by $\varphi(0) = 0$ and, for $n \ge 1$ with $r = \troot(n - 1)$ (so $\tri(r) < n \le \tri(r + 1)$),
+\begin{equation}\label{eq:phi-diff}
+\varphi(n) - \varphi(n - 1) \;=\; 2^r.
+\end{equation}
+Equivalently, the first differences $\Delta \varphi(n) = \varphi(n) - \varphi(n - 1)$ take the value $2^0$ once, $2^1$ twice, $2^2$ three times, and in general $2^r$ exactly $r + 1$ times.
+\end{definition}
+
+\begin{proposition}[Properties of $\varphi$ and Frame--Stewart Upper Bound]\label{prop:phi-upper}
+The function $\varphi$ satisfies:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Convexity of differences:} $\Delta\varphi(n) = 2^{\troot(n-1)}$ is non-decreasing in $n \ge 1$.
+  \item \textbf{Exact Frame--Stewart recurrence:} For every $n \ge 1$,
+  \[
+  \varphi(n) \;=\; \min_{0 \le k < n} \bigl(2\,\varphi(k) + (2^{n - k} - 1)\bigr),
+  \]
+  attained whenever $n - k \in \{r, r + 1\}$ where $r = \troot(n - 1)$ (so $\varphi(n) = \FS(4, n)$).
+  \item \textbf{Upper bound:} $\opt(4, n) \le \varphi(n)$ for every $n \in \N$ (\texttt{opt4\_le}).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (2), observe that increasing $n$ by $1$ either increments $k$ (costing $2 \Delta \varphi(k)$) or increments $n - k$ (costing $2^{n-k}$). The optimal split $k$ greedily selects the smaller marginal cost between $2 \cdot 2^{\troot(k-1)}$ and $2^{n-k}$; since $\Delta\varphi$ repeats each power $2^j$ exactly $j + 1$ times, choosing $k$ at the triangular boundary gives $2 \Delta\varphi(k) = 2^{n-k} = 2^r$, yielding $\Delta \varphi(n) = 2^r$ precisely $r + 1$ times. For (3), the Frame--Stewart recursive construction moves the top $k$ disks using all $4$ pegs (in $\opt(4, k)$ moves), moves the bottom $n - k$ disks using the $3$ unoccupied pegs (in $\opt(3, n - k) \le 2^{n-k} - 1$ moves, \texttt{opt3\_le}), and moves the top $k$ disks onto the destination peg (in $\opt(4, k)$ moves), giving $\opt(4, n) \le 2\,\opt(4, k) + 2^{n-k} - 1$. Induction on $n$ yields $\opt(4, n) \le \varphi(n)$.
+\end{proof}
+
+\section{Bousch's Potential Method: Why Direct Induction Fails and How $\psi$ Fixes It}\label{sec:bousch-idea}
+
+Why is proving $\opt(4, n) \ge \varphi(n)$ so much harder than the $3$-peg proof? In the $3$-peg Tower of Hanoi, when the largest disk $d_{\max} = n - 1$ makes its first move from peg $a$ to peg $b$, all $n - 1$ smaller disks \emph{must} form a regular tower on the single remaining peg $c$, so the prefix of the path before $d_{\max}$ moves is itself a solution to the $(n - 1)$-disk problem!
+
+In the $4$-peg problem, when disk $n - 1$ makes its first move from peg $a$ to peg $b$, the $n - 1$ smaller disks are merely distributed across the \emph{two} auxiliary pegs $\{c, d\} = \mathrm{Fin}\,4 \setminus \{a, b\}$. Nothing prevents an optimal path from leaving $k_1$ disks on peg $c$ and $k_2 = n - 1 - k_1$ disks on peg $d$, moving disk $n - 1$ from $a$ to $b$, and then continuing to shuttle smaller disks without ever forming a regular tower of size $k$!
+
+Bousch's breakthrough~\cite{bousch2014} is to strengthen the inductive hypothesis from regular-to-regular distances to a \emph{generalized distance lower bound} between an arbitrary configuration $u$ and a target configuration $v$ that avoids a specified set of pegs!
+
+\subsection{Bousch's Auxiliary Function $\psi$ and the Four-Peg Geometry}
+
+Fix $n$ disks on $4$ pegs $\{0, 1, 2, 3\}$. Consider any path $f \colon \mathrm{Fin}(m + 1) \to (\mathrm{Fin}\,n \to \mathrm{Fin}\,4)$ from an initial state $u = f(0)$ to a final state $v = f(m)$. Rather than measuring only the distance between two regular states, Bousch tracks the minimum number of moves needed to transform a configuration $u$ whose disks lie in a restricted peg set into a configuration $v$ under a weighted/thresholded potential $\psi$ defined in terms of the number of disks on each peg.
+
+Specifically, for a configuration $v \colon \mathrm{Fin}\,n \to \mathrm{Fin}\,4$, let $p_0, np_2, np_3 \in \N$ parameterize the \emph{peg-occupancy profile} (how many disks are initially concentrated on a single peg or distributed across $2$ vs.\ $3$ pegs) and let $a, b \in \mathrm{Fin}\,4$ be two distinguished pegs. Bousch's fundamental theorem (\texttt{dist\_ge\_psi} in our Lean~4 formalization) proves a lower bound on the length $m$ of any path from $u$ to $v$ in terms of $\psi(n, u, v)$ by strong induction on $n$, decomposing every path $f$ according to the \emph{first and last times} the largest disk $n - 1$ moves!
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Stealth,
+  state/.style={rectangle, rounded corners=4pt, draw=brblue, fill=brlight, thick, minimum width=2.4cm, minimum height=1.0cm, align=center, font=\small},
+  mnode/.style={rectangle, rounded corners=4pt, draw=braccent, fill=white, thick, minimum width=2.4cm, minimum height=1.0cm, align=center, font=\small},
+  parrow/.style={->, thick, brblue}
+]
+  \node[state] (s0) at (0, 0) {$u = f(0)$\\(start)};
+  \node[mnode] (t1) at (4.2, 0) {$f(t_1) \to f(t_1+1)$\\first move of $d_{\max}$};
+  \node[mnode] (t2) at (9.0, 0) {$f(t_2) \to f(t_2+1)$\\last move of $d_{\max}$};
+  \node[state] (sm) at (13.2, 0) {$v = f(m)$\\(target)};
+
+  \draw[parrow] (s0) -- node[above, font=\scriptsize] {prefix $P_1$} node[below, font=\scriptsize, text=brgray] {$d_{\max}$ at $u(d_{\max})$} (t1);
+  \draw[parrow, dashed] (t1) -- node[above, font=\scriptsize] {middle $P_2$} node[below, font=\scriptsize, text=brgray] {moves of $d_{\max}$ ($k \ge 1$)} (t2);
+  \draw[parrow] (t2) -- node[above, font=\scriptsize] {suffix $P_3$} node[below, font=\scriptsize, text=brgray] {$d_{\max}$ at $v(d_{\max})$} (sm);
+\end{tikzpicture}%
+}
+\caption{Decomposition of any path $f$ in $H_4^n$ by the first move $t_1$ and last move $t_2$ of the largest disk $d_{\max} = n - 1$. At $t_1$, all $n - 1$ smaller disks avoid both pegs $f(t_1)(d_{\max})$ and $f(t_1+1)(d_{\max})$, placing them on the two complementary pegs; symmetrically at $t_2$.}
+\label{fig:bousch-decomp}
+\end{figure}
+
+\section{The Four Structural Cases and Three-Peg Subpath Reduction}\label{sec:cases}
+
+Let $f \colon \mathrm{Fin}(m + 1) \to (\mathrm{Fin}(n+1) \to \mathrm{Fin}\,4)$ be a path of length $m$ on $n + 1$ disks, and let $d_{\max} = n$ be the largest disk. Observe two elementary but decisive facts:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Projection to $n$ disks:} Deleting the largest disk $d_{\max}$ from every state of $f$ yields a valid path $\bar{f}$ on the $n$ smaller disks whose length equals $m$ minus the number of moves made by $d_{\max}$!
+  \item \textbf{Three-peg restriction:} On any contiguous sub-interval $[t_a, t_b]$ during which $d_{\max}$ stays stationary on a fixed peg $c$ \emph{and} some other peg $c'$ is never used—or more importantly, during any sub-interval where $d_{\max}$ never moves and the smaller disks stay within $3$ pegs—every step is a legal $3$-peg move (\texttt{bousch\_case\_subpath\_3peg}).
+\end{enumerate}
+
+When $d_{\max}$ moves at least once along $f$, let $t_1$ be the index of its \emph{first} move (from peg $a_1$ to peg $b_1$) and $t_2$ be the index of its \emph{last} move (from peg $a_2$ to peg $b_2$). At time $t_1$, every smaller disk $i < n$ lies on the $2$-peg complement $\{0, 1, 2, 3\} \setminus \{a_1, b_1\}$; at time $t_2$, every smaller disk lies on $\{0, 1, 2, 3\} \setminus \{a_2, b_2\}$.
+
+Bousch's inductive proof of \texttt{dist\_ge\_psi} splits according to how many times $d_{\max}$ moves and how the peg sets $\{a_1, b_1\}$ and $\{a_2, b_2\}$ overlap:
+
+\subsection{Case A: Largest Disk Moves Only Once ($t_1 = t_2$, Single Move $a \to b$)}
+
+If $d_{\max}$ moves exactly once, from $a = u(d_{\max})$ to $b = v(d_{\max})$, then $m = m_1 + 1 + m_3$, where:
+\begin{itemize}[leftmargin=2em]
+  \item $m_1$ is the length of the projected $n$-disk prefix $P_1$ moving the $n$ smaller disks from $\bar{u}$ to a state $\bar{w}$ supported entirely on the two auxiliary pegs $\{c, d\} = \mathrm{Fin}\,4 \setminus \{a, b\}$;
+  \item $1$ is the single move of $d_{\max}$ from $a$ to $b$;
+  \item $m_3$ is the length of the projected $n$-disk suffix $P_3$ moving the $n$ smaller disks from $\bar{w}$ to $\bar{v}$.
+\end{itemize}
+Because $\bar{w}$ uses only the two pegs $\{c, d\}$, applying the induction hypothesis to $P_1$ (with target avoiding $\{a, b\}$) and to $P_3$ (with source avoiding $\{a, b\}$), and observing that the disks on $c$ and $d$ at $\bar{w}$ partition the $n$ smaller disks into two disjoint sub-towers of sizes $k$ and $n - k$, immediately produces a bound of the form $2\,\psi(k) + \text{(cost of remaining } n - k \text{ disks)} + 1$.
+
+\subsection{Cases B, C, and D: Largest Disk Moves Two or More Times}
+
+When $d_{\max}$ makes at least two moves ($t_1 < t_2$), the middle segment $P_2$ between $t_1 + 1$ and $t_2$ connects a configuration $\bar{w}_1$ supported on $\mathrm{Fin}\,4 \setminus \{a_1, b_1\}$ to a configuration $\bar{w}_2$ supported on $\mathrm{Fin}\,4 \setminus \{a_2, b_2\}$. Depending on the incidence pattern between $\{a_1, b_1\}$, $\{a_2, b_2\}$, and the peg counts $(p_0, np_2, np_3)$ of the target state, the Lean~4 proof partitions the analysis into three dedicated lemmas:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Case B (\texttt{dist\_ge\_psi\_caseB}, with peg-selection helper \texttt{choose\_ab\_caseB}):} The first and last move pairs share a peg or align with the primary target peg, allowing the $n$-disk prefix $P_1$, middle $P_2$, and suffix $P_3$ to be bounded by choosing two complementary target pegs $\{a, b\}$ via \texttt{exists\_other\_two} and summing three inductive applications of $\psi$ plus the $\ge 2$ moves of $d_{\max}$.
+  \item \textbf{Case C (\texttt{dist\_ge\_psi\_caseC}, with \texttt{choose\_ab\_caseC}):} The intermediate moves of $d_{\max}$ visit a third peg $c \notin \{a_1, b_1\}$, forcing the $n$ smaller disks to evacuate $c$ during the middle segment $P_2$. Applying the induction hypothesis on the sub-segment where $d_{\max}$ transitions between pegs yields an extra exponential term from the $3$-peg subpath lemma \texttt{bousch\_case\_subpath\_3peg}.
+  \item \textbf{Case D (\texttt{dist\_ge\_psi\_caseD}, with \texttt{choose\_b\_caseD}):} The general asymmetric transition where both $u$ and $v$ have nontrivial multi-peg occupancy $(p_0, np_2, np_3)$. Here the proof splits the $n$ smaller disks into the largest disk $n - 1$ that moves across the auxiliary pegs and the remaining $n - 1$ disks, combining the $3$-peg lower bound $2^{n-k} - 1$ with the inductive potential bound $\psi$ on the prefix and suffix!
+\end{enumerate}
+
+\begin{theorem}[Bousch's Potential Inequality and Four-Peg Lower Bound]\label{thm:bousch-lb}
+For every $n \ge 1$ and every valid $4$-peg path of length $m$ solving the $n$-disk Tower of Hanoi ($\mathrm{Solves}(4, n, m)$), we have
+\[
+m \;\ge\; \varphi(n).
+\]
+\end{theorem}
+
+\begin{proof}
+By \texttt{dist\_ge\_psi}, any path from a regular state on peg $0$ to a regular state on peg $1$ has length at least $\psi(n, \text{regular}_0, \text{regular}_1)$. Evaluating the closed-form recurrence of $\psi$ on the regular boundary conditions (where $p_0 = n$, $np_2 = 0$, $np_3 = 0$) recovers the exact Frame--Stewart function $\varphi(n)$ (\texttt{solves4\_ge\_phi}). Combining with \Cref{prop:phi-upper}(3) ($\opt(4, n) \le \varphi(n)$) gives $\opt(4, n) = \varphi(n) = \FS(4, n)$ (\texttt{fourPegs\_proof}), proving \Cref{thm:main}.
+\end{proof}
+
+\section{Worked Numerical Table and Optimal Split Structure}\label{sec:worked}
+
+Table~\ref{tab:fs4} displays the exact values of $\opt(4, n) = \FS(4, n) = \varphi(n)$, the triangular root $r = \troot(n - 1)$, the marginal increment $\Delta\varphi(n) = 2^r$, and the optimal Frame--Stewart split sizes $k$ for $n = 1, \dots, 15$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact $4$-peg Tower of Hanoi move counts $\opt(4, n) = \varphi(n)$, triangular roots, marginal increments, and optimal Frame--Stewart splits for $1 \le n \le 15$.}
+\label{tab:fs4}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Disks $n$ & Triangular Root $r = \troot(n-1)$ & Increment $\Delta\varphi(n) = 2^r$ & $\opt(4, n) = \varphi(n)$ & $3$-Peg $\opt(3, n) = 2^n - 1$ & Optimal Split(s) $k$ \\
+\midrule
+$1$ & $0$ & $1$ & $1$ & $1$ & $0$ \\
+$2$ & $1$ & $2$ & $3$ & $3$ & $0, 1$ \\
+$3$ & $1$ & $2$ & $5$ & $7$ & $1$ \\
+$4$ & $2$ & $4$ & $9$ & $15$ & $1, 2$ \\
+$5$ & $2$ & $4$ & $13$ & $31$ & $2$ \\
+$6$ & $2$ & $4$ & $17$ & $63$ & $3$ \\
+$7$ & $3$ & $8$ & $25$ & $127$ & $3, 4$ \\
+$8$ & $3$ & $8$ & $33$ & $255$ & $4$ \\
+$9$ & $3$ & $8$ & $41$ & $511$ & $5$ \\
+$10$ & $3$ & $8$ & $49$ & $1023$ & $6$ \\
+$11$ & $4$ & $16$ & $65$ & $2047$ & $6, 7$ \\
+$12$ & $4$ & $16$ & $81$ & $4095$ & $7$ \\
+$13$ & $4$ & $16$ & $97$ & $8191$ & $8$ \\
+$14$ & $4$ & $16$ & $113$ & $16383$ & $9$ \\
+$15$ & $4$ & $16$ & $129$ & $32767$ & $10$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{example}[Non-Uniqueness of Optimal $4$-Peg Splits at $n = 4$ and $n = 7$]\label{ex:nonunique}
+Unlike the $3$-peg Tower of Hanoi (whose shortest path is unique), the $4$-peg problem admits multiple optimal splits whenever $n = \tri(r) + 1$ ($n = 2, 4, 7, 11, \dots$). At $n = 4$, both $k = 1$ ($2\varphi(1) + 7 = 9$) and $k = 2$ ($2\varphi(2) + 3 = 9$) achieve the exact minimum $\opt(4, 4) = 9$. At $n = 7$, both $k = 3$ ($2\varphi(3) + 15 = 25$) and $k = 4$ ($2\varphi(4) + 7 = 25$) achieve $\opt(4, 7) = 25$. This non-uniqueness of optimal splits is one reason why naive uniqueness-based induction fails for $p = 4$ and why Bousch's convex potential $\psi$ is essential.
+\end{example}
+
+
+\subsection{Exact Closed-Form Derivation of $\varphi(n)$ via Triangular Blocks}
+
+To verify equation~\eqref{eq:phi-closed} directly from \Cref{def:phi}, let $r = \troot(n - 1)$ for $n \ge 1$, so $\tri(r) < n \le \tri(r + 1)$. Summing the marginal increments $\Delta\varphi(m) = 2^{\troot(m-1)}$ across the complete triangular blocks $j = 0, 1, \dots, r - 1$ (where block $j$ has exact length $j + 1$ and constant increment $2^j$) plus the $n - \tri(r)$ remaining steps in block $r$ gives:
+\[
+\varphi(n) \;=\; \sum_{j=0}^{r-1} (j + 1)\, 2^j \;+\; \bigl(n - \tri(r)\bigr)\, 2^r.
+\]
+Using the standard summation-by-parts identity $\sum_{j=0}^{r-1} (j + 1) 2^j = (r - 1) 2^r + 1$ (verified by induction on $r$: for $r = 0$, $0 = (-1)\cdot 1 + 1$; for $r \to r + 1$, $(r - 1)2^r + 1 + (r + 1)2^r = 2r \cdot 2^r + 1 = r 2^{r+1} + 1$), we obtain:
+\[
+\varphi(n) \;=\; \bigl(r - 1 + n - \tfrac{r(r+1)}{2}\bigr) 2^r + 1
+\;=\; \bigl(n - \tfrac{r(r-1)}{2} - 1\bigr) 2^r + 1.
+\]
+In particular, at the triangular numbers $n = \tri(r) = \frac{r(r+1)}{2}$ ($n = 1, 3, 6, 10, 15, \dots$), this simplifies to the celebrated closed form
+\[
+\varphi\bigl(\tri(r)\bigr) \;=\; (r - 1)\, 2^r + 1,
+\]
+and asymptotically, since $r = \sqrt{2n} + O(1)$, we have $\opt(4, n) = \Theta\bigl(\sqrt{n}\, 2^{\sqrt{2n}}\bigr)$, an exponential speedup over the $3$-peg complexity $2^n - 1$!
+
+\subsection{The Three-Peg Subpath Reduction Lemma}
+
+A pivotal building block inside Cases~B, C, and D of Bousch's induction is the following $3$-peg subpath lower bound (\texttt{bousch\_case\_subpath\_3peg}):
+
+\begin{lemma}[Three-Peg Subpath Reduction]\label{lem:subpath-3peg}
+Let $f \colon \mathrm{Fin}(m + 1) \to (\mathrm{Fin}\,n \to \mathrm{Fin}\,4)$ be a valid $4$-peg path of length $m$. Suppose there is a peg $c \in \mathrm{Fin}\,4$ and a disk subset $S \subseteq \mathrm{Fin}\,n$ of cardinality $s = |S|$ such that no disk in $S$ ever visits peg $c$ along $f$ (e.g., because a smaller disk occupies peg $c$ throughout the subpath, blocking all disks in $S$ from landing on $c$). Then restricting $f$ to the disks in $S$ produces a valid $3$-peg path on the $3$ remaining pegs $\mathrm{Fin}\,4 \setminus \{c\}$. In particular, if all $s$ disks of $S$ start on peg $a \neq c$ and end on peg $b \neq a, c$, then the subpath has length at least $2^s - 1$.
+\end{lemma}
+
+\begin{proof}
+Because every disk in $S$ never occupies peg $c$, every move of a disk $d \in S$ in $f$ transfers $d$ between two pegs in $\mathrm{Fin}\,4 \setminus \{c\}$, and no smaller disk in $S$ can sit above $d$ on either peg. Deleting all disks outside $S$ and removing idle steps yields a valid $3$-peg path of length $m' \le m$ on $s$ disks. By the standard $3$-peg optimality theorem (induction on $s$: the largest disk of $S$ cannot move until the $s - 1$ smaller disks of $S$ all occupy the unique third peg $\mathrm{Fin}\,4 \setminus \{a, b, c\}$, costing $\ge 2^{s-1} - 1$ before and $\ge 2^{s-1} - 1$ after, plus $1$ move for the largest disk), $m \ge m' \ge 2(2^{s-1} - 1) + 1 = 2^s - 1$.
+\end{proof}
+
+\begin{example}[Explicit Optimal Move Sequences for $n = 4$ Disks]\label{ex:n4-trace}
+For $n = 4$ disks (labelled $0 < 1 < 2 < 3$, moving from peg $0$ to peg $1$ using pegs $\{0, 1, 2, 3\}$), both optimal splits $k = 1$ and $k = 2$ achieve $\opt(4, 4) = 9$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Split $k = 2$ ($2\varphi(2) + 3 = 9$ moves):} Move disks $\{0, 1\}$ to peg $2$ in $3$ moves ($0: 0\to 3$, $1: 0\to 2$, $0: 3\to 2$); move disks $\{2, 3\}$ from peg $0$ to peg $1$ via peg $3$ in $3$ moves ($2: 0\to 3$, $3: 0\to 1$, $2: 3\to 1$); move disks $\{0, 1\}$ from peg $2$ to peg $1$ in $3$ moves ($0: 2\to 0$, $1: 2\to 1$, $0: 0\to 1$).
+  \item \textbf{Split $k = 1$ ($2\varphi(1) + 7 = 9$ moves):} Move disk $0$ to peg $2$ ($1$ move); move disks $\{1, 2, 3\}$ from peg $0$ to peg $1$ using pegs $\{0, 1, 3\}$ in $2^3 - 1 = 7$ moves; move disk $0$ from peg $2$ to peg $1$ ($1$ move).
+\end{itemize}
+\end{example}
+
+\section{Lean~4 Formalization Architecture}\label{sec:lean}
+
+The complete proof is machine-verified in \texttt{proofs/CS-H-KR-0002.regime-four-pegs.lean} (2,891 lines, 113 declarations) with zero \texttt{sorry} placeholders and standard axioms only. Table~\ref{tab:lean-hanoi} maps the mathematical components to their Lean~4 identifiers.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical results and verified Lean~4 declarations in \texttt{proofs/CS-H-KR-0002.regime-four-pegs.lean}.}
+\label{tab:lean-hanoi}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llp{7.2cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Identifier & Role in Machine-Checked Proof \\
+\midrule
+Triangular numbers & \texttt{tri}, \texttt{tri\_succ}, \texttt{tri\_mono} & Closed-form triangular block boundaries $\binom{r+1}{2}$ \\
+Triangular root & \texttt{trootLoop}, \texttt{troot}, \texttt{troot\_eq\_iff} & Computes unique $r$ with $\tri(r) \le n < \tri(r+1)$ \\
+Peg-selection combinatorics & \texttt{exists\_other\_two}, \texttt{exists\_fourth} & Selects complementary pegs in $\mathrm{Fin}\,4$ \\
+3-peg subpath reduction & \texttt{bousch\_case\_subpath\_3peg} & Bounds subpaths avoiding a fixed peg by $3$-peg cost \\
+Case B potential step & \texttt{choose\_ab\_caseB}, \texttt{dist\_ge\_psi\_caseB} & Multi-move induction when end pegs align \\
+Case C potential step & \texttt{choose\_ab\_caseC}, \texttt{dist\_ge\_psi\_caseC} & Multi-move induction visiting a third peg \\
+Case D potential step & \texttt{choose\_b\_caseD}, \texttt{dist\_ge\_psi\_caseD} & General asymmetric multi-peg occupancy step \\
+Global potential bound & \texttt{dist\_ge\_psi} & Strong induction on $n$ proving $\mathrm{dist} \ge \psi$ \\
+Four-peg lower bound & \texttt{solves4\_ge\_phi} & Specializes $\psi$ to regular states: $\mathrm{Solves}(4, n, m) \implies \varphi(n) \le m$ \\
+Four-peg upper bound & \texttt{opt3\_le}, \texttt{opt4\_le} & Frame--Stewart recursive upper bound $\opt(4, n) \le \varphi(n)$ \\
+Main target theorem & \texttt{fourPegs\_proof}, \texttt{BR.solution} & Proves \texttt{Boundless.Problems.Curated.FrameStewart.FourPegs} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Symmetry of the Four-Peg Hanoi Graph and Peg-Selection Combinatorics}
+
+Every permutation $\pi \in S_4$ of the four pegs induces an automorphism of the $4$-peg Hanoi graph $H_4^n$, mapping any legal path $f$ of length $m$ from $u$ to $v$ to a legal path $\pi \circ f$ of identical length $m$ from $\pi \circ u$ to $\pi \circ v$. In Bousch's induction, this $S_4$-symmetry is operationalized constructively through the finite peg-selection lemmas \texttt{exists\_other\_two}, \texttt{exists\_fourth}, \texttt{choose\_ab\_caseB}, \texttt{choose\_ab\_caseC}, and \texttt{choose\_b\_caseD}:
+\begin{itemize}[leftmargin=2em]
+  \item Given any two distinct pegs $a \neq b \in \mathrm{Fin}\,4$, \texttt{exists\_other\_two} produces the two complementary pegs $c, d \in \mathrm{Fin}\,4 \setminus \{a, b\}$ with $c \neq d$, partitioning $\mathrm{Fin}\,4 = \{a, b\} \sqcup \{c, d\}$.
+  \item Given any three pairwise distinct pegs $a, b, c \in \mathrm{Fin}\,4$, \texttt{exists\_fourth} produces the unique fourth peg $d \in \mathrm{Fin}\,4 \setminus \{a, b, c\}$.
+  \item Inside Cases~B, C, and D, the peg-selection helpers pick the optimal pair of forbidden/target pegs $(a, b)$ so that the peg-occupancy profile $(p_0, np_2, np_3)$ of the reduced $n$-disk state satisfies the exact monotonicity inequalities required to apply the induction hypothesis without slack.
+\end{itemize}
+
+\begin{proposition}[Monotonicity and Strict Sub-Exponential Growth of $\varphi(n)$]\label{prop:phi-asympt}
+For all $n \ge 1$, the $4$-peg Frame--Stewart function $\varphi(n)$ satisfies:
+\[
+\varphi(n) \;\le\; \sqrt{2n}\, 2^{\sqrt{2n}}, \qquad \text{and} \qquad
+\lim_{n \to \infty} \frac{\log_2 \varphi(n)}{\sqrt{2n}} \;=\; 1.
+\]
+\end{proposition}
+
+\begin{proof}
+Let $r = \troot(n - 1)$, so $\frac{r(r+1)}{2} < n \le \frac{(r+1)(r+2)}{2}$. Then $r < \sqrt{2n} < r + 2$. From~\eqref{eq:phi-closed}, since $n - \frac{r(r+1)}{2} \in \{1, \dots, r + 1\}$, we have $(r - 1)2^r + 1 < \varphi(n) \le r\, 2^{r+1} + 1$. Taking $\log_2$ and dividing by $\sqrt{2n} = r + O(1)$ yields $\frac{\log_2 \varphi(n)}{\sqrt{2n}} = \frac{r + O(\log r)}{r + O(1)} \to 1$.
+\end{proof}
+
+
+\subsection{Verification of the Optimal Split Inequality for $\varphi(n)$}
+
+We explicitly verify why the Frame--Stewart minimization $\min_{0 \le k < n} (2\,\varphi(k) + 2^{n - k} - 1)$ equals $\varphi(n)$ for every $n \ge 1$. For any split $k \in \{0, \dots, n - 1\}$, let $f_n(k) = 2\,\varphi(k) + 2^{n - k} - 1$. Taking the discrete forward difference in $k$ gives:
+\[
+f_n(k + 1) - f_n(k) \;=\; 2\bigl(\varphi(k + 1) - \varphi(k)\bigr) - 2^{n - k - 1}
+\;=\; 2^{\troot(k) + 1} - 2^{n - k - 1}.
+\]
+Because $\troot(k) + 1$ is non-decreasing in $k$ while $n - k - 1$ is strictly decreasing in $k$, the discrete derivative $f_n(k + 1) - f_n(k)$ changes sign from negative to positive at most once—meaning $f_n(k)$ is \emph{discrete-convex} in $k$! Its minimum is attained at every $k^*$ satisfying
+\[
+\troot(k^* - 1) + 1 \;\le\; n - k^* \;\le\; \troot(k^*) + 1.
+\]
+Writing $r = \troot(n - 1)$ so $\tri(r) < n \le \tri(r + 1)$, setting $k^* = n - (r + 1)$ gives $\tri(r - 1) < k^* \le \tri(r)$, hence $\troot(k^* - 1) = r - 1$ and $\troot(k^* - 1) + 1 = r < r + 1 = n - k^*$. Evaluating $f_n(k^*)$ yields
+\[
+2\,\varphi(n - r - 1) + 2^{r + 1} - 1
+\;=\; 2\Bigl(\bigl(n - r - 1 - \tfrac{(r-1)(r-2)}{2} - 1\bigr) 2^{r-1} + 1\Bigr) + 2^{r+1} - 1
+\;=\; \bigl(n - \tfrac{r(r-1)}{2} - 1\bigr) 2^r + 1 \;=\; \varphi(n),
+\]
+confirming exact equality between the closed form $\varphi(n)$ and the Frame--Stewart recurrence $\FS(4, n)$ for all $n \ge 1$.
+
+
+\subsection{Detailed Structure of Bousch's Potential $\psi$ Across Cases B, C, and D}
+
+To clarify how the three multi-move lemmas \texttt{dist\_ge\_psi\_caseB}, \texttt{dist\_ge\_psi\_caseC}, and \texttt{dist\_ge\_psi\_caseD} fit together in the strong induction of \texttt{dist\_ge\_psi}, observe that for any configuration $v \colon \mathrm{Fin}(n+1) \to \mathrm{Fin}\,4$, the peg-occupancy parameters $(p_0, np_2, np_3)$ count the number of disks sitting on the primary peg, the pair of auxiliary pegs, and the complementary triple of pegs. When the largest disk $d_{\max}$ moves $k \ge 2$ times along a path $f$:
+\begin{enumerate}[leftmargin=2em]
+  \item Before its first move $t_1$, all $n$ smaller disks must clear both pegs $a_1$ and $b_1$, landing in a $2$-peg configuration $\bar{w}_1$ supported on $\{c_1, d_1\} = \mathrm{Fin}\,4 \setminus \{a_1, b_1\}$.
+  \item Between its first move $t_1$ and last move $t_2$, if $d_{\max}$ visits a third peg $c \notin \{a_1, b_1\}$ (Case~C), every smaller disk initially on $c$ must evacuate $c$ before $d_{\max}$ arrives there, forcing at least $2^{s} - 1$ moves on those $s$ disks via \Cref{lem:subpath-3peg}.
+  \item After its last move $t_2$, the smaller disks transition from $\bar{w}_2$ (supported on $\mathrm{Fin}\,4 \setminus \{a_2, b_2\}$) to the final configuration $\bar{v}$.
+\end{enumerate}
+Summing the inductive potential bounds across the prefix, middle, and suffix—and choosing the target pegs via \texttt{choose\_ab\_caseB}, \texttt{choose\_ab\_caseC}, and \texttt{choose\_b\_caseD}—discharges every branch of the induction without relying on any unproven ``presumed optimal'' hypothesis.
+
+\section{Discussion and the Open $p \ge 5$ Frontier}\label{sec:open}
+
+With the $4$-peg regime \texttt{FourPegs} now completely machine-verified in Lean~4, the remaining open half of \texttt{CS-H-KR-0002} is the regime \texttt{FivePlusPegs}: whether $\opt(p, n) = \FS(p, n)$ for all $p \ge 5$ and $n \ge 0$. Why does Bousch's proof not immediately generalize from $p = 4$ to $p = 5$? For $p = 4$, when the largest disk moves from $a$ to $b$, the smaller disks lie on only $p - 2 = 2$ auxiliary pegs, whose occupancy profile is completely determined by a single scalar (the number of disks on peg $c$ vs.\ peg $d$), and the $3$-peg base case has a rigid unique optimal path. For $p = 5$, the smaller disks sit on $p - 2 = 3$ auxiliary pegs, and the $(p-1)$-peg base case is itself the $4$-peg problem whose optimal paths are non-unique and admit complex interleavings. Extending Bousch's potential $\psi$ to $p \ge 5$—or finding a counterexample at large $n$ where a non-Frame--Stewart strategy beats $\FS(5, n)$—remains one of the classic open challenges in combinatorial search and discrete mathematics.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
