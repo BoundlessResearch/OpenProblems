@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 205"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 164"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 165"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 205 merged proofs · 164 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 205 merged proofs · 165 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,866 open · 103 partial · 158 claimed · 39 known · 52 solved · 48 refuted · 3 retired
 
@@ -110,11 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**205 community-verified proof(s) merged** · **52** solved · **103** partial · **48** refuted · **164** PDF preprint(s)
+**205 community-verified proof(s) merged** · **52** solved · **103** partial · **48** refuted · **165** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-C-CRYP-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0020) | Can the AES S-box be computed with fewer than 32 AND gates? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0020.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51877663236) |
+| [`CS-C-CRYP-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0020) | Can the AES S-box be computed with fewer than 32 AND gates? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0020.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51877663236) · [PDF](preprints/CS-C-CRYP-0020-Advanced-Encryption-Standard-Substitution-Box-Thirty-Two-And-Gates-December-26-2026/article.pdf) |
 | [`CS-G-MM-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-MM-0011) | The base sequence conjecture | `regime-small-n` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-G-MM-0011.regime-small-n.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51876826937) |
 | [`CS-H-OL-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0037) | The performance ratio of First-Fit colouring on interval graphs | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0037.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51876237755) |
 | [`MATH-CO-COMB-0107`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0107) | The Alon–Jaeger–Tarsi conjecture for small primes: does every nonsingular matrix over $\mathbb… | `regime-large-primes` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0107.regime-large-primes.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51875641755) |

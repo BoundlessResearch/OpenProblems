@@ -1,0 +1,271 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={A Machine-Checked Upper Bound of 32 AND Gates on the Multiplicative Complexity of the Advanced Encryption Standard Substitution Box},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\interfootnotelinepenalty=10000
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\F}{\mathbb F}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{A Machine-Checked Upper Bound of 32 AND Gates on the Multiplicative Complexity of the Advanced Encryption Standard Substitution Box}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{tonerio} (\href{https://github.com/tonerio}{\mbox{@tonerio}}, \texttt{research@tonerio.org}, \url{https://tonerio.org}), operator and coordinator of the Lean~4 formal proof submission (PR~\#1150); underlying mathematical bound and 32-AND / 115-gate construction due to J.~Boyar and R.~Peralta, with linear-part minimization to 113~gates by \c{C}.~\c{C}al\i k.
+Formalization Author(s): Pre-existing Boundless Research platform formalization (\texttt{Boundless.\allowbreak Problems.\allowbreak Zip.\allowbreak AesSboxMultiplicativeComplexity}; contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Gemini (Google DeepMind) and Claude (Anthropic), operated as coding agents by \texttt{@tonerio}; Gemini drafted the Lean~4 proof and initial PR description, and Claude audited citations, circuit correspondence, and verification checks and rewrote the PR description without modifying the Lean file. No automated theorem prover other than Lean~4 was used. AI systems are disclosed and are not listed as authors.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, kernel-checked Lean~4 proof of the \texttt{upper} track of Boundless Research Open Problem \texttt{CS-C-CRYP-0020} (CCF Open Problems Archive~\texttt{C086}), establishing that the multiplicative complexity of the Advanced Encryption Standard (AES) substitution box (S-box) over the Boolean gate basis $\{\mathrm{AND}, \mathrm{XOR}, \mathrm{NOT}\}$ (with constants permitted) is at most~$32$. The certified witness is an explicit straight-line program of $117$ primitive gates---$81$ $\mathrm{XOR}$ gates, $32$ $\mathrm{AND}$ gates, $4$ $\mathrm{NOT}$ gates, and no constants---corresponding directly to the classical Boyar--Peralta tower-field circuit as refined in its linear layer by \c{C}.~\c{C}al\i k to $113$ gates ($77$ $\mathrm{XOR}$, $4$ $\mathrm{XNOR}$, and $32$ $\mathrm{AND}$ gates, gate depth~$27$, multiplicative depth~$6$). Exhaustive correctness over all $256$ byte inputs is proved purely inside the Lean~4 kernel without \texttt{native\_decide} or external oracles, using a reverse-accumulating evaluator proved equivalent to the catalogue's reference semantics and sixteen $16$-entry \texttt{decide}-checked verification slices. The proof depends only on the standard Lean~4 axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) and passed cloud-CI verification under \texttt{lake comparator --paranoid}. This report certifies the classical $32$-AND upper bound (\texttt{Upper}) and makes no claim on the stricter \texttt{Goal} track ($\le 31$ $\mathrm{AND}$ gates); in context, explicit $29$-AND and $28$-AND circuits were publicly reported in~2026, leaving the sufficiency of $27$ $\mathrm{AND}$ gates open.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+The \emph{multiplicative complexity} $\mathrm{MC}(f)$ of a vectorial Boolean function $f : \F_2^n \to \F_2^m$ is the minimum number of two-input $\mathrm{AND}$ gates required in any acyclic Boolean circuit over the basis $\{\mathrm{AND}, \mathrm{XOR}, \mathrm{NOT}\}$ (with Boolean constants $0,1$ allowed) computing $f$, where $\mathrm{XOR}$ and $\mathrm{NOT}$ gates are regarded as free linear operations. Multiplicative complexity is a fundamental parameter in symmetric-key cryptanalysis, masking and side-channel countermeasure design, multi-party computation, and fully homomorphic encryption, because non-linear gates dominate the cost of secure evaluation and algebraic resistance.
+
+The canonical benchmark instance for $n = m = 8$ is the forward substitution box (S-box) of the Advanced Encryption Standard (AES)~\cite{fips197}, defined as the permutation $S : \F_2^8 \to \F_2^8$ given by $x \mapsto A(x^{-1})$, where $x^{-1}$ denotes multiplicative inversion in $\F_{2^8} \cong \F_2[t]/(t^8 + t^4 + t^3 + t + 1)$ with the convention $0^{-1} = 0$, and $A : \F_2^8 \to \F_2^8$ is the standard invertible $\F_2$-affine map with additive constant $\mathrm{0x63} = 99$. Identifying a bit vector $x = (x_0,\dots,x_7) \in \F_2^8$ with the byte $\operatorname{toByte}(x) = \sum_{i=0}^{7} x_i 2^i \in \{0,\dots,255\}$, the S-box is represented explicitly in the catalogue specification by its $256$-entry lookup table \texttt{sboxTable}.
+
+\paragraph{Historical context and scope.}
+Boyar and Peralta~\cite{boyar2009} introduced a two-stage combinational logic minimization heuristic based on composite tower-field inversion $\F_{2^8} \to \F_{2^4} \to \F_{2^2}$ and constructed an AES S-box circuit of $115$ gates containing only $32$ $\mathrm{AND}$ gates (plus $83$ $\mathrm{XOR}$/$\mathrm{XNOR}$ gates). A subsequent linear-layer optimization credited to \c{C}.~\c{C}al\i k reduced the circuit to $113$ gates ($77$ $\mathrm{XOR}$, $4$ $\mathrm{XNOR}$, and $32$ $\mathrm{AND}$ gates, gate depth~$27$, multiplicative depth~$6$), archived as \texttt{SLP\_AES\_113.txt}~\cite{peralta_cmt} and distributed by the NIST Circuit Complexity project as the straight-line program \texttt{aes-sbox-fwd-g113-a32-d27-ad6.slp}~\cite{nist_circuits}.
+
+For many years, NIST's Circuit Complexity project posed as an open question whether the AES S-box can be evaluated using fewer than $32$ $\mathrm{AND}$ gates. As noted in the problem catalogue and in the submission scope note~\cite{br_pr1150}, explicit improvements were published in 2026: \emph{umizame} released a $29$-AND circuit in July~2026~\cite{umizame2026}, and Milad Nasr communicated $28$-AND circuits to the NIST Circuit Complexity team in September~2026~\cite{nist_circuits}. Thus the original $31$-AND question (\texttt{Goal}) is now known to have an affirmative answer, and whether $27$ $\mathrm{AND}$ gates suffice remains open. The present report certifies \emph{only} the \texttt{upper} track proposition \texttt{Upper} (at most $32$ $\mathrm{AND}$ gates), providing a self-contained, fully kernel-checked Lean~4 formal proof of the classical Boyar--Peralta--\c{C}al\i k upper bound~\cite{br_pr1150}.
+
+\paragraph{Formal circuit model.}
+In the Lean module
+\[
+\texttt{Boundless.Problems.Zip.AesSboxMultiplicativeComplexity},
+\]
+a straight-line circuit is a list $G = [g_0, g_1, \dots, g_{m-1}]$ of gates drawn from the inductive type
+\[
+\texttt{Gate} ::= \texttt{const}(b) \mid \texttt{not}(i) \mid \texttt{xor}(i,j) \mid \texttt{and}(i,j),
+\]
+where $b \in \{\mathrm{false}, \mathrm{true}\}$ and $i, j \in \N$. Given an input vector $x : \mathrm{Fin}\,8 \to \mathrm{Bool}$, wires $0,\dots,7$ carry $x_0,\dots,x_7$, and each gate $g_k$ defines wire $8 + k$ by evaluating its Boolean operator against the prefix list of previously computed wire values (with out-of-range references defaulting to $\mathrm{false}$). Let $\operatorname{wires}(G, x)$ denote the resulting list of length $8 + |G|$, and let $\operatorname{andCount}(G)$ denote the number of $\mathrm{AND}$ constructors in $G$. A pair $(G, \mathrm{out})$ with $\mathrm{out} : \mathrm{Fin}\,8 \to \N$ \emph{computes} the AES S-box if, for all $x \in \mathrm{Bool}^8$ and $j \in \{0,\dots,7\}$,
+\begin{multline*}
+\operatorname{wires}(G, x).\mathrm{getD}(\mathrm{out}(j), \mathrm{false}) \\
+= \mathrm{testBit}\bigl(\texttt{sboxTable}.\mathrm{getD}(\operatorname{toByte}(x), 0),\, j\bigr).
+\end{multline*}
+The \texttt{upper} track target is
+\[
+\texttt{Upper} \;\equiv\; \exists\, G : \mathrm{List}\;\texttt{Gate},\; \exists\, \mathrm{out} : \mathrm{Fin}\,8 \to \N,\quad
+\operatorname{Computes}(G, \mathrm{out}) \;\wedge\; \operatorname{andCount}(G) \le 32.
+\]
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-C-CRYP-0020}]\label{thm:main}
+There exists an acyclic straight-line Boolean circuit $G$ of $117$ primitive gates over $\{\mathrm{AND}, \mathrm{XOR}, \mathrm{NOT}\}$ (with $0$ constant gates) and an output-wire selector $\mathrm{out} : \mathrm{Fin}\,8 \to \N$ such that $(G, \mathrm{out})$ computes all eight output bits of the AES S-box on every input $x \in \F_2^8$ and satisfies $\operatorname{andCount}(G) = 32 \le 32$. In particular, the multiplicative complexity of the AES S-box satisfies $\mathrm{MC}(S) \le 32$, establishing the target proposition \texttt{Upper} of \texttt{AesSboxMultiplicativeComplexity}.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+We construct $(G, \mathrm{out})$ explicitly as \texttt{aesGates} (117 primitive gates representing the 113-gate Boyar--Peralta--\c{C}al\i k circuit with each $\mathrm{XNOR}$ written as an $\mathrm{XOR}$ followed by a $\mathrm{NOT}$) and \texttt{aesOut} $= (112, 117, 124, 118, 107, 123, 120, 115)$. To verify all $256 \times 8 = 2048$ output bits directly inside the Lean~4 kernel without trusting external evaluators, the proof (i)~defines a reverse-accumulating evaluator \texttt{evalFast} that prepends each new wire value instead of appending to the end of a list and proves exact equivalence with $\operatorname{wires}$ by induction on the gate list; (ii)~partitions $\{0,\dots,255\}$ into $16$ contiguous blocks of $16$ bytes and verifies each block against \texttt{sboxTable} via kernel reduction (\texttt{decide}); (iii)~establishes the bit-level bijection lemmas between $x : \mathrm{Fin}\,8 \to \mathrm{Bool}$ and $\operatorname{toByte}(x) < 256$ using Horner's form; and (iv)~certifies $\operatorname{andCount}(\texttt{aesGates}) \le 32$ by \texttt{decide}.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{Circuit Architecture and Gate Inventory}\label{sec:circuit}
+The witness circuit \texttt{aesGates} contains $117$ entries $g_0,\dots,g_{116}$ defining wires $w_8,\dots,w_{124}$ from input wires $w_0,\dots,w_7$ (where $w_i = x_i$ has weight $2^i$). Direct inspection of the gate list establishes the following structural properties:
+\begin{enumerate}
+\item \textbf{Gate counts and causality.} The circuit consists of $81$ $\mathrm{XOR}$ gates, $32$ $\mathrm{AND}$ gates, $4$ $\mathrm{NOT}$ gates, and $0$ $\mathrm{const}$ gates. Every gate $g_k$ reads strictly earlier wires ($i < 8 + k$, and $j < 8 + k$ for binary gates), so the circuit is strictly acyclic and never triggers the out-of-bounds default value.
+\item \textbf{Exact correspondence to the 113-gate circuit.} The four $\mathrm{NOT}$ entries define wires $w_{112} = \neg w_{111}$, $w_{117} = \neg w_{116}$, $w_{120} = \neg w_{119}$, and $w_{123} = \neg w_{122}$. In each case, the negated wire is the immediately preceding $\mathrm{XOR}$ gate and has fan-out exactly~$1$ (it is read exclusively by that $\mathrm{NOT}$ gate). Collapsing each $(\mathrm{XOR}, \mathrm{NOT})$ pair into a single $\mathrm{XNOR}$ gate yields $77$ $\mathrm{XOR}$, $4$ $\mathrm{XNOR}$, and $32$ $\mathrm{AND}$ gates ($113$ gates in total), matching \texttt{SLP\_AES\_113.txt}~\cite{peralta_cmt} and NIST's \texttt{aes-sbox-fwd-g113-a32-d27-ad6.slp}~\cite{nist_circuits}.
+\item \textbf{Depth and outputs.} The multiplicative depth of every output wire is exactly~$6$. The maximum gate depth across the eight output wires
+\[
+\mathrm{out}(0,\dots,7) = (112, 117, 124, 118, 107, 123, 120, 115)
+\]
+is $28$ in the unmerged $\{\mathrm{AND}, \mathrm{XOR}, \mathrm{NOT}\}$ representation (specifically $(27, 27, 26, 27, 26, 28, 28, 26)$ across output bits $0$ through $7$) and $27$ when each fan-out-$1$ $(\mathrm{XOR}, \mathrm{NOT})$ pair is counted as a single $\mathrm{XNOR}$ gate.
+\end{enumerate}
+
+Mirroring the Boyar--Peralta tower-field decomposition~\cite{boyar2009}, the $117$ gates decompose cleanly into five contiguous stages (illustrated in Figure~\ref{fig:stages}). Let $\deg(\cdot)$ denote algebraic normal form (ANF) degree in $\F_2[x_0,\dots,x_7]$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.30cm,
+  stage/.style={
+    draw=linkblue!75,
+    rounded corners=3pt,
+    fill=linkblue!5,
+    align=center,
+    minimum height=1.68cm,
+    text width=2.40cm,
+    inner sep=4pt,
+    font=\scriptsize
+  },
+  arr/.style={-{Stealth[length=2.0mm]}, thick, linkblue!80}
+]
+\node[stage] (s1) {\textbf{Stage 1}\\Top Linear\\$g_0\text{--}g_{22}$ ($23$ XOR)\\$0$ AND, $\deg = 1$};
+\node[stage, right=of s1] (s2) {\textbf{Stage 2}\\$\F_{2^4}$ Product\\$g_{23}\text{--}g_{46}$ ($15$ XOR)\\$9$ AND, $\deg \le 2$};
+\node[stage, right=of s2] (s3) {\textbf{Stage 3}\\$\F_{2^4}$ Inversion\\$g_{47}\text{--}g_{66}$ ($15$ XOR)\\$5$ AND, $\deg \le 6$};
+\node[stage, right=of s3] (s4) {\textbf{Stage 4}\\Dual Products\\$g_{67}\text{--}g_{84}$ ($0$ XOR)\\$18$ AND, $\deg \le 7$};
+\node[stage, right=of s4] (s5) {\textbf{Stage 5}\\Bottom Affine\\$g_{85}\text{--}g_{116}$ ($28$ XOR,\\$4$ NOT), $\deg = 7$};
+
+\draw[arr] (s1) -- (s2);
+\draw[arr] (s2) -- (s3);
+\draw[arr] (s3) -- (s4);
+\draw[arr] (s4) -- (s5);
+
+\draw[arr, dashed, linkblue!60] (s1.north) -- ++(0,0.40) -| node[pos=0.25, above, font=\scriptsize, text=linkblue!90] {9 shared linear operand pairs $(w_a, w_b)$ reused from Stage~1} (s4.north);
+\end{tikzpicture}
+\caption{Five-stage architecture of the $117$-gate witness circuit \texttt{aesGates} ($9 + 5 + 18 = 32$ $\mathrm{AND}$ gates; multiplicative depth~$6$). Stage~4 multiplies the nine degree-$6$ outputs of the $\F_{2^4}$ inversion core by the exact same nine pairs of Stage~1 linear forms multiplied in Stage~2.}
+\label{fig:stages}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Stage~1 ($g_0$--$g_{22}$, wires $w_8$--$w_{30}$):} $23$ $\mathrm{XOR}$ gates implementing the top linear change of basis into $\F_{2^4} \times \F_{2^4}$. All intermediate wires have ANF degree~$1$.
+\item \textbf{Stage~2 ($g_{23}$--$g_{46}$, wires $w_{31}$--$w_{54}$):} $9$ $\mathrm{AND}$ gates and $15$ $\mathrm{XOR}$ gates computing the degree-$2$ element of $\F_{2^4}$ to be inverted (specifically forming products on the nine operand pairs $(15,20)$, $(18,22)$, $(14,0)$, $(9,28)$, $(17,13)$, $(16,25)$, $(10,24)$, $(8,26)$, and $(11,23)$), producing five degree-$2$ wires $w_{50},\dots,w_{54}$.
+\item \textbf{Stage~3 ($g_{47}$--$g_{66}$, wires $w_{55}$--$w_{74}$):} $5$ $\mathrm{AND}$ gates ($w_{55}, w_{57}, w_{61}, w_{65}, w_{68}$) and $15$ $\mathrm{XOR}$ gates implementing inversion in $\F_{2^4}$, lifting the ANF degree from~$2$ to~$6$ across the nine core output wires $(w_{58}, w_{62}, w_{66}, w_{69}, w_{70}, w_{71}, w_{72}, w_{73}, w_{74})$.
+\item \textbf{Stage~4 ($g_{67}$--$g_{84}$, wires $w_{75}$--$w_{92}$):} $18$ pure $\mathrm{AND}$ gates pairing the nine degree-$6$ wires $(w_{73}, w_{66}, w_{62}, w_{72}, w_{69}, w_{58}, w_{71}, w_{74}, w_{70})$ first with $(w_{20}, w_{22}, w_0, w_{28}, w_{13}, w_{25}, w_{24}, w_{26}, w_{23})$ and then with $(w_{15}, w_{18}, w_{14}, w_9, w_{17}, w_{16}, w_{10}, w_8, w_{11})$---precisely the two halves of the Stage~2 operand pairs---raising all $18$ products to the maximal AES S-box ANF degree~$7$.
+\item \textbf{Stage~5 ($g_{85}$--$g_{116}$, wires $w_{93}$--$w_{124}$):} $28$ $\mathrm{XOR}$ gates and $4$ $\mathrm{NOT}$ gates implementing the inverse tower-field basis transformation combined with the AES affine matrix and additive constant $\mathrm{0x63}$ (realized via the four $\mathrm{XNOR}$ pairs at output bits $0,1,5,6$). All eight output bits have ANF degree~$7$.
+\end{itemize}
+
+\subsection{Equivalence of Reverse-Accumulating Evaluation}\label{sec:eval}
+The reference evaluator $\operatorname{wires}(G, x)$ computes a left fold whose step function is $v \mapsto v \mathbin{+\!+} [g.\mathrm{value}(v)]$, allocating a new list spine copying all existing wire values at every gate. While mathematically direct, reducing this definition inside the Lean~4 kernel across $256$ inputs incurs unnecessary allocation overhead.
+
+To accelerate kernel reduction without modifying the semantics, the proof defines a reversed-state accumulator $(\mathit{rev}, \ell) \in \mathrm{List}\;\mathrm{Bool} \times \N$ tracking the reversed wire list $\mathit{rev}$ together with its length~$\ell$. Define
+\[
+\operatorname{getR}(\mathit{rev}, \ell, i) := \begin{cases}
+\mathit{rev}.\mathrm{getD}(\ell - 1 - i, \mathrm{false}) & \text{if } i < \ell, \\
+\mathrm{false} & \text{otherwise},
+\end{cases}
+\]
+and define the single-gate transition $\operatorname{stepR}((\mathit{rev}, \ell), g) := (v_g :: \mathit{rev}, \ell + 1)$, where $v_g$ evaluates $g$ using $\operatorname{getR}(\mathit{rev}, \ell, \cdot)$ for wire lookups. Thus each step performs an $O(1)$ cons insertion rather than copying the prefix list.
+
+\begin{lemma}[Lookup reversal, \texttt{getD\_reverse\_eq}]\label{lem:getd-rev}
+For every list $l : \mathrm{List}\;\mathrm{Bool}$ and every index $i \in \N$,
+\[
+l.\mathrm{getD}(i, \mathrm{false}) = \operatorname{getR}(l^{\mathrm{rev}}, |l|, i).
+\]
+\end{lemma}
+\begin{proof}
+If $i < |l|$, then $|l| - 1 - i < |l^{\mathrm{rev}}| = |l|$, and reversing index $|l| - 1 - i$ yields $|l| - 1 - (|l| - 1 - i) = i$, so both sides equal $l[i]$. If $i \ge |l|$, then both sides return the default value $\mathrm{false}$.
+\end{proof}
+
+\begin{lemma}[Fold equivalence, \texttt{foldl\_stepR}]\label{lem:foldl-eq}
+For every gate list $G : \mathrm{List}\;\texttt{Gate}$ and initial wire list $v : \mathrm{List}\;\mathrm{Bool}$,
+\[
+G.\mathrm{foldl}\;\operatorname{stepR}\;(v^{\mathrm{rev}}, |v|)
+= \Bigl(\bigl(G.\mathrm{foldl}\;(\lambda u\, g \mapsto u \mathbin{+\!+} [g.\mathrm{value}(u)])\;v\bigr)^{\mathrm{rev}},\; |v| + |G|\Bigr).
+\]
+\end{lemma}
+\begin{proof}
+By structural induction on $G$. The base case $G = []$ is immediate. For $G = g :: G'$, Lemma~\ref{lem:getd-rev} implies by case analysis on $g$ that the value computed by $\operatorname{stepR}$ agrees with $g.\mathrm{value}(v)$. Since $(g.\mathrm{value}(v) :: v^{\mathrm{rev}}, |v| + 1) = ((v \mathbin{+\!+} [g.\mathrm{value}(v)])^{\mathrm{rev}}, |v \mathbin{+\!+} [g.\mathrm{value}(v)]|)$, applying the induction hypothesis to $G'$ and $v \mathbin{+\!+} [g.\mathrm{value}(v)]$ yields the desired identity because $(|v| + 1) + |G'| = |v| + (|G'| + 1)$.
+\end{proof}
+
+Setting $\operatorname{evalFast}(b_7,\dots,b_0)$ to be the first component of $\texttt{aesGates}.\mathrm{foldl}\;\operatorname{stepR}\;([b_7,\dots,b_0], 8)$, and noting that $|\mathrm{List.ofFn}\,x| = 8$, $|\texttt{aesGates}| = 117$, and $(\mathrm{List.ofFn}\,x)^{\mathrm{rev}} = [x_7,\dots,x_0]$, Lemmas~\ref{lem:getd-rev} and~\ref{lem:foldl-eq} immediately yield for every $x : \mathrm{Fin}\,8 \to \mathrm{Bool}$ and $j : \mathrm{Fin}\,8$:
+\begin{equation}\label{eq:wires-fast}
+\operatorname{wires}(\texttt{aesGates}, x).\mathrm{getD}(\texttt{aesOut}(j), \mathrm{false})
+= \operatorname{getR}\bigl(\operatorname{evalFast}(x_7,\dots,x_0),\, 125,\, \texttt{aesOut}(j)\bigr).
+\end{equation}
+
+\subsection{Bit-Vector Decoding and Exhaustive Kernel Certification}\label{sec:exhaustive}
+To link the symbolic bit-vector input $x : \mathrm{Fin}\,8 \to \mathrm{Bool}$ with the table lookup index $\operatorname{toByte}(x) = \sum_{i=0}^{7} x_i 2^i$, we establish two elementary arithmetic lemmas.
+
+\begin{lemma}[Range and bit extraction, \texttt{sum\_pow2\_lt} and \texttt{testBit\_toByte}]\label{lem:bits}
+For every $x : \mathrm{Fin}\,8 \to \mathrm{Bool}$, one has $\operatorname{toByte}(x) < 256$, and for every $k \in \{0,\dots,7\}$, $\mathrm{testBit}(\operatorname{toByte}(x), k) = x_k$.
+\end{lemma}
+\begin{proof}
+Expanding the sum over $\mathrm{Fin}\,8$ gives $\operatorname{toByte}(x) = \sum_{i=0}^{7} (\text{if } x_i \text{ then } 2^i \text{ else } 0) \le \sum_{i=0}^{7} 2^i = 255 < 256$. Rewriting the sum in Horner's nested binary form (\texttt{toByte\_horner}),
+\[
+\operatorname{toByte}(x) = 2\bigl(\cdots 2(2\tilde{x}_7 + \tilde{x}_6) + \cdots + \tilde{x}_1\bigr) + \tilde{x}_0,
+\qquad \tilde{x}_i := \mathbf{1}_{x_i = \mathrm{true}},
+\]
+repeated application of $\mathrm{testBit}(2m + \tilde{b}, 0) = b$ and $\mathrm{testBit}(2m + \tilde{b}, k + 1) = \mathrm{testBit}(m, k)$ extracts each bit $x_k$ directly for all $k \in \mathrm{Fin}\,8$.
+\end{proof}
+
+Next, define the Boolean predicate
+\begin{multline*}
+\operatorname{checkOne}(n, s) := \\
+\bigwedge_{j=0}^{7} \Bigl[\operatorname{getR}\bigl(\operatorname{evalFast}(\mathrm{testBit}(n, 7),\dots,\mathrm{testBit}(n, 0)),\, 125,\, \texttt{aesOut}(j)\bigr) == \mathrm{testBit}(s, j)\Bigr],
+\end{multline*}
+and the recursive slice checker given by $\operatorname{checkSlice}(\mathrm{off}, [] ) = \mathrm{true}$ and
+\[
+\operatorname{checkSlice}(\mathrm{off}, s :: ss) = \operatorname{checkOne}(\mathrm{off}, s) \wedge \operatorname{checkSlice}(\mathrm{off} + 1, ss).
+\]
+By a direct induction on $ss$ (\texttt{checkSlice\_spec}), if $\operatorname{checkSlice}(\mathrm{off}, ss) = \mathrm{true}$ and $k < |ss|$, then $\operatorname{checkOne}(\mathrm{off} + k, ss.\mathrm{getD}(k, 0)) = \mathrm{true}$.
+
+Splitting the $256$-element table \texttt{sboxTable} into sixteen slices of length~$16$---where $|\texttt{sboxTable}| = 256$ is certified by proving $|\texttt{sboxTable}.\mathrm{drop}\;240| = 16$ via \texttt{decide} and applying \texttt{omega}---the Lean~4 kernel evaluates the sixteen lemmas
+\[
+\texttt{chk\_}r : \operatorname{checkSlice}\bigl(16r,\, (\texttt{sboxTable}.\mathrm{drop}\;16r).\mathrm{take}\;16\bigr) = \mathrm{true}
+\qquad (r = 0, 1, \dots, 15)
+\]
+by \texttt{decide}. For any $n < 256$, writing $n = 16 \lfloor n/16 \rfloor + (n \bmod 16)$ and dispatching over the $16$ possible values of $\lfloor n/16 \rfloor \in \{0,\dots,15\}$ yields $\operatorname{checkOne}(n, \texttt{sboxTable}.\mathrm{getD}(n, 0)) = \mathrm{true}$ (\texttt{check\_all}).
+
+\subsection{Assembly of the Main Theorem}\label{sec:assembly}
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Supply the witness pair $(\texttt{aesGates}, \texttt{aesOut})$.
+\begin{enumerate}
+\item \emph{Correctness.} Given arbitrary $x : \mathrm{Fin}\,8 \to \mathrm{Bool}$ and $j : \mathrm{Fin}\,8$, Lemma~\ref{lem:bits} gives $n := \operatorname{toByte}(x) < 256$ and $\mathrm{testBit}(n, k) = x_k$ for all $k \in \{0,\dots,7\}$. Instantiating \texttt{check\_all} at $n$ and projecting to coordinate $j$ gives
+\[
+\operatorname{getR}\bigl(\operatorname{evalFast}(x_7,\dots,x_0),\, 125,\, \texttt{aesOut}(j)\bigr)
+= \mathrm{testBit}\bigl(\texttt{sboxTable}.\mathrm{getD}(\operatorname{toByte}(x), 0),\, j\bigr).
+\]
+Rewriting the left-hand side by~\eqref{eq:wires-fast} proves $\operatorname{Computes}(\texttt{aesGates}, \texttt{aesOut})$.
+\item \emph{AND-gate bound.} The lemma \texttt{andCount\_ok} verifies $\operatorname{andCount}(\texttt{aesGates}) \le 32$ directly by kernel evaluation (\texttt{decide}); in fact equality holds, $\operatorname{andCount}(\texttt{aesGates}) = 32$.
+\end{enumerate}
+Hence \texttt{Upper} holds.
+\end{proof}
+
+\begin{remark}[Independence from \texttt{native\_decide}]
+Every ground computation in the proof---the sixteen slices \texttt{chk\_00}--\texttt{chk\_15}, the tail length check \texttt{sbox\_len}, the gate list length check $|\texttt{aesGates}| = 117$, and the gate count \texttt{andCount\_ok}---is discharged by the kernel tactic \texttt{decide}. Thus the trusted computing base contains only Lean~4's kernel (and its independent comparator kernels), with no compiler-execution axiom (\texttt{Lean.ofReduceBool}).
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+\paragraph{Artifact and target provenance.}
+The verified Lean~4 solution is archived in the OpenProblems repository at \texttt{proofs/CS-C-CRYP-0020.upper.lean} (369 lines, merged via PR~\#1150~\cite{br_pr1150} on December~26, 2026) and targets the proposition
+\[
+\texttt{Boundless.Problems.Zip.AesSboxMultiplicativeComplexity.Upper}
+\]
+defined in the pre-existing Boundless Research platform formalization (\texttt{AGENTS.txt}~\S8.2). The proof file declares \texttt{theorem BR.solution : Upper} with no \texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_decide}, or \texttt{set\_option} directives, and depends exclusively on the standard axioms
+\[
+\texttt{[propext, Classical.choice, Quot.sound]}.
+\]
+The file compiles cleanly under Lean~4 \texttt{v4.36.0} with \texttt{-DwarningAsError=true}.
+
+\paragraph{Cloud comparator verification.}
+Statement preservation and kernel soundness were independently verified in GitHub Actions via Lean FRO's \texttt{lake comparator --paranoid} workflow (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51877663236}{Actions run~51877663236}, conclusion: \texttt{success}, completed December~26, 2026 at 01:36:23~UTC):
+\begin{itemize}
+\item Head SHA: \texttt{f59204df7f688e5068a70f355fff58ccdbf526c8}
+\item Merged commit: \texttt{08f6705046c5c20e13481a5676ce14f9896c5b5b}
+\end{itemize}
+As recorded in the PR verification log~\cite{br_pr1150}, the comparator accepted the proof on all six checking kernels and rejected negated-target, wrong-track, \texttt{True}-replacement, and extra-axiom mutants.
+
+\paragraph{Independent structural and truth-table cross-check.}
+In preparing this report (without executing contributor Lean code locally), the gate list \texttt{aesGates} and the $256$-byte constant \texttt{sboxTable} were parsed textually and cross-checked in Python against the algebraic FIPS~197 definition of the AES S-box ($\F_{2^8}$ inversion modulo $t^8+t^4+t^3+t+1$ followed by the standard affine transformation with constant $\mathrm{0x63}$), confirming exact agreement on all $256$ inputs, causality of every wire reference, the exact gate breakdown ($81$ $\mathrm{XOR}$, $32$ $\mathrm{AND}$, $4$ $\mathrm{NOT}$, $0$ $\mathrm{const}$), fan-out-$1$ $\mathrm{XNOR}$ pairing, depths ($28$ raw, $27$ $\mathrm{XNOR}$-merged, $6$ multiplicative), and the ANF degrees across all five stages.
+
+\paragraph{Authorship, AI disclosure, and sponsorship.}
+Per \texttt{AGENTS.txt}~\S8, primary credit for the Lean~4 formal proof submission belongs to \texttt{tonerio} (\href{https://github.com/tonerio}{@tonerio}, \texttt{research@tonerio.org}), while credit for the underlying $32$-AND / $115$-gate circuit and $113$-gate linear minimization belongs to J.~Boyar, R.~Peralta~\cite{boyar2009}, and \c{C}.~\c{C}al\i k~\cite{peralta_cmt}. The contributor disclosed the use of Gemini (Google DeepMind) and Claude (Anthropic) as coding agents in preparing and auditing the PR; no automated theorem prover other than Lean~4 was used, and AI systems are not listed as authors. No external problem sponsor or bounty is registered for \texttt{CS-C-CRYP-0020} in \texttt{site/data/sponsors.json}, \texttt{site/data/bounties.json}, or the problem metadata.
+
+\paragraph{Scope reminder.}
+This report certifies only the \texttt{upper} track ($\mathrm{MC}(S) \le 32$). The catalogue's \texttt{Goal} proposition ($\mathrm{MC}(S) \le 31$) is not claimed here; as recorded in the problem catalogue and scope note, explicit $29$-AND~\cite{umizame2026} and $28$-AND~\cite{nist_circuits} circuits have been publicly announced in 2026, leaving the optimality of $28$ $\mathrm{AND}$ gates (whether $27$ suffice) open.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
