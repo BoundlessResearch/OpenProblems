@@ -818,6 +818,8 @@
     if (anchor) setTimeout(() => { const s = document.getElementById("sec-" + anchor); if (s) s.scrollIntoView(); }, 60);
   };
 
+  const SAFE_DOI_RE = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/;
+
   function creditNodes(pr) {
     const real = (a) => { const hd = typeof a === "string" ? a : a && a.handle; return hd && hd !== "unknown" && hd !== "example-handle"; };
     const authors = (Array.isArray(pr.authors) && pr.authors.length ? pr.authors : [{ handle: pr.handle }]).filter(real);
@@ -830,6 +832,15 @@
         target: "_blank",
         rel: "noopener noreferrer",
         text: t("p.preprint"),
+      }));
+    }
+    if (typeof pr.doi === "string" && SAFE_DOI_RE.test(pr.doi)) {
+      nodes.push(h("a", {
+        class: "chip",
+        href: "https://doi.org/" + pr.doi,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        text: t("p.doi") + ": " + pr.doi,
       }));
     }
     if (typeof pr.comparatorUrl === "string" && /^https:\/\/(github\.com\/BoundlessResearch\/OpenProblems\/actions\/runs\/[0-9]+|comparator\.live\.lean-lang\.org\/)/.test(pr.comparatorUrl)) {
@@ -1691,6 +1702,8 @@
         sponsorSummary: typeof raw.sponsorSummary === "string" ? raw.sponsorSummary : "",
         handle: typeof raw.handle === "string" ? raw.handle : "",
         authors: Array.isArray(raw.authors) ? raw.authors : [],
+        doi: typeof raw.doi === "string" && SAFE_DOI_RE.test(raw.doi) ? raw.doi : "",
+        conceptDoi: typeof raw.conceptDoi === "string" && SAFE_DOI_RE.test(raw.conceptDoi) ? raw.conceptDoi : "",
         comparatorUrl: typeof raw.comparatorUrl === "string" && SAFE_COMP_RE.test(raw.comparatorUrl) ? raw.comparatorUrl : "",
       });
     };
@@ -1708,6 +1721,7 @@
           pdf: pr.preprint,
           handle: pr.handle || "",
           authors: pr.authors || [],
+          doi: pr.doi || "",
           comparatorUrl: pr.comparatorUrl || "",
         });
       }
@@ -1785,6 +1799,15 @@
         rel: "noopener noreferrer",
         text: t("preprints.pdf"),
       }));
+      if (item.doi) {
+        chips.push(h("a", {
+          class: "chip",
+          href: "https://doi.org/" + item.doi,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: t("p.doi") + ": " + item.doi,
+        }));
+      }
       if (item.dir) {
         chips.push(h("a", {
           class: "chip",
@@ -1801,6 +1824,58 @@
           text: t("preprints.readme"),
         }));
       }
+      const bibBtn = h("button", {
+        type: "button",
+        class: "chip",
+        text: t("preprints.copyBibtex"),
+        onclick: async () => {
+          const citeKey = "BR:" + (item.dir ? item.dir.replace(/^preprints\//, "") : item.problem);
+          const authorList = (Array.isArray(item.authors) && item.authors.length
+            ? item.authors.map((a) => (typeof a === "string" ? a : (a && a.handle) || "")).filter((s) => s && s !== "unknown" && s !== "example-handle")
+            : (item.handle && item.handle !== "unknown" && item.handle !== "example-handle" ? [item.handle] : [])
+          );
+          if (authorList.indexOf("Boundless Research Team") < 0) authorList.push("{Boundless Research Team}");
+          const yearMatch = (item.publishedAt || item.date || "").match(/\b(20\d{2})\b/);
+          const year = yearMatch ? yearMatch[1] : String(new Date().getUTCFullYear());
+          const url = item.doi ? ("https://doi.org/" + item.doi) : (REPO_BASE + "/blob/main/" + item.pdf);
+          const cleanTitle = (item.title || item.problem).replace(/[{}]/g, "");
+          const lines = [
+            "@misc{" + citeKey + ",",
+            "  author = {" + authorList.join(" and ") + "},",
+            "  title = {{" + cleanTitle + "}},",
+            "  howpublished = {Boundless Research OpenProblems Technical Report},",
+            "  year = {" + year + "},",
+          ];
+          if (item.doi) lines.push("  doi = {" + item.doi + "},");
+          lines.push("  url = {" + url + "}");
+          lines.push("}");
+          const bib = lines.join("\n");
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(bib);
+            } else {
+              const ta = document.createElement("textarea");
+              ta.value = bib;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              document.body.removeChild(ta);
+            }
+            const origLabel = t("preprints.copyBibtex");
+            bibBtn.textContent = t("preprints.copiedBibtex");
+            setTimeout(() => { bibBtn.textContent = origLabel; }, 1600);
+          } catch (_) {
+            bibBtn.textContent = origLabelFallback(bib);
+          }
+        },
+      });
+      function origLabelFallback(bib) {
+        window.prompt("BibTeX:", bib);
+        return t("preprints.copyBibtex");
+      }
+      chips.push(bibBtn);
       if (item.comparatorUrl) {
         chips.push(h("a", {
           class: "chip",

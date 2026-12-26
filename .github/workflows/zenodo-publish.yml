@@ -1,0 +1,153 @@
+name: Publish Preprints to Zenodo
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "preprints/**/article.pdf"
+  workflow_dispatch:
+    inputs:
+      problem_id:
+        description: "Optional problem ID filter (e.g. CS-D-LANG-0148)"
+        required: false
+        default: ""
+        type: string
+      max_count:
+        description: "Maximum preprints to publish in this run"
+        required: false
+        default: "1"
+        type: string
+      dry_run:
+        description: "Dry run (print payload without publishing to Zenodo)"
+        required: false
+        default: false
+        type: boolean
+      base_url:
+        description: "Zenodo base URL"
+        required: false
+        default: "https://zenodo.org"
+        type: choice
+        options:
+          - "https://zenodo.org"
+          - "https://sandbox.zenodo.org"
+
+concurrency:
+  group: main-catalog-write
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  publish-zenodo:
+    if: ${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(zenodo):')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      published: ${{ steps.commit.outputs.published }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Publish eligible preprints to Zenodo
+        id: zenodo
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          INPUT_PROBLEM_ID: ${{ github.event.inputs.problem_id }}
+          INPUT_MAX_COUNT: ${{ github.event.inputs.max_count }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          INPUT_BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "push" ]; then
+            if [ -z "${BEFORE_SHA}" ] || [ "${BEFORE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+              CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "${HEAD_SHA}" -- 'preprints/*/article.pdf' || true)"
+            else
+              CHANGED_FILES="$(git diff --name-only "${BEFORE_SHA}" "${HEAD_SHA}" -- 'preprints/*/article.pdf' || true)"
+            fi
+            if [ -z "${CHANGED_FILES}" ]; then
+              echo "No changed preprints/*/article.pdf files detected."
+              echo "published_count=0" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "Changed preprint PDFs:"
+            echo "${CHANGED_FILES}"
+            mapfile -t PDF_LIST <<< "${CHANGED_FILES}"
+            python3 tools/publish_zenodo.py \
+              --base-url "https://zenodo.org" \
+              --community "boundless-research-openproblems" \
+              --max-count 10 \
+              --files "${PDF_LIST[@]}"
+          else
+            ARGS=(
+              --base-url "${INPUT_BASE_URL:-https://zenodo.org}"
+              --community "boundless-research-openproblems"
+              --max-count "${INPUT_MAX_COUNT:-1}"
+            )
+            if [ -n "${INPUT_PROBLEM_ID:-}" ]; then
+              ARGS+=(--problem "${INPUT_PROBLEM_ID}")
+            fi
+            if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+              ARGS+=(--dry-run)
+            fi
+            python3 tools/publish_zenodo.py "${ARGS[@]}"
+          fi
+
+      - name: Commit and push minted DOI metadata
+        id: commit
+        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true' }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- site/data/preprints.json site/data/solved.json site/data/p preprints; then
+            echo "published=false" >> "${GITHUB_OUTPUT}"
+            echo "No metadata changes to commit."
+            exit 0
+          fi
+          python3 tools/validate_problem.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Save our exact patch so concurrent pushes on main can never lose minted DOIs
+          git diff -- site/data/preprints.json site/data/solved.json site/data/p preprints > /tmp/zenodo.patch
+          git add -- site/data/preprints.json site/data/solved.json site/data/p preprints
+          git commit -m "chore(zenodo): register Zenodo DOI metadata"
+
+          for attempt in 1 2 3 4; do
+            if git push origin HEAD:main; then
+              echo "published=true" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "Push raced on attempt ${attempt}; fetching and rebasing onto origin/main..."
+            git fetch origin main
+            if git rebase origin/main; then
+              continue
+            fi
+            git rebase --abort || true
+            git reset --hard origin/main
+            git apply --3way /tmp/zenodo.patch
+            git add -- site/data/preprints.json site/data/solved.json site/data/p preprints
+            git commit -m "chore(zenodo): register Zenodo DOI metadata"
+            sleep 3
+          done
+          echo "Failed to push Zenodo DOI metadata after 4 attempts" >&2
+          exit 1
+
+  deploy-pages:
+    needs: [publish-zenodo]
+    if: ${{ needs.publish-zenodo.outputs.published == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

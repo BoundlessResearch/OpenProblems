@@ -1,0 +1,963 @@
+#!/usr/bin/env python3
+"""Publish Boundless Research preprints to Zenodo and record minted DOIs.
+
+Uses only Python 3.12 stdlib (no third-party packages required).
+Implements Zenodo Legacy Deposit API for DOI reservation/minting/versioning
+plus InvenioRDM community verification/attachment post-publish.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import html
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_BLOB_BASE = "https://github.com/BoundlessResearch/OpenProblems/blob/main"
+PREPRINTS_JSON = REPO_ROOT / "site" / "data" / "preprints.json"
+SOLVED_JSON = REPO_ROOT / "site" / "data" / "solved.json"
+INDEX_JSON = REPO_ROOT / "site" / "data" / "index.json"
+TAXONOMY_JSON = REPO_ROOT / "site" / "data" / "taxonomy.json"
+PROBLEM_DATA_DIR = REPO_ROOT / "site" / "data" / "p"
+PREPRINTS_README = REPO_ROOT / "preprints" / "README.md"
+
+USER_AGENT = "BoundlessResearch-OpenProblems/1.0 (+https://github.com/BoundlessResearch/OpenProblems)"
+PLACEHOLDER_HANDLES = {"", "unknown", "example-handle", "none"}
+RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
+DOI_RE = re.compile(r"^10\.\d{4,9}/[-._;()/:A-Za-z0-9]+$")
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def normalize_date(published_at: str, date_str: str) -> str:
+    if isinstance(published_at, str) and re.match(r"^\d{4}-\d{2}-\d{2}", published_at.strip()):
+        return published_at.strip()[:10]
+    if isinstance(date_str, str):
+        s = date_str.strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}", s):
+            return s[:10]
+        for fmt in ("%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y"):
+            try:
+                return dt.datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+            except ValueError:
+                continue
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+
+
+def _strip_latex_commands(text: str) -> str:
+    """Convert common LaTeX markup in an abstract into clean plain text."""
+    # Remove LaTeX comments (unescaped %)
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r"(?<!\\)%.*$", "", line)
+        lines.append(line)
+    s = "\n".join(lines)
+
+    # Replace \href{url}{label} -> label (url) or label
+    s = re.sub(r"\\href\{[^}]*\}\{([^}]*)\}", r"\1", s)
+    # Remove citations cleanly
+    s = re.sub(r"~?\\cite(?:\[[^\]]*\])?\{[^}]*\}", "", s)
+    s = re.sub(r"~?\\(?:eq)?ref\{[^}]*\}", "", s)
+
+    # Unwrap common formatting commands (iterate to handle nesting)
+    unwrap_re = re.compile(
+        r"\\(?:texttt|emph|textbf|textit|textrm|textsf|mathrm|mathbf|mathit|mathbb|mathcal|operatorname|mbox|text)\{([^{}]*)\}"
+    )
+    for _ in range(5):
+        new_s = unwrap_re.sub(r"\1", s)
+        if new_s == s:
+            break
+        s = new_s
+
+    # Handle \bigl, \bigr, \left, \right, spacing commands
+    s = re.sub(r"\\(?:bigl|bigr|Bigl|Bigr|biggl|biggr|left|right)\b", "", s)
+    s = s.replace("~", " ")
+    s = re.sub(r"\\[,;:! ]", " ", s)
+    s = s.replace("\\$", "$").replace("\\%", "%").replace("\\&", "&").replace("\\_", "_")
+    s = s.replace("\\{", "{").replace("\\}", "}")
+    s = s.replace("---", "—").replace("--", "–")
+
+    # Common math symbols -> Unicode
+    replacements = {
+        r"\le": "≤",
+        r"\leq": "≤",
+        r"\ge": "≥",
+        r"\geq": "≥",
+        r"\neq": "≠",
+        r"\ne": "≠",
+        r"\approx": "≈",
+        r"\equiv": "≡",
+        r"\sim": "∼",
+        r"\Rightarrow": "⇒",
+        r"\Longrightarrow": "⟹",
+        r"\implies": "⟹",
+        r"\iff": "⟺",
+        r"\leftrightarrow": "↔",
+        r"\to": "→",
+        r"\rightarrow": "→",
+        r"\mapsto": "↦",
+        r"\cdot": "·",
+        r"\times": "×",
+        r"\infty": "∞",
+        r"\in": "∈",
+        r"\notin": "∉",
+        r"\subseteq": "⊆",
+        r"\subset": "⊂",
+        r"\cup": "∪",
+        r"\cap": "∩",
+        r"\forall": "∀",
+        r"\exists": "∃",
+        r"\bot": "⊥",
+        r"\top": "⊤",
+        r"\lambda": "λ",
+        r"\beta": "β",
+        r"\alpha": "α",
+        r"\gamma": "γ",
+        r"\delta": "δ",
+        r"\epsilon": "ε",
+        r"\varepsilon": "ε",
+        r"\omega": "ω",
+        r"\Omega": "Ω",
+        r"\pi": "π",
+        r"\sigma": "σ",
+        r"\tau": "τ",
+        r"\phi": "φ",
+        r"\theta": "θ",
+        r"\mu": "μ",
+        r"\nu": "ν",
+        r"\ell": "ℓ",
+        r"\dots": "…",
+        r"\cdots": "⋯",
+        r"\ldots": "…",
+    }
+    for tex, uni in sorted(replacements.items(), key=lambda kv: -len(kv[0])):
+        s = re.sub(re.escape(tex) + r"(?![A-Za-z])", uni, s)
+
+    # Remove remaining simple math delimiters and empty braces
+    s = s.replace("$", "")
+    # Collapse braces around numbers like 2{,}843 -> 2,843
+    s = re.sub(r"\{([^{}]{1,12})\}", r"\1", s)
+    # Remove any leftover backslash control words (keep content if simple)
+    s = re.sub(r"\\[A-Za-z]+\*?", "", s)
+    # Remove stray braces
+    s = s.replace("{", "").replace("}", "")
+
+    # Normalize paragraphs
+    paras = []
+    for raw_p in re.split(r"\n\s*\n", s):
+        cleaned = re.sub(r"\s+", " ", raw_p).strip()
+        if cleaned:
+            paras.append(cleaned)
+    return "\n\n".join(paras)
+
+
+def extract_abstract_html(preprint_dir: Path, entry: dict[str, Any]) -> str:
+    main_tex = preprint_dir / "build" / "source" / "main.tex"
+    if main_tex.is_file():
+        tex = main_tex.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", tex, flags=re.DOTALL)
+        if m:
+            plain = _strip_latex_commands(m.group(1))
+            if plain:
+                return "\n".join(f"<p>{html.escape(p)}</p>" for p in plain.split("\n\n"))
+    title = html.escape(str(entry.get("title", "")))
+    pid = html.escape(str(entry.get("problem", "")))
+    track = html.escape(str(entry.get("track", "whole")))
+    return (
+        f"<p>Machine-verified Lean 4 technical report for Boundless Research Open Problem "
+        f"<code>{pid}</code> (track <code>{track}</code>): {title}.</p>"
+    )
+
+
+def build_description_html(
+    entry: dict[str, Any],
+    proof_rec: dict[str, Any] | None,
+    abstract_html: str,
+) -> str:
+    pid = str(entry.get("problem", "")).strip()
+    track = str(entry.get("track", "whole")).strip()
+    status = str(entry.get("status", "solved")).strip()
+    pdf_path = str(entry.get("pdf", "")).strip()
+    comp_url = str(entry.get("comparatorUrl", "")).strip()
+    provenance = str(entry.get("provenance", "")).strip()
+    sponsor = str(entry.get("sponsorSummary", "")).strip()
+    proof_file = str(proof_rec.get("file", "")).strip() if proof_rec else ""
+
+    items = [
+        f"<li><strong>Problem ID:</strong> <code>{html.escape(pid)}</code> (track: <code>{html.escape(track)}</code>)</li>",
+        f"<li><strong>Verification Status:</strong> {html.escape(status)} (Lean 4)</li>",
+    ]
+    if comp_url.startswith("https://"):
+        items.append(
+            f'<li><strong>Formal Verification Log:</strong> <a href="{html.escape(comp_url, quote=True)}">{html.escape(comp_url)}</a></li>'
+        )
+    if pdf_path:
+        pdf_url = f"{REPO_BLOB_BASE}/{pdf_path}"
+        items.append(
+            f'<li><strong>GitHub Preprint Archive:</strong> <a href="{html.escape(pdf_url, quote=True)}">{html.escape(pdf_url)}</a></li>'
+        )
+    if proof_file:
+        proof_url = f"{REPO_BLOB_BASE}/{proof_file}"
+        items.append(
+            f'<li><strong>Lean 4 Proof Source:</strong> <a href="{html.escape(proof_url, quote=True)}">{html.escape(proof_url)}</a></li>'
+        )
+    if provenance:
+        items.append(f"<li><strong>Provenance &amp; AI Disclosure:</strong> {html.escape(provenance)}</li>")
+    if sponsor:
+        items.append(f"<li><strong>Problem Sponsor:</strong> {html.escape(sponsor)}</li>")
+    items.append(
+        "<li><strong>License &amp; Standing:</strong> CC BY-NC-SA 4.0 (non-commercial; see repository LICENSE). "
+        "Publication of this technical report documents a verified formal proof and preserves primary author, "
+        "inventor, and creator standing per <code>AGENTS.txt</code> §8.</li>"
+    )
+    return (
+        abstract_html
+        + "\n<h3>Verification &amp; Provenance</h3>\n<ul>\n"
+        + "\n".join(items)
+        + "\n</ul>"
+    )
+
+
+def load_field_maps() -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
+    """Return (problem_id -> field_key, field_key -> (field_en, area_en))."""
+    prob_field: dict[str, str] = {}
+    field_info: dict[str, tuple[str, str]] = {}
+    if INDEX_JSON.is_file():
+        idx = json.loads(INDEX_JSON.read_text(encoding="utf-8"))
+        if isinstance(idx, list):
+            for rec in idx:
+                if isinstance(rec, dict) and rec.get("id") and rec.get("field"):
+                    prob_field[str(rec["id"])] = str(rec["field"])
+    if TAXONOMY_JSON.is_file():
+        tax = json.loads(TAXONOMY_JSON.read_text(encoding="utf-8"))
+        if isinstance(tax, list):
+            for area in tax:
+                if not isinstance(area, dict):
+                    continue
+                area_en = str(area.get("en", "")).strip()
+                for f in area.get("fields") or []:
+                    if isinstance(f, dict) and f.get("key"):
+                        field_info[str(f["key"])] = (str(f.get("en", "")).strip(), area_en)
+    return prob_field, field_info
+
+
+def find_proof_record(
+    solved_data: dict[str, Any], entry: dict[str, Any]
+) -> dict[str, Any] | None:
+    proofs = solved_data.get("proofs")
+    if not isinstance(proofs, list):
+        return None
+    pdf = str(entry.get("pdf", "")).strip()
+    pid = str(entry.get("problem", "")).strip()
+    track = str(entry.get("track", "whole")).strip()
+    if pdf:
+        for pr in proofs:
+            if isinstance(pr, dict) and pr.get("preprint") == pdf:
+                return pr
+    for pr in proofs:
+        if isinstance(pr, dict) and pr.get("problem") == pid and pr.get("track", "whole") == track:
+            return pr
+    return None
+
+
+def build_creators(entry: dict[str, Any]) -> list[dict[str, str]]:
+    creators: list[dict[str, str]] = []
+    seen_names: set[str] = set()
+
+    raw_authors = entry.get("authors") if isinstance(entry.get("authors"), list) else []
+    candidates: list[dict[str, Any]] = []
+    for a in raw_authors:
+        if isinstance(a, dict):
+            candidates.append(a)
+        elif isinstance(a, str):
+            candidates.append({"handle": a})
+    if not candidates and entry.get("handle"):
+        candidates.append({"handle": str(entry["handle"])})
+
+    for cand in candidates:
+        handle = str(cand.get("handle") or cand.get("name") or "").strip()
+        if handle.lower() in PLACEHOLDER_HANDLES:
+            continue
+        if handle in seen_names:
+            continue
+        seen_names.add(handle)
+        affs = cand.get("affiliations")
+        if isinstance(affs, list) and affs:
+            affiliation = ", ".join(str(x).strip() for x in affs if str(x).strip())
+        elif isinstance(affs, str) and affs.strip():
+            affiliation = affs.strip()
+        else:
+            affiliation = "Boundless Research Contributor"
+        item: dict[str, str] = {"name": handle, "affiliation": affiliation}
+        orcid = str(cand.get("orcid") or "").strip()
+        if orcid:
+            item["orcid"] = orcid
+        creators.append(item)
+
+    if "Boundless Research Team" not in seen_names:
+        creators.append({"name": "Boundless Research Team", "affiliation": "Boundless Research"})
+    return creators
+
+
+def build_metadata(
+    entry: dict[str, Any],
+    proof_rec: dict[str, Any] | None,
+    abstract_html: str,
+    community_slug: str,
+    prob_field: dict[str, str],
+    field_info: dict[str, tuple[str, str]],
+) -> dict[str, Any]:
+    pid = str(entry.get("problem", "")).strip()
+    track = str(entry.get("track", "whole")).strip()
+    pdf_path = str(entry.get("pdf", "")).strip()
+    comp_url = str(entry.get("comparatorUrl", "")).strip()
+    proof_file = str(proof_rec.get("file", "")).strip() if proof_rec else ""
+
+    keywords_raw = [
+        "Boundless Research",
+        "OpenProblems",
+        "Lean 4",
+        "Formal Verification",
+        pid,
+        track,
+    ]
+    fkey = prob_field.get(pid)
+    if fkey and fkey in field_info:
+        fen, _area_en = field_info[fkey]
+        if fen:
+            keywords_raw.append(fen)
+    keywords: list[str] = []
+    seen_kw: set[str] = set()
+    for kw in keywords_raw:
+        k = kw.strip()
+        if k and k.lower() not in seen_kw:
+            seen_kw.add(k.lower())
+            keywords.append(k)
+
+    related: list[dict[str, str]] = []
+    if pdf_path:
+        related.append(
+            {
+                "identifier": f"{REPO_BLOB_BASE}/{pdf_path}",
+                "relation": "isIdenticalTo",
+                "resource_type": "publication-preprint",
+            }
+        )
+    if proof_file and (REPO_ROOT / proof_file).is_file():
+        related.append(
+            {
+                "identifier": f"{REPO_BLOB_BASE}/{proof_file}",
+                "relation": "isSupplementedBy",
+                "resource_type": "software",
+            }
+        )
+    if comp_url.startswith("https://"):
+        related.append(
+            {
+                "identifier": comp_url,
+                "relation": "references",
+            }
+        )
+
+    provenance = str(entry.get("provenance", "")).strip()
+    sponsor = str(entry.get("sponsorSummary", "")).strip()
+    notes_parts = [
+        f"Boundless Research OpenProblems technical report for {pid} ({track}).",
+    ]
+    if provenance:
+        notes_parts.append(f"Provenance / AI disclosure: {provenance}.")
+    if sponsor:
+        notes_parts.append(f"Sponsor: {sponsor}.")
+    notes_parts.append(
+        "Licensed under CC BY-NC-SA 4.0 with additional non-commercial restrictions (see repository LICENSE). "
+        "Primary author, inventor, and creator standing is preserved per AGENTS.txt section 8."
+    )
+
+    meta: dict[str, Any] = {
+        "title": str(entry.get("title", pid)).strip(),
+        "upload_type": "publication",
+        "publication_type": "preprint",
+        "publication_date": normalize_date(
+            str(entry.get("publishedAt", "")), str(entry.get("date", ""))
+        ),
+        "description": build_description_html(entry, proof_rec, abstract_html),
+        "creators": build_creators(entry),
+        "access_right": "open",
+        "license": "cc-by-nc-sa-4.0",
+        "prereserve_doi": True,
+        "keywords": keywords,
+        "related_identifiers": related,
+        "notes": " ".join(notes_parts),
+    }
+    if community_slug:
+        meta["communities"] = [{"identifier": community_slug}]
+    return meta
+
+
+class ZenodoClient:
+    def __init__(self, base_url: str, token: str, timeout: int = 60) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.timeout = timeout
+
+    def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        data: bytes | None = None,
+        json_body: dict[str, Any] | None = None,
+        content_type: str | None = None,
+        auth: bool = True,
+        max_retries: int = 4,
+    ) -> tuple[int, Any]:
+        full_url = url if url.startswith("http") else f"{self.base_url}{url}"
+        body = data
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+        }
+        if auth:
+            headers["Authorization"] = f"Bearer {self.token}"
+        if json_body is not None:
+            body = json.dumps(json_body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        elif content_type:
+            headers["Content-Type"] = content_type
+
+        last_err: Exception | None = None
+        for attempt in range(max_retries + 1):
+            req = urllib.request.Request(full_url, data=body, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    raw = resp.read()
+                    if not raw:
+                        return resp.status, {}
+                    try:
+                        return resp.status, json.loads(raw.decode("utf-8"))
+                    except json.JSONDecodeError:
+                        return resp.status, {"raw": raw.decode("utf-8", errors="replace")}
+            except urllib.error.HTTPError as exc:
+                raw_err = exc.read().decode("utf-8", errors="replace")
+                if exc.code in RETRYABLE_HTTP_CODES and attempt < max_retries:
+                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                    try:
+                        sleep_s = float(retry_after) if retry_after else min(30.0, 2.0 ** (attempt + 1))
+                    except ValueError:
+                        sleep_s = min(30.0, 2.0 ** (attempt + 1))
+                    print(
+                        f"  [retry] HTTP {exc.code} on {method} {full_url}; sleeping {sleep_s:.1f}s (attempt {attempt + 1}/{max_retries})",
+                        file=sys.stderr,
+                    )
+                    time.sleep(sleep_s)
+                    last_err = exc
+                    continue
+                raise RuntimeError(f"Zenodo HTTP {exc.code} on {method} {full_url}: {raw_err[:1200]}") from exc
+            except urllib.error.URLError as exc:
+                if attempt < max_retries:
+                    sleep_s = min(30.0, 2.0 ** (attempt + 1))
+                    print(
+                        f"  [retry] URLError on {method} {full_url}: {exc}; sleeping {sleep_s:.1f}s",
+                        file=sys.stderr,
+                    )
+                    time.sleep(sleep_s)
+                    last_err = exc
+                    continue
+                raise RuntimeError(f"Zenodo URLError on {method} {full_url}: {exc}") from exc
+        raise RuntimeError(f"Zenodo request exhausted retries on {method} {full_url}: {last_err}")
+
+    def resolve_community_uuid(self, slug: str) -> str:
+        _, payload = self._request("GET", f"/api/communities/{urllib.parse.quote(slug)}", auth=False)
+        cid = str(payload.get("id", "")).strip()
+        if not cid:
+            raise RuntimeError(f"Community '{slug}' did not return an id: {payload}")
+        return cid
+
+    def upload_to_bucket(self, bucket_url: str, filename: str, file_path: Path) -> dict[str, Any]:
+        safe_name = urllib.parse.quote(filename)
+        url = f"{bucket_url.rstrip('/')}/{safe_name}"
+        raw = file_path.read_bytes()
+        _, payload = self._request(
+            "PUT", url, data=raw, content_type="application/octet-stream", auth=True
+        )
+        return payload
+
+    def publish_new_record(
+        self,
+        metadata: dict[str, Any],
+        pdf_path: Path,
+        pdf_upload_name: str,
+        lean_path: Path | None,
+    ) -> dict[str, Any]:
+        _, dep = self._request("POST", "/api/deposit/depositions", json_body={})
+        dep_id = dep["id"]
+        bucket_url = dep["links"]["bucket"]
+        prereserved = (
+            dep.get("metadata", {}).get("prereserve_doi", {}).get("doi")
+            if isinstance(dep.get("metadata"), dict)
+            else None
+        )
+        print(f"  Created draft deposition id={dep_id} (prereserve_doi={prereserved})")
+
+        self.upload_to_bucket(bucket_url, pdf_upload_name, pdf_path)
+        print(f"  Uploaded PDF: {pdf_upload_name} ({pdf_path.stat().st_size} bytes)")
+        if lean_path and lean_path.is_file():
+            self.upload_to_bucket(bucket_url, lean_path.name, lean_path)
+            print(f"  Uploaded Lean proof: {lean_path.name} ({lean_path.stat().st_size} bytes)")
+
+        self._request("PUT", f"/api/deposit/depositions/{dep_id}", json_body={"metadata": metadata})
+        print(f"  Updated metadata for draft {dep_id}")
+
+        _, pub = self._request("POST", f"/api/deposit/depositions/{dep_id}/actions/publish")
+        return pub
+
+    def publish_new_version(
+        self,
+        old_record_id: int,
+        metadata: dict[str, Any],
+        pdf_path: Path,
+        pdf_upload_name: str,
+        lean_path: Path | None,
+    ) -> dict[str, Any]:
+        _, resp = self._request("POST", f"/api/deposit/depositions/{old_record_id}/actions/newversion")
+        latest_draft = resp.get("links", {}).get("latest_draft", "")
+        if latest_draft:
+            new_draft_id = int(latest_draft.rstrip("/").split("/")[-1])
+        else:
+            new_draft_id = int(resp["id"])
+        print(f"  Created new version draft id={new_draft_id} from record {old_record_id}")
+
+        _, draft = self._request("GET", f"/api/deposit/depositions/{new_draft_id}")
+        bucket_url = draft["links"]["bucket"]
+
+        for existing in draft.get("files") or []:
+            fid = existing.get("id")
+            if fid:
+                self._request("DELETE", f"/api/deposit/depositions/{new_draft_id}/files/{fid}")
+        print(f"  Cleared previous draft files on {new_draft_id}")
+
+        self.upload_to_bucket(bucket_url, pdf_upload_name, pdf_path)
+        print(f"  Uploaded updated PDF: {pdf_upload_name} ({pdf_path.stat().st_size} bytes)")
+        if lean_path and lean_path.is_file():
+            self.upload_to_bucket(bucket_url, lean_path.name, lean_path)
+            print(f"  Uploaded Lean proof: {lean_path.name} ({lean_path.stat().st_size} bytes)")
+
+        meta_copy = dict(metadata)
+        # Preserve version DOI allocation on new version drafts
+        meta_copy.pop("prereserve_doi", None)
+        self._request("PUT", f"/api/deposit/depositions/{new_draft_id}", json_body={"metadata": meta_copy})
+        _, pub = self._request("POST", f"/api/deposit/depositions/{new_draft_id}/actions/publish")
+        return pub
+
+    def ensure_community_attached(self, record_id: int, community_uuid: str) -> str:
+        _, rec = self._request("GET", f"/api/records/{record_id}", auth=True)
+        parent_comm = (rec.get("parent") or {}).get("communities") or {}
+        ids = set(str(x) for x in (parent_comm.get("ids") or []))
+        for ent in parent_comm.get("entries") or []:
+            if isinstance(ent, dict) and ent.get("id"):
+                ids.add(str(ent["id"]))
+        if community_uuid in ids:
+            return "already_attached"
+
+        _, resp = self._request(
+            "POST",
+            f"/api/records/{record_id}/communities",
+            json_body={"communities": [{"id": community_uuid}]},
+            auth=True,
+        )
+        # Inspect returned entries/requests for any pending inclusion request
+        req_ids: list[tuple[str, str]] = []
+        if isinstance(resp, dict):
+            for item in resp.get("processed") or []:
+                if isinstance(item, dict) and item.get("request_id"):
+                    req_ids.append((str(item["request_id"]), str(item.get("status", ""))))
+            if not req_ids and resp.get("request_id"):
+                req_ids.append((str(resp["request_id"]), str(resp.get("status", ""))))
+            for hit in resp.get("hits", {}).get("hits") or []:
+                if isinstance(hit, dict) and hit.get("id") and hit.get("type") == "community-inclusion":
+                    req_ids.append((str(hit["id"]), str(hit.get("status", ""))))
+
+        accepted_any = False
+        for req_id, status in req_ids:
+            if status.lower() != "accepted":
+                self._request(
+                    "POST",
+                    f"/api/requests/{req_id}/actions/accept",
+                    json_body={
+                        "payload": {
+                            "content": "Auto-accepted by Boundless Research OpenProblems.",
+                            "format": "html",
+                        }
+                    },
+                    auth=True,
+                )
+                accepted_any = True
+
+        # Re-verify membership
+        _, rec2 = self._request("GET", f"/api/records/{record_id}", auth=True)
+        parent_comm2 = (rec2.get("parent") or {}).get("communities") or {}
+        ids2 = set(str(x) for x in (parent_comm2.get("ids") or []))
+        for ent in parent_comm2.get("entries") or []:
+            if isinstance(ent, dict) and ent.get("id"):
+                ids2.add(str(ent["id"]))
+        if community_uuid in ids2:
+            return "attached_and_accepted" if accepted_any else "attached"
+        return f"requested_pending({resp})"
+
+
+def update_single_preprint_readme(readme_path: Path, doi: str, doi_url: str) -> bool:
+    if not readme_path.is_file():
+        return False
+    orig = readme_path.read_text(encoding="utf-8")
+    text = orig
+
+    doi_line = f"**DOI:** [{doi}]({doi_url})"
+    if re.search(r"^\*\*DOI:\*\*.*$", text, flags=re.MULTILINE):
+        text = re.sub(r"^\*\*DOI:\*\*.*$", doi_line, text, count=1, flags=re.MULTILINE)
+    elif "\n> " in text:
+        text = text.replace("\n> ", f"\n{doi_line}\n\n> ", 1)
+    else:
+        lines = text.splitlines()
+        if lines:
+            lines.insert(1, "")
+            lines.insert(2, doi_line)
+            text = "\n".join(lines) + ("\n" if orig.endswith("\n") else "")
+
+    def patch_bibtex(match: re.Match[str]) -> str:
+        block = match.group(0)
+        lines = block.splitlines()
+        new_lines: list[str] = []
+        replaced_doi = False
+        replaced_url = False
+        for line in lines:
+            if re.match(r"^\s*doi\s*=", line):
+                new_lines.append(f"  doi = {{{doi}}},")
+                replaced_doi = True
+            elif re.match(r"^\s*url\s*=", line):
+                new_lines.append(f"  url = {{{doi_url}}},")
+                replaced_url = True
+            elif line.strip() == "}" and not (replaced_doi and replaced_url):
+                # Ensure previous metadata line ends with a comma
+                if new_lines and new_lines[-1].strip() and not new_lines[-1].rstrip().endswith((",", "{")):
+                    new_lines[-1] = new_lines[-1].rstrip() + ","
+                if not replaced_doi:
+                    new_lines.append(f"  doi = {{{doi}}},")
+                if not replaced_url:
+                    new_lines.append(f"  url = {{{doi_url}}}")
+                new_lines.append(line)
+            else:
+                new_lines.append(line)
+        return "\n".join(new_lines)
+
+    text = re.sub(r"```bibtex\s*\n.*?\n```", patch_bibtex, text, count=1, flags=re.DOTALL)
+
+    if text != orig:
+        readme_path.write_text(text, encoding="utf-8")
+        return True
+    return False
+
+
+def update_preprints_index_readme(dir_basename: str, doi_url: str) -> bool:
+    if not PREPRINTS_README.is_file():
+        return False
+    orig = PREPRINTS_README.read_text(encoding="utf-8")
+    target_token = f"({dir_basename}/article.pdf)"
+    lines = orig.splitlines()
+    changed = False
+    doi_md = f" · [DOI]({doi_url})"
+    for i, line in enumerate(lines):
+        if target_token in line and line.startswith("|"):
+            # Replace existing DOI link inside Title & PDF cell, or append right after target_token
+            cleaned = re.sub(r"\s*·\s*\[DOI\]\(https://doi\.org/[^)]+\)", "", line)
+            new_line = cleaned.replace(target_token, f"{target_token}{doi_md}", 1)
+            if new_line != line:
+                lines[i] = new_line
+                changed = True
+            break
+    if changed:
+        PREPRINTS_README.write_text("\n".join(lines) + ("\n" if orig.endswith("\n") else ""), encoding="utf-8")
+    return changed
+
+
+def write_back_metadata(
+    preprints_data: list[dict[str, Any]],
+    entry: dict[str, Any],
+    solved_data: dict[str, Any],
+    *,
+    doi: str,
+    concept_doi: str,
+    record_id: int,
+    doi_url: str,
+    pdf_sha256: str,
+) -> list[str]:
+    modified: list[str] = []
+
+    entry["doi"] = doi
+    if concept_doi:
+        entry["conceptDoi"] = concept_doi
+    entry["zenodoRecordId"] = int(record_id)
+    entry["zenodoUrl"] = doi_url
+    entry["pdfSha256"] = pdf_sha256
+    PREPRINTS_JSON.write_text(json.dumps(preprints_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    modified.append(str(PREPRINTS_JSON.relative_to(REPO_ROOT)))
+
+    pdf = str(entry.get("pdf", "")).strip()
+    pid = str(entry.get("problem", "")).strip()
+    track = str(entry.get("track", "whole")).strip()
+
+    # Mirror onto solved.json
+    solved_changed = False
+    proofs = solved_data.get("proofs")
+    if isinstance(proofs, list):
+        for pr in proofs:
+            if not isinstance(pr, dict):
+                continue
+            if (pdf and pr.get("preprint") == pdf) or (
+                pr.get("problem") == pid and pr.get("track", "whole") == track
+            ):
+                if pr.get("doi") != doi or pr.get("zenodoUrl") != doi_url:
+                    pr["doi"] = doi
+                    pr["zenodoUrl"] = doi_url
+                    solved_changed = True
+                break
+    if solved_changed:
+        SOLVED_JSON.write_text(json.dumps(solved_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        modified.append(str(SOLVED_JSON.relative_to(REPO_ROOT)))
+
+    # Mirror onto site/data/p/<PROBLEM_ID>.json
+    p_json_path = PROBLEM_DATA_DIR / f"{pid}.json"
+    if pid and p_json_path.is_file():
+        p_data = json.loads(p_json_path.read_text(encoding="utf-8"))
+        p_changed = False
+        p_proofs = p_data.get("proofs")
+        if isinstance(p_proofs, list):
+            for pr in p_proofs:
+                if not isinstance(pr, dict):
+                    continue
+                if (pdf and pr.get("preprint") == pdf) or pr.get("track", "whole") == track:
+                    if pr.get("doi") != doi or pr.get("zenodoUrl") != doi_url:
+                        pr["doi"] = doi
+                        pr["zenodoUrl"] = doi_url
+                        p_changed = True
+                    break
+        if p_changed:
+            p_json_path.write_text(json.dumps(p_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            modified.append(str(p_json_path.relative_to(REPO_ROOT)))
+
+    # Update single preprint README and preprints/README.md
+    dir_rel = str(entry.get("dir", "")).strip() or str(Path(pdf).parent)
+    preprint_dir = REPO_ROOT / dir_rel
+    if update_single_preprint_readme(preprint_dir / "README.md", doi, doi_url):
+        modified.append(f"{dir_rel}/README.md")
+    if update_preprints_index_readme(Path(dir_rel).name, doi_url):
+        modified.append(str(PREPRINTS_README.relative_to(REPO_ROOT)))
+
+    return modified
+
+
+def parse_file_filter(raw_files: list[str] | None) -> set[str] | None:
+    if not raw_files:
+        return None
+    out: set[str] = set()
+    for chunk in raw_files:
+        for tok in re.split(r"[\s\r\n]+", chunk.strip()):
+            if tok:
+                out.add(tok.lstrip("./"))
+    return out or None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Publish OpenProblems preprints to Zenodo with DOIs.")
+    parser.add_argument("--base-url", default="https://zenodo.org", help="Zenodo base URL")
+    parser.add_argument(
+        "--community",
+        default="boundless-research-openproblems",
+        help="Zenodo community slug (empty string to skip)",
+    )
+    parser.add_argument("--problem", default="", help="Only process entries matching this problem ID")
+    parser.add_argument(
+        "--files",
+        nargs="*",
+        default=None,
+        help="Optional list of changed preprints/*/article.pdf paths to process",
+    )
+    parser.add_argument("--max-count", type=int, default=1, help="Max preprints to publish in one run")
+    parser.add_argument("--delay", type=float, default=2.5, help="Delay in seconds between records")
+    parser.add_argument("--dry-run", action="store_true", help="Print payload without calling Zenodo write APIs")
+    parser.add_argument("--token-env", default="ZENODO_TOKEN", help="Environment variable holding Zenodo token")
+    args = parser.parse_args()
+
+    file_filter = parse_file_filter(args.files)
+    problem_filter = args.problem.strip()
+
+    preprints_data = json.loads(PREPRINTS_JSON.read_text(encoding="utf-8"))
+    solved_data = json.loads(SOLVED_JSON.read_text(encoding="utf-8")) if SOLVED_JSON.is_file() else {}
+    prob_field, field_info = load_field_maps()
+
+    candidates: list[tuple[dict[str, Any], str, str]] = []
+    for entry in preprints_data:
+        if not isinstance(entry, dict):
+            continue
+        pid = str(entry.get("problem", "")).strip()
+        pdf_rel = str(entry.get("pdf", "")).strip()
+        if not pdf_rel or not pid:
+            continue
+        if problem_filter and pid != problem_filter:
+            continue
+        if file_filter is not None and pdf_rel not in file_filter:
+            continue
+        pdf_path = REPO_ROOT / pdf_rel
+        if not pdf_path.is_file():
+            print(f"[skip] Missing PDF on disk: {pdf_rel}", file=sys.stderr)
+            continue
+        cur_sha = sha256_file(pdf_path)
+        has_doi = isinstance(entry.get("doi"), str) and bool(DOI_RE.match(entry["doi"]))
+        if entry.get("zenodoRecordId") and has_doi and entry.get("pdfSha256") == cur_sha:
+            continue
+        action = "new_version" if entry.get("zenodoRecordId") else "new_record"
+        candidates.append((entry, cur_sha, action))
+        if len(candidates) >= max(0, args.max_count):
+            break
+
+    if not candidates:
+        print("No eligible preprints need Zenodo publishing.")
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write("published_count=0\n")
+        return 0
+
+    token = os.environ.get(args.token_env, "").strip()
+    if not args.dry_run and not token:
+        print(f"ERROR: Environment variable {args.token_env} is empty or not set.", file=sys.stderr)
+        return 2
+
+    client: ZenodoClient | None = None
+    community_uuid = ""
+    if not args.dry_run:
+        client = ZenodoClient(args.base_url, token)
+        if args.community:
+            community_uuid = client.resolve_community_uuid(args.community)
+            print(f"Resolved community '{args.community}' -> {community_uuid}")
+
+    results: list[dict[str, Any]] = []
+    published_count = 0
+
+    for idx, (entry, cur_sha, action) in enumerate(candidates):
+        pid = str(entry["problem"])
+        pdf_rel = str(entry["pdf"])
+        pdf_path = REPO_ROOT / pdf_rel
+        dir_rel = str(entry.get("dir", "")).strip() or str(Path(pdf_rel).parent)
+        preprint_dir = REPO_ROOT / dir_rel
+        proof_rec = find_proof_record(solved_data, entry)
+        lean_rel = str(proof_rec.get("file", "")).strip() if proof_rec else ""
+        lean_path = (REPO_ROOT / lean_rel) if lean_rel and (REPO_ROOT / lean_rel).is_file() else None
+        abstract_html = extract_abstract_html(preprint_dir, entry)
+        metadata = build_metadata(entry, proof_rec, abstract_html, args.community, prob_field, field_info)
+        pdf_upload_name = f"{Path(dir_rel).name}.pdf"
+
+        print(f"\n[{idx + 1}/{len(candidates)}] {action}: {pid} ({entry.get('track', 'whole')}) -> {pdf_upload_name}")
+        if args.dry_run:
+            print(
+                json.dumps(
+                    {
+                        "action": action,
+                        "base_url": args.base_url,
+                        "pdf": pdf_rel,
+                        "pdf_upload_name": pdf_upload_name,
+                        "pdf_sha256": cur_sha,
+                        "lean_file": lean_rel if lean_path else None,
+                        "metadata": metadata,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            results.append({"problem": pid, "action": action, "dry_run": True})
+            continue
+
+        assert client is not None
+        if action == "new_version":
+            pub = client.publish_new_version(
+                int(entry["zenodoRecordId"]), metadata, pdf_path, pdf_upload_name, lean_path
+            )
+        else:
+            pub = client.publish_new_record(metadata, pdf_path, pdf_upload_name, lean_path)
+
+        record_id = int(pub.get("record_id") or pub.get("id"))
+        doi = str(pub.get("doi") or (pub.get("metadata") or {}).get("doi") or "").strip()
+        concept_doi = str(pub.get("conceptdoi") or "").strip()
+        doi_url = f"https://doi.org/{doi}" if doi else str(pub.get("doi_url") or "")
+        record_html = str((pub.get("links") or {}).get("record_html") or f"{args.base_url.rstrip('/')}/records/{record_id}")
+
+        if not doi:
+            raise RuntimeError(f"Published record {record_id} did not return a DOI: {pub}")
+
+        modified_files = write_back_metadata(
+            preprints_data,
+            entry,
+            solved_data,
+            doi=doi,
+            concept_doi=concept_doi,
+            record_id=record_id,
+            doi_url=doi_url,
+            pdf_sha256=cur_sha,
+        )
+        published_count += 1
+
+        comm_status = "skipped"
+        if community_uuid:
+            try:
+                comm_status = client.ensure_community_attached(record_id, community_uuid)
+            except Exception as exc:
+                comm_status = f"WARNING_FAILED: {exc}"
+                print(f"  [warning] Community attachment failed for {record_id}: {exc}", file=sys.stderr)
+
+        summary = {
+            "problem": pid,
+            "track": entry.get("track", "whole"),
+            "action": action,
+            "record_id": record_id,
+            "doi": doi,
+            "concept_doi": concept_doi,
+            "doi_url": doi_url,
+            "record_url": record_html,
+            "community_status": comm_status,
+            "modified_files": modified_files,
+        }
+        results.append(summary)
+        print("  PUBLISHED:", json.dumps(summary, ensure_ascii=False))
+
+        if idx + 1 < len(candidates) and args.delay > 0:
+            time.sleep(args.delay)
+
+    print("\n=== Zenodo Publish Summary ===")
+    print(json.dumps(results, indent=2, ensure_ascii=False))
+
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out:
+        with open(gh_out, "a", encoding="utf-8") as fh:
+            fh.write(f"published_count={published_count}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
