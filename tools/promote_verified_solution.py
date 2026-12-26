@@ -138,6 +138,14 @@ def _recompute_stats_and_taxonomy(
     return new_stats, taxonomy
 
 
+def _sanitize_meta(val: str, max_len: int = 200) -> str:
+    s = re.sub(r"[\x00-\x1f\x7f\r\n]+", " ", str(val or ""))
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) > max_len:
+        s = s[:max_len].rstrip()
+    return s
+
+
 def _apply_urls(entry: dict, comp_url: str) -> None:
     if comp_url:
         entry["comparatorUrl"] = comp_url
@@ -151,6 +159,8 @@ def main() -> int:
     ap.add_argument("--track", default="whole", help="Track name (whole, upper, lower, regime-<key>, ...)")
     ap.add_argument("--file", default="", help="Repo-relative proof file under proofs/")
     ap.add_argument("--handle", required=True, help="Solver GitHub login")
+    ap.add_argument("--agent", default="", help="Optional disclosed AI/agent harness")
+    ap.add_argument("--model", default="", help="Optional disclosed AI/prover model(s)")
     ap.add_argument("--commit", default="", help="Optional commit SHA")
     ap.add_argument(
         "--date",
@@ -191,6 +201,8 @@ def main() -> int:
     pid = args.problem.strip()
     track = args.track.strip()
     handle = args.handle.strip()
+    agent = _sanitize_meta(args.agent)
+    model = _sanitize_meta(args.model)
     commit = args.commit.strip()
     date_str = args.date.strip()
     comp_url = args.comparator_url.strip()
@@ -258,8 +270,8 @@ def main() -> int:
         "file": proof_file,
         "kind": "disproof" if is_disproof else "proof",
         "handle": handle,
-        "agent": "",
-        "model": "",
+        "agent": agent,
+        "model": model,
         "commit": commit,
         "date": date_str,
         "disproof": is_disproof,
@@ -273,8 +285,8 @@ def main() -> int:
         "file": proof_file,
         "kind": "disproof" if is_disproof else "proof",
         "handle": handle,
-        "agent": "",
-        "model": "",
+        "agent": agent,
+        "model": model,
         "commit": commit,
         "date": date_str,
         "disproof": is_disproof,
@@ -282,8 +294,12 @@ def main() -> int:
     }
     _apply_urls(solved_entry, comp_url)
 
+    prev_p_agent = ""
+    prev_p_model = ""
     if existing_p is not None:
         prev = prob_proofs[existing_p]
+        prev_p_agent = str(prev.get("agent") or "")
+        prev_p_model = str(prev.get("model") or "")
         for preserve_key in ("preprint", "comparatorUrl", "agent", "model", "authors"):
             if preserve_key in prev and (
                 not detail_entry.get(preserve_key)
@@ -298,8 +314,12 @@ def main() -> int:
     else:
         prob_proofs.append(detail_entry)
 
+    prev_s_agent = ""
+    prev_s_model = ""
     if existing_s is not None:
         prev_s = solved_proofs[existing_s]
+        prev_s_agent = str(prev_s.get("agent") or "")
+        prev_s_model = str(prev_s.get("model") or "")
         for preserve_key in ("preprint", "comparatorUrl", "agent", "model", "authors"):
             if preserve_key in prev_s and (
                 not solved_entry.get(preserve_key)
@@ -346,6 +366,10 @@ def main() -> int:
     already_exact = (
         existing_p is not None
         and existing_s is not None
+        and str(detail_entry.get("agent") or "") == prev_p_agent
+        and str(detail_entry.get("model") or "") == prev_p_model
+        and str(solved_entry.get("agent") or "") == prev_s_agent
+        and str(solved_entry.get("model") or "") == prev_s_model
         and prob_json.get("status") == new_status
         and prob_json.get("lean") == new_lean
         and idx_row.get("status") == new_status

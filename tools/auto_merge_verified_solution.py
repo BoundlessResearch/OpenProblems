@@ -184,6 +184,129 @@ def _wait_verify_pr_runs(repo: str, expected_sha: str, max_wait_sec: int = 45) -
         time.sleep(5)
 
 
+def _sanitize_disclosure(text: str, max_len: int = 160) -> str:
+    """Strip markdown, control chars, and shell/LaTeX metacharacters from extracted AI metadata."""
+    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", str(text or ""))
+    s = re.sub(r"[*`\\${};|<>\r\n\t]+", " ", s)
+    s = re.sub(r"[\x00-\x1f\x7f]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" ,.;:-")
+    if len(s) > max_len:
+        s = s[:max_len].rstrip(" ,.;:-")
+    return s
+
+
+_DISCLOSURE_LABEL_RE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:\*\*)?"
+    r"(ai\s*/\s*prover\s*/\s*agent\s*disclosure"
+    r"|ai\s+assistance\s+disclosure"
+    r"|ai\s+disclosure"
+    r"|ai\s+assistance"
+    r"|ai\s*/\s*tools"
+    r"|ai\s+tools"
+    r"|agent"
+    r"|model)"
+    r"(?:\s*\([^)]*\))?"
+    r"(?:\*\*)?\s*:\s*(.+)$",
+    re.IGNORECASE,
+)
+
+_NEGATIVE_DISCLOSURE_RE = re.compile(
+    r"^\s*(?:none|n/a|na|no\s+ai|not\s+used|none\s+used|none\s+disclosed)\b",
+    re.IGNORECASE,
+)
+
+_KNOWN_MODELS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bGemini\s*\(\s*Google\s+DeepMind\s*\)", re.IGNORECASE), "Gemini (Google DeepMind)"),
+    (re.compile(r"\bGoogle\s+Gemini\b", re.IGNORECASE), "Google Gemini"),
+    (re.compile(r"\bGemini(?:\s+[0-9]+(?:\.[0-9]+)?(?:\s+(?:Pro|Flash|Ultra))?)?\b", re.IGNORECASE), ""),
+    (re.compile(r"\bClaude\s+(?:Opus|Sonnet|Haiku)(?:\s+[0-9]+(?:\.[0-9]+)?)(?:\s*\(\s*Anthropic\s*\))?", re.IGNORECASE), ""),
+    (re.compile(r"\bClaude\s*\(\s*Anthropic\s*\)", re.IGNORECASE), "Claude (Anthropic)"),
+    (re.compile(r"\bClaude\b", re.IGNORECASE), "Claude"),
+    (re.compile(r"\bOpenAI\s+ChatGPT\s*/\s*Codex\s*\(\s*GPT-[0-9A-Za-z.-]+\s*\)", re.IGNORECASE), ""),
+    (re.compile(r"\bGPT-[0-9]+(?:\.[0-9]+)?[A-Za-z0-9-]*\b", re.IGNORECASE), ""),
+    (re.compile(r"\bOpenAI\s+ChatGPT\b", re.IGNORECASE), "OpenAI ChatGPT"),
+    (re.compile(r"\bDeepSeek(?:-[A-Za-z0-9.]+)?\b", re.IGNORECASE), ""),
+    (re.compile(r"\bo[134](?:-[a-z]+)?\b"), ""),
+]
+
+_KNOWN_AGENTS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bClaude\s+Code\b", re.IGNORECASE), "Claude Code"),
+    (re.compile(r"\bCodex\b", re.IGNORECASE), "Codex"),
+    (re.compile(r"\bAntigravity\b", re.IGNORECASE), "Antigravity"),
+    (re.compile(r"\bCursor\b", re.IGNORECASE), "Cursor"),
+    (re.compile(r"\bcoding\s+agents?\b", re.IGNORECASE), "coding agents"),
+]
+
+
+def _append_unique(items: list[str], val: str) -> None:
+    clean = _sanitize_disclosure(val, max_len=120)
+    if not clean:
+        return
+    low = clean.lower()
+    if any(x.lower() == low or low in x.lower() for x in items):
+        return
+    items.append(clean)
+
+
+def extract_ai_disclosure(pr_body: str) -> tuple[str, str]:
+    """Extract sanitized (agent, model) strings from a PR body's AI disclosure lines."""
+    if not pr_body:
+        return "", ""
+    models: list[str] = []
+    agents: list[str] = []
+    fallback_models: list[str] = []
+    explicit_agents: list[str] = []
+    explicit_models: list[str] = []
+
+    for raw_line in str(pr_body).splitlines():
+        m = _DISCLOSURE_LABEL_RE.match(raw_line)
+        if not m:
+            continue
+        label = re.sub(r"\s+", " ", m.group(1).strip().lower())
+        val = _sanitize_disclosure(m.group(2), max_len=360)
+        if not val or _NEGATIVE_DISCLOSURE_RE.match(val):
+            continue
+        if label == "agent":
+            _append_unique(explicit_agents, val)
+            continue
+        if label == "model":
+            _append_unique(explicit_models, val)
+            continue
+
+        matched_any = False
+        for pat, canonical in _KNOWN_AGENTS:
+            am = pat.search(val)
+            if am:
+                _append_unique(agents, canonical or am.group(0))
+                matched_any = True
+        for pat, canonical in _KNOWN_MODELS:
+            mm = pat.search(val)
+            if mm:
+                tok = canonical or mm.group(0)
+                if tok.lower() == "google gemini" and any("gemini (google deepmind)" in x.lower() for x in models):
+                    continue
+                if tok.lower() == "claude" and any(x.lower().startswith("claude ") for x in models):
+                    continue
+                if tok.lower() == "gemini" and any("gemini" in x.lower() for x in models):
+                    continue
+                _append_unique(models, tok)
+                matched_any = True
+        if not matched_any:
+            first_sentence = re.split(r"(?<=[.!?])\s+", val, maxsplit=1)[0]
+            _append_unique(fallback_models, _sanitize_disclosure(first_sentence, max_len=140))
+
+    for a in explicit_agents:
+        _append_unique(agents, a)
+    for mdl in explicit_models:
+        _append_unique(models, mdl)
+    if not models and fallback_models:
+        models = fallback_models
+
+    agent_str = _sanitize_disclosure(", ".join(agents), max_len=160)
+    model_str = _sanitize_disclosure(", ".join(models), max_len=160)
+    return agent_str, model_str
+
+
 def _write_outputs(path: str, kv: dict[str, str]) -> None:
     if not path:
         return
@@ -317,6 +440,7 @@ def main() -> int:
     merged_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     comp_url = res.get("comparator_run_url") or ""
+    ai_agent, ai_model = extract_ai_disclosure(str(pr_obj.get("body") or ""))
     _write_outputs(
         args.github_output,
         {
@@ -325,6 +449,8 @@ def main() -> int:
             "comparator_url": comp_url,
             "merge_sha": merge_sha,
             "merged_date": merged_date,
+            "ai_agent": ai_agent,
+            "ai_model": ai_model,
         },
     )
 
