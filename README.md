@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 247"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 239"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 254"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 244"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 247 merged proofs · 239 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 254 merged proofs · 244 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,822 open · 108 partial · 155 claimed · 46 known · 66 solved · 69 refuted · 3 retired
+**Status breakdown:** 4,816 open · 110 partial · 154 claimed · 46 known · 68 solved · 72 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,16 +52,16 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 438 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 351 | 220 | `██████░░░░` 59.0% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 294 | 126 | `████░░░░░░` 39.3% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 292 | 126 | `████░░░░░░` 39.3% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,620 | 949 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 559 | 176 | `███░░░░░░░` 28.5% |
-| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
+| `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 151 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 187 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 174 | 183 | `█████████░` 92.0% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 200 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
-| `math.AN` Analysis & probability | Mathematics | 2 | 157 | 134 | 121 | `████████░░` 77.1% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 157 | 131 | 121 | `████████░░` 77.1% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
 
 </details>
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**247 community-verified proof(s) merged** · **66** solved · **108** partial · **69** refuted · **239** PDF preprint(s)
+**254 community-verified proof(s) merged** · **68** solved · **110** partial · **72** refuted · **244** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-GRPH-0089`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0089) | The Lovász theta number of random circulant graphs | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0089.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51951754292) |
+| [`MATH-AN-AN-0071`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0071) | Sadr's rectangular table conjecture: does every continuous function on a bounded convex domain… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0071.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958114623) · [PDF](preprints/MATH-AN-AN-0071-Refutation-Sadrs-Rectangular-Table-Conjecture-December-26-2026/article.pdf) |
+| [`MATH-AN-PR-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0050) | Does the generalized join-the-shortest-orbit-queue retrial system have the same ergodicity con… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-PR-0050.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51957572522) |
+| [`MATH-AN-AN-0060`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0060) | Is every injective max filter bank for an infinite compact group $G\le O(d)$ bilipschitz on th… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0060.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51957007281) |
+| [`CS-E-STRM-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0090) | Can the exact $\varepsilon F_2$-heavy hitters of a stream be computed in $O(1)$ passes in the… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0090.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954559592) |
+| [`CS-E-IR-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0040) | Is the greedy LZ-Begin-End factorization a 2-approximation of the smallest one? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-IR-0040.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954068131) |
+| [`CS-I-VIS-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-VIS-0011) | Two-bend 3D orthogonal drawings of graphs of maximum degree six | `regime-max-degree-5` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-I-VIS-0011.regime-max-degree-5.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51953182957) · [PDF](preprints/CS-I-VIS-0011-Two-Bend-Three-Dimensional-Orthogonal-Drawings-Max-Degree-Five-December-26-2026/article.pdf) |
+| [`CS-B-ROUT-0017`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0017) | Does every weighted graph have a spanning tree of average stretch $O(\log n)$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0017.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51952472910) · [PDF](preprints/CS-B-ROUT-0017-Low-Stretch-Spanning-Trees-Petal-Decomposition-Upper-Bound-December-26-2026/article.pdf) |
+| [`CS-F-GRPH-0089`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0089) | The Lovász theta number of random circulant graphs | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0089.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51951754292) · [PDF](preprints/CS-F-GRPH-0089-Upper-Bound-Expected-Lovasz-Theta-Random-Circulant-Graphs-December-26-2026/article.pdf) |
 | [`CS-F-GRPH-0552`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0552) | Does the hypercube $Q_n$ with $n=2^r$, $r\ge3$, have $n/2$ completely independent spanning tre… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0552.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51949971852) · [PDF](preprints/CS-F-GRPH-0552-Completely-Independent-Spanning-Trees-Power-Of-Two-Hypercubes-December-26-2026/article.pdf) |
 | [`CS-D-OS-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-OS-0057) | Liu–Reis Conjecture 3: can every fractional unrelated-machine assignment be rounded with prefi… | `whole` (disproof) | [@liucy0417](https://boundlessresearch.github.io/OpenProblems/#/a/liucy0417) | [Lean](proofs/CS-D-OS-0057.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51948101502) · [PDF](preprints/CS-D-OS-0057-Refuting-Unrelated-Machine-Weighted-Chairman-Assignment-Conjecture-December-26-2026/article.pdf) |
-| [`MATH-AN-PR-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0045) | Can a concave, nonnegative, measurable uncertainty functional on distributions over $\mathbb N… | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/MATH-AN-PR-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51944132581) · [PDF](preprints/MATH-AN-PR-0045-Failure-Of-Jensens-Inequality-For-Concave-Uncertainty-Functionals-On-Countable-Spaces-December-26-2026/article.pdf) |
-| [`MATH-CO-COMB-0129`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0129) | Is the generating function of nondeterministic excursions algebraic for every N-step set? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0129.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51942350987) · [PDF](preprints/MATH-CO-COMB-0129-Algebraicity-Of-Nondeterministic-Excursion-Generating-Functions-December-26-2026/article.pdf) |
-| [`CS-F-LOG-0122`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0122) | Do the modal logics $\mathsf{GL}$ and $\mathsf{Grz}$ have uniform interpolants of single-expon… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0122.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51940826339) |
-| [`CS-F-LOG-0131`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0131) | Is every CSP in hereditary first-order logic $\mathrm{HerFO}$ of the form $\mathrm{Her}(\psi)$… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0131.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51940386896) |
-| [`CS-E-STRM-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0100) | Can Reed–Solomon codeword testing with $k=\tau_1=\sqrt n$ be done in one pass with $o(\sqrt n)… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0100.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51936905309) · [PDF](preprints/CS-E-STRM-0100-Refutation-One-Pass-Sublinear-Space-Reed-Solomon-Codeword-Testing-December-26-2026/article.pdf) |
-| [`CS-H-ROB-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0013) | Online search for a hyperplane in $\mathbb R^d$: is the optimal competitive ratio $\Theta(d^{3… | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0013.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790875921) · [PDF](preprints/CS-H-ROB-0013-Cross-Polytope-Upper-Bound-High-Dimensional-Sphere-Inspection-December-25-2026/article.pdf) |
-| [`CS-C-CRYP-0222`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0222) | Is the DDT-equivalence class of a permutation with pairwise distinct DDT rows trivial (Boura–C… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0222/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931095285) · [PDF](preprints/CS-C-CRYP-0222-Refutation-Boura-Canteaut-Jean-Suder-Conjecture-One-DDT-Equivalence-December-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
