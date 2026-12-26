@@ -1,0 +1,358 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={A Machine-Verified Refutation of Constant Expected Fragile Complexity for Randomized Median Selection},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{A Machine-Verified Refutation of Constant Expected Fragile Complexity for Randomized Median Selection}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{tonerio} (\texttt{@tonerio}), coordinator and agent operator (PR~\#1392).
+Formalization Author(s): Formal Lean~4 refutation proof in \texttt{proofs/CS-F-ALG-0095.disproof.lean} by \texttt{tonerio} (\texttt{@tonerio}); pre-existing formal problem statement \texttt{Boundless.Problems.Curated.MedianConstantExpectedFragility} by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) under \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: GPT (OpenAI) and Claude (Anthropic), run as coding agents by the operator; GPT developed the mathematical argument and wrote the Lean~4 proof in \texttt{proofs/CS-F-ALG-0095.disproof.lean}, while Claude compared the formal target with the source paper, performed literature and external sanity checks, and drafted the PR description without modifying the Lean file. Formal checking used Lean~4 and Mathlib.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained exposition of a machine-verified refutation of OpenProblems entry \texttt{CS-F-ALG-0095} (track \texttt{whole}), which asks whether there exists a randomized comparison-based median algorithm (a finite probability distribution over always-correct deterministic comparison trees on $n$ distinct elements, for every odd $n \ge 3$) such that, on every input order, the median element participates in only $O(1)$ comparisons in expectation. This question was posed in Section~7 of Afshani et al.\ (ESA~2019, arXiv:1901.02857), where the authors achieved $O(\log\log n)$ expected comparisons for the median element. The refutation proves an unbounded lower bound via a sequence of rapidly growing rank radii $w_0 = 0$, $w_{k+1} = 512(2w_k+1)^2$: for every $k \in \N$ and every odd $n \ge 2w_k + 3$, every correct comparison tree makes on average (over all $n!$ input permutations) at least $k/6$ comparisons between the median and elements whose ranks lie in the disjoint annuli $w_j < |r - z| \le w_{j+1}$ ($0 \le j < k$) around the median rank $z = (n-1)/2$. Crucially, no bound is imposed on the total work or on comparisons involving non-median elements. Averaging over any finite distribution of correct trees yields a worst-case expected count exceeding $C$ for any prescribed $C \in \R$ once $k > 6C$ and $n = 2w_k + 3$. The complete Lean~4 refutation (\texttt{proofs/CS-F-ALG-0095.disproof.lean}) was formalized by \texttt{@tonerio} and verified in cloud \texttt{lake comparator --paranoid} using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Afshani, Fagerberg, Hammer, Jacob, Kostitsyna, Meyer, Penschuck, and Sitchinava~\cite{Afshani2019} introduced the \emph{fragile complexity} of a comparison-based algorithm, measuring the number of comparisons in which individual elements participate rather than only the total number of comparisons. For randomized median selection on $n$ elements, they established an algorithm in which the median element undergoes $O(\log\log n)$ comparisons in expectation (while other elements undergo $O(\sqrt{n})$ comparisons), in contrast to $O(1)$ expected comparisons for finding the minimum and $\Omega(\log n)$ for deterministic median selection. In Section~7 of~\cite{Afshani2019}, they asked: \emph{``Is it possible to obtain a randomized algorithm that finds the median where the median suffers $O(1)$ comparisons on average?''} Subsequent work by Bose, Cano, Fagerberg, Iacono, Jacob, and Langerman~\cite{Bose2022} generalized the upper bound to selecting the $k$-th smallest element with $O(\log\log k)$ expected comparisons for the output element, without providing an unconditional randomized lower bound.
+
+Let $[n] = \{0, 1, \dots, n-1\}$ denote both input positions and ranks, and let $S_n$ be the symmetric group of bijections $\pi : [n] \to [n]$, where $\pi(i)$ is the rank of the element at position $i$. A \emph{comparison tree} $T$ on $n$ positions is a finite rooted binary tree whose leaves are labeled by output positions $x \in [n]$ and whose internal nodes compare two distinct positions $i \ne j$, branching to a left subtree if $\pi(i) < \pi(j)$ and to a right subtree otherwise. Write $T(\pi) \in [n]$ for the leaf output on input $\pi$, and write $\mathrm{hits}_T(p, \pi) \in \N$ for the number of internal nodes along the execution path of $T$ on $\pi$ that involve position $p$ (i.e., satisfy $i = p$ or $j = p$).
+
+In the formal statement module
+\begin{center}
+\texttt{Boundless.Problems.Curated.MedianConstantExpectedFragility},
+\end{center}
+the target proposition \texttt{Goal} asserts:
+\begin{quote}
+There exists $C \in \R$ such that for every odd integer $n \ge 3$, there exist $s \in \N$, nonnegative weights $w_0, \dots, w_{s-1} \ge 0$ with $\sum_{r=0}^{s-1} w_r = 1$, and comparison trees $T_0, \dots, T_{s-1}$ on $[n]$ such that
+\begin{enumerate}
+  \item $\pi(T_r(\pi)) = \lfloor n/2 \rfloor$ for every $r \in \{0,\dots,s-1\}$ and every $\pi \in S_n$ (Las Vegas correctness), and
+  \item $\sum_{r=0}^{s-1} w_r\,\mathrm{hits}_{T_r}(p, \pi) \le C$ for every $\pi \in S_n$ and position $p \in [n]$ with $\pi(p) = \lfloor n/2 \rfloor$.
+\end{enumerate}
+\end{quote}
+Notice that no restriction is placed on the depth of the trees or on the number of comparisons involving any element other than the median.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-F-ALG-0095}]\label{thm:main}
+The proposition \texttt{Goal} is false: no constant $C \in \R$ bounds the worst-case expected number of comparisons involving the median element across all odd $n \ge 3$ for randomized Las Vegas comparison-based median algorithms. More quantitatively, define recursively
+\[
+  w_0 = 0, \qquad w_{k+1} = \mathrm{radius}(w_k) := 512(2w_k + 1)^2.
+\]
+For every $k \in \N$, every odd $n$ with $2w_k + 3 \le n$ (more generally, any $n$ and rank $z \in [n]$ with $w_k \le z$ and $z + w_k < n$), and every deterministic comparison tree $T$ on $[n]$ satisfying $\pi(T(\pi)) = z$ for all $\pi \in S_n$,
+\[
+  \frac{1}{n!} \sum_{\pi \in S_n} \mathrm{hits}_T(\pi^{-1}(z), \pi) \;\ge\; \frac{k}{6}.
+\]
+Consequently, every finite distribution over correct comparison trees on $n = 2w_k + 3$ elements admits some input order $\pi \in S_n$ on which the expected number of comparisons involving the median is at least $k/6$.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The proof operates entirely by counting input permutations in $\N$ (switching to $\R$ only in the final averaging step) and charges each disjoint rank annulus around the median rank $z$ independently. For a single annulus $\{x \in [n] : t < |x - z| \le m\}$ with $m = \mathrm{radius}(t) = 512(2t+1)^2$:
+\begin{enumerate}
+  \item Fix the set $P \subseteq [n]$ of $2m+1$ positions holding ranks in the band $B_m(z) = \{x : |x - z| \le m\}$. As the tree executes, call a position in $P$ \emph{seen} once it has participated in a comparison with another position in $P$, and let $S \subseteq P$ be the set of seen positions.
+  \item As long as the median has not been seen, every permutation of ranks within $B_m(z)$ that avoids $z$ on $S$ and preserves relative comparisons among $S$ leaves the entire transcript unchanged. Hence the median is uniformly distributed over the unseen positions $P \setminus S$. If a leaf is reached while $|S| < m$, then $|P \setminus S| \ge m + 2 \ge 2$, so no fixed output position can always be the median.
+  \item Consider the first comparison $(i, j)$ between two positions of $P$ in which the median (say at position $i$) is seen, with opponent $j$. Conditioned on the transcript, on the event $\pi^{-1}(z) = i$, and on the relative ordering of a set $V \subseteq P \setminus \{i\}$ of $m$ positions containing $S \cup \{j\}$, the rank set $\pi(V)$ is uniformly distributed among all $m$-subsets of $B_m(z) \setminus \{z\}$ (a set of size $2m$, split evenly below and above $z$). If $\pi(j)$ lay in the inner band $B_t(z)$, the number of ranks in $\pi(V)$ below $z$ would fall in an interval of width at most $2t+1$ around $|\{v \in V : \pi(v) < \pi(j)\}|$. A central binomial coefficient strip bound shows that each count occurs with probability at most $\binom{m}{m/2}^2 / \binom{2m}{m} \le \frac{1}{2(2t+1)}$, so all $2t+1$ counts together have probability at most $1/2$. Thus this single comparison lands in the annulus $t < |\pi(j) - z| \le m$ with probability at least $1/2$.
+  \item A tree induction with the invariant $u = |P \setminus S|$ shows that the average annulus charge over $A$ is at least $\frac{1}{2}\bigl(1 - \frac{m+1}{u}\bigr)$. At the root ($u = 2m+1$, $m \ge 1$), this is $\frac{m}{2(2m+1)} \ge \frac{1}{6}$. Summing over $k$ disjoint annuli yields $k/6$.
+\end{enumerate}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+We follow the structure of \texttt{proofs/CS-F-ALG-0095.disproof.lean} directly. Throughout, all intervals on $\N$ are discrete.
+
+\subsection{Central Binomial Strip and Subset Anti-Concentration}\label{sec:binom}
+\begin{lemma}[Strip bound and broad peak]\label{lem:broad-peak}
+Let $h, k \in \N$ with $h \ge 1$ and $k \ge 4h^2$. Then:
+\begin{enumerate}
+  \item For every integer $0 \le d \le h$, $\binom{2k}{k} \le 2\binom{2k}{k+d}$.
+  \item $h\binom{2k}{k}^2 \le 4\binom{4k}{2k}$.
+  \item Setting $\mathrm{radius}(t) := 2 \cdot 4 \cdot (8(2t+1))^2 = 512(2t+1)^2$ for any $t \in \N$, we have $t < \mathrm{radius}(t)$ and
+  \[
+    2(2t+1)\binom{m}{m/2}^2 \le \binom{2m}{m} \qquad (m = \mathrm{radius}(t)).
+  \]
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Write $b_i = \binom{2k}{k+i}$. For $0 \le i < h$, we have $i \le h \le 4h^2 \le k$. The binomial recurrence gives $b_{i+1}(k+i+1) = b_i(k-i)$, so $b_{i+1}(k+i+1) + b_i(2i+1) = b_i(k+i+1)$. Since $b_i \le b_0$ (the central binomial coefficient is maximal) and
+\[
+  2h(2i+1) \le 2h(2h-1) < 4h^2 \le k < k+i+1,
+\]
+multiplying by $2h$ yields $2h b_i (k+i+1) \le 2h b_{i+1}(k+i+1) + b_0(k+i+1)$. Canceling $k+i+1 > 0$ gives $2h b_i \le 2h b_{i+1} + b_0$. Induction on $d \in \{0, \dots, h\}$ yields $2h b_0 \le 2h b_d + d b_0 \le 2h b_d + h b_0$, hence $h b_0 \le 2h b_d$, and dividing by $h > 0$ gives~(1).
+
+For~(2), since $h \le k$, we have $\{k, k+1, \dots, k+h-1\} \subseteq \{0, \dots, 2k\}$. Squaring~(1), summing over this range, and applying Vandermonde's identity $\sum_{i=0}^{2k} \binom{2k}{i}^2 = \binom{4k}{2k}$ yields
+\[
+  h\binom{2k}{k}^2 = \sum_{i=k}^{k+h-1}\binom{2k}{k}^2 \le 4\sum_{i=k}^{k+h-1}\binom{2k}{i}^2 \le 4\binom{4k}{2k}.
+\]
+For~(3), take $h = 8(2t+1)$ and $k = 4h^2$, so that $m = \mathrm{radius}(t) = 2k$, $m/2 = k$, and $h = 4 \cdot 2(2t+1)$. Clearly $t < m$. Substituting into~(2) and dividing both sides by $4$ gives $2(2t+1)\binom{m}{m/2}^2 \le \binom{2m}{m}$.
+\end{proof}
+
+\begin{lemma}[Anti-concentration on a half]\label{lem:narrow-sets}
+Let $t \in \N$ and $m = \mathrm{radius}(t)$. Let $S_0$ be a finite set of cardinality $2m$, let $L \subseteq S_0$ have cardinality $m$, and let $D \subseteq \N$ satisfy $|D| \le 2t+1$. Writing $\binom{S_0}{m}$ for the collection of $m$-element subsets of $S_0$,
+\[
+  2\,\Bigl|\Bigl\{T \in \textstyle\binom{S_0}{m} : |T \cap L| \in D\Bigr\}\Bigr| \;\le\; \Bigl|\textstyle\binom{S_0}{m}\Bigr|.
+\]
+\end{lemma}
+\begin{proof}
+We have $|S_0 \setminus L| = m$. For each $k \in \N$, if $k > m$ then no $T \in \binom{S_0}{m}$ satisfies $|T \cap L| = k$. If $k \le m$, the map $T \mapsto (T \cap L, T \setminus L)$ is an injection from $\{T \in \binom{S_0}{m} : |T \cap L| = k\}$ into $\binom{L}{k} \times \binom{S_0 \setminus L}{m-k}$ (since $T = (T \setminus L) \cup (T \cap L)$). Thus the fiber has size at most
+\[
+  \binom{m}{k}\binom{m}{m-k} = \binom{m}{k}^2 \le \binom{m}{m/2}^2.
+\]
+Summing over $k \in D$ (with $|D| \le 2t+1$), multiplying by $2$, and invoking \Cref{lem:broad-peak}(3) yields
+\[
+  2\,\Bigl|\Bigl\{T \in \textstyle\binom{S_0}{m} : |T \cap L| \in D\Bigr\}\Bigr|
+  \le 2(2t+1)\binom{m}{m/2}^2 \le \binom{2m}{m} = \Bigl|\textstyle\binom{S_0}{m}\Bigr|. \qedhere
+\]
+\end{proof}
+
+We also record the elementary fiber-transfer principle (Lean lemma \texttt{uniform\_transfer}): if $f : A \to B$ maps a finite set $A$ into $B$ so that all fibers $f^{-1}(b)$ ($b \in B$) have equal cardinality (verified by proving $|f^{-1}(u)| \le |f^{-1}(v)|$ for all $u, v \in B$), and $p$ is a predicate on $B$ with $2|\{b \in B : p(b)\}| \le |B|$, then $2|\{a \in A : p(f(a))\}| \le |A|$ (trivially if $A = \emptyset$, and otherwise by multiplying by the common fiber size).
+
+\subsection{Order-Preserving Relabelings and Opponent Distance}\label{sec:opponent}
+For $z \in [n]$ and $r \in \N$, define the rank band
+\[
+  B_r(z) := \{x \in [n] : z \le x + r \text{ and } x \le z + r\} = \{x \in [n] : |x - z| \le r\}.
+\]
+If $m \le z$ and $z + m < n$, then $B_m(z) = [z - m, z + m]$ has cardinality $2m+1$, and its lower half $\{x \in B_m(z) \setminus \{z\} : x < z\} = [z - m, z)$ has cardinality $m$.
+
+\begin{definition}[Rank-set closure]\label{def:closed-ranks}
+Let $A \subseteq S_n$ and $s, V \subseteq [n]$. We say that $A$ satisfies $\mathrm{ClosedRanks}(A, s, V)$ if for every $\pi \in A$ and every permutation $e \in S_n$ such that
+\begin{enumerate}
+  \item $e(x) = x$ for all $x \notin s$, and
+  \item $e(\pi(i)) < e(\pi(j)) \iff \pi(i) < \pi(j)$ for all $i, j \in V$,
+\end{enumerate}
+the composition $e \circ \pi$ belongs to $A$.
+\end{definition}
+
+For any $u, v \subseteq s$ with $|u| = |v|$, there exists a permutation $e \in S_n$ fixing $[n] \setminus s$ pointwise, mapping $u$ onto $v$ via the unique order-isomorphism $u \simeq_o v$, and mapping $s \setminus u$ bijectively onto $s \setminus v$ (\texttt{reorder}). Hence, if $\mathrm{ClosedRanks}(A, s, V)$ holds, the injective map $\pi \mapsto e \circ \pi$ shows that $|\{\pi \in A : \pi(V) = u\}| \le |\{\pi \in A : \pi(V) = v\}|$ for all $u, v \subseteq s$ of size $|V|$ (\texttt{rank\_uniform}), so the image set $\pi(V)$ is uniformly distributed over $\binom{s}{|V|}$.
+
+\begin{lemma}[Opponent distance bound]\label{lem:opponent}
+Let $A \subseteq S_n$, $s, V \subseteq [n]$, $z, j \in [n]$, and $t, m \in \N$ satisfy $m = \mathrm{radius}(t)$, $|s| = 2m$, $|\{x \in s : x < z\}| = m$, $|V| = m$, $j \in V$, $\pi(V) \subseteq s$ for all $\pi \in A$, and $\mathrm{ClosedRanks}(A, s, V)$. Then
+\[
+  |A| \;\le\; 2 \sum_{\pi \in A} \mathbf{1}\bigl[\pi(j) \notin B_t(z)\bigr].
+\]
+\end{lemma}
+\begin{proof}
+Partition $A$ into fibers $C_R = \{\pi \in A : \{i \in V : \pi(i) < \pi(j)\} = R\}$ indexed by subsets $R \subseteq V$. Because any relabeling $e$ witnessing $\mathrm{ClosedRanks}(A, s, V)$ preserves all comparisons among elements of $V$, each fiber $C_R$ still satisfies $\mathrm{ClosedRanks}(C_R, s, V)$. By \texttt{rank\_uniform}, the map $f(\pi) = \pi(V)$ maps $C_R$ into $\binom{s}{m}$ with constant fiber sizes.
+
+Set $L = \{x \in s : x < z\}$ (size $m$) and let $D = \{c \in \N : \max(0, |R| - t) \le c \le |R| + t\}$, which has cardinality at most $2t+1$. For any finite set $T \subseteq [n]$ and any $x, y \in [n]$ with $x \le y + t$, we have $\{a \in T : a < x\} \subseteq \{a \in T : a < y\} \cup [y, x)$, whence $|\{a \in T : a < x\}| \le |\{a \in T : a < y\}| + t$. Applying this inequality both ways whenever $\pi \in C_R$ satisfies $\pi(j) \in B_t(z)$ (taking $T = \pi(V)$, and noting $|\{a \in \pi(V) : a < \pi(j)\}| = |R|$ and $\pi(V) \cap L = \{a \in \pi(V) : a < z\}$ since $\pi(V) \subseteq s$) shows that $|\pi(V) \cap L| \in D$.
+
+By \Cref{lem:narrow-sets} and fiber transfer,
+\[
+  2\,|\{\pi \in C_R : \pi(j) \in B_t(z)\}| \le 2\,|\{\pi \in C_R : |\pi(V) \cap L| \in D\}| \le |C_R|.
+\]
+Since $|\{\pi \in C_R : \pi(j) \in B_t(z)\}| + |\{\pi \in C_R : \pi(j) \notin B_t(z)\}| = |C_R|$, this gives $|C_R| \le 2\,|\{\pi \in C_R : \pi(j) \notin B_t(z)\}|$. Summing over all $R$ completes the proof.
+\end{proof}
+
+\subsection{The Seen-Position Pool Invariant}\label{sec:pool}
+Fix $z \in [n]$, $t \in \N$, and $m = \mathrm{radius}(t)$ with $m \le z$ and $z + m < n$.
+
+\begin{definition}[Pool invariant]\label{def:pool}
+For $A \subseteq S_n$ and $P, S \subseteq [n]$, we write $\mathrm{Pool}(A, z, m, P, S)$ if:
+\begin{enumerate}
+  \item $S \subseteq P$ and $|P| = 2m + 1$;
+  \item for every $\pi \in A$ and $k \in [n]$, $\pi(k) \in B_m(z) \iff k \in P$;
+  \item for every $\pi \in A$ and $k \in S$, $\pi(k) \ne z$;
+  \item for every $\pi \in A$ and every $e \in S_n$ fixing $[n] \setminus B_m(z)$ pointwise such that $e(\pi(k)) \ne z$ for all $k \in S$ and $e(\pi(i)) < e(\pi(j)) \iff \pi(i) < \pi(j)$ for all $i, j \in S$, we have $e \circ \pi \in A$.
+\end{enumerate}
+\end{definition}
+
+Note immediately that $\pi^{-1}(z) \in P \setminus S$ for every $\pi \in A$ (since $z \in B_m(z)$ and $S$ avoids $z$).
+
+\begin{lemma}[Basic consequences of \texttt{Pool}]\label{lem:pool-basic}
+Assume $\mathrm{Pool}(A, z, m, P, S)$.
+\begin{enumerate}
+  \item \emph{Uniformity (\texttt{Pool.exchange}, \texttt{Pool.ratio}):} For any $i, j \in P \setminus S$, the sets $\{\pi \in A : \pi^{-1}(z) = i\}$ and $\{\pi \in A : \pi^{-1}(z) = j\}$ have equal cardinality. Consequently, for any $Q \supseteq S$ with $|S| < m$,
+  \[
+    |P \setminus S| \cdot |\{\pi \in A : \pi^{-1}(z) \notin Q\}| = |P \setminus Q| \cdot |A|.
+  \]
+  \item \emph{No premature leaf (\texttt{Pool.terminal}):} If $|S| < m$ and there exists $x \in [n]$ with $\pi(x) = z$ for all $\pi \in A$, then $A = \emptyset$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), given $i, j \in P \setminus S$ and $\pi \in A$, define $e = (\pi(i)\;\pi(j)) \in S_n$. Since $\pi(i), \pi(j) \in B_m(z)$, $e$ fixes $[n] \setminus B_m(z)$ pointwise; since $i, j \notin S$, $e$ fixes $\pi(k)$ for every $k \in S$. Thus $\pi \circ (i\;j) = e \circ \pi \in A$, and if $\pi^{-1}(z) = i$ then $(\pi \circ (i\;j))^{-1}(z) = j$. This injection gives $|\{\pi \in A : \pi^{-1}(z) = i\}| \le |\{\pi \in A : \pi^{-1}(z) = j\}|$, and symmetry yields equality. Calling the common fiber size $r$, since $\pi^{-1}(z) \in P \setminus S$ always, we have $|A| = |P \setminus S| \cdot r$ and $|\{\pi \in A : \pi^{-1}(z) \notin Q\}| = |P \setminus Q| \cdot r$ (note $|P \setminus S| = 2m+1 - |S| > m+1 > 0$), giving the stated ratio identity.
+
+For~(2), if $\pi \in A$ existed, then $x = \pi^{-1}(z) \in P \setminus S$. Since $|S| < m$ and $|P| = 2m+1$, we have $|P \setminus S| \ge m + 2 > 1$, so there exists $y \in (P \setminus S) \setminus \{x\}$. By~(1), some $\sigma \in A$ satisfies $\sigma^{-1}(z) = y \ne x$, contradicting $\sigma(x) = z$.
+\end{proof}
+
+\subsection{Charging Comparisons in One Annulus}\label{sec:single-annulus}
+For ranks $a, b \in [n]$ and $r \in \N$, define
+\[
+  \mathrm{point}(z, r, a, b) := \mathbf{1}\bigl[(a = z \land b \in B_r(z)) \lor (b = z \land a \in B_r(z))\bigr],
+\]
+and for $t, m \in \N$ and positions $i, j \in [n]$, define the annulus charge
+\[
+  \mathrm{gain}(z, t, m, i, j, \pi) := \mathrm{point}(z, m, \pi(i), \pi(j)) - \mathrm{point}(z, t, \pi(i), \pi(j)).
+\]
+Note that $\mathrm{gain}$ is symmetric in $i$ and $j$, and when $i \ne j$, $\pi(i) = z$, and $\pi(j) \in B_m(z)$, it equals $\mathbf{1}[\pi(j) \notin B_t(z)]$.
+
+\begin{lemma}[Fresh comparison charge --- \texttt{Pool.fresh}]\label{lem:fresh}
+Assume $\mathrm{Pool}(A, z, m, P, S)$ with $m = \mathrm{radius}(t)$, $m \le z$, $z + m < n$, and $|S| < m$. For any distinct $i, j \in [n]$ with $j \in P$, let $C = \{\pi \in A : \pi^{-1}(z) = i\}$. Then
+\[
+  |C| \;\le\; 2 \sum_{\pi \in C} \mathrm{gain}(z, t, m, i, j, \pi).
+\]
+\end{lemma}
+\begin{proof}
+If $C = \emptyset$ the inequality is trivial. Otherwise pick $\rho \in C$; then $i = \rho^{-1}(z) \in P \setminus S$. Since $j \in P$ and $j \ne i$, we have $\{j\} \cup S \subseteq P \setminus \{i\}$. Moreover, $|\{j\} \cup S| \le |S| + 1 \le m \le 2m = |P \setminus \{i\}|$. Choose any subset $V$ with $\{j\} \cup S \subseteq V \subseteq P \setminus \{i\}$ and $|V| = m$, and set $s = B_m(z) \setminus \{z\}$. By the band size formulas, $|s| = 2m$ and $|\{x \in s : x < z\}| = m$.
+
+For every $\pi \in C$, we have $\pi(i) = z$ and hence $\pi(V) \subseteq s$. Furthermore, any $e \in S_n$ fixing $[n] \setminus s$ fixes both $z$ and $[n] \setminus B_m(z)$; if $e$ preserves comparisons within $V$, then it preserves comparisons within $S \subseteq V$ and satisfies $e(\pi(k)) \ne z$ for $k \in S$ (since $e$ is injective and $e(z) = z$). Thus $e \circ \pi \in A$ and $(e \circ \pi)(i) = e(z) = z$, establishing $\mathrm{ClosedRanks}(C, s, V)$. Applying \Cref{lem:opponent} and noting that $\mathrm{gain}(z, t, m, i, j, \pi) = \mathbf{1}[\pi(j) \notin B_t(z)]$ for every $\pi \in C$ (since $\pi(i) = z$, $\pi(j) \in B_m(z)$, and $\pi(j) \ne z$) concludes the proof.
+\end{proof}
+
+At a comparison node $(i, j)$, update the seen set by
+\[
+  \mathrm{advance}(P, S, i, j) :=
+  \begin{cases}
+    S \cup \{i, j\} & \text{if } i \in P \text{ and } j \in P,\\
+    S & \text{otherwise},
+  \end{cases}
+\]
+and set $\mathrm{remaining}(A, z, Q) := \{\pi \in A : \pi^{-1}(z) \notin Q\}$.
+
+\begin{lemma}[Branch transition --- \texttt{Pool.child}, \texttt{Pool.enter}]\label{lem:branch}
+Assume $\mathrm{Pool}(A, z, m, P, S)$ with $m = \mathrm{radius}(t)$, $m \le z$, $z + m < n$, and $|S| < m$. Let $i, j \in [n]$ be distinct and set $Q = \mathrm{advance}(P, S, i, j)$.
+\begin{enumerate}
+  \item For either branch predicate $p(\pi) \in \{\pi(i) < \pi(j),\, \neg(\pi(i) < \pi(j))\}$, the set $B_p = \{\pi \in \mathrm{remaining}(A, z, Q) : p(\pi)\}$ satisfies $\mathrm{Pool}(B_p, z, m, P, Q)$.
+  \item $|A| \le 2 \sum_{\pi \in A} \mathrm{gain}(z, t, m, i, j, \pi) + |\mathrm{remaining}(A, z, Q)|$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), clearly $S \subseteq Q \subseteq P$ and $\pi(k) \ne z$ for all $\pi \in B_p$ and $k \in Q$. Take $\pi \in B_p$ and any $e \in S_n$ fixing $[n] \setminus B_m(z)$, avoiding $z$ on $Q$, and preserving comparisons on $Q$. Since $S \subseteq Q$, we have $e \circ \pi \in A$, and $(e \circ \pi)^{-1}(z) \notin Q$ because $e(\pi(k)) \ne z$ on $Q$. It remains to check that $e(\pi(i)) < e(\pi(j)) \iff \pi(i) < \pi(j)$. If $i, j \in P$, then $i, j \in Q$ and this holds by hypothesis. Otherwise at least one of $\pi(i), \pi(j)$ lies outside $B_m(z)$; since $e$ fixes $[n] \setminus B_m(z)$ pointwise and maps the contiguous interval $B_m(z)$ onto itself, the relative order between $\pi(i)$ and $\pi(j)$ is unchanged (\texttt{fixed\_cmp}).
+
+For~(2), let $H = \{\pi \in A : \pi^{-1}(z) \in Q\}$, so $|A| = |H| + |\mathrm{remaining}(A, z, Q)|$. Partition $H$ by $k = \pi^{-1}(z)$. Any nonempty fiber requires $k \in Q \setminus S$ (since $\pi^{-1}(z) \notin S$), which is possible only if $i, j \in P$ and $k \in \{i, j\}$. In that case the fiber in $H$ coincides with $\{\pi \in A : \pi^{-1}(z) = k\}$, and \Cref{lem:fresh} (together with symmetry of $\mathrm{gain}$ when $k = j$) bounds its size by $2 \sum_{\pi \in A,\, \pi^{-1}(z) = k} \mathrm{gain}(z, t, m, i, j, \pi)$. Summing over $k$ yields $|H| \le 2\sum_{\pi \in H} \mathrm{gain}(z, t, m, i, j, \pi) \le 2\sum_{\pi \in A} \mathrm{gain}(z, t, m, i, j, \pi)$.
+\end{proof}
+
+\subsection{Tree Induction and Summation over Disjoint Annuli}\label{sec:induction}
+For any comparison tree $T$, let $\mathrm{charge}_T(z, t, m, \pi)$ be the sum of $\mathrm{gain}(z, t, m, i, j, \pi)$ over all comparisons $(i, j)$ along the execution path of $T$ on $\pi$, and let $\mathrm{enclosed}_T(z, r, \pi)$ be the sum of $\mathrm{point}(z, r, \pi(i), \pi(j))$ along the same path.
+
+\begin{lemma}[Potential induction --- \texttt{charge\_bound}]\label{lem:charge-bound}
+Assume $\mathrm{Pool}(A, z, m, P, S)$ with $m = \mathrm{radius}(t)$, $m \le z$, and $z + m < n$. If $T$ is a comparison tree satisfying $\pi(T(\pi)) = z$ for all $\pi \in A$, then writing $u = |P \setminus S|$,
+\[
+  u\,|A| \;\le\; 2u \sum_{\pi \in A} \mathrm{charge}_T(z, t, m, \pi) + (m+1)\,|A|.
+\]
+\end{lemma}
+\begin{proof}
+We induct on the structure of $T$, quantifying over all $A$ and $S$. Whenever $|S| \ge m$, we have $u = (2m+1) - |S| \le m+1$, so $u|A| \le (m+1)|A|$ holds immediately. Assume now $|S| < m$.
+
+If $T$ is a leaf returning $x$, then \Cref{lem:pool-basic}(2) gives $A = \emptyset$, so both sides vanish.
+
+If $T$ compares $i \ne j$ with left and right subtrees $L$ and $R$, set $Q = \mathrm{advance}(P, S, i, j)$, $v = |P \setminus Q|$, and $B = \mathrm{remaining}(A, z, Q)$. Let $p(\pi)$ denote $\pi(i) < \pi(j)$, and let $c(\pi)$ be $\mathrm{charge}_L(z, t, m, \pi)$ if $p(\pi)$ holds and $\mathrm{charge}_R(z, t, m, \pi)$ otherwise. By \Cref{lem:branch}(1), the induction hypothesis applies to both $B \cap \{p\}$ (with $L$) and $B \cap \{\neg p\}$ (with $R$). Adding the two inequalities yields
+\[
+  v\,|B| \;\le\; 2v \sum_{\pi \in B} c(\pi) + (m+1)\,|B|.
+\]
+Since $|Q| \le |S| + 2 \le m + 1 < 2m + 1$ (as $m = \mathrm{radius}(t) > t \ge 0$), we have $v > 0$. By \Cref{lem:pool-basic}(1), $u|B| = v|A|$. Multiplying the inequality above by $u$, replacing $u|B|$ with $v|A|$ in the last term, and canceling $v > 0$ gives
+\[
+  u\,|B| \;\le\; 2u \sum_{\pi \in B} c(\pi) + (m+1)\,|A|.
+\]
+Combining this with $u|A| \le 2u \sum_{\pi \in A} \mathrm{gain}(z, t, m, i, j, \pi) + u|B|$ from \Cref{lem:branch}(2) and using $B \subseteq A$ so that $\sum_{\pi \in B} c(\pi) \le \sum_{\pi \in A} c(\pi)$ yields
+\begin{align*}
+  u\,|A| &\le 2u \sum_{\pi \in A} \bigl(\mathrm{gain}(z, t, m, i, j, \pi) + c(\pi)\bigr) + (m+1)\,|A|\\
+         &= 2u \sum_{\pi \in A} \mathrm{charge}_T(z, t, m, \pi) + (m+1)\,|A|. \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+First fix $t \in \N$ and $m = \mathrm{radius}(t)$ with $m \le z$ and $z + m < n$, and let $T$ be any comparison tree on $[n]$ with $\pi(T(\pi)) = z$ for all $\pi \in S_n$. Partition $S_n$ by the position set $P(\pi) = \pi^{-1}(B_m(z))$. Every nonempty fiber $A_P = \{\pi \in S_n : P(\pi) = P\}$ satisfies $|P| = 2m+1$ and $\mathrm{Pool}(A_P, z, m, P, \emptyset)$ (any $e \in S_n$ fixing $[n] \setminus B_m(z)$ maps $B_m(z)$ onto itself, so $P(e \circ \pi) = P(\pi)$). Applying \Cref{lem:charge-bound} with $S = \emptyset$ ($u = 2m+1$) gives
+\[
+  (2m+1)\,|A_P| \le 2(2m+1)\sum_{\pi \in A_P} \mathrm{charge}_T(z, t, m, \pi) + (m+1)\,|A_P|,
+\]
+and subtracting $(m+1)|A_P|$ leaves
+\[
+  m\,|A_P| \le 2(2m+1)\sum_{\pi \in A_P} \mathrm{charge}_T(z, t, m, \pi) \le 6m \sum_{\pi \in A_P} \mathrm{charge}_T(z, t, m, \pi),
+\]
+using $2(2m+1) = 4m+2 \le 6m$ (valid since $m \ge 1$). Canceling $m > 0$ and summing over all $P$ gives the single-annulus bound (\texttt{annulus})
+\[
+  n! \;\le\; 6 \sum_{\pi \in S_n} \mathrm{charge}_T(z, t, m, \pi).
+\]
+
+Now set $w_0 = 0$ and $w_{k+1} = \mathrm{radius}(w_k)$. For any $t \le m$, monotonicity $B_t(z) \subseteq B_m(z)$ implies $\mathrm{point}(z, t, a, b) \le \mathrm{point}(z, m, a, b)$, so summing along the execution path yields the telescoping identity (\texttt{charge\_add})
+\[
+  \mathrm{charge}_T(z, t, m, \pi) + \mathrm{enclosed}_T(z, t, \pi) = \mathrm{enclosed}_T(z, m, \pi).
+\]
+Inducting on $k$ (with $w_k \le z$ and $z + w_k < n$, noting $w_j < w_{j+1}$ for all $j$) yields (\texttt{accumulated})
+\[
+  k \cdot n! \;\le\; 6 \sum_{\pi \in S_n} \mathrm{enclosed}_T(z, w_k, \pi) \;\le\; 6 \sum_{\pi \in S_n} \mathrm{hits}_T(\pi^{-1}(z), \pi),
+\]
+where the second inequality holds because every comparison counted in $\mathrm{point}(z, w_k, \pi(i), \pi(j))$ has $i = \pi^{-1}(z)$ or $j = \pi^{-1}(z)$ (\texttt{enclosed\_le}, \texttt{deterministic}).
+
+Next, let $(w_r, T_r)_{r=0}^{s-1}$ be any finite distribution over correct comparison trees on $[n]$ ($w_r \ge 0$, $\sum_r w_r = 1$) whose expected median comparison count is at most $C \in \R$ on every input $\pi \in S_n$. Averaging the deterministic bound over $r$ and swapping finite sums (\texttt{randomized}) gives
+\[
+  k \cdot n! = \sum_{r=0}^{s-1} w_r (k \cdot n!)
+  \le 6 \sum_{r=0}^{s-1} w_r \sum_{\pi \in S_n} \mathrm{hits}_{T_r}(\pi^{-1}(z), \pi)
+  = 6 \sum_{\pi \in S_n} \sum_{r=0}^{s-1} w_r\,\mathrm{hits}_{T_r}(\pi^{-1}(z), \pi)
+  \le 6C \cdot n!,
+\]
+and dividing by $n! > 0$ yields $k \le 6C$.
+
+Finally, suppose for contradiction that \texttt{Goal} holds with constant $C \in \R$ (\texttt{BR.solution}). By the Archimedean property, choose $k \in \N$ with $k > 6C$. Let $d = w_k + 1$, $n = 2d + 1 = 2w_k + 3$ (odd, with $n \ge 3$), and $z = d = \lfloor n/2 \rfloor$. Then $w_k \le z$ and $z + w_k = 2w_k + 1 < n$, so the randomized bound gives $k \le 6C$, contradicting $k > 6C$.
+\end{proof}
+
+\begin{remark}[Asymptotic order]
+Although the Lean proof only requires the unbounded lower bound $k/6$ at $n = 2w_k + 3$ to refute \texttt{Goal}, the recurrence satisfies
+\[
+  w_{k+1} + 1 = 512(2w_k + 1)^2 + 1 \le 2048(w_k + 1)^2 = 2^{11}(w_k + 1)^2,
+\]
+since $2048(w_k+1)^2 - 512(2w_k+1)^2 = 512(4w_k+3) \ge 1536 > 1$. Induction gives $w_k + 1 \le 2^{11(2^k - 1)}$, so $n = 2w_k + 3 \le 2^{11 \cdot 2^k}$. Hence the lower bound $k/6$ grows as $\Omega(\log\log n)$, matching the $O(\log\log n)$ randomized upper bound of Afshani et al.~\cite{Afshani2019} up to constant factors. Note that this asymptotic remark is an observation outside the Lean file; \texttt{proofs/CS-F-ALG-0095.disproof.lean} directly formalizes \Cref{thm:main} as stated.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The complete Lean~4 refutation resides in \texttt{proofs/CS-F-ALG-0095.disproof.lean} (1,019 lines, namespace \texttt{MedianLower}), concluding with
+\begin{center}
+\texttt{theorem BR.solution : $\neg$ Boundless.Problems.Curated.MedianConstantExpectedFragility.Goal}.
+\end{center}
+Audit metadata for this verification:
+\begin{itemize}\raggedright
+  \item \textbf{Pull Request:} \href{https://github.com/BoundlessResearch/OpenProblems/pull/1392}{PR~\#1392}, squash-merged on December~26, 2026 (\texttt{2026-12-26T17:43:24Z}).
+  \item \textbf{Promoted commit:} {\small\texttt{739712693efe40108c2ba12c6f1b3ad45246effc}}.
+  \item \textbf{Verified PR commit:} {\small\texttt{a5e7535eb0138c2c074481a80be08844b97a8543}}.
+  \item \textbf{Cloud comparator run:} \texttt{lake comparator --paranoid} passed (\textbf{PASS}, \texttt{disproof=true}) in GitHub Actions \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51984020643}{run~\texttt{51984020643}}, confirming statement preservation against\\
+  {\small\texttt{Boundless.Problems.Curated.MedianConstantExpectedFragility}}.
+  \item \textbf{Axioms:} \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound} only; no \texttt{sorry}, \texttt{admit}, custom \texttt{axiom}, \texttt{native\_decide}, or \texttt{set\_option} declarations.
+\end{itemize}
+
+\paragraph{Key Lean identifiers.}
+\begin{itemize}\raggedright
+  \item Binomial bounds (\Cref{lem:broad-peak}): \texttt{central\_strip}, \texttt{radius}, \texttt{strip\_bound}, \texttt{broad\_peak}.
+  \item Anti-concentration (\Cref{lem:narrow-sets}): \texttt{narrow\_sets}, \texttt{uniform\_transfer}.
+  \item Relabeling and opponent bound (\Cref{lem:opponent}): \texttt{reorder}, \texttt{ClosedRanks}, \texttt{rank\_uniform}, \texttt{band}, \texttt{band\_size}, \texttt{count\_lt}, \texttt{by\_stat}, \texttt{opponent}.
+  \item Pool invariant (\Cref{def:pool,lem:pool-basic}): \texttt{Pool}, \texttt{Pool.exchange}, \texttt{Pool.ratio}, \texttt{Pool.terminal}.
+  \item Single-comparison charge (\Cref{lem:fresh,lem:branch}): \texttt{point}, \texttt{gain}, \texttt{Pool.fresh}, \texttt{advance}, \texttt{fixed\_cmp}, \texttt{remaining}, \texttt{Pool.child}, \texttt{Pool.enter}.
+  \item Tree induction and conclusion (\Cref{lem:charge-bound,thm:main}): \texttt{charge}, \texttt{update\_count}, \texttt{charge\_bound}, \texttt{annulus}, \texttt{enclosed}, \texttt{charge\_add}, \texttt{enclosed\_le}, \texttt{width}, \texttt{accumulated}, \texttt{deterministic}, \texttt{randomized}, \texttt{BR.solution}.
+\end{itemize}
+
+\paragraph{Scope and limitations.}
+The refutation addresses the exact statement formalized in \texttt{Goal}: randomized Las Vegas algorithms represented as finite distributions over always-correct deterministic comparison trees. It does not address Monte Carlo algorithms that may return an incorrect element with nonzero error probability, nor does it optimize the leading constant factor in the $\Theta(\log\log n)$ bound.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
