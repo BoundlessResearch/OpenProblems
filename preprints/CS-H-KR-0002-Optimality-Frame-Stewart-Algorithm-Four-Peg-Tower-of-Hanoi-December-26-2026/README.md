@@ -4,10 +4,11 @@
 - **Date:** December 26, 2026
 - **Pages:** 10
 - **PDF:** [article.pdf](article.pdf)
-- **Solution Author:** @tonerio (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic))
+- **Solution Author:** @tonerio (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic)); adapted from Coq formalization by Laurent Théry (ITP 2021)
 - **Formalization Author:** Boundless Research platform (`boundlessresearchteam@gmail.com`)
 - **Lean 4 Proof:** [`proofs/CS-H-KR-0002.regime-four-pegs.lean`](../../proofs/CS-H-KR-0002.regime-four-pegs.lean) (commit `e6b70e73d0d4`)
 - **Cloud Verification:** [Boundless Research Comparator](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51914193945)
+- **Note on General Conjecture:** Frame–Stewart optimality for all peg counts was proved in Lean 4 by agolkjaoi (Zenodo 10.5281/zenodo.25590649, December 2026).
 - **Sponsors / Bounties:** None
 
 ## BibTeX
