@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%20201-1d7a47?style=for-the-badge" alt="Verified Proofs: 201"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%20164-1c4169?style=for-the-badge" alt="Preprints: 164"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 205"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 164"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,31 +35,31 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
   </picture>
 </p>
 
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 201 merged proofs · 164 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 205 merged proofs · 164 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,870 open · 100 partial · 158 claimed · 38 known · 52 solved · 48 refuted · 3 retired
+**Status breakdown:** 4,866 open · 104 partial · 158 claimed · 38 known · 52 solved · 48 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 235 | 143 | `██████░░░░` 57.0% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 189 | 143 | `███████░░░` 68.4% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 440 | 211 | `█████░░░░░` 45.8% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 439 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 355 | 221 | `██████░░░░` 59.2% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,635 | 950 | `█████░░░░░` 54.7% |
-| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 89 | 49 | `█████░░░░░` 50.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 564 | 178 | `███░░░░░░░` 28.8% |
+| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 88 | 49 | `█████░░░░░` 50.0% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 563 | 178 | `███░░░░░░░` 28.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 190 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 175 | 184 | `█████████░` 92.5% |
-| `math.CO` Combinatorics | Mathematics | 2 | 223 | 204 | 147 | `███████░░░` 65.9% |
+| `math.CO` Combinatorics | Mathematics | 2 | 223 | 203 | 147 | `███████░░░` 65.9% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 138 | 122 | `████████░░` 77.7% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**201 community-verified proof(s) merged** · **52** solved · **100** partial · **48** refuted · **164** PDF preprint(s)
+**205 community-verified proof(s) merged** · **52** solved · **104** partial · **48** refuted · **164** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-CRYP-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0020) | Can the AES S-box be computed with fewer than 32 AND gates? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0020.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51877663236) |
+| [`CS-G-MM-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-MM-0011) | The base sequence conjecture | `regime-small-n` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-G-MM-0011.regime-small-n.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51876826937) |
+| [`CS-H-OL-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0037) | The performance ratio of First-Fit colouring on interval graphs | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0037.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51876237755) |
+| [`MATH-CO-COMB-0107`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0107) | The Alon–Jaeger–Tarsi conjecture for small primes: does every nonsingular matrix over $\mathbb… | `regime-large-primes` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0107.regime-large-primes.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51875641755) |
 | [`MATH-AN-PR-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0025) | Are all light trajectories finite in the Lorentz mirror model on $\mathbb Z^2$ with empty site… | `regime-fully-occupied` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-PR-0025.regime-fully-occupied.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51858795643) · [PDF](preprints/MATH-AN-PR-0025-LorentzMirrorFullyOccupied-Dec-25-2026/article.pdf) |
 | [`CS-F-CG-0005`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0005) | What is the tight maximum number of halving planes in three dimensions? | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-CG-0005.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51858070534) · [PDF](preprints/CS-F-CG-0005-HalvingPlanesLowerBound-Dec-25-2026/article.pdf) |
 | [`MATH-GE-DG-0007`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0007) | The Kneser–Poulsen conjecture in dimension three and higher | `regime-plane` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0007.regime-plane.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51857195278) · [PDF](preprints/MATH-GE-DG-0007-KneserPoulsenPlane-Dec-25-2026/article.pdf) |
 | [`CS-F-GRPH-0470`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0470) | The Borodin–Kostochka conjecture: is $\chi(G)\le\max\{\omega(G),\Delta(G)-1\}$ whenever $\Delt… | `regime-large-degree` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0470.regime-large-degree.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51856386233) · [PDF](preprints/CS-F-GRPH-0470-BorodinKostochkaLargeDegree-Dec-25-2026/article.pdf) |
 | [`CS-F-SCI-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0002) | Crouzeix's conjecture | `regime-size-up-to-2` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-SCI-0002.regime-size-up-to-2.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51853266835) · [PDF](preprints/CS-F-SCI-0002-CrouzeixConjectureSizeTwo-Dec-25-2026/article.pdf) |
 | [`MATH-GE-DG-0008`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0008) | Dudeney's no-three-in-line problem: can $2n$ points always be placed? | `regime-grids-up-to-60` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0008.regime-grids-up-to-60.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51852262594) · [PDF](preprints/MATH-GE-DG-0008-NoThreeInLineUpToSixty-Dec-25-2026/article.pdf) |
-| [`CS-C-CRYP-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0014) | Maximum nonlinearity of balanced Boolean functions in an even number of variables | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0014.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51832919854) · [PDF](preprints/CS-C-CRYP-0014-BalancedNonlinearityEightVars-Dec-25-2026/article.pdf) |
-| [`MATH-NT-AC-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0009) | The lonely runner conjecture | `regime-n-up-to-6` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0009.regime-n-up-to-6.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51831540785) · [PDF](preprints/MATH-NT-AC-0009-LonelyRunnerUpToSix-Dec-25-2026/article.pdf) |
-| [`CS-B-ROUT-0028`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0028) | Is the integrality ratio of the standard LP relaxation for metric $s$-$t$ path TSP equal to $3… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0028.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51830686705) · [PDF](preprints/CS-B-ROUT-0028-PathTspIntegralityUpper-Dec-26-2026/article.pdf) |
-| [`MATH-GE-DG-0066`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0066) | Does some vertex of every convex $n$-gon have at least $\lfloor n/2\rfloor$ distinct distances… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0066.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51829883260) · [PDF](preprints/MATH-GE-DG-0066-ConvexPolygonVertexDistances-Dec-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
