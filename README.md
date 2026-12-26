@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 215"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 174"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 216"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 178"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,825 Lean 4 stated (53.6%) · 215 merged proofs · 174 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,825 Lean 4 stated (53.6%) · 216 merged proofs · 178 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,856 open · 103 partial · 158 claimed · 39 known · 55 solved · 55 refuted · 3 retired
+**Status breakdown:** 4,855 open · 104 partial · 158 claimed · 39 known · 55 solved · 55 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,7 +52,7 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 188 | 143 | `███████░░░` 68.4% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 439 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 355 | 221 | `██████░░░░` 59.2% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 297 | 128 | `████░░░░░░` 39.9% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 296 | 128 | `████░░░░░░` 39.9% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,629 | 950 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 49 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 563 | 178 | `███░░░░░░░` 28.8% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**215 community-verified proof(s) merged** · **55** solved · **103** partial · **55** refuted · **174** PDF preprint(s)
+**216 community-verified proof(s) merged** · **55** solved · **104** partial · **55** refuted · **178** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-E-DM-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DM-0004) | Is the integrality gap of the cluster LP for correlation clustering exactly $4/3$? | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DM-0004.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51887312887) |
 | [`CS-F-INFO-0053`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0053) | Is Gumbel coupling Pareto optimal for drafter-invariant speculative decoding? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0053.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883147799) · [PDF](preprints/CS-F-INFO-0053-Pareto-Optimality-Gumbel-Coupling-Communication-Free-Samplers-December-26-2026/article.pdf) |
-| [`CS-J-CB-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0037) | Do the hyperplanes $k_{\ell+1,\ell}+k_{0,\ell}=k_{a+1,a}$ lie in the singular locus of identif… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0037/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883260570) |
-| [`CS-F-ALGC-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALGC-0043) | Do the diagonal entries of the harmonic-oscillator stability matrix coincide, $M_{11}=M_{22}$,… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALGC-0043/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883270265) |
-| [`CS-F-GRPH-0518`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0518) | Is the cube-connected cycles graph $CCC_n$ never $(n+1)$-truncated embeddable into a half-cube? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0518/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883132266) |
+| [`CS-J-CB-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0037) | Do the hyperplanes $k_{\ell+1,\ell}+k_{0,\ell}=k_{a+1,a}$ lie in the singular locus of identif… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0037/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883260570) · [PDF](preprints/CS-J-CB-0037-Refuting-Hyperplane-Containment-Singular-Locus-Directed-Cycle-Compartmental-Models-December-26-2026/article.pdf) |
+| [`CS-F-ALGC-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALGC-0043) | Do the diagonal entries of the harmonic-oscillator stability matrix coincide, $M_{11}=M_{22}$,… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALGC-0043/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883270265) · [PDF](preprints/CS-F-ALGC-0043-Refuting-Diagonal-Symmetry-Harmonic-Oscillator-Stability-Matrix-Symplectic-Additive-Runge-Kutta-December-26-2026/article.pdf) |
+| [`CS-F-GRPH-0518`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0518) | Is the cube-connected cycles graph $CCC_n$ never $(n+1)$-truncated embeddable into a half-cube? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0518/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883132266) · [PDF](preprints/CS-F-GRPH-0518-Refuting-Non-Embeddability-Cube-Connected-Cycles-Half-Cubes-December-26-2026/article.pdf) |
 | [`CS-F-GRPH-0088`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0088) | Written on the Wall II, Conjecture 72: largest induced trees | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0088/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883149525) |
 | [`CS-F-OPT-0024`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0024) | In the one-round discrete Voronoi game on a line, does the leader need exactly $\ell+1$ facili… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0024/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883131467) |
 | [`CS-J-CB-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0038) | Can the maximal species-character graphs admitting a Dollo-1 (persistent perfect) phylogeny be… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0038/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883002799) |
 | [`CS-F-INFO-0066`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0066) | Does every $D$-graph on $K$ nodes have an external mother vertex-set of size at most $\lfloor… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0066/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51882969216) |
 | [`CS-G-MM-0021`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-G-MM-0021) | Does a 7-modular Hadamard matrix exist at every order divisible by 4? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-G-MM-0021.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51882443669) |
-| [`CS-B-NET-0062`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-NET-0062) | Is the diameter of every Knödel graph $W_{\Delta,n}$ at most $\lceil\Delta/2\rceil+\lceil(n-2)… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-B-NET-0062.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51882294456) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->

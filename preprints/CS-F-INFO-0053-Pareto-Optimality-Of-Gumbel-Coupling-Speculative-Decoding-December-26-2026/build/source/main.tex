@@ -1,0 +1,359 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{cleveref}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\TV}{\mathrm{TV}}
+
+\title{Pareto Optimality of Gumbel Shared-Randomness Coupling for Drafter-Invariant Speculative Decoding}
+
+\author{Boundless Research Team\thanks{\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt} \S 8):} Proof / Solution Author(s): \texttt{@ShaoweiWangGZHU} (human researcher / operator; proof on track \texttt{whole}). Formalization Author(s): Boundless Research platform (pre-existing reserve formalization \texttt{Boundless.Problems.ReserveLean.W46DataGumbelPareto}, contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt} \S 8.2). AI / Automated Prover Disclosure: Google Gemini assisted with proof development, Lean~4 formalization, and verification (no AI authorship), as disclosed in pull request~\#1187. Problem Sponsor: No external sponsor is registered for \texttt{CS-F-INFO-0053} in \texttt{site/data/sponsors.json}, \texttt{site/data/bounties.json}, or problem metadata. Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt} \S 8.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked resolution of the open question posed by Daliri, Musco, and Suresh~\cite{daliri2024coupling} (Section~1.2) and catalogued as \texttt{CS-F-INFO-0053} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}: whether Gumbel shared-randomness coupling is Pareto optimal among all communication-free exact samplers on every finite alphabet $\{0, \dots, n-1\}$. A communication-free exact sampler is a single measurable protocol $f(p, r)$ that maps a probability vector $p \in \Delta_n$ and a shared uniform seed $r \in [0, 1]$ to an outcome in $\mathrm{Fin}\,n$ with exact marginal law $p$, without inspecting any competing distribution $q$. Its pairwise collision probability is $C_f(p, q) = \PP[f(p, r) = f(q, r)]$, while the Gumbel-Max coupling achieves the closed-form rate $C_G(p, q) = \sum_{j:\, p_j q_j > 0} \bigl(\sum_{i} \max(p_i/p_j, q_i/q_j)\bigr)^{-1}$. We prove that Gumbel coupling is strictly Pareto optimal on every finite alphabet $n \ge 1$: if \emph{any} communication-free exact sampler $f$ satisfies $C_f(p, q) \ge C_G(p, q)$ for all pairs $(p, q) \in \Delta_n \times \Delta_n$, then necessarily $C_f(p, q) = C_G(p, q)$ for every pair $(p, q)$. The proof requires no continuity, monotonicity, or algorithmic restrictions on $f$ and rests on a three-stage measure-theoretic rigidity chain: (i)~conditional-restriction rigidity forces $f$ to preserve retained atoms almost surely when restricted to any subset $S$; (ii)~two-coordinate conditional distributions depend solely on a single likelihood ratio; and (iii)~an auxiliary ratio-wise maximum distribution $r_j \propto \max(p_j/p_i, q_j/q_i)$ traps each collision event $\{f(p) = i\} \cap \{f(q) = i\}$ inside $\{f(r) = i\}$ almost surely, proving the coordinatewise upper bound $\PP[f(p) = f(q) = i] \le \bigl(\sum_j \max(p_j/p_i, q_j/q_i)\bigr)^{-1}$. We provide complete measure-theoretic proofs, worked quantitative comparisons against total-variation bounds and weighted MinHash, and a full audit of the $256$-line Lean~4.36.0 proof (\texttt{proofs/CS-F-INFO-0053.whole.lean}, PR~\#1187~\cite{pr1187}).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Problem Significance}
+
+\subsection{Coupling Without Communication and Drafter-Invariant Speculative Decoding}
+
+Speculative decoding accelerates autoregressive large-language-model (LLM) inference by drawing candidate tokens from a fast draft distribution $q$ and verifying them in parallel against a target distribution $p$ so that the final accepted token follows $p$ exactly. In \emph{drafter-invariant} speculative decoding, introduced and formalized by Daliri, Musco, and Suresh~\cite{daliri2024coupling}, the target verifier must select its output token using only $p$ and a shared random seed $r \sim \mathrm{Uniform}[0, 1]$, completely oblivious to the draft distribution $q$ (and symmetrically, the drafter uses only $q$ and $r$). This communication-free constraint guarantees that the target model's output distribution and even its sample path are invariant to the choice of drafter, enabling reproducible inference, multi-drafter serving, and server-side caching without leaking draft state.
+
+From an information-theoretic perspective, drafter-invariant speculative decoding is equivalent to \emph{universal coupling without communication}: designing a single sampler $f : \Delta_n \times [0, 1] \to \mathrm{Fin}\,n$ whose marginal distribution for every $p \in \Delta_n$ is exact ($\PP_r[f(p, r) = i] = p_i$), while maximizing the pairwise collision probability
+\[
+C_f(p, q) = \PP_r\bigl[f(p, r) = f(q, r)\bigr]
+\]
+simultaneously across all pairs of distributions $(p, q) \in \Delta_n \times \Delta_n$. The canonical protocol in both probability theory and LLM serving is \textbf{Gumbel-Max coupling} (equivalently, exponential racing / Poisson matching~\cite{li2021strong,angel2021pairwise}): given i.i.d.\ standard $\mathrm{Exp}(1)$ clocks $(E_0, \dots, E_{n-1})$ encoded from the shared uniform seed $r$, define
+\[
+f_G(p, r) = \arg\min_{i :\, p_i > 0} \frac{E_i}{p_i}.
+\]
+Because $E_i / p_i \sim \mathrm{Exp}(p_i)$ independently across $i$, elementary memoryless properties of exponential random variables give exact marginals $\PP[f_G(p, r) = i] = p_i$ and the exact pairwise collision probability (Theorem~3 of~\cite{daliri2024coupling}):
+\begin{equation}
+\label{eq:gumbel-collision}
+C_G(p, q) = \sum_{j :\, p_j > 0 \land q_j > 0} \frac{1}{\sum_{i=0}^{n-1} \max\!\left(\frac{p_i}{p_j},\, \frac{q_i}{q_j}\right)}.
+\end{equation}
+
+\subsection{Worst-Case Optimality Versus Pairwise Pareto Optimality}
+
+Prior literature established two landmark facts about $C_G(p, q)$:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Worst-case TV optimality:} Daliri, Musco, and Suresh~\cite{daliri2024coupling} (and related one-shot channel simulation work by Li and Anantharam~\cite{li2021strong}) proved that $C_G(p, q) \ge \frac{1 - \TV(p, q)}{1 + \TV(p, q)}$ for all $(p, q)$, and that no communication-free sampler can guarantee a strictly higher worst-case collision probability as a function of $\TV(p, q)$ alone.
+    \item \textbf{Domination over weighted MinHash:} Angel and Spinka~\cite{angel2021pairwise} and Daliri et al.~\cite{daliri2024coupling} showed that Gumbel coupling strictly Pareto-dominates weighted MinHash (consistent weighted sampling) on general pairs $(p, q)$.
+\end{enumerate}
+
+However, worst-case TV optimality leaves open a much stronger and finer question posed explicitly in Section~1.2 of~\cite{daliri2024coupling}: \emph{Can any communication-free exact sampler $f$ weakly improve upon Gumbel coupling on every single pair $(p, q) \in \Delta_n \times \Delta_n$ while strictly improving on at least one pair?} Table~\ref{tab:coupling-landscape} contrasts these regimes.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of coupling regimes for discrete distributions $p, q \in \Delta_n$ with total variation distance $\delta = \TV(p, q)$.}
+\label{tab:coupling-landscape}
+\begin{tabular}{@{}p{3.4cm}p{3.0cm}p{3.2cm}p{4.3cm}@{}}
+\toprule
+Coupling Regime & Information Available & Collision Rate $C(p, q)$ & Optimality Status \\
+\midrule
+Optimal pairwise coupling & Both $p$ and $q$ jointly & $1 - \delta$ & Achieves universal upper bound; requires communication. \\
+Weighted MinHash & Communication-free & $\le C_G(p, q)$ & Strictly Pareto-dominated by Gumbel~\cite{angel2021pairwise}. \\
+Worst-case TV guarantee & Communication-free & $\ge \frac{1 - \delta}{1 + \delta}$ & Sharp over worst-case pairs at fixed $\delta$~\cite{daliri2024coupling}. \\
+\textbf{Gumbel coupling (\texttt{CS-F-INFO-0053})} & \textbf{Communication-free} & $\mathbf{C_G(p, q)}$ \eqref{eq:gumbel-collision} & \textbf{Strictly Pareto optimal on every $\Delta_n$ (Theorem~\ref{thm:main}).} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Theorem}
+
+\subsection{Measure-Theoretic Specification in Lean~4}
+
+In the Boundless Research reserve module \texttt{Boundless.Problems.ReserveLean.W46DataGumbelPareto}~\cite{boundless_catalogue}, the problem is formalized over the Lebesgue probability space $([0, 1], \mathcal{B}, \lambda|_{[0,1]})$ without any auxiliary regularity assumptions on $f$.
+
+\begin{definition}[Probability Vectors, Shared Seed, and Exact Samplers]
+Fix an alphabet size $n \in \N$ with $n \ge 1$.
+\begin{enumerate}[leftmargin=2em]
+    \item A \emph{probability vector} $p \in \texttt{ProbabilityVector}\,n$ (denoted $\Delta_n$) is a function $p : \mathrm{Fin}\,n \to \R$ satisfying $p_i \ge 0$ for all $i$ and $\sum_{i \in \mathrm{Fin}\,n} p_i = 1$.
+    \item The \emph{shared seed measure} is $\mu = \texttt{sharedSeed} = \mathrm{volume}|_{[0, 1]}$, the restriction of one-dimensional Lebesgue measure on $\R$ to the closed unit interval $[0, 1]$ (a finite probability measure with $\mu(\R) = 1$).
+    \item A \emph{sampler} is an arbitrary function $f : \Delta_n \to \R \to \mathrm{Fin}\,n$. It satisfies \texttt{HasExactMarginals} if for every $p \in \Delta_n$ and every $i \in \mathrm{Fin}\,n$, the event $E_f(p, i) = \{r \in \R : f(p, r) = i\}$ is measurable and satisfies
+    \[
+    \mu\bigl(E_f(p, i)\bigr) = \mathrm{ofReal}(p_i), \qquad \text{equivalently} \qquad \mu_{\R}\bigl(E_f(p, i)\bigr) = p_i.
+    \]
+    \item The \emph{collision probability} of $f$ on $(p, q)$ is $C_f(p, q) = \mu_{\R}\bigl(\{r \in \R : f(p, r) = f(q, r)\}\bigr)$, and the \emph{Gumbel collision formula} is
+    \[
+    C_G(p, q) = \sum_{j \in \mathrm{Fin}\,n} T(p, q, j), \qquad
+    T(p, q, j) = \begin{cases}
+        \left(\sum_{i \in \mathrm{Fin}\,n} \max\!\left(\dfrac{p_i}{p_j},\, \dfrac{q_i}{q_j}\right)\right)^{-1} & \text{if } p_j > 0 \text{ and } q_j > 0, \\[2ex]
+        0 & \text{otherwise.}
+    \end{cases}
+    \]
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Result — \texttt{GumbelParetoOptimal}, \texttt{BR.solution}]
+\label{thm:main}
+For every integer $n \ge 1$ and every communication-free exact sampler $f : \Delta_n \times \R \to \mathrm{Fin}\,n$ satisfying \texttt{HasExactMarginals}, if
+\[
+C_G(p, q) \le C_f(p, q) \qquad \text{for all } p, q \in \Delta_n,
+\]
+then necessarily
+\[
+C_f(p, q) \le C_G(p, q) \qquad \text{for all } p, q \in \Delta_n,
+\]
+and hence $C_f(p, q) = C_G(p, q)$ identically on $\Delta_n \times \Delta_n$.
+\end{theorem}
+
+\section{Proof Strategy: Three-Stage Measure-Theoretic Rigidity}
+
+At first glance, proving Theorem~\ref{thm:main} seems daunting because the hypothesis imposes \emph{no} structural assumptions on $f$: $f(p, \cdot)$ may partition $[0, 1]$ into arbitrary Borel sets whose geometry varies discontinuously with $p$, and the dominance hypothesis $C_f(p, q) \ge C_G(p, q)$ constrains only the \emph{total} collision sum $\sum_i \mu_{\R}(E_f(p, i) \cap E_f(q, i))$, not each coordinate $i$ separately.
+
+Our proof overcomes both difficulties by turning the dominance hypothesis $C_f \ge C_G$ against itself through a three-stage rigidity chain:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Stage 1 — Conditional-Restriction Rigidity (Lemma~\ref{lem:ae-inclusion}):} Given any $p \in \Delta_n$ and any subset $S \subseteq \mathrm{Fin}\,n$ with positive $p$-mass, let $b = p|_S \in \Delta_n$ be the conditional probability vector obtained by zeroing out coordinates outside $S$ and renormalizing. A direct calculation shows that $T(p, b, j) = p_j$ for $j \in S$ and $0$ otherwise, so $C_G(p, b) = \sum_{j \in S} p_j$. On the other hand, for \emph{every} sampler $f$ with exact marginals, $\mu_{\R}(E_f(p, j) \cap E_f(b, j)) \le \min(p_j, b_j) = p_j$ for $j \in S$ and $0$ for $j \notin S$. Because $C_f(p, b) \ge C_G(p, b) = \sum_{j \in S} p_j$ saturates the sum of upper bounds, \emph{every single term} must attain equality: $\mu_{\R}(E_f(p, i) \cap E_f(b, i)) = p_i$ for all $i \in S$. Consequently,
+    \[
+    f(p, x) = i \implies f(p|_S, x) = i \qquad \text{for } \mu\text{-almost every } x \in [0, 1].
+    \]
+    In words, any sampler that weakly dominates Gumbel must satisfy the \emph{Independence of Irrelevant Alternatives} (IIA / choice-consistency) axiom almost surely!
+
+    \item \textbf{Stage 2 — Two-Coordinate Ratio Sufficiency (Lemma~\ref{lem:pair-same}):} Specializing Stage~1 to two-element subsets $S = \{i, k\}$ defines the pairwise conditional distribution $\mathrm{pair}(p, i, k) = p|_{\{i, k\}}$. Crucially, $\mathrm{pair}(p, i, k)$ depends on $p$ \emph{only} through the single likelihood ratio $p_k / p_i$. Thus if two distributions $r$ and $p$ share the same ratio $r_k / r_i = p_k / p_i$, they have the exact same pairwise conditional vector $\mathrm{pair}(r, i, k) = \mathrm{pair}(p, i, k)$, forcing $f(r, \cdot)$ and $f(p, \cdot)$ to agree on the $\{i, k\}$ comparison almost surely.
+
+    \item \textbf{Stage 3 — Ratio-Wise Maximum Envelope (Theorem~\ref{thm:coord-bound}):} Fix any pair $(p, q)$ and any coordinate $i$ with $p_i, q_i > 0$. Define the auxiliary unnormalized vector $v_j = \max(p_j / p_i, q_j / q_i)$ (so $v_i = 1$) and its normalization $r = \mathrm{norm}(v) \in \Delta_n$, whose $i$-th coordinate is \emph{precisely} the Gumbel term:
+    \[
+    r_i = \frac{1}{\sum_{j=0}^{n-1} \max(p_j / p_i, q_j / q_i)} = T(p, q, i).
+    \]
+    For every $k \in \mathrm{Fin}\,n$, the ratio $r_k / r_i = v_k = \max(p_k / p_i, q_k / q_i)$ equals either $p_k / p_i$ or $q_k / q_i$. If $f(p, x) = i$ and $f(q, x) = i$, yet $f(r, x) = k$, then Stage~1 applied to $(r, \{i, k\})$ gives $f(\mathrm{pair}(r, i, k), x) = k$, while Stage~2 identifies $\mathrm{pair}(r, i, k)$ with either $\mathrm{pair}(p, i, k)$ or $\mathrm{pair}(q, i, k)$, on which Stage~1 forces the output to be $i$! Hence $k = i$ almost surely. That is,
+    \[
+    E_f(p, i) \cap E_f(q, i) \subseteq E_f(r, i) \qquad \mu\text{-almost everywhere,}
+    \]
+    yielding $\mu_{\R}(E_f(p, i) \cap E_f(q, i)) \le \mu_{\R}(E_f(r, i)) = r_i = T(p, q, i)$ coordinate by coordinate! Summing over $i \in \mathrm{Fin}\,n$ immediately yields $C_f(p, q) \le C_G(p, q)$.
+\end{enumerate}
+
+\section{Detailed Proofs of All Intermediate Lemmas and Main Theorem}
+
+Throughout this section we write $\mathrm{mass}(A) = \mu_{\R}(A) = (\texttt{sharedSeed}\; A).\texttt{toReal}$ and $E_f(p, i) = \{x \in \R : f(p, x) = i\}$.
+
+\subsection{Normalization, Collision Decomposition, and Elementary Identities}
+
+\begin{lemma}[Normalization and Ratio Invariance — \texttt{norm\_ratio}, \texttt{inv\_sum\_ratio}]
+\label{lem:norm}
+Let $v : \mathrm{Fin}\,n \to \R$ satisfy $v_j \ge 0$ for all $j$ and $Z = \sum_{k} v_k > 0$, and define $\mathrm{norm}(v) \in \Delta_n$ by $\mathrm{norm}(v)_j = v_j / Z$.
+\begin{enumerate}[leftmargin=2em]
+    \item For all $i, j \in \mathrm{Fin}\,n$ with $v_i > 0$, $\dfrac{\mathrm{norm}(v)_j}{\mathrm{norm}(v)_i} = \dfrac{v_j}{v_i}$.
+    \item For every $p \in \Delta_n$ and $i \in \mathrm{Fin}\,n$ with $p_i > 0$, $\left(\sum_{j} \dfrac{p_j}{p_i}\right)^{-1} = p_i$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) cancels the positive factor $Z > 0$ via $(v_j / Z) / (v_i / Z) = v_j / v_i$. Part~(2) pulls $p_i^{-1}$ out of the finite sum: $\sum_j (p_j / p_i) = (\sum_j p_j) / p_i = 1 / p_i$, whose reciprocal is $p_i$.
+\end{proof}
+
+\begin{lemma}[Disjoint Coordinate Decomposition — \texttt{collision\_as\_sum}]
+\label{lem:collision-sum}
+For any sampler $f$ satisfying \texttt{HasExactMarginals} and any $p, q \in \Delta_n$,
+\[
+C_f(p, q) = \sum_{i \in \mathrm{Fin}\,n} \mathrm{mass}\bigl(E_f(p, i) \cap E_f(q, i)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+We decompose the collision event as the finite disjoint union
+\[
+\{x \in \R : f(p, x) = f(q, x)\} = \bigsqcup_{i \in \mathrm{Fin}\,n} \bigl(E_f(p, i) \cap E_f(q, i)\bigr).
+\]
+Pairwise disjointness holds because if $x \in E_f(p, i) \cap E_f(p, j)$ then $i = f(p, x) = j$. Each intersection $E_f(p, i) \cap E_f(q, i)$ is measurable by \texttt{HasExactMarginals}. Because $\mu$ is a finite measure ($\mu(\R) = 1 < \infty$), finite additivity of $\mu$ and conversion via \texttt{ENNReal.toReal\_sum} give $C_f(p, q) = \sum_i \mathrm{mass}(E_f(p, i) \cap E_f(q, i))$.
+\end{proof}
+
+\subsection{Stage 1: Conditional-Restriction Rigidity}
+
+\begin{lemma}[Almost-Sure Conditional Inclusion — \texttt{ae\_inclusion}]
+\label{lem:ae-inclusion}
+Assume $f$ satisfies \texttt{HasExactMarginals} and $C_G(p, q) \le C_f(p, q)$ for all $p, q \in \Delta_n$. Let $p \in \Delta_n$, let $S \subseteq \mathrm{Fin}\,n$ be any subset with $Z_S = \sum_{j \in S} p_j > 0$, and let $b = \mathrm{norm}(v) \in \Delta_n$ where $v_j = p_j \mathbf{1}_{j \in S}$. Then for every $i \in S$,
+\[
+f(p, x) = i \implies f(b, x) = i \qquad \text{for } \mu\text{-almost every } x \in [0, 1].
+\]
+\end{lemma}
+
+\begin{proof}
+We first evaluate $T(p, b, j)$ for every $j \in \mathrm{Fin}\,n$.
+\begin{itemize}[leftmargin=2em]
+    \item If $j \notin S$, then $v_j = 0$, so $b_j = 0$ and $T(p, b, j) = 0 = v_j$.
+    \item If $j \in S$ and $p_j = 0$, then $T(p, b, j) = 0 = v_j$.
+    \item If $j \in S$ and $p_j > 0$, then $v_j = p_j > 0$ and $b_j = p_j / Z_S > 0$. By Lemma~\ref{lem:norm}(1), for every $k \in \mathrm{Fin}\,n$,
+    \[
+    \frac{b_k}{b_j} = \frac{v_k}{v_j} = \frac{v_k}{p_j} \le \frac{p_k}{p_j},
+    \]
+    because $v_k \in \{0, p_k\}$ and $p_k \ge 0$. Therefore $\max(p_k / p_j, b_k / b_j) = p_k / p_j$ for every $k$, and Lemma~\ref{lem:norm}(2) yields
+    \[
+    T(p, b, j) = \left(\sum_{k} \frac{p_k}{p_j}\right)^{-1} = p_j = v_j.
+    \]
+\end{itemize}
+Thus $T(p, b, j) = v_j$ for all $j$, so $C_G(p, b) = \sum_{j} v_j$.
+
+Next, for every $j \in \mathrm{Fin}\,n$ we have the trivial monotonicity bound
+\[
+\mathrm{mass}\bigl(E_f(p, j) \cap E_f(b, j)\bigr) \le v_j:
+\]
+indeed, if $j \in S$ then $E_f(p, j) \cap E_f(b, j) \subseteq E_f(p, j)$ has mass at most $p_j = v_j$; if $j \notin S$ then $E_f(p, j) \cap E_f(b, j) \subseteq E_f(b, j)$ has mass at most $b_j = 0 = v_j$.
+
+Combining Lemma~\ref{lem:collision-sum} with the dominance hypothesis $C_G(p, b) \le C_f(p, b)$ gives
+\[
+\sum_{j} v_j = C_G(p, b) \le C_f(p, b) = \sum_{j} \mathrm{mass}\bigl(E_f(p, j) \cap E_f(b, j)\bigr) \le \sum_{j} v_j.
+\]
+Since each summand satisfies $\mathrm{mass}(E_f(p, j) \cap E_f(b, j)) \le v_j$, strict inequality at any index $i \in S$ would force a strict inequality in the sum, a contradiction. Hence $\mathrm{mass}(E_f(p, i) \cap E_f(b, i)) = v_i = p_i$.
+
+Finally, because $E_f(b, i)$ is measurable and $\mu$ is finite,
+\[
+\mathrm{mass}\bigl(E_f(p, i) \setminus E_f(b, i)\bigr) = \mathrm{mass}(E_f(p, i)) - \mathrm{mass}\bigl(E_f(p, i) \cap E_f(b, i)\bigr) = p_i - p_i = 0,
+\]
+which implies $\mu(E_f(p, i) \setminus E_f(b, i)) = 0$, i.e., $f(p, x) = i \implies f(b, x) = i$ for $\mu$-a.e.\ $x$.
+\end{proof}
+
+\subsection{Stage 2: Two-Coordinate Ratio Sufficiency}
+
+For $p \in \Delta_n$ and $i, k \in \mathrm{Fin}\,n$ with $p_i > 0$, define $\mathrm{cut}(p, i, k)_j = p_j \mathbf{1}_{j \in \{i, k\}}$ and $\mathrm{pair}(p, i, k) = \mathrm{norm}(\mathrm{cut}(p, i, k)) \in \Delta_n$.
+
+\begin{lemma}[Pairwise Conditional Equality via Likelihood Ratio — \texttt{pair\_same}, \texttt{ae\_pair}]
+\label{lem:pair-same}
+Let $p, q \in \Delta_n$ and $i, k \in \mathrm{Fin}\,n$ with $p_i > 0$ and $q_i > 0$.
+\begin{enumerate}[leftmargin=2em]
+    \item If $\dfrac{p_k}{p_i} = \dfrac{q_k}{q_i}$, then $\mathrm{pair}(p, i, k) = \mathrm{pair}(q, i, k)$.
+    \item Under the hypotheses of Lemma~\ref{lem:ae-inclusion}, for $\mu$-a.e.\ $x \in [0, 1]$, both $f(p, x) = i \implies f(\mathrm{pair}(p, i, k), x) = i$ and $f(p, x) = k \implies f(\mathrm{pair}(p, i, k), x) = k$ hold simultaneously.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), check every coordinate $j \in \mathrm{Fin}\,n$: if $j = i$, $\mathrm{cut}(p, i, k)_i / p_i = 1 = \mathrm{cut}(q, i, k)_i / q_i$; if $j = k$, $\mathrm{cut}(p, i, k)_k / p_i = p_k / p_i = q_k / q_i = \mathrm{cut}(q, i, k)_k / q_i$; otherwise both ratios are $0$. Summing over $j$ gives $\bigl(\sum_l \mathrm{cut}(p, i, k)_l\bigr)/p_i = \bigl(\sum_l \mathrm{cut}(q, i, k)_l\bigr)/q_i$. Dividing the coordinatewise equality by the sum equality cancels $p_i$ and $q_i$ and yields $\mathrm{pair}(p, i, k)_j = \mathrm{pair}(q, i, k)_j$ for all $j$. Part~(2) is the intersection of two applications of Lemma~\ref{lem:ae-inclusion} with $S = \{i, k\}$.
+\end{proof}
+
+\subsection{Stage 3: Coordinatewise Envelope and Proof of Theorem~\ref{thm:main}}
+
+\begin{theorem}[Coordinatewise Gumbel Upper Bound — \texttt{intersection\_bound}]
+\label{thm:coord-bound}
+Under the hypotheses of Theorem~\ref{thm:main}, for every $p, q \in \Delta_n$ and every $i \in \mathrm{Fin}\,n$,
+\[
+\mathrm{mass}\bigl(E_f(p, i) \cap E_f(q, i)\bigr) \le T(p, q, i).
+\]
+\end{theorem}
+
+\begin{proof}
+If $p_i = 0$ or $q_i = 0$, then $T(p, q, i) = 0$ while $\mathrm{mass}(E_f(p, i) \cap E_f(q, i)) \le \min(p_i, q_i) = 0$.
+
+Now assume $p_i > 0$ and $q_i > 0$. Define the unnormalized envelope vector $v : \mathrm{Fin}\,n \to \R$ by
+\[
+v_j = \max\!\left(\frac{p_j}{p_i},\, \frac{q_j}{q_i}\right) \ge 0.
+\]
+Clearly $v_i = \max(1, 1) = 1 > 0$, so $Z = \sum_j v_j \ge 1 > 0$ and $r = \mathrm{norm}(v) \in \Delta_n$ is well-defined with $r_i = 1 / Z = T(p, q, i) > 0$.
+
+Fix any $k \in \mathrm{Fin}\,n$. By Lemma~\ref{lem:norm}(1), $r_k / r_i = v_k / v_i = \max(p_k / p_i, q_k / q_i)$. By Lemma~\ref{lem:pair-same}(2), there is a full-measure event $\Omega_k$ ($\mu(\Omega_k^c) = 0$) on which the pairwise implications hold simultaneously for $r$, $p$, and $q$ at $\{i, k\}$. Take any $x \in \Omega_k$ satisfying $f(p, x) = i$, $f(q, x) = i$, and $f(r, x) = k$. Since $f(r, x) = k$, the $r$-implication gives $f(\mathrm{pair}(r, i, k), x) = k$. Now compare $p_k / p_i$ and $q_k / q_i$:
+\begin{itemize}[leftmargin=2em]
+    \item If $p_k / p_i \le q_k / q_i$, then $r_k / r_i = q_k / q_i$, so $\mathrm{pair}(r, i, k) = \mathrm{pair}(q, i, k)$ by Lemma~\ref{lem:pair-same}(1). Applying the $q$-implication to $f(q, x) = i$ yields $k = f(\mathrm{pair}(r, i, k), x) = f(\mathrm{pair}(q, i, k), x) = i$.
+    \item If $q_k / q_i \le p_k / p_i$, then $r_k / r_i = p_k / p_i$, so $\mathrm{pair}(r, i, k) = \mathrm{pair}(p, i, k)$ by Lemma~\ref{lem:pair-same}(1). Applying the $p$-implication to $f(p, x) = i$ yields $k = f(\mathrm{pair}(r, i, k), x) = f(\mathrm{pair}(p, i, k), x) = i$.
+\end{itemize}
+Because $\mathrm{Fin}\,n$ is finite, $\Omega = \bigcap_{k \in \mathrm{Fin}\,n} \Omega_k$ still has full measure ($\mu(\Omega^c) = 0$). For every $x \in \Omega \cap E_f(p, i) \cap E_f(q, i)$, setting $k = f(r, x)$ forces $k = i$, hence $x \in E_f(r, i)$. Therefore $E_f(p, i) \cap E_f(q, i) \subseteq E_f(r, i)$ $\mu$-almost everywhere. Monotonicity of $\mu$ and exact marginals for $r$ conclude
+\[
+\mathrm{mass}\bigl(E_f(p, i) \cap E_f(q, i)\bigr) \le \mathrm{mass}\bigl(E_f(r, i)\bigr) = r_i = T(p, q, i). \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Combine Lemma~\ref{lem:collision-sum} with Theorem~\ref{thm:coord-bound}:
+\[
+C_f(p, q) = \sum_{i \in \mathrm{Fin}\,n} \mathrm{mass}\bigl(E_f(p, i) \cap E_f(q, i)\bigr) \le \sum_{i \in \mathrm{Fin}\,n} T(p, q, i) = C_G(p, q). \qedhere
+\]
+\end{proof}
+
+\section{Worked Quantitative Examples and Envelope Construction}
+
+To illustrate the exact mechanism of Theorem~\ref{thm:coord-bound}, Table~\ref{tab:gumbel-examples} evaluates $C_G(p, q)$ alongside the worst-case TV lower bound $\frac{1 - \TV}{1 + \TV}$ and the communication-assisted optimal coupling bound $1 - \TV$ across four representative pairs.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact comparison of Gumbel collision $C_G(p, q)$, worst-case communication-free lower bound $\frac{1-\TV}{1+\TV}$, and optimal pairwise coupling $1 - \TV$.}
+\label{tab:gumbel-examples}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Distribution Pair $(p, q)$ & $\TV(p, q)$ & $\frac{1-\TV}{1+\TV}$ & $C_G(p, q)$ & $1 - \TV$ \\
+\midrule
+$(\frac{1}{2}, \frac{1}{2})$ vs.\ $(\frac{3}{4}, \frac{1}{4})$ & $\frac{1}{4}$ & $\frac{3}{5} = 0.6000$ & $\frac{3}{4} = 0.7500$ & $\frac{3}{4} = 0.7500$ \\
+$(\frac{1}{2}, \frac{1}{4}, \frac{1}{4})$ vs.\ $(\frac{1}{4}, \frac{1}{2}, \frac{1}{4})$ & $\frac{1}{4}$ & $\frac{3}{5} = 0.6000$ & $\frac{7}{10} = 0.7000$ & $\frac{3}{4} = 0.7500$ \\
+$(\frac{1}{2}, \frac{1}{3}, \frac{1}{6})$ vs.\ $(\frac{1}{6}, \frac{1}{3}, \frac{1}{2})$ & $\frac{1}{3}$ & $\frac{1}{2} = 0.5000$ & $\frac{7}{12} \approx 0.5833$ & $\frac{2}{3} \approx 0.6667$ \\
+$(\frac{1}{2}, \frac{1}{3}, \frac{1}{6})$ vs.\ $(\frac{3}{5}, \frac{2}{5}, 0)$ (restriction) & $\frac{1}{6}$ & $\frac{5}{7} \approx 0.7143$ & $\frac{5}{6} \approx 0.8333$ & $\frac{5}{6} \approx 0.8333$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{example}[Explicit Envelope Vector $r$ on a Three-Atom Pair]
+Take $p = (\frac{1}{2}, \frac{1}{3}, \frac{1}{6})$ and $q = (\frac{1}{6}, \frac{1}{3}, \frac{1}{2})$ ($\TV = \frac{1}{3}$).
+\begin{itemize}[leftmargin=2em]
+    \item For $i = 0$: $p/p_0 = (1, \frac{2}{3}, \frac{1}{3})$ and $q/q_0 = (1, 2, 3)$, so the ratio-wise maximum is $v^{(0)} = (1, 2, 3)$ with sum $6$ and normalized envelope $r^{(0)} = (\frac{1}{6}, \frac{1}{3}, \frac{1}{2}) = q$, giving $T(p, q, 0) = \frac{1}{6}$.
+    \item For $i = 1$: $p/p_1 = (\frac{3}{2}, 1, \frac{1}{2})$ and $q/q_1 = (\frac{1}{2}, 1, \frac{3}{2})$, so $v^{(1)} = (\frac{3}{2}, 1, \frac{3}{2})$ with sum $4$ and normalized envelope $r^{(1)} = (\frac{3}{8}, \frac{1}{4}, \frac{3}{8})$, giving $T(p, q, 1) = \frac{1}{4}$. Notice that $r^{(1)}$ is \emph{neither} $p$ nor $q$, yet its pairwise restrictions match $p$ on $\{0, 1\}$ ($r^{(1)}_0/r^{(1)}_1 = \frac{3}{2} = p_0/p_1$) and match $q$ on $\{1, 2\}$ ($r^{(1)}_2/r^{(1)}_1 = \frac{3}{2} = q_2/q_1$)!
+    \item For $i = 2$: by symmetry, $v^{(2)} = (3, 2, 1)$ and $r^{(2)} = p$, giving $T(p, q, 2) = \frac{1}{6}$.
+\end{itemize}
+Summing gives $C_G(p, q) = \frac{1}{6} + \frac{1}{4} + \frac{1}{6} = \frac{7}{12} < \frac{2}{3} = 1 - \TV$. Even though $C_G(p, q)$ is strictly below the communication-assisted optimal coupling $\frac{2}{3}$, Theorem~\ref{thm:main} proves that \emph{any} communication-free sampler $f$ achieving $C_f(p, q) > \frac{7}{12}$ on this pair MUST strictly lose to Gumbel on at least one conditional-restriction pair $(r^{(1)}, r^{(1)}|_S)$, $(p, p|_S)$, or $(q, q|_S)$!
+\end{example}
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Operational Implications for Speculative Decoding}
+
+Theorem~\ref{thm:main} settles the fundamental information-theoretic limit of drafter-invariant speculative decoding~\cite{daliri2024coupling}:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{No free lunch in universal coupling:} Any attempt to redesign the communication-free token sampler to boost acceptance rates on a target distribution pair $(p, q)$---for instance, by exploiting vocabulary skew or top-$k$ truncation---must strictly degrade collision probability on other pairs $(p', q')$.
+    \item \textbf{Tightness of IIA characterization:} Our proof actually yields a sharper structural corollary: \emph{any} communication-free exact sampler $f$ that satisfies the conditional-restriction IIA axiom $f(p, x) = i \implies f(p|_S, x) = i$ a.e.\ automatically satisfies $C_f(p, q) \le C_G(p, q)$ for all $(p, q)$. Thus Gumbel coupling is the unique \emph{maximum} collision rate attainable by any IIA-consistent sampler.
+    \item \textbf{Boundary of the no-communication barrier:} To surpass $C_G(p, q)$ uniformly, a speculative decoding protocol must relax at least one hypothesis of Theorem~\ref{thm:main}---either by exchanging side information about $q$ (breaking drafter invariance, as in standard Leviathan--Chen rejection sampling), or by restricting the domain of distributions to a proper subset $\mathcal{P} \subsetneq \Delta_n$ that is not closed under conditional restrictions and ratio-wise maxima.
+\end{enumerate}
+
+\section{Formal Verification Architecture and Audit Trail}
+
+The complete proof is formalized in \texttt{proofs/CS-F-INFO-0053.whole.lean} ($256$ lines, PR~\#1187~\cite{pr1187}) and verified on Lean~4.36.0 with Mathlib by the Boundless Research cloud comparator (run~\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883147799}{51883147799}) with zero \texttt{sorry}, zero \texttt{native\_decide}, and only the standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical results in this report and Lean~4 declarations in \texttt{proofs/CS-F-INFO-0053.whole.lean}.}
+\label{tab:lean-audit-info53}
+\begin{tabular}{@{}p{4.8cm}p{4.3cm}p{4.8cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Declaration & Verification Role \\
+\midrule
+Normalization \& ratio invariance & \texttt{norm}, \texttt{norm\_ratio}, \texttt{inv\_sum\_ratio} & Constructs $\mathrm{norm}(v) \in \Delta_n$ and proves ratio cancellation. \\
+Disjoint collision sum & \texttt{marginal}, \texttt{collision\_as\_sum} & Rewrites $C_f(p, q)$ as $\sum_i \mathrm{mass}(E_f(p,i) \cap E_f(q,i))$. \\
+Conditional-restriction rigidity & \texttt{ae\_inclusion} & Proves $f(p,x)=i \implies f(p|_S,x)=i$ a.e.\ from $C_G \le C_f$. \\
+Two-coordinate ratio sufficiency & \texttt{pair}, \texttt{pair\_same}, \texttt{ae\_pair} & Shows $\mathrm{pair}(p,i,k)$ depends only on $p_k/p_i$. \\
+Ratio-wise max envelope bound & \texttt{intersection\_bound} & Proves $\mathrm{mass}(E_f(p,i) \cap E_f(q,i)) \le T(p,q,i)$. \\
+Main Pareto optimality theorem & \texttt{solution}, \texttt{BR.solution} & Sums \texttt{intersection\_bound} over $i \in \mathrm{Fin}\,n$. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
