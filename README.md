@@ -44,11 +44,11 @@
 
 **Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 229 merged proofs · 213 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,841 open · 107 partial · 155 claimed · 44 known · 57 solved · 62 refuted · 3 retired
+**Status breakdown:** 4,839 open · 107 partial · 155 claimed · 45 known · 57 solved · 63 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 235 | 142 | `██████░░░░` 56.6% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 234 | 142 | `██████░░░░` 56.6% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 142 | `███████░░░` 67.9% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 439 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 353 | 220 | `██████░░░░` 59.0% |
@@ -61,7 +61,7 @@
 | `math.NT` Number theory | Mathematics | 2 | 199 | 174 | 183 | `█████████░` 92.0% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 202 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
-| `math.AN` Analysis & probability | Mathematics | 2 | 157 | 136 | 121 | `████████░░` 77.1% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 157 | 135 | 121 | `████████░░` 77.1% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
 
 </details>
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**229 community-verified proof(s) merged** · **57** solved · **107** partial · **62** refuted · **213** PDF preprint(s)
+**229 community-verified proof(s) merged** · **57** solved · **107** partial · **63** refuted · **213** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
