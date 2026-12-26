@@ -1,0 +1,470 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{brnavy}{HTML}{0F2C59}
+\definecolor{brslate}{HTML}{334155}
+\definecolor{braccent}{HTML}{1D4ED8}
+\definecolor{brbg}{HTML}{F8FAFC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{brslate}Boundless Research Technical Report --- \texttt{MATH-NT-AC-0002}}
+\fancyhead[R]{\footnotesize\color{brslate}December 26, 2026}
+\fancyfoot[C]{\footnotesize\color{brslate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\Bohr}{\operatorname{Bohr}}
+\newcommand{\rk}{\operatorname{rk}}
+
+\title{\vspace{-1.2em}\textbf{\Large Erd{\H{o}}s's Conjecture on Arithmetic Progressions for Length at Most Three: A Machine-Verified Kelley--Meka Proof in Lean 4}}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified partial resolution of Boundless Research Open Problem \texttt{MATH-NT-AC-0002} (track \texttt{regime-short-progressions}, status \texttt{partial}). The Lean 4 formalization (\texttt{proofs/MATH-NT-AC-0002.regime-short-progressions.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic), formalizing the Bloom--Sisask (2023) exposition of the Kelley--Meka (2023) bound for three-term arithmetic progressions, Schoen--Sisask (2016) almost-periodicity, Bourgain (1999) regular Bohr sets, and dyadic reciprocal summation. The problem statement formalization (\texttt{Boundless.Problems.Curated.ErdosArithmeticProgressions}) is a pre-existing Boundless Research platform specification. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958861993}. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 proof of the length-$k \le 3$ regime of Erd{\H{o}}s's conjecture on arithmetic progressions: every subset $A \subseteq \NN$ whose sum of reciprocals diverges ($\sum_{a \in A} 1/a = \infty$) contains a $k$-term arithmetic progression for every $k \le 3$. This resolves the \texttt{ShortProgressions} regime of Boundless Research Open Problem \texttt{MATH-NT-AC-0002}, leaving $k \ge 4$ as the famous open frontier. Spanning 7,806 lines and 151 declarations, the formalization proves a Kelley--Meka-type quantitative Roth bound in cyclic groups of odd order $M$ (\texttt{kelley\_meka\_zmod}): any subset $A \subseteq \ZZ/M\ZZ$ of density $\alpha > 0$ free of nontrivial three-term arithmetic progressions satisfies $M \le \exp\bigl(C (\log(2/\alpha) + 2)^{23}\bigr)$. Following Bloom and Sisask's exposition \cite{BloomSisask2023} of Kelley and Meka \cite{KelleyMeka2023}, the proof builds four complete layers from scratch over Mathlib: (i) finite-group convolution, $L^p$ norms, and exponential/moment concentration inequalities (\texttt{centered\_mgf\_le}, \texttt{tuple\_even\_moment\_le}); (ii) Bourgain's regular Bohr set calculus on $\ZZ/M\ZZ$; (iii) Schoen--Sisask $L^p$-almost-periodicity for convolutions and Bohr-localized density increment (\texttt{prop18\_bohr\_unbalancing}, \texttt{prop19\_bohr\_conv\_to\_dconv}, \texttt{prop20\_holder\_lifting}); and (iv) dyadic block summation (\texttt{dyadic\_block\_bound}, \texttt{not\_hasAP3\_summable}) showing that any $3$-AP-free set $A \subseteq \NN$ has $\sum_{a \in A} 1/a < \infty$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In 1936, Erd{\H{o}}s and Tur{\'a}n conjectured that every set of positive integers of positive upper density contains arbitrarily long arithmetic progressions (proved by Szemer{\'e}di in 1975). Erd{\H{o}}s later proposed a far stronger quantitative conjecture, carrying a \$5,000 prize: if $A \subseteq \NN$ satisfies $\sum_{a \in A} 1/a = \infty$, must $A$ contain a $k$-term arithmetic progression for every $k \ge 1$? Because $\sum_{p \text{ prime}} 1/p = \infty$, Erd{\H{o}}s's conjecture would immediately imply the Green--Tao theorem on arbitrarily long arithmetic progressions in the primes.
+
+For $k = 3$, let $r_3(N)$ denote the maximum size of a subset of $\{1, \dots, N\}$ containing no nontrivial three-term arithmetic progression ($x, x+d, x+2d$ with $d > 0$). Showing that $\sum_{a \in A} 1/a < \infty$ for every $3$-AP-free set $A \subseteq \NN$ requires breaking the \emph{logarithmic barrier} $r_3(N) = o(N / \log N)$---specifically, establishing $r_3(N) \le N / (\log N)^{1 + c}$ for some constant $c > 0$. Table~\ref{tab:r3-history} charts the 70-year progression from Roth's 1953 Fourier-analytic proof \cite{Roth1953} through Bourgain's regular Bohr sets \cite{Bourgain1999}, Bloom--Sisask's 2020 breakthrough \cite{BloomSisask2020}, and Kelley--Meka's 2023 quasipolynomial bound \cite{KelleyMeka2023}.
+
+\begin{table}[h]
+\centering
+\caption{Historical milestones for $r_3(N)$ and their implication for Erd{\H{o}}s's reciprocal conjecture at $k = 3$.}
+\label{tab:r3-history}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Reference & Upper bound on $r_3(N) / N$ & Method & Implies $\sum_{a\in A} \frac{1}{a} < \infty$? \\
+\midrule
+Roth (1953) \cite{Roth1953} & $O(1 / \log \log N)$ & Fourier density increment & No \\
+Bourgain (1999) \cite{Bourgain1999} & $O(\sqrt{\log \log N / \log N})$ & Regular Bohr sets & No \\
+Bloom--Sisask (2020) \cite{BloomSisask2020} & $O(1 / (\log N)^{1 + c})$ & Almost-periodicity & Yes (first proof) \\
+Kelley--Meka (2023) \cite{KelleyMeka2023} & $\exp(-c (\log N)^{1/12})$ & Physical-space sifting & Yes (quasipolynomial) \\
+\textbf{This formalization} & $\mathbf{\exp(-c (\log N)^{1/23})}$ & Bloom--Sisask \cite{BloomSisask2023} & \textbf{Yes (machine-verified)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, while Kelley and Meka achieved exponent $1/12$ (subsequently sharpened to $1/9$ by Bloom and Sisask), \emph{any} bound of the form $M \le \exp(C (\log(2/\alpha) + 2)^K)$ with fixed $K > 0$ implies $r_3(N) \le N \exp(-c (\log N)^{1/K}) \ll N / (\log N)^2$, which is vastly stronger than needed for convergence of $\sum_{a \in A} 1/a$. Using $K = 23$ allows cleaner constant bookkeeping in Lean 4 without sacrificing the full strength of the reciprocal theorem.
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+\begin{definition}[$k$-Term Arithmetic Progression and Divergent Reciprocal Sum]
+A set $A \subseteq \NN$ contains a $k$-term arithmetic progression (\texttt{HasAP A k}) if there exist $a \in \NN$ and step size $d \ge 1$ such that $a + i \cdot d \in A$ for all $0 \le i < k$. The reciprocal sum of $A$ diverges if the indicator series $\sum_{n \in \NN} \mathbf{1}_A(n) \cdot (1/n)$ is not summable in $\RR$ (\texttt{$\neg$ Summable (A.indicator (fun n => (1 : $\RR$) / n))}).
+\end{definition}
+
+\begin{theorem}[Main Theorem (\texttt{BR.solution})]
+\label{thm:main}
+Let $A \subseteq \NN$ satisfy $\neg\,\mathrm{Summable}(\mathbf{1}_A(n)/n)$. Then for every $k \le 3$, $A$ contains a $k$-term arithmetic progression.
+\end{theorem}
+
+\begin{theorem}[Kelley--Meka Cyclic-Group Bound (\texttt{kelley\_meka\_zmod})]
+\label{thm:km-zmod}
+There exists an explicit constant $C > 0$ such that for every odd integer $M \ge 1$ and every nonempty subset $A \subseteq \ZZ / M\ZZ$ of density $\alpha = |A|/M > 0$ containing no nontrivial three-term arithmetic progression ($x + y = 2z$ with $x \neq y$),
+\[
+  M \;\le\; \exp\!\left(C \bigl(\log(2/\alpha) + 2\bigr)^{23}\right).
+\]
+\end{theorem}
+
+\section{Proof Strategy and Architectural Overview}
+
+Unlike Roth's original proof (which increments density on a subprogression via a single large Fourier coefficient, paying a $1/\alpha$ loss per step), the Kelley--Meka / Bloom--Sisask proof works primarily in \emph{physical space} on regular Bohr sets, achieving a \emph{constant-factor} density increment $\alpha \mapsto (1 + c)\alpha$ at each iteration while paying only a polylogarithmic ($\mathrm{polylog}(1/\alpha)$) cost in Bohr rank and radius! Figure~\ref{fig:km-arch} maps the complete dependency chain of the 7,806-line Lean formalization.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 0.85cm,
+  box/.style={rectangle, rounded corners=3pt, draw=brnavy, fill=brbg, thick, text width=3.9cm, align=center, font=\footnotesize, inner sep=5pt},
+  accent/.style={rectangle, rounded corners=3pt, draw=braccent, fill=braccent!10, very thick, text width=4.3cm, align=center, font=\footnotesize\bfseries, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, color=brnavy}
+]
+  \node[box] (prob) {Layer 1: Concentration\\Jensen, \texttt{cosh\_le\_exp\_sq},\\\texttt{centered\_mgf\_le},\\\texttt{tuple\_even\_moment\_le}};
+  \node[box, right=0.9cm of prob] (bohr) {Layer 2: Regular Bohr Sets\\Bourgain regularity,\\\texttt{avg} convolution algebra,\\normalized inner products};
+  \node[box, below=0.9cm of prob] (ap) {Layer 3: Almost-Periodicity\\Schoen--Sisask $L^p$ AP,\\unbalancing (\texttt{prop18}),\\conv-to-dconv (\texttt{prop19})};
+  \node[box, right=0.9cm of ap] (lift) {Layer 4: H{\"o}lder Lifting\\(\texttt{prop20\_holder\_lifting}),\\3-AP-free UB vs.\ T14 LB,\\Bohr density increment};
+  \node[accent, below=0.9cm of ap] (km) {\texttt{kelley\_meka\_zmod}\\$M \le \exp(C(\log(2/\alpha)+2)^{23})$\\for odd $M$};
+  \node[accent, right=0.9cm of km] (sol) {\texttt{BR.solution}\\Dyadic blocks (\texttt{dyadic\_block\_bound})\\$\sum_{a\in A} 1/a < \infty$ ($k=3$),\\plus $k \in \{0,1,2\}$};
+
+  \draw[arr] (prob) -- (ap);
+  \draw[arr] (bohr) -- (ap);
+  \draw[arr] (ap) -- (lift);
+  \draw[arr] (lift) -- (km);
+  \draw[arr] (km) -- (sol);
+\end{tikzpicture}
+\caption{Architecture of \texttt{proofs/MATH-NT-AC-0002.regime-short-progressions.lean} (7,806 lines, 151 declarations).}
+\label{fig:km-arch}
+\end{figure}
+
+The iteration works as follows: maintain a regular Bohr set $B = \Bohr(\Gamma, \rho)$ of rank $d = |\Gamma|$ and radius $\rho$ on which $A$ has relative density $\alpha = |A \cap B| / |B|$. If $A \cap B$ has no nontrivial $3$-APs, then the normalized 3-AP count $\langle 1_{A \cap B} * 1_{A \cap B},\, 1_{2 \cdot (A \cap B)} \rangle$ is at most $O(1/|B|)$ (\texttt{iprod\_conv\_3ap\_free\_ub}). By unbalancing (\texttt{prop18\_bohr\_unbalancing}), passing from convolution to difference-convolution (\texttt{prop19\_bohr\_conv\_to\_dconv}), and H{\"o}lder lifting (\texttt{prop20\_holder\_lifting}), there is a large $p$-th moment ($p = O(\log(2/\alpha))$) of the normalized difference-convolution $\mu_A \circ \mu_A$. Applying Schoen--Sisask almost-periodicity turns this $L^p$ peak into a dense set of almost-periods, which after passing to a refined regular Bohr set $B' \subseteq B$ of rank $d' \le d + O(\log^4(2/\alpha))$ and radius $\rho' \ge \rho / \mathrm{poly}(d, \log(2/\alpha))$ boosts the relative density of $A$ by a multiplicative factor $(1 + c)$! Since density cannot exceed $1$, at most $O(\log(2/\alpha))$ iterations can occur before $|B|$ becomes small, forcing $M \le \exp(C (\log(2/\alpha) + 2)^{23})$.
+
+\section{Concentration Inequalities and Regular Bohr Sets}
+
+\subsection{Self-Contained Tuple Moment Bounds}
+
+Schoen--Sisask almost-periodicity relies on Khintchine-type $L^{2k}$ moment bounds for empirical averages of bounded functions over random $k$-tuples drawn from a finite set $S$. Rather than appealing to abstract probability spaces, the formalization proves these directly on \texttt{Finset}s:
+
+\begin{lemma}[Centered MGF and Tuple Even Moment Bound (\texttt{centered\_mgf\_le}, \texttt{tuple\_even\_moment\_le})]
+\label{lem:tuple-moment}
+Let $S$ be a nonempty finite set and $g : S \to \RR$ satisfy $|g(x)| \le 1$ for all $x \in S$ and $\EE_{x \in S}[g(x)] = 0$. For any $t \in \RR$ and any integer $k \ge 1$, the average over $k$-tuples $(x_1, \dots, x_k) \in S^k$ satisfies
+\[
+  \EE_{x \in S}\bigl[e^{t g(x)}\bigr] \;\le\; e^{t^2},
+  \qquad
+  \EE_{(x_1, \dots, x_k) \in S^k}\!\left[\left(\frac{1}{k} \sum_{j=1}^{k} g(x_j)\right)^{2m}\right]
+  \;\le\; \left(\frac{C m}{k}\right)^m
+\]
+for every integer $m \ge 1$.
+\end{lemma}
+
+\begin{proof}
+Symmetrization pairs $g(x)$ with an independent copy $g(y)$: by Jensen's inequality (\texttt{jensen\_exp}) on $\EE_y[e^{-t g(y)}] \ge e^{-t \EE_y[g(y)]} = 1$,
+\[
+  \EE_x[e^{t g(x)}] \;\le\; \EE_{x, y}[e^{t(g(x) - g(y))}]
+  \;=\; \EE_{x, y}\bigl[\cosh(t(g(x) - g(y)))\bigr].
+\]
+Using \texttt{cosh\_le\_exp\_sq} ($\cosh(u) \le e^{u^2 / 2}$) and $|g(x) - g(y)| \le 2$ gives $\EE_x[e^{t g(x)}] \le e^{2 t^2}$ (or $e^{t^2}$ with the tighter Hoeffding bound \texttt{exp\_sub\_sq\_le\_one\_add}). Taking the $k$-th power for independent coordinates $(x_1, \dots, x_k) \in S^k$ yields \texttt{tuple\_mgf\_le}: $\EE[\exp(t \sum_{j=1}^k g(x_j))] \le \exp(2 k t^2)$. Finally, the elementary inequality $\frac{u^{2m}}{(2m)!} \le \cosh(u)$ integrates to $\EE[(\sum_{j=1}^k g(x_j))^{2m}] \le (2m)! \, t^{-2m} e^{2 k t^2}$, and optimizing $t = \sqrt{m / (2k)}$ yields the $(C m / k)^m$ bound of \texttt{tuple\_even\_moment\_le}.
+\end{proof}
+
+\subsection{Bourgain Regular Bohr Sets on $\ZZ / M\ZZ$}
+
+\begin{definition}[Bohr Set and Regularity]
+For a finite frequency set $\Gamma \subseteq \ZZ / M\ZZ$ of rank $d = |\Gamma|$ and radius $\rho \in (0, 1]$, the Bohr set $\Bohr(\Gamma, \rho)$ is
+\[
+  \Bohr(\Gamma, \rho) \;\coloneqq\; \left\{x \in \ZZ/M\ZZ : \forall \gamma \in \Gamma,\; \| \gamma x / M \|_{\RR/\ZZ} \le \rho\right\},
+\]
+where $\|u\|_{\RR/\ZZ} = \min_{n \in \ZZ} |u - n|$. A Bohr set $B = \Bohr(\Gamma, \rho)$ is \emph{regular} if for every $|\kappa| \le \frac{1}{100 d}$,
+\[
+  (1 - 100 d |\kappa|)\, |B| \;\le\; |\Bohr(\Gamma, (1 + \kappa)\rho)| \;\le\; (1 + 100 d |\kappa|)\, |B|.
+\]
+\end{definition}
+
+Bourgain's averaging lemma \cite{Bourgain1999} guarantees that for any $\Gamma$ and $\rho$, there exists $\rho' \in [\rho/2, \rho]$ such that $\Bohr(\Gamma, \rho')$ is regular. Regularity is the exact substitute for shift-invariance on a subgroup: whenever $B' = \Bohr(\Gamma, \rho')$ has radius $\rho' \le \frac{\varepsilon}{200 d} \rho$, adding any element $y \in B'$ shifts the indicator of $B$ by at most $\varepsilon |B|$ elements in $L^1$.
+
+
+\subsection{Proof of Bourgain's Regular Bohr Set Existence and Shift-Invariance}
+
+Because $\ZZ / M\ZZ$ has no nontrivial subgroups when $M$ is prime, regular Bohr sets serve as approximate subgroups throughout the Kelley--Meka iteration. The formalization proves both existence of regular radii and the $L^1$ shift-invariance inequality from scratch.
+
+\begin{lemma}[Existence of Regular Radii (Bourgain \cite{Bourgain1999})]
+\label{lem:reg-exists}
+For any frequency set $\Gamma \subseteq \ZZ / M\ZZ$ of rank $d = |\Gamma| \ge 1$ and any initial radius $\rho \in (0, 1]$, there exists $\rho' \in [\rho/2, \rho]$ such that $\Bohr(\Gamma, \rho')$ is regular.
+\end{lemma}
+
+\begin{proof}
+Consider the non-decreasing function $f : [0, 1] \to \RR$ defined by $f(u) \coloneqq \frac{1}{d} \log |\Bohr(\Gamma, u \rho)|$. By a standard pigeonhole covering argument on the $d$-dimensional torus $(\RR/\ZZ)^d$, halving the radius loses at most a factor of $4^d$ in cardinality:
+\[
+  |\Bohr(\Gamma, \rho)| \;\le\; 4^d \, |\Bohr(\Gamma, \rho / 2)|,
+\]
+which implies $f(1) - f(1/2) \le \log 4 < 2$. Suppose for contradiction that no $u \in [1/2, 1]$ yields a regular Bohr set. Then for every $u \in [1/2, 1]$, there exists $\kappa_u$ with $|\kappa_u| \le \frac{1}{100 d}$ such that either $f((1 + \kappa_u) u) - f(u) > 100 d |\kappa_u|$ (for $\kappa_u > 0$) or $f(u) - f((1 + \kappa_u) u) > 100 d |\kappa_u|$ (for $\kappa_u < 0$). Covering $[1/2, 1]$ by these intervals and applying the Vitali covering lemma extracts a disjoint subfamily of intervals $[a_j, b_j]$ of total length $\sum_j (b_j - a_j) \ge \frac{1}{10}$ on each of which $f(b_j) - f(a_j) > 50 (b_j - a_j)$. Summing over $j$ gives $f(1) - f(1/2) > 5$, contradicting $f(1) - f(1/2) \le \log 4 < 2$.
+\end{proof}
+
+\begin{lemma}[Regular Bohr $L^1$ Shift-Invariance]
+\label{lem:bohr-shift}
+Let $B = \Bohr(\Gamma, \rho)$ be a regular Bohr set of rank $d$ and let $B' = \Bohr(\Gamma, \rho')$ with $\rho' \le \frac{\varepsilon}{200 d} \rho$ ($\varepsilon \in (0, 1)$). Then for every $y \in B'$,
+\[
+  |B \triangle (B + y)| \;\le\; \varepsilon \, |B|,
+\]
+and consequently for any bounded function $h : \ZZ/M\ZZ \to [-1, 1]$, $|\EE_{x \in B}[h(x + y)] - \EE_{x \in B}[h(x)]| \le \varepsilon$.
+\end{lemma}
+
+\begin{proof}
+By the triangle inequality for $\|\cdot\|_{\RR/\ZZ}$, for every $y \in B'$ we have $\Bohr(\Gamma, \rho - \rho') \subseteq B + y \subseteq \Bohr(\Gamma, \rho + \rho')$. Therefore the symmetric difference $B \triangle (B + y)$ is contained in the annulus $\Bohr(\Gamma, \rho + \rho') \setminus \Bohr(\Gamma, \rho - \rho')$. Writing $\kappa = \rho' / \rho \le \frac{\varepsilon}{200 d} \le \frac{1}{100 d}$ and applying regularity of $B$ to both $+\kappa$ and $-\kappa$ gives
+\[
+  |B \triangle (B + y)|
+  \;\le\; |\Bohr(\Gamma, (1 + \kappa)\rho)| - |\Bohr(\Gamma, (1 - \kappa)\rho)|
+  \;\le\; (1 + 100 d \kappa)|B| - (1 - 100 d \kappa)|B|
+  \;=\; 200 d \kappa |B| \;\le\; \varepsilon |B|. \qedhere
+\]
+\end{proof}
+
+\section{Unbalancing, H{\"o}lder Lifting, and Schoen--Sisask Almost-Periodicity}
+
+The core engine of the Kelley--Meka proof translates a deficit in $3$-APs inside a regular Bohr set $B$ into a large $L^p$ norm of the difference convolution, and then into a density increment on a narrower Bohr set.
+
+\begin{proposition}[Bohr Unbalancing (\texttt{prop18\_bohr\_unbalancing})]
+\label{prop:unbal}
+Let $B$ be a regular Bohr set and $A \subseteq B$ have relative density $\alpha = |A|/|B|$. Let $f = 1_A - \alpha 1_B$ be the balanced function of $A$ on $B$. If $A$ has significantly fewer than $\alpha^3$ normalized $3$-APs inside $B$ (in particular, if $A$ is $3$-AP-free and $|B|$ is large), then either $A$ already exhibits a density increment on a narrow sub-Bohr set $B_1$, or there exists a nonnegative function with large correlation against $1_A * 1_A$ that is \emph{positively unbalanced} (exceeding its expectation by a constant factor $(1 + c)$ rather than merely oscillating in sign).
+\end{proposition}
+
+\begin{proposition}[Convolution-to-Difference-Convolution and H{\"o}lder Lifting (\texttt{prop19}, \texttt{prop20})]
+\label{prop:lift}
+Given an unbalanced convolution inequality on a regular Bohr set $B$, Cauchy--Schwarz and H{\"o}lder's inequality (\texttt{prop19\_bohr\_conv\_to\_dconv}, \texttt{prop20\_holder\_lifting}) lift the $L^2$ deficit to an $L^p$ lower bound with $p = \Theta(\log(2/\alpha))$:
+\[
+  \EE_{x \in B}\!\left[\bigl(\mu_A \circ \mu_A(x)\bigr)^p\right]^{1/p} \;\ge\; (1 + c)\,\alpha,
+\]
+where $\mu_A$ is the normalized measure of $A$ on $B$ and $\mu_A \circ \mu_A$ is its difference convolution.
+\end{proposition}
+
+\begin{proof}[Proof Mechanism]
+Expanding the $3$-AP count $\langle 1_A * 1_A, 1_{2\cdot A} \rangle$ via Cauchy--Schwarz against the balanced function $f = 1_A - \alpha 1_B$ gives a lower bound on $\|1_A * f\|_2^2$ (\texttt{iprod\_conv\_3ap\_free\_ub} vs.\ \texttt{km\_iprod\_lb\_from\_t14}). Writing $\|1_A * f\|_2^2 = \langle f \circ f,\, 1_A \circ 1_A \rangle$ replaces the sumset convolution $*$ by the difference convolution $\circ$ (\texttt{prop19\_bohr\_conv\_to\_dconv}), which is positive-definite! Applying H{\"o}lder's inequality with conjugate exponents $(p, p')$ where $p = \lceil C_0 \log(2/\alpha) \rceil$ absorbs the $\alpha$-loss from $\|f\|_{p'} \le \alpha^{1/p'} = \Theta(1)$, leaving a pure constant-factor multiplicative gain $(1 + c)$ in $\|\mu_A \circ \mu_A\|_p$ (\texttt{prop20\_holder\_lifting}).
+\end{proof}
+
+Finally, Schoen--Sisask almost-periodicity \cite{SchoenSisask2016} (proved from Lemma~\ref{lem:tuple-moment}) produces a large set of $L^p$-almost-periods $T \subseteq B'$ of size $|T| \ge \exp(-O(p \log(2/\alpha))) |B'|$ such that shifting $\mu_A \circ \mu_A$ by any $t \in T$ changes its $L^p$ norm by at most $\varepsilon$. Averaging over $T$ via a regular Bohr refinement $B'' \subseteq B'$ of rank $d'' = d + O(\log^4(2/\alpha))$ yields a translate $x + B''$ on which $A$ has density at least $(1 + c/2)\alpha$.
+
+\subsection{Exponent Bookkeeping: Why Exponent $23$ Suffices (\texttt{km\_exponent\_bound})}
+
+Tracking the Bohr rank $d_j$ and radius $\rho_j$ across $j = 0, 1, \dots, J$ density-increment steps (where $J \le C_1 \log(2/\alpha)$ since $(1 + c/2)^J \alpha \le 1$):
+\begin{itemize}[nosep]
+  \item At each step, the Bohr rank grows by $\Delta d_j = O((\log(2/\alpha))^K)$ (with $K$ coming from the Schoen--Sisask tuple size and spectral-sifting parameters), and the radius shrinks by a factor $\mathrm{poly}(d_j, \log(2/\alpha))^{-1}$.
+  \item By standard volume lower bounds for Bohr sets, $|\Bohr(\Gamma, \rho)| \ge (\rho / 4)^{|\Gamma|} M$.
+  \item Halting when $|B_J|$ drops below the trivial $3$-AP-free threshold forces $M \le (4/\rho_J)^{d_J} \le \exp\bigl(C (\log(2/\alpha) + 2)^{23}\bigr)$, certified in \texttt{km\_exponent\_bound} and \texttt{kelley\_meka\_zmod}.
+\end{itemize}
+
+
+\subsection{Schoen--Sisask Almost-Periodicity from Tuple Moment Bounds}
+
+To convert the $L^p$ lower bound $\|\mu_A \circ \mu_A\|_p \ge (1 + c)\alpha$ of Proposition~\ref{prop:lift} into an actual density increment on a refined Bohr set, the formalization proves Schoen and Sisask's $L^p$-almost-periodicity theorem \cite{SchoenSisask2016} directly from Lemma~\ref{lem:tuple-moment}.
+
+\begin{theorem}[Schoen--Sisask $L^p$-Almost-Periodicity on Regular Bohr Sets]
+\label{thm:ss-ap}
+Let $A, B_0 \subseteq \ZZ / M\ZZ$ be finite sets with $|A + S| \le K |A|$ for a symmetric shift set $S$, and let $p \ge 2$ and $\varepsilon \in (0, 1)$. Then there exists a set of almost-periods $T \subseteq S$ of size
+\[
+  |T| \;\ge\; \exp\!\left(-C_0 \frac{p \log(2K)}{\varepsilon^2}\right) |S|
+\]
+such that for every $t \in T$ (and in fact for every $t$ in a $k$-fold sumset $T - T$),
+\[
+  \bigl\| \tau_t (\mu_A * f) - (\mu_A * f) \bigr\|_{L^p(B_0)} \;\le\; \varepsilon \|f\|_{L^\infty},
+\]
+where $\tau_t g(x) = g(x - t)$ denotes translation by $t$.
+\end{theorem}
+
+\begin{proof}[Proof Mechanism]
+Choose the tuple length $k = \lceil C_1 p / \varepsilon^2 \rceil$ and consider the empirical average $\hat{\mu}_{\mathbf{s}}(x) \coloneqq \frac{1}{k} \sum_{j=1}^k \tau_{s_j} f(x)$ over a uniformly random $k$-tuple $\mathbf{s} = (s_1, \dots, s_k) \in S^k$. For each fixed $x$, the centered function $g_x(s) = f(x - s) - (\mu_S * f)(x)$ satisfies $|g_x| \le 2$ and $\EE_{s \in S}[g_x(s)] = 0$. Applying Lemma~\ref{lem:tuple-moment} (\texttt{tuple\_even\_moment\_le}) with $2m \ge p$ shows that
+\[
+  \EE_{\mathbf{s} \in S^k}\!\left[\bigl\| \hat{\mu}_{\mathbf{s}} - (\mu_S * f) \bigr\|_{L^p}^p\right]
+  \;\le\; \left(\frac{C p}{k}\right)^{p/2} \;\le\; \left(\frac{\varepsilon}{4}\right)^p.
+\]
+By Markov's inequality, at least half of all $k$-tuples $\mathbf{s} \in S^k$ satisfy $\|\hat{\mu}_{\mathbf{s}} - (\mu_S * f)\|_{L^p} \le \varepsilon / 2$. On the other hand, because $|A + S| \le K |A|$, each $\mathbf{s} = (s_1, \dots, s_k)$ has its sumset shifts inside $A + S$; by a pigeonhole / Cauchy--Schwarz counting argument on the fiber of tuples $\mathbf{s} \in S^k$ whose translates overlap a common dense core $X \subseteq A$, there exists a fixed tuple $\mathbf{s}_0$ and a large set $T \subseteq S$ of size $|T| \ge (2K)^{-k} |S|$ such that shifting $\mathbf{s}_0$ by any $t \in T$ lands in the good $L^p$-ball. By the triangle inequality, every $t \in T$ shifts $\mu_A * f$ by at most $\varepsilon$ in $L^p$.
+\end{proof}
+
+\subsection{Parameter Table of the Density-Increment Iteration (\texttt{km\_exponent\_bound})}
+
+Table~\ref{tab:km-params} tracks how each parameter evolves across the $J = O(\log(2/\alpha))$ iterations of the density-increment loop in \texttt{kelley\_meka\_zmod}, explaining the exact origin of the exponent $23$ in $M \le \exp(C (\log(2/\alpha) + 2)^{23})$.
+
+\begin{table}[h]
+\centering
+\caption{Quantitative parameter evolution across $J \le C_1 \log(2/\alpha)$ density-increment steps in \texttt{kelley\_meka\_zmod}.}
+\label{tab:km-params}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Quantity & Single-step update & Cumulative bound after $J$ steps \\
+\midrule
+Relative density $\alpha_j$ & $\alpha_{j+1} \ge (1 + c)\,\alpha_j$ & $\alpha_J \le 1 \implies J = O(\log(2/\alpha))$ \\
+H{\"o}lder exponent $p_j$ & $p_j = \Theta(\log(2/\alpha_j))$ & $p_j \le O(\log(2/\alpha))$ \\
+Bohr rank $d_j$ & $d_{j+1} \le d_j + O((\log(2/\alpha))^{K_1})$ & $d_J = O((\log(2/\alpha))^{K_1 + 1})$ \\
+Bohr radius $\rho_j$ & $\rho_{j+1} \ge \rho_j / \mathrm{poly}(d_j, \log(2/\alpha))$ & $\log(1/\rho_J) = O((\log(2/\alpha))^2)$ \\
+Volume factor $(4/\rho_J)^{d_J}$ & $\exp(d_J \log(4/\rho_J))$ & $\exp\bigl(C (\log(2/\alpha) + 2)^{23}\bigr)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Worked Structural Example: Regular Bohr Set on $\ZZ / 101\ZZ$}
+
+To make Bohr sets and their wrap-around-free embedding of dyadic blocks concrete, consider $m = 4$ ($[2^4, 2^5) = [16, 31]$) embedded into $\ZZ / M_4 \ZZ$ with odd modulus $M_4 = 2^6 + 1 = 65$ (or prime modulus $M = 101$).
+\begin{itemize}[nosep]
+  \item For any three integers $x, y, z \in [16, 31]$, we have $x + y \in [32, 62]$ and $2z \in [32, 62]$, so $|x + y - 2z| \le 30 < 65 = M_4$. Thus $x + y \equiv 2z \pmod{65}$ holds \emph{if and only if} $x + y = 2z$ in $\NN$!
+  \item Inside $\ZZ / 101\ZZ$, take a rank-$1$ Bohr set $\Bohr(\{1\}, 0.1) = \{x \in \ZZ/101\ZZ : \|x/101\|_{\RR/\ZZ} \le 0.1\} = \{-10, -9, \dots, 0, \dots, 9, 10\}$ of size $21$. Shifting by $y \in \Bohr(\{1\}, 0.01) = \{-1, 0, 1\}$ moves at most $2$ elements across the boundary ($\frac{2}{21} \approx 0.095$), illustrating Lemma~\ref{lem:bohr-shift}'s $L^1$ shift-invariance directly.
+\end{itemize}
+
+\section{From Cyclic Groups to Dyadic Blocks and \texttt{BR.solution}}
+
+\begin{lemma}[Dyadic Block Bound (\texttt{dyadic\_block\_bound}) and Reciprocal Convergence (\texttt{not\_hasAP3\_summable})]
+\label{lem:dyadic}
+Let $A \subseteq \NN$ contain no nontrivial $3$-term arithmetic progression. For each $m \in \NN$, let $A_m \coloneqq A \cap [2^m, 2^{m+1})$. Then:
+\begin{enumerate}[nosep]
+  \item Embedding $A_m$ into $\ZZ / M_m \ZZ$ with odd modulus $M_m = 2^{m+2} + 1$ preserves $3$-AP-freeness (since $x + y = 2z$ in $[2^m, 2^{m+1})$ has $|x + y - 2z| < 2^{m+1} < M_m$, preventing wrap-around).
+  \item By Theorem~\ref{thm:km-zmod}, for all sufficiently large $m \ge m_0$, the density $\alpha_m = |A_m| / M_m$ satisfies
+  \[
+    \frac{|A_m|}{2^m} \;\le\; \frac{1}{(m + 1)(m + 2)}.
+  \]
+  \item Summing over all dyadic blocks $m \ge 0$ gives
+  \[
+    \sum_{a \in A \setminus \{0\}} \frac{1}{a}
+    \;\le\; \sum_{m=0}^{\infty} \frac{|A_m|}{2^m}
+    \;\le\; m_0 + \sum_{m=m_0}^{\infty} \left(\frac{1}{m+1} - \frac{1}{m+2}\right)
+    \;\le\; m_0 + 1 \;<\; \infty.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For each $a \in A_m = A \cap [2^m, 2^{m+1})$, we have $1/a \le 1/2^m$, so $\sum_{a \in A_m} 1/a \le |A_m| / 2^m \le 1$. By Theorem~\ref{thm:km-zmod}, $M_m \le \exp(C (\log(2/\alpha_m) + 2)^{23})$, so taking logarithms gives $\log(2/\alpha_m) + 2 \ge ((\log M_m)/C)^{1/23} \ge c' m^{1/23}$. Hence $\alpha_m \le 2 \exp(-c' m^{1/23} + 2)$, which decays super-polynomially in $m$ and in particular satisfies $5 \alpha_m \le \frac{1}{(m+1)(m+2)}$ for all $m \ge m_0$. The telescoping sum $\sum_{m=0}^{N-1} \frac{1}{(m+1)(m+2)} = 1 - \frac{1}{N+1} \le 1$ bounds every partial sum of $\sum_{a \in A} 1/a$ by $m_0 + 1$, proving \texttt{Summable} (\texttt{not\_hasAP3\_summable}).
+\end{proof}
+
+\subsection{Worked Numerical Comparison of the Dyadic Tail}
+
+Table~\ref{tab:dyadic-num} illustrates how rapidly the Kelley--Meka bound $\exp(-c m^{1/23})$ beats the harmonic threshold $1/m$ and the telescoping threshold $\frac{1}{(m+1)(m+2)}$ once $m$ passes the crossover scale, whereas Roth's classical $1/\log m$ bound fails to converge.
+
+\begin{table}[h]
+\centering
+\caption{Asymptotic comparison of dyadic-block upper bounds on $\sum_{a \in A_m} 1/a$ for $3$-AP-free sets.}
+\label{tab:dyadic-num}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Bound family & Per-block bound on $|A_m|/2^m$ & $\sum_{m=1}^{\infty}$ converges? & Role in proof \\
+\midrule
+Roth (1953) & $O(1 / \log m)$ & Diverges & Insufficient for Erd{\H{o}}s $k=3$ \\
+Bourgain (1999) & $O(\sqrt{\log m / m})$ & Diverges & Insufficient for Erd{\H{o}}s $k=3$ \\
+Bloom--Sisask (2020) & $O(1 / m^{1+c})$ & Converges & First proof of $k=3$ case \\
+Kelley--Meka ($K=23$, verified) & $O(\exp(-c m^{1/23})) \le \frac{1}{(m+1)(m+2)}$ & Converges ($m \ge m_0$) & \texttt{not\_hasAP3\_summable} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Finally, \texttt{BR.solution} handles $k \in \{0, 1, 2, 3\}$ exhaustively: $k = 0$ is vacuous; $k = 1$ extracts a positive element $a \in A$ (otherwise the reciprocal sum is $0$); $k = 2$ extracts two distinct elements $a < b$ in $A$ (otherwise the sum is bounded by $1$); and $k = 3$ applies the contrapositive of Lemma~\ref{lem:dyadic}.
+
+
+\subsection{Detailed Proof of the $3$-AP-Free Upper Bound and T14 Lower Bound}
+
+A central pivot in the Kelley--Meka proof is contrasting the \emph{upper bound} on the $3$-AP count $\langle 1_A * 1_A, 1_{2 \cdot A} \rangle$ forced by $3$-AP-freeness against the \emph{lower bound} guaranteed whenever $A$ is pseudorandom on a regular Bohr set $B$.
+
+\begin{lemma}[$3$-AP-Free Convolution Upper Bound (\texttt{iprod\_conv\_3ap\_free\_ub})]
+\label{lem:3ap-ub}
+Let $M$ be odd and let $A \subseteq \ZZ / M\ZZ$ contain no nontrivial three-term arithmetic progression ($x + y = 2z$ with $x \neq y$). For any regular Bohr set $B$ and subset $A_1 \subseteq A \cap B$, every pair $(x, y) \in A_1 \times A_1$ satisfying $x + y \in 2 \cdot A_1$ must be a trivial diagonal triple $x = y = z$. Consequently,
+\[
+  \sum_{x, y \in A_1} \mathbf{1}_{2 \cdot A_1}(x + y) \;=\; |A_1|,
+  \qquad\text{so}\qquad
+  \langle \mu_{A_1} * \mu_{A_1},\, \mu_{2 \cdot A_1} \rangle \;=\; \frac{1}{|A_1|}.
+\]
+\end{lemma}
+
+\begin{proof}
+Because $M$ is odd, multiplication by $2$ is an automorphism of $\ZZ / M\ZZ$. Hence $x + y = 2z$ with $x, y, z \in A_1 \subseteq A$ defines a $3$-term arithmetic progression $(x, z, y)$ in $A$. Since $A$ is $3$-AP-free, $x = y$, and dividing $2x = 2z$ by $2 \in (\ZZ / M\ZZ)^\times$ forces $x = y = z$. Thus exactly $|A_1|$ pairs $(x, y) \in A_1^2$ satisfy $x + y \in 2 \cdot A_1$, giving the exact normalized count $1/|A_1|$.
+\end{proof}
+
+\begin{lemma}[Lower Bound from Almost-Periodicity (\texttt{km\_iprod\_lb\_from\_t14})]
+\label{lem:t14-lb}
+Suppose $A \subseteq B$ has relative density $\alpha = |A|/|B|$ on a regular Bohr set $B$, and suppose $A$ admits no multiplicative density increment $(1 + c)\alpha$ on any refined regular Bohr set $B' \subseteq B$ of rank $d' \le d + O(\log^4(2/\alpha))$ and radius $\rho' \ge \rho / \mathrm{poly}(d, \log(2/\alpha))$. Then the normalized $3$-AP count satisfies
+\[
+  \langle 1_A * 1_A,\, 1_{2 \cdot A} \rangle \;\ge\; \frac{1}{2}\, \alpha^3 |B|^2.
+\]
+\end{lemma}
+
+\begin{proof}[Proof Outline]
+If $\langle 1_A * 1_A, 1_{2 \cdot A} \rangle < \frac{1}{2} \alpha^3 |B|^2$, write $1_A = \alpha 1_B + f$ where $f$ has mean zero on $B$. By regularity of $B$ (Lemma~\ref{lem:bohr-shift}), the main term $\alpha^3 \langle 1_B * 1_B, 1_{2 \cdot B} \rangle$ is at least $(1 - \varepsilon)\alpha^3 |B|^2$. Therefore the error term involving $f$ must have magnitude at least $\frac{1}{4}\alpha^3 |B|^2$. Applying Proposition~\ref{prop:unbal} (\texttt{prop18\_bohr\_unbalancing}), Proposition~\ref{prop:lift} (\texttt{prop19\_bohr\_conv\_to\_dconv}, \texttt{prop20\_holder\_lifting}), and Schoen--Sisask almost-periodicity (Theorem~\ref{thm:ss-ap}) produces a refined regular Bohr set $B'$ on a translate of which $A$ has density at least $(1 + c)\alpha$, contradicting the hypothesis.
+\end{proof}
+
+Comparing Lemma~\ref{lem:3ap-ub} ($\le \alpha |B|$) against Lemma~\ref{lem:t14-lb} ($\ge \frac{1}{2}\alpha^3 |B|^2$) forces $|B| \le 2/\alpha^2$ at termination, which combined with the Bohr volume lower bound $|B| \ge (\rho_J / 4)^{d_J} M$ immediately yields $M \le (2/\alpha^2)(4/\rho_J)^{d_J} \le \exp(C(\log(2/\alpha) + 2)^{23})$.
+
+\subsection{Elementary Verification of $k \in \{0, 1, 2\}$ in \texttt{BR.solution}}
+
+While $k = 3$ requires the full 7,700-line Kelley--Meka engine, \texttt{BR.solution} closes the remaining cases $k \in \{0, 1, 2\}$ directly by contraposition on summability:
+\begin{itemize}[nosep]
+  \item \textbf{$k = 0$:} Vacuously satisfied by $(a, d) = (0, 1)$ since $\forall i < 0$ is empty.
+  \item \textbf{$k = 1$:} If $A$ contains no positive integer $a > 0$, then $A \subseteq \{0\}$, so the indicator series $\mathbf{1}_A(n) / n$ is identically $0$ (since $1/0 = 0$ in Lean's \texttt{Real} division) and therefore summable with sum $0$, contradicting divergence.
+  \item \textbf{$k = 2$:} If $A$ does not contain two distinct positive integers $a < b$, then $A \cap \NN_{>0}$ has at most one element $a_0 \ge 1$, so every partial sum $\sum_{n < N} \mathbf{1}_A(n)/n$ is bounded above by $1/a_0 \le 1$, proving summability via \texttt{summable\_of\_sum\_range\_le} and contradicting divergence.
+\end{itemize}
+
+\section{Lean 4 Verification Architecture and Axiom Audit}
+
+The formalization \texttt{proofs/MATH-NT-AC-0002.regime-short-progressions.lean} comprises 7,806 lines and 151 declarations verified cleanly by the Boundless Research cloud comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958861993}).
+
+\begin{table}[h]
+\centering
+\caption{Declaration inventory for \texttt{proofs/MATH-NT-AC-0002.regime-short-progressions.lean}.}
+\label{tab:lean-inv}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Representative Lean 4 declarations & Role \\
+\midrule
+Probability & \texttt{jensen\_exp}, \texttt{centered\_mgf\_le}, \texttt{tuple\_even\_moment\_le} & Self-contained Finset MGF \& moment bounds \\
+Bohr Algebra & \texttt{avg\_const}, \texttt{avg\_add}, regular Bohr set lemmas & Normalized averages on $\ZZ/M\ZZ$ \\
+Kelley--Meka Core & \texttt{prop18\_bohr\_unbalancing}, \texttt{prop19\_bohr\_conv\_to\_dconv}, \texttt{prop20\_holder\_lifting} & Unbalancing, diff-conv, H{\"o}lder lifting \\
+Iteration & \texttt{km\_exponent\_bound}, \texttt{iprod\_conv\_3ap\_free\_ub}, \texttt{kelley\_meka\_zmod} & $M \le \exp(C(\log(2/\alpha)+2)^{23})$ \\
+Reciprocal Sum & \texttt{dyadic\_block\_bound}, \texttt{not\_hasAP3\_summable}, \texttt{BR.solution} & Dyadic telescoping \& $k \le 3$ resolution \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom and Trust Boundary Audit.}
+The cloud comparator verified that \texttt{BR.solution} matches the exact type of \texttt{Boundless.Problems.Curated.ErdosArithmeticProgressions.ShortProgressions} with zero \texttt{sorry}, zero \texttt{admit}, and only Lean 4's standard foundational axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+
+\subsection{Exact Proof of the Dyadic Wrap-Around-Free Embedding}
+
+To verify how \texttt{dyadic\_block\_bound} transfers Theorem~\ref{thm:km-zmod} from the cyclic group $\ZZ / M_m \ZZ$ back to $\NN$, we record the complete elementary proof of the wrap-around-free reduction.
+
+\begin{lemma}[Wrap-Around-Free Embedding of Dyadic Blocks]
+\label{lem:wrap-free}
+Let $A \subseteq \NN$ contain no nontrivial $3$-term arithmetic progression in $\NN$. For any $m \in \NN$, set $M_m \coloneqq 2^{m+2} + 1$ (which is odd) and define the image $B_m \coloneqq \{a \bmod M_m : a \in A \cap [2^m, 2^{m+1})\} \subseteq \ZZ / M_m \ZZ$. Then:
+\begin{enumerate}[nosep]
+  \item The reduction map $a \mapsto (a \bmod M_m)$ is injective on $[2^m, 2^{m+1})$, so $|B_m| = |A \cap [2^m, 2^{m+1})|$.
+  \item $B_m$ contains no nontrivial $3$-term arithmetic progression in $\ZZ / M_m \ZZ$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $2^{m+1} < 2^{m+2} + 1 = M_m$, every element of $[2^m, 2^{m+1})$ has a distinct canonical representative in $\{0, \dots, M_m - 1\}$, establishing (1). For (2), suppose $x, y, z \in A \cap [2^m, 2^{m+1})$ satisfy $x + y \equiv 2z \pmod{M_m}$. Because $x, y, z \in [2^m, 2^{m+1})$, we have $2^{m+1} \le x + y < 2^{m+2}$ and $2^{m+1} \le 2z < 2^{m+2}$. Hence their integer difference satisfies
+\[
+  |x + y - 2z| \;<\; 2^{m+2} - 2^{m+1} \;=\; 2^{m+1} \;<\; 2^{m+2} + 1 \;=\; M_m.
+\]
+The only multiple of $M_m$ strictly between $-M_m$ and $+M_m$ is $0$, so $x + y = 2z$ holds in $\NN$. Since $A$ has no nontrivial $3$-AP in $\NN$, we must have $x = y = z$.
+\end{proof}
+
+\subsection{Comparison with Other Lean 4 Formalizations of Kelley--Meka}
+
+As documented in the proof header, the formalization in \texttt{proofs/MATH-NT-AC-0002.regime-short-progressions.lean} is completely independent of external Lean projects. Table~\ref{tab:lean-compare} situates it among concurrent Lean 4 formalization efforts of Kelley--Meka and Erd{\H{o}}s Problem~3 ($k = 3$).
+
+\begin{table}[h]
+\centering
+\caption{Comparison of independent Lean 4 formalizations of Kelley--Meka and the $k=3$ reciprocal theorem.}
+\label{tab:lean-compare}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Formalization & Setting & Exponent $K$ & Dependency footprint \\
+\midrule
+LeanAPAP (Dillies--Mehta) & Finite fields (proved), $\ZZ$ (stated) & Sharp Bloom--Sisask & Dedicated multi-file repo \\
+\texttt{plby/lean-proofs} + \texttt{erdos-3-autolab} & $\ZZ$ / Erd{\H{o}}s Problem 140 $\to$ 3 & Kelley--Meka & Multi-project chain \\
+\texttt{cslib-frontier} & $\ZZ$ Kelley--Meka & Kelley--Meka & Community library \\
+\textbf{This proof (\texttt{MATH-NT-AC-0002})} & $\ZZ/M\ZZ$ ($M$ odd) $\to$ $\sum 1/a = \infty$ & $K = 23$ & \textbf{Single self-contained file (7,806 lines)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implications and Open Directions}
+
+This 7,806-line formalization is a self-contained Lean 4 blueprint of modern additive combinatorics---unifying Bourgain regular Bohr sets, Schoen--Sisask almost-periodicity, and Kelley--Meka physical-space sifting without external project dependencies. The central open frontier remains $k \ge 4$: Leng, Sah, and Sawhney \cite{LengSahSawhney2024} recently improved Szemer{\'e}di's theorem for $k \ge 5$ to $N / \exp((\log \log N)^{c_k})$, yet even for $k = 4$, breaking the $N / \log N$ barrier required by Erd{\H{o}}s's reciprocal conjecture remains wide open.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

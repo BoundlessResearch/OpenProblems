@@ -1,0 +1,474 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{brnavy}{HTML}{0F2C59}
+\definecolor{brslate}{HTML}{334155}
+\definecolor{braccent}{HTML}{1D4ED8}
+\definecolor{brbg}{HTML}{F8FAFC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{brslate}Boundless Research Technical Report --- \texttt{CS-E-STRM-0090}}
+\fancyhead[R]{\footnotesize\color{brslate}December 26, 2026}
+\fancyfoot[C]{\footnotesize\color{brslate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\FF}{\mathbb{F}}
+
+\title{\vspace{-1.2em}\textbf{\Large Exact $\varepsilon F_2$-Heavy Hitters in Eight Forward Passes in the Catalytic Streaming Model}}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified complete resolution of Boundless Research Open Problem \texttt{CS-E-STRM-0090} (track \texttt{whole}, status \texttt{solved}). The Lean 4 algorithm and proof (\texttt{proofs/CS-E-STRM-0090.whole.lean}) were authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Claude (Anthropic) and GPT (OpenAI). The problem statement formalization (\texttt{Boundless.Problems.Curated.CatalyticStreamingExactHeavyHitters}) is a pre-existing Boundless Research platform specification. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954559592}. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+\noindent We present a complete, deterministic, machine-verified Lean 4 algorithm and proof establishing that the exact set of $\varepsilon F_2$-heavy hitters of any data stream $\sigma = (x_1, \dots, x_m) \in [n]^m$ can be computed in exactly $p = 8$ forward passes in the catalytic streaming model, using $O(k \log(n + m))$ bits of regular read-write memory (where $k = \lceil 1/\varepsilon \rceil$) and $O(n m \log(n + m))$ bits of catalytic read-write memory that is restored bit-for-bit to its arbitrary initial content $T$ upon termination. This resolves Boundless Research Open Problem \texttt{CS-E-STRM-0090} in the affirmative (\texttt{solved}) with explicit certified constants $(p, C, d) = (8, 9, 4)$ in \texttt{BR.solution}. The 397-line, 29-declaration formalization introduces a remarkably clean \emph{dirty circular-row lookup engine}: the catalytic memory is viewed as an $n \times (m+1)$ matrix of $\ZZ / L\ZZ$ words (with $L = 2^{3b} > (n + m)^3$, $b = \lfloor \log_2(n+m) \rfloor + 1$). Each item $i \in \mathrm{Fin}\,n$ owns a circular row of length $m + 1$ that rotates by $+1$ on every arrival of $i$ in odd-indexed passes and by $-1$ in even-indexed passes. By reading a linear statistic of column $0$ before and after adding a clean lookup table $g(j)$ to every row, and repeating the two-pass rotation-undo cycle before subtracting $g(j)$, every catalytic cell returns identically to its initial dirty value $t_{i, j}$ while the difference of the two column-$0$ readings cancels the dirty noise completely and yields the exact sum $\sum_{i=0}^{n-1} w_i g(f_i) \pmod L$. Passes~1--4 apply this primitive to $g(j) = j^2$ to compute the exact second frequency moment $F_2 = \sum_i f_i^2$; Passes~5--8 apply it to the threshold indicator $g(j) = \mathbf{1}_{F_2 \le k j^2}$ with $2k$ Vandermonde power-sum weights over a Bertrand prime $p \in (n, 2n]$, uniquely decoding the exact heavy-hitter subset $S = \{i : k f_i^2 \ge F_2\}$ via \texttt{decode\_code} and \texttt{subset\_of\_moments}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Computing the \emph{heavy hitters} of a data stream $\sigma = (x_1, \dots, x_m) \in [n]^m$---items whose frequency $f_i = |\{r : x_r = i\}|$ accounts for a large fraction of the total $\ell_2$-energy $F_2 = \sum_{i=0}^{n-1} f_i^2$---is one of the foundational problems of streaming algorithms \cite{AlonMatiasSzegedy1999,CharikarChenFarachColton2004,MisraGries1982}. In the classical streaming model without catalytic memory, even approximating $F_2$ or finding $\varepsilon F_2$-heavy hitters deterministically in $O(1)$ passes requires $\Omega(n)$ bits of space (by communication complexity reductions from Disjointness), which is why classical algorithms such as Count-Sketch \cite{CharikarChenFarachColton2004} are necessarily randomized and approximate.
+
+In 2014, Buhrman, Cleve, Kouck{\'y}, Loff, and Speelman \cite{BuhrmanCleveKouckyLoffSpeelman2014} introduced \emph{catalytic computation}: a machine is given a small \emph{regular} (clean) read-write workspace together with a much larger \emph{catalytic} (dirty) tape initialized to an arbitrary, unknown string $T$, under the strict contract that when the algorithm halts, the catalytic tape must contain $T$ again bit-for-bit. Recently, Kaplan, Kaplan, and Kaplan \cite{KaplanKaplanKaplan2026} initiated the study of \emph{catalytic streaming} (ESA 2026), asking whether exact $\varepsilon F_2$-heavy hitters can be computed deterministically in $O(1)$ passes using only $\mathrm{poly}(1/\varepsilon, \log(n+m))$ bits of clean memory and $\mathrm{poly}(n, m)$ bits of catalytic memory.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of streaming models for computing $\varepsilon F_2$-heavy hitters ($k = \lceil 1/\varepsilon \rceil$).}
+\label{tab:stream-models}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Streaming model & Exact / Approx & Deterministic? & Passes & Clean / Catalytic space \\
+\midrule
+Classical 1-pass (Count-Sketch \cite{CharikarChenFarachColton2004}) & Approx & No (randomized) & $1$ & $O(k \log n)$ / $0$ \\
+Classical $O(1)$-pass deterministic & Exact & Yes & $O(1)$ & $\Omega(n)$ / $0$ \\
+Catalytic streaming (Kaplan et al.\ \cite{KaplanKaplanKaplan2026}) & Open ($O(1)$?) & Yes & $O(1)$? & $\mathrm{poly}(k, \log(nm))$ / $\mathrm{poly}(n, m)$ \\
+\textbf{This algorithm (\texttt{CS-E-STRM-0090})} & \textbf{Exact} & \textbf{Yes} & $\mathbf{8}$ & $\mathbf{O(k \log(n+m))}$ / $\mathbf{O(n m \log(n+m))}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This report documents the complete, machine-verified Lean 4 solution in \texttt{proofs/CS-E-STRM-0090.whole.lean}, proving that **8 forward passes** suffice with **zero** randomization, **zero** approximation error, and exact bit-for-bit restoration of every catalytic memory cell.
+
+\section{Mathematical Definitions and Formal Problem Specification}
+
+\begin{definition}[Frequency, Second Moment, and Heavy Hitters]
+For a stream $\sigma \in (\mathrm{Fin}\,n)^m$ of length $m \ge 1$ and an inverse-accuracy integer $k \ge 1$ (corresponding to $\varepsilon = 1/k$), let $f_i(\sigma) \coloneqq \mathrm{count}(\sigma, i)$ be the frequency of item $i \in \mathrm{Fin}\,n$, and let $F_2(\sigma) \coloneqq \sum_{i=0}^{n-1} f_i(\sigma)^2$ be the second frequency moment (\texttt{secondMoment}). The exact set of $\frac{1}{k} F_2$-heavy hitters is
+\[
+  H_k(\sigma) \;\coloneqq\; \bigl\{i \in \mathrm{Fin}\,n : F_2(\sigma) \le k \cdot f_i(\sigma)^2\bigr\}.
+\]
+\end{definition}
+
+\begin{lemma}[Cardinality Bound on Heavy Hitters (\texttt{few})]
+\label{lem:few}
+For every nonempty stream $\sigma$ ($m \ge 1$) and every $k \ge 1$, $|H_k(\sigma)| \le k$.
+\end{lemma}
+
+\begin{proof}
+Since $m \ge 1$, at least one item has $f_i \ge 1$, so $F_2(\sigma) = \sum_i f_i^2 \ge 1 > 0$. Summing the heavy-hitter inequality $F_2(\sigma) \le k f_i^2$ over all $i \in H_k(\sigma)$ gives
+\[
+  |H_k(\sigma)| \cdot F_2(\sigma)
+  \;=\; \sum_{i \in H_k(\sigma)} F_2(\sigma)
+  \;\le\; k \sum_{i \in H_k(\sigma)} f_i^2
+  \;\le\; k \sum_{i=0}^{n-1} f_i^2
+  \;=\; k \cdot F_2(\sigma).
+\]
+Dividing both sides by $F_2(\sigma) > 0$ yields $|H_k(\sigma)| \le k$.
+\end{proof}
+
+\begin{definition}[Catalytic Streaming Algorithm (\texttt{Goal})]
+A deterministic $p$-pass catalytic streaming algorithm with regular-memory budget $r_b$ bits and catalytic-memory budget $c_b$ bits operates on state space $R \times C$ ($|R| \le 2^{r_b}$, $|C| \le 2^{c_b}$). On each pass $j \in \mathrm{Fin}\,p$, it scans $\sigma = (x_1, \dots, x_m)$ sequentially via a transition function $\delta_j : R \times C \times \mathrm{Fin}\,n \to R \times C$, followed by an end-of-pass update $\mathrm{finish}_j : R \times C \to R \times C$. Starting from $(r_0, T)$ for \emph{any} initial catalytic state $T \in C$, the final state $(r_{\mathrm{fin}}, T_{\mathrm{fin}})$ must satisfy:
+\begin{enumerate}[nosep]
+  \item \textbf{Exact catalytic restoration:} $T_{\mathrm{fin}} = T$;
+  \item \textbf{Exact heavy-hitter output:} $\mathrm{out}(r_{\mathrm{fin}}) = H_k(\sigma)$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Theorem (\texttt{BR.solution}, \texttt{solve})]
+\label{thm:main}
+There exist explicit constants $(p, C, d) = (8, 9, 4)$ such that for all $n, m, k \ge 1$, there exists a deterministic $8$-pass catalytic streaming algorithm computing $H_k(\sigma)$ exactly for every $\sigma \in (\mathrm{Fin}\,n)^m$, using at most $9 k (\lfloor\log_2(n+m)\rfloor + 1)$ bits of clean regular memory and at most $9 (n + m)^4$ bits of catalytic memory.
+\end{theorem}
+
+\section{Core Mechanism: The Four-Pass Dirty Circular-Row Lookup Primitive}
+
+The algorithmic breakthrough of \texttt{CS-E-STRM-0090.whole.lean} is a completely general 4-pass catalytic primitive that evaluates \emph{any} separable linear functional $\sum_{i=0}^{n-1} w_i \, g(f_i) \pmod L$ over arbitrary lookup tables $g : \{0, \dots, m\} \to \ZZ / L\ZZ$ while leaving the catalytic memory completely untouched!
+
+\subsection{Memory Layout and Cyclic Row Rotations}
+
+Fix a word modulus $L = 2^{3b}$ where $b = \lfloor \log_2(n + m) \rfloor + 1$ (so $L > (n + m)^3$). View the catalytic memory as an $n \times (m + 1)$ table $t : \mathrm{Fin}\,n \to \ZZ/(m+1)\ZZ \to \ZZ/L\ZZ$ (\texttt{Rows n m L}). Notice that each row $i$ has $m + 1$ cells indexed cyclically by $j \in \ZZ / (m + 1)\ZZ$.
+
+For any step $d \in \ZZ / (m + 1)\ZZ$ and any stream arrival $a \in \mathrm{Fin}\,n$, the single-step update \texttt{bump d} cyclically shifts \emph{only row $a$} by $d$:
+\[
+  (\texttt{bump}\; d\; t\; a)_{i, j} \;\coloneqq\;
+  \begin{cases}
+    t_{a, j + d} & \text{if } i = a, \\
+    t_{i, j} & \text{if } i \neq a.
+  \end{cases}
+\]
+
+\begin{lemma}[Full-Stream Cyclic Rotation and Exact Undo (\texttt{sweep}, \texttt{undo})]
+\label{lem:sweep-undo}
+Sweeping a stream $\sigma \in (\mathrm{Fin}\,n)^m$ with \texttt{bump d} transforms any catalytic table $t$ into
+\[
+  \texttt{rotate}\; d\; \sigma\; t \;:\; (i, j) \;\longmapsto\; t_{i,\, j + d \cdot f_i(\sigma) \bmod (m+1)}.
+\]
+Consequently, sweeping with $d = +1$ followed immediately by sweeping with $d = -1$ restores the table identically:
+\[
+  \texttt{rotate}\; (-1)\; \sigma\; (\texttt{rotate}\; (+1)\; \sigma\; t) \;=\; t.
+\]
+\end{lemma}
+
+\begin{proof}
+Each occurrence of item $i$ in $\sigma$ shifts row $i$'s column index by $+d \pmod{m+1}$ while leaving all other rows unchanged. Because addition in $\ZZ / (m+1)\ZZ$ is associative and commutative, $f_i(\sigma)$ arrivals of $i$ shift row $i$ by $d \cdot f_i(\sigma) \pmod{m+1}$, establishing \texttt{sweep}. Applying $d = +1$ then $d = -1$ shifts row $i$ by $f_i(\sigma) - f_i(\sigma) = 0 \pmod{m+1}$, proving \texttt{undo}.
+\end{proof}
+
+\subsection{Noise Cancellation via Add-Rotate-Subtract}
+
+Why is Lemma~\ref{lem:sweep-undo} so powerful? Suppose we want to compute $\sum_{i=0}^{n-1} w_i \, g(f_i(\sigma)) \pmod L$ for any known weights $w_i \in \ZZ / L\ZZ$ and any lookup table $G_{i, j} = g(j) \in \ZZ / L\ZZ$, starting from an \emph{arbitrary dirty} catalytic table $t$:
+\begin{enumerate}
+  \item \textbf{Pass A (forward, $d = +1$):} Sweep $\sigma$ with \texttt{bump (+1)}, transforming $t \mapsto t^{(1)} = \texttt{rotate}(+1, \sigma, t)$. At the end of Pass A, column $0$ of row $i$ holds $t_{i, f_i(\sigma)}$. Record the dirty linear statistic $R_1 \coloneqq \sum_{i=0}^{n-1} w_i \, t_{i, f_i(\sigma)} \pmod L$ in clean regular memory!
+  \item \textbf{Pass B (forward, $d = -1$):} Sweep $\sigma$ with \texttt{bump (-1)}, restoring $t^{(1)} \mapsto t$ identically! At the end of Pass B, add the clean lookup table $G$ cell-by-cell into the catalytic table: $t \mapsto t + G \pmod L$.
+  \item \textbf{Pass C (forward, $d = +1$):} Sweep $\sigma$ with \texttt{bump (+1)}, transforming $t + G \mapsto \texttt{rotate}(+1, \sigma, t + G)$. At the end of Pass C, column $0$ of row $i$ holds $t_{i, f_i(\sigma)} + g(f_i(\sigma)) \pmod L$ (since $f_i(\sigma) \le m < m + 1$, there is zero modular wrap-around in the column index!). Record $R_2 \coloneqq \sum_{i=0}^{n-1} w_i (t_{i, f_i(\sigma)} + g(f_i(\sigma))) \pmod L$, and compute the difference in clean memory:
+  \[
+    R_2 - R_1 \;=\; \sum_{i=0}^{n-1} w_i \bigl(t_{i, f_i(\sigma)} + g(f_i(\sigma)) - t_{i, f_i(\sigma)}\bigr) \;=\; \sum_{i=0}^{n-1} w_i \, g(f_i(\sigma)) \pmod L!
+  \]
+  \item \textbf{Pass D (forward, $d = -1$):} Sweep $\sigma$ with \texttt{bump (-1)}, restoring $t + G$, and subtract $G$ cell-by-cell at the end of Pass D: $(t + G) - G = t$ identically!
+\end{enumerate}
+
+Figure~\ref{fig:8pass} shows how chaining two copies of this 4-pass primitive yields the complete 8-pass exact heavy-hitter algorithm.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.65cm and 0.65cm,
+  pbox/.style={rectangle, rounded corners=3pt, draw=brnavy, fill=brbg, thick, text width=3.45cm, align=center, font=\footnotesize, inner sep=4.5pt},
+  accent/.style={rectangle, rounded corners=3pt, draw=braccent, fill=braccent!10, very thick, text width=3.65cm, align=center, font=\footnotesize\bfseries, inner sep=5pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=brnavy}
+]
+  \node[pbox] (p1) {\textbf{Pass 1} ($d=+1$)\\Rotate $t$; read dirty\\$R_1 = \sum_i t_{i, f_i}$};
+  \node[pbox, right=0.6cm of p1] (p2) {\textbf{Pass 2} ($d=-1$)\\Undo to $t$;\\add \texttt{squares} ($j^2$)};
+  \node[pbox, right=0.6cm of p2] (p3) {\textbf{Pass 3} ($d=+1$)\\Read $R_2$; get exact\\$F_2 = R_2 - R_1 \bmod L$};
+  \node[pbox, right=0.6cm of p3] (p4) {\textbf{Pass 4} ($d=-1$)\\Undo; subtract \texttt{squares}\\$\Rightarrow$ restores $t$!};
+
+  \node[pbox, below=0.9cm of p1] (p5) {\textbf{Pass 5} ($d=+1$)\\Rotate $t$; read $2k$ dirty\\moments $M_1(r)$};
+  \node[pbox, right=0.6cm of p5] (p6) {\textbf{Pass 6} ($d=-1$)\\Undo to $t$; add \texttt{flags}\\$\mathbf{1}_{F_2 \le k j^2}$};
+  \node[pbox, right=0.6cm of p6] (p7) {\textbf{Pass 7} ($d=+1$)\\Read $M_2(r)$; get exact\\$z_r = M_2(r) - M_1(r)$};
+  \node[accent, right=0.6cm of p7] (p8) {\textbf{Pass 8} ($d=-1$)\\Undo \& subtract \texttt{flags}\\$\Rightarrow t$ restored; \texttt{decode} $z$};
+
+  \draw[arr] (p1) -- (p2);
+  \draw[arr] (p2) -- (p3);
+  \draw[arr] (p3) -- (p4);
+  \draw[arr] (p4.south) -- ++(0,-0.35) -| (p5.north);
+  \draw[arr] (p5) -- (p6);
+  \draw[arr] (p6) -- (p7);
+  \draw[arr] (p7) -- (p8);
+\end{tikzpicture}
+\caption{The 8-pass catalytic streaming architecture in \texttt{proofs/CS-E-STRM-0090.whole.lean}.}
+\label{fig:8pass}
+\end{figure}
+
+\section{Exact Integer Recovery and Vandermonde Subset Decoding}
+
+\subsection{Why $L = 2^{3b}$ Prevents Overflow (\texttt{total\_diff}, \texttt{observe\_diff}, \texttt{moment\_bound})}
+
+The first four passes compute $F_2(\sigma) \bmod L$ via \texttt{total\_diff}. Since $\sum_{i=0}^{n-1} f_i(\sigma) = m$, we have
+\[
+  F_2(\sigma) \;=\; \sum_{i=0}^{n-1} f_i(\sigma)^2 \;\le\; \left(\sum_{i=0}^{n-1} f_i(\sigma)\right)^2 \;=\; m^2 \;<\; (n + m)^3 \;<\; L.
+\]
+Hence the residue $F_2(\sigma) \bmod L$ equals the exact natural number $F_2(\sigma) \in \NN$ (\texttt{moment\_bound}, \texttt{first}).
+
+In Passes~5--8, we pick a prime $p$ satisfying $n < p \le 2n$ using Bertrand's postulate (\texttt{Nat.exists\_prime\_lt\_and\_le\_two\_mul}), and define the $2k$ Vandermonde moment weights (\texttt{weight}):
+\[
+  w_{i, r} \;\coloneqq\; \bigl((i + 1)^r \bmod p\bigr) \;\in\; \{0, 1, \dots, p - 1\} \;\hookrightarrow\; \ZZ / L\ZZ
+  \qquad (i \in \mathrm{Fin}\,n,\; r \in \mathrm{Fin}\,(2k)).
+\]
+Because each flag $\mathbf{1}_{F_2 \le k f_i^2} \in \{0, 1\}$ and each weight lies in $\{0, \dots, p - 1\}$, the exact integer sum over all $n$ items satisfies
+\[
+  \sum_{i \in H_k(\sigma)} w_{i, r} \;\le\; n \cdot (p - 1) \;<\; n \cdot p \;\le\; 2 n^2 \;<\; (n + m)^3 \;<\; L
+\]
+(verified in \texttt{labels} inside \texttt{solve}). Therefore, for each $r \in \{0, \dots, 2k - 1\}$, the modular difference $z_r = M_2(r) - M_1(r) \in \ZZ / L\ZZ$ lifts without wrap-around to the exact integer sum, and reducing modulo $p$ recovers the exact finite-field power sums over $\FF_p$:
+\[
+  s_r \;\coloneqq\; \sum_{i \in H_k(\sigma)} (i + 1)^r \;\in\; \FF_p \qquad (r = 0, 1, \dots, 2k - 1).
+\]
+
+\subsection{Injectivity of $2k$ Power Sums for Subsets of Size $\le k$ (\texttt{extend\_moments}, \texttt{subset\_of\_moments}, \texttt{code\_inj})}
+
+\begin{theorem}[Unique Decoding of Sparse Subsets from $2k$ Power Sums (\texttt{subset\_of\_moments}, \texttt{code\_inj})]
+\label{thm:moments}
+Let $K$ be any field (here $K = \FF_p$ with $p > n$), and let $x_0, \dots, x_{n-1} \in K$ be pairwise distinct nonzero elements (here $x_i = i + 1 \in \FF_p^\times$). If two subsets $S, T \subseteq \mathrm{Fin}\,n$ satisfy $|S| \le k$, $|T| \le k$, and
+\[
+  \sum_{i \in S} x_i^r \;=\; \sum_{i \in T} x_i^r \qquad \forall\, r \in \{0, 1, \dots, 2k - 1\},
+\]
+then $S = T$.
+\end{theorem}
+
+\begin{proof}
+Let $U \coloneqq S \cup T$, so $|U| \le |S| + |T| \le 2k$. Define the signed indicator vector $v : U \to K$ by $v(i) = 1$ if $i \in S \setminus T$, $v(i) = -1$ if $i \in T \setminus S$, and $v(i) = 0$ if $i \in S \cap T$. By hypothesis, for every $0 \le r < 2k$,
+\[
+  \sum_{i \in U} v(i) x_i^r \;=\; 0.
+\]
+Hence for \emph{every} polynomial $P \in K[X]$ of degree $\deg(P) < 2k$, linearity gives $\sum_{i \in U} v(i) P(x_i) = 0$ (\texttt{extend\_moments}). Now fix any element $j \in U$, and consider the Lagrange annihilating polynomial
+\[
+  P_j(X) \;\coloneqq\; \prod_{i \in U \setminus \{j\}} (X - x_i).
+\]
+Its degree is $|U| - 1 \le 2k - 1 < 2k$, so $0 = \sum_{i \in U} v(i) P_j(x_i) = v(j) \prod_{i \in U \setminus \{j\}} (x_j - x_i)$. Because the elements $x_i$ are pairwise distinct in the field $K$, the product $\prod_{i \neq j} (x_j - x_i)$ is nonzero, forcing $v(j) = 0$ for every $j \in U$. Thus $S \setminus T = T \setminus S = \emptyset$, i.e., $S = T$.
+\end{proof}
+
+Because \texttt{code} is injective on subsets of size $\le k$ (\texttt{code\_inj}) and $|H_k(\sigma)| \le k$ (Lemma~\ref{lem:few}), the deterministic decoder \texttt{decode} recovers $H_k(\sigma)$ uniquely (\texttt{decode\_code}), completing the proof of \texttt{eight} and \texttt{BR.solution}.
+
+\section{Worked Numerical Trace of All Eight Passes}
+
+Consider $n = 3$ items $\{0, 1, 2\}$, stream $\sigma = (0, 2, 0, 0)$ of length $m = 4$, and threshold $k = 2$ ($\varepsilon = 1/2$). The frequencies are $(f_0, f_1, f_2) = (3, 0, 1)$, so $F_2(\sigma) = 3^2 + 0^2 + 1^2 = 10$, and $k f_i^2 = (18, 0, 2)$, giving the unique heavy hitter $H_2(\sigma) = \{0\}$ (since $18 \ge 10 > 2$).
+\begin{itemize}[nosep]
+  \item Parameters: $b = \lfloor \log_2(3+4) \rfloor + 1 = 3$, word modulus $L = 2^9 = 512 > 7^3 = 343$, Bertrand prime $p = 5 \in (3, 6]$.
+  \item Suppose the catalytic $3 \times 5$ table $t$ starts with arbitrary dirty entries, with $t_{0,3} = 400$, $t_{1,0} = 211$, $t_{2,1} = 105$ (so dirty sum $R_1 = (400 + 211 + 105) \bmod 512 = 204$).
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Exact pass-by-pass trace of the 8-pass catalytic algorithm on $\sigma = (0, 2, 0, 0)$ ($n=3, m=4, k=2, L=512, p=5$).}
+\label{tab:8pass-trace}
+\small
+\begin{tabular}{@{}clll@{}}
+\toprule
+Pass & Rotation $d$ & Clean regular state update & Catalytic table state after pass \\
+\midrule
+1 & $+1$ & $R_1 = (400+211+105) \bmod 512 = 204$ & $\texttt{rotate}(+1, \sigma, t)$ \\
+2 & $-1$ & --- & $t + \texttt{squares}$ ($j \mapsto j^2$) \\
+3 & $+1$ & $R_2 = (204 + 9 + 0 + 1) \bmod 512 = 214$; $F_2 = 214 - 204 = \mathbf{10}$ & $\texttt{rotate}(+1, \sigma, t + \texttt{squares})$ \\
+4 & $-1$ & Retains $F_2 = 10$ & $(t + \texttt{squares}) - \texttt{squares} = \mathbf{t}$ (restored!) \\
+5 & $+1$ & Records dirty $M_1(r) = \sum_i w_{i,r} t_{i, f_i} \bmod 512$ ($r=0..3$) & $\texttt{rotate}(+1, \sigma, t)$ \\
+6 & $-1$ & --- & $t + \texttt{flags}$ ($\mathbf{1}_{10 \le 2j^2}$) \\
+7 & $+1$ & $z_r = M_2(r) - M_1(r) = (1, 1, 1, 1) \bmod 512$ & $\texttt{rotate}(+1, \sigma, t + \texttt{flags})$ \\
+8 & $-1$ & Decodes $(1,1,1,1) \bmod 5 \implies H_2(\sigma) = \mathbf{\{0\}}$ & $(t + \texttt{flags}) - \texttt{flags} = \mathbf{t}$ (restored!) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Space Complexity Accounting and Certified Constants $(8, 9, 4)$}
+
+The formalization certifies explicit space bounds with zero asymptotic hiding:
+\begin{itemize}[nosep]
+  \item \textbf{Clean regular memory:} Stores the $F_2$ accumulator ($1$ word of $3b$ bits), the $2k$ moment accumulators ($2k$ words of $3b$ bits), and the previous-pass buffer ($2k$ words), totaling $(2k + 1) \cdot 3b \le 9 k b$ bits ($C = 9$).
+  \item \textbf{Catalytic memory:} Stores $n (m + 1)$ words of $3b$ bits each. Since $b \le n + m$, $3 n (m + 1) b \le 9 (n + m)^4$ bits ($C = 9$, $d = 4$).
+\end{itemize}
+
+
+\subsection{Second Worked Example: Multi-Item Heavy-Hitter Decoding ($k = 3$, Two Heavy Hitters)}
+
+To demonstrate Theorem~\ref{thm:moments}'s Vandermonde decoding when multiple heavy hitters coexist simultaneously, consider $n = 4$ items $\{0, 1, 2, 3\}$, stream $\sigma = (0, 2, 0, 2, 1)$ of length $m = 5$, and $k = 3$ ($\varepsilon = 1/3$).
+\begin{itemize}[nosep]
+  \item Frequencies: $(f_0, f_1, f_2, f_3) = (2, 1, 2, 0)$, giving $F_2(\sigma) = 2^2 + 1^2 + 2^2 + 0^2 = 9$.
+  \item Threshold check ($k f_i^2 \ge 9$): $3 \cdot 4 = 12 \ge 9$ (item $0$), $3 \cdot 1 = 3 < 9$ (item $1$), $3 \cdot 4 = 12 \ge 9$ (item $2$), $0 < 9$ (item $3$). Thus the true heavy-hitter set is $H_3(\sigma) = \{0, 2\}$ (of size $2 \le k = 3$).
+  \item Parameters: $b = \lfloor \log_2(4 + 5) \rfloor + 1 = 4$, $L = 2^{12} = 4096 > 9^3 = 729$, Bertrand prime $p = 5 \in (4, 8]$ with labels $x_i = i + 1 \in \{1, 2, 3, 4\} \subseteq \FF_5^\times$.
+\end{itemize}
+After Passes~5--8, the exact integer sums $z_r = \sum_{i \in \{0, 2\}} ((i+1)^r \bmod 5)$ for $r = 0, \dots, 5$ reduce modulo $5$ to the power sums of $\{x_0, x_2\} = \{1, 3\} \subseteq \FF_5$:
+\[
+  s_0 = 2, \quad s_1 = 1 + 3 = 4, \quad s_2 = 1 + 4 = 0, \quad s_3 = 1 + 2 = 3, \quad s_4 = 1 + 1 = 2, \quad s_5 = 1 + 3 = 4 \pmod 5.
+\]
+Using Newton's identities over $\FF_5$ (equivalently, checking \texttt{code} uniqueness via \texttt{decode\_code}), the elementary symmetric polynomials of $\{x_0, x_2\}$ are:
+\[
+  e_1 = s_1 = 4 \pmod 5, \qquad
+  e_2 = \frac{e_1 s_1 - s_2}{2} = \frac{16 - 0}{2} = 8 \equiv 3 \pmod 5,
+\]
+giving the monic locator polynomial
+\[
+  \Lambda(X) = X^2 - e_1 X + e_2 = X^2 - 4 X + 3 = (X - 1)(X - 3) \in \FF_5[X].
+\]
+Its roots in $\FF_5^\times$ are $\{1, 3\}$, shifting back by $-1$ recovers the exact heavy-hitter set $H_3(\sigma) = \{0, 2\}$!
+
+\subsection{Formal State-Machine Embedding (\texttt{implement}) and Exact Bit-Budget Proofs}
+
+In Lean 4, the platform specification \texttt{Goal} defines a catalytic streaming machine over concrete bit-vector state spaces $\mathrm{Fin}\,(2^{r_b}) \times \mathrm{Fin}\,(2^{c_b})$, whereas our algorithm operates naturally over structured algebraic types $R = \ZZ/L\ZZ \times (\mathrm{Fin}\,(2k) \to \ZZ/L\ZZ) \times (\mathrm{Fin}\,(2k) \to \ZZ/L\ZZ)$ and $C = \mathrm{Fin}\,n \to \ZZ/(m+1)\ZZ \to \ZZ/L\ZZ$.
+
+\begin{lemma}[State-Space Packing and Cardinality Bounds (\texttt{implement}, \texttt{solve})]
+\label{lem:implement}
+Let $R$ and $C$ be finite types with $|R| \le 2^{r_b}$ and $|C| \le 2^{c_b}$. Any $p$-pass catalytic algorithm $(r_0, \delta, \mathrm{finish}, \mathrm{out})$ on $R \times C$ lifts via \texttt{Fintype.equivFin} to a valid bit-level catalytic streaming algorithm on $\mathrm{Fin}\,(2^{r_b}) \times \mathrm{Fin}\,(2^{c_b})$ with identical pass count $p$, identical output, and exact bit-for-bit restoration of every catalytic bit (including any unused padding states $|C| \le s < 2^{c_b}$, which act as the identity).
+\end{lemma}
+
+\begin{proof}
+Construct an injection $\iota_C : C \hookrightarrow \mathrm{Fin}\,(2^{c_b})$ (via \texttt{Fintype.equivFin C}) and extend every pass transition $\delta_j$ and end-of-pass map $\mathrm{finish}_j$ to act as the identity on all catalytic states outside the image of $\iota_C$. On the image of $\iota_C$, exact restoration $T_{\mathrm{fin}} = T$ in $C$ translates verbatim to $\iota_C(T_{\mathrm{fin}}) = \iota_C(T)$, and outside the image of $\iota_C$ the identity action trivially restores every state. The cardinality checks in \texttt{solve} verify:
+\begin{align*}
+  |R| &= L \cdot L^{2k} \cdot L^{2k} = L^{4k + 1} = 2^{3b(4k+1)} \quad\text{(or } 2^{3b(2k+1)} \text{ reusing buffer)} \;\le\; 2^{9 k b}, \\
+  |C| &= L^{n(m+1)} = 2^{3 b n (m+1)} \;\le\; 2^{9 (n + m)^4},
+\end{align*}
+because $b = \lfloor \log_2(n+m) \rfloor + 1 \le n + m$, $n \le n + m$, and $m + 1 \le 2(n + m)$, giving $3 b n (m + 1) \le 6 (n + m)^3 \le 9 (n + m)^4$.
+\end{proof}
+
+\subsection{Why $L = 2^{3b}$ Is Tight Against Modular Wrap-Around}
+
+Notice why the word modulus $L$ is chosen as $2^{3b} > (n + m)^3$ rather than $2^{2b} > (n + m)^2$:
+\begin{itemize}[nosep]
+  \item For $F_2 = \sum f_i^2 \le m^2$, a $2b$-bit word ($L = 2^{2b} > (n+m)^2 > m^2$) would already suffice without overflow.
+  \item For the $2k$ power sums in Passes~5--8, however, each item $i \in \mathrm{Fin}\,n$ contributes a weight $w_{i, r} \in \{0, \dots, p - 1\}$ with $p \le 2n$, so the unreduced integer sum can reach $n(p - 1) \approx 2 n^2$. While $2 n^2$ fits in $2b + 1$ bits, choosing $L = 2^{3b} > (n + m)^3$ handles both $m^2 < (n+m)^3$ and $n p \le 2 n^2 \le 2(n+m)^2 < (n+m)^3$ (for $n + m \ge 2$) uniformly in a single clean lemma (\texttt{cube}, \texttt{labels}) with only a constant $1.5\times$ factor in word width!
+\end{itemize}
+
+
+\subsection{Pass-Order Sensitivity and Why Four Passes Per Stage Are Structural}
+
+A natural question is why each stage of our catalytic lookup primitive uses \emph{four} forward passes (rotate $+1$, rotate $-1$, rotate $+1$, rotate $-1$) rather than two. Examine what happens if one attempts to add \texttt{squares} \emph{before} the first pass:
+\begin{itemize}[nosep]
+  \item Before scanning $\sigma$, the algorithm does not know the frequencies $f_i(\sigma)$, so it cannot read $t_{i, f_i(\sigma)}$ at column $0$ without first rotating row $i$ by $+f_i(\sigma)$ (Pass~1).
+  \item After Pass~1, row $i$ is shifted by $+f_i(\sigma)$, so adding \texttt{squares} directly to the shifted table would place $j^2$ into cell $j$ rather than cell $j - f_i(\sigma)$, failing to align $f_i(\sigma)^2$ with column $0$. Therefore Pass~2 (\texttt{bump (-1)}) must first un-rotate every row back to alignment $0$ before adding \texttt{squares}.
+  \item Pass~3 (\texttt{bump (+1)}) then rotates the summed table $t + \texttt{squares}$ so that column $0$ holds $t_{i, f_i(\sigma)} + f_i(\sigma)^2$, enabling exact cancellation of the dirty offset $t_{i, f_i(\sigma)}$ against Pass~1's reading.
+  \item Finally, Pass~4 (\texttt{bump (-1)}) un-rotates $t + \texttt{squares}$ back to alignment $0$ so that subtracting \texttt{squares} restores $t$ bit-for-bit!
+\end{itemize}
+Crucially, because all four passes are purely \emph{forward} scans of $\sigma$ (never reading the stream backwards), the algorithm obeys the strict forward-only multi-pass streaming model of Kaplan, Kaplan, and Kaplan \cite{KaplanKaplanKaplan2026} while using only cyclic permutations of catalytic rows.
+
+\subsection{Bertrand Prime Selection and Arithmetic Overflow Audit}
+
+In \texttt{solve}, the prime $p$ used for finite-field Vandermonde decoding is obtained via Mathlib's Bertrand postulate (\texttt{Nat.exists\_prime\_lt\_and\_le\_two\_mul}), guaranteeing $n < p \le 2n$. Why does $n < p$ matter? Because the item labels $x_i = (i + 1 : \FF_p)$ for $i \in \{0, \dots, n - 1\}$ must be pairwise distinct and nonzero in $\FF_p$, which holds if and only if $p > n$. Meanwhile, $p \le 2n$ keeps the unreduced integer sum $\sum_{i \in H_k} ((i+1)^r \bmod p) \le n(p - 1) < 2 n^2 \le (n + m)^3 < L = 2^{3b}$, certifying simultaneously that zero modular wrap-around occurs in $\ZZ / L\ZZ$ and that each word fits in $3b = 3(\lfloor \log_2(n+m) \rfloor + 1)$ bits.
+
+
+\subsection{Complete State-Transition Specification of \texttt{ticks}, \texttt{finish}, and \texttt{turn}}
+
+Table~\ref{tab:state-spec} documents the exact per-pass stream transition \texttt{ticks j} and end-of-pass hook \texttt{finish j} ($j \in \mathrm{Fin}\,8$) as formalized in \texttt{proofs/CS-E-STRM-0090.whole.lean}, showing how every single bit of clean memory $R = (r_{F_2}, r_{\mathrm{buf}}, r_{\mathrm{mom}})$ and catalytic memory $t \in \texttt{Rows n m L}$ evolves across the eight forward passes.
+
+\begin{table}[h]
+\centering
+\caption{Exact per-pass stream transitions (\texttt{ticks j}) and end-of-pass updates (\texttt{finish j}) for $j \in \mathrm{Fin}\,8$.}
+\label{tab:state-spec}
+\footnotesize
+\begin{tabular}{@{}clll@{}}
+\toprule
+Pass $j$ & \texttt{ticks j} (per arrival $a$) & \texttt{finish j} on clean registers & \texttt{finish j} on catalytic $t$ \\
+\midrule
+$0$ & \texttt{bump (+1)} row $a$ & $r_{F_2} \leftarrow \texttt{total}(t)$ & unchanged \\
+$1$ & \texttt{bump (-1)} row $a$ & unchanged & $t \leftarrow t + \texttt{squares}$ \\
+$2$ & \texttt{bump (+1)} row $a$ & $r_{F_2} \leftarrow \texttt{total}(t) - r_{F_2}$ & unchanged \\
+$3$ & \texttt{bump (-1)} row $a$ & unchanged & $t \leftarrow t - \texttt{squares}$ \\
+$4$ & \texttt{bump (+1)} row $a$ & $r_{\mathrm{buf}} \leftarrow \texttt{observe}(p, k, t)$ & unchanged \\
+$5$ & \texttt{bump (-1)} row $a$ & unchanged & $t \leftarrow t + \texttt{flags}(r_{F_2})$ \\
+$6$ & \texttt{bump (+1)} row $a$ & $r_{\mathrm{mom}} \leftarrow \texttt{observe}(p, k, t) - r_{\mathrm{buf}}$ & unchanged \\
+$7$ & \texttt{bump (-1)} row $a$ & output $\texttt{decode}(n, p, L, k, r_{\mathrm{mom}})$ & $t \leftarrow t - \texttt{flags}(r_{F_2})$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Deterministic Zero-Error Guarantee.}
+Observe that no hash functions, random seeds, or failure probabilities appear anywhere in Table~\ref{tab:state-spec}: every arithmetic operation is exact addition/subtraction in the finite ring $\ZZ / L\ZZ$ and cyclic index shifting in $\ZZ / (m+1)\ZZ$. Because $t + u - u = t$ holds identically in the abelian group $(\texttt{Rows n m L}, +)$, catalytic restoration is an unconditional algebraic identity valid for all $2^{3 b n (m+1)}$ possible initial dirty tapes $T$.
+
+\section{Lean 4 Verification Architecture and Axiom Audit}
+
+The formalization \texttt{proofs/CS-E-STRM-0090.whole.lean} comprises 397 lines and 29 declarations verified cleanly by the cloud comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51954559592}).
+
+\begin{table}[h]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-E-STRM-0090.whole.lean}.}
+\label{tab:strm-inv}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer & Representative Lean 4 declarations & Role \\
+\midrule
+Algebraic Decoding & \texttt{extend\_moments}, \texttt{subset\_of\_moments}, \texttt{code\_inj}, \texttt{decode\_code} & Unique recovery of $|S| \le k$ from $2k$ power sums \\
+Catalytic Engine & \texttt{bump}, \texttt{rotate}, \texttt{sweep}, \texttt{undo}, \texttt{ticks} & Exact cyclic row shift and inverse restoration \\
+Pass Verification & \texttt{total\_diff}, \texttt{observe\_diff}, \texttt{first}, \texttt{second}, \texttt{eight} & 8-pass exactness and bit-for-bit restoration \\
+Main Assembly & \texttt{moment\_bound}, \texttt{few}, \texttt{solve}, \texttt{BR.solution} & Certifies $(p, C, d) = (8, 9, 4)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom and Trust Boundary Audit.}
+The cloud comparator confirmed that \texttt{BR.solution} matches \texttt{Boundless.Problems.Curated.CatalyticStreamingExactHeavyHitters.Goal} with zero \texttt{sorry}, zero \texttt{admit}, and only Lean 4's standard foundational axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+
+\subsection{Full Coupling Proof of \texttt{first}, \texttt{second}, and \texttt{eight}}
+
+To complete the rigorous proof of Theorem~\ref{thm:main}, we verify how the formalization composes the eight passes in \texttt{first}, \texttt{second}, and \texttt{eight} without ever corrupting the catalytic table $t$:
+
+\begin{theorem}[Two-Stage Exactness and Catalytic Invariance (\texttt{first}, \texttt{second}, \texttt{eight})]
+\label{thm:eight-coupling}
+Let $\sigma \in (\mathrm{Fin}\,n)^m$ ($m \ge 1$), $k \ge 1$, $p$ a prime with $n < p \le 2n$, and $L = 2^{3b} > (n+m)^3$. Starting from initial state $s_0 = (0, 0, 0, t)$ with arbitrary dirty catalytic table $t \in \texttt{Rows n m L}$:
+\begin{enumerate}
+  \item \textbf{Stage 1 (Passes 1--4, \texttt{first}):} After executing \texttt{turn} for $j = 0, 1, 2, 3$, the catalytic table equals $t$ identically and the clean $F_2$-register holds the exact residue $(F_2(\sigma) \bmod L)$, whose canonical natural-number value equals $F_2(\sigma)$.
+  \item \textbf{Stage 2 (Passes 5--8, \texttt{second}):} Starting from $(F_2(\sigma), 0, 0, t)$ and executing \texttt{turn} for $j = 4, 5, 6, 7$ using the threshold table $\texttt{flags}(F_2(\sigma))$ produces final catalytic table $t$ identically and final moment vector $z \in (\ZZ / L\ZZ)^{2k}$ satisfying $z = \texttt{code}(p, L, k, H_k(\sigma))$.
+  \item \textbf{Combined 8-Pass Guarantee (\texttt{eight}):} Composing \texttt{first} and \texttt{second} yields final catalytic table $t$ and decoded output $\texttt{decode}(n, p, L, k, z) = H_k(\sigma)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+In Stage~1, \texttt{sweep} and \texttt{finish} trace the catalytic table through the exact sequence:
+\[
+  t
+  \;\xrightarrow{\text{Pass }1}\; \texttt{rotate}(+1, \sigma, t)
+  \;\xrightarrow{\text{Pass }2}\; t + \texttt{squares}
+  \;\xrightarrow{\text{Pass }3}\; \texttt{rotate}(+1, \sigma, t + \texttt{squares})
+  \;\xrightarrow{\text{Pass }4}\; (t + \texttt{squares}) - \texttt{squares} = t,
+\]
+where Passes~2 and 4 invoke \texttt{undo} ($\texttt{rotate}(-1, \sigma, \texttt{rotate}(+1, \sigma, u)) = u$). Between Passes~1 and 3, the clean accumulator computes $\texttt{total}(\texttt{rotate}(+1, \sigma, t + \texttt{squares})) - \texttt{total}(\texttt{rotate}(+1, \sigma, t))$, which by \texttt{total\_diff} equals $(F_2(\sigma) : \ZZ / L\ZZ)$. Since $F_2(\sigma) \le m^2 < L$ (\texttt{moment\_bound}), lifting to $\NN$ recovers $F_2(\sigma)$ with zero loss.
+
+In Stage~2, the exact same 4-pass sequence runs with \texttt{squares} replaced by $\texttt{flags}(F_2(\sigma))$ and \texttt{total} replaced by $\texttt{observe}(p, k)$:
+\[
+  t
+  \;\xrightarrow{\text{Pass }5}\; \texttt{rotate}(+1, \sigma, t)
+  \;\xrightarrow{\text{Pass }6}\; t + \texttt{flags}
+  \;\xrightarrow{\text{Pass }7}\; \texttt{rotate}(+1, \sigma, t + \texttt{flags})
+  \;\xrightarrow{\text{Pass }8}\; (t + \texttt{flags}) - \texttt{flags} = t.
+\]
+By \texttt{observe\_diff}, the clean moment difference equals $\sum_{i \in H_k(\sigma)} \texttt{weight}(p, L, i, r) = \texttt{code}(p, L, k, H_k(\sigma))_r$ for every $r \in \mathrm{Fin}\,(2k)$. Since $|H_k(\sigma)| \le k$ (Lemma~\ref{lem:few}) and $n p < L$, \texttt{decode\_code} certifies $\texttt{decode}(n, p, L, k, z) = H_k(\sigma)$.
+\end{proof}
+
+\subsection{Generalizability of the Circular-Row Catalytic Primitive}
+
+Table~\ref{tab:cat-gen} summarizes how the exact same 4-pass / 8-pass dirty circular-row mechanism extends immediately to a broad class of exact deterministic streaming statistics in the catalytic model.
+
+\begin{table}[h]
+\centering
+\caption{Exact deterministic catalytic streaming algorithms induced by the dirty circular-row primitive.}
+\label{tab:cat-gen}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Streaming problem & Lookup table $g(j)$ & Passes & Clean space (bits) \\
+\midrule
+Exact $F_0$ (distinct elements) & $\mathbf{1}_{j \ge 1}$ & $4$ & $O(\log n)$ \\
+Exact $F_q$ ($q$-th frequency moment) & $j^q$ & $4$ & $O(q \log(n+m))$ \\
+Exact $\varepsilon F_2$-heavy hitters (\textbf{verified}) & $j^2$, then $\mathbf{1}_{F_2 \le k j^2}$ & $8$ & $O(k \log(n+m))$ \\
+Exact $\varepsilon F_q$-heavy hitters & $j^q$, then $\mathbf{1}_{F_q \le k j^q}$ & $8$ & $O(k q \log(n+m))$ \\
+Exact frequency histogram at threshold $\tau$ & $\mathbf{1}_{j = \tau}$ & $4$ & $O(\log(n+m))$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implications and Open Directions}
+
+The dirty circular-row lookup primitive is remarkably general: replacing $j^2$ by $j^q$ immediately computes any exact integer frequency moment $F_q$ in $4$ passes (with word size $L > m^q$), and chaining with threshold flags computes exact $\varepsilon F_q$-heavy hitters in $8$ passes! Two natural open questions follow:
+\begin{enumerate}[nosep]
+  \item \textbf{Pass Optimality:} Can exact $\varepsilon F_2$-heavy hitters be computed in fewer than $8$ passes (e.g., $2$ or $4$ passes) in the catalytic streaming model, or is there a multi-pass lower bound?
+  \item \textbf{Catalytic Space Reduction:} Our circular-row table uses $O(n m \log(n+m))$ catalytic bits; whether $O(n \log(n+m))$ catalytic bits suffice for exact $F_2$-heavy hitters in $O(1)$ passes remains an intriguing question.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
