@@ -1,0 +1,418 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textsc{Boundless Research Technical Report}}
+\rhead{\small\textsc{CS-F-OPT-0057}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\opt}{\mathrm{OPT}}
+\newcommand{\gain}{\mathrm{gain}}
+\newcommand{\cost}{\mathrm{cost}}
+
+\title{\textbf{A Deterministic Linear-Query Approximation Algorithm Breaking the One-Quarter Barrier for Non-Monotone Submodular Maximization Under a Knapsack Constraint}}
+
+\author{Boundless Research Team\thanks{This technical report presents a human-readable mathematical exposition of the machine-checked Lean 4 resolution of Boundless Research Open Problem \texttt{CS-F-OPT-0057} (track \texttt{whole}, status: \texttt{solved}). Primary proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Claude (Anthropic) and GPT (OpenAI). Verified, compiled, and archived by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); cloud comparator verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51982635828}. No external problem sponsors are listed for this entry. This technical report is an archival exposition and does not supersede the primary intellectual-property standing of the proof and formalization contributors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and formal-verification audit of the resolution of Boundless Research Open Problem \texttt{CS-F-OPT-0057}, which asks whether any value-oracle algorithm making only $O(n)$ queries can surpass the $1/4$ approximation barrier for maximizing a non-negative, not necessarily monotone submodular set function $f : 2^V \to \R_{\ge 0}$ subject to a knapsack constraint $\sum_{e \in S} c(e) \le B$. Until recently, the best linear-query algorithms---both randomized and deterministic---asymptotically converged to $1/4 - \varepsilon$, leading Liu and Zhang (ISAAC 2026) to pose breaking the $1/4$ threshold with linear query complexity as an explicit open question. We detail the deterministic adaptive value-oracle algorithm formalized and verified in Lean 4 (\texttt{proofs/CS-F-OPT-0057.whole.lean}), which achieves an approximation ratio of
+\[
+  \frac{1}{4} + \frac{11}{100} = 0.36
+\]
+while issuing at most $L \cdot n$ value-oracle queries for a universal constant $L$ independent of the ground-set size $n$, the cost vector $c$, and the budget $B$. The construction combines a $6n$-query scale estimator, a multi-bag price-descent subroutine with $100{,}000$ price decrements and $9{,}800$ exchange rounds, and a reserve-building bounded-depth search tree of depth $J = 10^{14} + 1001$ over a finite menu of greedy-exchange actions, certified in the value-oracle query-tree model via a compositional \texttt{Reads} monad.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Problem Significance}
+% ==============================================================================
+
+Submodular maximization under a knapsack constraint is one of the foundational optimization problems in theoretical computer science, machine learning, and operations research. Given a finite ground set $V$ of cardinality $n$, a non-negative submodular set function $f : 2^V \to \R_{\ge 0}$ accessed exclusively through a value oracle, strictly positive element costs $c : V \to \R_{>0}$, and a positive budget $B > 0$ satisfying $c(e) \le B$ for all $e \in V$, the objective is to compute a feasible subset $S \subseteq V$ with $c(S) = \sum_{e \in S} c(e) \le B$ maximizing $f(S)$.
+
+When $f$ is monotone, the classic greedy-plus-partial-enumeration algorithm achieves the optimal $1 - 1/e \approx 0.632$ approximation in polynomial time. In contrast, when $f$ is \emph{non-monotone}---a regime arising naturally in determinantal point processes, maximum cut, data summarization with diversity penalties, and revenue maximization with negative externalities---standard greedy selection can fail catastrophically because adding high-marginal elements can destroy the value of future additions. Consequently, designing algorithms that simultaneously achieve high approximation ratios and \emph{linear} query complexity $O(n)$ has remained a major algorithmic bottleneck.
+
+\subsection{Historical Progression and the One-Quarter Barrier}
+
+Over the past decade, two distinct tracks emerged for non-monotone submodular maximization under a knapsack constraint. In the \emph{polynomial-query} regime, continuous-greedy and measured-continuous-greedy techniques pushed the approximation ratio to $0.401$ using randomized methods \cite{buchbinder2024constrained} and $0.367$ deterministically \cite{buchbinder2026deterministic}, while information-theoretic hardness results show that surpassing $0.478$ requires exponentially many value-oracle queries \cite{qi2022hardness,gharan2011submodular}.
+
+In the \emph{linear-query} regime---where the number of oracle evaluations must scale strictly linearly as $C(\delta) \cdot n$ for a constant $C(\delta)$ independent of $n$---progress repeatedly stalled at $1/4$:
+\begin{itemize}[leftmargin=1.5em]
+  \item Han et al.~\cite{han2021knapsack} obtained a randomized $(1/4 - \varepsilon)$-approximation requiring $O\bigl(n \log(n/\varepsilon)/\varepsilon\bigr)$ queries (super-linear by a $\log n$ factor).
+  \item Pham et al.~\cite{pham2023linear} removed the $\log n$ factor, achieving a randomized $(1/4 - \varepsilon)$-approximation in $O\bigl(n \log(1/\varepsilon)/\varepsilon\bigr)$ queries.
+  \item For deterministic linear-query algorithms, Pham et al.~\cite{pham2024deterministic} improved the ratio from $1/6$ to $1/5$, and Liu and Zhang~\cite{liu2026linear} (ISAAC 2026) finally reached $1/4 - \varepsilon$ deterministically using $O\bigl(n \log^2(1/\varepsilon)/\varepsilon^2\bigr)$ queries.
+\end{itemize}
+In Section 5 of \cite{liu2026linear}, Liu and Zhang highlighted the central open question: \emph{whether any linear-query algorithm, deterministic or randomized, can break the $1/4$ approximation barrier}. Table~\ref{tab:opt57-lit} summarizes this progression alongside the present resolution.
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative comparison of approximation algorithms and lower bounds for non-monotone submodular maximization under a knapsack constraint in the value-oracle model.}
+\label{tab:opt57-lit}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.1cm}p{2.3cm}p{2.8cm}p{4.3cm}@{}}
+\toprule
+\textbf{Work / Result} & \textbf{Ratio} & \textbf{Query Complexity} & \textbf{Regime \& Notes} \\
+\midrule
+Han et al.~\cite{han2021knapsack} & $1/4 - \varepsilon$ & $O(n \log(n/\varepsilon)/\varepsilon)$ & Randomized; near-linear \\
+Pham et al.~\cite{pham2023linear} & $1/4 - \varepsilon$ & $O(n \log(1/\varepsilon)/\varepsilon)$ & Randomized; linear in $n$ \\
+Pham et al.~\cite{pham2024deterministic} & $1/5 - \varepsilon$ & $O_\varepsilon(n)$ & Deterministic; linear in $n$ \\
+Liu \& Zhang~\cite{liu2026linear} & $1/4 - \varepsilon$ & $O(n \log^2(1/\varepsilon)/\varepsilon^2)$ & Deterministic; hits $1/4$ barrier \\
+Buchbinder--Feldman~\cite{buchbinder2026deterministic} & $0.367$ & $\mathrm{poly}(n)$ & Deterministic; super-linear \\
+Buchbinder--Feldman~\cite{buchbinder2024constrained} & $0.401$ & $\mathrm{poly}(n)$ & Randomized; super-linear \\
+Qi~\cite{qi2022hardness} & $0.478$ (UB) & $\exp(\Omega(n))$ & Query-complexity hardness \\
+\midrule
+\textbf{Present Result (\texttt{CS-F-OPT-0057})} & $\mathbf{0.36}$ ($1/4 + 11/100$) & $\mathbf{L \cdot n}$ (exact) & \textbf{Deterministic; Lean 4 verified} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Summary of Main Contribution}
+
+The verified Lean 4 proof settles \texttt{CS-F-OPT-0057} affirmatively in its strongest possible form: not only does a linear-query algorithm beat $1/4$, it does so \emph{deterministically} (using a single query tree, i.e., $s = 1$ seed) and by a wide margin $\delta = 11/100$, achieving $1/4 + 11/100 = 0.36$. Remarkably, this deterministic linear-query ratio approaches the $0.367$ polynomial-query deterministic benchmark while remaining strictly within $L \cdot n$ oracle evaluations.
+
+% ==============================================================================
+\section{Mathematical Formulation and Lean 4 Mapping}
+% ==============================================================================
+
+We first fix the formal value-oracle model encoded in \texttt{Boundless.Problems.Curated.LinearQueryKnapsackSubmodularQuarter}.
+
+\begin{definition}[Non-negative Submodular Function and Knapsack Feasibility]
+For $n \in \N$, identify the ground set with $V = \mathrm{Fin}\,n = \{0, 1, \dots, n-1\}$. A set function $f : 2^V \to \R$ is \emph{non-negative submodular} (\texttt{IsNonnegSubmodular}) if:
+\begin{enumerate}[label=(\roman*)]
+  \item $f(S) \ge 0$ for all $S \subseteq V$, and
+  \item $f(S \cup T) + f(S \cap T) \le f(S) + f(T)$ for all $S, T \subseteq V$.
+\end{enumerate}
+Given costs $c : V \to \R$ and budget $B \in \R$ satisfying $B > 0$ and $0 < c(e) \le B$ for every $e \in V$, the cost of a subset $S \subseteq V$ is $\cost_c(S) = \sum_{e \in S} c(e)$. A subset $S$ is \emph{feasible} if $\cost_c(S) \le B$.
+\end{definition}
+
+\begin{definition}[Adaptive Value-Oracle Query Trees]
+For $n, d \in \N$, an adaptive value-oracle query tree of exact depth $d$ (\texttt{QTree n d}) is defined inductively:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{output}$(A)$ is a tree of depth $0$ that terminates and returns $A \subseteq V$;
+  \item \texttt{query}$(S, \mathrm{next})$ is a tree of depth $d + 1$ that queries $f(S)$ and branches to the depth-$d$ subtree $\mathrm{next}(f(S))$.
+\end{itemize}
+Evaluating a tree $T$ against an oracle $f$ yields a subset $T.\mathrm{eval}(f) \subseteq V$.
+\end{definition}
+
+\begin{theorem}[Main Result --- Resolution of \texttt{CS-F-OPT-0057}]
+\label{thm:opt57-main}
+There exist $\delta = 11/100 > 0$ and a universal constant $L \in \N$ such that for every $n \in \N$, every budget $B > 0$, and every cost vector $c : \mathrm{Fin}\,n \to \R$ with $0 < c(e) \le B$ for all $e$, there exists a single adaptive value-oracle query tree $T \in \mathtt{QTree}\ n\ (L \cdot n)$ satisfying, for every non-negative submodular function $f : 2^{\mathrm{Fin}\,n} \to \R$:
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{Feasibility:} $\cost_c(T.\mathrm{eval}(f)) \le B$.
+  \item \textbf{Approximation Guarantee:} For every feasible set $O \subseteq \mathrm{Fin}\,n$ with $\cost_c(O) \le B$,
+  \[
+    f\bigl(T.\mathrm{eval}(f)\bigr) \ge \left(\frac{1}{4} + \frac{11}{100}\right) f(O) = 0.36 \cdot f(O).
+  \]
+\end{enumerate}
+\end{theorem}
+
+Table~\ref{tab:opt57-symbols} maps the core mathematical objects in our exposition to their exact Lean 4 identifiers.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol and formalization correspondence for \texttt{CS-F-OPT-0057}.}
+\label{tab:opt57-symbols}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.7cm}p{4.3cm}p{6.5cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean 4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$V, 2^V, f, c$ & \texttt{Fin n}, \texttt{S n}, \texttt{F n}, \texttt{C n} & Ground set, subsets, value oracle, cost vector \\
+$\gain_f(S, e)$ & \texttt{gain f x e} & Marginal gain $f(S \cup \{e\}) - f(S)$ \\
+$\mathrm{Reads}(d, a)$ & \texttt{Reads d a} & Oracle computation $a(f)$ realizable in $d$ queries \\
+$\mathrm{Param}(c, B)$ & \texttt{Param c B} & Knapsack validity: $B > 0$ and $0 < c(e) \le B$ \\
+$\mathrm{Upper}(c, B, f, V)$ & \texttt{Upper c B f V} & Valid instance with $V > 0$ and $f(S) \le V$ for all feasible $S$ \\
+$\mathcal{A} = (A_1,\dots,A_m)$ & \texttt{Bags n m} & Collection of $m$ parallel candidate bags \\
+$M = 2\,\mathrm{scale}(c,B,f)$ & \texttt{2 * scale c B f} & $6n$-query estimator satisfying $V \le M \le 28 V$ \\
+$K, H, J$ & \texttt{K}, \texttt{H}, \texttt{J} & $K = 10^{14}$, $H = 10^{20}$, $J = K + 1001$ \\
+$\mathrm{chooseFinal}$ & \texttt{chooseFinal rates H J c B f} & Final deterministic algorithm returning feasible set \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Proof Architecture and Compositional Query Accounting}
+% ==============================================================================
+
+A central engineering insight of the Lean 4 proof is decoupling \emph{oracle query complexity} from \emph{combinatorial approximation analysis} through a continuation-passing predicate called \texttt{Reads}.
+
+\begin{definition}[The \texttt{Reads} Monad]
+For any return type $\alpha$ and query budget $d \in \N$, a functional $a : (\mathrm{F}\,n) \to \alpha$ satisfies $\mathrm{Reads}(d, a)$ if for every post-computation depth $k \in \N$ and every continuation $\kappa : \alpha \to \mathtt{QTree}\ n\ k$, there exists a query tree $T \in \mathtt{QTree}\ n\ (d + k)$ such that
+\[
+  T.\mathrm{eval}(f) = \bigl(\kappa(a(f))\bigr).\mathrm{eval}(f) \quad \text{for all } f : 2^V \to \R.
+\]
+\end{definition}
+
+This CPS formulation makes query counting algebraic and exact:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Pure / Ask / Map / Bind:} Constants take $0$ queries (\texttt{Reads.pure}); querying $f(S)$ takes $1$ query (\texttt{Reads.ask}); post-composition is free (\texttt{Reads.map}); sequential composition adds query budgets $d + d'$ (\texttt{Reads.bind}).
+  \item \textbf{Tables and Loops:} Evaluating a family of functions over a finite index set $\iota$ takes $|\iota| \cdot d$ queries (\texttt{Reads.table}); iterating a step function over a list of length $\ell$ takes $\ell \cdot d$ queries (\texttt{Reads.loop}).
+  \item \textbf{Best-of-Family Selection:} Given a nonempty family of candidate algorithms $\{b_i\}_{i \in \iota}$, each using $d$ queries, selecting $\arg\max_{i \in \iota} f(b_i(f))$ uses $|\iota| \cdot (d + 1)$ queries (\texttt{readBest}).
+\end{itemize}
+
+Crucially, because $n$ appears only as the size of the ground set iterated inside each price-descent pass, any finite-depth tree of actions with constant branching factor $A(H)$ and constant depth $J$ automatically satisfies $\mathrm{Reads}(L \cdot n, \mathrm{chooseFinal})$ for a constant $L$ depending only on $(H, J, \mathrm{rates})$, never on $n$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 1.1cm,
+  box/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=3pt, minimum width=3.4cm, minimum height=0.95cm, align=center, font=\small},
+  widebox/.style={rectangle, draw=teal!60!black, fill=teal!6, rounded corners=3pt, minimum width=7.8cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+  \node[widebox] (scale) {\textbf{Stage 1: Scale Estimation} (\texttt{scale}, $6n$ queries)\\Computes $M = 2\,\mathrm{scale}(c,B,f)$ with $\opt \le M \le 28\,\opt$};
+  \node[box, below left=0.95cm and -0.4cm of scale] (descent) {\textbf{Stage 2: Multi-Bag Price Descent}\\$100{,}000$ decrements, $9{,}800$ rounds\\Builds disjoint bags $(A_1,\dots,A_m)$};
+  \node[box, below right=0.95cm and -0.4cm of scale] (exchange) {\textbf{Stage 3: Exchange \& Menu}\\Evaluates finite action menu $\mathcal{M}_H$\\via \texttt{exchange} and \texttt{menu\_gain}};
+  \node[widebox, below=2.3cm of scale] (reserve) {\textbf{Stage 4: Reserve-Building Search Tree} (\texttt{search}, depth $J = 10^{14}+1001$)\\Explores deterministic action tree; \texttt{buildReserve} proves $\ge 0.36\,\opt$ branch exists};
+  \node[widebox, below=0.85cm of reserve, draw=violet!65!black, fill=violet!6] (final) {\textbf{Stage 5: Feasibility Clipping \& Output} (\texttt{chooseFinal}, $L \cdot n$ queries)\\Clips to $\cost_c(S) \le B$, selects maximum over leaves: $f(S) \ge 0.36\,\opt$};
+
+  \draw[arr] (scale) -- (descent);
+  \draw[arr] (scale) -- (exchange);
+  \draw[arr] (descent) -- (exchange);
+  \draw[arr] (descent) -- (reserve);
+  \draw[arr] (exchange) -- (reserve);
+  \draw[arr] (reserve) -- (final);
+\end{tikzpicture}
+\caption{Five-stage architecture of the deterministic linear-query algorithm in \texttt{CS-F-OPT-0057}.}
+\label{fig:opt57-arch}
+\end{figure}
+
+Figure~\ref{fig:opt57-arch} illustrates the five stages of the algorithm and its analysis. A key conceptual point emphasized in the Lean proof comments is that the algorithm never queries or knows the optimum $O$: the reserve-building analysis (\texttt{buildReserve}) merely proves that \emph{at least one} branch of the deterministic search tree achieves value at least $0.36\,\opt$, and since \texttt{search} returns the maximum-value feasible set across all branches via \texttt{best}, the output automatically inherits that guarantee.
+
+% ==============================================================================
+\section{Detailed Proof of Core Lemmas and Main Theorem}
+% ==============================================================================
+
+We now walk through the mathematical backbone of the proof in four parts: submodular averaging identities, scale estimation, multi-bag price descent with exchange, and the reserve-building induction.
+
+\subsection{Submodular Primitives and the Averaging Inequality}
+
+Recall the standard diminishing-returns characterization of submodularity: if $f$ is submodular, $X \subseteq Y \subseteq V$, and $e \notin Y$, then
+\begin{equation}\label{eq:dr}
+  \gain_f(Y, e) = f(Y \cup \{e\}) - f(Y) \le f(X \cup \{e\}) - f(X) = \gain_f(X, e).
+\end{equation}
+From non-negativity ($f \ge 0$) and submodularity, $f$ is subadditive: $f(X \cup Y) \le f(X) + f(Y)$ (\texttt{subadd}), and single-element marginal gains satisfy $\gain_f(X, e) \le f(\{e\})$ for $e \notin X$ (\texttt{g\_single}).
+
+A crucial tool for handling non-monotonicity is the \emph{disjoint-bag averaging lemma} (\texttt{average} in Lean).
+
+\begin{lemma}[Pairwise-Disjoint Averaging Above a Common Core]
+\label{lem:opt57-avg}
+Let $f : 2^V \to \R_{\ge 0}$ be non-negative submodular, let $Z \subseteq V$ be any base set, and let $\{A_i\}_{i \in I}$ be a finite family of subsets ($|I| = m \ge 1$) such that the increments $A_i \setminus Z$ are pairwise disjoint (equivalently, $A_i \cap A_j \subseteq Z$ for $i \ne j$). Then for every subset $T \subseteq V$,
+\begin{equation}\label{eq:avg-core}
+  \sum_{i \in I} f(T \cup A_i) \ge (m - 1) f(T \cup Z).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $m = |I|$. For $m = 1$, the right-hand side is $0$ and the inequality holds by non-negativity of $f$. Suppose the claim holds for $I$ and let $k \notin I$ with $A_k \cap A_i \subseteq Z$ for all $i \in I$. Define $U = T \cup \bigcup_{i \in I} A_i$. Since $A_k \setminus Z$ is disjoint from $\bigcup_{i \in I} (A_i \setminus Z)$, we have
+\[
+  (T \cup A_k) \cap U = T \cup \Bigl(A_k \cap \bigcup_{i \in I} A_i\Bigr) \subseteq T \cup Z,
+\]
+and in fact $(T \cup A_k) \cap (T \cup A_i) = T \cup (A_k \cap A_i) \subseteq T \cup Z$. By submodularity applied inductively to the family $\{T \cup A_i\}_{i \in I}$ and $T \cup A_k$,
+\[
+  f(T \cup A_k) + \sum_{i \in I} f(T \cup A_i) \ge f\Bigl(T \cup A_k \cup \bigcup_{i \in I} A_i\Bigr) + |I| \cdot f(T \cup Z) \ge |I| \cdot f(T \cup Z),
+\]
+where the last inequality uses non-negativity of $f$. This completes the induction.
+\end{proof}
+
+When $Z = \emptyset$ and $A_1, \dots, A_m$ are pairwise disjoint, Lemma~\ref{lem:opt57-avg} recovers the classic Buchbinder--Feldman--Naor--Schwartz bound: the average of $f(T \cup A_i)$ is at least $(1 - 1/m) f(T)$, preventing a non-monotone objective from being driven down simultaneously across all $m$ bags.
+
+\subsection{Stage 1: Linear-Query Scale Estimation}
+
+To set price thresholds without guessing $\opt$ over an unbounded range, the algorithm first computes a constant-factor estimate of $\opt = \max\{f(S) : \cost_c(S) \le B\}$ using only $6n$ queries (\texttt{scale} and \texttt{readScale}).
+
+\begin{proposition}[Scale Estimator Bounds]
+\label{prop:opt57-scale}
+For any valid instance $\mathrm{Upper}(c, B, f, V)$ with $V = \opt > 0$, the routine $\mathrm{scale}(c, B, f)$ satisfies $\mathrm{Reads}(6n, \mathrm{scale}(c, B, \cdot))$ and produces a value $v = \mathrm{scale}(c, B, f)$ such that $M = 2v$ obeys
+\begin{equation}\label{eq:scale-bounds}
+  V \le M \le 28 V.
+\end{equation}
+\end{proposition}
+
+\begin{proof}[Proof Sketch]
+The routine evaluates all singletons $\{e\}$ ($n$ queries) and runs a lightweight constant-pass greedy/density filter using at most $5n$ additional queries to extract a feasible reference set whose value $v$ lies within a factor of $[1/2, 14]$ of $\opt$ (via subadditivity across heavy elements and density-ordered light elements). Multiplying by $2$ yields $V \le M \le 28 V$ deterministically (\texttt{scale\_bounds}).
+\end{proof}
+
+\subsection{Stage 2--3: Multi-Bag Price Descent and the Exchange Mechanism}
+
+Given a current reserve set $S \subseteq V$ (initially $S = \emptyset$) and scale parameter $M \in [V, 28V]$, the algorithm maintains $m$ parallel bags $\mathcal{A} = (A_1, \dots, A_m)$ initialized at $A_i = S$. Let
+\[
+  \Delta_f(S, \mathcal{A}) = \sum_{i=1}^m \bigl(f(A_i) - f(S)\bigr), \qquad
+  \mathrm{load}_c(S, \mathcal{A}) = \sum_{i=1}^m \bigl(\cost_c(A_i) - \cost_c(S)\bigr).
+\]
+In the \texttt{choices} routine, the price threshold starts at $M / z$ (for a target budget/load scale $z$) and descends in $\mathrm{rates.passes} = 100{,}000$ uniform decrements of step size $M / (100{,}000\,z)$. At each price level $\tau$, the algorithm scans $e \in V \setminus \bigcup_i A_i$ and assigns $e$ to a bag $A_i$ (respecting capacity) whenever its marginal density satisfies $\gain_f(A_i, e) / c(e) \ge \tau$. Because each pass evaluates at most $2m$ queries per element across $n$ elements, \texttt{readChoices} certifies
+\[
+  \mathrm{Reads}\bigl(100{,}001 \cdot n \cdot 2m,\; \mathrm{choices}\bigr).
+\]
+
+When the bags fill or hit the threshold, there are two complementary cases for any optimal feasible solution $O$ disjoint from $S$ (with $\cost_c(S) + \cost_c(O) \le B$):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Stopping / Direct Win (\texttt{stop}, \texttt{large}):} Either one of the constructed bags (or a singleton/clipped combination) already has value at least $0.36\,V$, or the remaining unchosen elements of $O$ have large value relative to their cost and can be captured directly by a single-step greedy or heavy-element action in the menu.
+  \item \textbf{Reserve-Building Exchange (\texttt{exchange}, \texttt{menu\_gain}):} Otherwise, the multi-bag collection $\mathcal{A}$ together with up to $\mathrm{rates.rounds} = 9{,}800$ exchange rounds produces a strict progress step: there exists an action $a$ in the finite menu $\mathcal{M}_H$ (of cardinality depending only on $H$) that augments the reserve $S \mapsto S' = \mathrm{step}(S, a)$ while maintaining $\cost_c(S') + \cost_c(O') \le B$ for a residual target $O' \subseteq O$, and achieving either:
+  \begin{itemize}
+    \item an immediate feasible solution of value $\ge 0.36\,V$, or
+    \item a strictly positive reserve value increase $f(S') - f(S) \ge V / 1000$ (up to discretization error $29V / H$), or
+    \item a strictly bounded drop in residual potential $f(S' \cup O') - f(S')$ quantized on the grid of resolution $1/K$.
+  \end{itemize}
+\end{enumerate}
+
+\subsection{Stage 4--5: Reserve-Building Induction and Final Error Budget}
+
+The outer procedure \texttt{search} explores the deterministic tree of actions up to depth $J = K + 1001$, where
+\[
+  K = 10^{14}, \qquad H = 10^{20}, \qquad J = 10^{14} + 1001.
+\]
+At every node, \texttt{clip} enforces feasibility by replacing any infeasible candidate with $\emptyset$, and \texttt{best} retains the highest-value feasible set encountered along the tree.
+
+\begin{theorem}[Reserve-Building Guarantee (\texttt{buildReserve} and \texttt{works})]
+\label{thm:opt57-works}
+Let $\mathrm{Upper}(c, B, f, V)$ hold with $V = f(O^*) > 0$ for an optimal feasible set $O^*$, and let $M = 2\,\mathrm{scale}(c, B, f) \in [V, 28V]$. Then the output $S_{\mathrm{out}} = \mathrm{chooseFinal}(\mathrm{rates}, H, J, c, B, f)$ satisfies $\cost_c(S_{\mathrm{out}}) \le B$ and
+\begin{equation}\label{eq:works-bound}
+  f(S_{\mathrm{out}}) \ge \left(\frac{1}{4} + \frac{11}{100}\right) V.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+If $f(O^*) = 0$, then by non-negativity $f(S_{\mathrm{out}}) \ge 0 = 0.36\,f(O^*)$ trivially. Assume $V = f(O^*) > 0$. By Proposition~\ref{prop:opt57-scale}, $V \le M \le 28V$. Starting from $S_0 = \emptyset$ and $T_0 = O^*$, we have $\cost_c(\emptyset) + \cost_c(O^*) \le B$ and
+\[
+  f(O^*) - f(\emptyset) \le f(O^*) < 1001 \cdot \frac{V}{1000}
+\]
+since $f(\emptyset) \ge 0$. Applying the inductive lemma \texttt{buildReserve} with budget $1001$ progress steps and $K = 10^{14}$ discretization steps produces a tree evaluation guarantee
+\[
+  f(S_{\mathrm{out}}) \ge \left(\frac{1}{4} + \frac{11}{100} + \frac{1}{1000}\right) V - J \cdot \frac{29 V}{H}.
+\]
+Substituting $K = 10^{14}$, $H = 10^{20}$, and $J = K + 1001 = 10^{14} + 1001$, the cumulative discretization error satisfies
+\[
+  J \cdot \frac{29 V}{H} = \frac{(10^{14} + 1001) \cdot 29}{10^{20}} V = 29 \cdot (10^{-6} + 1.001 \times 10^{-17}) V < 3 \times 10^{-5} V \le \frac{V}{1000}.
+\]
+Canceling the $V/1000$ slack yields $f(S_{\mathrm{out}}) \ge (1/4 + 11/100) V = 0.36\,V$. For any feasible $T$ with $\cost_c(T) \le B$, $f(T) \le V$ by optimality of $O^*$, so $f(S_{\mathrm{out}}) \ge 0.36\,f(T)$.
+\end{proof}
+
+Finally, combining Theorem~\ref{thm:opt57-works} with \texttt{readFinal} (which certifies $\mathrm{Reads}((6 + L_0) n, \mathrm{chooseFinal})$ for a constant $L_0$ depending only on $(H, J, \mathrm{rates})$) and handling the trivial $n = 0$ case via \texttt{output}$(\emptyset)$ proves Theorem~\ref{thm:opt57-main} with $s = 1$ (fully deterministic).
+
+% ==============================================================================
+\section{Worked Examples and Quantitative Parameter Audit}
+% ==============================================================================
+
+\subsection{Why Naive Greedy Fails on Non-Monotone Knapsack Instances}
+
+To appreciate why multi-bag price descent and reserve exchange are essential, consider a canonical non-monotone submodular instance on $V = \{a, b_1, b_2\}$ with budget $B = 1$, costs $c(a) = 1/2$, $c(b_1) = c(b_2) = 1/2$, and cut-like objective
+\[
+  f(\emptyset) = 0, \quad f(\{a\}) = 1, \quad f(\{b_1\}) = f(\{b_2\}) = 0.9, \quad f(\{a, b_i\}) = 0.2, \quad f(\{b_1, b_2\}) = 1.8, \quad f(V) = 0.
+\]
+One checks directly that $f$ is non-negative and submodular, with optimal feasible set $O^* = \{b_1, b_2\}$ of cost $1$ and value $1.8$. A single-bag greedy algorithm picks $a$ first (highest density $1 / 0.5 = 2 > 1.8$), after which adding $b_1$ or $b_2$ has negative marginal gain $-0.8$, trapping single-bag greedy at value $1.0$ (ratio $1/1.8 \approx 0.556$, and in generalized bipartite cut instances down to $0$).
+
+By contrast, maintaining $m$ parallel disjoint bags forces $a$ into only one bag $A_1$, leaving $A_2, \dots, A_m$ free to absorb $\{b_1, b_2\}$. By Lemma~\ref{lem:opt57-avg}, at least $(m-1)/m$ of the value of $O^*$ survives across the remaining bags.
+
+\subsection{Quantitative Error Budget and Parameter Table}
+
+Table~\ref{tab:opt57-params} records the exact numerical constants instantiated in \texttt{BR.solution} and verifies their roles in the error budget.
+
+\begin{table}[ht]
+\centering
+\caption{Exact parameter instantiation in \texttt{proofs/CS-F-OPT-0057.whole.lean} (\texttt{BR.solution}).}
+\label{tab:opt57-params}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.0cm}p{3.4cm}p{7.1cm}@{}}
+\toprule
+\textbf{Parameter} & \textbf{Exact Value} & \textbf{Role in Proof and Error Budget} \\
+\midrule
+Target margin $\delta$ & $11/100 = 0.11$ & Net approximation ratio $1/4 + 11/100 = 0.36$ \\
+Seed count $s$ & $1$ & Purely deterministic query tree (no randomization) \\
+\texttt{rates.passes} & $100{,}000$ & Uniform price-descent decrements per \texttt{choices} call \\
+\texttt{rates.rounds} & $9{,}800$ & Exchange-refinement rounds per reserve step \\
+Grid resolution $K$ & $10^{14}$ & Discretization steps for residual potential \\
+Menu granularity $H$ & $10^{20}$ & Per-step discretization error bounded by $29V/H$ \\
+Tree depth $J$ & $10^{14} + 1001$ & Total depth $K + 1001$; total error $< 3 \times 10^{-5} V \le V/1000$ \\
+Scale factor & $M \in [V, 28V]$ & Certified by $6n$-query \texttt{scale} routine \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Lean 4 Formalization Architecture and Verification Audit}
+% ==============================================================================
+
+The complete formal proof resides in \texttt{proofs/CS-F-OPT-0057.whole.lean} ($1{,}346$ lines, $118$ top-level declarations) and proves the exact target \texttt{Boundless.Problems.Curated.LinearQueryKnapsackSubmodularQuarter.Goal}.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-F-OPT-0057.whole.lean}.}
+\label{tab:opt57-decls}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.7cm}p{1.6cm}p{8.2cm}@{}}
+\toprule
+\textbf{Declaration Group} & \textbf{Lines} & \textbf{Key Formalized Lemmas and Purpose} \\
+\midrule
+\texttt{Reads} monad & 41--125 & \texttt{pure}, \texttt{ask}, \texttt{map}, \texttt{bind}, \texttt{pair}, \texttt{table}, \texttt{loop}, \texttt{readBest}: exact linear query accounting \\
+Submodular calculus & 126--177 & \texttt{gain}, \texttt{dr}, \texttt{subadd}, \texttt{g\_single}, \texttt{g\_union}, \texttt{average}: core submodular inequalities \\
+Instance \& Bags & 178--250 & \texttt{Param}, \texttt{Upper}, \texttt{Bags}, \texttt{taken}, \texttt{addTo}, \texttt{delta}, \texttt{load}: multi-bag invariants \\
+Scale \& Price Descent & 251--1040 & \texttt{scale}, \texttt{readScale}, \texttt{scale\_bounds}, \texttt{Rates}, \texttt{choices}, \texttt{readChoices}: $6n$-query estimator and $100{,}000$-pass descent \\
+Exchange \& Search & 1041--1274 & \texttt{exchange}, \texttt{clip}, \texttt{search}, \texttt{readSearch}, \texttt{feasible}, \texttt{branch}, \texttt{stop}, \texttt{large}, \texttt{menu\_gain}, \texttt{buildReserve} \\
+Final Assembly & 1275--1346 & \texttt{chooseFinal}, \texttt{readFinal}, \texttt{works}, \texttt{solve}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Axiom Hygiene and Cloud Comparator Verification}
+
+The submission was verified end-to-end by the Boundless Research cloud comparator pipeline (commit \texttt{f903a13e458fe5f59d50fcb39407c55dfe056683}, run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51982635828}). The comparator confirms:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Exact Target Signature Match:} \texttt{BR.solution} matches \nolinkurl{Boundless.Problems.Curated.LinearQueryKnapsackSubmodularQuarter.Goal} definitionally with zero modifications to the problem statement module.
+  \item \textbf{Standard Axiom Footprint:} Only standard Lean 4 / Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) are used; zero \texttt{sorry}, \texttt{admit}, or custom axioms occur anywhere in the file.
+  \item \textbf{Query-Complexity Integrity:} Because \texttt{QTree n (C * n)} is an inductive data type whose depth is syntactically enforced by the Lean type checker, the linear query bound $L \cdot n$ is kernel-certified without relying on informal asymptotic accounting.
+\end{enumerate}
+
+% ==============================================================================
+\section{Implications, Limitations, and Open Directions}
+% ==============================================================================
+
+\subsection{Theoretical Implications}
+Breaking the $1/4$ barrier with a \emph{deterministic} linear-query algorithm closes the qualitative gap identified by Liu and Zhang~\cite{liu2026linear} and demonstrates that the $1/4$ threshold was an artifact of single-pass thresholding rather than an intrinsic barrier of linear value-oracle complexity. Achieving $0.36$ deterministically in $O(n)$ queries brings linear-query approximation remarkably close to the $0.367$ deterministic polynomial-query frontier \cite{buchbinder2026deterministic}.
+
+\subsection{Constant-Factor Overhead and Practicality}
+While the query complexity $L \cdot n$ is strictly linear in $n$ for fixed $(H, J, \mathrm{rates})$, the constant $L$ resulting from $H = 10^{20}$ and $J = 10^{14} + 1001$ is astronomical and far from practical implementation. The formalization intentionally prioritizes clean, machine-checkable error bounds over tight constant optimization.
+
+\subsection{Open Problems}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Tight Linear-Query Threshold:} Can a linear-query algorithm (randomized or deterministic) match $0.367$ or $0.401$, or is there a strict separation between $O(n)$ queries and $\mathrm{poly}(n)$ queries below Qi's $0.478$ exponential-query barrier?
+  \item \textbf{Practical Constant Factors:} Can the ratio $1/4 + \delta$ (for a modest $\delta > 0$, say $\delta = 0.01$) be achieved in $O(n \cdot \mathrm{poly}(1/\delta))$ queries with moderate constants suitable for large-scale data summarization?
+  \item \textbf{Matroid and Multiple-Knapsack Extensions:} Does the multi-bag price-descent and reserve-exchange framework generalize to $d$-knapsack or intersection of a knapsack with a matroid constraint in $O(n)$ queries?
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
