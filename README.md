@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 221"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 191"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 222"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 196"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 221 merged proofs · 191 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 222 merged proofs · 196 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,853 open · 103 partial · 155 claimed · 41 known · 56 solved · 58 refuted · 3 retired
+**Status breakdown:** 4,852 open · 103 partial · 155 claimed · 41 known · 57 solved · 58 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -61,7 +61,7 @@
 | `math.NT` Number theory | Mathematics | 2 | 199 | 175 | 183 | `█████████░` 92.0% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 203 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
-| `math.AN` Analysis & probability | Mathematics | 2 | 157 | 138 | 121 | `████████░░` 77.1% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 157 | 137 | 121 | `████████░░` 77.1% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
 
 </details>
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**221 community-verified proof(s) merged** · **56** solved · **103** partial · **58** refuted · **191** PDF preprint(s)
+**222 community-verified proof(s) merged** · **57** solved · **103** partial · **58** refuted · **196** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-AN-PR-0024`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0024) | Does the solvability probability of odd-size random roommates instances tend to zero? | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/MATH-AN-PR-0024.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51904015111) · [PDF](preprints/MATH-AN-PR-0024-Zero-Limit-Sub-Exponential-Decay-Odd-Size-Random-Roommates-December-26-2026/article.pdf) |
 | [`CS-E-DB-0113`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0113) | Can the CI-polymatroid bound on the output size of a join query be strictly smaller than the p… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0113.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891511835) · [PDF](preprints/CS-E-DB-0113-Strict-Separation-Conditional-Independence-Polymatroid-Bound-December-26-2026/article.pdf) |
 | [`CS-H-OL-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0116) | Is there an integral 3/2-competitive algorithm for incremental vertex cover on forests? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891046228) · [PDF](preprints/CS-H-OL-0116-Refutation-Three-Halves-Incremental-Forest-Vertex-Cover-December-26-2026/article.pdf) |
 | [`CS-F-GRPH-0063`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0063) | Higher-order Cheeger inequalities without polynomial losses in k | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0063.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51890226786) · [PDF](preprints/CS-F-GRPH-0063-Explicit-Higher-Order-Cheeger-Inequality-Normalized-Laplacian-December-26-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-INFO-0053`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0053) | Is Gumbel coupling Pareto optimal for drafter-invariant speculative decoding? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0053.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883147799) · [PDF](preprints/CS-F-INFO-0053-Pareto-Optimality-Gumbel-Coupling-Communication-Free-Samplers-December-26-2026/article.pdf) |
 | [`CS-J-CB-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0037) | Do the hyperplanes $k_{\ell+1,\ell}+k_{0,\ell}=k_{a+1,a}$ lie in the singular locus of identif… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0037/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883260570) · [PDF](preprints/CS-J-CB-0037-Refutation-Hyperplane-Singular-Locus-Directed-Cycle-Compartmental-Models-December-26-2026/article.pdf) |
 | [`CS-F-ALGC-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALGC-0043) | Do the diagonal entries of the harmonic-oscillator stability matrix coincide, $M_{11}=M_{22}$,… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALGC-0043/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883270265) · [PDF](preprints/CS-F-ALGC-0043-Refuting-Diagonal-Symmetry-Harmonic-Oscillator-Stability-Matrix-Symplectic-Additive-Runge-Kutta-December-26-2026/article.pdf) |
-| [`CS-F-GRPH-0518`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0518) | Is the cube-connected cycles graph $CCC_n$ never $(n+1)$-truncated embeddable into a half-cube? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0518/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51883132266) · [PDF](preprints/CS-F-GRPH-0518-Refuting-Non-Embeddability-Cube-Connected-Cycles-Half-Cubes-December-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
