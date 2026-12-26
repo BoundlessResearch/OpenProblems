@@ -1,0 +1,13 @@
+# Are the robustly satisfiable promise CSPs exactly those whose canonical SDP feasibility implies exact satisfiability?
+
+## Question
+
+A promise CSP (PCSP) template is a pair $(A,B)$ of relations with $A\subseteq B$; an instance is satisfiable over $A$ (the strict relation) or over $B$ (the relaxed relation). A robust satisfaction algorithm for $(A,B)$ runs in polynomial time and, given an instance that is $(1-\varepsilon)$-satisfiable over $A$, outputs an assignment that is $(1-\delta(\varepsilon))$-satisfiable over $B$, where $\delta(\varepsilon)\to 0$ as $\varepsilon\to 0$. The canonical (basic) SDP relaxation of a PCSP instance is feasible when there is a positive-semidefinite Gram matrix of vectors, one per variable-value pair, whose per-variable blocks are probability vectors and whose constraint marginals come from distributions supported on $A$-satisfying tuples. Is it true that a PCSP template admits a polynomial-time robust satisfaction algorithm if and only if, for that template, feasibility of the canonical SDP implies exact ($B$-) satisfiability?
+
+## Known
+
+Joshua Brakensiek, Venkatesan Guruswami and Sai Sandeep ("SDPs and Robust Satisfiability of Promise CSP", arXiv:2211.08373, v1 November 2022, v5 September 2025; STOC 2023, Discrete Analysis 2025) study robust satisfaction for promise CSPs. For ordinary CSPs ($A=B$) the templates with robust satisfaction algorithms are exactly the bounded-width ones, via rounding the canonical SDP (Guruswami--Zhou conjecture, proved by Barto--Kozik). The paper gives robust SDP-rounding algorithms for PCSPs under the existence of majority or alternating polymorphisms and proves hardness (via SDP integrality gaps and sphere colourings) when such symmetries are absent, and gives an algebraic minion characterization of the SDP-implies-satisfiability property. It poses the general equivalence as a conjecture, stated verbatim: "We conjecture that PCSPs with robust satisfaction algorithms are precisely those for which the feasibility of the canonical SDP implies (exact) satisfiability." The follow-up (arXiv:2602.10368, February 2026) and the SODA 2026 continuation (Brakensiek, Ciardo, Guruswami, Potechin, Zivny) give further algorithms and Unique-Games-conditional hardness but do not resolve the characterization; arXiv (titles "robust satisfiability" with "promise", and the paper abstract) and web searches in December 2026 found no resolution. Related site entries CS-F-CPLX-0168 (finite-template PCSP dichotomy) and CS-F-CPLX-0213 (search vs. decision for PCSPs) are distinct questions about the same template class.
+
+## Sources
+
+- [SDPs and Robust Satisfiability of Promise CSP](https://arxiv.org/abs/2211.08373)
