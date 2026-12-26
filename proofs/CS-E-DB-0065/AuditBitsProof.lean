@@ -36,5 +36,5 @@ theorem correct {k i : ℕ} (h : k < 66) (m : i < 1776) :
   have u := List.all_eq_true.mp (b (k/6) (List.mem_range.mpr (by omega))) (k%6)
     (List.mem_range.mpr (by omega))
   simp only [Nat.div_add_mod] at u
-  exact lookup u m
+  exact lookup u m h
 end Plane
