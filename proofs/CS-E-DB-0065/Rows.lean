@@ -1,9 +1,5 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import Mathlib.Data.Finset.Powerset
-import Mathlib.Data.Fintype.Fin
-import Mathlib.Algebra.Order.Chebyshev
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
+import ComparatorSolution.BaseImports
 
 open Boundless.Problems.Curated.ArmstrongCodeFourThree Finset
 namespace Rows

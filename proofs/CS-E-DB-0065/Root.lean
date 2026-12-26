@@ -1,6 +1,6 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
 import ComparatorSolution.Anchors
-import Mathlib.Data.Nat.Find
+import ComparatorSolution.NatTools
 
 open Boundless.Problems.Curated.ArmstrongCodeFourThree Finset
 namespace Rows
