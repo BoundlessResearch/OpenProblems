@@ -245,3 +245,7 @@ end ThreeRows
 
 theorem BR.solution : ¬ (Boundless.Problems.Curated.UnrelatedWeightedChairmanAssignment.Goal) :=
   ThreeRows.refute
+
+-- Export the same result under the repository's refutation entry point.
+theorem BR.disproof : ¬ (Boundless.Problems.Curated.UnrelatedWeightedChairmanAssignment.Goal) :=
+  BR.solution
