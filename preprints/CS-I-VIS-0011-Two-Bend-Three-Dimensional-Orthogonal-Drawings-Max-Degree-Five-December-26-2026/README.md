@@ -1,5 +1,7 @@
 # CS-I-VIS-0011: Two-Bend Three-Dimensional Orthogonal Drawings of Graphs of Maximum Degree at Most Five
 
+**DOI:** [10.5281/zenodo.25658299](https://doi.org/10.5281/zenodo.25658299)
+
 - **Problem ID**: `CS-I-VIS-0011`
 - **Track**: `regime-max-degree-5`
 - **Status**: `partial`

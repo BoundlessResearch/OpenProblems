@@ -1,5 +1,7 @@
 # CS-B-ROUT-0017: Low-Stretch Spanning Trees via Hierarchical Petal Decompositions
 
+**DOI:** [10.5281/zenodo.25658312](https://doi.org/10.5281/zenodo.25658312)
+
 - **Problem ID**: `CS-B-ROUT-0017`
 - **Track**: `upper`
 - **Status**: `partial`
