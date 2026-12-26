@@ -5,6 +5,8 @@ on:
     branches: ["main"]
     paths:
       - "preprints/**/article.pdf"
+  schedule:
+    - cron: "15,45 * * * *"
   workflow_dispatch:
     inputs:
       problem_id:
@@ -37,7 +39,7 @@ on:
           - "https://sandbox.zenodo.org"
 
 concurrency:
-  group: zenodo-publish-${{ github.event.inputs.problem_id || github.sha }}
+  group: zenodo-publish-${{ github.event_name == 'schedule' && 'backfill' || github.event.inputs.problem_id || github.sha }}
   cancel-in-progress: false
 
 permissions:
@@ -49,7 +51,7 @@ jobs:
   publish-zenodo:
     if: ${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(zenodo):')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       published: ${{ steps.commit.outputs.published }}
     steps:
@@ -94,8 +96,17 @@ jobs:
               --base-url "https://zenodo.org" \
               --community "boundless-research-openproblems" \
               --max-count 10 \
+              --continue-on-error \
               --results-out /tmp/zenodo_results.json \
               --files "${PDF_LIST[@]}"
+          elif [ "${EVENT_NAME}" = "schedule" ]; then
+            python3 tools/publish_zenodo.py \
+              --base-url "https://zenodo.org" \
+              --community "boundless-research-openproblems" \
+              --max-count 10 \
+              --delay 4.0 \
+              --continue-on-error \
+              --results-out /tmp/zenodo_results.json
           else
             ARGS=(
               --base-url "${INPUT_BASE_URL:-https://zenodo.org}"
@@ -111,13 +122,15 @@ jobs:
             fi
             if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
               ARGS+=(--dry-run)
+            else
+              ARGS+=(--delay 3.0 --continue-on-error)
             fi
             python3 tools/publish_zenodo.py "${ARGS[@]}"
           fi
 
       - name: Commit and push minted DOI metadata
         id: commit
-        if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true' }}
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true') }}
         run: |
           set -euo pipefail
           if git diff --quiet -- site/data/preprints.json site/data/solved.json site/data/p preprints; then

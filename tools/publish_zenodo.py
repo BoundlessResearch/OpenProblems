@@ -932,6 +932,11 @@ def main() -> int:
     parser.add_argument("--draft-id", type=int, default=None, help="Resume an existing unpublished draft ID")
     parser.add_argument("--delay", type=float, default=2.5, help="Delay in seconds between records")
     parser.add_argument("--dry-run", action="store_true", help="Print payload without calling Zenodo write APIs")
+    parser.add_argument(
+        "--continue-on-error",
+        action="store_true",
+        help="Continue batch publishing remaining preprints if an individual deposit fails",
+    )
     parser.add_argument("--token-env", default="ZENODO_TOKEN", help="Environment variable holding Zenodo token")
     parser.add_argument("--results-out", default="", help="Write JSON list of minted DOI results to this path")
     parser.add_argument(
@@ -976,10 +981,15 @@ def main() -> int:
         if len(candidates) >= max(0, args.max_count):
             break
 
+    def _flush_results(items: list[dict[str, Any]]) -> None:
+        if args.results_out:
+            Path(args.results_out).write_text(
+                json.dumps(items, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
+
     if not candidates:
         print("No eligible preprints need Zenodo publishing.")
-        if args.results_out:
-            Path(args.results_out).write_text("[]\n", encoding="utf-8")
+        _flush_results([])
         gh_out = os.environ.get("GITHUB_OUTPUT")
         if gh_out:
             with open(gh_out, "a", encoding="utf-8") as fh:
@@ -1000,116 +1010,135 @@ def main() -> int:
             print(f"Resolved community '{args.community}' -> {community_uuid}")
 
     results: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
     published_count = 0
 
-    for idx, (entry, cur_sha, action) in enumerate(candidates):
-        pid = str(entry["problem"])
-        pdf_rel = str(entry["pdf"])
-        pdf_path = REPO_ROOT / pdf_rel
-        dir_rel = str(entry.get("dir", "")).strip() or str(Path(pdf_rel).parent)
-        preprint_dir = REPO_ROOT / dir_rel
-        proof_rec = find_proof_record(solved_data, entry)
-        lean_rel = str(proof_rec.get("file", "")).strip() if proof_rec else ""
-        lean_path = (REPO_ROOT / lean_rel) if lean_rel and (REPO_ROOT / lean_rel).is_file() else None
-        abstract_html = extract_abstract_html(preprint_dir, entry)
-        metadata = build_metadata(entry, proof_rec, abstract_html, args.community, prob_field, field_info)
-        pdf_upload_name = f"{Path(dir_rel).name}.pdf"
+    try:
+        for idx, (entry, cur_sha, action) in enumerate(candidates):
+            pid = str(entry["problem"])
+            track = str(entry.get("track", "whole"))
+            pdf_rel = str(entry["pdf"])
+            pdf_path = REPO_ROOT / pdf_rel
+            dir_rel = str(entry.get("dir", "")).strip() or str(Path(pdf_rel).parent)
+            preprint_dir = REPO_ROOT / dir_rel
+            proof_rec = find_proof_record(solved_data, entry)
+            lean_rel = str(proof_rec.get("file", "")).strip() if proof_rec else ""
+            lean_path = (REPO_ROOT / lean_rel) if lean_rel and (REPO_ROOT / lean_rel).is_file() else None
+            abstract_html = extract_abstract_html(preprint_dir, entry)
+            metadata = build_metadata(entry, proof_rec, abstract_html, args.community, prob_field, field_info)
+            pdf_upload_name = f"{Path(dir_rel).name}.pdf"
 
-        print(f"\n[{idx + 1}/{len(candidates)}] {action}: {pid} ({entry.get('track', 'whole')}) -> {pdf_upload_name}")
-        if args.dry_run:
-            print(
-                json.dumps(
-                    {
-                        "action": action,
-                        "base_url": args.base_url,
-                        "pdf": pdf_rel,
-                        "pdf_upload_name": pdf_upload_name,
-                        "pdf_sha256": cur_sha,
-                        "lean_file": lean_rel if lean_path else None,
-                        "metadata": metadata,
-                    },
-                    indent=2,
-                    ensure_ascii=False,
+            print(f"\n[{idx + 1}/{len(candidates)}] {action}: {pid} ({track}) -> {pdf_upload_name}")
+            if args.dry_run:
+                print(
+                    json.dumps(
+                        {
+                            "action": action,
+                            "base_url": args.base_url,
+                            "pdf": pdf_rel,
+                            "pdf_upload_name": pdf_upload_name,
+                            "pdf_sha256": cur_sha,
+                            "lean_file": lean_rel if lean_path else None,
+                            "metadata": metadata,
+                        },
+                        indent=2,
+                        ensure_ascii=False,
+                    )
                 )
-            )
-            results.append({"problem": pid, "action": action, "dry_run": True})
-            continue
+                results.append({"problem": pid, "action": action, "dry_run": True})
+                continue
 
-        assert client is not None
-        if action == "new_version":
-            pub = client.publish_new_version(
-                int(entry["zenodoRecordId"]), metadata, pdf_path, pdf_upload_name, lean_path
-            )
-        else:
-            pub = client.publish_new_record(
-                metadata,
-                pdf_path,
-                pdf_upload_name,
-                lean_path,
-                existing_draft_id=args.draft_id,
-            )
-
-        record_id = int(pub.get("record_id") or pub.get("id"))
-        doi = str(pub.get("doi") or (pub.get("metadata") or {}).get("doi") or "").strip()
-        concept_doi = str(pub.get("conceptdoi") or "").strip()
-        doi_url = f"https://doi.org/{doi}" if doi else str(pub.get("doi_url") or "")
-        record_html = str((pub.get("links") or {}).get("record_html") or f"{args.base_url.rstrip('/')}/records/{record_id}")
-
-        if not doi:
-            raise RuntimeError(f"Published record {record_id} did not return a DOI: {pub}")
-
-        modified_files = write_back_metadata(
-            preprints_data,
-            entry,
-            solved_data,
-            doi=doi,
-            concept_doi=concept_doi,
-            record_id=record_id,
-            doi_url=doi_url,
-            pdf_sha256=cur_sha,
-        )
-        published_count += 1
-
-        comm_status = "skipped"
-        if community_uuid:
+            assert client is not None
             try:
-                comm_status = client.ensure_community_attached(
-                    record_id, community_uuid, community_slug=args.community
+                if action == "new_version":
+                    pub = client.publish_new_version(
+                        int(entry["zenodoRecordId"]), metadata, pdf_path, pdf_upload_name, lean_path
+                    )
+                else:
+                    pub = client.publish_new_record(
+                        metadata,
+                        pdf_path,
+                        pdf_upload_name,
+                        lean_path,
+                        existing_draft_id=args.draft_id,
+                    )
+
+                record_id = int(pub.get("record_id") or pub.get("id"))
+                doi = str(pub.get("doi") or (pub.get("metadata") or {}).get("doi") or "").strip()
+                concept_doi = str(pub.get("conceptdoi") or "").strip()
+                doi_url = f"https://doi.org/{doi}" if doi else str(pub.get("doi_url") or "")
+                record_html = str(
+                    (pub.get("links") or {}).get("record_html")
+                    or f"{args.base_url.rstrip('/')}/records/{record_id}"
                 )
+
+                if not doi:
+                    raise RuntimeError(f"Published record {record_id} did not return a DOI: {pub}")
+
+                modified_files = write_back_metadata(
+                    preprints_data,
+                    entry,
+                    solved_data,
+                    doi=doi,
+                    concept_doi=concept_doi,
+                    record_id=record_id,
+                    doi_url=doi_url,
+                    pdf_sha256=cur_sha,
+                )
+                published_count += 1
+
+                comm_status = "skipped"
+                if community_uuid:
+                    try:
+                        comm_status = client.ensure_community_attached(
+                            record_id, community_uuid, community_slug=args.community
+                        )
+                    except Exception as exc:
+                        comm_status = f"WARNING_FAILED: {exc}"
+                        print(f"  [warning] Community attachment failed for {record_id}: {exc}", file=sys.stderr)
+
+                summary = {
+                    "problem": pid,
+                    "track": track,
+                    "pdf": pdf_rel,
+                    "pdf_sha256": cur_sha,
+                    "action": action,
+                    "record_id": record_id,
+                    "doi": doi,
+                    "concept_doi": concept_doi,
+                    "doi_url": doi_url,
+                    "record_url": record_html,
+                    "community_status": comm_status,
+                    "modified_files": modified_files,
+                }
+                results.append(summary)
+                _flush_results(results)
+                print("  PUBLISHED:", json.dumps(summary, ensure_ascii=False))
             except Exception as exc:
-                comm_status = f"WARNING_FAILED: {exc}"
-                print(f"  [warning] Community attachment failed for {record_id}: {exc}", file=sys.stderr)
+                err_rec = {"problem": pid, "track": track, "pdf": pdf_rel, "error": str(exc)}
+                errors.append(err_rec)
+                print(f"[error] Failed {pid} ({track}): {exc}", file=sys.stderr)
+                if not args.continue_on_error:
+                    raise
 
-        summary = {
-            "problem": pid,
-            "track": entry.get("track", "whole"),
-            "pdf": pdf_rel,
-            "pdf_sha256": cur_sha,
-            "action": action,
-            "record_id": record_id,
-            "doi": doi,
-            "concept_doi": concept_doi,
-            "doi_url": doi_url,
-            "record_url": record_html,
-            "community_status": comm_status,
-            "modified_files": modified_files,
-        }
-        results.append(summary)
-        print("  PUBLISHED:", json.dumps(summary, ensure_ascii=False))
-
-        if idx + 1 < len(candidates) and args.delay > 0:
-            time.sleep(args.delay)
-
-    if args.results_out:
-        Path(args.results_out).write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            if idx + 1 < len(candidates) and args.delay > 0:
+                time.sleep(args.delay)
+    finally:
+        _flush_results(results)
 
     print("\n=== Zenodo Publish Summary ===")
     print(json.dumps(results, indent=2, ensure_ascii=False))
+    if errors:
+        print("\n=== Zenodo Publish Errors ===", file=sys.stderr)
+        print(json.dumps(errors, indent=2, ensure_ascii=False), file=sys.stderr)
 
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
         with open(gh_out, "a", encoding="utf-8") as fh:
             fh.write(f"published_count={published_count}\n")
+
+    if errors and published_count == 0:
+        return 1
     return 0
 
 
