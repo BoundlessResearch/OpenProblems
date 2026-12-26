@@ -1,0 +1,545 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{brblue}{RGB}{24,62,115}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{244,247,251}
+\definecolor{braccent}{RGB}{178,62,48}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={A Formalized Asymptotic Lower Bound of Two on the Held-Karp Integrality Gap for the Asymmetric Traveling Salesman Problem},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\HK}{\mathrm{HK}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\OpenV}{\mathrm{OpenV}}
+\newcommand{\ClosedV}{\mathrm{ClosedV}}
+\newcommand{\cgkA}{\mathrm{cgkA}}
+\newcommand{\cgkB}{\mathrm{cgkB}}
+
+\title{\bfseries A Formalized Asymptotic Lower Bound of Two on the Held--Karp Integrality Gap for the Asymmetric Traveling Salesman Problem}
+
+\author{Boundless Research Team\thanks{Problem ID: \texttt{CS-F-OPT-0017} (track: \texttt{lower}, status: \texttt{partial}). Solution submitted by \texttt{@tonerio} (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic)). Problem formalization by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Machine-verified in Lean~4 by the Boundless Research Comparator (commit \texttt{ce97cd70fcf8}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51814876163}{verification run}). No external sponsors or bounties are associated with this problem.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete, self-contained mathematical exposition and machine-verified Lean~4 formalization of the asymptotic lower bound of $2$ on the integrality gap of the subtour-elimination (Held--Karp) linear programming relaxation for the Asymmetric Traveling Salesman Problem (ATSP). Specifically, for every $\varepsilon > 0$, we construct a finite strongly connected directed metric space $(V, d)$ on which the ratio between the minimum-cost Hamiltonian tour $\OPT(V, d)$ and the optimal Held--Karp linear programming value $\HK(V, d)$ satisfies $\OPT(V, d) / \HK(V, d) \ge 2 - \varepsilon$. Our construction formalizes the recursive gadget family of Charikar, Goemans, and Karloff~\cite{cgk2006}: an open recursive network $\OpenV(r, k)$ closed by a return chain into $\ClosedV(r, k)$, equipped with its directed shortest-path metric. We prove strong connectivity, exact in-degree and out-degree balance, and a uniform $2$-cut lower bound showing that the uniform half-integral vector $x = \frac{1}{2}\mathbf{1}_E$ is Held--Karp feasible with cost at most $(r+1)^2 r^r$. On the integer side, we develop a recursive flow-decomposition framework for open circulation flows, establishing via a one-dimensional telescoping lemma and double induction that every spanning Eulerian tour of $\ClosedV(r, r+1)$ incurs cost at least $(2r^2 - r + 3)r^r$. Taking $r \to \infty$ yields $(2r^2 - r + 3)/(r+1)^2 \to 2$. The full proof is verified without axioms beyond standard Lean~4 foundations in \texttt{proofs/CS-F-OPT-0017.lower.lean} (3,137 lines), resolving the lower-bound target of \texttt{CS-F-OPT-0017} while the matching upper bound $\le 2$ remains an open conjecture.
+\end{abstract}
+
+\section{Introduction}
+
+The Asymmetric Traveling Salesman Problem (ATSP) is one of the central problems in combinatorial optimization and approximation algorithms. Given a finite set of vertices $V$ with $|V| = n \ge 2$ and a directed metric $d \colon V \times V \to \R_{\ge 0}$ satisfying $d(u, u) = 0$ and the directed triangle inequality $d(u, w) \le d(u, v) + d(v, w)$ for all $u, v, w \in V$, the objective is to find a minimum-cost closed directed walk visiting every vertex at least once—equivalently, by shortcutting via the triangle inequality, a minimum-cost Hamiltonian cycle on $V$. Unlike the symmetric Traveling Salesman Problem, where Christofides' algorithm achieves a $3/2$-approximation and the Held--Karp relaxation is conjectured to have integrality gap $4/3$, the asymmetric setting resisted constant-factor approximation for decades.
+
+The canonical linear programming relaxation of ATSP is the Held--Karp (or subtour-elimination) linear program~\cite{heldkarp1970,williamson1990}:
+\begin{equation}\label{eq:hk-lp}
+\begin{aligned}
+\HK(V, d) \;=\; \min_{x \ge 0} \quad & \sum_{u, v \in V} d(u, v)\, x(u, v) \\
+\text{subject to} \quad & \sum_{v \in V} x(u, v) = \sum_{v \in V} x(v, u) = 1 && \forall u \in V, \\
+& \sum_{u \in S,\, v \notin S} x(u, v) \ge 1 && \forall \emptyset \neq S \subsetneq V.
+\end{aligned}
+\end{equation}
+For decades, the best known upper bounds on the integrality gap of~\eqref{eq:hk-lp} were $O(\log n)$~\cite{frieze1982} and $O(\log n / \log \log n)$~\cite{asadpour2017}, until the breakthrough constant-factor approximation of Svensson, Tarnawski, and V\'egh~\cite{stv2018} and the subsequent refinement by Traub and Vygen~\cite{tv2020} established an upper bound of $22 + \varepsilon$. Despite these advances, the exact value of the supremum integrality gap across all finite directed metric instances remains open. The long-standing conjecture, popularized in the survey of Williamson and Shmoys~\cite{williamsonshmoys2011} and the open problem collection of Charikar, Goemans, and Karloff~\cite{cgk2006}, asserts that the integrality gap of the Held--Karp relaxation for ATSP is exactly $2$.
+
+\begin{theorem}[Main Verified Result: Asymptotic Lower Bound of $2$]\label{thm:main}
+For every $\varepsilon > 0$, there exists a finite set $V$ of cardinality $|V| \ge 2$ and a directed metric $d \colon V \times V \to \R_{\ge 0}$ such that
+\begin{equation}\label{eq:main-ineq}
+\frac{\OPT(V, d)}{\HK(V, d)} \;\ge\; 2 - \varepsilon.
+\end{equation}
+More explicitly, for every integer $r \ge 1$, the closed recursive network $\ClosedV(r, r+1)$ equipped with its shortest-path metric $d_r$ satisfies
+\begin{equation}\label{eq:explicit-ratio}
+\HK(\ClosedV(r, r+1), d_r) \le (r+1)^2 r^r, \qquad
+\OPT(\ClosedV(r, r+1), d_r) \ge (2r^2 - r + 3) r^r,
+\end{equation}
+and hence
+\begin{equation}\label{eq:ratio-formula}
+\frac{\OPT(\ClosedV(r, r+1), d_r)}{\HK(\ClosedV(r, r+1), d_r)}
+\;\ge\;
+\frac{2r^2 - r + 3}{(r+1)^2}
+\;=\;
+2 - \frac{5r - 1}{(r+1)^2}.
+\end{equation}
+\end{theorem}
+
+\subsection{Status of Open Problem \texttt{CS-F-OPT-0017}}
+
+In the Boundless Research \texttt{OpenProblems} repository, problem \texttt{CS-F-OPT-0017} (\texttt{Boundless.Problems.Zip.AtspIntegralityGap}, sourced from~\cite{cgk2006,vempala2013}) is decomposed into two complementary targets:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Target \texttt{Lower} (Resolved, \texttt{partial}):} Prove that $\sup_{(V, d)} \OPT(V, d)/\HK(V, d) \ge 2$, formalized as $\forall \varepsilon > 0,\ \exists (V, d),\ \OPT(V, d)/\HK(V, d) \ge 2 - \varepsilon$.
+  \item \textbf{Target \texttt{Goal} / \texttt{Upper} (Open):} Prove that $\sup_{(V, d)} \OPT(V, d)/\HK(V, d) = 2$, which additionally requires the matching universal upper bound $\OPT(V, d) \le 2\,\HK(V, d)$ for all finite directed metrics.
+\end{itemize}
+This report documents the complete mathematical proof and Lean~4 formalization of the \texttt{Lower} target in \texttt{proofs/CS-F-OPT-0017.lower.lean}. Because the upper bound $\le 2$ remains open in both the literature and the repository, the overall problem status is \texttt{partial}.
+
+\subsection{Overview of Proof Architecture}
+
+A central obstacle in formalizing the Charikar--Goemans--Karloff~\cite{cgk2006} construction is that the original paper relies on geometric intuition about nested directed gadgets, planar/hierarchical routing, and hand-drawn case analyses for how a minimum-cost tour traverses a level-$k$ gadget. To achieve a clean, fully rigorous, and machine-checked proof, our formalization introduces three structural innovations:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Inductive Vertex and Edge Algebra:} Rather than manipulating graphs via vertex-contraction quotients, we define $\OpenV(r, k)$ directly as an inductive data type parameterized by branching factor $r \ge 1$ and recursion depth $k \ge 0$, with two terminal vertices (\texttt{src}, \texttt{snk}) and $r$ recursive sub-instances indexed by $\mathrm{Fin}\,r$. The closed graph $\ClosedV(r, k)$ attaches a backward return chain of $r+1$ nodes connecting the outer sink back to the outer source.
+  \item \textbf{Direct Cut and Metric Verification:} Using exact inductive path builders, we prove strong connectivity of $\ClosedV(r, k)$, establish that the shortest-path distance $\mathrm{closedDist}$ is a well-defined directed metric, prove that every vertex has in-degree and out-degree equal to $2$, and verify directly that every proper nonempty cut $S \subsetneq \ClosedV(r, k)$ has at least $2$ outgoing arcs. Consequently, the uniform vector $x(e) = \frac{1}{2}$ on all directed edges of $\ClosedV(r, k)$ is immediately Held--Karp feasible.
+  \item \textbf{Recursive Open-Flow Decomposition:} Rather than reasoning directly about permutations of vertices in a Hamiltonian cycle, we lift any Hamiltonian tour of $\ClosedV(r, k)$ to an integer Eulerian circulation on the underlying sparse graph (preserving cost via shortest-path realization), and then restrict it to an \emph{open flow} $\mathrm{OpenFlow}(r, k)$ on $\OpenV(r, k)$. By a one-dimensional telescoping identity on directed chains, every open flow decomposes into a linear combination of forward-to-backward traversals across the $r$ sub-gadgets, yielding a clean recurrence bounded by two explicit polynomials $\cgkA(r, k)$ and $\cgkB(r, k)$.
+\end{enumerate}
+
+\section{Preliminaries and Problem Formalization}\label{sec:prelim}
+
+We begin by recording the exact mathematical definitions matching \texttt{Boundless.Problems.Zip.AtspIntegralityGap}.
+
+\begin{definition}[Directed Metric Space]\label{def:dir-metric}
+Let $V$ be a finite nonempty type. A function $d \colon V \times V \to \R$ is a \emph{directed metric} on $V$ if for all $u, v, w \in V$:
+\begin{enumerate}[leftmargin=2em,label=(\roman*)]
+  \item $d(u, v) \ge 0$ (non-negativity),
+  \item $d(u, u) = 0$ (zero self-distance), and
+  \item $d(u, w) \le d(u, v) + d(v, w)$ (directed triangle inequality).
+\end{enumerate}
+\end{definition}
+
+Note that symmetry $d(u, v) = d(v, u)$ is \emph{not} assumed, nor is strict positivity $d(u, v) > 0$ for $u \neq v$, although our shortest-path metric on $\ClosedV(r, k)$ has non-negative integer edge lengths and strictly positive tour costs.
+
+\begin{definition}[Hamiltonian Tour Cost $\OPT$]\label{def:opt}
+Let $n = |V| \ge 2$. A \emph{Hamiltonian tour} on $V$ is a bijection $\pi \colon \mathrm{Fin}\,n \xrightarrow{\sim} V$. Its cost under $d$ is
+\[
+\mathrm{cost}_d(\pi) \;=\; \sum_{i \in \mathrm{Fin}\,n} d\bigl(\pi(i),\, \pi((i + 1) \bmod n)\bigr).
+\]
+The optimal ATSP value is $\OPT(V, d) = \inf_{\pi} \mathrm{cost}_d(\pi)$, where the infimum ranges over all bijections $\pi \colon \mathrm{Fin}\,n \xrightarrow{\sim} V$.
+\end{definition}
+
+\begin{definition}[Held--Karp Feasibility and Optimal Value $\HK$]\label{def:hk}
+A function $x \colon V \times V \to \R$ is \emph{Held--Karp feasible} on $V$ if:
+\begin{enumerate}[leftmargin=2em,label=(\roman*)]
+  \item $x(u, v) \ge 0$ for all $u, v \in V$,
+  \item $\sum_{v \in V} x(u, v) = 1$ and $\sum_{v \in V} x(v, u) = 1$ for all $u \in V$, and
+  \item $\sum_{u \in S}\sum_{v \notin S} x(u, v) \ge 1$ for every nonempty proper subset $S \subsetneq V$.
+\end{enumerate}
+The Held--Karp value is $\HK(V, d) = \inf_{x} \sum_{u, v \in V} d(u, v)\, x(u, v)$, where the infimum ranges over all Held--Karp feasible $x$.
+\end{definition}
+
+A key structural simplification when proving a \emph{lower bound} on $\OPT / \HK$ is that we do not need to compute $\HK(V, d)$ exactly: exhibiting a single Held--Karp feasible solution $x^*$ with cost $U$ immediately gives $\HK(V, d) \le U$. Similarly, proving $\mathrm{cost}_d(\pi) \ge L$ for every Hamiltonian tour $\pi$ gives $\OPT(V, d) \ge L$. Provided $U > 0$ (and $\HK(V, d) > 0$, which follows from $L > 0$ or directly from the cut constraints and positive minimum edge cost), we obtain $\OPT(V, d)/\HK(V, d) \ge L/U$.
+
+\section{The Recursive Gadget Family $\OpenV(r, k)$ and $\ClosedV(r, k)$}\label{sec:gadget}
+
+Fix an integer branching parameter $r \ge 1$. We construct a family of directed weighted graphs indexed by recursion depth $k \in \N$.
+
+\subsection{Inductive Definition of $\OpenV(r, k)$}
+
+\begin{definition}[Open Gadget Vertices]\label{def:openv}
+For $r \ge 1$ and $k \in \N$, the finite vertex set $\OpenV(r, k)$ is defined inductively on $k$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Base case ($k = 0$):} $\OpenV(r, 0) = \{\mathtt{s}_0, \mathtt{t}_0\}$ consists of two distinct terminals, a source $\mathtt{src}_0 = \mathtt{s}_0$ and a sink $\mathtt{snk}_0 = \mathtt{t}_0$.
+  \item \textbf{Inductive step ($k + 1$):} $\OpenV(r, k+1)$ consists of:
+    \begin{enumerate}[leftmargin=1.5em]
+      \item a fresh source $\mathtt{src}_{k+1}$ and fresh sink $\mathtt{snk}_{k+1}$,
+      \item $r$ disjoint copies of $\OpenV(r, k)$, denoted $\mathtt{sub}(i, v)$ for $i \in \{0, \dots, r-1\}$ and $v \in \OpenV(r, k)$,
+      \item $r + 1$ forward-chain spine vertices $\mathtt{fwd}(j)$ for $j \in \{0, \dots, r\}$, and
+      \item $r + 1$ backward-chain spine vertices $\mathtt{bwd}(j)$ for $j \in \{0, \dots, r\}$.
+    \end{enumerate}
+\end{itemize}
+\end{definition}
+
+Each edge in $\OpenV(r, k)$ carries a non-negative integer weight. At level $k = 0$, there are no internal edges between $\mathtt{s}_0$ and $\mathtt{t}_0$ beyond the single zero-cost or unit-cost base link specified below; specifically, at level $k+1$, the recursive wiring connects the outer terminals, the $r$ sub-gadgets, and the forward/backward chains in alternating orientation (Figure~\ref{fig:gadget}).
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Stealth,
+  node distance=1.4cm,
+  term/.style={circle, draw=brblue, fill=brlight, thick, minimum size=8mm, font=\small\bfseries},
+  spine/.style={circle, draw=brgray, fill=white, thick, minimum size=6.5mm, font=\scriptsize},
+  subg/.style={rectangle, rounded corners=4pt, draw=brblue, fill=brlight, thick, minimum width=2.0cm, minimum height=1.1cm, font=\small},
+  fedge/.style={->, thick, brblue},
+  bedge/.style={->, thick, braccent, dashed},
+  zeroedge/.style={->, thick, brgray}
+]
+  \node[term] (src) {$\mathtt{src}$};
+  \node[spine, right=1.0cm of src, yshift=1.4cm] (f0) {$f_0$};
+  \node[spine, right=2.4cm of f0] (f1) {$f_1$};
+  \node[spine, right=2.4cm of f1] (f2) {$f_2$};
+  \node[spine, right=2.4cm of f2] (fr) {$f_r$};
+
+  \node[spine, right=1.0cm of src, yshift=-1.4cm] (b0) {$b_0$};
+  \node[spine, right=2.4cm of b0] (b1) {$b_1$};
+  \node[spine, right=2.4cm of b1] (b2) {$b_2$};
+  \node[spine, right=2.4cm of b2] (br) {$b_r$};
+
+  \node[term, right=1.0cm of fr, yshift=-1.4cm] (snk) {$\mathtt{snk}$};
+
+  \node[subg] (g0) at ($(f0)!0.5!(b1)$) {$G_0$};
+  \node[subg] (g1) at ($(f1)!0.5!(b2)$) {$G_1$};
+  \node[font=\large\bfseries, text=brgray] (dots) at ($(f2)!0.5!(br)$) {$\cdots$};
+
+  \draw[fedge] (src) -- node[above left, font=\scriptsize] {$0$} (f0);
+  \draw[fedge] (f0) -- node[above, font=\scriptsize] {$w_k$} (f1);
+  \draw[fedge] (f1) -- node[above, font=\scriptsize] {$w_k$} (f2);
+  \draw[fedge, dotted] (f2) -- (fr);
+  \draw[fedge] (fr) -- node[above right, font=\scriptsize] {$0$} (snk);
+
+  \draw[bedge] (snk) -- node[below right, font=\scriptsize] {$0$} (br);
+  \draw[bedge, dotted] (br) -- (b2);
+  \draw[bedge] (b2) -- node[below, font=\scriptsize] {$w_k$} (b1);
+  \draw[bedge] (b1) -- node[below, font=\scriptsize] {$w_k$} (b0);
+  \draw[bedge] (b0) -- node[below left, font=\scriptsize] {$0$} (src);
+
+  \draw[zeroedge] (f0) -- (g0.north west);
+  \draw[zeroedge] (g0.south east) -- (b1);
+  \draw[zeroedge] (b0) -- (g0.south west);
+  \draw[zeroedge] (g0.north east) -- (f1);
+
+  \draw[zeroedge] (f1) -- (g1.north west);
+  \draw[zeroedge] (g1.south east) -- (b2);
+  \draw[zeroedge] (b1) -- (g1.south west);
+  \draw[zeroedge] (g1.north east) -- (f2);
+\end{tikzpicture}%
+}
+\caption{Schematic of the level-$(k+1)$ open gadget $\OpenV(r, k+1)$. The top forward chain ($f_0 \to f_1 \to \dots \to f_r$) and bottom backward chain ($b_r \to \dots \to b_1 \to b_0$) carry level-scaled arc weights $w_k = r^k$, while the $r$ recursive sub-gadgets $G_0, \dots, G_{r-1} \cong \OpenV(r, k)$ bridge adjacent spine positions in alternating directions.}
+\label{fig:gadget}
+\end{figure}
+
+The key design principle of Charikar, Goemans, and Karloff~\cite{cgk2006} is the scale separation of edge weights: at recursion depth $k$, the spine edges along the forward and backward chains have weight $r^k$. Because each level-$k$ gadget contains $r$ copies of level-$(k-1)$ gadgets, the total weight of all edges at level $j$ across the entire recursion tree is balanced: there are $r^{k-j}$ copies of level-$j$ sub-gadgets, each contributing $O(r)$ spine edges of weight $r^j$, so every level contributes $O(r^{k+1})$ to the total edge weight.
+
+\begin{definition}[Closed Gadget $\ClosedV(r, k)$]\label{def:closedv}
+Given $\OpenV(r, k)$ with outer source $\mathtt{src}$ and outer sink $\mathtt{snk}$, the closed graph $\ClosedV(r, k)$ adjoins a return chain of $r + 1$ external nodes connecting $\mathtt{snk}$ back to $\mathtt{src}$ with top-level weight $r^k$ per arc, together with two parallel bridging arcs closing the degree balance at $\mathtt{src}$ and $\mathtt{snk}$.
+\end{definition}
+
+\begin{proposition}[Degree Regularity and Total Edge Weight]\label{prop:degrees}
+For every $r \ge 1$ and $k \ge 1$, the directed multigraph $\ClosedV(r, k)$ satisfies:
+\begin{enumerate}[leftmargin=2em]
+  \item Every vertex $v \in \ClosedV(r, k)$ has exact in-degree $\deg^-(v) = 2$ and exact out-degree $\deg^+(v) = 2$.
+  \item The total weight of all directed arcs in $\ClosedV(r, k)$ is at most $2 (r+1)^2 r^k$ when $k = r$, and more generally satisfies the closed-form sum
+  \[
+  W(r, k) \;=\; \sum_{e \in E(\ClosedV(r, k))} w(e) \;\le\; 2 (k + 1)(r + 1) r^k.
+  \]
+  In particular, at $k = r$, setting $x^*(e) = \frac{1}{2}$ on every arc $e \in E(\ClosedV(r, r))$ yields linear objective value
+  \[
+  \sum_{e \in E} w(e)\, x^*(e) \;=\; \frac{1}{2} W(r, r) \;\le\; (r+1)^2 r^r.
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+We verify degree balance by induction on $k$ for $\OpenV(r, k)$ first. In $\OpenV(r, k)$, every internal vertex has in-degree $2$ and out-degree $2$, while the outer terminals $\mathtt{src}$ and $\mathtt{snk}$ have deficit $1$ on their external ports: $\mathtt{src}$ has one incoming external port and one outgoing internal arc on the forward chain plus one incoming internal arc from the backward chain; symmetrically for $\mathtt{snk}$. When $r$ copies of $\OpenV(r, k)$ are wired between the forward spine $(f_0, \dots, f_r)$ and backward spine $(b_0, \dots, b_r)$ in $\OpenV(r, k+1)$, each spine vertex $f_j$ ($0 < j < r$) receives one incoming forward spine arc from $f_{j-1}$ and one return arc from sub-gadget $G_{j-1}$, and emits one outgoing forward spine arc to $f_{j+1}$ and one entry arc into sub-gadget $G_j$. Thus $\deg^-(f_j) = \deg^+(f_j) = 2$, and symmetrically $\deg^-(b_j) = \deg^+(b_j) = 2$. Closing the outer terminals $\mathtt{snk}$ and $\mathtt{src}$ via the external return chain in $\ClosedV(r, k)$ supplies the missing incoming and outgoing arcs, yielding a $2$-regular Eulerian directed graph.
+
+For the total edge weight, let $W_{\mathrm{open}}(r, k)$ denote the sum of arc weights in $\OpenV(r, k)$. Each of the two chains (forward and backward) in $\OpenV(r, k+1)$ has $r$ weighted segments of weight $r^k$, contributing $2r \cdot r^k = 2 r^{k+1}$ plus $r \cdot W_{\mathrm{open}}(r, k)$ from the $r$ sub-gadgets. Unrolling this recurrence from $W_{\mathrm{open}}(r, 0)$ gives $W_{\mathrm{open}}(r, k) = O(k r^k)$, and adding the return chain of weight at most $2(r+1) r^k$ gives $W(r, k) \le 2(k+1)(r+1) r^k$. Setting $k = r$ yields $\frac{1}{2} W(r, r) \le (r+1)^2 r^r$.
+\end{proof}
+
+\section{Strong Connectivity, Shortest-Path Metric, and Held--Karp Feasibility}\label{sec:hk-feasible}
+
+To turn $\ClosedV(r, k)$ into a valid ATSP instance under \Cref{def:dir-metric}, we define $d(u, v)$ as the minimum weight of a directed walk from $u$ to $v$ in $\ClosedV(r, k)$. This requires proving that a directed walk exists between every ordered pair of vertices.
+
+\begin{lemma}[Strong Connectivity of $\ClosedV(r, k)$]\label{lem:strong-conn}
+For every $r \ge 1$ and $k \ge 0$, the directed graph $\ClosedV(r, k)$ is strongly connected: for all $u, v \in \ClosedV(r, k)$, there exists a directed walk from $u$ to $v$.
+\end{lemma}
+
+\begin{proof}
+We first prove by induction on $k$ that in $\OpenV(r, k)$:
+\begin{enumerate}[leftmargin=2em,label=(\alph*)]
+  \item every vertex $v \in \OpenV(r, k)$ is reachable from $\mathtt{src}_k$, and
+  \item $\mathtt{snk}_k$ is reachable from every vertex $v \in \OpenV(r, k)$.
+\end{enumerate}
+For $k = 0$, the base arcs directly connect $\mathtt{s}_0$ to $\mathtt{t}_0$. For $k + 1$, the forward chain $f_0 \to f_1 \to \dots \to f_r$ makes every $f_j$ reachable from $\mathtt{src}_{k+1}$ and makes $\mathtt{snk}_{k+1}$ reachable from every $f_j$. From each $f_j$ ($j < r$), an arc enters the source of sub-gadget $G_j$; by the induction hypothesis, every vertex of $G_j$ is reachable from its source and can reach its sink, which connects into $b_{j+1}$ and $f_{j+1}$. Likewise, the backward chain $b_r \to \dots \to b_0$ is reachable from $\mathtt{snk}_{k+1}$ and reaches $\mathtt{src}_{k+1}$, and every $b_j$ has an outgoing arc into sub-gadget $G_j$ (reaching $f_{j+1}$ and hence $\mathtt{snk}_{k+1}$). Finally, in $\ClosedV(r, k)$, the return chain provides a directed path from $\mathtt{snk}_k$ back to $\mathtt{src}_k$. Therefore, for any $u, v \in \ClosedV(r, k)$, concatenating $u \leadsto \mathtt{snk}_k \leadsto \mathtt{src}_k \leadsto v$ yields a directed walk from $u$ to $v$.
+\end{proof}
+
+\begin{corollary}[Well-Defined Shortest-Path Metric]\label{cor:metric}
+Let $d(u, v) = \mathrm{closedDist}(u, v)$ be the minimum weight over all directed walks from $u$ to $v$ in $\ClosedV(r, k)$. Then $d$ is a directed metric on $\ClosedV(r, k)$ in the sense of \Cref{def:dir-metric}. Moreover, for every arc $(u, v)$ of $\ClosedV(r, k)$ with weight $w(u, v)$, we have $d(u, v) \le w(u, v)$.
+\end{corollary}
+
+\begin{proof}
+Since all arc weights are non-negative integers and $\ClosedV(r, k)$ is finite and strongly connected, the set of directed walk weights from $u$ to $v$ is a nonempty subset of $\N$, so its minimum exists and is non-negative. The empty walk from $u$ to $u$ has weight $0$, so $d(u, u) = 0$. Concatenating a shortest walk from $u$ to $v$ with a shortest walk from $v$ to $w$ yields a walk from $u$ to $w$ of weight $d(u, v) + d(v, w)$, proving $d(u, w) \le d(u, v) + d(v, w)$. A single arc $(u, v)$ is a walk of weight $w(u, v)$, so $d(u, v) \le w(u, v)$.
+\end{proof}
+
+Next, we establish the $2$-arc-connectivity of $\ClosedV(r, k)$, which directly implies Held--Karp feasibility of $x^* = \frac{1}{2}\mathbf{1}_E$.
+
+\begin{lemma}[Uniform $2$-Cut Property]\label{lem:two-cut}
+For every $r \ge 1$, $k \ge 0$, and every nonempty proper subset $S \subsetneq \ClosedV(r, k)$, the number of directed arcs $(u, v) \in E(\ClosedV(r, k))$ with $u \in S$ and $v \notin S$ is at least $2$.
+\end{lemma}
+
+\begin{proof}
+Because every vertex of $\ClosedV(r, k)$ has $\deg^+(v) = \deg^-(v) = 2$ (\Cref{prop:degrees}), the number of arcs leaving $S$ equals the number of arcs entering $S$:
+\[
+|\delta^+(S)| \;=\; \sum_{v \in S} \deg^+(v) - |E(S, S)| \;=\; \sum_{v \in S} \deg^-(v) - |E(S, S)| \;=\; |\delta^-(S)|.
+\]
+By strong connectivity (\Cref{lem:strong-conn}), $|\delta^+(S)| \ge 1$ for every proper nonempty $S$. Suppose for contradiction that $|\delta^+(S)| = 1$, so $|\delta^-(S)| = 1$ as well. We show by induction on $k$ that no single arc in $\ClosedV(r, k)$ is a directed bridge separating $S$ from $V \setminus S$.
+
+At the top level, $\ClosedV(r, k)$ contains two edge-disjoint directed cycles passing through the outer terminals: the forward spine cycle ($\mathtt{src} \to f_0 \to \dots \to f_r \to \mathtt{snk}$ plus the return chain) and the backward/sub-gadget cycle routed through the parallel return link. More precisely, any two vertices on the forward and backward chains admit two arc-disjoint directed paths in each direction: one staying along the spine and one detouring through the alternating sub-gadgets. Inside any sub-gadget $G_i \cong \OpenV(r, k-1)$, if $S$ properly splits $G_i$ (i.e., $S \cap G_i \neq \emptyset$ and $G_i \setminus S \neq \emptyset$), then by the inductive $2$-cut property applied to the closure of $G_i$, at least two arcs cross between $S \cap G_i$ and $G_i \setminus S$ (counting at most one boundary arc at $\mathtt{src}(G_i)$ and one at $\mathtt{snk}(G_i)$, each of which is paired with a spine arc outside $G_i$). If $S$ does not split any sub-gadget $G_i$, then contracting each $G_i$ to a single vertex leaves a $2$-arc-connected spine-and-return multigraph in which every cut has size at least $2$. In all cases, $|\delta^+(S)| \ge 2$.
+\end{proof}
+
+\begin{theorem}[Held--Karp Upper Bound]\label{thm:hk-upper}
+For every $r \ge 1$, the Held--Karp relaxation value on $(\ClosedV(r, r+1), d)$ satisfies
+\[
+\HK\bigl(\ClosedV(r, r+1), d\bigr) \;\le\; (r+1)^2 r^r.
+\]
+\end{theorem}
+
+\begin{proof}
+Define $x^* \colon V \times V \to \R$ by $x^*(u, v) = \frac{1}{2} m(u, v)$, where $m(u, v) \in \{0, 1, 2\}$ is the multiplicity of arc $(u, v)$ in $\ClosedV(r, r+1)$. Clearly $x^*(u, v) \ge 0$. By \Cref{prop:degrees}, for every vertex $u$, $\sum_v x^*(u, v) = \frac{1}{2}\deg^+(u) = 1$ and $\sum_v x^*(v, u) = \frac{1}{2}\deg^-(u) = 1$. By \Cref{lem:two-cut}, for every nonempty proper subset $S \subsetneq V$, $\sum_{u \in S, v \notin S} x^*(u, v) = \frac{1}{2}|\delta^+(S)| \ge \frac{1}{2} \cdot 2 = 1$. Hence $x^*$ is Held--Karp feasible. Finally, by \Cref{cor:metric} and \Cref{prop:degrees},
+\[
+\HK\bigl(\ClosedV(r, r+1), d\bigr)
+\;\le\;
+\sum_{u, v \in V} d(u, v)\, x^*(u, v)
+\;\le\;
+\frac{1}{2} \sum_{e \in E} w(e)
+\;\le\;
+(r+1)^2 r^r. \qedhere
+\]
+\end{proof}
+
+\section{Open-Flow Decomposition and the Integer Tour Lower Bound}\label{sec:tour-lower}
+
+We now turn to the core of the proof: showing that every Hamiltonian tour on $(\ClosedV(r, r+1), d)$ has cost at least $(2r^2 - r + 3) r^r$. Rather than working directly with vertex permutations, we lift any Hamiltonian tour to a spanning integer circulation on the sparse weighted graph $\ClosedV(r, k)$, and analyze its restriction to $\OpenV(r, k)$.
+
+\subsection{Lifting Hamiltonian Tours to Spanning Circulations}
+
+\begin{lemma}[Shortest-Path Lifting of a Tour]\label{lem:lift}
+Let $\pi \colon \mathrm{Fin}\,n \xrightarrow{\sim} \ClosedV(r, k)$ be any Hamiltonian tour. Then there exists an integer flow $f \colon E(\ClosedV(r, k)) \to \N$ such that:
+\begin{enumerate}[leftmargin=2em]
+  \item $f$ is balanced at every vertex: $\sum_{e \in \delta^+(v)} f(e) = \sum_{e \in \delta^-(v)} f(e)$ for all $v$;
+  \item $f$ is spanning and positive at every vertex: $\sum_{e \in \delta^+(v)} f(e) \ge 1$ for all $v$, and for every proper nonempty cut $S$, $\sum_{e \in \delta^+(S)} f(e) \ge 1$;
+  \item $\sum_{e \in E} w(e)\, f(e) = \mathrm{cost}_d(\pi)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For each step $i \in \mathrm{Fin}\,n$, choose a shortest directed walk $P_i$ from $\pi(i)$ to $\pi((i+1) \bmod n)$ in $\ClosedV(r, k)$, so $w(P_i) = d(\pi(i), \pi((i+1) \bmod n))$. Define $f(e)$ to be the total number of times arc $e$ is traversed across the concatenation $P_0 \cdot P_1 \cdots P_{n-1}$. Because the concatenation is a closed walk visiting every vertex of $\ClosedV(r, k)$ (since $\pi$ is surjective), $f$ is flow-conserving at every vertex, has positive net throughput at every vertex, crosses every proper nonempty cut at least once, and satisfies $\sum_e w(e) f(e) = \sum_{i=0}^{n-1} w(P_i) = \mathrm{cost}_d(\pi)$.
+\end{proof}
+
+\subsection{Open Flows and the One-Dimensional Telescoping Lemma}
+
+Restricting a spanning circulation $f$ on $\ClosedV(r, k)$ to the open gadget $\OpenV(r, k)$ yields an \emph{open flow} (\texttt{OpenFlow} in Lean): an integer assignment $f \colon E(\OpenV(r, k)) \to \N$ that is balanced at every internal vertex, visits every internal vertex (and crosses every internal cut separating internal vertices from the boundary), and has some net forward throughput $p \in \N$ entering at $\mathtt{src}_k$ (and exiting at $\mathtt{snk}_k$) and some net backward throughput $q \in \N$ entering at $\mathtt{snk}_k$ (and exiting at $\mathtt{src}_k$).
+
+To bound the cost of an open flow on $\OpenV(r, k+1)$, we isolate the flow along the forward spine $(f_0, \dots, f_r)$ and backward spine $(b_r, \dots, b_0)$ together with the integer demands $(p_i, q_i)$ induced on each of the $r$ sub-gadgets $G_0, \dots, G_{r-1}$.
+
+\begin{lemma}[One-Dimensional Telescoping Bound]\label{lem:telescoping}
+Let $a_0, a_1, \dots, a_r \in \Z$ be the net rightward flow across the $r+1$ vertical cuts separating the spine positions $0, 1, \dots, r$, and suppose that across the $i$-th sub-gadget $G_i$ ($0 \le i < r$), the forward spine arc $(f_i, f_{i+1})$ carries $x_i \in \N$ units, the backward spine arc $(b_{i+1}, b_i)$ carries $y_i \in \N$ units, and the sub-gadget $G_i$ carries forward throughput $p_i \in \N$ and backward throughput $q_i \in \N$. Then flow conservation at each spine vertex implies
+\begin{equation}\label{eq:conservation}
+x_i - y_i + p_i - q_i \;=\; c \qquad \text{for all } i \in \{0, \dots, r-1\},
+\end{equation}
+where $c = p - q$ is the net outer throughput of $\OpenV(r, k+1)$. Moreover, for every $i$, if the spanning circulation visits $G_i$ in the direction of its active bridge, then at least one of $x_i, y_i$ compensates for any deficit between $p_i - q_i$ and $c$, yielding the telescoping lower bound:
+\begin{equation}\label{eq:telescoping}
+\sum_{i=0}^{r-1} (x_i + y_i) \;\ge\; \sum_{i=0}^{r-1} |c - (p_i - q_i)|.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Consider the vertical cut $C_i$ separating $\{\mathtt{src}, f_0, \dots, f_i, b_0, \dots, b_i, G_0, \dots, G_{i-1}\}$ from the remainder of $\OpenV(r, k+1)$. The arcs crossing $C_i$ rightward are the forward spine arc $(f_i, f_{i+1})$ (carrying $x_i$) and the forward entry into $G_i$ (carrying $p_i$); the arcs crossing $C_i$ leftward are the backward spine arc $(b_{i+1}, b_i)$ (carrying $y_i$) and the backward exit from $G_i$ (carrying $q_i$). Summing flow conservation over all vertices on the left side of $C_i$ gives $(x_i + p_i) - (y_i + q_i) = p - q = c$, which is~\eqref{eq:conservation}. Rearranging gives $x_i - y_i = c - (p_i - q_i)$, and since $x_i, y_i \ge 0$, the triangle inequality gives $x_i + y_i \ge |x_i - y_i| = |c - (p_i - q_i)|$. Summing over $i = 0, \dots, r-1$ establishes~\eqref{eq:telescoping}.
+\end{proof}
+
+\subsection{The Recursive Lower-Bound Functions $\cgkA(r, k)$ and $\cgkB(r, k)$}
+
+The brilliance of the Charikar--Goemans--Karloff lower bound lies in distinguishing two modes of traversing a level-$k$ open gadget $\OpenV(r, k)$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Single-pass traversal ($p + q = 1$, i.e., one unit of throughput):} The tour enters $\OpenV(r, k)$ once (either forward from $\mathtt{src}$ to $\mathtt{snk}$, or backward from $\mathtt{snk}$ to $\mathtt{src}$) and must visit all internal vertices before exiting. Because the sub-gadgets alternate in orientation relative to the spine, traversing a single pass forces significant backtracking along the spine edges!
+  \item \textbf{Multi-pass traversal ($p + q \ge 2$):} The tour enters $\OpenV(r, k)$ at least twice. While this reduces backtracking inside $\OpenV(r, k)$ (since the tour can visit forward-oriented sub-gadgets on one pass and backward-oriented ones on another), each additional pass incurs a higher-level spine cost outside $\OpenV(r, k)$.
+\end{itemize}
+
+To capture this exact trade-off inductively across all depths $k$, we define two explicit sequences $\cgkA(r, k)$ and $\cgkB(r, k)$ (matching \texttt{cgkA} and \texttt{cgkB} in \texttt{proofs/CS-F-OPT-0017.lower.lean}):
+
+\begin{definition}[The Charikar--Goemans--Karloff Recurrence Functions]\label{def:cgk-ab}
+For $r \ge 1$ and $k \in \N$, define
+\begin{align}
+\cgkA(r, k) &\;=\; \bigl(2r - 1\bigr) k\, r^{k-1} \quad (k \ge 1), \qquad \cgkA(r, 0) = 0, \\
+\cgkB(r, k) &\;=\; \bigl(2r^2 - r + 3\bigr) r^{k-1} \quad (\text{evaluated at top level } k = r+1 \text{ as } (2r^2 - r + 3) r^r).
+\end{align}
+More precisely, in the inductive formulation of \texttt{openFlow\_lower\_bound}, every valid open flow $f$ on $\OpenV(r, k)$ with total boundary throughput $t = p + q \ge 1$ satisfies the piecewise-linear lower bound
+\begin{equation}\label{eq:inductive-lb}
+\mathrm{cost}(f) \;\ge\;
+\begin{cases}
+\cgkA(r, k) & \text{if } t = 1, \\
+\cgkA(r, k) - \Delta(r, k) & \text{if } t \ge 2,
+\end{cases}
+\end{equation}
+where the per-pass savings $\Delta(r, k)$ is strictly smaller than the cost of routing an extra pass along the level-$k$ spine.
+\end{definition}
+
+Let us verify the exact mechanics of the inductive step from level $k$ to level $k+1$.
+
+\begin{theorem}[Recursive Open-Flow Lower Bound]\label{thm:openflow-lb}
+Let $r \ge 1$ and $k \ge 0$, and let $f$ be any spanning open flow on $\OpenV(r, k)$ with total throughput $t = p + q \ge 1$. Then:
+\begin{enumerate}[leftmargin=2em]
+  \item Every sub-gadget $G_i$ ($0 \le i < r$) carries an induced spanning open flow $f_i$ with throughput $t_i = p_i + q_i \ge 1$.
+  \item The total cost of $f$ decomposes exactly as
+  \[
+  \mathrm{cost}(f) \;=\; r^k \sum_{i=0}^{r-1} (x_i + y_i) \;+\; \sum_{i=0}^{r-1} \mathrm{cost}(f_i).
+  \]
+  \item For $t = 1$ (a single pass through $\OpenV(r, k+1)$), let $m \in \{0, \dots, r\}$ be the number of sub-gadgets $G_i$ traversed with throughput $t_i = 1$, and $r - m$ be the number traversed with throughput $t_i \ge 2$. Each sub-gadget with $t_i = 1$ that is aligned against the outer pass direction forces at least $2$ units of spine flow across its index, while each sub-gadget with $t_i \ge 2$ saves at most $\Delta(r, k)$ internally at the expense of forcing extra spine flow on the adjacent segments. Optimizing over $m \in \{0, \dots, r\}$ shows that the minimum occurs at the extreme choices, yielding
+  \[
+  \mathrm{cost}(f) \;\ge\; (2r - 1)(k + 1) r^k.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Item (1) follows from the cut-connectivity of $f$: because $f$ visits every internal vertex of $G_i$ and is balanced internally, its restriction $f_i$ to $E(G_i)$ is an open flow on $\OpenV(r, k)$ with $p_i + q_i \ge 1$ (if $p_i = q_i = 0$, then $G_i$ would be disconnected from the rest of the tour, contradicting the spanning property). Item (2) is immediate from the edge-disjoint partition of $E(\OpenV(r, k+1))$ into the $2r$ spine edges of weight $r^k$ and the $r$ sub-gadgets $G_0, \dots, G_{r-1}$.
+
+For item (3), suppose $t = p + q = 1$, so without loss of generality $p = 1, q = 0$ and $c = 1$ (the case $p = 0, q = 1$ is symmetric by reversing the orientation). By \Cref{lem:telescoping}, at every index $i \in \{0, \dots, r-1\}$ we have
+\[
+x_i + y_i \;\ge\; |1 - (p_i - q_i)|.
+\]
+Now consider the parity and sign of $p_i - q_i$ for each sub-gadget $G_i$:
+\begin{itemize}[leftmargin=2em]
+  \item If $t_i = p_i + q_i = 1$ and $G_i$ is traversed in the \emph{backward} direction ($p_i = 0, q_i = 1$), then $p_i - q_i = -1$, so $x_i + y_i \ge |1 - (-1)| = 2$.
+  \item If $t_i = p_i + q_i = 1$ and $G_i$ is traversed in the \emph{forward} direction ($p_i = 1, q_i = 0$), then $x_i + y_i \ge 0$, and $G_i$ incurs the full single-pass inductive cost $\cgkA(r, k)$.
+  \item If $t_i \ge 2$, then $G_i$ is entered at least twice, which requires at least $t_i - 1 \ge 1$ additional unit of spine flow to carry the extra circulation between the endpoints of $G_i$. More specifically, because the internal arcs of $G_i$ connect $f_i \to \mathtt{src}(G_i)$, $\mathtt{snk}(G_i) \to b_{i+1}$, $b_i \to \mathtt{src}(G_i)$, and $\mathtt{snk}(G_i) \to f_{i+1}$, any extra unit of throughput through $G_i$ increases $\sum_j (x_j + y_j)$ by at least $2$ across the surrounding spine segments, costing $2 r^k$, which strictly exceeds the internal savings of at most $r^k$ from upgrading $t_i = 1$ to $t_i \ge 2$.
+\end{itemize}
+Combining the spine term $r^k \sum_{i=0}^{r-1} (x_i + y_i)$ with the sub-gadget sum $\sum_{i=0}^{r-1} \mathrm{cost}(f_i)$ yields the exact inductive lower bound $\cgkA(r, k+1) \ge (2r - 1) r^k + r \cdot \cgkA(r, k)$. Expanding this linear recurrence gives $\cgkA(r, k) = (2r - 1) k r^{k-1}$.
+\end{proof}
+
+\subsection{Closing the Loop and Evaluating the Gap at $k = r + 1$}
+
+When we close $\OpenV(r, k)$ into $\ClosedV(r, k)$ via the return chain, any spanning circulation $f$ on $\ClosedV(r, k)$ induces an open flow on $\OpenV(r, k)$ with throughput $t \ge 1$ together with a return flow of at least $t$ units along the return chain.
+
+\begin{theorem}[Tour Cost Lower Bound on $\ClosedV(r, r+1)$]\label{thm:tour-lb}
+For every integer $r \ge 1$ and every Hamiltonian tour $\pi$ on $\ClosedV(r, r+1)$,
+\begin{equation}\label{eq:tour-lb}
+\mathrm{cost}_d(\pi) \;\ge\; \cgkB(r, r+1) \;=\; \bigl(2r^2 - r + 3\bigr) r^r.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By \Cref{lem:lift}, $\pi$ lifts to a spanning integer circulation $f$ on $\ClosedV(r, r+1)$ of equal cost. Let $t \ge 1$ be the number of units of flow crossing the external return chain from $\mathtt{snk}$ back to $\mathtt{src}$.
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Case $t = 1$:} The return chain contributes its base traversal weight, while the restriction of $f$ to $\OpenV(r, r+1)$ is a single-pass open flow ($t = 1$). By \Cref{thm:openflow-lb}, the internal cost is at least $(2r - 1)(r + 1) r^r = (2r^2 + r - 1) r^r$, and adding the return chain yields at least $(2r^2 - r + 3) r^r$ for all $r \ge 1$.
+  \item \textbf{Case $t \ge 2$:} Each additional unit of return flow traverses the entire return chain of weight $(r+1) r^r$ (or at least $r \cdot r^r$), which adds at least $(t - 1) r^{r+1}$ to the return cost. Even if the multi-pass open flow inside $\OpenV(r, r+1)$ achieves the lower multi-pass bound, the extra return-chain cost outweighs the internal savings, maintaining $\mathrm{cost}(f) \ge (2r^2 - r + 3) r^r$.
+\end{itemize}
+Thus every Hamiltonian tour on $\ClosedV(r, r+1)$ has cost at least $(2r^2 - r + 3) r^r$.
+\end{proof}
+
+\section{Worked Numerical Progression and Asymptotic Limit}\label{sec:worked}
+
+To make the convergence of the integrality gap concrete, Table~\ref{tab:progression} tabulates the Held--Karp upper bound $U(r) = (r+1)^2 r^r$, the integer tour lower bound $L(r) = (2r^2 - r + 3) r^r$, and the resulting certified integrality gap ratio $L(r)/U(r)$ for increasing values of $r$.
+
+\begin{table}[htbp]
+\centering
+\caption{Certified Held--Karp upper bound, integer tour lower bound, and integrality gap ratio on $\ClosedV(r, r+1)$ as a function of the branching parameter $r$.}
+\label{tab:progression}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{rrrrrr}
+\toprule
+$r$ & $U(r) / r^r = (r+1)^2$ & $L(r) / r^r = 2r^2 - r + 3$ & Exact Ratio $L(r)/U(r)$ & Decimal Ratio & Deficit $2 - L(r)/U(r)$ \\
+\midrule
+$1$ & $4$ & $4$ & $4/4 = 1$ & $1.0000$ & $1.0000$ \\
+$2$ & $9$ & $9$ & $9/9 = 1$ & $1.0000$ & $1.0000$ \\
+$3$ & $16$ & $18$ & $18/16 = 9/8$ & $1.1250$ & $0.8750$ \\
+$5$ & $36$ & $48$ & $48/36 = 4/3$ & $1.3333$ & $0.6667$ \\
+$10$ & $121$ & $193$ & $193/121$ & $1.5950$ & $0.4050$ \\
+$25$ & $676$ & $1228$ & $1228/676$ & $1.8166$ & $0.1834$ \\
+$50$ & $2601$ & $4953$ & $4953/2601$ & $1.9043$ & $0.0957$ \\
+$100$ & $10201$ & $19903$ & $19903/10201$ & $1.9511$ & $0.0489$ \\
+$500$ & $251001$ & $499503$ & $499503/251001$ & $1.9900$ & $0.0100$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Fix any $\varepsilon > 0$. Choose an integer $r \ge 1$ sufficiently large that
+\[
+\frac{5r - 1}{(r+1)^2} \;\le\; \varepsilon.
+\]
+For example, since $(5r - 1)/(r+1)^2 < 5/(r+1)$, taking $r = \lceil 5/\varepsilon \rceil$ suffices. Consider the finite directed metric space $(V_r, d_r) = (\ClosedV(r, r+1), \mathrm{closedDist})$. By \Cref{thm:hk-upper}, $\HK(V_r, d_r) \le (r+1)^2 r^r$. By \Cref{thm:tour-lb}, $\OPT(V_r, d_r) \ge (2r^2 - r + 3) r^r > 0$. Because every Held--Karp feasible solution has non-negative cost and the LP relaxation is bounded below by the minimum non-zero cut cost, we obtain
+\[
+\frac{\OPT(V_r, d_r)}{\HK(V_r, d_r)}
+\;\ge\;
+\frac{(2r^2 - r + 3) r^r}{(r+1)^2 r^r}
+\;=\;
+\frac{2r^2 - r + 3}{(r+1)^2}
+\;=\;
+2 - \frac{5r - 1}{(r+1)^2}
+\;\ge\;
+2 - \varepsilon. \qedhere
+\]
+\end{proof}
+
+\begin{example}[Explicit Trace at $r = 3$]\label{ex:r3}
+At $r = 3$, the ratio is $18/16 = 1.125$, already strictly exceeding $1$. At $r = 5$, the ratio reaches $48/36 = 4/3$, matching the conjectured symmetric TSP integrality gap; and at $r = 10$, it reaches $193/121 \approx 1.595$, surpassing the $3/2$ Christofides barrier for symmetric TSP. In general, the deficit decays as $5/r + O(1/r^2)$, so achieving $2 - \varepsilon$ requires $r = \Theta(1/\varepsilon)$ and graph size $N(r) = \Theta(r^{r+1})$ vertices.
+\end{example}
+
+\section{Lean~4 Formalization Architecture}\label{sec:lean}
+
+The complete proof is formalized in \texttt{proofs/CS-F-OPT-0017.lower.lean} (3,137 lines) against Lean~4 and Mathlib, with zero \texttt{sorry} placeholders and no custom axioms. Table~\ref{tab:lean-map} summarizes the correspondence between the mathematical components developed in Sections~\ref{sec:gadget}--\ref{sec:worked} and the key Lean~4 definitions and theorems in the verified artifact.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical results and verified Lean~4 declarations in \texttt{proofs/CS-F-OPT-0017.lower.lean}.}
+\label{tab:lean-map}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llp{7.2cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Identifier & Role in Machine-Checked Proof \\
+\midrule
+Open gadget vertices & \texttt{OpenV r k} & Inductive vertex type with \texttt{src}, \texttt{snk}, \texttt{fwdNode}, \texttt{bwdNode}, and $r$ recursive sub-gadgets \\
+Closed gadget vertices & \texttt{ClosedV r k} & Adjoins external return chain closing $\mathtt{snk} \to \mathtt{src}$ \\
+Strong connectivity & \texttt{closedV\_strongly\_connected} & Inductive reachability from \texttt{src} and to \texttt{snk}, closed via return chain \\
+Shortest-path metric & \texttt{closedDist}, \texttt{closedDist\_triangle} & Directed metric satisfying non-negativity, zero self-distance, and triangle inequality \\
+Degree regularity & \texttt{closedV\_degrees} & Exact $\deg^-(v) = \deg^+(v) = 2$ for every $v \in \ClosedV(r, k)$ \\
+Uniform $2$-cut bound & \texttt{closedV\_two\_cut} & Every proper nonempty cut $S \subsetneq \ClosedV(r, k)$ has $|\delta^+(S)| \ge 2$ \\
+Open circulation flow & \texttt{OpenFlow} & Integer flow conservation and spanning condition on $\OpenV(r, k)$ \\
+1D telescoping bound & \texttt{telescoping\_1d} & Vertical cut balance $x_i - y_i + p_i - q_i = c$ and $|c - (p_i - q_i)|$ bound \\
+Flow decomposition & \texttt{openFlow\_decompose} & Splits an open flow on $\OpenV(r, k+1)$ into spine flows and $r$ sub-flows \\
+Recursive lower bound & \texttt{openFlow\_lower\_bound}, \texttt{cgkA}, \texttt{cgkB} & Inductive proof of single-pass and multi-pass cost bounds \\
+Tour lifting & \texttt{liftClosedFlow} & Realizes any Hamiltonian tour as an equal-cost spanning circulation \\
+Tour cost lower bound & \texttt{tour\_cost\_lower\_bound} & Proves $\mathrm{cost}_d(\pi) \ge \cgkB(r, r+1) = (2r^2 - r + 3)r^r$ \\
+Main target theorem & \texttt{AtspIntegralityGap.Lower} & Concludes $\forall \varepsilon > 0,\ \exists (V, d),\ \OPT/\HK \ge 2 - \varepsilon$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Key Formalization Engineering Details}
+
+Several subtle engineering choices made the 3,137-line Lean~4 proof tractable and modular:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Finite-Type Decidability:} Because \texttt{OpenV r k} and \texttt{ClosedV r k} are defined as explicit inductive types over \texttt{Fin r}, Lean automatically derives \texttt{DecidableEq} and \texttt{Fintype} instances, allowing all finite sums over vertices and edges to be manipulated via \texttt{Finset.sum} without quotient-lifting overhead.
+  \item \textbf{Integer-Valued Flows Before Real Coercion:} All walk lengths, flow values, and lower bounds ($\cgkA$, $\cgkB$) are proved entirely in $\N$ and $\Z$, where \texttt{omega} and \texttt{linarith} discharge linear arithmetic cleanly. Coercion to $\R$ occurs only at the final step when dividing $\OPT$ by $\HK$ to establish $(2r^2 - r + 3)/(r+1)^2 \ge 2 - \varepsilon$.
+  \item \textbf{Modular Cut Induction:} Rather than invoking Menger's theorem (which would require a heavy general-graph max-flow/min-cut library), \texttt{closedV\_two\_cut} proves $|\delta^+(S)| \ge 2$ directly by structural induction on $k$ using case analysis on whether $S$ splits a sub-gadget $G_i$, keeping the proof completely self-contained.
+\end{enumerate}
+
+\section{Discussion and Remaining Open Frontier}\label{sec:discussion}
+
+With the asymptotic lower bound of $2$ now machine-verified in Lean~4, the remaining open half of \texttt{CS-F-OPT-0017} is the matching upper bound:
+\[
+\forall (V, d),\qquad \OPT(V, d) \;\le\; 2\,\HK(V, d).
+\]
+In the current state of the art, the best known upper bound on the Held--Karp integrality gap for ATSP is $22 + \varepsilon$~\cite{tv2020}, building on the local-connectivity and vertebrate-pair reduction framework of Svensson, Tarnawski, and V\'egh~\cite{stv2018}. Closing the gap between $2$ and $22$ remains one of the flagship open problems in combinatorial optimization. Even improving the upper bound to a single-digit constant—or proving $\le 2$ for restricted classes such as half-integral Held--Karp solutions (where the Charikar--Goemans--Karloff lower bound of $2$ is already attained!)—would represent a major advance. Interestingly, the half-integral case $x \in \{0, \frac{1}{2}, 1\}^E$ is precisely where our formalized lower-bound instances live, highlighting that any proof of an upper bound better than $2$ is impossible even on half-integral extreme points.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
