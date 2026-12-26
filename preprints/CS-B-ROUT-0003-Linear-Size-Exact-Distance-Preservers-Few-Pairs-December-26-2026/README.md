@@ -1,0 +1,18 @@
+# [Linear-Size Exact Distance Preservers for at Most Square-Root-Order Demand Pairs via Consistent Shortest-Path Tie-Breaking](article.pdf)
+
+Boundless Research Team  
+December 26, 2026
+
+> Automated verification preprint for `CS-B-ROUT-0003` (`regime-few-pairs`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
+
+## Citation
+
+```bibtex
+@misc{BR:CS-B-ROUT-0003-Linear-Size-Exact-Distance-Preservers-Few-Pairs-December-26-2026,
+  author = {{Boundless Research Team}},
+  title = {{Linear-Size Exact Distance Preservers for at Most Square-Root-Order Demand Pairs via Consistent Shortest-Path Tie-Breaking}},
+  howpublished = {Boundless Research OpenProblems Technical Report
+                  \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-B-ROUT-0003-Linear-Size-Exact-Distance-Preservers-Few-Pairs-December-26-2026/article.pdf}{BR:CS-B-ROUT-0003-Linear-Size-Exact-Distance-Preservers-Few-Pairs-December-26-2026}},
+  year = {2026}
+}
+```

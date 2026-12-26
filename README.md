@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 259"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 251"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 257"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 259 merged proofs · 251 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 259 merged proofs · 257 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,812 open · 111 partial · 153 claimed · 46 known · 71 solved · 73 refuted · 3 retired
 
@@ -110,14 +110,14 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**259 community-verified proof(s) merged** · **71** solved · **111** partial · **73** refuted · **251** PDF preprint(s)
+**259 community-verified proof(s) merged** · **71** solved · **111** partial · **73** refuted · **257** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-E-STRM-0093`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0093) | Does deterministic one-pass constant-factor approximation of the LIS length need $\Omega(\sqrt… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0093.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51963782506) · [PDF](preprints/CS-E-STRM-0093-Square-Root-Space-Lower-Bound-Deterministic-Streaming-Longest-Increasing-Subsequence-December-26-2026/article.pdf) |
 | [`CS-E-STRM-0091`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0091) | Can one-pass random-order streaming interval selection with arbitrary-length intervals beat ex… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0091.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51963132951) · [PDF](preprints/CS-E-STRM-0091-Approximating-Random-Order-Streaming-Interval-Selection-Beyond-One-Half-December-26-2026/article.pdf) |
-| [`CS-J-MECH-0096`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0096) | Is there a polynomial-query $(1-\varepsilon)$-approximation of the best linear contract for mo… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0096.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51962268143) |
-| [`CS-J-MECH-0093`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0093) | Can a $1/2$-envy-free mechanism approximate the makespan on unrelated machines within a consta… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0093.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51961725307) |
+| [`CS-J-MECH-0096`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0096) | Is there a polynomial-query $(1-\varepsilon)$-approximation of the best linear contract for mo… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0096.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51962268143) · [PDF](preprints/CS-J-MECH-0096-Refutation-Polynomial-Query-Approximation-Linear-Contracts-Monotone-Rewards-December-26-2026/article.pdf) |
+| [`CS-J-MECH-0093`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0093) | Can a $1/2$-envy-free mechanism approximate the makespan on unrelated machines within a consta… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-J-MECH-0093.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51961725307) · [PDF](preprints/CS-J-MECH-0093-Half-Envy-Free-Three-Approximation-Makespan-Unrelated-Machines-December-26-2026/article.pdf) |
 | [`MATH-NT-AC-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0002) | Erdős's conjecture on arithmetic progressions: four terms and beyond | `regime-short-progressions` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0002.regime-short-progressions.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958861993) · [PDF](preprints/MATH-NT-AC-0002-Erdos-Conjecture-Arithmetic-Progressions-Length-At-Most-Three-December-26-2026/article.pdf) |
 | [`MATH-AN-AN-0071`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0071) | Sadr's rectangular table conjecture: does every continuous function on a bounded convex domain… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0071.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51958114623) · [PDF](preprints/MATH-AN-AN-0071-Refutation-Sadrs-Rectangular-Table-Conjecture-December-26-2026/article.pdf) |
 | [`MATH-AN-PR-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0050) | Does the generalized join-the-shortest-orbit-queue retrial system have the same ergodicity con… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-PR-0050.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51957572522) · [PDF](preprints/MATH-AN-PR-0050-Exact-Ergodicity-Conditions-Two-Orbit-Generalized-Join-Shortest-Orbit-Queue-December-26-2026/article.pdf) |
