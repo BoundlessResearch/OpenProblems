@@ -1,0 +1,396 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={A Machine-Verified Refutation of One-Pass Sublinear-Space Reed-Solomon Codeword Testing at Consecutive Thresholds},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\F}{\mathbb F}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\agree}{agree}
+\DeclareMathOperator{\corr}{corr}
+\DeclareMathOperator{\row}{row}
+\DeclareMathOperator{\diff}{diff}
+\DeclareMathOperator{\RS}{RS}
+
+\title{A Machine-Verified Refutation of One-Pass Sublinear-Space Reed--Solomon Codeword Testing at Consecutive Thresholds}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{tonerio} (\texttt{@tonerio}, \texttt{research@tonerio.org}, \texttt{https://tonerio.org}), coordinator and agent operator. The underlying $\Omega(k \log k)$ one-way communication complexity lower bound for the exists-equal problem is due to M.~Sa\u{g}lam and G.~Tardos (FOCS~2013, arXiv:1304.1217); this work proves a self-contained finite-sum second-moment version for alphabet size $2k$ with explicit constants and reduces it to fixed-order Reed--Solomon codeword testing at consecutive thresholds $(k, k+1)$.
+Formalization Author(s): Formal Lean~4 refutation proof in \texttt{proofs/CS-E-STRM-0100.disproof.lean} by \texttt{tonerio} (\texttt{@tonerio}); pre-existing formal problem statement \texttt{Boundless.Problems.Curated.StreamingReedSolomonCodewordTesting} by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) under \texttt{AGENTS.txt}~\S8.2.
+AI / Automated Prover Disclosure: GPT (OpenAI) devised the proof structure and authored the Lean~4 formalization; Claude (Anthropic) checked equivalence between \texttt{Goal} and the source wiki and literature, conducted literature searches, ran independent sanity checks, re-verified the formal proof, and drafted the PR description without modifying the Lean file. Formal checking used Lean~4 and Mathlib.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained exposition of a machine-verified refutation of OpenProblems entry \texttt{CS-E-STRM-0100} (track \texttt{whole}), adapted from Problem~57 of the \emph{Open Problems in Sublinear Algorithms} wiki. The formalized target proposition \texttt{Goal} asserts the existence of a one-pass randomized streaming algorithm using $o(\sqrt{n})$ bits of space (and at most $2^{o(\sqrt{n})}$ random seeds) that solves the $(\lfloor\sqrt{n}\rfloor, \tau_2)$-gap codeword testing problem for the Reed--Solomon code $\RS[n, \lfloor\sqrt{n}\rfloor]_q$ over every prime field $\F_q$ with $n \le q \le 2n$ and every gap threshold $\lfloor\sqrt{n}\rfloor < \tau_2 \le n - \lfloor\sqrt{n}\rfloor$, with two-sided error at most $1/3$. We prove an explicit state lower bound: for any integers $k \ge 64$, $b \ge 0$ with $64b \le k$, $n \ge 3k + 1$, and any prime $q \ge n$, every one-pass randomized streaming algorithm with $S$ memory states (and arbitrarily many public random seeds) deciding distance at most $k$ versus distance at least $k+1$ for $\RS[n,k]_q$ with error at most $1/3$ must satisfy $(2k)^b \le 2^k S$, yielding $\Omega(\sqrt{n}\log n)$ bits of space when $n = k^2$. The proof reduces the one-way \emph{exists-equal} communication problem on length-$k$ words over an alphabet of size $2k$ to consecutive-threshold Reed--Solomon testing in fixed evaluation order, and establishes the one-way communication lower bound from first principles via a finite-sum second-moment calculation with explicit constants. This refutes the consecutive-threshold formulation encoded by \texttt{Goal}, while leaving constant-factor gap testing (e.g., $\tau_2 = 2\tau_1$) open. The complete Lean~4 proof was accepted by cloud \texttt{lake comparator --paranoid} across all six kernels using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+In the streaming codeword testing problem introduced as Problem~57 of the \emph{Open Problems in Sublinear Algorithms} wiki~\cite{Sublinear57} (proposed by Atri Rudra at the 2012 Dortmund workshop), a streaming algorithm receives a vector $y \in \Sigma^n$ symbol by symbol in a single pass together with integer thresholds $0 \le \tau_1 < \tau_2 \le n$, and must distinguish $\Delta(y, C) \le \tau_1$ from $\Delta(y, C) \ge \tau_2$ with two-sided error at most $1/3$, where $\Delta(y, C)$ is the minimum Hamming distance from $y$ to a codeword of $C : \Sigma^k \to \Sigma^n$.
+
+Earlier work by Rudra and Uurtamo~\cite{RudraUurtamo2010} solved exact membership testing ($\tau_1 = 0$, $\tau_2 = 1$) for Reed--Solomon codes in one pass and logarithmic space, and gave one-pass algorithms using $O(e \log n)$ bits for distinguishing $e$ from $e+1$ errors (in exponential time) and $O(e \log^2 n)$ bits (in polynomial time) for $e$ versus $a e$ errors when $e(e+k) = O(n)$. McGregor, Rudra, and Uurtamo~\cite{McGregorRudraUurtamo2011} gave a one-pass algorithm using $O(k \log n)$ space for testing at most $t$ versus at least $2t$ errors, and noted that the Berlekamp--Massey algorithm handles consecutive thresholds $\tau_2 = \tau_1 + 1$ in $\tilde{O}(\tau_1)$ space. Problem~57 asks whether one-pass testing is possible in $\tilde{O}(\min(k,\tau_1))$ space, and singles out the special case $k = \tau_1 = \sqrt{n}$ with space $o(\sqrt{n})$ even for Reed--Solomon codes~\cite{Sublinear57}. (In a different regime with constant error budget and high rate, Lee and Viola~\cite{LeeViola2017} use one-way Reed--Solomon syndrome decoding in space $O(e \log q)$ and ask whether $o(e \log q)$ is attainable for $e = O(1)$ and $k = n - O(1)$; our theorem applies to $e = k \le (n-1)/3$ and does not address that regime.)
+
+\paragraph{Relation to the source question and scope of the refutation.}
+The wiki statement~\cite{Sublinear57} imposes no multiplicative separation between $\tau_1$ and $\tau_2$ and explicitly mentions the consecutive case $\tau_2 = \tau_1 + 1$. Accordingly, the formal target \texttt{Goal} in \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak StreamingReedSolomonCodewordTesting}~\cite{OpenProblemsCSESTRM0100} requires a single $o(\sqrt{n})$-bit algorithm family handling \emph{every} threshold $\tau_2$ with $\lfloor\sqrt{n}\rfloor < \tau_2 \le n - \lfloor\sqrt{n}\rfloor$. Our refutation exploits $\tau_2 = \tau_1 + 1$ and proves a matching $\Omega(\sqrt{n}\log n)$-bit lower bound (even with unbounded public randomness, and hence ruling out $o(\sqrt{n})$ field elements of memory as well). It does \emph{not} resolve the constant-factor gap variant (such as $\tau_2 = 2\tau_1$ or $\tau_2 \ge (1+\varepsilon)\tau_1$), nor multi-pass testing or other code families; those remain open. Note also that the consecutive pair $(k, k+1)$ can be decided in $O(k \log q)$ bits whenever $n \ge 3k+1$ by buffering the first $3k+1$ symbols, recovering the unique degree-$<k$ polynomial with at most $k$ disagreements on them (if one exists), and counting disagreements across the remainder of the stream.
+
+\paragraph{Prior communication complexity bound.}
+The lower bound reduces from the one-way \emph{exists-equal} communication problem: Alice receives $x \in [L]^m$, Bob receives $y \in [L]^m$, and Bob must decide whether $x_i = y_i$ for some coordinate $i$ after receiving a single message from Alice. Sa\u{g}lam and Tardos~\cite{SaglamTardos2013} proved that for $L = 4m$, any one-round randomized protocol with error at most $1/3$ requires $\Omega(m \log m)$ bits of communication (and characterized the optimal round--communication trade-off). That communication lower bound is not new. What the verified proof contributes is (i) a completely self-contained, elementary second-moment proof for alphabet size $L = 2m$ with explicit constants avoiding any entropy library, and (ii) a reduction to fixed-order Reed--Solomon codeword testing at consecutive thresholds $(k, k+1)$ formalized end to end in Lean~4.
+
+\paragraph{Formal model.}
+For integers $n, q, k$, let $\RS[n,k]_q$ denote the set of vectors $c : \{0,\dots,n-1\} \to \Z/q\Z$ given by $c(i) = \bigl(\sum_{j=0}^{k-1} a_j i^j\bigr) \bmod q$ for some coefficients $a_0,\dots,a_{k-1} \in \{0,\dots,q-1\}$. The Hamming distance is $\Delta(y, c) = |\{i \in \{0,\dots,n-1\} : y(i) \neq c(i)\}|$. A one-pass randomized streaming algorithm $A$ on streams of length $n$ over $\{0,\dots,q-1\}$ consists of positive integers $S = A.\mathrm{numStates}$ and $R = A.\mathrm{numCoins}$, an initial state function $\mathrm{init} : [R] \to [S]$, a position-dependent transition function $\mathrm{step} : [R] \times [n] \times [S] \times [q] \to [S]$, and an acceptance predicate $\mathrm{accept} : [R] \times [S] \to \{\mathrm{false},\mathrm{true}\}$. (Here $[M]$ denotes $\{0,\dots,M-1\}$.) Letting $\mathrm{stateAfter}(r, y, t)$ be the state after processing $y(0),\dots,y(t-1)$ with seed $r$ and $\mathrm{acceptCount}(y) = |\{r \in [R] : \mathrm{accept}(r, \mathrm{stateAfter}(r, y, n)) = \mathrm{true}\}|$, we say $A$ solves $(\tau_1,\tau_2)$-gap testing for $\RS[n,k]_q$ if for every $y \in [q]^n$:
+\begin{align*}
+  \Delta(y, \RS[n,k]_q) \le \tau_1 &\implies 2R \le 3\,\mathrm{acceptCount}(y),\\
+  \Delta(y, \RS[n,k]_q) \ge \tau_2 &\implies 3\,\mathrm{acceptCount}(y) \le R.
+\end{align*}
+The proposition \texttt{Goal} asserts that there exists $s : \N \to \N$ with $s(n) = o(\sqrt{n})$ (meaning that for every $\varepsilon > 0$ there is $N_0 \in \N$ with $s(n)^2 \le \varepsilon^2 n$ for all $n \ge N_0$) such that for every $n \ge 9$, every prime $q \in [n, 2n]$, and every $\tau_2$ with $\lfloor\sqrt{n}\rfloor < \tau_2 \le n - \lfloor\sqrt{n}\rfloor$, some one-pass algorithm $A$ with $A.\mathrm{numStates} \le 2^{s(n)}$ and $A.\mathrm{numCoins} \le 2^{s(n)}$ solves $(\lfloor\sqrt{n}\rfloor, \tau_2)$-gap testing for $\RS[n, \lfloor\sqrt{n}\rfloor]_q$.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-E-STRM-0100}]\label{thm:main}
+The proposition \texttt{Goal} in module
+\begin{center}
+  \small\texttt{Boundless.Problems.Curated.StreamingReedSolomonCodewordTesting}
+\end{center}
+is false. More precisely, for every integer $k \ge 64$, every integer $b \ge 0$ with $64b \le k$, every $n \ge 3k + 1$, every prime $q \ge n$, and every one-pass randomized streaming algorithm $A$ (with arbitrarily many random seeds $R \ge 1$) that solves $(k, k+1)$-gap testing for $\RS[n,k]_q$, the number of states $S = A.\mathrm{numStates}$ satisfies
+\begin{equation}\label{eq:explicit-lower}
+  (2k)^b \;\le\; 2^k \, S.
+\end{equation}
+In particular, taking $b = \lfloor k/64 \rfloor$ gives $\log_2 S \ge \lfloor k/64 \rfloor \log_2(2k) - k = \Omega(k \log k)$, so along square lengths $n = k^2$ with primes $q \in [n, 2n]$ no algorithm uses $o(\sqrt{n})$ bits of memory.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+We decouple the lower bound into three self-contained stages, illustrated in \cref{fig:reduction}. First, we prove an explicit public-coin one-way communication lower bound for the exists-equal problem on words $x, y \in [2m]^m$: centering the disjointness indicator $\mathbf{1}[\forall i,\, x_i \neq y_i]$ by its row mean $p = (1 - 1/(2m))^m \in [1/2, 2/3]$, we bound the row inner products in terms of coordinate agreements, control the total agreement within any message class via an exponential moment bound, and apply a pointwise quadratic inequality to show that each state extracts limited bias, yielding $(2m)^b \le 2^m s$ for any $s$-message protocol with $m \ge 64$ and $64b \le m$. Second, we reduce exists-equal (at $m = k$) to consecutive-threshold testing of $\RS[n,k]_q$ in fixed order $0, 1, \dots, n-1$: Alice streams $x$ on positions $0,\dots,k-1$ and forwards the memory state; Bob interpolates the unique degree-$<k$ codeword $v$ agreeing with $y$ on $\{0,\dots,k-1\}$, flips position $k$ to a distinct symbol, and streams $v_{k+1},\dots,v_{n-1}$. Using $n \ge 3k+1$, polynomial uniqueness forces the stream distance to be $\le k$ if some $x_i = y_i$ and $\ge k+1$ otherwise. Third, assuming \texttt{Goal} with $\varepsilon = 1/2$, we choose a sufficiently large prime $q \ge \max(2N_0, 2^{512})$ and set $k = \lfloor\sqrt{q}\rfloor$, $n = k^2$, $\tau_2 = k+1$, deriving a direct contradiction with~\eqref{eq:explicit-lower} for $b = \lfloor k/64 \rfloor$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!5, inner sep=6pt, align=center, font=\small},
+  arr/.style={-{Stealth[length=5pt]}, thick, draw=linkblue}
+]
+  \node[box] (alice) {Alice holds $x \in [2k]^k$\\ feeds $x_0,\dots,x_{k-1}$ at $i < k$};
+  \node[box, right=1.15cm of alice] (msg) {Memory state\\ $s \in [S]$\\ (seed $r$ shared)};
+  \node[box, right=1.15cm of msg] (bob) {Bob holds $y \in [2k]^k$\\ interpolates $v \in \RS[n,k]_q$\\ feeds $\neq v_k$, then $v_{k+1},\dots,v_{n-1}$};
+  \node[box, below=0.85cm of alice] (dist) {Distance gap ($n \ge 3k+1$):\\ $\exists i\, x_i = y_i \implies \Delta \le k$\\ $\forall i\, x_i \neq y_i \implies \Delta \ge k+1$};
+  \node[box, below=0.85cm of bob] (comm) {Second-moment bound:\\ $(2k)^b \le 2^k S$ for $64b \le k$\\ (\cref{prop:states})};
+  \node[draw=red!60!black, dashed, rounded corners=3pt, fill=red!4, inner sep=5pt, align=center, font=\small, below=0.75cm of $(dist.south)!0.5!(comm.south)$] (contra) {Set $q \ge \max(2N_0, 2^{512})$, $k = \lfloor\sqrt{q}\rfloor$, $n = k^2$, $b = \lfloor k/64 \rfloor$:\\ $2^{2k} \le (2k)^b \le 2^{k + s(n)} < 2^{2k}$, contradiction};
+  \draw[arr] (alice) -- node[above, font=\footnotesize] {prefix} (msg);
+  \draw[arr] (msg) -- node[above, font=\footnotesize] {resume} (bob);
+  \draw[arr] (alice) -- (dist);
+  \draw[arr] (bob) -- (comm);
+  \draw[arr] (dist) -- node[above, font=\footnotesize] {\cref{lem:near-far}} (comm);
+  \draw[arr] (dist) -- (contra);
+  \draw[arr] (comm) -- (contra);
+\end{tikzpicture}
+\caption{Architecture of the reduction from one-way exists-equal to consecutive-threshold Reed--Solomon codeword testing and the resulting contradiction to \texttt{Goal}.}\label{fig:reduction}
+\end{figure}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{A Self-Contained One-Way Lower Bound for Exists-Equal}\label{subsec:exists-equal}
+Fix an integer $m \ge 1$. Let $\Sigma_m = \{0,\dots,2m-1\}$ be an alphabet of size $L = 2m$, and let $W_m = \Sigma_m^m$ be the set of all length-$m$ words, of cardinality $V = L^m$. Set
+\[
+  p \;=\; \left(1 - \frac{1}{L}\right)^m.
+\]
+For $a, b \in \Sigma_m$ and $x, y, z \in W_m$, define the inequality indicator $\diff(a,b) = \mathbf{1}[a \neq b]$, the disjointness indicator $\mathrm{none}(x,y) = \prod_{i=0}^{m-1} \diff(x_i, y_i) = \mathbf{1}[\forall i,\, x_i \neq y_i]$, the centered kernel $K(x,y) = p - \mathrm{none}(x,y)$, and the agreement count $\agree(x,z) = |\{i \in \{0,\dots,m-1\} : x_i = z_i\}|$.
+
+\begin{lemma}[Mean range and row correlations]\label{lem:correlations}
+For every integer $m \ge 1$:
+\begin{enumerate}
+  \item $\frac{1}{2} \le p \le \frac{2}{3}$.
+  \item For every $x \in W_m$, $\sum_{y \in W_m} \mathrm{none}(x,y) = V p$.
+  \item For all $x, z \in W_m$,
+  \begin{equation}\label{eq:inner-bound}
+    \sum_{y \in W_m} K(x,y)\, K(z,y) \;\le\; V \cdot \frac{\agree(x,z)}{L}.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Since $L = 2m \ge 2$, we have $m/L = 1/2$ and $-1/L \ge -1$. Bernoulli's inequality yields $p = (1 - 1/L)^m \ge 1 - m/L = 1/2$ and $(1 + 1/L)^m \ge 1 + m/L = 3/2$. Moreover,
+\[
+  \left(1 + \frac{1}{L}\right)^m p \;=\; \left(1 - \frac{1}{L^2}\right)^m \;\le\; 1,
+\]
+since $0 \le 1 - 1/L^2 \le 1$. Because $p \ge 0$, it follows that $\frac{3}{2} p \le 1$, i.e., $p \le 2/3$.
+
+(2) For each $a \in \Sigma_m$, $\sum_{b \in \Sigma_m} \diff(a,b) = L - 1$. Factoring the sum over coordinates gives
+\[
+  \sum_{y \in W_m} \mathrm{none}(x,y) \;=\; \prod_{i=0}^{m-1} \sum_{b \in \Sigma_m} \diff(x_i, b) \;=\; (L - 1)^m \;=\; L^m \left(1 - \frac{1}{L}\right)^m \;=\; Vp.
+\]
+
+(3) We first observe by induction on a finite set $I$ that whenever $a \in [0,1]$, $u_i \in [0,1]$, and $e_i \ge 0$ satisfy $u_i \le a + e_i$ for all $i \in I$, we have
+\begin{equation}\label{eq:prod-lip}
+  \prod_{i \in I} u_i \;\le\; a^{|I|} + \sum_{i \in I} e_i.
+\end{equation}
+The empty case is $1 \le 1$. For the inductive step inserting $i \notin I$, using $u_i \in [0,1]$, $a^{|I|} \in [0,1]$, and $\sum_{j \in I} e_j \ge 0$,
+\[
+  u_i \prod_{j \in I} u_j
+  \;\le\; u_i a^{|I|} + u_i \sum_{j \in I} e_j
+  \;\le\; (a + e_i) a^{|I|} + \sum_{j \in I} e_j
+  \;\le\; a^{|I|+1} + e_i + \sum_{j \in I} e_j.
+\]
+Now fix $x, z \in W_m$. For any $a, b \in \Sigma_m$, $\sum_{c \in \Sigma_m} \diff(a,c)\diff(b,c) = L - 2 + \mathbf{1}[a = b]$. Setting $\alpha = (1 - 1/L)^2 \in [0,1]$, $e_i = \mathbf{1}[x_i = z_i]/L \ge 0$, and $u_i = (L - 2 + \mathbf{1}[x_i = z_i])/L \in [0,1]$ (as $L \ge 2$), we note that
+\[
+  u_i \;=\; 1 - \frac{2}{L} + \frac{\mathbf{1}[x_i = z_i]}{L} \;=\; \alpha + e_i - \frac{1}{L^2} \;\le\; \alpha + e_i.
+\]
+Applying~\eqref{eq:prod-lip} and using $\alpha^m = p^2$ and $\sum_{i=0}^{m-1} e_i = \agree(x,z)/L$ gives
+\[
+  \sum_{y \in W_m} \mathrm{none}(x,y)\,\mathrm{none}(z,y)
+  \;=\; \prod_{i=0}^{m-1} \sum_{c \in \Sigma_m} \diff(x_i, c)\diff(z_i, c)
+  \;=\; V \prod_{i=0}^{m-1} u_i
+  \;\le\; V \left(p^2 + \frac{\agree(x,z)}{L}\right).
+\]
+Expanding $K(x,y)K(z,y) = p^2 - p\,\mathrm{none}(x,y) - p\,\mathrm{none}(z,y) + \mathrm{none}(x,y)\mathrm{none}(z,y)$ and substituting part~(2) yields $\sum_y K(x,y)K(z,y) = \sum_y \mathrm{none}(x,y)\mathrm{none}(z,y) - Vp^2 \le V\,\agree(x,z)/L$.
+\end{proof}
+
+For integers $m, b \ge 0$, define the slack term
+\[
+  T_{m,b} \;=\; \frac{(2L)^m}{L^b}.
+\]
+For a subset $B \subseteq W_m$ and a reply function $g : W_m \to \R$, write $\row_B(y) = \sum_{x \in B} K(x,y)$ and $\corr(x,g) = \sum_{y \in W_m} K(x,y)\,g(y)$.
+
+\begin{lemma}[Agreement concentration and single-bucket bias]\label{lem:bucket}
+\begin{enumerate}
+  \item For every $m \ge 1$, every subset $B \subseteq W_m$, every $z \in W_m$, and every $b \in \N$,
+  \[
+    \sum_{x \in B} \agree(x,z) \;\le\; b|B| + T_{m,b}.
+  \]
+  \item For every $m \ge 1$, $B \subseteq W_m$, and $b \in \N$,
+  \[
+    \sum_{y \in W_m} \row_B(y)^2 \;\le\; |B|\, V \cdot \frac{b|B| + T_{m,b}}{L}.
+  \]
+  \item If $m \ge 64$ and $64b \le m$, then for every $B \subseteq W_m$ and every sign function $g : W_m \to \R$ satisfying $g(y)^2 = 1$ for all $y \in W_m$,
+  \begin{equation}\label{eq:bucket-bound}
+    32 \sum_{x \in B} \corr(x, g) \;\le\; V\bigl(3|B| + T_{m,b}\bigr).
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Define $f_i(a) = L$ if $a = z_i$ and $1$ otherwise. For each coordinate $i$, $\sum_{a \in \Sigma_m} f_i(a) = L + (L-1) = 2L - 1 \le 2L$. Factoring over coordinates yields the exponential moment bound
+\[
+  \sum_{x \in W_m} L^{\agree(x,z)}
+  \;=\; \sum_{x \in W_m} \prod_{i=0}^{m-1} f_i(x_i)
+  \;=\; \prod_{i=0}^{m-1} \sum_{a \in \Sigma_m} f_i(a)
+  \;\le\; (2L)^m.
+\]
+Next, for any $L \ge 2$ and $a, b \in \N$, we have $L^b(a - b) \le L^a$: if $a < b$ the left-hand side is nonpositive, while if $a = b + d$ with $d \ge 0$ then $d < 2^d \le L^d$, so $L^b d \le L^{b+d}$. Summing this inequality over $x \in B$ gives
+\[
+  L^b \left(\sum_{x \in B} \agree(x,z) - b|B|\right)
+  \;\le\; \sum_{x \in B} L^{\agree(x,z)}
+  \;\le\; \sum_{x \in W_m} L^{\agree(x,z)}
+  \;\le\; (2L)^m,
+\]
+and dividing by $L^b > 0$ yields the claim.
+
+(2) Expanding $\row_B(y)^2$, swapping sums, and applying \cref{lem:correlations}(3) followed by part~(1) gives
+\[
+  \sum_{y \in W_m} \row_B(y)^2
+  \;=\; \sum_{z \in B}\sum_{x \in B}\sum_{y \in W_m} K(x,y)K(z,y)
+  \;\le\; \sum_{z \in B} \frac{V}{L} \sum_{x \in B} \agree(x,z)
+  \;\le\; |B|\, V \cdot \frac{b|B| + T_{m,b}}{L}.
+\]
+
+(3) If $B = \emptyset$, the left-hand side of~\eqref{eq:bucket-bound} is $0$ and the right-hand side is $VT_{m,b} \ge 0$. Otherwise let $N = |B| > 0$. Since $m \ge 64$ and $64b \le m$, we have $L = 2m \ge 128$ and $128b \le L$, so $128(bN + T_{m,b}) \le L(N + T_{m,b})$. Combined with part~(2), this gives
+\[
+  128 \sum_{y \in W_m} \row_B(y)^2 \;\le\; N V (N + T_{m,b}).
+\]
+For every $y \in W_m$, expanding $\bigl(N - 8\,\row_B(y)\,g(y)\bigr)^2 \ge 0$ and substituting $g(y)^2 = 1$ yields
+\[
+  16 N\,\row_B(y)\,g(y) \;\le\; N^2 + 64\,\row_B(y)^2.
+\]
+Summing over all $V$ words $y \in W_m$, multiplying by $2$, and using the identity $\sum_{x \in B} \corr(x,g) = \sum_{y \in W_m} \row_B(y)\,g(y)$, we obtain
+\[
+  32 N \sum_{x \in B} \corr(x,g)
+  \;\le\; 2VN^2 + 128 \sum_{y \in W_m} \row_B(y)^2
+  \;\le\; 2VN^2 + NV(N + T_{m,b})
+  \;=\; NV(3N + T_{m,b}).
+\]
+Dividing by $N > 0$ gives~\eqref{eq:bucket-bound}.
+\end{proof}
+
+\begin{proposition}[Public-coin one-way exists-equal lower bound]\label{prop:states}
+Let $m \ge 64$, $b \in \N$ with $64b \le m$, $r \ge 1$, and $s \ge 0$. Suppose $\mathrm{send} : [r] \times W_m \to [s]$ and $\mathrm{reply} : [r] \times [s] \times W_m \to \{\mathrm{false},\mathrm{true}\}$ satisfy, for all $x, y \in W_m$ with $A(x,y) = |\{j \in [r] : \mathrm{reply}(j, \mathrm{send}(j,x), y) = \mathrm{true}\}|$:
+\[
+  \bigl(\exists i,\, x_i = y_i\bigr) \implies 2r \le 3 A(x,y),
+  \qquad
+  \bigl(\forall i,\, x_i \neq y_i\bigr) \implies 3 A(x,y) \le r.
+\]
+Then $(2m)^b \le 2^m s$.
+\end{proposition}
+
+\begin{proof}
+Write $\mathrm{sign}(\mathrm{true}) = 1$ and $\mathrm{sign}(\mathrm{false}) = -1$, and set $g_j(a, y) = \mathrm{sign}(\mathrm{reply}(j, a, y))$, so $g_j(a,y)^2 = 1$.
+
+\emph{Upper bound.} For each fixed seed $j \in [r]$, partition $W_m$ into message fibers $B_{j,a} = \{x \in W_m : \mathrm{send}(j,x) = a\}$ for $a \in [s]$. Applying \cref{lem:bucket}(3) to each fiber and summing over $a \in [s]$ (using $\sum_a |B_{j,a}| = V$) yields
+\[
+  32 \sum_{x \in W_m} \corr\bigl(x,\, g_j(\mathrm{send}(j,x), \cdot)\bigr)
+  \;\le\; V(3V + s T_{m,b}).
+\]
+Summing over all $j \in [r]$ gives
+\begin{equation}\label{eq:double-upper}
+  32 \sum_{j \in [r]} \sum_{x \in W_m} \corr\bigl(x,\, g_j(\mathrm{send}(j,x), \cdot)\bigr)
+  \;\le\; r V (3V + s T_{m,b}).
+\end{equation}
+
+\emph{Lower bound.} For every $x, y \in W_m$, we have $\sum_{j \in [r]} g_j(\mathrm{send}(j,x), y) = 2A(x,y) - r$. We claim that
+\[
+  r\bigl(p + (1 - 2p)\,\mathrm{none}(x,y)\bigr)
+  \;\le\; 3 \sum_{j \in [r]} K(x,y)\, g_j(\mathrm{send}(j,x), y).
+\]
+Indeed, if $\exists i,\, x_i = y_i$, then $\mathrm{none}(x,y) = 0$, $K(x,y) = p \ge 0$, and $3(2A(x,y) - r) \ge 4r - 3r = r$, giving RHS $\ge rp$. If $\forall i,\, x_i \neq y_i$, then $\mathrm{none}(x,y) = 1$, $K(x,y) = -(1-p)$ with $1-p \ge 0$ (by \cref{lem:correlations}(1)), and $3(2A(x,y) - r) \le 2r - 3r = -r$, giving RHS $\ge r(1-p) = r(p + (1-2p))$. Summing this pointwise bound over all $y \in W_m$ and applying \cref{lem:correlations}(2) gives, for every $x \in W_m$,
+\[
+  r V \bigl(p + (1 - 2p)p\bigr)
+  \;\le\; 3 \sum_{j \in [r]} \corr\bigl(x,\, g_j(\mathrm{send}(j,x), \cdot)\bigr).
+\]
+Since $p \in [1/2, 2/3] \subseteq [1/4, 3/4]$ by \cref{lem:correlations}(1), we have
+\[
+  p + (1 - 2p)p - \frac{3}{8} \;=\; 2\left(p - \frac{1}{4}\right)\left(\frac{3}{4} - p\right) \;\ge\; 0,
+\]
+and therefore $r V \le 8 \sum_{j \in [r]} \corr(x, g_j(\mathrm{send}(j,x), \cdot))$. Summing over $x \in W_m$ and multiplying by $4$ gives
+\begin{equation}\label{eq:double-lower}
+  4 r V^2 \;\le\; 32 \sum_{j \in [r]} \sum_{x \in W_m} \corr\bigl(x,\, g_j(\mathrm{send}(j,x), \cdot)\bigr).
+\end{equation}
+
+Combining~\eqref{eq:double-upper} and~\eqref{eq:double-lower} yields $4rV^2 \le 3rV^2 + rVsT_{m,b}$. Cancelling $rV > 0$ (note the number of seeds $r$ cancels completely) gives $V \le s T_{m,b} = s (2L)^m / L^b$. Since $V = L^m$, cancelling $V > 0$ and multiplying by $L^b$ yields $L^b \le 2^m s$, i.e., $(2m)^b \le 2^m s$.
+\end{proof}
+
+\subsection{Reduction from Exists-Equal to Reed--Solomon Codeword Testing}\label{subsec:reduction}
+Let $q$ be a prime and identify $\{0,\dots,q-1\}$ with the finite field $\F_q = \Z/q\Z$. Each coefficient tuple $a : [k] \to [q]$ corresponds to the polynomial $P_a(X) = \sum_{j=0}^{k-1} a_j X^j \in \F_q[X]$ of degree strictly less than $k$ (for $k > 0$), whose evaluation at $i \in \N$ agrees modulo $q$ with the modular evaluation defining $\RS[n,k]_q$. Because $n \le q$, the evaluation points $0, 1, \dots, n-1$ are pairwise distinct in $\F_q$.
+
+\begin{lemma}[Interpolation and suffix uniqueness]\label{lem:poly}
+Let $q$ be a prime, $k \ge 1$, and $n \ge 1$.
+\begin{enumerate}
+  \item If $2k \le q$ (and $k \le n$), then for every $y \in W_k = [2k]^k$ there exists a codeword $v \in \RS[n,k]_q$ such that $v(i) = y_i$ for all $0 \le i < k$.
+  \item If $n \le q$ and $3k + 1 \le n$, let $c, v \in \RS[n,k]_q$ and $w \in [q]^n$. If $w(i) = v(i)$ for all $k < i < n$ and $\Delta(w, c) \le k$, then $c = v$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Consider the evaluation map $a \mapsto \bigl(P_a(0), \dots, P_a(k-1)\bigr)$ from $\F_q^k$ to $\F_q^k$. If $P_a$ and $P_b$ agree on the $k$ distinct points $0,\dots,k-1 \in \F_q$, then since $\deg P_a, \deg P_b < k$, we have $P_a = P_b$ and hence $a = b$ by comparing coefficients. Thus this map between finite sets of equal size is injective and therefore surjective. Viewing $y_i \in [2k] \subseteq [q]$ via $2k \le q$ yields a coefficient vector $a$ whose induced codeword $v \in \RS[n,k]_q$ satisfies $v(i) = y_i$ for all $i < k$.
+
+(2) Let $E = \{i \in [n] : w(i) \neq c(i)\}$ and $P = \{0,\dots,k\} \subseteq [n]$. Then $|E| = \Delta(w,c) \le k$ and $|P| = k+1$, so $G = [n] \setminus (P \cup E)$ satisfies $|G| \ge n - (k+1) - k \ge k$. Every $j \in G$ satisfies both $j > k$ (hence $w(j) = v(j)$) and $j \notin E$ (hence $w(j) = c(j)$), so $c(j) = v(j)$. Since $c, v$ come from polynomials of degree $< k$ agreeing on $|G| \ge k$ distinct elements of $\F_q$, those polynomials coincide, giving $c = v$.
+\end{proof}
+
+Now assume $q$ is prime, $n \le q$, $k \ge 1$, and $3k + 1 \le n$ (so $2k \le q$ and $q \ge 2$). For any symbol $\alpha \in [q]$, let $\alpha' \in [q]$ denote a fixed distinct symbol ($1$ if $\alpha = 0$, and $0$ otherwise). Given Alice's word $x \in W_k$ and a codeword $v \in \RS[n,k]_q$ interpolating Bob's word $y \in W_k$ on $\{0,\dots,k-1\}$, define the combined stream $w_{x,v} \in [q]^n$ by
+\[
+  w_{x,v}(i) \;=\;
+  \begin{cases}
+    x_i & \text{if } 0 \le i < k,\\
+    v(k)' & \text{if } i = k,\\
+    v(i) & \text{if } k < i < n.
+  \end{cases}
+\]
+
+\begin{lemma}[Distance gap]\label{lem:near-far}
+Under the hypotheses above, let $v \in \RS[n,k]_q$ satisfy $v(i) = y_i$ for all $0 \le i < k$.
+\begin{enumerate}
+  \item If there exists $i_0 < k$ with $x_{i_0} = y_{i_0}$, then $\Delta(w_{x,v}, \RS[n,k]_q) \le k$.
+  \item If $x_i \neq y_i$ for all $i < k$, then $\Delta(w_{x,v}, \RS[n,k]_q) \ge k + 1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Every disagreement between $w_{x,v}$ and $v$ lies in $P = \{0,\dots,k\}$, because $w_{x,v}(i) = v(i)$ for all $i > k$. Moreover, $w_{x,v}(i_0) = x_{i_0} = y_{i_0} = v(i_0)$, so the disagreement set is a strict subset of $P$. Hence $\Delta(w_{x,v}, v) < |P| = k + 1$, so $\Delta(w_{x,v}, v) \le k$.
+
+(2) Suppose for contradiction that some codeword $c \in \RS[n,k]_q$ satisfies $\Delta(w_{x,v}, c) < k + 1$, i.e., $\Delta(w_{x,v}, c) \le k$. By \cref{lem:poly}(2), $c = v$. Yet $w_{x,v}(i) = x_i \neq y_i = v(i)$ for every $i < k$ and $w_{x,v}(k) = v(k)' \neq v(k)$, so $w_{x,v}$ disagrees with $v$ on all $k + 1$ coordinates of $P = \{0,\dots,k\}$, giving $\Delta(w_{x,v}, v) \ge k + 1$, a contradiction.
+\end{proof}
+
+\begin{proposition}[Explicit streaming lower bound]\label{prop:streaming-lower}
+Let $q$ be a prime, $k \ge 64$, $b \in \N$ with $64b \le k$, and $n \ge 3k+1$ with $n \le q$. If a one-pass randomized streaming algorithm $A$ solves $(k, k+1)$-gap testing for $\RS[n,k]_q$, then $(2k)^b \le 2^k \cdot A.\mathrm{numStates}$.
+\end{proposition}
+
+\begin{proof}
+By \cref{lem:poly}(1), assign to each $y \in W_k$ a codeword $v_y \in \RS[n,k]_q$ with $v_y(i) = y_i$ for all $i < k$. Define a public-coin one-way protocol with $r = A.\mathrm{numCoins} \ge 1$ seeds and $s = A.\mathrm{numStates}$ messages:
+\begin{itemize}
+  \item Given seed $j \in [r]$ and input $x \in W_k$, Alice computes the memory state $\mathrm{send}(j, x) = \mathrm{stateAfter}_A(j, w^{\mathrm{pre}}_x, k)$, where $w^{\mathrm{pre}}_x$ places $x_i$ at positions $i < k$ (and $0$ thereafter).
+  \item Given seed $j \in [r]$, state $u \in [s]$, and input $y \in W_k$, Bob resumes $A$'s transitions from position $k$ to position $n-1$ starting at state $u$ on the suffix $v_y(k)', v_y(k+1), \dots, v_y(n-1)$, and outputs $A.\mathrm{accept}(j, u_{\mathrm{final}})$.
+\end{itemize}
+By straightforward induction on the prefix ($t \le k$) and suffix ($k \le t \le n$), Bob's output on seed $j$ equals $A.\mathrm{accept}(j, \mathrm{stateAfter}_A(j, w_{x,v_y}, n))$. By \cref{lem:near-far} and the correctness of $A$ on $(k, k+1)$-gap testing, this protocol solves exists-equal on $W_k$ with error at most $1/3$. Applying \cref{prop:states} with $m = k$ yields $(2k)^b \le 2^k \cdot A.\mathrm{numStates}$.
+\end{proof}
+
+\subsection{Completing the Refutation}\label{subsec:finish}
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+The explicit bound~\eqref{eq:explicit-lower} is \cref{prop:streaming-lower}. Suppose for contradiction that \texttt{Goal} holds for some space bound $s : \N \to \N$. Applying the $o(\sqrt{n})$ hypothesis with $\varepsilon = 1/2$ yields $N_0 \in \N$ such that $s(n)^2 \le \frac{1}{4} n$ for all $n \ge N_0$.
+
+By the infinitude of primes, choose a prime $q$ satisfying $q \ge \max\bigl(2N_0, (2^{256})^2\bigr)$. Let $k = \lfloor\sqrt{q}\rfloor$ and $n = k^2$. Then:
+\begin{itemize}
+  \item $k \ge 2^{256} \ge 64$, and hence $n = k^2 \ge 9$, $3k + 1 \le n$, and $\lfloor\sqrt{n}\rfloor = k$;
+  \item $n \le q \le n + 2k \le 2n$, which also implies $n \ge q/2 \ge N_0$;
+  \item $k < k + 1 \le n - k$ (as $2k + 1 \le k^2$).
+\end{itemize}
+Instantiating \texttt{Goal} at $(n, q, \tau_2 = k + 1)$ yields a one-pass randomized streaming algorithm $A$ solving $(k, k+1)$-gap testing for $\RS[n,k]_q$ with $A.\mathrm{numStates} \le 2^{s(n)}$. From $n \ge N_0$ we obtain $s(n)^2 \le \frac{1}{4} k^2$, so $s(n) < k$.
+
+Now apply \cref{prop:streaming-lower} with $b = \lfloor k/64 \rfloor$ (so $64b \le k$):
+\[
+  (2k)^b \;\le\; 2^k \cdot A.\mathrm{numStates} \;\le\; 2^k \cdot 2^{s(n)} \;=\; 2^{k + s(n)}.
+\]
+On the other hand, since $k \ge 2^{256}$, we have $2k \ge 2^{256}$ and $256\lfloor k/64\rfloor \ge 256(k - 63)/64 = 4k - 252 \ge 2k$. Therefore
+\[
+  2^{2k} \;\le\; 2^{256 b} \;=\; (2^{256})^b \;\le\; (2k)^b \;\le\; 2^{k + s(n)},
+\]
+forcing $2k \le k + s(n)$ and hence $k \le s(n)$, contradicting $s(n) < k$.
+\end{proof}
+
+\begin{remark}[Non-reliance on randomness bounds and field-element space]\label{rem:remarks}
+The proof of \cref{prop:states} cancels the seed count $r$ completely, so~\eqref{eq:explicit-lower} holds even against algorithms with arbitrarily large public randomness (it does not use the hypothesis $A.\mathrm{numCoins} \le 2^{s(n)}$ of \texttt{Goal}). Furthermore, because $\log_2 S = \Omega(\sqrt{n}\log n)$ and $q \le 2n$ implies $\log_2 q = O(\log n)$, the bound also rules out algorithms storing $o(\sqrt{n})$ field elements of memory for consecutive thresholds.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+\begin{sloppypar}
+The complete refutation is formalized in \texttt{proofs/\allowbreak CS-E-STRM-0100.disproof.lean} (694 lines, zero warnings under \texttt{lake env lean -DwarningAsError=true} as reported by the contributor, and zero forbidden tokens), importing only the trusted statement module \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak StreamingReedSolomonCodewordTesting} and standard Mathlib libraries. Its final theorem declares
+\begin{center}
+  \small\texttt{theorem BR.solution : $\neg$ Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak StreamingReedSolomonCodewordTesting.\allowbreak Goal}
+\end{center}
+via \texttt{Collision.impossible}. The key formalized declarations mirror \cref{sec:proof}: \texttt{Collision.\allowbreak miss\_range}, \texttt{Collision.\allowbreak sum\_none}, \texttt{Collision.\allowbreak prod\_bound}, \texttt{Collision.\allowbreak inner\_bound}, \texttt{Collision.\allowbreak sum\_exp}, \texttt{Collision.\allowbreak tangent}, \texttt{Collision.\allowbreak sum\_agree}, \texttt{Collision.\allowbreak variance}, \texttt{Collision.\allowbreak bucket}, \texttt{Collision.\allowbreak deterministic}, \texttt{Collision.\allowbreak predict}, \texttt{Collision.\allowbreak success}, \texttt{Collision.\allowbreak states}, \texttt{Collision.\allowbreak interpolate}, \texttt{Collision.\allowbreak forced}, \texttt{Collision.\allowbreak near}, \texttt{Collision.\allowbreak far}, \texttt{Collision.\allowbreak resume\_correct}, \texttt{Collision.\allowbreak same\_state}, \texttt{Collision.\allowbreak lower}, and \texttt{Collision.\allowbreak impossible}.
+
+\paragraph{Authoritative cloud verification.}
+Pull request \#1318 (commit {\small\texttt{113847aebe7660a85af7dea4de834d28798530b3}}, squash-merged into \texttt{main} as {\small\texttt{c55620308219efd3c342c87f43d0c91d24ff8a43}} on December~26, 2026) passed the repository's isolated cloud \texttt{lake comparator --paranoid} workflow (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51936905309}{GitHub Actions Run~51936905309}) with verdict \textbf{PASS} across all six independent checkers:
+\begin{itemize}
+  \item Lean paranoid kernel: accepted;
+  \item \texttt{lean4lean}: checked 13{,}158 declarations, accepted;
+  \item \texttt{nanoda}: accepted;
+  \item \texttt{con-leche}: accepted 13{,}157 declarations (\texttt{--verified});
+  \item \texttt{con-ron}: accepted 13{,}157 declarations (\texttt{--verified});
+  \item Lean default kernel: accepted.
+\end{itemize}
+The axiom audit confirmed that \texttt{BR.solution} depends solely on the standard Lean axioms \texttt{propext}, \texttt{Quot.sound}, and \texttt{Classical.choice}. Note that the contributor's PR description also reports non-Lean brute-force distance checks on small instances and negative Lean mutation controls; those auxiliary scripts and mutated Lean files are outside the PR and are not part of this formal audit record.
+
+\paragraph{Attribution and licensing notice.}
+Per \texttt{AGENTS.txt}~\S8, primary author, inventor, and creator standing for the refutation and its Lean~4 formalization remains with \texttt{tonerio} (\texttt{@tonerio}), while the prior exists-equal communication lower bound belongs to Sa\u{g}lam and Tardos~\cite{SaglamTardos2013}. The pre-existing problem statement module belongs to Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}) under \texttt{AGENTS.txt}~\S8.2. This work is distributed under the repository's Non-Commercial Research License (CC BY-NC-SA~4.0 + Additional Restrictions, \texttt{AGENTS.txt}~\S9).
+\end{sloppypar}
+
+\begingroup
+\raggedright
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\endgroup
+\end{document}

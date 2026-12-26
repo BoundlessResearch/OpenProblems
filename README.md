@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 239"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 221"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 240"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 226"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 239 merged proofs · 221 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,810 Lean 4 stated (53.3%) · 240 merged proofs · 226 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,830 open · 107 partial · 155 claimed · 46 known · 62 solved · 66 refuted · 3 retired
+**Status breakdown:** 4,829 open · 107 partial · 155 claimed · 46 known · 62 solved · 67 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,7 +52,7 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 438 | 211 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 373 | 352 | 220 | `██████░░░░` 59.0% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 295 | 126 | `████░░░░░░` 39.3% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 321 | 294 | 126 | `████░░░░░░` 39.3% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,737 | 1,624 | 949 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 618 | 559 | 176 | `███░░░░░░░` 28.5% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**239 community-verified proof(s) merged** · **62** solved · **107** partial · **66** refuted · **221** PDF preprint(s)
+**240 community-verified proof(s) merged** · **62** solved · **107** partial · **67** refuted · **226** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-E-STRM-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0100) | Can Reed–Solomon codeword testing with $k=\tau_1=\sqrt n$ be done in one pass with $o(\sqrt n)… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-STRM-0100.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51936905309) · [PDF](preprints/CS-E-STRM-0100-Refutation-One-Pass-Sublinear-Space-Reed-Solomon-Codeword-Testing-December-26-2026/article.pdf) |
 | [`CS-H-ROB-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0013) | Online search for a hyperplane in $\mathbb R^d$: is the optimal competitive ratio $\Theta(d^{3… | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0013.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790875921) |
 | [`CS-C-CRYP-0222`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0222) | Is the DDT-equivalence class of a permutation with pairwise distinct DDT rows trivial (Boura–C… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0222/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931095285) |
 | [`CS-A-SYS-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0010) | Does Reduce-Max achieve backlog 2 in bamboo trimming? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931089936) · [PDF](preprints/CS-A-SYS-0010-Refuting-Backlog-Two-Reduce-Max-Bamboo-Trimming-December-26-2026/article.pdf) |
@@ -122,8 +123,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-D-LANG-0078`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0078) | With a single action, do possible futures, $n$-nested trace and $n$-nested simulation equivale… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-LANG-0078.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51929797923) |
 | [`CS-F-LOG-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0084) | Is every relational connector between finitary set functors Kantorovich? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0084.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51929324090) |
 | [`CS-A-ARCH-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0006) | The degree/diameter problem for degree 4 and diameter 3: is 41 the maximum order? | `lower` | [@keziqicoze09-del](https://boundlessresearch.github.io/OpenProblems/#/a/keziqicoze09-del) | [Lean](proofs/CS-A-ARCH-0006.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51927778775) |
-| [`CS-F-LOG-0129`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0129) | Does the base relevant logic $\mathsf B$ have the Craig interpolation property? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0129.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51926444360) |
-| [`CS-F-LOG-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0101) | Does the lattice of subvarieties of Girard algebras have any splitting pair? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0101.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51925910488) |
+| [`CS-F-LOG-0129`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0129) | Does the base relevant logic $\mathsf B$ have the Craig interpolation property? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-LOG-0129.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51926444360) · [PDF](preprints/CS-F-LOG-0129-Craig-Interpolation-Base-Relevant-Logic-B-December-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
