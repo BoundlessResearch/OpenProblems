@@ -1,0 +1,11 @@
+# CS-B-ROUT-0017: Low-Stretch Spanning Trees via Hierarchical Petal Decompositions
+
+- **Problem ID**: `CS-B-ROUT-0017`
+- **Track**: `upper`
+- **Status**: `partial`
+- **Date**: December 26, 2026
+- **Lean 4 Module**: `Boundless.Problems.Curated.LowStretchSpanningTree`
+- **Proof File**: `proofs/CS-B-ROUT-0017.upper.lean`
+- **Proof & Formalization Author**: `@tonerio` (with coding agents Gemini (Google DeepMind) and Claude (Anthropic))
+- **Comparator Run**: https://github.com/BoundlessResearch/OpenProblems/actions/runs/51952472910
+- **PDF**: `article.pdf`
