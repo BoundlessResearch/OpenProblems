@@ -1,0 +1,14 @@
+# Do the cyclic ($\mathrm{cIM}$) and non-wellfounded ($\mathrm{nIM}$) proof systems for intuitionistic master-modality logic admit syntactic cut elimination?
+
+## Question
+
+Let $\mathsf{IM}$ be intuitionistic propositional logic extended with a box modality and a master modality (the reflexive–transitive closure of the modal accessibility relation). Consider $\mathrm{nIM}$, the non-wellfounded sequent calculus whose derivations are (possibly) infinite trees satisfying a global trace/progress condition on infinite branches, and $\mathrm{cIM}$, the cyclic calculus of regular (finitely presentable) derivations given by finite trees with back-edges satisfying the same global condition, each equipped with the standard sequent cut rule $\frac{\Gamma \Rightarrow A \quad A, \Delta \Rightarrow B}{\Gamma, \Delta \Rightarrow B}$. Because cut-free $\mathrm{cIM}$ and $\mathrm{nIM}$ are already sound and complete for $\mathrm{IMK} = \mathrm{IMf} = \mathrm{IMt}$ (Afshari–Grotenhuis–Leigh–Zenger, Cor. 5.15) and cut is semantically sound, **cut admissibility** (mere derivability equivalence) holds immediately via semantics. The open problem asks whether $\mathrm{nIM} + \mathrm{Cut}$ and $\mathrm{cIM} + \mathrm{Cut}$ admit **syntactic cut elimination** — i.e. a direct proof-theoretic/algorithmic cut-elimination transformation from derivations with cut to cut-free derivations preserving the global progress/trace condition (and regularity for $\mathrm{cIM}$).
+
+## Known
+
+Lukas Zenger, *"Intuitionistic Dynamic Logic"* (arXiv:2607.13528, 15 Jul 2026), develops the non-wellfounded calculus $\mathrm{nIM}$ and the cyclic calculus $\mathrm{cIM}$ for intuitionistic modal logic with the master modality, and poses as Question 3: *"Do $\mathrm{cIM}$ and $\mathrm{nIM}$ admit cut elimination?"* Cut-free completeness of $\mathrm{cIM}$ and $\mathrm{nIM}$ is proved semantically (yielding cut admissibility), whereas direct syntactic cut elimination for these cyclic/non-wellfounded calculi remains open. Sierra Miranda and Studer, *"Cut elimination for a non-wellfounded system for the master modality"* (arXiv:2505.02700v2; *Journal of Symbolic Logic*, 2026), establish syntactic cut elimination only for the classical logic $\mathsf{K}^{+}$ and emphasize the distinction between semantic cut admissibility and syntactic cut elimination preserving global trace conditions. Cut elimination for a finitary inductive calculus with an explicit master-induction rule is a separate question. Related site entry: CS-F-LOG-0092 (cut-free completeness of Kozen's axiomatisation of the modal $\mu$-calculus).
+
+## Sources
+
+- [Intuitionistic Dynamic Logic (Lukas Zenger, 2026)](https://arxiv.org/abs/2607.13528)
+- [Cut elimination for a non-wellfounded system for the master modality (Sierra Miranda & Studer, JSL 2026)](https://arxiv.org/abs/2505.02700)
