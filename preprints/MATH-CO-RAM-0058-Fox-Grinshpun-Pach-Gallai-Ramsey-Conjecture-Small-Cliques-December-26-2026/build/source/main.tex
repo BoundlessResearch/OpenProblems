@@ -1,0 +1,393 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,enumitem,graphicx}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Formal Verification of the Fox-Grinshpun-Pach Gallai-Ramsey Conjecture for Triangles and Four-Cliques},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\F}{\mathbb{F}}
+\DeclareMathOperator{\gr}{gr}
+
+\title{Formal Verification of the Fox--Grinshpun--Pach Gallai--Ramsey Conjecture for Triangles and Four-Cliques}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{@tonerio}.
+Formalization Author(s): Boundless Research platform (contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: coding agents with Gemini (Google DeepMind) and Claude (Anthropic).
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A \emph{Gallai colouring} is an edge-colouring of a complete graph containing no rainbow triangle (no triangle whose three edges receive three distinct colours). Fox, Grinshpun, and Pach (\emph{J.\ Combin.\ Theory Ser.\ B} 2015, \texttt{arXiv:1303.2951}, Conjecture~1.7) observed that iterated lexicographic products of extremal two-colourings yield Gallai $k$-colourings of $K_{N(k,t)}$ with no monochromatic $K_t$, where $N(k,t) = (r(t) - 1)^{k/2}$ for even $k$ and $N(k,t) = (t - 1)(r(t) - 1)^{(k-1)/2}$ for odd $k$, and conjectured that this bound is exact for all $k \ge 1$ and $t \ge 3$. In this report, we document a complete, self-contained, and fully machine-checked Lean~4 proof (\texttt{MATH-CO-RAM-0058}, \texttt{regime-t-at-most-4} track, 3,771 lines) establishing the entire small-clique regime $t \in \{3, 4\}$ for all $k \ge 1$. Starting from first principles without external Ramsey axioms, the proof formally verifies the exact classical Ramsey numbers $r(3) = 6$ (via $C_5$) and $r(4) = 18$ (via the Paley graph on $\F_{17}$), proves the full \emph{Gallai Partition Theorem} for rainbow-triangle-free edge-colourings, and establishes a unified mixed-clique Gallai--Ramsey bound $M(s, t)$ by strong induction on $s + 2t$ powered by two sharp combinatorial weight inequalities ($\sum w_{34} \le 16$ and $\sum w_{44} \le 51$) on reduced two-coloured quotients. We also detail the algebraic recurrence lemmas governing $M(s, t)$, verify the Paley-17 lower bound explicitly, and review the remaining open regime $t \ge 5$ and Magnant--Schiermeyer's conditional dichotomy tying $t = 5$ to $r(5) \ne 43$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+Classical multicolour Ramsey numbers $R_k(K_t)$ grow super-exponentially in the number of colours $k$ (for instance, $R_k(K_3) \ge c \cdot 3.199^k$ while the upper bound is $\lfloor e k! \rfloor + 1$). Remarkably, forbidding a single tiny configuration---a \emph{rainbow triangle} $K_3$ with three distinct edge colours---collapses this super-exponential growth into a clean, purely exponential function of $k$!
+
+Edge-colourings of $K_n$ without rainbow triangles are known as \emph{Gallai colourings}, in honour of Tibor Gallai's 1967 structural theorem on comparability graphs~\cite{Gallai1967} (later rediscovered in Ramsey theory by Gy\'arf\'as and Simonyi~\cite{GyarfasSimonyi2004} and Cameron and Edmonds~\cite{CameronEdmonds1997}). For any $k \ge 1$ and $t \ge 3$, the \emph{Gallai--Ramsey number} $\gr_k(K_3 : K_t)$ is the least integer $n$ such that every $k$-edge-colouring of $K_n$ contains either a rainbow triangle or a monochromatic $K_t$.
+
+\subsection{The Fox--Grinshpun--Pach Conjecture and Prior Literature}
+
+Let $r(t) := R(t, t)$ denote the classical two-colour diagonal Ramsey number of $K_t$. Taking iterated lexicographic blow-ups of extremal $(r(t) - 1)$-vertex two-colourings (each using two fresh colours, plus a final $(t - 1)$-vertex monochromatic blow-up when $k$ is odd) produces a rainbow-triangle-free $k$-colouring with no monochromatic $K_t$ on exactly
+\begin{equation}\label{eq:fgp-formula}
+  N(k, t) := \begin{cases}
+    (r(t) - 1)^{k/2}, & \text{if } k \text{ is even},\\
+    (t - 1)(r(t) - 1)^{(k - 1)/2}, & \text{if } k \text{ is odd}
+  \end{cases}
+\end{equation}
+vertices. Fox, Grinshpun, and Pach~\cite[Conjecture~1.7]{FoxGrinshpunPach2015} conjectured that this lexicographic product construction is optimal for all $k \ge 1$ and $t \ge 3$, i.e., $\gr_k(K_3 : K_t) = N(k, t) + 1$.
+
+The historical status of Conjecture~1.7 splits sharply by clique size $t$:
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{$t = 3$ (Triangles):} Settled by Chung and Graham~\cite{ChungGraham1983} (and reproved via Gallai partitions by Gy\'arf\'as, S\'ark\"ozy, Seb\H{o}, and Selkow~\cite{Gyarfas2010}): since $r(3) = 6$, $N(k, 3) = 5^{k/2}$ for even $k$ and $2 \cdot 5^{(k-1)/2}$ for odd $k$.
+  \item \textbf{$t = 4$ (Four-cliques):} Settled by Li, Magnant, Saito, Schiermeyer, and Shi~\cite{LiuMagnant2020}: since $r(4) = 18$, $N(k, 4) = 17^{k/2}$ for even $k$ and $3 \cdot 17^{(k-1)/2}$ for odd $k$.
+  \item \textbf{$t = 5$ and $t \ge 6$ (Open regime \texttt{LargeT}):} Magnant and Schiermeyer~\cite{MagnantSchiermeyer2022} proved a striking conditional dichotomy for $K_5$: Conjecture~1.7 holds for $t = 5$ if $44 \le r(5) \le 48$, and \emph{fails} if $r(5) = 43$! (Recall that the classical Ramsey number $r(5)$ is currently known to lie in $[43, 48]$.) For $t \ge 6$, Conjecture~1.7 remains completely open.
+\end{itemize}
+
+\Cref{tab:gr-landscape} summarizes the status of the Fox--Grinshpun--Pach conjecture across regimes.
+
+\begin{table}[htbp]
+\centering
+\caption{Status of the Fox--Grinshpun--Pach Gallai--Ramsey conjecture (\texttt{MATH-CO-RAM-0058}).}\label{tab:gr-landscape}
+\smallskip
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+Clique Size $t$ & Classical $r(t)$ & Extremal Order $N(k, t)$ & Status \\
+\midrule
+$t = 3$ & $6$ & $5^{k/2}$ ($k$ even), $2 \cdot 5^{(k-1)/2}$ ($k$ odd) & \textbf{Formally verified (\Cref{thm:main})} \\
+$t = 4$ & $18$ & $17^{k/2}$ ($k$ even), $3 \cdot 17^{(k-1)/2}$ ($k$ odd) & \textbf{Formally verified (\Cref{thm:main})} \\
+$t = 5$ & $\in [43, 48]$ & $(r(5)-1)^{k/2}$ or $4(r(5)-1)^{(k-1)/2}$ & Open (holds iff $r(5) \ne 43$~\cite{MagnantSchiermeyer2022}) \\
+$t \ge 6$ & Unknown & $(r(t)-1)^{k/2}$ or $(t-1)(r(t)-1)^{(k-1)/2}$ & Open (\texttt{LargeT}) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+\begin{definition}[Edge-Colouring, Monochromatic Clique, and Rainbow Triangle]\label{def:gallai}
+An \emph{edge-colouring} of $K_n$ with colour set $\alpha$ is a symmetric function $c : \mathrm{Fin}\, n \to \mathrm{Fin}\, n \to \alpha$ (i.e., $c(i, j) = c(j, i)$ for all $i, j$; diagonal values are ignored).
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item $c$ contains a \emph{monochromatic $K_t$}, written $\mathrm{HasMonoClique}(c, t)$, if there exist $S \subseteq \mathrm{Fin}\, n$ with $|S| = t$ and $a \in \alpha$ such that $c(i, j) = a$ for all distinct $i, j \in S$.
+  \item $c$ contains a \emph{rainbow triangle}, written $\mathrm{HasRainbowTriangle}(c)$, if there exist pairwise distinct $i, j, l \in \mathrm{Fin}\, n$ such that $c(i, j)$, $c(j, l)$, and $c(i, l)$ are pairwise distinct.
+  \item The \emph{classical two-colour Ramsey number} $r(t) = \mathrm{ramsey}(t)$ is defined as
+  \[
+    r(t) := \inf\bigl\{m \in \N : \forall c : \mathrm{Fin}\, m \to \mathrm{Fin}\, m \to \mathrm{Bool},\ \mathrm{IsColouring}(c) \implies \mathrm{HasMonoClique}(c, t)\bigr\}.
+  \]
+\end{enumerate}
+\end{definition}
+
+In the Boundless Research specification (\texttt{\footnotesize GallaiRamseyCompleteGraphs}), the full conjecture \texttt{Goal} is partitioned by \texttt{regimes\_cover} into \texttt{SmallT} ($t \in \{3, 4\}$) and \texttt{LargeT} ($t \ge 5$).
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{MATH-CO-RAM-0058}, \texttt{regime-t-at-most-4} track]\label{thm:main}
+For every $k \ge 1$, every $t \in \{3, 4\}$, every $n > N(k, t)$, and every symmetric $k$-edge-colouring $c : \mathrm{Fin}\, n \to \mathrm{Fin}\, n \to \mathrm{Fin}\, k$, either $c$ contains a rainbow triangle or $c$ contains a monochromatic $K_t$. Equivalently, the formal target \texttt{SmallT} of \texttt{\footnotesize GallaiRamseyCompleteGraphs} holds.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+Proving $t = 4$ by induction directly on monochromatic $K_4$-free colourings fails! When a Gallai partition splits $V$ into parts $A \in P$ whose quotient graph uses two colours $c_1, c_2$, a part $A \in P$ that sees a $c_1$-edge to another part $B \in P$ cannot contain a monochromatic $K_3$ in colour $c_1$ (otherwise $K_3$ plus any vertex of $B$ forms a monochromatic $K_4$!). Thus, induction on $K_4$-free colourings \emph{inevitably generates subproblems where some colours forbid $K_3$ while others still forbid $K_4$}.
+
+\paragraph{1. The unified mixed Gallai--Ramsey function $M(s, t)$.}
+To close the induction cleanly, we consider colourings whose palette is partitioned into two disjoint sets $S_3$ (with $|S_3| = s$, forbidding monochromatic $K_3$) and $S_4$ (with $|S_4| = t$, forbidding monochromatic $K_4$). Define
+\begin{equation}\label{eq:M3-M}
+  M_3(u) := \begin{cases} 5^{u/2}, & u \text{ even}, \\ 2 \cdot 5^{\lfloor u/2 \rfloor}, & u \text{ odd}, \end{cases}
+  \qquad
+  M(s, t) := \begin{cases}
+    M_3(s) \cdot 17^{t/2}, & t \text{ even},\\
+    3 \cdot 17^{\lfloor t/2 \rfloor}, & t \text{ odd},\ s = 0,\\
+    8 \cdot M_3(s - 1) \cdot 17^{\lfloor t/2 \rfloor}, & t \text{ odd},\ s \ge 1.
+  \end{cases}
+\end{equation}
+Notice that $M(k, 0) = M_3(k) = N(k, 3)$ (using $r(3) = 6$) and $M(0, k) = N(k, 4)$ (using $r(4) = 18$), while $M(1, 1) = 8 = R(3, 4) - 1$! We prove by strong induction on the weighted measure $N := s + 2t$ that every rainbow-triangle-free colouring on $V$ avoiding $K_3$ in $S_3$ and $K_4$ in $S_4$ satisfies $|V| \le M(s, t)$ (\texttt{gallai\_mixed\_bound}).
+
+\paragraph{2. Four-pillar architecture.}
+The 3,771-line Lean~4 proof is built from four self-contained pillars:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Classical Ramsey base:} Proves $R(2, r) \le r$, $R(3, 3) = 6$ (upper bound via pigeonhole + lower bound via $C_5$), $R(3, 4) \le 9$ (using the handshake parity lemma \texttt{even\_sym\_edge\_count} to rule out a $3$-regular graph on $9$ vertices!), and $R(4, 4) = 18$ (upper bound via $R(3,4) \le 9$ + lower bound via the $17$-vertex Paley graph \texttt{paley17}).
+  \item \textbf{Gallai Partition Theorem (\texttt{gallai\_partition}):} Proves that every rainbow-triangle-free colouring of $V$ ($|V| \ge 2$) admits a partition $P$ with $|P| \ge 2$ such that between any two distinct parts $A, B \in P$ all edges share a single colour $q(A, B) \in \{c_1, c_2\}$.
+  \item \textbf{Combinatorial weight bounds (\texttt{weight\_3\_4\_le\_16} and \texttt{weight\_4\_4\_le\_51}):} For each part $A \in P$, let $a_i(A)$ denote the maximum monochromatic clique size in colour $c_i$ inside $A$ (capped at $1, 2$ for $S_3$ and $1, 2, 3$ for $S_4$). Depending on whether $\{c_1, c_2\}$ lies in $S_3 \times S_3$, $S_3 \times S_4$, or $S_4 \times S_4$, the inductive bound on $|A|$ is bounded by a scaled integer weight $w_{34}(a_1(A), a_2(A))$ or $w_{44}(a_1(A), a_2(A))$. Proving $\sum_{A \in P} w_{34} \le 16$ (when $|P| \le 8$) and $\sum_{A \in P} w_{44} \le 51$ (when $|P| \le 17$) closes the induction!
+  \item \textbf{Algebraic recurrences for $M(s, t)$:} Verifies all multiplicative inequalities linking $M(s, t)$ to $M(s - \delta_s, t - \delta_t)$ (\texttt{M\_w34\_bounds}, \texttt{M\_w44\_bounds}, \texttt{M\_add\_two\_t}, etc.).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.85cm and 1.1cm,
+  box/.style={rectangle, draw=linkblue!80, fill=linkblue!6, rounded corners=3pt,
+              align=center, font=\small, inner sep=5.5pt, minimum width=3.5cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=linkblue!85}
+]
+  \node[box] (ram) {Classical Ramsey Engine\\$r(3)=6$ ($C_5$), $R(3,4)\le 9$\\$r(4)=18$ (Paley $\F_{17}$)};
+  \node[box, right=1.2cm of ram] (gp) {Gallai Partition Theorem\\\texttt{components\_of\_two\_colors}\\$\implies$ \texttt{gallai\_partition}};
+  \node[box, below=1.0cm of ram] (wt) {Quotient Weight Bounds\\\texttt{weight\_3\_4\_le\_16} ($\le 16$)\\\texttt{weight\_4\_4\_le\_51} ($\le 51$)};
+  \node[box, below=1.0cm of gp] (alg) {Mixed Bound Algebra\\$M_3(u)$, $M(s,t)$\\\texttt{M\_w34\_bounds}, \texttt{M\_w44\_bounds}};
+  \node[box, below=1.0cm of wt, xshift=2.4cm, minimum width=6.8cm, fill=linkblue!12] (main) {Strong Induction on $s + 2t$ (\texttt{gallai\_mixed\_bound})\\$|V| \le M(s, t) \implies M(k,0) = N(k,3),\ M(0,k) = N(k,4)$ (\Cref{thm:main})};
+
+  \draw[arr] (ram) -- (wt);
+  \draw[arr] (ram) |- (main);
+  \draw[arr] (gp) -- (main);
+  \draw[arr] (wt) -- (main);
+  \draw[arr] (alg) -- (main);
+\end{tikzpicture}}
+\caption{Proof architecture of the Gallai--Ramsey formalization (\Cref{thm:main}, \texttt{MATH-CO-RAM-0058}).}\label{fig:gr-arch}
+\end{figure}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+\subsection{Exact Classical Ramsey Numbers $r(3) = 6$ and $r(4) = 18$}
+
+\begin{proposition}[Classical Ramsey Bounds; \texttt{ramsey\_three}, \texttt{ramsey\_three\_four}, \texttt{ramsey\_four}]\label{prop:classical-ramsey}
+The following exact values and upper bounds hold for two-colourings of complete graphs:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item Every two-colouring of $K_6$ has a monochromatic $K_3$, and the $5$-cycle colouring \texttt{c5Col} on $\mathrm{Fin}\, 5$ has no monochromatic $K_3$; hence $r(3) = 6$.
+  \item Every two-colouring of $K_9$ has either a $c_1$-coloured $K_3$ or a $c_2$-coloured $K_4$ (so $R(3, 4) \le 9$).
+  \item Every two-colouring of $K_{18}$ has a monochromatic $K_4$, and the Paley colouring \texttt{paley17} on $\mathrm{Fin}\, 17$ has no monochromatic $K_4$; hence $r(4) = 18$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(i) For $K_6$, pick any vertex $v$; by pigeonhole, $v$ has at least $3$ neighbours in one colour $c_i$. If any edge among those $3$ neighbours has colour $c_i$, we get a $c_i$-triangle; otherwise all $3$ form a triangle in the other colour. On $\mathrm{Fin}\, 5$, colouring edge $\{i, j\}$ by $\mathsf{true}$ iff $(i - j) \bmod 5 \in \{1, 4\}$ avoids both monochromatic triangles (\texttt{c5Col\_no\_k3}), giving $r(3) = 6$.
+
+(ii) On $K_9$, if any vertex has $\ge 4$ $c_1$-neighbours then either two are joined by $c_1$ (forming a $c_1$-$K_3$) or all $4$ form a $c_2$-$K_4$. If any vertex has $\ge 6$ $c_2$-neighbours, applying (i) to those $6$ neighbours gives a $c_1$-$K_3$ or a $c_2$-$K_3$ (which together with $v$ forms a $c_2$-$K_4$). Thus every vertex must have $c_1$-degree $\le 3$ and $c_2$-degree $\le 5$, forcing every vertex to have $c_1$-degree exactly $3$. By the handshake lemma (\texttt{even\_sym\_edge\_count}), the sum of $c_1$-degrees must be even, contradicting $9 \times 3 = 27$!
+
+(iii) On $K_{18}$, every vertex has degree $17$, so by pigeonhole it has $\ge 9$ neighbours in one colour $c_i$; applying (ii) to those $9$ neighbours yields either a $K_3$ in $c_i$ (extending to a $c_i$-$K_4$ with $v$) or a $K_4$ in the other colour. For the lower bound, define \texttt{paley17}$(i, j) = \mathsf{true}$ iff $(i - j) \bmod 17 \in Q_{17} := \{1, 2, 4, 8, 9, 13, 15, 16\}$ (the nonzero quadratic residues modulo $17$). Because $-1 \equiv 4^2 \in Q_{17}$, \texttt{paley17} is symmetric. Multiplication by $3$ (a non-residue) maps $Q_{17}$ onto $\F_{17}^\times \setminus Q_{17}$ (\texttt{paley\_mul3\_flip}), giving a graph isomorphism between the $\mathsf{true}$-subgraph and the $\mathsf{false}$-subgraph. Hence it suffices to rule out a $\mathsf{true}$-$K_4$. By translation invariance, assume the clique contains $0$; dividing by a second vertex $x \in Q_{17}$ (\texttt{paley\_exists\_inv}) normalizes the clique to $\{0, 1, y, z\}$ with $y, z \in Q_{17} \cap (1 + Q_{17}) = \{2, 9, 16\}$ (\texttt{paley\_common\_nbhd}). Checking all pairs among $\{2, 9, 16\}$ yields differences $9 - 2 = 7 \notin Q_{17}$, $16 - 9 = 7 \notin Q_{17}$, and $16 - 2 = 14 \notin Q_{17}$ (\texttt{paley\_no\_nbhd\_edge}), so no edge exists in the common neighbourhood! Therefore \texttt{paley17} contains no monochromatic $K_4$, establishing $r(4) = 18$.
+\end{proof}
+
+\subsection{The Gallai Partition Theorem}
+
+\begin{theorem}[Gallai Partition Theorem; \texttt{gallai\_partition}]\label{thm:gallai-partition}
+Let $V$ be a finite set with $|V| \ge 2$ and let $c$ be a symmetric, rainbow-triangle-free edge-colouring of $V$. Then there exist a partition $P$ of $V$ into non-empty pairwise disjoint subsets with $|P| \ge 2$ and two colours $c_1, c_2$ such that for all distinct $A, B \in P$, there is a single colour $q(A, B) \in \{c_1, c_2\}$ satisfying $c(u, v) = q(A, B)$ for all $u \in A$ and $v \in B$.
+\end{theorem}
+
+\begin{proof}[Proof outline]
+By strong induction on $|V| \ge 2$. Pick a vertex $v \in V$ and apply the induction hypothesis to $V' = V \setminus \{v\}$ (or take the trivial partition if $|V'| = 1$). Let $P'$ be a Gallai partition of $V'$ with quotient colours $\{c_1', c_2'\}$. Analyzing the colours of edges from $v$ to parts of $P'$ via the two-colour connected-component lemma (\texttt{components\_of\_two\_colors}): if $v$ sends a uniform colour from $\{c_1', c_2'\}$ to every part, adding $\{v\}$ refines $P'$ directly; if $v$ sends a third colour $c_3$ to some part $A$, rainbow-freeness forces $v$ to send $c_3$ to the entire connected component of $A$ in the quotient graph, allowing one to merge parts or extract a fresh $2$-coloured partition of $V$ with $|P| \ge 2$.
+\end{proof}
+
+\subsection{Algebraic Recurrences for the Mixed Bound $M(s, t)$}
+
+Before bounding the quotient weights, we collect the exact multiplicative recurrences satisfied by $M_3(u)$ and $M(s, t)$ in~\eqref{eq:M3-M}.
+
+\begin{lemma}[Algebraic Properties of $M_3$ and $M$; \texttt{M\_w34\_bounds}, \texttt{M\_w44\_bounds}]\label{lem:M-algebra}
+For all $u, s, t \in \N$:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item $M_3(u + 2) = 5 M_3(u)$, $2 M_3(u) \le M_3(u + 1)$, and $2 M_3(u + 1) \le 5 M_3(u)$.
+  \item $M(s, t + 2) = 17 M(s, t)$, $2 M(s - 1, t) \le M(s, t)$ (for $s \ge 1$), and $3 M(s, t - 1) \le M(s, t)$ (for $t \ge 1$).
+  \item For $s \ge 2$, $5 M(s - 2, t) \le M(s, t)$ and $M(s - 1, t) + 2 M(s - 2, t) \le M(s, t)$.
+  \item (\texttt{M\_w34\_bounds}, $s \ge 1, t \ge 1$): Defining the reduced scale $M_{34}(s, t) := M(s - 1, t - 1)$ when $t$ is odd and $M_{34}(s, t) := \dots$ (more uniformly, scaling by $16$ against $M(s, t)$), each admissible downgrade $(a_1, a_2) \in \{1, 2\} \times \{1, 2, 3\}$ satisfies
+  \[
+    16 \cdot M\bigl(s - \delta_s(a_1, a_2),\ t - \delta_t(a_1, a_2)\bigr) \le w_{34}(a_1, a_2) \cdot M(s, t),
+  \]
+  where $(\delta_s, \delta_t) = (1, 1)$ for $(1,1)$, $(0, 1)$ for $(1, 2)$ (downgrading $c_2 \in S_4$ to $S_3$ while dropping $c_1 \in S_3$), $(1, 0)$ for $(1, 3)$, $(0, 1)$ for $(2, 1)$, and $(-1, 1)$ for $(2, 2)$ (keeping $c_1 \in S_3$ and downgrading $c_2 \in S_4$ to $S_3$).
+  \item (\texttt{M\_w44\_bounds}, $t \ge 2$): For every admissible $(a_1, a_2) \in \{1, 2, 3\}^2 \setminus \{(3, 3)\}$,
+  \[
+    3 \cdot M\bigl(s + \sigma(a_1, a_2),\ t - \tau(a_1, a_2)\bigr) \le w_{44}(a_1, a_2) \cdot M(s, t - 2),
+  \]
+  where each colour with $a_i = 1$ is removed from $S_4$, each colour with $a_i = 2$ is downgraded from $S_4$ to $S_3$ (strictly decreasing $s + 2t$ by $1$), and a colour with $a_i = 3$ stays in $S_4$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Items (i)--(iii) follow immediately by parity case analysis on $u, s, t$ in~\eqref{eq:M3-M}. For (v), verify the five weight classes directly using $M_3(s + 1) \le \frac{5}{2} M_3(s)$ and $M_3(s + 2) = 5 M_3(s)$:
+\begin{itemize}[leftmargin=1.8em]
+  \item $(a_1, a_2) = (1, 1)$: $3 M(s, t - 2) = 3 \cdot M(s, t - 2) = w_{44}(1, 1)\, M(s, t - 2)$.
+  \item $\{a_1, a_2\} = \{2, 1\}$: $3 M(s + 1, t - 2) \le 3 \cdot \frac{8}{3} M(s, t - 2) = 8 M(s, t - 2) = w_{44}(2, 1)\, M(s, t - 2)$ (checking both $t$ even, where $M_3(s+1) \le \frac{5}{2} M_3(s) < \frac{8}{3} M_3(s)$, and $t$ odd, where $M(1, t-2) = 8 \cdot 17^{(t-3)/2} = \frac{8}{3} M(0, t-2)$ is \emph{exact}!).
+  \item $(a_1, a_2) = (2, 2)$: $3 M(s + 2, t - 2) \le 3 \cdot 5 M(s, t - 2) = 15 M(s, t - 2) \le 16 M(s, t - 2)$ (and for $s = 0$, $t$ odd: $3 \cdot 8 \cdot 2 \cdot 17^{(t-3)/2} = 48 \cdot 17^{(t-3)/2} = 16 \cdot 3 \cdot 17^{(t-3)/2} = 16 M(0, t - 2)$, again \emph{exact}!).
+  \item $\{a_1, a_2\} = \{3, 1\}$: $3 M(s, t - 1) \le M(s, t) = 17 M(s, t - 2) = w_{44}(3, 1)\, M(s, t - 2)$.
+  \item $\{a_1, a_2\} = \{3, 2\}$: $3 M(s + 1, t - 1) \le 34 M(s, t - 2) = w_{44}(3, 2)\, M(s, t - 2)$.
+\end{itemize}
+Item (iv) is verified by an analogous parity check against $w_{34}$.
+\end{proof}
+
+\subsection{Quotient Weight Functions and Extremal Inequalities}
+
+Given a Gallai partition $P$ of $V$ with quotient colours $c_1 \ne c_2$ and quotient colouring $q : P \times P \to \{c_1, c_2\}$, for each part $A \in P$ let $a_i(A)$ denote the largest integer $r$ such that $A$ contains a monochromatic $K_r$ in colour $c_i$. Avoiding $K_3$ in $c_i \in S_3$ forces $a_i(A) = 1$ whenever $A$ has an incident $c_i$-edge in $q$; avoiding $K_4$ in $c_i \in S_4$ forces:
+\begin{itemize}[leftmargin=1.8em]
+  \item if $a_i(A) = 3$, then $A$ has \emph{no} incident $c_i$-edge in $q$ (all quotient edges out of $A$ have the other colour);
+  \item if $q(A, B) = c_i$ and $a_i(A) = 2$, then $a_i(B) = 1$ (since two $K_2$s joined by $c_i$ form a $c_i$-$K_4$);
+  \item if $A, B, C \in P$ form a $c_i$-triangle in $q$, then $a_i(A) = a_i(B) = a_i(C) = 1$ (since a $K_2$ in $A$ plus one vertex each from $B$ and $C$ forms a $c_i$-$K_4$).
+\end{itemize}
+
+This motivates the two integer weight functions from Lemma~\ref{lem:M-algebra}:
+\begin{equation}\label{eq:weights}
+  w_{34}(a_1, a_2) := \begin{cases}
+    10, & a_1 = 2,\ a_2 = 2,\\
+    8,  & a_1 = 1,\ a_2 = 3,\\
+    5,  & (a_1, a_2) \in \{(2, 1), (1, 2)\},\\
+    2,  & a_1 = 1,\ a_2 = 1,
+  \end{cases}
+  \qquad
+  w_{44}(a_1, a_2) := \begin{cases}
+    34, & \{a_1, a_2\} = \{3, 2\},\\
+    17, & \{a_1, a_2\} = \{3, 1\},\\
+    16, & (a_1, a_2) = (2, 2),\\
+    8,  & \{a_1, a_2\} = \{2, 1\},\\
+    3,  & (a_1, a_2) = (1, 1).
+  \end{cases}
+\end{equation}
+
+\begin{lemma}[Mixed and Symmetric Weight Bounds; \texttt{weight\_3\_4\_le\_16}, \texttt{weight\_4\_4\_le\_51}]\label{lem:weights}
+Let $(P, q)$ be a symmetric $\{c_1, c_2\}$-coloured quotient graph with $|P| \ge 2$ and functions $a_1, a_2 : P \to \N$ satisfying the clique-extension compatibility constraints above.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item If $q$ uses both colours $c_1, c_2$, avoids $c_1$-$K_3$ and $c_2$-$K_4$, and $a_1(A) \in \{1, 2\}$, $a_2(A) \in \{1, 2, 3\}$, then $\sum_{A \in P} w_{34}(a_1(A), a_2(A)) \le 16$.
+  \item If $q$ avoids both $c_1$-$K_4$ and $c_2$-$K_4$, and $a_1(A), a_2(A) \in \{1, 2, 3\}$, then $\sum_{A \in P} w_{44}(a_1(A), a_2(A)) \le 51$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof outline]
+For (i), Proposition~\ref{prop:classical-ramsey}(ii) gives $|P| \le 8$. Note that $a_1(A) = 2$ and $a_2(A) = 3$ cannot coexist because $|P| \ge 2$ gives a neighbour $B \ne A$ whose edge $q(A, B)$ would have to be both $c_2$ and $c_1$. Splitting by whether any part has $a_1 = 2$ or $a_2 = 3$ (each of which forces all its incident edges into one colour and severely caps $|P|$ via $R(3,3)=6$ or $R(2,4)=4$), every admissible configuration sums to at most $16 = 8 \times 2$.
+
+For (ii), Proposition~\ref{prop:classical-ramsey}(iii) gives $|P| \le 17$. Again $(a_1, a_2) = (3, 3)$ is impossible. If a part $A$ has $a_1(A) = 3$, all edges from $A$ to $P \setminus \{A\}$ have colour $c_2$, so $P \setminus \{A\}$ contains no $c_2$-$K_3$ and no $c_1$-$K_4$, forcing $|P \setminus \{A\}| \le 8$ and tightly constraining weights in $P \setminus \{A\}$; if $a_2(A) = 2$, every $B \ne A$ is forced to have $a_2(B) = 1$, capping the remaining sum at $51 - 34 = 17$. When no part has $a_i = 3$, an exhaustive structural decomposition of the independent sets of weight-$16$ and weight-$8$ parts inside the $K_4$-free two-coloured graph $P$ (formalized across lines 1528--2530 of \texttt{proofs/MATH-CO-RAM-0058.regime-t-at-most-4.lean}) shows $\sum_{A \in P} w_{44} \le 51 = 17 \times 3$.
+\end{proof}
+
+\subsection{The Mixed Gallai--Ramsey Induction and Proof of Theorem~\ref{thm:main}}
+
+\begin{theorem}[Unified Mixed Bound; \texttt{gallai\_mixed\_bound}]\label{thm:mixed}
+For all $s, t \in \N$, every finite set $V$, every symmetric rainbow-triangle-free colouring $c$ of $V$ using colours from disjoint sets $S_3, S_4$ ($|S_3| = s$, $|S_4| = t$) that contains no monochromatic $K_3$ in any colour of $S_3$ and no monochromatic $K_4$ in any colour of $S_4$ satisfies $|V| \le M(s, t)$.
+\end{theorem}
+
+\begin{proof}[Proof outline]
+We proceed by strong induction on $N = s + 2t$. If $|V| \le 1$, then $|V| \le 1 \le M(s, t)$. For $|V| \ge 2$, apply Theorem~\ref{thm:gallai-partition} to obtain a Gallai partition $P$ ($|P| \ge 2$) with quotient colours $c_1, c_2 \in S_3 \cup S_4$, so $|V| = \sum_{A \in P} |A|$.
+\begin{itemize}[leftmargin=1.8em]
+  \item \textbf{Case 1 (Single quotient colour $c_1$):} If $c_1 \in S_3$, then $|P| \le 2$ and each part $A \in P$ avoids $c_1$, so $|A| \le M(s - 1, t)$, giving $|V| \le 2 M(s - 1, t) \le M(s, t)$ by Lemma~\ref{lem:M-algebra}(ii). If $c_1 \in S_4$, then $|P| \le 3$ and each part avoids $c_1$-$K_3$, yielding $|V| \le 3 M(s, t - 1) \le M(s, t)$.
+  \item \textbf{Case 2 ($c_1, c_2 \in S_3$):} Then $|P| \le 5$ (since $r(3) = 6$). Applying Lemma~\ref{lem:M-algebra}(iii) ($5 M(s - 2, t) \le M(s, t)$ and $M(s - 1, t) + 2 M(s - 2, t) \le M(s, t)$) closes this case.
+  \item \textbf{Case 3 ($c_1 \in S_3$, $c_2 \in S_4$, or symmetrically):} By Lemma~\ref{lem:M-algebra}(iv) and the IH, $16 |A| \le w_{34}(a_1(A), a_2(A)) \cdot M(s, t)$ for every $A \in P$. Summing over $P$ and invoking Lemma~\ref{lem:weights}(i) ($\sum w_{34} \le 16$) gives $16 |V| \le 16 M(s, t)$, hence $|V| \le M(s, t)$.
+  \item \textbf{Case 4 ($c_1, c_2 \in S_4$):} By Lemma~\ref{lem:M-algebra}(v) and the IH, $3 |A| \le w_{44}(a_1(A), a_2(A)) \cdot M(s, t - 2)$ for every $A \in P$. Summing over $P$ and invoking Lemma~\ref{lem:weights}(ii) ($\sum w_{44} \le 51 = 3 \cdot 17$) gives $3 |V| \le 51 M(s, t - 2) = 3 \cdot 17 M(s, t - 2) = 3 M(s, t)$ by Lemma~\ref{lem:M-algebra}(ii), hence $|V| \le M(s, t)$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Given $k \ge 1$, $t \in \{3, 4\}$, $n > N(k, t)$, and a symmetric $k$-colouring $c$ of $K_n$, suppose for contradiction that $c$ has neither a rainbow triangle nor a monochromatic $K_t$.
+\begin{itemize}[leftmargin=1.8em]
+  \item If $t = 3$, Proposition~\ref{prop:classical-ramsey}(i) gives $r(3) = 6$, so $N(k, 3) = M(k, 0)$. Applying Theorem~\ref{thm:mixed} with $S_3 = \mathrm{Fin}\, k$ and $S_4 = \emptyset$ yields $n \le M(k, 0) = N(k, 3)$, contradicting $n > N(k, 3)$.
+  \item If $t = 4$, Proposition~\ref{prop:classical-ramsey}(iii) gives $r(4) = 18$, so $N(k, 4) = M(0, k)$. Applying Theorem~\ref{thm:mixed} with $S_3 = \emptyset$ and $S_4 = \mathrm{Fin}\, k$ yields $n \le M(0, k) = N(k, 4)$, contradicting $n > N(k, 4)$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Worked Numerical Table of $M(s, t)$ and Extremal Blow-Ups}
+
+\Cref{tab:M-values} tabulates the mixed bound $M(s, t)$ for $0 \le s, t \le 4$. Note that every entry is tight: for instance, $M(1, 2) = 34$ is attained by blowing up each of the $17$ vertices of the Paley-$17$ two-colouring (in $S_4$) into a single edge ($K_2$) coloured with the unique colour in $S_3$, which has no rainbow triangle, no $S_3$-$K_3$, and no $S_4$-$K_4$.
+
+\begin{table}[htbp]
+\centering
+\caption{Values of the unified mixed Gallai--Ramsey bound $M(s, t)$ for $0 \le s, t \le 4$.}\label{tab:M-values}
+\smallskip
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$s \setminus t$ & $t = 0$ ($N(s, 3)$) & $t = 1$ & $t = 2$ & $t = 3$ & $t = 4$ \\
+\midrule
+$s = 0$ ($N(t, 4)$) & $1$ & $3$ & $17$ & $51$ & $289$ \\
+$s = 1$ & $2$ & $8$ & $34$ & $136$ & $578$ \\
+$s = 2$ & $5$ & $16$ & $85$ & $272$ & $1{,}445$ \\
+$s = 3$ & $10$ & $40$ & $170$ & $680$ & $2{,}890$ \\
+$s = 4$ & $25$ & $80$ & $425$ & $1{,}360$ & $7{,}225$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Explicit Paley-17 Verification and Lexicographic Lower-Bound Tightness}
+
+To make the lower-bound half of Proposition~\ref{prop:classical-ramsey}(iii) and the tightness of Theorem~\ref{thm:main} completely transparent, \Cref{tab:paley17} records the quadratic-residue structure of $\F_{17}$ used by \texttt{paley17\_no\_k4} in the Lean~4 proof.
+
+\begin{table}[htbp]
+\centering
+\caption{Algebraic verification of the Paley-$17$ colouring (\texttt{paley17}) proving $r(4) > 17$.}\label{tab:paley17}
+\smallskip
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ll@{}}
+\toprule
+Structural Component & Explicit Computation in $\F_{17}$ \\
+\midrule
+Quadratic residues $Q_{17}$ & $\{1^2, 2^2, 3^2, 4^2, 5^2, 6^2, 7^2, 8^2\} = \{1, 4, 9, 16, 8, 2, 15, 13\}$ ($|Q_{17}| = 8$) \\
+Non-residues $N_{17} = \F_{17}^\times \setminus Q_{17}$ & $\{3, 5, 6, 7, 10, 11, 12, 14\}$ ($|N_{17}| = 8$) \\
+Symmetry ($-1 \in Q_{17}$) & $-1 \equiv 16 = 4^2 \in Q_{17} \implies (i - j) \in Q_{17} \iff (j - i) \in Q_{17}$ \\
+Colour-flip automorphism (\texttt{paley\_mul3\_flip}) & $3 \in N_{17}$, so $x \mapsto 3x$ maps $Q_{17} \leftrightarrow N_{17}$ bijectively \\
+Common $Q_{17}$-neighbours of $\{0, 1\}$ & $Q_{17} \cap (1 + Q_{17}) = \{1,2,4,8,9,13,15,16\} \cap \{2,3,5,9,10,14,16,0\} = \{2, 9, 16\}$ \\
+Pairwise differences in $\{2, 9, 16\}$ & $9 - 2 = 7 \in N_{17}$, $16 - 9 = 7 \in N_{17}$, $16 - 2 = 14 \in N_{17}$ (zero $Q_{17}$-edges!) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{proposition}[Lexicographic Blow-Up Lower Bound]\label{prop:blowup}
+For every $k \ge 1$ and $t \in \{3, 4\}$, there exists a rainbow-triangle-free $k$-edge-colouring of $K_{N(k, t)}$ containing no monochromatic $K_t$. Consequently, Theorem~\ref{thm:main} is exact: $\gr_k(K_3 : K_t) = N(k, t) + 1$.
+\end{proposition}
+\begin{proof}
+Let $G_t$ be the extremal two-coloured complete graph on $r(t) - 1$ vertices with no monochromatic $K_t$ ($C_5$ on $5$ vertices for $t = 3$; Paley-$17$ on $17$ vertices for $t = 4$). Proceed by induction on $k$:
+\begin{itemize}[leftmargin=1.8em]
+  \item For $k = 1$, colour $K_{t-1}$ monochromatically in colour $1$; it has $t - 1 = N(1, t)$ vertices, no rainbow triangle, and no monochromatic $K_t$.
+  \item For $k = 2$, $G_t$ itself uses $2$ colours on $r(t) - 1 = N(2, t)$ vertices, has no rainbow triangle (only $2$ colours exist), and has no monochromatic $K_t$.
+  \item For $k \ge 3$, take a Gallai $(k - 2)$-colouring $H$ on $N(k - 2, t)$ vertices using colours $\{3, \dots, k\}$ with no monochromatic $K_t$, and form the lexicographic blow-up $G_t[H]$ on $(r(t) - 1) N(k - 2, t) = N(k, t)$ vertices: replace each vertex of $G_t$ by a copy of $H$, and colour all edges between two distinct copies $H_u, H_v$ uniformly with the edge colour of $\{u, v\}$ in $G_t$ (using colours $\{1, 2\}$). Any triangle with vertices in $3$ distinct copies uses only colours $\{1, 2\}$ (not rainbow); any triangle with $2$ vertices in one copy and $1$ in another has two equal inter-copy edges (not rainbow); any triangle inside a single copy inherits rainbow-freeness from $H$. Likewise, any monochromatic clique in colours $\{1, 2\}$ picks at most one vertex per copy (so size $< t$ since $G_t$ is $K_t$-free), and any monochromatic clique in colours $\{3, \dots, k\}$ lies inside a single copy (so size $< t$ since $H$ is $K_t$-free). \qedhere
+\end{itemize}
+\end{proof}
+
+\section{Discussion, Implications, and the Open Regime $t \ge 5$}\label{sec:discussion}
+
+Theorem~\ref{thm:main} completely formalizes the settled half (\texttt{SmallT}) of the Fox--Grinshpun--Pach conjecture without assuming any classical Ramsey number as an axiom. The remaining half, \texttt{LargeT} ($t \ge 5$), sits directly at the frontier of modern Ramsey theory:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Sensitivity to $r(5)$:} Magnant and Schiermeyer~\cite{MagnantSchiermeyer2022} proved that for $t = 5$, if $r(5) = 43$ then the lexicographic bound fails (a non-lexicographic blow-up exceeds $(r(5)-1)^{k/2}$), whereas if $44 \le r(5) \le 48$ then the conjecture holds for $t = 5$. Thus resolving \texttt{LargeT} even at $t = 5$ is intertwined with determining the notoriously open classical Ramsey number $R(5, 5)$.
+  \item \textbf{Reusable formal library:} The Lean~4 proof of \texttt{gallai\_partition}, \texttt{ramsey\_three}, and \texttt{ramsey\_four} (including the complete Paley-graph verification on $\F_{17}$) provides a reusable foundation for formalizing further Gallai--Ramsey theorems for paths, cycles, stars, and asymmetric cliques.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The proof of Theorem~\ref{thm:main} has been formally verified in Lean~4 against \texttt{SmallT} in module \texttt{\footnotesize GallaiRamseyCompleteGraphs}. \Cref{tab:audit-gr} maps each mathematical component to its machine-checked Lean~4 declaration.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and lemma-to-Lean mapping for \texttt{MATH-CO-RAM-0058} (\texttt{regime-t-at-most-4}).}\label{tab:audit-gr}
+\smallskip
+\begin{tabular}{@{}p{0.34\textwidth}p{0.61\textwidth}@{}}
+\toprule
+Artifact / Mathematical Result & Verified Lean~4 Reference \\
+\midrule
+Problem ID \& Track & \texttt{MATH-CO-RAM-0058} (\texttt{regime-t-at-most-4}, status: \texttt{partial}) \\
+Problem Module & \texttt{\footnotesize Boundless.Problems.Curated.GallaiRamseyCompleteGraphs} \\
+Formal Target & \texttt{\footnotesize GallaiRamseyCompleteGraphs.SmallT} \\
+Remaining Open Target & \texttt{\footnotesize GallaiRamseyCompleteGraphs.LargeT} \\
+Proof File \& Commit & \texttt{\small proofs/MATH-CO-RAM-0058.regime-t-at-most-4.lean} (3,771 lines) \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51816368283} \\
+Proposition~\ref{prop:classical-ramsey} ($r(3)=6$, $r(4)=18$) & \texttt{ramsey\_three}, \texttt{c5Col\_no\_k3}, \texttt{ramsey\_three\_four}, \texttt{paley17\_no\_k4}, \texttt{ramsey\_four} \\
+Theorem~\ref{thm:gallai-partition} (Gallai partition) & \texttt{GallaiPart}, \texttt{components\_of\_two\_colors}, \texttt{gallai\_partition} \\
+Lemma~\ref{lem:M-algebra} (Mixed algebra) & \texttt{M3}, \texttt{M}, \texttt{M\_w34\_bounds}, \texttt{M\_w44\_bounds}, \texttt{M\_add\_two\_t} \\
+Lemma~\ref{lem:weights} (Weight bounds) & \texttt{w34}, \texttt{weight\_3\_4\_le\_16}, \texttt{w44}, \texttt{weight\_4\_4\_le\_51} \\
+Theorem~\ref{thm:mixed} \& Theorem~\ref{thm:main} & \texttt{gallai\_mixed\_bound}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
