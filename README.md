@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 201"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 156"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%20201-1d7a47?style=for-the-badge" alt="Verified Proofs: 201"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%20160-1c4169?style=for-the-badge" alt="Preprints: 160"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,14 +35,14 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
   </picture>
 </p>
 
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 201 merged proofs · 156 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,826 Lean 4 stated (53.6%) · 201 merged proofs · 160 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,870 open · 100 partial · 158 claimed · 38 known · 52 solved · 48 refuted · 3 retired
 
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**201 community-verified proof(s) merged** · **52** solved · **100** partial · **48** refuted · **156** PDF preprint(s)
+**201 community-verified proof(s) merged** · **52** solved · **100** partial · **48** refuted · **160** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -122,8 +122,8 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-GE-DG-0008`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0008) | Dudeney's no-three-in-line problem: can $2n$ points always be placed? | `regime-grids-up-to-60` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0008.regime-grids-up-to-60.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51852262594) · [PDF](preprints/MATH-GE-DG-0008-NoThreeInLineUpToSixty-Dec-25-2026/article.pdf) |
 | [`CS-C-CRYP-0014`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0014) | Maximum nonlinearity of balanced Boolean functions in an even number of variables | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-C-CRYP-0014.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51832919854) · [PDF](preprints/CS-C-CRYP-0014-BalancedNonlinearityEightVars-Dec-25-2026/article.pdf) |
 | [`MATH-NT-AC-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-AC-0009) | The lonely runner conjecture | `regime-n-up-to-6` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-AC-0009.regime-n-up-to-6.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51831540785) · [PDF](preprints/MATH-NT-AC-0009-LonelyRunnerUpToSix-Dec-25-2026/article.pdf) |
-| [`CS-B-ROUT-0028`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0028) | Is the integrality ratio of the standard LP relaxation for metric $s$-$t$ path TSP equal to $3… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0028.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51830686705) |
-| [`MATH-GE-DG-0066`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0066) | Does some vertex of every convex $n$-gon have at least $\lfloor n/2\rfloor$ distinct distances… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0066.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51829883260) |
+| [`CS-B-ROUT-0028`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0028) | Is the integrality ratio of the standard LP relaxation for metric $s$-$t$ path TSP equal to $3… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0028.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51830686705) · [PDF](preprints/CS-B-ROUT-0028-PathTspIntegralityUpper-Dec-26-2026/article.pdf) |
+| [`MATH-GE-DG-0066`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0066) | Does some vertex of every convex $n$-gon have at least $\lfloor n/2\rfloor$ distinct distances… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-GE-DG-0066.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51829883260) · [PDF](preprints/MATH-GE-DG-0066-ConvexPolygonVertexDistances-Dec-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
