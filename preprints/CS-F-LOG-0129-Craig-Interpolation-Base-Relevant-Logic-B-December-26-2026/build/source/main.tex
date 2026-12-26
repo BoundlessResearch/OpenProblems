@@ -1,0 +1,627 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{brblue}{RGB}{24,62,115}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{244,247,251}
+\definecolor{braccent}{RGB}{178,62,48}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={A Machine-Verified Proof of the Craig Interpolation Property for the Base Relevant Logic B},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\B}{\mathsf{B}}
+\newcommand{\Bplus}{\mathsf{B}^+}
+\newcommand{\Rlog}{\mathsf{R}}
+\newcommand{\Elog}{\mathsf{E}}
+\newcommand{\Tlog}{\mathsf{T}}
+\newcommand{\FDE}{\mathsf{FDE}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Frm}{\mathrm{Form}}
+\newcommand{\Lit}{\mathrm{Lit}}
+\newcommand{\Atoms}{\mathrm{At}}
+\newcommand{\impDepth}{\mathrm{d}_{\to}}
+\newcommand{\Prov}{\vdash_{\B}}
+\newcommand{\Equiv}{\equiv_{\B}}
+\newcommand{\LeafEntails}{\Vdash_{\mathrm{leaf}}}
+\newcommand{\ImpEntails}{\Vdash_{\to}}
+
+\title{\bfseries A Machine-Verified Proof of the Craig Interpolation Property for the Base Relevant Logic $\mathsf{B}$}
+
+\author{Boundless Research Team\thanks{Problem ID: \texttt{CS-F-LOG-0129} (track: \texttt{whole}, status: \texttt{solved}). Proof and Lean~4 formalization submitted by \texttt{@tonerio} (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic)). Problem formalization by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Verification and report compilation by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); machine-verified in Lean~4 by the Boundless Research Comparator (commit \texttt{61b86604e514}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51926444360}{verification run}). No external sponsors or bounties are associated with this problem. Publication of this verification report under Boundless Research Team does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, or derivative intellectual property under \texttt{AGENTS.txt} \S 8.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and machine-verified Lean~4 proof that the Routley--Meyer base relevant logic $\B$ in the full language $\{\neg, \wedge, \vee, \to\}$ with De Morgan negation enjoys the Craig interpolation property (CIP): whenever $\Prov A \to B$, there exists a formula $C$ built solely from propositional variables occurring in both $A$ and $B$ such that $\Prov A \to C$ and $\Prov C \to B$. While De Martin Polo and Gao~\cite{demartinpolo2026} recently established the CIP for the positive fragment $\Bplus$ via a nested-sequent calculus, the full logic $\B$ with involutive De Morgan negation remained open. Our proof bypasses Gentzen-style cut elimination altogether and instead combines three clean ingredients: (1) normal-form reduction inside the Hilbert system $\B$ into finite disjunctions of conjunctions (DNF) and conjunctions of disjunctions (CNF) over \emph{generalized literals} (atoms, negated atoms, implications, and negated implications) without increasing implication depth or introducing new atoms; (2) a semantic \emph{Leaf Completeness Theorem} built on a custom Routley--Meyer model $\mathcal{M}_{\Gamma,\Delta}$ whose worlds consist of a single regular point, a Routley-star pair $(w_+, w_-)$, and all prime theories of $\B$, proving that every provable leaf implication $\bigwedge \Gamma \to \bigvee \Delta$ satisfies an explicit four-clause structural entailment condition $\Gamma \LeafEntails \Delta$; and (3) strong induction on the maximum implication depth $\max(\impDepth(A), \impDepth(B))$, which lifts interpolants across positive and negative implication witnesses via finite conjunctive and disjunctive combinations. The entire argument is formalized from scratch in Lean~4 without extra axioms in \texttt{proofs/CS-F-LOG-0129.whole.lean} (1,795 lines, 131 declarations), completely resolving \texttt{CS-F-LOG-0129}.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+The \emph{Craig interpolation property} (CIP), introduced by William Craig~\cite{craig1957} for classical first-order logic, is one of the central structural benchmarks in non-classical proof theory and algebraic logic. A propositional logic $\mathsf{L}$ with implication $\to$ has the CIP if whenever $\vdash_{\mathsf{L}} A \to B$, there exists a formula $C$ (an \emph{interpolant}) whose propositional variables all belong to $\Atoms(A) \cap \Atoms(B)$ such that $\vdash_{\mathsf{L}} A \to C$ and $\vdash_{\mathsf{L}} C \to B$. In relevant logics---where no truth constants $\top, \bot$ are present and the \emph{variable-sharing property} (VSP) holds~\cite{belnap1960,andersonbelnap1975}---the CIP is a sharp strengthening of variable sharing: not only must $A$ and $B$ share at least one propositional variable whenever $\vdash_{\mathsf{L}} A \to B$, the entire deductive bridge from $A$ to $B$ must factor through the shared vocabulary alone.
+
+Historically, interpolation in relevant logics has proved unexpectedly subtle and often negative. In a celebrated result, Urquhart~\cite{urquhart1993} demonstrated that the flagship relevant logics $\Rlog$, $\Elog$, and $\Tlog$ all \emph{fail} to have the Craig interpolation property, refuting earlier hopes based on algebraic amalgamation analogies~\cite{maksimova1977}. Subsequent work---including recent investigations of extensions of $\Rlog$ by Fussner and Tedder~\cite{fussnertedd2025}---has mapped out a rich landscape of failures and isolated successes among substructural logics~\cite{restall2000}.
+
+At the very bottom of the Routley--Meyer hierarchy of relevant logics~\cite{routleymeyer1973,routley1982,dunn1986} sits the \emph{basic relevant logic} $\B$. Its Hilbert calculus equips a distributive lattice with involutive De Morgan negation ($\neg\neg A \leftrightarrow A$, contraposition) and a minimal residuated-like arrow satisfying only identity, conjunction/disjunction distribution over the arrow, and the affixing rule. Because $\B$ lacks contraction, prefixing, suffixing, assertion, and permutation, its Routley--Meyer relational semantics requires \emph{no} frame postulates beyond monotonicity of the ternary accessibility relation $R$ and the involution properties of the Routley star $^*$.
+
+Recently, De Martin Polo and Gao~\cite{demartinpolo2026} observed in Section~5 of their work on nested sequents for weak relevant logics that whether $\B$ and its positive fragment $\Bplus$ have the CIP remained open. They proceeded to prove the CIP for the positive fragment $\Bplus$ using a Maehara-style splitting argument on a nested-sequent calculus, while explicitly noting in Section~6 that their calculus did not cover the full logic $\B$ with De Morgan negation. This left open problem \texttt{CS-F-LOG-0129} in the Boundless Research \texttt{OpenProblems} catalogue: does full $\B$ possess the Craig interpolation property?
+
+\begin{theorem}[Main Verified Result: Craig Interpolation for $\B$]\label{thm:main}
+For all formulas $A, B \in \Frm$ in the language $\{\neg, \wedge, \vee, \to\}$, if $\Prov A \to B$, then there exists a formula $C \in \Frm$ such that
+\begin{equation}\label{eq:cip}
+\Prov A \to C, \qquad \Prov C \to B, \qquad \text{and} \qquad \Atoms(C) \subseteq \Atoms(A) \cap \Atoms(B).
+\end{equation}
+\end{theorem}
+
+\subsection{Why Naive Syntactic Approaches Struggle and How Our Proof Works}
+
+Two obstacles historically hindered a direct proof of Theorem~\ref{thm:main}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Failure of simple Gentzen cut elimination with De Morgan negation.} In $\Bplus$, a nested-sequent calculus tracks ternary accessibility cleanly because negation does not invert polarity across worlds. Adding De Morgan negation introduces the Routley star $^*$ into relational semantics, which reverses the hereditary preorder ($\le$) and couples positive and negative occurrences of implications inside a single sequent. Designing a cut-free display or nested calculus with a Maehara partition invariant for full $\B$ is technically delicate.
+  \item \textbf{Interaction between negation and implication.} In $\B$, $\neg(X \to Y)$ is \emph{not} equivalent to $X \wedge \neg Y$ (unlike classical logic), nor does $\neg$ push past $\to$. Instead, $\neg$ pushes smoothly past $\wedge$, $\vee$, and $\neg$ (via De Morgan laws and double negation), terminating precisely at atoms $p$, negated atoms $\neg p$, positive implications $X \to Y$, and negated implications $\neg(X \to Y)$.
+\end{enumerate}
+
+The key insight of our proof is that \emph{implication depth} $\impDepth(F)$ cleanly stratifies the logic $\B$ once every formula is placed in distributive normal form over these four classes of \emph{generalized literals}. Specifically:
+\begin{itemize}[leftmargin=2em]
+  \item Because $\B$ contains full distributive-lattice and De Morgan laws, every formula $A$ is $\B$-equivalent to a finite disjunction of finite conjunctions of generalized literals ($\mathrm{toDNF}$), and every $B$ is $\B$-equivalent to a finite conjunction of finite disjunctions of generalized literals ($\mathrm{toCNF}$), with no increase in $\impDepth$ and no new atoms.
+  \item Proving the CIP for $A \to B$ reduces via finite conjunctive and disjunctive interpolant combination (\texttt{combine\_disj\_interpolants}, \texttt{combine\_conj\_interpolants}) to proving the CIP for every \emph{leaf implication} $\bigwedge \Gamma \to \bigvee \Delta$, where $\Gamma, \Delta$ are nonempty lists of generalized literals.
+  \item To analyze $\Prov \bigwedge \Gamma \to \bigvee \Delta$ without a cut-free sequent calculus, we construct a single bespoke Routley--Meyer model $\mathcal{M}_{\Gamma,\Delta}$ (\texttt{leafModel}) whose worlds adjoin a regular point $\mathsf{reg}$ and a star-dual pair $(w_+, w_-)$ to the canonical prime-theory frame of $\B$. Soundness of $\B$ in $\mathcal{M}_{\Gamma,\Delta}$ immediately proves our \textbf{Leaf Completeness Theorem} (\Cref{thm:leaf-completeness}): if $\Prov \bigwedge \Gamma \to \bigvee \Delta$, then either $\Gamma$ and $\Delta$ share a positive or negative atom, or some positive implication $C \to D \in \Delta$ is entailed by the positive implications in $\Gamma$ (via a finite disjunctive-conjunctive condition $\ImpEntails$), or dually some negated implication $\neg(U \to V) \in \Gamma$ is entailed by the negated implications in $\Delta$.
+  \item In the implication cases, every formula appearing inside the $\ImpEntails$ witness has \emph{strictly smaller} implication depth than $\max(\impDepth(\bigwedge \Gamma), \impDepth(\bigvee \Delta))$. Applying the induction hypothesis to each sub-implication and reassembling the resulting interpolants using affixing, contraposition, and lattice distribution produces a valid interpolant for $\bigwedge \Gamma \to \bigvee \Delta$.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{\begin{tikzpicture}[
+  box/.style={draw=brblue!80, fill=brlight, rounded corners=3pt, minimum height=0.95cm, text width=3.2cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick, brblue}
+]
+  \node[box] (inp) {$\Prov A \to B$\\$\max(\impDepth(A),\impDepth(B))\le d$};
+  \node[box, right=1.0cm of inp] (nf) {Normal Forms\\$A \Equiv \bigvee_i \bigwedge \Gamma_i$\\$B \Equiv \bigwedge_j \bigvee \Delta_j$};
+  \node[box, right=1.0cm of nf] (leaf) {Leaf Completeness\\$\mathcal{M}_{\Gamma_i,\Delta_j}$ Soundness\\$\implies \Gamma_i \LeafEntails \Delta_j$};
+  \node[box, below=1.0cm of leaf] (cases) {4 Leaf Clauses\\Atom / $\neg$Atom /\\$\ImpEntails^+$ / $\ImpEntails^-$};
+  \node[box, left=1.0cm of cases] (ih) {Strong IH at $< d$\\Interpolants for\\$C \to \bigvee \bigwedge X_r$ \& $\bigwedge Y_r \to D$};
+  \node[box, left=1.0cm of ih] (comb) {Reassembly\\Affixing / Contrap.\\Lattice Combination\\$\implies C$ for $A \to B$};
+
+  \draw[arrow] (inp) -- (nf);
+  \draw[arrow] (nf) -- (leaf);
+  \draw[arrow] (leaf) -- (cases);
+  \draw[arrow] (cases) -- (ih);
+  \draw[arrow] (ih) -- (comb);
+\end{tikzpicture}}
+\caption{High-level architecture of the depth-inductive proof of Craig interpolation for $\B$ in \texttt{proofs/CS-F-LOG-0129.whole.lean}.}
+\label{fig:architecture}
+\end{figure}
+
+\section{Formal Specification and Derived Calculus of $\B$}\label{sec:hilbert}
+
+We begin by recording the exact syntax and Hilbert system formalized in \texttt{Boundless.Problems.Curated.RelevantLogicB\-CraigInterpolation}.
+
+\begin{definition}[Formulas, Atoms, and Implication Depth]\label{def:form}
+The inductive type \texttt{Form} of propositional formulas over countably many propositional variables $\N$ is generated by the grammar
+\[
+F \Coloneqq p_n \;\mid\; \neg F \;\mid\; F_1 \wedge F_2 \;\mid\; F_1 \vee F_2 \;\mid\; F_1 \to F_2 \qquad (n \in \N).
+\]
+The list of occurring atoms $\Atoms(F)$ (\texttt{Form.atoms}) and the \emph{implication depth} $\impDepth(F)$ (\texttt{impDepth}) are defined recursively by:
+\begin{align*}
+\impDepth(p_n) &= 0, & \impDepth(\neg F) &= \impDepth(F), \\
+\impDepth(F_1 \wedge F_2) &= \max(\impDepth(F_1), \impDepth(F_2)), & \impDepth(F_1 \vee F_2) &= \max(\impDepth(F_1), \impDepth(F_2)), \\
+\impDepth(F_1 \to F_2) &= \max(\impDepth(F_1), \impDepth(F_2)) + 1. & &
+\end{align*}
+\end{definition}
+
+\begin{definition}[Hilbert System for $\B$]\label{def:hilbert}
+The provability predicate $\Prov F$ (\texttt{Prov F}) is the least predicate closed under the following ten axiom schemes and four inference rules:
+\begin{enumerate}[label=(A\arabic*),leftmargin=2.8em]
+  \item $A \to A$ \hfill (\texttt{Prov.id})
+  \item $A \wedge B \to A$ \hfill (\texttt{Prov.conjElimL})
+  \item $A \wedge B \to B$ \hfill (\texttt{Prov.conjElimR})
+  \item $(A \to B) \wedge (A \to C) \to (A \to B \wedge C)$ \hfill (\texttt{Prov.conjIntro})
+  \item $A \to A \vee B$ \hfill (\texttt{Prov.disjIntroL})
+  \item $B \to A \vee B$ \hfill (\texttt{Prov.disjIntroR})
+  \item $(A \to C) \wedge (B \to C) \to (A \vee B \to C)$ \hfill (\texttt{Prov.disjElim})
+  \item $A \wedge (B \vee C) \to (A \wedge B) \vee (A \wedge C)$ \hfill (\texttt{Prov.distrib})
+  \item $\neg\neg A \to A$ \hfill (\texttt{Prov.dne})
+  \item $A \to \neg\neg A$ \hfill (\texttt{Prov.dni})
+\end{enumerate}
+\begin{enumerate}[label=(R\arabic*),leftmargin=2.8em]
+  \item \emph{Modus Ponens} (\texttt{Prov.mp}): from $\Prov A$ and $\Prov A \to B$, infer $\Prov B$.
+  \item \emph{Adjunction} (\texttt{Prov.adj}): from $\Prov A$ and $\Prov B$, infer $\Prov A \wedge B$.
+  \item \emph{Affixing} (\texttt{Prov.affix}): from $\Prov A \to B$ and $\Prov C \to D$, infer $\Prov (B \to C) \to (A \to D)$.
+  \item \emph{Contraposition} (\texttt{Prov.contrap}): from $\Prov A \to B$, infer $\Prov \neg B \to \neg A$.
+\end{enumerate}
+\end{definition}
+
+We write $A \Equiv B$ (\texttt{Equiv A B}) for the conjunction $\Prov A \to B$ and $\Prov B \to A$. Notice that $\B$ has no rule of substitution explicitly listed because the axiom schemes are polymorphic over all formulas. From Definition~\ref{def:hilbert}, the Lean section \texttt{HilbertB} (lines~7--145) establishes all standard distributive De Morgan lattice laws as derived rules.
+
+\begin{proposition}[Derived Lattice and De Morgan Rules in $\B$]\label{prop:hilbert-derived}
+The relation $\Equiv$ is a congruence with respect to $\wedge, \vee, \neg, \to$. In particular, for all $A, B, C, D \in \Frm$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Transitivity} (\texttt{imp\_trans}): if $\Prov A \to B$ and $\Prov B \to C$, then $\Prov A \to C$.
+  \item \textbf{Lattice rules}: if $\Prov A \to B$ and $\Prov A \to C$, then $\Prov A \to B \wedge C$ (\texttt{conjIntro\_rule}); if $\Prov A \to C$ and $\Prov B \to C$, then $\Prov A \vee B \to C$ (\texttt{disjElim\_rule}). Both $\wedge$ and $\vee$ are monotonic, commutative, associative, and mutually distributive up to $\Equiv$.
+  \item \textbf{De Morgan laws}:
+  \[
+  \neg(A \wedge B) \Equiv \neg A \vee \neg B, \qquad \neg(A \vee B) \Equiv \neg A \wedge \neg B, \qquad \neg\neg A \Equiv A.
+  \]
+  \item \textbf{Arrow monotonicity} (\texttt{Equiv.imp}): if $A \Equiv C$ and $B \Equiv D$, then $(A \to B) \Equiv (C \to D)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For transitivity, given $\Prov A \to B$ and $\Prov B \to C$, applying \texttt{Prov.affix} to $\Prov A \to B$ and $\Prov C \to C$ (\texttt{Prov.id}) yields $\Prov (B \to C) \to (A \to C)$; one application of \texttt{Prov.mp} with $\Prov B \to C$ yields $\Prov A \to C$. For \texttt{conjIntro\_rule}, combine $\Prov A \to B$ and $\Prov A \to C$ via \texttt{Prov.adj} and apply \texttt{Prov.mp} to (A4); \texttt{disjElim\_rule} is dual using (A7). Commutativity and associativity of $\wedge, \vee$ follow directly from (A2), (A3), (A5), (A6), \texttt{conjIntro\_rule}, and \texttt{disjElim\_rule}.
+
+For the first De Morgan law $\neg(A \wedge B) \Equiv \neg A \vee \neg B$: contraposing (A2) and (A3) yields $\Prov \neg A \to \neg(A \wedge B)$ and $\Prov \neg B \to \neg(A \wedge B)$, so \texttt{disjElim\_rule} gives $\Prov \neg A \vee \neg B \to \neg(A \wedge B)$. Conversely, contraposing (A5) and (A6) applied to $\neg A, \neg B$ yields $\Prov \neg(\neg A \vee \neg B) \to \neg\neg A$ and $\Prov \neg(\neg A \vee \neg B) \to \neg\neg B$; composing with (A9) and \texttt{conjIntro\_rule} gives $\Prov \neg(\neg A \vee \neg B) \to A \wedge B$. Contraposing once more and composing with (A9) yields $\Prov \neg(A \wedge B) \to \neg A \vee \neg B$. The second De Morgan law is proved dually using (A5), (A6), (A9), and (A10). Finally, arrow congruence follows from two applications of \texttt{Prov.affix}.
+\end{proof}
+
+\subsection{Finite List Conjunctions and Disjunctions}
+
+Because $\B$ has no truth constants $\top$ or $\bot$, all list-level connectives must operate on \emph{nonempty} lists. In section \texttt{ListConnectives} (lines~146--340), the formalization defines right-nested conjunction $\bigwedge L$ (\texttt{conjForm}) and disjunction $\bigvee L$ (\texttt{disjForm}) on lists of formulas, with a dummy fallback $\texttt{.atom 0}$ on the empty list (never reached because nonemptiness is carried as an explicit invariant throughout).
+
+\begin{lemma}[List Connective Properties]\label{lem:list-conn}
+Let $L, L_1, L_2$ be nonempty lists of formulas.
+\begin{enumerate}[leftmargin=2em]
+  \item If $A \in L$, then $\Prov \bigwedge L \to A$ and $\Prov A \to \bigvee L$.
+  \item If $\Prov G \to A$ for every $A \in L$, then $\Prov G \to \bigwedge L$ (\texttt{prov\_imp\_conj\_list}).
+  \item If $\Prov A \to J$ for every $A \in L$, then $\Prov \bigvee L \to J$ (\texttt{prov\_imp\_disj\_list}).
+  \item Append identities: $(\bigwedge L_1) \wedge (\bigwedge L_2) \Equiv \bigwedge (L_1 \mathbin{+\!+} L_2)$ and $(\bigvee L_1) \vee (\bigvee L_2) \Equiv \bigvee (L_1 \mathbin{+\!+} L_2)$.
+  \item Atom and depth preservation: every atom in $\bigwedge L$ or $\bigvee L$ belongs to some $A \in L$, and $\impDepth(\bigwedge L), \impDepth(\bigvee L) \le \max_{A \in L} \impDepth(A)$.
+\end{enumerate}
+\end{lemma}
+
+\section{Generalized Literals and Depth-Preserving Normal Forms}\label{sec:normal-forms}
+
+In classical logic, pushing negations inward stops at atoms and negated atoms. In $\B$, implication cannot be eliminated in favor of $\neg$ and $\vee$, so negation pushes inward until it encounters either an atom or an implication. This motivates the four-constructor type \texttt{Lit} (lines~341--687).
+
+\begin{definition}[Generalized Literals]\label{def:lit}
+A \emph{generalized literal} $\ell \in \Lit$ is one of four forms:
+\[
+\Lit \Coloneqq p_n \;\mid\; \neg p_n \;\mid\; (X \to Y) \;\mid\; \neg(X \to Y),
+\]
+with canonical embedding $\ell^{\flat} \in \Frm$ (\texttt{Lit.toForm}) and involutive literal negation $\overline{\ell}$ (\texttt{Lit.neg}):
+\[
+\overline{p_n} = \neg p_n, \qquad \overline{\neg p_n} = p_n, \qquad \overline{X \to Y} = \neg(X \to Y), \qquad \overline{\neg(X \to Y)} = X \to Y.
+\]
+\end{definition}
+
+Using double-negation equivalence (A9)--(A10), every literal satisfies $\neg (\ell^{\flat}) \Equiv (\overline{\ell})^{\flat}$ (\texttt{Lit.neg\_equiv}), while preserving both $\Atoms$ and $\impDepth$ identically.
+
+For nonempty lists of literals $\Gamma, \Delta$, we write $\bigwedge \Gamma \coloneqq \texttt{clauseConj}\ \Gamma$ and $\bigvee \Delta \coloneqq \texttt{clauseDisj}\ \Delta$. For a nonempty list of nonempty literal clauses $\mathcal{C} = [\Gamma_1, \dots, \Gamma_k]$, we set $\mathrm{DNF}(\mathcal{C}) \coloneqq \bigvee_{i=1}^k \bigwedge \Gamma_i$ and $\mathrm{CNF}(\mathcal{C}) \coloneqq \bigwedge_{i=1}^k \bigvee \Gamma_i$.
+
+\begin{definition}[Polarity-Indexed DNF and Dual CNF]\label{def:todnf}
+Define $\mathrm{toDNF} : \{\top, \bot\} \times \Frm \to \mathrm{List}(\mathrm{List}(\Lit))$ recursively by:
+\begin{align*}
+\mathrm{toDNF}(\top, p_n) &= [[p_n]], & \mathrm{toDNF}(\bot, p_n) &= [[\neg p_n]], \\
+\mathrm{toDNF}(\top, X \to Y) &= [[X \to Y]], & \mathrm{toDNF}(\bot, X \to Y) &= [[\neg(X \to Y)]], \\
+\mathrm{toDNF}(\mathit{pol}, \neg F) &= \mathrm{toDNF}(\neg \mathit{pol}, F), & & \\
+\mathrm{toDNF}(\top, F_1 \vee F_2) &= \mathrm{toDNF}(\top, F_1) \mathbin{+\!+} \mathrm{toDNF}(\top, F_2), \\
+\mathrm{toDNF}(\bot, F_1 \wedge F_2) &= \mathrm{toDNF}(\bot, F_1) \mathbin{+\!+} \mathrm{toDNF}(\bot, F_2), \\
+\mathrm{toDNF}(\top, F_1 \wedge F_2) &= \mathrm{toDNF}(\top, F_1) \otimes \mathrm{toDNF}(\top, F_2), \\
+\mathrm{toDNF}(\bot, F_1 \vee F_2) &= \mathrm{toDNF}(\bot, F_1) \otimes \mathrm{toDNF}(\bot, F_2),
+\end{align*}
+where $\mathcal{C}_1 \otimes \mathcal{C}_2 \coloneqq [\Gamma_1 \mathbin{+\!+} \Gamma_2 \mid \Gamma_1 \in \mathcal{C}_1,\; \Gamma_2 \in \mathcal{C}_2]$ (\texttt{crossAppend}). Define the CNF transformation via De Morgan duality:
+\[
+\mathrm{toCNF}(F) \coloneqq \bigl[\,\overline{\Gamma} \;\big|\; \Gamma \in \mathrm{toDNF}(\bot, F)\,\bigr], \qquad \overline{\Gamma} \coloneqq [\overline{\ell} \mid \ell \in \Gamma].
+\]
+\end{definition}
+
+\begin{proposition}[Normal-Form Soundness and Invariants]\label{prop:nf}
+For every formula $F \in \Frm$ and polarity $\mathit{pol} \in \{\top, \bot\}$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Nonemptiness} (\texttt{toDNF\_nonempty}, \texttt{toCNF\_nonempty}): $\mathrm{toDNF}(\mathit{pol}, F)$ and $\mathrm{toCNF}(F)$ are nonempty lists of nonempty clauses.
+  \item \textbf{$\B$-Equivalence} (\texttt{toDNF\_equiv}, \texttt{toCNF\_equiv}):
+  \[
+  F \Equiv \mathrm{DNF}(\mathrm{toDNF}(\top, F)), \qquad \neg F \Equiv \mathrm{DNF}(\mathrm{toDNF}(\bot, F)), \qquad F \Equiv \mathrm{CNF}(\mathrm{toCNF}(F)).
+  \]
+  \item \textbf{Atom and Depth Bounds} (\texttt{toDNF\_atoms}, \texttt{toDNF\_impDepth}, \texttt{toCNF\_atoms}, \texttt{toCNF\_impDepth}): every literal $\ell$ occurring in any clause of $\mathrm{toDNF}(\mathit{pol}, F)$ or $\mathrm{toCNF}(F)$ satisfies $\Atoms(\ell^{\flat}) \subseteq \Atoms(F)$ and $\impDepth(\ell^{\flat}) \le \impDepth(F)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+All claims for $\mathrm{toDNF}$ follow by structural induction on $F$ simultaneously for both polarities. The key algebraic step is \texttt{dnfForm\_crossAppend}, which proves $\mathrm{DNF}(\mathcal{C}_1) \wedge \mathrm{DNF}(\mathcal{C}_2) \Equiv \mathrm{DNF}(\mathcal{C}_1 \otimes \mathcal{C}_2)$ by iterating the distribution axiom (A8) over both clause lists. For $\mathrm{toCNF}(F)$, we use $\neg F \Equiv \bigvee_{\Gamma \in \mathrm{toDNF}(\bot, F)} \bigwedge \Gamma$; contraposing and applying De Morgan laws inside $\B$ yields
+\[
+F \Equiv \neg\neg F \Equiv \neg\Bigl(\bigvee_{\Gamma} \bigwedge_{\ell \in \Gamma} \ell^{\flat}\Bigr) \Equiv \bigwedge_{\Gamma} \bigvee_{\ell \in \Gamma} \neg(\ell^{\flat}) \Equiv \bigwedge_{\Gamma} \bigvee_{\ell \in \Gamma} (\overline{\ell})^{\flat} = \mathrm{CNF}(\mathrm{toCNF}(F)).
+\]
+Atom and implication-depth bounds transfer directly because $\overline{\ell}$ preserves both $\Atoms$ and $\impDepth$.
+\end{proof}
+
+\begin{example}[Worked Normal-Form Reduction]\label{ex:nf}
+Consider $A = \neg\bigl((p \to q) \vee \neg(q \wedge r)\bigr)$ and $B = \neg\bigl(\neg(p \to r) \wedge (r \to s)\bigr)$. Pushing negation inward gives
+\[
+\mathrm{toDNF}(\top, A) = \bigl[[\neg(p \to q),\, q,\, r]\bigr], \qquad \mathrm{toCNF}(B) = \bigl[[p \to r,\, \neg(r \to s)]\bigr].
+\]
+Both have $\impDepth = 1$, and neither transformation introduces atoms outside $\{p,q,r\}$ or $\{p,r,s\}$. The single leaf implication is $\neg(p \to q) \wedge q \wedge r \to (p \to r) \vee \neg(r \to s)$.
+\end{example}
+
+\section{Routley--Meyer Semantics and Prime-Theory Extension}\label{sec:rm}
+
+To analyze provable leaf implications $\Prov \bigwedge \Gamma \to \bigvee \Delta$, we pass to the Routley--Meyer relational semantics for $\B$ (sections \texttt{RoutleyMeyer}, \texttt{CountableEnumeration}, and \texttt{PrimeTheories}, lines~688--1157).
+
+\begin{definition}[Routley--Meyer Model for $\B$]\label{def:rm-model}
+A \emph{Routley--Meyer model} $\mathcal{M} = (W, \le, N, R, ^*, V)$ (\texttt{RMModel}) consists of:
+\begin{itemize}[leftmargin=2em]
+  \item a carrier set $W$ of worlds equipped with a preorder $\le$ (reflexive and transitive);
+  \item a nonempty subset $N \subseteq W$ of \emph{regular} (normal) worlds;
+  \item a ternary accessibility relation $R \subseteq W^3$ that is antitone in its first and second arguments and monotone in its third argument with respect to $\le$, and satisfies the regularity condition
+  \[
+  \forall w \in N,\; \forall x, y \in W, \qquad R(w, x, y) \iff x \le y;
+  \]
+  \item an involutive order-reversing map $^* : W \to W$ (i.e., $w^{**} = w$ and $u \le v \implies v^* \le u^*$);
+  \item a valuation $V : \N \times W \to \mathrm{Prop}$ that is upward closed along $\le$ ($u \le v \wedge V(p, u) \implies V(p, v)$).
+\end{itemize}
+Satisfaction $\mathcal{M}, w \models F$ (\texttt{Sat M w F}) is defined recursively by:
+\begin{align*}
+w \models p_n &\iff V(n, w), & w \models \neg F &\iff w^* \not\models F, \\
+w \models F_1 \wedge F_2 &\iff w \models F_1 \text{ and } w \models F_2, & w \models F_1 \vee F_2 &\iff w \models F_1 \text{ or } w \models F_2, \\
+w \models F_1 \to F_2 &\iff \forall x, y \in W,\; \bigl(R(w, x, y) \wedge x \models F_1 \implies y \models F_2\bigr). & &
+\end{align*}
+A formula $F$ is \emph{valid} in $\mathcal{M}$ (\texttt{Valid M F}) if $w \models F$ for every regular world $w \in N$.
+\end{definition}
+
+\begin{proposition}[Hereditary Monotonicity and Soundness]\label{prop:soundness}
+In every Routley--Meyer model $\mathcal{M}$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Heredity} (\texttt{Sat\_mono}): if $u \le v$ and $u \models F$, then $v \models F$.
+  \item \textbf{Implication validity} (\texttt{valid\_imp\_iff}): $\mathcal{M} \models A \to B$ if and only if $\forall x \in W$, $x \models A \implies x \models B$.
+  \item \textbf{Soundness} (\texttt{soundness}): if $\Prov F$, then $\mathcal{M} \models F$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Heredity follows by structural induction on $F$, using order-reversal of $^*$ in the negation case and antitonicity of $R$ in its first argument in the implication case. For \texttt{valid\_imp\_iff}, regularity gives $R(w, x, y) \iff x \le y$ for $w \in N$; combined with reflexivity and heredity, $(\forall x, y,\; x \le y \wedge x \models A \implies y \models B) \iff (\forall x,\; x \models A \implies x \models B)$. Soundness is verified by induction on \texttt{Prov F}: every axiom (A1)--(A10) reduces via \texttt{valid\_imp\_iff} to elementary set-theoretic properties of $\wedge, \vee, ^*$ (with $w^{**} = w$ validating (A9)--(A10)), modus ponens uses $R(w, w, w)$ (from $w \le w$), adjunction is immediate, affixing uses antitonicity/monotonicity of $R$ in the second and third arguments, and contraposition uses $w^{**} = w$ together with \texttt{valid\_imp\_iff}.
+\end{proof}
+
+\subsection{Prime Theories and Belnap's Prime-Extension Lemma}
+
+To build canonical countermodels for unprovable implications, we use \emph{prime theories} of $\B$.
+
+\begin{definition}[Theories, Disjunction-Closed Sets, and Prime Theories]\label{def:prime}
+A set of formulas $T \subseteq \Frm$ is a \emph{$\B$-theory} (\texttt{IsTheory}) if it is closed under $\B$-implication ($A \in T$ and $\Prov A \to B \implies B \in T$) and adjunction ($A, B \in T \implies A \wedge B \in T$). A set $U \subseteq \Frm$ is \emph{disjunction-closed} (\texttt{IsDisjClosed}) if $A, B \in U \implies A \vee B \in U$. A \emph{prime theory} (\texttt{PrimeTheory}) is a $\B$-theory $T$ satisfying the disjunction property: $A \vee B \in T \implies A \in T \text{ or } B \in T$.
+\end{definition}
+
+Note that in relevant logic $\B$, theories are allowed to be empty or inconsistent (i.e., containing both $A$ and $\neg A$); this is precisely what enables the Routley star on prime theories:
+\[
+T^* \coloneqq \{ F \in \Frm \mid \neg F \notin T \} \qquad (\texttt{PrimeTheory.star}).
+\]
+It is straightforward to verify (using De Morgan laws, contraposition, and double negation) that $T^*$ is again a prime theory, $T^{**} = T$, and $T_1 \subseteq T_2 \implies T_2^* \subseteq T_1^*$.
+
+\begin{lemma}[Prime Extension Lemma, \texttt{prime\_extension}]\label{lem:prime-ext}
+Let $T_0 \subseteq \Frm$ be a $\B$-theory and $U_0 \subseteq \Frm$ be a disjunction-closed set such that $T_0 \cap U_0 = \emptyset$. Then there exists a prime theory $T$ such that $T_0 \subseteq T$ and $T \cap U_0 = \emptyset$.
+\end{lemma}
+
+\begin{proof}
+Since $\Frm$ is countable, section \texttt{CountableEnumeration} (lines~808--938) constructs an explicit surjective enumeration $\mathrm{enum} : \N \to \Frm$ via Cantor pairing. We build an increasing chain of $\B$-theories $T_0 \subseteq T_1 \subseteq T_2 \subseteq \cdots$ all disjoint from $U_0$: at step $n$ with formula $F_n = \mathrm{enum}(n)$, let $T_n^+ = \{ Z \mid \Prov F_n \to Z \text{ or } \exists X \in T_n,\; \Prov X \wedge F_n \to Z \}$ be the least $\B$-theory extending $T_n \cup \{F_n\}$. Set $T_{n+1} = T_n^+$ if $T_n^+ \cap U_0 = \emptyset$, and $T_{n+1} = T_n$ otherwise. Letting $T = \bigcup_{n \in \N} T_n$, clearly $T$ is a $\B$-theory extending $T_0$ and disjoint from $U_0$.
+
+To verify primeness, suppose $A \vee B \in T$ with $A \notin T$ and $B \notin T$. Then $A$ was rejected at some stage $m$ and $B$ at some stage $k$, so there exist $X_1, X_2 \in T$ and $U_1, U_2 \in U_0$ such that (letting $X = X_1 \wedge X_2 \in T$, or dropping $X$ if absent) $\Prov X \wedge A \to U_1$ and $\Prov X \wedge B \to U_2$. By distribution (A8) and \texttt{disjElim\_rule},
+\[
+\Prov X \wedge (A \vee B) \to (X \wedge A) \vee (X \wedge B) \to U_1 \vee U_2.
+\]
+Since $X \in T$ and $A \vee B \in T$, adjunction gives $X \wedge (A \vee B) \in T$, hence $U_1 \vee U_2 \in T$. Because $U_0$ is disjunction-closed, $U_1 \vee U_2 \in U_0$, contradicting $T \cap U_0 = \emptyset$.
+\end{proof}
+
+\section{The Leaf Completeness Theorem}\label{sec:leaf}
+
+We now present the centerpiece of the proof: a semantic characterization of all provable leaf implications $\Prov \bigwedge \Gamma \to \bigvee \Delta$ (section \texttt{LeafCompleteness}, lines~1158--1459).
+
+Given a list of generalized literals $L$, let
+\[
+\mathrm{posImps}(L) \coloneqq [(X, Y) \mid (X \to Y) \in L], \qquad \mathrm{negImps}(L) \coloneqq [(X, Y) \mid \neg(X \to Y) \in L].
+\]
+
+\begin{definition}[Implication Entailment $\ImpEntails$ and Leaf Entailment $\LeafEntails$]\label{def:leaf-entails}
+Let $P$ be a list of pairs of formulas $(X_i, Y_i)$, and let $C, D \in \Frm$.
+\begin{enumerate}[leftmargin=2em]
+  \item A nonempty list $S \subseteq P$ is a \emph{bad subset} for $(P, D)$ (\texttt{BadSubset P D S}) if
+  \[
+  \Prov \bigwedge_{(X, Y) \in S} Y \;\to\; D.
+  \]
+  \item We say $P$ \emph{implicationally entails} $(C, D)$, written $P \ImpEntails (C, D)$ (\texttt{ImpEntails P C D}), if there exists a nonempty finite family $\mathcal{S} = [S_1, \dots, S_k]$ of bad subsets for $(P, D)$ such that
+  \begin{equation}\label{eq:imp-entails}
+  \Prov C \;\to\; \bigvee_{r=1}^k \bigwedge_{(X, Y) \in S_r} X.
+  \end{equation}
+  \item For lists of generalized literals $\Gamma, \Delta$, we write $\Gamma \LeafEntails \Delta$ (\texttt{LeafEntails}) if at least one of the following four conditions holds:
+  \begin{enumerate}[label=(\roman*),leftmargin=2em]
+    \item $\exists p \in \N,\; p \in \Gamma \text{ and } p \in \Delta$;
+    \item $\exists p \in \N,\; \neg p \in \Gamma \text{ and } \neg p \in \Delta$;
+    \item $\exists (C \to D) \in \Delta$ such that $\mathrm{posImps}(\Gamma) \ImpEntails (C, D)$;
+    \item $\exists \neg(U \to V) \in \Gamma$ such that $\mathrm{negImps}(\Delta) \ImpEntails (U, V)$.
+  \end{enumerate}
+\end{enumerate}
+\end{definition}
+
+Why is Definition~\ref{def:leaf-entails}(2) the exact right condition? Intuitively, in a Routley--Meyer model, a world $w$ satisfying every $X_i \to Y_i \in P$ forces $C \to D$ whenever for every pair of prime theories $(T_1, T_2)$ linked by $R(w, T_1, T_2)$ (meaning $\forall (X, Y) \in P,\; X \in T_1 \implies Y \in T_2$), we have $C \in T_1 \implies D \in T_2$. The next lemma shows that failure of $P \ImpEntails (C, D)$ is witnessed precisely by such a pair $(T_1, T_2)$.
+
+\begin{lemma}[Implication Refutation Lemma, \texttt{imp\_refute}]\label{lem:imp-refute}
+If $\neg\bigl(P \ImpEntails (C, D)\bigr)$, then there exist prime theories $T_1, T_2$ such that:
+\begin{enumerate}[leftmargin=2em]
+  \item $\forall (X, Y) \in P$, if $X \in T_1$ then $Y \in T_2$;
+  \item $C \in T_1$ and $D \notin T_2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Define $T_{1,0} \coloneqq \{ Z \mid \Prov C \to Z \}$ and $U_1 \coloneqq \{ Z \mid P \ImpEntails (Z, D) \}$. Clearly $T_{1,0}$ is a $\B$-theory. Moreover, $U_1$ is disjunction-closed: if $\mathcal{S}_1$ witnesses $P \ImpEntails (Z_1, D)$ and $\mathcal{S}_2$ witnesses $P \ImpEntails (Z_2, D)$, then the concatenated family $\mathcal{S}_1 \mathbin{+\!+} \mathcal{S}_2$ witnesses $P \ImpEntails (Z_1 \vee Z_2, D)$ via \texttt{disj\_mono} and \texttt{disjForm\_append}. Since $\neg(P \ImpEntails (C, D))$, $T_{1,0} \cap U_1 = \emptyset$ (otherwise $\Prov C \to Z$ and $P \ImpEntails (Z, D)$ compose by \texttt{imp\_trans} to give $P \ImpEntails (C, D)$). By Lemma~\ref{lem:prime-ext}, there is a prime theory $T_1 \supseteq T_{1,0}$ disjoint from $U_1$, and $C \in T_{1,0} \subseteq T_1$.
+
+Next, define
+\[
+T_{2,0} \coloneqq \Bigl\{ W \in \Frm \;\Big|\; \exists S \neq \emptyset,\; \bigl(\forall (X,Y) \in S,\; (X,Y) \in P \wedge X \in T_1\bigr) \;\wedge\; \Prov \Bigl(\bigwedge_{(X,Y) \in S} Y\Bigr) \to W \Bigr\},
+\]
+and $U_2 \coloneqq \{ W \mid \Prov W \to D \}$. One checks directly that $T_{2,0}$ is a $\B$-theory (concatenating witness lists $S_1, S_2$ for adjunction) and $U_2$ is disjunction-closed (by \texttt{disjElim\_rule}). Suppose for contradiction that $W \in T_{2,0} \cap U_2$, witnessed by $S$. Then $\Prov (\bigwedge_{(X,Y)\in S} Y) \to W \to D$, so $S$ is a bad subset for $(P, D)$. On the other hand, every $(X, Y) \in S$ satisfies $X \in T_1$, so $\bigwedge_{(X,Y)\in S} X \in T_1$ because $T_1$ is a theory. Yet the singleton family $[S]$ witnesses $P \ImpEntails (\bigwedge_{(X,Y)\in S} X, D)$, placing $\bigwedge_{(X,Y)\in S} X \in U_1$, contradicting $T_1 \cap U_1 = \emptyset$.
+
+Thus $T_{2,0} \cap U_2 = \emptyset$. Applying Lemma~\ref{lem:prime-ext} a second time yields a prime theory $T_2 \supseteq T_{2,0}$ disjoint from $U_2$. Then $D \notin T_2$ (since $D \in U_2$ by $\Prov D \to D$), and for any $(X, Y) \in P$ with $X \in T_1$, the singleton $S = [(X, Y)]$ puts $Y \in T_{2,0} \subseteq T_2$.
+\end{proof}
+
+\subsection{The Bespoke Leaf Model $\mathcal{M}_{\Gamma,\Delta}$}
+
+Now we construct the Routley--Meyer model $\mathcal{M}_{\Gamma,\Delta}$ (\texttt{leafModel}\ $(\Gamma, \Delta)$, lines~1268--1335) that separates $\bigwedge \Gamma$ from $\bigvee \Delta$ whenever $\neg(\Gamma \LeafEntails \Delta)$.
+
+\begin{definition}[The Leaf Model $\mathcal{M}_{\Gamma,\Delta}$]\label{def:leaf-model}
+Fix lists of generalized literals $\Gamma, \Delta$. Define the world set
+\[
+W \coloneqq \{\mathsf{reg},\, w_+,\, w_-\} \;\sqcup\; \{\mathsf{canon}(T) \mid T \in \mathrm{PrimeTheory}\},
+\]
+with regular set $N \coloneqq \{\mathsf{reg}\}$, preorder $\le$ discrete on $\{\mathsf{reg}, w_+, w_-\}$ and set-inclusion ($\subseteq$) on canonical prime theories, Routley star
+\[
+\mathsf{reg}^* = \mathsf{reg}, \qquad w_+^* = w_-, \qquad w_-^* = w_+, \qquad \mathsf{canon}(T)^* = \mathsf{canon}(T^*),
+\]
+valuation
+\[
+V(p, \mathsf{reg}) = \bot, \qquad V(p, w_+) \iff p \in \Gamma, \qquad V(p, w_-) \iff \neg p \in \Delta, \qquad V(p, \mathsf{canon}(T)) \iff p \in T,
+\]
+and ternary accessibility relation $R_{\Gamma,\Delta}$ given by:
+\begin{align*}
+R_{\Gamma,\Delta}(\mathsf{reg}, x, y) &\iff x \le y, \\
+R_{\Gamma,\Delta}(w_+, \mathsf{canon}(T_1), \mathsf{canon}(T_2)) &\iff \forall (X, Y) \in \mathrm{posImps}(\Gamma),\; X \in T_1 \implies Y \in T_2, \\
+R_{\Gamma,\Delta}(w_-, \mathsf{canon}(T_1), \mathsf{canon}(T_2)) &\iff \forall (X, Y) \in \mathrm{negImps}(\Delta),\; X \in T_1 \implies Y \in T_2, \\
+R_{\Gamma,\Delta}(\mathsf{canon}(T_0), \mathsf{canon}(T_1), \mathsf{canon}(T_2)) &\iff \forall X, Y,\; (X \to Y) \in T_0 \wedge X \in T_1 \implies Y \in T_2,
+\end{align*}
+with $R_{\Gamma,\Delta}$ false on all other triples.
+\end{definition}
+
+Observe how cleanly $\mathcal{M}_{\Gamma,\Delta}$ exploits the weakness of $\B$: because $\B$ imposes \emph{no} structural frame axioms beyond monotonicity of $R$ and involution of $^*$, attaching the isolated star-pair $(w_+, w_-)$ directly onto the canonical prime-theory frame produces a completely valid Routley--Meyer model!
+
+\begin{lemma}[Canonical Truth Lemma, \texttt{canon\_truth}]\label{lem:canon-truth}
+For every formula $F \in \Frm$ and every prime theory $T$,
+\[
+\mathcal{M}_{\Gamma,\Delta}, \mathsf{canon}(T) \models F \iff F \in T.
+\]
+\end{lemma}
+
+\begin{proof}
+By structural induction on $F$. Atoms hold by definition of $V$; conjunction and disjunction hold because $T$ is a prime theory; negation holds because $\mathsf{canon}(T)^* = \mathsf{canon}(T^*)$ and $F \in T^* \iff \neg F \notin T$. For $F = A \to B$: if $(A \to B) \in T$ and $R_{\Gamma,\Delta}(\mathsf{canon}(T), x, y)$ with $x \models A$, then $x = \mathsf{canon}(T_1)$ and $y = \mathsf{canon}(T_2)$ by definition of $R_{\Gamma,\Delta}$, so $A \in T_1$ by IH, hence $B \in T_2$ by definition of $R_{\Gamma,\Delta}$, hence $y \models B$ by IH. Conversely, if $(A \to B) \notin T$, Lemma~\texttt{canon\_imp\_refute} (proved analogously to Lemma~\ref{lem:imp-refute} via two calls to Lemma~\ref{lem:prime-ext}) produces prime theories $T_1, T_2$ with $R_{\Gamma,\Delta}(\mathsf{canon}(T), \mathsf{canon}(T_1), \mathsf{canon}(T_2))$, $A \in T_1$, and $B \notin T_2$, refuting $\mathsf{canon}(T) \models A \to B$.
+\end{proof}
+
+\begin{theorem}[Leaf Completeness Theorem, \texttt{leaf\_completeness}]\label{thm:leaf-completeness}
+Let $\Gamma, \Delta$ be nonempty lists of generalized literals. If $\Prov \bigwedge \Gamma \to \bigvee \Delta$, then $\Gamma \LeafEntails \Delta$.
+\end{theorem}
+
+\begin{proof}
+Assume $\Prov \bigwedge \Gamma \to \bigvee \Delta$ and suppose for contradiction that $\neg(\Gamma \LeafEntails \Delta)$. By Proposition~\ref{prop:soundness}, $\mathcal{M}_{\Gamma,\Delta} \models \bigwedge \Gamma \to \bigvee \Delta$, so at the world $w_+$ we must have:
+\[
+w_+ \models \bigwedge \Gamma \;\implies\; w_+ \models \bigvee \Delta.
+\]
+We show that $w_+ \models \ell^{\flat}$ for every $\ell \in \Gamma$, while $w_+ \not\models \ell^{\flat}$ for every $\ell \in \Delta$, yielding a contradiction.
+
+\textbf{Every $\ell \in \Gamma$ holds at $w_+$:}
+\begin{itemize}[leftmargin=2em]
+  \item If $\ell = p_n \in \Gamma$, then $V(n, w_+)$ holds by definition, so $w_+ \models p_n$.
+  \item If $\ell = \neg p_n \in \Gamma$, then since clause~(ii) of $\LeafEntails$ fails, $\neg p_n \notin \Delta$, so $V(n, w_-)$ is false; since $w_+^* = w_-$, we get $w_+ \models \neg p_n$.
+  \item If $\ell = (X \to Y) \in \Gamma$, then $(X, Y) \in \mathrm{posImps}(\Gamma)$. For any $x, y$ with $R_{\Gamma,\Delta}(w_+, x, y)$ and $x \models X$, we must have $x = \mathsf{canon}(T_1)$ and $y = \mathsf{canon}(T_2)$; by Lemma~\ref{lem:canon-truth}, $X \in T_1$, so $Y \in T_2$ by definition of $R_{\Gamma,\Delta}$, whence $y \models Y$. Thus $w_+ \models X \to Y$.
+  \item If $\ell = \neg(U \to V) \in \Gamma$, then since clause~(iv) of $\LeafEntails$ fails, $\neg(\mathrm{negImps}(\Delta) \ImpEntails (U, V))$. By Lemma~\ref{lem:imp-refute}, there exist prime theories $T_1, T_2$ with $R_{\Gamma,\Delta}(w_-, \mathsf{canon}(T_1), \mathsf{canon}(T_2))$, $U \in T_1$, and $V \notin T_2$. By Lemma~\ref{lem:canon-truth}, $\mathsf{canon}(T_1) \models U$ and $\mathsf{canon}(T_2) \not\models V$, so $w_- \not\models U \to V$, i.e., $w_+ \models \neg(U \to V)$.
+\end{itemize}
+
+\textbf{No $\ell \in \Delta$ holds at $w_+$:}
+\begin{itemize}[leftmargin=2em]
+  \item If $\ell = p_n \in \Delta$, then since clause~(i) fails, $p_n \notin \Gamma$, so $w_+ \not\models p_n$.
+  \item If $\ell = \neg p_n \in \Delta$, then $V(n, w_-)$ holds by definition, so $w_- \models p_n$, hence $w_+ \not\models \neg p_n$.
+  \item If $\ell = (C \to D) \in \Delta$, then since clause~(iii) fails, $\neg(\mathrm{posImps}(\Gamma) \ImpEntails (C, D))$. Lemma~\ref{lem:imp-refute} produces prime theories $T_1, T_2$ with $R_{\Gamma,\Delta}(w_+, \mathsf{canon}(T_1), \mathsf{canon}(T_2))$, $C \in T_1$, and $D \notin T_2$; by Lemma~\ref{lem:canon-truth}, $w_+ \not\models C \to D$.
+  \item If $\ell = \neg(U \to V) \in \Delta$, then $(U, V) \in \mathrm{negImps}(\Delta)$, so by definition of $R_{\Gamma,\Delta}(w_-, \cdot, \cdot)$ and Lemma~\ref{lem:canon-truth}, $w_- \models U \to V$, whence $w_+ \not\models \neg(U \to V)$.
+\end{itemize}
+Since $\Gamma$ and $\Delta$ are nonempty, \texttt{Sat\_conjForm\_iff} and \texttt{Sat\_disjForm\_iff} give $w_+ \models \bigwedge \Gamma$ and $w_+ \not\models \bigvee \Delta$, a contradiction.
+\end{proof}
+
+\section{Depth Induction and Construction of the Interpolant}\label{sec:cip}
+
+We now assemble the full proof of Theorem~\ref{thm:main} (section \texttt{CraigInterpolation}, lines~1460--1795). First we record two elementary lattice-combination lemmas for interpolants.
+
+\begin{lemma}[Disjunctive and Conjunctive Interpolant Combination]\label{lem:combine}
+Let $V_A, V_B \subseteq \N$ be atom predicates.
+\begin{enumerate}[leftmargin=2em]
+  \item (\texttt{combine\_disj\_interpolants}) Let $L$ be a nonempty list and $f : \alpha \to \Frm$, $D \in \Frm$. If for every $x \in L$ there exists $I_x$ with $\Prov f(x) \to I_x$, $\Prov I_x \to D$, and $\Atoms(I_x) \subseteq V_A \cap V_B$, then there exists $I$ (namely $\bigvee_{x \in L} I_x$) with $\Prov (\bigvee_{x \in L} f(x)) \to I$, $\Prov I \to D$, and $\Atoms(I) \subseteq V_A \cap V_B$.
+  \item (\texttt{combine\_conj\_interpolants}) Dually, if for every $x \in L$ there exists $I_x$ with $\Prov A \to I_x$, $\Prov I_x \to f(x)$, and $\Atoms(I_x) \subseteq V_A \cap V_B$, then $I = \bigwedge_{x \in L} I_x$ satisfies $\Prov A \to I$, $\Prov I \to \bigwedge_{x \in L} f(x)$, and $\Atoms(I) \subseteq V_A \cap V_B$.
+\end{enumerate}
+\end{lemma}
+
+\begin{theorem}[Depth-Bounded Craig Interpolation, \texttt{cip\_by\_depth}]\label{thm:cip-depth}
+For every $d \in \N$ and all formulas $A, B \in \Frm$ with $\max(\impDepth(A), \impDepth(B)) \le d$, if $\Prov A \to B$, then there exists $C \in \Frm$ such that $\Prov A \to C$, $\Prov C \to B$, and $\Atoms(C) \subseteq \Atoms(A) \cap \Atoms(B)$.
+\end{theorem}
+
+\begin{proof}
+We proceed by strong induction on $d \in \N$. Assume the theorem holds for all $d' < d$, and let $\Prov A \to B$ with $\max(\impDepth(A), \impDepth(B)) \le d$.
+
+\textbf{Step 1: Reduction to leaf implications.}
+By Proposition~\ref{prop:nf}, $A \Equiv \bigvee_{\Gamma \in \mathcal{A}} \bigwedge \Gamma$ where $\mathcal{A} = \mathrm{toDNF}(\top, A)$, and $B \Equiv \bigwedge_{\Delta \in \mathcal{B}} \bigvee \Delta$ where $\mathcal{B} = \mathrm{toCNF}(B)$, with $\mathcal{A}, \mathcal{B}$ nonempty lists of nonempty clauses, every literal in $\Gamma \in \mathcal{A}$ having atoms in $\Atoms(A)$ and depth $\le d$, and every literal in $\Delta \in \mathcal{B}$ having atoms in $\Atoms(B)$ and depth $\le d$. For each pair $(\Gamma, \Delta) \in \mathcal{A} \times \mathcal{B}$, composing $\Prov \bigwedge \Gamma \to \mathrm{DNF}(\mathcal{A}) \to A \to B \to \mathrm{CNF}(\mathcal{B}) \to \bigvee \Delta$ gives $\Prov \bigwedge \Gamma \to \bigvee \Delta$. By two applications of Lemma~\ref{lem:combine}, it suffices to construct an interpolant $I_{\Gamma,\Delta}$ with $\Atoms(I_{\Gamma,\Delta}) \subseteq \Atoms(A) \cap \Atoms(B)$ for each fixed leaf implication $\Prov \bigwedge \Gamma \to \bigvee \Delta$.
+
+\textbf{Step 2: Case split via Leaf Completeness.}
+Applying Theorem~\ref{thm:leaf-completeness} to $\Prov \bigwedge \Gamma \to \bigvee \Delta$ yields $\Gamma \LeafEntails \Delta$, giving four cases:
+
+\emph{Case 1: Shared positive atom $p \in \Gamma \cap \Delta$.}
+Take $I = p$. Then $\Prov \bigwedge \Gamma \to p$ and $\Prov p \to \bigvee \Delta$ by Lemma~\ref{lem:list-conn}(1), and $\Atoms(p) = \{p\} \subseteq \Atoms(A) \cap \Atoms(B)$.
+
+\emph{Case 2: Shared negated atom $\neg p \in \Gamma \cap \Delta$.}
+Take $I = \neg p$. Again $\Prov \bigwedge \Gamma \to \neg p$, $\Prov \neg p \to \bigvee \Delta$, and $\Atoms(\neg p) = \{p\} \subseteq \Atoms(A) \cap \Atoms(B)$.
+
+\emph{Case 3: Positive implication witness.}
+There is $(C \to D) \in \Delta$ such that $\mathrm{posImps}(\Gamma) \ImpEntails (C, D)$. Unpacking Definition~\ref{def:leaf-entails}, there exists a nonempty list of nonempty subsets $\mathcal{S} = [S_1, \dots, S_k]$ with each $S_r \subseteq \mathrm{posImps}(\Gamma)$ such that:
+\begin{equation}\label{eq:case3-witness}
+\Prov C \;\to\; \bigvee_{r=1}^k \bigwedge_{(X, Y) \in S_r} X, \qquad\text{and}\qquad \forall r \in \{1, \dots, k\},\quad \Prov \Bigl(\bigwedge_{(X, Y) \in S_r} Y\Bigr) \to D.
+\end{equation}
+Crucially, because $(C \to D) \in \Delta$ has $\impDepth(C \to D) = \max(\impDepth(C), \impDepth(D)) + 1 \le d$, we have $d \ge 1$ and $\impDepth(C), \impDepth(D) \le d - 1$. Likewise, for every $(X, Y) \in S_r \subseteq \mathrm{posImps}(\Gamma)$, we have $(X \to Y) \in \Gamma$, so $\impDepth(X), \impDepth(Y) \le d - 1$. Therefore every formula on both sides of the implications in~\eqref{eq:case3-witness} has implication depth strictly less than $d$!
+
+We apply the induction hypothesis at $d - 1$ as follows:
+\begin{itemize}[leftmargin=2em]
+  \item To the left implication $\Prov C \to \bigvee_{r=1}^k \bigwedge_{(X,Y)\in S_r} X$, the IH yields an interpolant $I_{\mathrm{L}}$ satisfying
+  \[
+  \Prov C \to I_{\mathrm{L}}, \qquad \Prov I_{\mathrm{L}} \to \bigvee_{r=1}^k \bigwedge_{(X,Y)\in S_r} X, \qquad \Atoms(I_{\mathrm{L}}) \subseteq \Atoms(C) \cap \Atoms(\Gamma) \subseteq \Atoms(A) \cap \Atoms(B).
+  \]
+  \item To each right implication $\Prov (\bigwedge_{(X,Y)\in S_r} Y) \to D$ ($r = 1, \dots, k$), the IH yields an interpolant $J_r$ satisfying
+  \[
+  \Prov \Bigl(\bigwedge_{(X,Y)\in S_r} Y\Bigr) \to J_r, \qquad \Prov J_r \to D, \qquad \Atoms(J_r) \subseteq \Atoms(\Gamma) \cap \Atoms(D) \subseteq \Atoms(A) \cap \Atoms(B).
+  \]
+  Setting $I_{\mathrm{R}} \coloneqq \bigvee_{r=1}^k J_r$, we have $\Prov (\bigwedge_{(X,Y)\in S_r} Y) \to I_{\mathrm{R}}$ for every $r$, $\Prov I_{\mathrm{R}} \to D$, and $\Atoms(I_{\mathrm{R}}) \subseteq \Atoms(A) \cap \Atoms(B)$.
+\end{itemize}
+Now define the leaf interpolant to be the single implication
+\[
+I \;\coloneqq\; (I_{\mathrm{L}} \to I_{\mathrm{R}}).
+\]
+Clearly $\Atoms(I) = \Atoms(I_{\mathrm{L}}) \cup \Atoms(I_{\mathrm{R}}) \subseteq \Atoms(A) \cap \Atoms(B)$. To check $\Prov I \to \bigvee \Delta$: by \texttt{Prov.affix} applied to $\Prov C \to I_{\mathrm{L}}$ and $\Prov I_{\mathrm{R}} \to D$, we obtain $\Prov (I_{\mathrm{L}} \to I_{\mathrm{R}}) \to (C \to D)$, and composing with $\Prov (C \to D) \to \bigvee \Delta$ gives $\Prov I \to \bigvee \Delta$.
+
+To check $\Prov \bigwedge \Gamma \to (I_{\mathrm{L}} \to I_{\mathrm{R}})$: for each $r \in \{1, \dots, k\}$ and each $(X, Y) \in S_r$, we have $(X \to Y) \in \Gamma$, so $\Prov \bigwedge \Gamma \to (X \to Y)$. By \texttt{Prov.affix} with $\Prov (\bigwedge_{(X',Y')\in S_r} X') \to X$ and $\Prov Y \to Y$, we get $\Prov (X \to Y) \to \bigl((\bigwedge_{(X',Y')\in S_r} X') \to Y\bigr)$, hence $\Prov \bigwedge \Gamma \to \bigl((\bigwedge_{(X',Y')\in S_r} X') \to Y\bigr)$ for all $(X, Y) \in S_r$. Aggregating over $(X, Y) \in S_r$ via axiom (A4) (\texttt{Prov.conjIntro}) yields
+\[
+\Prov \bigwedge \Gamma \;\to\; \Bigl(\Bigl(\bigwedge_{(X,Y)\in S_r} X\Bigr) \to \Bigl(\bigwedge_{(X,Y)\in S_r} Y\Bigr)\Bigr).
+\]
+Composing on the right with $\Prov (\bigwedge_{(X,Y)\in S_r} Y) \to I_{\mathrm{R}}$ via \texttt{Prov.affix} gives $\Prov \bigwedge \Gamma \to \bigl((\bigwedge_{(X,Y)\in S_r} X) \to I_{\mathrm{R}}\bigr)$ for every $r = 1, \dots, k$. Aggregating over $r = 1, \dots, k$ via axiom (A7) (\texttt{Prov.disjElim}) gives
+\[
+\Prov \bigwedge \Gamma \;\to\; \Bigl(\Bigl(\bigvee_{r=1}^k \bigwedge_{(X,Y)\in S_r} X\Bigr) \to I_{\mathrm{R}}\Bigr).
+\]
+Finally, applying \texttt{Prov.affix} with $\Prov I_{\mathrm{L}} \to \bigvee_{r=1}^k \bigwedge_{(X,Y)\in S_r} X$ and $\Prov I_{\mathrm{R}} \to I_{\mathrm{R}}$ yields $\Prov \bigwedge \Gamma \to (I_{\mathrm{L}} \to I_{\mathrm{R}})$, completing Case~3.
+
+\emph{Case 4: Negated implication witness.}
+There is $\neg(U \to V) \in \Gamma$ such that $\mathrm{negImps}(\Delta) \ImpEntails (U, V)$, witnessed by a nonempty family $\mathcal{S} = [S_1, \dots, S_k]$ of nonempty subsets $S_r \subseteq \mathrm{negImps}(\Delta)$ with
+\[
+\Prov U \to \bigvee_{r=1}^k \bigwedge_{(X,Y)\in S_r} X, \qquad\text{and}\qquad \forall r,\quad \Prov \Bigl(\bigwedge_{(X,Y)\in S_r} Y\Bigr) \to V.
+\]
+Again every subformula has implication depth $\le d - 1$. Applying the induction hypothesis at $d - 1$ yields $I_{\mathrm{L}}$ (interpolating $U \to \bigvee_r \bigwedge_{S_r} X$) and $J_r$ (interpolating $\bigwedge_{S_r} Y \to V$), with $I_{\mathrm{R}} \coloneqq \bigvee_{r=1}^k J_r$, all using only atoms in $\Atoms(A) \cap \Atoms(B)$. Now define the leaf interpolant as the \emph{negated} implication:
+\[
+I \;\coloneqq\; \neg(I_{\mathrm{L}} \to I_{\mathrm{R}}).
+\]
+By the exact same derivation as in Case~3, we obtain:
+\[
+\Prov (I_{\mathrm{L}} \to I_{\mathrm{R}}) \to (U \to V) \qquad\text{and}\qquad \Prov \Bigl(\bigwedge_{(X,Y)\in \mathrm{negImps}(\Delta)} (X \to Y)\Bigr) \to (I_{\mathrm{L}} \to I_{\mathrm{R}}).
+\]
+Contraposing the first implication gives $\Prov \neg(U \to V) \to \neg(I_{\mathrm{L}} \to I_{\mathrm{R}})$, and composing with $\Prov \bigwedge \Gamma \to \neg(U \to V)$ yields $\Prov \bigwedge \Gamma \to I$. Contraposing the second implication and applying De Morgan laws inside $\B$ gives
+\[
+\Prov \neg(I_{\mathrm{L}} \to I_{\mathrm{R}}) \;\to\; \neg\Bigl(\bigwedge_{(X,Y)\in \mathrm{negImps}(\Delta)} (X \to Y)\Bigr) \;\to\; \bigvee_{(X,Y)\in \mathrm{negImps}(\Delta)} \neg(X \to Y) \;\to\; \bigvee \Delta.
+\]
+Thus $I = \neg(I_{\mathrm{L}} \to I_{\mathrm{R}})$ is a valid interpolant for $\bigwedge \Gamma \to \bigvee \Delta$, completing the induction.
+\end{proof}
+
+Theorem~\ref{thm:main} (\texttt{goal\_proof} and \texttt{BR.solution}) follows immediately from Theorem~\ref{thm:cip-depth} by taking $d = \max(\impDepth(A), \impDepth(B))$.
+
+\section{Worked Examples of Interpolant Construction}\label{sec:examples}
+
+To illustrate the constructive mechanism of Theorem~\ref{thm:cip-depth} in both positive and negative implication regimes, we trace two concrete examples in $\B$.
+
+\begin{example}[Positive Implication Witness (Case~3)]\label{ex:case3}
+Let $A = (p \to (q \wedge r)) \wedge (p \to (q \wedge s))$ and $B = (p \wedge t) \to q$, where $\Atoms(A) = \{p, q, r, s\}$, $\Atoms(B) = \{p, q, t\}$, and the shared vocabulary is $\{p, q\}$. Here $\impDepth(A) = \impDepth(B) = 1$, and $\Prov A \to B$ holds in $\B$ (by affixing $p \wedge t \to p$ and $(q \wedge r) \to q$).
+
+In normal form, $\Gamma = [p \to (q \wedge r),\, p \to (q \wedge s)]$ and $\Delta = [p \wedge t \to q]$. Taking the single subset $S_1 = [(p, q \wedge r)] \subseteq \mathrm{posImps}(\Gamma)$ witnesses $\mathrm{posImps}(\Gamma) \ImpEntails (p \wedge t, q)$:
+\[
+\Prov p \wedge t \to p \qquad\text{and}\qquad \Prov q \wedge r \to q.
+\]
+At implication depth $0$, the IH interpolates $p \wedge t \to p$ by $I_{\mathrm{L}} = p$ and $q \wedge r \to q$ by $I_{\mathrm{R}} = q$. The assembled interpolant is $I = (p \to q)$, which uses only $\{p, q\}$ and satisfies $\Prov A \to (p \to q)$ and $\Prov (p \to q) \to B$.
+\end{example}
+
+\begin{example}[Negated Implication Witness (Case~4)]\label{ex:case4}
+Let $A = \neg\bigl(p \to (q \vee s)\bigr)$ and $B = \neg\bigl((p \vee u) \to (q \wedge r)\bigr) \vee \neg(t_1 \to t_2)$, where $\Atoms(A) = \{p, q, s\}$ and $\Atoms(B) = \{p, q, u, r, t_1, t_2\}$, so the shared vocabulary is $\{p, q\}$. Because $\Prov p \to p \vee u$ and $\Prov q \wedge r \to q \vee s$, affixing yields $\Prov ((p \vee u) \to (q \wedge r)) \to (p \to (q \vee s))$, and contraposition gives $\Prov A \to \neg((p \vee u) \to (q \wedge r)) \to B$.
+
+In normal form, $\Gamma = [\neg(p \to (q \vee s))]$ and $\Delta = [\neg((p \vee u) \to (q \wedge r)),\, \neg(t_1 \to t_2)]$. The singleton list $S_1 = [(p \vee u, q \wedge r)] \subseteq \mathrm{negImps}(\Delta)$ witnesses $\mathrm{negImps}(\Delta) \ImpEntails (p, q \vee s)$ because $\Prov p \to p \vee u$ and $\Prov q \wedge r \to q \vee s$. At implication depth $0$, the induction hypothesis interpolates $p \to p \vee u$ by $I_{\mathrm{L}} = p$ and $q \wedge r \to q \vee s$ by $I_{\mathrm{R}} = q$. Case~4 then assembles $I = \neg(p \to q)$, which satisfies $\Prov A \to \neg(p \to q)$, $\Prov \neg(p \to q) \to B$, and $\Atoms(I) = \{p, q\}$.
+\end{example}
+
+\begin{table}[t]
+\centering
+\caption{Comparison of Craig interpolation status across relevant and weak relevant logics.}
+\label{tab:comparison}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Logic} & \textbf{Language} & \textbf{CIP Status} & \textbf{Key Reference / Method} \\
+\midrule
+$\FDE$ (First-Degree Entailment) & $\{\neg,\wedge,\vee\}$ & Holds & Elementary DNF/CNF normal forms \\
+$\Bplus$ (Positive base logic) & $\{\wedge,\vee,\to\}$ & Holds & De Martin Polo \& Gao~\cite{demartinpolo2026} (nested sequents) \\
+$\B$ (Full base relevant logic) & $\{\neg,\wedge,\vee,\to\}$ & \textbf{Holds} & \textbf{This work} (leaf completeness + depth induction) \\
+$\mathsf{DW}, \mathsf{TW}$ & $\{\neg,\wedge,\vee,\to\}$ & Open / partial & Active research in weak relevant logics \\
+$\Rlog, \Elog, \Tlog$ & $\{\neg,\wedge,\vee,\to\}$ & Fails & Urquhart~\cite{urquhart1993} (projective geometry countermodels) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Lean 4 Formalization Architecture and Verification}\label{sec:lean}
+
+The complete proof is formalized in \texttt{proofs/CS-F-LOG-0129.whole.lean} (1,795 lines, 131 declarations), importing only the problem statement module \texttt{Boundless.Problems.Curated.RelevantLogicB\-CraigInterpolation} and standard Lean~4 core libraries (no Mathlib dependency is even required!). Table~\ref{tab:lean-arch} summarizes the eight sections of the formalization.
+
+\begin{table}[htbp]
+\centering
+\caption{Section-by-section architecture of \texttt{proofs/CS-F-LOG-0129.whole.lean} (1,795 lines).}
+\label{tab:lean-arch}
+\begin{tabularx}{\textwidth}{l r l X}
+\toprule
+\textbf{Section} & \textbf{Lines} & \textbf{Key Declarations} & \textbf{Mathematical Role} \\
+\midrule
+\texttt{HilbertB} & 7--145 & \texttt{Equiv}, \texttt{imp\_trans}, De Morgan & Derived lattice \& De Morgan congruence rules in $\B$ \\
+\texttt{ListConnectives} & 146--340 & \texttt{conjForm}, \texttt{disjForm}, \texttt{impDepth} & Nonempty list $\bigwedge$/$\bigvee$ calculus, atom/depth bounds \\
+\texttt{LiteralsAndNormalForms} & 341--687 & \texttt{Lit}, \texttt{toDNF}, \texttt{toCNF} & Depth-preserving DNF/CNF equivalences over \texttt{Lit} \\
+\texttt{RoutleyMeyer} & 688--807 & \texttt{RMModel}, \texttt{Sat}, \texttt{soundness} & Routley--Meyer semantics and soundness of $\B$ \\
+\texttt{CountableEnumeration} & 808--938 & \texttt{enumForm}, \texttt{encodeForm} & Explicit bijection/surjection $\N \to \Frm$ \\
+\texttt{PrimeTheories} & 939--1157 & \texttt{PrimeTheory}, \texttt{prime\_extension} & Lindenbaum prime-extension lemma and Routley star $T^*$ \\
+\texttt{LeafCompleteness} & 1158--1459 & \texttt{LeafEntails}, \texttt{leafModel}, \texttt{leaf\_completeness} & Custom model $\mathcal{M}_{\Gamma,\Delta}$ and four-clause leaf completeness \\
+\texttt{CraigInterpolation} & 1460--1795 & \texttt{cip\_by\_depth}, \texttt{goal\_proof}, \texttt{BR.solution} & Strong induction on $\impDepth$, interpolant assembly \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Key Engineering Highlights}
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Zero external library overhead:} By constructing a self-contained Cantor-pairing enumeration of \texttt{Form} and proving \texttt{prime\_extension} directly in core Lean~4 (using classical choice only for the Henkin/Lindenbaum step), the entire 1,795-line file compiles rapidly with minimal memory footprint.
+  \item \textbf{Nonempty list discipline:} Because $\B$ lacks $\top$ and $\bot$, every normal-form and witness list carries explicit nonemptiness proofs (\texttt{hGamma : Gamma != []}, \texttt{hne : SS != []}), completely preventing degenerate empty-conjunction/disjunction bugs.
+  \item \textbf{Axiom audit and cloud verification:} Checked by Lean FRO's \texttt{lake comparator --paranoid} in \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51926444360}{CI run 51926444360} (commit \texttt{61b86604e514}), confirming exact definitional agreement with \texttt{RelevantLogicBCraigInterpolation.Goal} using only Lean's standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+\end{itemize}
+
+\section{Discussion and Open Directions}\label{sec:discussion}
+
+Our resolution of \texttt{CS-F-LOG-0129} completes the interpolation picture for the base system $\B$ and demonstrates that the semantic \emph{leaf-completeness + depth-induction} method is a powerful alternative to Gentzen cut elimination in substructural logics with De Morgan negation. Several natural directions emerge from this work:
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Lyndon interpolation for $\B$:} Notice that in Theorem~\ref{thm:cip-depth}, every positive atom in $I$ arises from a positive atom in $\Gamma \cap \Delta$, every negated atom from a negated atom in $\Gamma \cap \Delta$, and the arrow/negated-arrow cases preserve polarity symmetrically. Strengthening our induction invariant to track positive and negative atom occurrences should yield \emph{Lyndon interpolation} for $\B$.
+  \item \textbf{Extensions between $\B$ and $\Rlog$:} Adding frame axioms such as $R(x, y, z) \implies R(x, z^*, y^*)$ (contraposition axiom $(A \to \neg B) \to (B \to \neg A)$) or prefixing/suffixing breaks the naive isolation of $(w_+, w_-)$ in $\mathcal{M}_{\Gamma,\Delta}$. Determining the exact boundary between weak relevant logics with CIP (like $\B$) and those without (like $\Rlog, \Elog, \Tlog$) remains a central open frontier~\cite{urquhart1993,fussnertedd2025}.
+  \item \textbf{Uniform interpolation and complexity:} Because our proof is constructive up to the classical prime-extension step (which only proves \emph{existence} of the $\ImpEntails$ witness), extracting an explicit decision procedure and upper bound on interpolant size---and determining whether $\B$ has the \emph{uniform} interpolation property---are compelling follow-up questions.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
