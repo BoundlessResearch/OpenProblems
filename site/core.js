@@ -121,7 +121,7 @@
   const cache = {};
   BR.fetchJSON = function (path) {
     if (!cache[path]) {
-      cache[path] = fetch(path, { credentials: "same-origin" }).then((res) => {
+      cache[path] = fetch(path, { credentials: "same-origin", cache: "no-cache" }).then((res) => {
         if (!res.ok) throw new Error("HTTP " + res.status + " " + path);
         return res.json();
       });
@@ -172,7 +172,7 @@
       target = path;
     }
 
-    return fetch(target, { headers: { Accept: "application/json" }, credentials: "same-origin" }).then((res) => {
+    return fetch(target, { headers: { Accept: "application/json" }, credentials: "same-origin", cache: "no-cache" }).then((res) => {
       if (res.status === 404 && fallbackOn404) {
         BR.desk.online = true;
         return fallbackOn404;
