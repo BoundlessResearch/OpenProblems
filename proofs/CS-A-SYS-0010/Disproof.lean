@@ -49,6 +49,26 @@ def sim : ℕ → Fin 33 → ℕ
   | 0 => fun _ => 0
   | t + 1 => step (sim t)
 
+def simFrom (s : Fin 33 → ℕ) : ℕ → Fin 33 → ℕ
+  | 0 => s
+  | t + 1 => step (simFrom s t)
+
+theorem simFrom_congr {s₁ s₂ : Fin 33 → ℕ} (h : ∀ i, s₁ i = s₂ i) (k : ℕ) :
+    ∀ i, simFrom s₁ k i = simFrom s₂ k i := by
+  have heq : s₁ = s₂ := funext h
+  subst heq
+  intro i
+  rfl
+
+theorem sim_add (a b : ℕ) : sim (a + b) = simFrom (sim a) b := by
+  induction b with
+  | zero => rfl
+  | succ b ih =>
+    change step (sim (a + b)) = step (simFrom (sim a) b)
+    rw [ih]
+
+def ofList (L : List ℕ) (i : Fin 33) : ℕ := L.getD i.val 0
+
 /-- The Reduce-Max cut sequence (ties broken towards the lowest index). -/
 def cut (t : ℕ) : Fin 33 := amax (fun i => sim t i + A i)
 
@@ -73,8 +93,109 @@ theorem grown_eq (t : ℕ) (i : Fin 33) :
   push_cast
   rw [add_div]
 
-set_option maxRecDepth 100000 in
-theorem big : 2 * 300000 < sim 180 2 + A 2 := by decide +kernel
+def st0 : List ℕ := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+def st15 : List ℕ := [139500, 69480, 0, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545, 31545]
+def st30 : List ℕ := [93000, 0, 120930, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090, 63090]
+def st45 : List ℕ := [46500, 208440, 0, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635, 94635]
+def st60 : List ℕ := [0, 138960, 120930, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180, 126180]
+def st75 : List ℕ := [139500, 69480, 0, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725, 157725]
+def st90 : List ℕ := [93000, 0, 120930, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270, 189270]
+def st105 : List ℕ := [0, 138960, 120930, 27339, 16824, 6309, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815, 220815]
+def st120 : List ℕ := [139500, 0, 241860, 58884, 48369, 37854, 23133, 12618, 2103, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360, 252360]
+def st135 : List ℕ := [279000, 277920, 241860, 90429, 79914, 69399, 54678, 44163, 33648, 27339, 18927, 14721, 6309, 2103, 0, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905, 283905]
+def st150 : List ℕ := [186000, 69480, 241860, 121974, 111459, 100944, 86223, 75708, 65193, 58884, 50472, 46266, 37854, 33648, 31545, 21030, 18927, 12618, 6309, 0, 315450, 315450, 315450, 315450, 315450, 315450, 315450, 315450, 315450, 315450, 315450, 315450, 315450]
+def st165 : List ℕ := [139500, 277920, 241860, 153519, 143004, 132489, 117768, 107253, 96738, 90429, 82017, 77811, 69399, 65193, 63090, 52575, 50472, 44163, 37854, 31545, 27339, 18927, 14721, 12618, 2103, 0, 346995, 346995, 346995, 346995, 346995, 346995, 346995]
+def st180 : List ℕ := [46500, 0, 483720, 185064, 174549, 164034, 149313, 138798, 128283, 121974, 113562, 109356, 100944, 96738, 94635, 84120, 82017, 75708, 69399, 63090, 58884, 50472, 46266, 44163, 33648, 31545, 25236, 18927, 12618, 10515, 6309, 4206, 378540]
+
+theorem eq_0 : ∀ i : Fin 33, sim 0 i = ofList st0 i := by decide
+
+theorem step_15 : ∀ i : Fin 33, simFrom (ofList st0) 15 i = ofList st15 i := by decide +kernel
+
+theorem eq_15 : ∀ i : Fin 33, sim 15 i = ofList st15 i := by
+  intro i
+  rw [show (15 : ℕ) = 0 + 15 from rfl, sim_add, simFrom_congr eq_0 15 i]
+  exact step_15 i
+
+theorem step_30 : ∀ i : Fin 33, simFrom (ofList st15) 15 i = ofList st30 i := by decide +kernel
+
+theorem eq_30 : ∀ i : Fin 33, sim 30 i = ofList st30 i := by
+  intro i
+  rw [show (30 : ℕ) = 15 + 15 from rfl, sim_add, simFrom_congr eq_15 15 i]
+  exact step_30 i
+
+theorem step_45 : ∀ i : Fin 33, simFrom (ofList st30) 15 i = ofList st45 i := by decide +kernel
+
+theorem eq_45 : ∀ i : Fin 33, sim 45 i = ofList st45 i := by
+  intro i
+  rw [show (45 : ℕ) = 30 + 15 from rfl, sim_add, simFrom_congr eq_30 15 i]
+  exact step_45 i
+
+theorem step_60 : ∀ i : Fin 33, simFrom (ofList st45) 15 i = ofList st60 i := by decide +kernel
+
+theorem eq_60 : ∀ i : Fin 33, sim 60 i = ofList st60 i := by
+  intro i
+  rw [show (60 : ℕ) = 45 + 15 from rfl, sim_add, simFrom_congr eq_45 15 i]
+  exact step_60 i
+
+theorem step_75 : ∀ i : Fin 33, simFrom (ofList st60) 15 i = ofList st75 i := by decide +kernel
+
+theorem eq_75 : ∀ i : Fin 33, sim 75 i = ofList st75 i := by
+  intro i
+  rw [show (75 : ℕ) = 60 + 15 from rfl, sim_add, simFrom_congr eq_60 15 i]
+  exact step_75 i
+
+theorem step_90 : ∀ i : Fin 33, simFrom (ofList st75) 15 i = ofList st90 i := by decide +kernel
+
+theorem eq_90 : ∀ i : Fin 33, sim 90 i = ofList st90 i := by
+  intro i
+  rw [show (90 : ℕ) = 75 + 15 from rfl, sim_add, simFrom_congr eq_75 15 i]
+  exact step_90 i
+
+theorem step_105 : ∀ i : Fin 33, simFrom (ofList st90) 15 i = ofList st105 i := by decide +kernel
+
+theorem eq_105 : ∀ i : Fin 33, sim 105 i = ofList st105 i := by
+  intro i
+  rw [show (105 : ℕ) = 90 + 15 from rfl, sim_add, simFrom_congr eq_90 15 i]
+  exact step_105 i
+
+theorem step_120 : ∀ i : Fin 33, simFrom (ofList st105) 15 i = ofList st120 i := by decide +kernel
+
+theorem eq_120 : ∀ i : Fin 33, sim 120 i = ofList st120 i := by
+  intro i
+  rw [show (120 : ℕ) = 105 + 15 from rfl, sim_add, simFrom_congr eq_105 15 i]
+  exact step_120 i
+
+theorem step_135 : ∀ i : Fin 33, simFrom (ofList st120) 15 i = ofList st135 i := by decide +kernel
+
+theorem eq_135 : ∀ i : Fin 33, sim 135 i = ofList st135 i := by
+  intro i
+  rw [show (135 : ℕ) = 120 + 15 from rfl, sim_add, simFrom_congr eq_120 15 i]
+  exact step_135 i
+
+theorem step_150 : ∀ i : Fin 33, simFrom (ofList st135) 15 i = ofList st150 i := by decide +kernel
+
+theorem eq_150 : ∀ i : Fin 33, sim 150 i = ofList st150 i := by
+  intro i
+  rw [show (150 : ℕ) = 135 + 15 from rfl, sim_add, simFrom_congr eq_135 15 i]
+  exact step_150 i
+
+theorem step_165 : ∀ i : Fin 33, simFrom (ofList st150) 15 i = ofList st165 i := by decide +kernel
+
+theorem eq_165 : ∀ i : Fin 33, sim 165 i = ofList st165 i := by
+  intro i
+  rw [show (165 : ℕ) = 150 + 15 from rfl, sim_add, simFrom_congr eq_150 15 i]
+  exact step_165 i
+
+theorem step_180 : ∀ i : Fin 33, simFrom (ofList st165) 15 i = ofList st180 i := by decide +kernel
+
+theorem eq_180 : ∀ i : Fin 33, sim 180 i = ofList st180 i := by
+  intro i
+  rw [show (180 : ℕ) = 165 + 15 from rfl, sim_add, simFrom_congr eq_165 15 i]
+  exact step_180 i
+
+theorem big : 2 * 300000 < sim 180 2 + A 2 := by
+  rw [eq_180 2]
+  decide
 
 theorem sumA : ∑ i : Fin 33, A i = 300000 := by decide
 
