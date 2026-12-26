@@ -1,0 +1,13 @@
+# Khelifati's Calabi–Yau hyperbolicity conjecture (Conjecture 1.2): is the fundamental group of every compact Calabi–Yau $\partial\bar\partial$-manifold amenable?
+
+## Question
+
+A compact complex manifold $X$ is Calabi–Yau if its canonical bundle is trivial, and is a $\partial\bar\partial$-manifold if it satisfies the $\partial\bar\partial$-lemma (every $d$-closed, $\partial$- or $\bar\partial$-exact form is $\partial\bar\partial$-exact), a class strictly larger than the compact Kähler manifolds and than the Fujiki class $\mathcal C$. Khelifati introduces a notion of Calabi–Yau hyperbolicity and proves (Theorem A) that a compact Calabi–Yau $\partial\bar\partial$-manifold is Calabi–Yau hyperbolic if and only if its fundamental group $\pi_1(X)$ is non-amenable. The conjecture asks: is $\pi_1(X)$ amenable for every compact Calabi–Yau $\partial\bar\partial$-manifold $X$ (so that, by Theorem A, no such manifold is Calabi–Yau hyperbolic)?
+
+## Known
+
+Khelifati ("Calabi–Yau Hyperbolicity", arXiv:2610.37996; v1 27 Oct 2026, v2 1 Dec 2026, math.AG) states this as Conjecture 1.2 (restated as Conjecture 3.30): "Let $X$ be a compact Calabi–Yau $\partial\bar\partial$-manifold. Then $\pi_1(X)$ is amenable. In particular, $X$ is not Calabi–Yau hyperbolic." It is posed as an open conjecture, not proved. Supporting evidence: Theorem B of the paper shows that a compact Calabi–Yau manifold in the Fujiki class $\mathcal C$ has virtually abelian (hence amenable) fundamental group and is not Calabi–Yau hyperbolic; the argument reduces to a compact Kähler model and invokes a claimed proof of Campana's abelianity conjecture in all dimensions (a cited preprint the author does not independently verify), and in complex dimension at most three it follows from other cited references. The question sits in complex differential geometry but is, in substance, a statement about which groups arise as fundamental groups of Calabi–Yau $\partial\bar\partial$-manifolds and whether they are necessarily amenable (a geometric-group-theory property); a specialist might also look under geometric group theory. Still open as of December 2026: an arXiv title search (ti:"Calabi-Yau" with "hyperbolic"/"amenable"/"fundamental group") and a web search found no resolution; the only directly related 2026 work (arXiv:2610.09269, "Fundamental groups of Calabi-Yau spaces"; arXiv:2611.07098 on non-Kähler hyperbolicity of surfaces and codimension one) does not settle amenability of $\pi_1$ for general compact Calabi–Yau $\partial\bar\partial$-manifolds. No existing site entry concerns Calabi–Yau manifolds.
+
+## Sources
+
+- [Calabi–Yau Hyperbolicity](https://arxiv.org/abs/2610.37996)
