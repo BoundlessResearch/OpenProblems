@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
@@ -413,7 +414,7 @@ def build_metadata(
 
 
 class ZenodoClient:
-    def __init__(self, base_url: str, token: str, timeout: int = 60) -> None:
+    def __init__(self, base_url: str, token: str, timeout: int = 120) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
@@ -428,6 +429,7 @@ class ZenodoClient:
         content_type: str | None = None,
         auth: bool = True,
         max_retries: int = 4,
+        timeout: int | None = None,
     ) -> tuple[int, Any]:
         full_url = url if url.startswith("http") else f"{self.base_url}{url}"
         body = data
@@ -443,11 +445,12 @@ class ZenodoClient:
         elif content_type:
             headers["Content-Type"] = content_type
 
+        req_timeout = timeout if timeout is not None else self.timeout
         last_err: Exception | None = None
         for attempt in range(max_retries + 1):
             req = urllib.request.Request(full_url, data=body, headers=headers, method=method)
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                with urllib.request.urlopen(req, timeout=req_timeout) as resp:
                     raw = resp.read()
                     if not raw:
                         return resp.status, {}
@@ -471,17 +474,17 @@ class ZenodoClient:
                     last_err = exc
                     continue
                 raise RuntimeError(f"Zenodo HTTP {exc.code} on {method} {full_url}: {raw_err[:1200]}") from exc
-            except urllib.error.URLError as exc:
+            except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
                 if attempt < max_retries:
                     sleep_s = min(30.0, 2.0 ** (attempt + 1))
                     print(
-                        f"  [retry] URLError on {method} {full_url}: {exc}; sleeping {sleep_s:.1f}s",
+                        f"  [retry] {type(exc).__name__} on {method} {full_url}: {exc}; sleeping {sleep_s:.1f}s (attempt {attempt + 1}/{max_retries})",
                         file=sys.stderr,
                     )
                     time.sleep(sleep_s)
                     last_err = exc
                     continue
-                raise RuntimeError(f"Zenodo URLError on {method} {full_url}: {exc}") from exc
+                raise RuntimeError(f"Zenodo {type(exc).__name__} on {method} {full_url}: {exc}") from exc
         raise RuntimeError(f"Zenodo request exhausted retries on {method} {full_url}: {last_err}")
 
     def resolve_community_uuid(self, slug: str) -> str:
@@ -496,7 +499,13 @@ class ZenodoClient:
         url = f"{bucket_url.rstrip('/')}/{safe_name}"
         raw = file_path.read_bytes()
         _, payload = self._request(
-            "PUT", url, data=raw, content_type="application/octet-stream", auth=True
+            "PUT",
+            url,
+            data=raw,
+            content_type="application/octet-stream",
+            auth=True,
+            timeout=180,
+            max_retries=4,
         )
         return payload
 
@@ -506,22 +515,43 @@ class ZenodoClient:
         pdf_path: Path,
         pdf_upload_name: str,
         lean_path: Path | None,
+        existing_draft_id: int | None = None,
     ) -> dict[str, Any]:
-        _, dep = self._request("POST", "/api/deposit/depositions", json_body={})
-        dep_id = dep["id"]
-        bucket_url = dep["links"]["bucket"]
-        prereserved = (
-            dep.get("metadata", {}).get("prereserve_doi", {}).get("doi")
-            if isinstance(dep.get("metadata"), dict)
-            else None
-        )
-        print(f"  Created draft deposition id={dep_id} (prereserve_doi={prereserved})")
+        existing_files: dict[str, int] = {}
+        if existing_draft_id is not None:
+            _, dep = self._request("GET", f"/api/deposit/depositions/{existing_draft_id}")
+            dep_id = dep["id"]
+            bucket_url = dep["links"]["bucket"]
+            for ef in dep.get("files") or []:
+                fname = str(ef.get("filename") or ef.get("name") or "")
+                if fname:
+                    existing_files[fname] = int(ef.get("filesize") or ef.get("size") or 0)
+            print(f"  Resuming draft deposition id={dep_id} (existing files: {list(existing_files.keys())})")
+        else:
+            _, dep = self._request("POST", "/api/deposit/depositions", json_body={})
+            dep_id = dep["id"]
+            bucket_url = dep["links"]["bucket"]
+            prereserved = (
+                dep.get("metadata", {}).get("prereserve_doi", {}).get("doi")
+                if isinstance(dep.get("metadata"), dict)
+                else None
+            )
+            print(f"  Created draft deposition id={dep_id} (prereserve_doi={prereserved})")
 
-        self.upload_to_bucket(bucket_url, pdf_upload_name, pdf_path)
-        print(f"  Uploaded PDF: {pdf_upload_name} ({pdf_path.stat().st_size} bytes)")
+        pdf_size = pdf_path.stat().st_size
+        if existing_files.get(pdf_upload_name) == pdf_size:
+            print(f"  PDF already uploaded in draft: {pdf_upload_name} ({pdf_size} bytes)")
+        else:
+            self.upload_to_bucket(bucket_url, pdf_upload_name, pdf_path)
+            print(f"  Uploaded PDF: {pdf_upload_name} ({pdf_size} bytes)")
+
         if lean_path and lean_path.is_file():
-            self.upload_to_bucket(bucket_url, lean_path.name, lean_path)
-            print(f"  Uploaded Lean proof: {lean_path.name} ({lean_path.stat().st_size} bytes)")
+            lean_size = lean_path.stat().st_size
+            if existing_files.get(lean_path.name) == lean_size:
+                print(f"  Lean proof already uploaded in draft: {lean_path.name} ({lean_size} bytes)")
+            else:
+                self.upload_to_bucket(bucket_url, lean_path.name, lean_path)
+                print(f"  Uploaded Lean proof: {lean_path.name} ({lean_size} bytes)")
 
         self._request("PUT", f"/api/deposit/depositions/{dep_id}", json_body={"metadata": metadata})
         print(f"  Updated metadata for draft {dep_id}")
@@ -800,6 +830,7 @@ def main() -> int:
         help="Optional list of changed preprints/*/article.pdf paths to process",
     )
     parser.add_argument("--max-count", type=int, default=1, help="Max preprints to publish in one run")
+    parser.add_argument("--draft-id", type=int, default=None, help="Resume an existing unpublished draft ID")
     parser.add_argument("--delay", type=float, default=2.5, help="Delay in seconds between records")
     parser.add_argument("--dry-run", action="store_true", help="Print payload without calling Zenodo write APIs")
     parser.add_argument("--token-env", default="ZENODO_TOKEN", help="Environment variable holding Zenodo token")
@@ -900,7 +931,13 @@ def main() -> int:
                 int(entry["zenodoRecordId"]), metadata, pdf_path, pdf_upload_name, lean_path
             )
         else:
-            pub = client.publish_new_record(metadata, pdf_path, pdf_upload_name, lean_path)
+            pub = client.publish_new_record(
+                metadata,
+                pdf_path,
+                pdf_upload_name,
+                lean_path,
+                existing_draft_id=args.draft_id,
+            )
 
         record_id = int(pub.get("record_id") or pub.get("id"))
         doi = str(pub.get("doi") or (pub.get("metadata") or {}).get("doi") or "").strip()
