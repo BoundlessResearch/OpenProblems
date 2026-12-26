@@ -1,5 +1,7 @@
 # CS-F-LOG-0084 — Technical Verification Report
 
+**DOI:** [10.5281/zenodo.25655906](https://doi.org/10.5281/zenodo.25655906)
+
 - **Problem ID**: `CS-F-LOG-0084`
 - **Track**: `whole`
 - **Status**: `solved`

@@ -1,5 +1,7 @@
 # MATH-CO-COMB-0132 — Technical Verification Report
 
+**DOI:** [10.5281/zenodo.25655820](https://doi.org/10.5281/zenodo.25655820)
+
 - **Problem ID**: `MATH-CO-COMB-0132`
 - **Track**: `whole`
 - **Status**: `solved`

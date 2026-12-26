@@ -1,5 +1,7 @@
 # CS-C-CRYP-0222 — Technical Verification Report
 
+**DOI:** [10.5281/zenodo.25655737](https://doi.org/10.5281/zenodo.25655737)
+
 - **Problem ID**: `CS-C-CRYP-0222`
 - **Track**: `whole`
 - **Status**: `refuted`

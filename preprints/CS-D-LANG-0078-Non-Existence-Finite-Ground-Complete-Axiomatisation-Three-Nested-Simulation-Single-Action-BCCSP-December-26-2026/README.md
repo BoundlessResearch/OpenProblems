@@ -1,5 +1,7 @@
 # CS-D-LANG-0078 — Technical Verification Report
 
+**DOI:** [10.5281/zenodo.25655886](https://doi.org/10.5281/zenodo.25655886)
+
 - **Problem ID**: `CS-D-LANG-0078`
 - **Track**: `whole`
 - **Status**: `refuted`
