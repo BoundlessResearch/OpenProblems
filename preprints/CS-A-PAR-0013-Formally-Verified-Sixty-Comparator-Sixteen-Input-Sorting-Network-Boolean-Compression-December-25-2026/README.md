@@ -1,4 +1,4 @@
-# [A Formally Verified Sixty-Comparator Sixteen-Input Sorting Network via Layered Boolean State-Space Compression](article.pdf)
+# [A Sixty-Comparator Sixteen-Input Sorting Network via Layered Boolean State-Space Compression](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:CS-A-PAR-0013-Formally-Verified-Sixty-Comparator-Sixteen-Input-Sorting-Network-Boolean-Compression-December-25-2026,
   author = {{Boundless Research Team}},
-  title = {{A Formally Verified Sixty-Comparator Sixteen-Input Sorting Network via Layered Boolean State-Space Compression}},
+  title = {{A Sixty-Comparator Sixteen-Input Sorting Network via Layered Boolean State-Space Compression}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-A-PAR-0013-Formally-Verified-Sixty-Comparator-Sixteen-Input-Sorting-Network-Boolean-Compression-December-25-2026/article.pdf}{BR:CS-A-PAR-0013-Formally-Verified-Sixty-Comparator-Sixteen-Input-Sorting-Network-Boolean-Compression-December-25-2026}},
   year = {2026}

@@ -1,4 +1,4 @@
-# [Formalized Twenty-Five-Comparator Sorting Network for Nine Wires via Zero-One Principle Verification](article.pdf)
+# [Twenty-Five-Comparator Sorting Network for Nine Wires via Zero-One Principle Verification](article.pdf)
 
 Boundless Research Team  
 December 26, 2026
@@ -10,7 +10,7 @@ December 26, 2026
 ```bibtex
 @misc{BR:CS-F-ALG-0018-Formalized-Twenty-Five-Comparator-Sorting-Network-Nine-Wires-December-26-2026,
   author = {{Boundless Research Team}},
-  title = {{Formalized Twenty-Five-Comparator Sorting Network for Nine Wires via Zero-One Principle Verification}},
+  title = {{Twenty-Five-Comparator Sorting Network for Nine Wires via Zero-One Principle Verification}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-ALG-0018-Formalized-Twenty-Five-Comparator-Sorting-Network-Nine-Wires-December-26-2026/article.pdf}{BR:CS-F-ALG-0018-Formalized-Twenty-Five-Comparator-Sorting-Network-Nine-Wires-December-26-2026}},
   year = {2026}

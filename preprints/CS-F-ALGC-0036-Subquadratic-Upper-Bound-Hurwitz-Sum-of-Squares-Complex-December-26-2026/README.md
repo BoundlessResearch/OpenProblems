@@ -1,4 +1,4 @@
-# [A Machine-Checked Subquadratic Upper Bound for Hurwitz's Complex Sum-of-Squares Problem via Iterated Hurwitz–Radon Families](article.pdf)
+# [A Subquadratic Upper Bound for Hurwitz's Complex Sum-of-Squares Problem via Iterated Hurwitz–Radon Families](article.pdf)
 
 Boundless Research Team  
 December 26, 2026
@@ -12,7 +12,7 @@ December 26, 2026
 ```bibtex
 @misc{BR:CS-F-ALGC-0036-Subquadratic-Upper-Bound-Hurwitz-Sum-of-Squares-Complex-December-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Subquadratic Upper Bound for Hurwitz's Complex Sum-of-Squares Problem via Iterated Hurwitz–Radon Families}},
+  title = {{A Subquadratic Upper Bound for Hurwitz's Complex Sum-of-Squares Problem via Iterated Hurwitz–Radon Families}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-ALGC-0036-Subquadratic-Upper-Bound-Hurwitz-Sum-of-Squares-Complex-December-26-2026/article.pdf}{BR:CS-F-ALGC-0036-Subquadratic-Upper-Bound-Hurwitz-Sum-of-Squares-Complex-December-26-2026}},
   year = {2026}

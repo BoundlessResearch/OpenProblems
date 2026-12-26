@@ -170,6 +170,53 @@ def _strip_latex_commands(text: str) -> str:
     return "\n\n".join(paras)
 
 
+_PREFIX_MOD = (
+    r"(?:Machine[- ]Verified|Machine[- ]Checked|Formally[- ]Verified|"
+    r"Formalized|Formal|Computer[- ]Verified|Lean\s*4[- ]Verified|"
+    r"Mechanized|Automated)"
+)
+_VOWEL_SOUND_RE = re.compile(
+    r"^(?:(?:Eight|Eleven|8\b|11\b|18\b|L1\b)|[AEIO](?!ne\b|nce\b)|U(?!(?:ni|se|ti|su)))",
+    re.I,
+)
+
+
+def _cap_first(text: str) -> str:
+    return text[0].upper() + text[1:] if text else text
+
+
+def clean_preprint_title(title: str) -> str:
+    """Strip redundant verification/formalization prefixes from preprint titles."""
+    s = re.sub(r"\s+", " ", title).strip()
+    if not s:
+        return s
+
+    m = re.match(rf"^An?\s+{_PREFIX_MOD}\s+Proof\s+[Tt]hat\s+(.+)$", s, re.I)
+    if m:
+        return _cap_first(m.group(1).strip())
+
+    m = re.match(rf"^(?:An?\s+)?{_PREFIX_MOD}\s+Verification\s+of\s+(.+)$", s, re.I)
+    if m:
+        return _cap_first(m.group(1).strip())
+
+    m = re.match(rf"^(?:An?\s+)?{_PREFIX_MOD}\s+(Proof|Refutation|Disproof)\s+of\s+(.+)$", s, re.I)
+    if m:
+        return f"{m.group(1).capitalize()} of {m.group(2).strip()}"
+
+    m = re.match(rf"^An?\s+{_PREFIX_MOD}\s+(.+)$", s, re.I)
+    if m:
+        rest = m.group(1).strip()
+        # Preserve leading capitalized acronym/number phrases naturally, picking A vs An
+        article = "An" if _VOWEL_SOUND_RE.match(rest) else "A"
+        return f"{article} {rest}"
+
+    m = re.match(rf"^{_PREFIX_MOD}\s+(.+)$", s, re.I)
+    if m:
+        return _cap_first(m.group(1).strip())
+
+    return s
+
+
 def extract_abstract_html(preprint_dir: Path, entry: dict[str, Any]) -> str:
     main_tex = preprint_dir / "build" / "source" / "main.tex"
     if main_tex.is_file():
@@ -179,11 +226,11 @@ def extract_abstract_html(preprint_dir: Path, entry: dict[str, Any]) -> str:
             plain = _strip_latex_commands(m.group(1))
             if plain:
                 return "\n".join(f"<p>{html.escape(p)}</p>" for p in plain.split("\n\n"))
-    title = html.escape(str(entry.get("title", "")))
+    title = html.escape(clean_preprint_title(str(entry.get("title", ""))))
     pid = html.escape(str(entry.get("problem", "")))
     track = html.escape(str(entry.get("track", "whole")))
     return (
-        f"<p>Machine-verified Lean 4 technical report for Boundless Research Open Problem "
+        f"<p>Technical report for Boundless Research Open Problem "
         f"<code>{pid}</code> (track <code>{track}</code>): {title}.</p>"
     )
 
@@ -392,7 +439,7 @@ def build_metadata(
     )
 
     meta: dict[str, Any] = {
-        "title": str(entry.get("title", pid)).strip(),
+        "title": clean_preprint_title(str(entry.get("title", pid)).strip()),
         "upload_type": "publication",
         "publication_type": "preprint",
         "publication_date": normalize_date(
@@ -681,6 +728,34 @@ class ZenodoClient:
             return "attached_and_accepted" if accepted_any else "attached"
         return f"requested_pending({resp})"
 
+    def update_record_title(self, record_id: int, new_title: str, expected_doi: str = "") -> dict[str, Any]:
+        """Update title on an already-published Zenodo record in place without changing its DOI."""
+        _, rec = self._request("GET", f"/api/records/{record_id}", auth=True)
+        cur_title = str((rec.get("metadata") or {}).get("title", "")).strip()
+        if cur_title == new_title:
+            return {"status": "unchanged", "record_id": record_id, "doi": rec.get("doi", expected_doi), "title": cur_title}
+
+        _, dep = self._request("GET", f"/api/deposit/depositions/{record_id}", auth=True)
+        if dep.get("state") == "done" or dep.get("submitted") is True:
+            _, dep = self._request("POST", f"/api/deposit/depositions/{record_id}/actions/edit", auth=True)
+
+        meta = dict(dep.get("metadata") or {})
+        meta["title"] = new_title
+        meta.pop("prereserve_doi", None)
+        self._request("PUT", f"/api/deposit/depositions/{record_id}", json_body={"metadata": meta}, auth=True)
+        _, pub = self._request("POST", f"/api/deposit/depositions/{record_id}/actions/publish", auth=True)
+
+        new_doi = str(pub.get("doi") or (pub.get("metadata") or {}).get("doi") or "").strip()
+        if expected_doi and new_doi and new_doi != expected_doi:
+            raise RuntimeError(f"SAFETY STOP: DOI changed for record {record_id}: {expected_doi} -> {new_doi}")
+        return {
+            "status": "updated",
+            "record_id": record_id,
+            "doi": new_doi or expected_doi,
+            "old_title": cur_title,
+            "new_title": new_title,
+        }
+
 
 def update_single_preprint_readme(readme_path: Path, doi: str, doi_url: str) -> bool:
     if not readme_path.is_file():
@@ -756,6 +831,75 @@ def update_preprints_index_readme(dir_basename: str, doi_url: str) -> bool:
     return changed
 
 
+def update_readme_title(readme_path: Path, old_title: str, new_title: str) -> bool:
+    if not readme_path.is_file() or not old_title or old_title == new_title:
+        return False
+    orig = readme_path.read_text(encoding="utf-8")
+    text = orig
+    text = re.sub(
+        r"^(#\s+\[)" + re.escape(old_title) + r"(\]\(article\.pdf\))",
+        lambda m: f"{m.group(1)}{new_title}{m.group(2)}",
+        text,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    text = re.sub(
+        r"(title\s*=\s*\{\{)" + re.escape(old_title) + r"(\}\})",
+        lambda m: f"{m.group(1)}{new_title}{m.group(2)}",
+        text,
+        count=1,
+    )
+    if text != orig:
+        readme_path.write_text(text, encoding="utf-8")
+        return True
+    return False
+
+
+def update_index_readme_title(dir_basename: str, old_title: str, new_title: str) -> bool:
+    if not PREPRINTS_README.is_file() or not old_title or old_title == new_title:
+        return False
+    orig = PREPRINTS_README.read_text(encoding="utf-8")
+    target = f"[{old_title}]({dir_basename}/article.pdf)"
+    replacement = f"[{new_title}]({dir_basename}/article.pdf)"
+    if target not in orig:
+        return False
+    text = orig.replace(target, replacement, 1)
+    if text != orig:
+        PREPRINTS_README.write_text(text, encoding="utf-8")
+        return True
+    return False
+
+
+def clean_catalog_titles() -> int:
+    """Clean redundant verification/formalization prefixes across preprints.json and READMEs."""
+    preprints_data = json.loads(PREPRINTS_JSON.read_text(encoding="utf-8"))
+    cleaned_count = 0
+    for entry in preprints_data:
+        if not isinstance(entry, dict):
+            continue
+        old_title = str(entry.get("title", "")).strip()
+        new_title = clean_preprint_title(old_title)
+        if not old_title or new_title == old_title:
+            continue
+        entry["title"] = new_title
+        pdf = str(entry.get("pdf", "")).strip()
+        dir_rel = str(entry.get("dir", "")).strip() or (str(Path(pdf).parent) if pdf else "")
+        if dir_rel:
+            update_readme_title(REPO_ROOT / dir_rel / "README.md", old_title, new_title)
+            update_index_readme_title(Path(dir_rel).name, old_title, new_title)
+        cleaned_count += 1
+        tag = "DOI" if entry.get("doi") else "   "
+        print(f"[{tag}] {entry.get('problem', '?')}:")
+        print(f"   OLD: {old_title}")
+        print(f"   NEW: {new_title}")
+    if cleaned_count:
+        PREPRINTS_JSON.write_text(
+            json.dumps(preprints_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    print(f"\nCleaned {cleaned_count} preprint title(s).")
+    return 0
+
+
 def write_back_metadata(
     preprints_data: list[dict[str, Any]],
     entry: dict[str, Any],
@@ -768,6 +912,11 @@ def write_back_metadata(
     pdf_sha256: str,
 ) -> list[str]:
     modified: list[str] = []
+
+    old_title = str(entry.get("title", "")).strip()
+    new_title = clean_preprint_title(old_title)
+    if old_title and new_title != old_title:
+        entry["title"] = new_title
 
     entry["doi"] = doi
     if concept_doi:
@@ -824,9 +973,15 @@ def write_back_metadata(
     # Update single preprint README and preprints/README.md
     dir_rel = str(entry.get("dir", "")).strip() or str(Path(pdf).parent)
     preprint_dir = REPO_ROOT / dir_rel
-    if update_single_preprint_readme(preprint_dir / "README.md", doi, doi_url):
+    readme_changed = False
+    if old_title and new_title != old_title:
+        readme_changed = update_readme_title(preprint_dir / "README.md", old_title, new_title)
+    if update_single_preprint_readme(preprint_dir / "README.md", doi, doi_url) or readme_changed:
         modified.append(f"{dir_rel}/README.md")
-    if update_preprints_index_readme(Path(dir_rel).name, doi_url):
+    idx_changed = False
+    if old_title and new_title != old_title:
+        idx_changed = update_index_readme_title(Path(dir_rel).name, old_title, new_title)
+    if update_preprints_index_readme(Path(dir_rel).name, doi_url) or idx_changed:
         modified.append(str(PREPRINTS_README.relative_to(REPO_ROOT)))
 
     return modified
@@ -912,6 +1067,80 @@ def apply_results_file(results_path: Path) -> int:
     return 0
 
 
+def sync_zenodo_titles(
+    *,
+    base_url: str,
+    token_env: str,
+    problem_filter: str,
+    max_count: int,
+    delay: float,
+    dry_run: bool,
+    continue_on_error: bool,
+) -> int:
+    """Update titles in place on already-published Zenodo records without changing DOIs."""
+    preprints_data = json.loads(PREPRINTS_JSON.read_text(encoding="utf-8"))
+    targets: list[dict[str, Any]] = []
+    for entry in preprints_data:
+        if not isinstance(entry, dict):
+            continue
+        rid = entry.get("zenodoRecordId")
+        if not rid:
+            continue
+        pid = str(entry.get("problem", "")).strip()
+        if problem_filter and pid != problem_filter:
+            continue
+        targets.append(entry)
+        if len(targets) >= max(0, max_count):
+            break
+
+    if not targets:
+        print("No published Zenodo records matched for title sync.")
+        return 0
+
+    token = os.environ.get(token_env, "").strip()
+    if not dry_run and not token:
+        print(f"ERROR: Environment variable {token_env} is empty or not set.", file=sys.stderr)
+        return 2
+
+    client = None if dry_run else ZenodoClient(base_url, token)
+    updated = 0
+    unchanged = 0
+    errors: list[dict[str, Any]] = []
+
+    for idx, entry in enumerate(targets):
+        pid = str(entry.get("problem", "")).strip()
+        track = str(entry.get("track", "whole")).strip()
+        rid = int(entry["zenodoRecordId"])
+        doi = str(entry.get("doi", "")).strip()
+        new_title = clean_preprint_title(str(entry.get("title", "")).strip())
+        if dry_run:
+            print(f"[{idx + 1}/{len(targets)}] DRY_RUN {pid} ({track}) record={rid} doi={doi} -> {new_title}")
+            continue
+        assert client is not None
+        try:
+            res = client.update_record_title(rid, new_title, expected_doi=doi)
+            if res["status"] == "updated":
+                updated += 1
+                print(f"[{idx + 1}/{len(targets)}] UPDATED {pid} ({track}) doi={res['doi']}: {res['old_title']!r} -> {res['new_title']!r}")
+            else:
+                unchanged += 1
+                print(f"[{idx + 1}/{len(targets)}] UNCHANGED {pid} ({track}) doi={res['doi']}")
+        except Exception as exc:
+            errors.append({"problem": pid, "track": track, "record_id": rid, "doi": doi, "error": str(exc)})
+            print(f"[error] Failed title sync for {pid} ({track}) record={rid}: {exc}", file=sys.stderr)
+            if not continue_on_error:
+                raise
+        if idx + 1 < len(targets) and delay > 0:
+            time.sleep(delay)
+
+    print(f"\nTitle sync summary: checked={len(targets)} updated={updated} unchanged={unchanged} errors={len(errors)}")
+    if errors:
+        print(json.dumps(errors, indent=2, ensure_ascii=False), file=sys.stderr)
+        if updated == 0 and unchanged == 0:
+            return 1
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Publish OpenProblems preprints to Zenodo with DOIs.")
     parser.add_argument("--base-url", default="https://zenodo.org", help="Zenodo base URL")
@@ -943,10 +1172,34 @@ def main() -> int:
         default="",
         help="Offline mode: re-apply minted DOI results JSON onto current repo files without calling Zenodo",
     )
+    parser.add_argument(
+        "--clean-catalog-titles",
+        action="store_true",
+        help="Offline mode: strip redundant verification/formalization title prefixes in preprints.json and READMEs",
+    )
+    parser.add_argument(
+        "--sync-titles",
+        action="store_true",
+        help="Update titles in place on already-published Zenodo records without changing DOIs",
+    )
     args = parser.parse_args()
+
+    if args.clean_catalog_titles:
+        return clean_catalog_titles()
 
     if args.apply_results:
         return apply_results_file(Path(args.apply_results))
+
+    if args.sync_titles:
+        return sync_zenodo_titles(
+            base_url=args.base_url,
+            token_env=args.token_env,
+            problem_filter=args.problem.strip(),
+            max_count=args.max_count,
+            delay=args.delay,
+            dry_run=args.dry_run,
+            continue_on_error=args.continue_on_error,
+        )
 
     file_filter = parse_file_filter(args.files)
     problem_filter = args.problem.strip()

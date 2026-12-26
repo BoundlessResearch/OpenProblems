@@ -1,4 +1,4 @@
-# [A Machine-Verified Proof That Regular Polygons Maximize the Pairwise Distance Product for Three and Five Planar Points of Diameter Two](article.pdf)
+# [Regular Polygons Maximize the Pairwise Distance Product for Three and Five Planar Points of Diameter Two](article.pdf)
 
 Boundless Research Team  
 December 26, 2026
@@ -12,7 +12,7 @@ December 26, 2026
 ```bibtex
 @misc{BR:MATH-AN-AN-0029-Regular-Polygons-Maximize-Distance-Product-Three-Five-Points-December-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Proof That Regular Polygons Maximize the Pairwise Distance Product for Three and Five Planar Points of Diameter Two}},
+  title = {{Regular Polygons Maximize the Pairwise Distance Product for Three and Five Planar Points of Diameter Two}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-AN-AN-0029-Regular-Polygons-Maximize-Distance-Product-Three-Five-Points-December-26-2026/article.pdf}{BR:MATH-AN-AN-0029-Regular-Polygons-Maximize-Distance-Product-Three-Five-Points-December-26-2026}},
   year = {2026},

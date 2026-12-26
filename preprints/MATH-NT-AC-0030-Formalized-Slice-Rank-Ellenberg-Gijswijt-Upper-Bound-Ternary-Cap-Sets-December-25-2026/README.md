@@ -1,4 +1,4 @@
-# [A Formalized Slice-Rank Proof of the Ellenberg–Gijswijt Upper Bound for Ternary Cap Sets](article.pdf)
+# [A Slice-Rank Proof of the Ellenberg–Gijswijt Upper Bound for Ternary Cap Sets](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:MATH-NT-AC-0030-Formalized-Slice-Rank-Ellenberg-Gijswijt-Upper-Bound-Ternary-Cap-Sets-December-25-2026,
   author = {{Boundless Research Team}},
-  title = {{A Formalized Slice-Rank Proof of the Ellenberg–Gijswijt Upper Bound for Ternary Cap Sets}},
+  title = {{A Slice-Rank Proof of the Ellenberg–Gijswijt Upper Bound for Ternary Cap Sets}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-NT-AC-0030-Formalized-Slice-Rank-Ellenberg-Gijswijt-Upper-Bound-Ternary-Cap-Sets-December-25-2026/article.pdf}{BR:MATH-NT-AC-0030-Formalized-Slice-Rank-Ellenberg-Gijswijt-Upper-Bound-Ternary-Cap-Sets-December-25-2026}},
   year = {2026}

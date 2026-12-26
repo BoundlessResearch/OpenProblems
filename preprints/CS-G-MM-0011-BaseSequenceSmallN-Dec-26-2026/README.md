@@ -1,4 +1,4 @@
-# [Machine-Verified Existence of Complementary Base Sequences of Lengths up to Forty-Four](article.pdf)
+# [Existence of Complementary Base Sequences of Lengths up to Forty-Four](article.pdf)
 
 Boundless Research Team  
 2026-12-26
@@ -12,7 +12,7 @@ Boundless Research Team
 ```bibtex
 @misc{BR:CS-G-MM-0011-BaseSequenceSmallN-Dec-26-2026,
   author = {{Boundless Research Team}},
-  title = {{Machine-Verified Existence of Complementary Base Sequences of Lengths up to Forty-Four}},
+  title = {{Existence of Complementary Base Sequences of Lengths up to Forty-Four}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-G-MM-0011-BaseSequenceSmallN-Dec-26-2026/article.pdf}{BR:CS-G-MM-0011-BaseSequenceSmallN-Dec-26-2026}},
   year = {2026}

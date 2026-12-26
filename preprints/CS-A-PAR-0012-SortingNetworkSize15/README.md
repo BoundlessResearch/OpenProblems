@@ -1,4 +1,4 @@
-# [A Machine-Checked Size-Fifty-Six Sorting Network on Fifteen Wires via Hypercube Prefix Factorization and Staged Tree Contraction](article.pdf)
+# [A Size-Fifty-Six Sorting Network on Fifteen Wires via Hypercube Prefix Factorization and Staged Tree Contraction](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:CS-A-PAR-0012-SortingNetworkSize15,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Size-Fifty-Six Sorting Network on Fifteen Wires via Hypercube Prefix Factorization and Staged Tree Contraction}},
+  title = {{A Size-Fifty-Six Sorting Network on Fifteen Wires via Hypercube Prefix Factorization and Staged Tree Contraction}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-A-PAR-0012-SortingNetworkSize15/article.pdf}{BR:CS-A-PAR-0012-SortingNetworkSize15}},
   year = {2026}

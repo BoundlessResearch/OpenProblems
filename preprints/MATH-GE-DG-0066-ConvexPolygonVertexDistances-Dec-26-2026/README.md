@@ -1,4 +1,4 @@
-# [A Machine-Verified Linear Lower Bound of ⌈(13n − 6)/36⌉ on Distinct Distances from a Vertex of a Convex Polygon](article.pdf)
+# [A Linear Lower Bound of ⌈(13n − 6)/36⌉ on Distinct Distances from a Vertex of a Convex Polygon](article.pdf)
 
 Boundless Research Team  
 Dec 26, 2026
@@ -12,7 +12,7 @@ Dec 26, 2026
 ```bibtex
 @misc{BR:MATH-GE-DG-0066-ConvexPolygonVertexDistances-Dec-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Linear Lower Bound of ⌈(13n − 6)/36⌉ on Distinct Distances from a Vertex of a Convex Polygon}},
+  title = {{A Linear Lower Bound of ⌈(13n − 6)/36⌉ on Distinct Distances from a Vertex of a Convex Polygon}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-GE-DG-0066-ConvexPolygonVertexDistances-Dec-26-2026/article.pdf}{BR:MATH-GE-DG-0066-ConvexPolygonVertexDistances-Dec-26-2026}},
   year = {2026}

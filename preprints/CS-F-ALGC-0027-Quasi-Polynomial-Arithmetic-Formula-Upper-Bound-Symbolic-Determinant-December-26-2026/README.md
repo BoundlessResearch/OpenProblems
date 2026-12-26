@@ -1,4 +1,4 @@
-# [A Machine-Checked Quasi-Polynomial Arithmetic Formula Upper Bound for the Symbolic Determinant via Berkowitz's Algorithm](article.pdf)
+# [A Quasi-Polynomial Arithmetic Formula Upper Bound for the Symbolic Determinant via Berkowitz's Algorithm](article.pdf)
 
 Boundless Research Team  
 December 26, 2026
@@ -12,7 +12,7 @@ December 26, 2026
 ```bibtex
 @misc{BR:CS-F-ALGC-0027-Quasi-Polynomial-Arithmetic-Formula-Upper-Bound-Symbolic-Determinant-December-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Quasi-Polynomial Arithmetic Formula Upper Bound for the Symbolic Determinant via Berkowitz's Algorithm}},
+  title = {{A Quasi-Polynomial Arithmetic Formula Upper Bound for the Symbolic Determinant via Berkowitz's Algorithm}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-ALGC-0027-Quasi-Polynomial-Arithmetic-Formula-Upper-Bound-Symbolic-Determinant-December-26-2026/article.pdf}{BR:CS-F-ALGC-0027-Quasi-Polynomial-Arithmetic-Formula-Upper-Bound-Symbolic-Determinant-December-26-2026}},
   year = {2026}

@@ -1,4 +1,4 @@
-# [A Machine-Verified Group-Ring Proof of the Alon–Jaeger–Tarsi Conjecture for All Prime Fields Beyond Sixty-One Except Seventy-Nine](article.pdf)
+# [A Group-Ring Proof of the Alon–Jaeger–Tarsi Conjecture for All Prime Fields Beyond Sixty-One Except Seventy-Nine](article.pdf)
 
 Boundless Research Team  
 Dec 26, 2026
@@ -12,7 +12,7 @@ Dec 26, 2026
 ```bibtex
 @misc{BR:MATH-CO-COMB-0107-AlonJaegerTarsiLargePrimes-Dec-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Group-Ring Proof of the Alon–Jaeger–Tarsi Conjecture for All Prime Fields Beyond Sixty-One Except Seventy-Nine}},
+  title = {{A Group-Ring Proof of the Alon–Jaeger–Tarsi Conjecture for All Prime Fields Beyond Sixty-One Except Seventy-Nine}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-CO-COMB-0107-AlonJaegerTarsiLargePrimes-Dec-26-2026/article.pdf}{BR:MATH-CO-COMB-0107-AlonJaegerTarsiLargePrimes-Dec-26-2026}},
   year = {2026}

@@ -1,4 +1,4 @@
-# [Formalized Lower Bound of Fifty-One for the Four-Colour Triangle Ramsey Number](article.pdf)
+# [Lower Bound of Fifty-One for the Four-Colour Triangle Ramsey Number](article.pdf)
 
 Boundless Research Team  
 2026-12-25
@@ -12,7 +12,7 @@ Boundless Research Team
 ```bibtex
 @misc{BR:MATH-CO-RAM-0021-Formalized-Lower-Bound-Fifty-One-Four-Colour-Triangle-Ramsey-Number-December-25-2026,
   author = {{Boundless Research Team}},
-  title = {{Formalized Lower Bound of Fifty-One for the Four-Colour Triangle Ramsey Number}},
+  title = {{Lower Bound of Fifty-One for the Four-Colour Triangle Ramsey Number}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-CO-RAM-0021-Formalized-Lower-Bound-Fifty-One-Four-Colour-Triangle-Ramsey-Number-December-25-2026/article.pdf}{BR:MATH-CO-RAM-0021-Formalized-Lower-Bound-Fifty-One-Four-Colour-Triangle-Ramsey-Number-December-25-2026}},
   year = {2026}

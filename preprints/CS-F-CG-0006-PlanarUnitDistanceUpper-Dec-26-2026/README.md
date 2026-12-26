@@ -1,4 +1,4 @@
-# [A Machine-Verified Four-Thirds Power Upper Bound on Planar Unit Distances via Topological Crossing Numbers](article.pdf)
+# [A Four-Thirds Power Upper Bound on Planar Unit Distances via Topological Crossing Numbers](article.pdf)
 
 Boundless Research Team  
 Dec 26, 2026
@@ -12,7 +12,7 @@ Dec 26, 2026
 ```bibtex
 @misc{BR:CS-F-CG-0006-PlanarUnitDistanceUpper-Dec-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Four-Thirds Power Upper Bound on Planar Unit Distances via Topological Crossing Numbers}},
+  title = {{A Four-Thirds Power Upper Bound on Planar Unit Distances via Topological Crossing Numbers}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-CG-0006-PlanarUnitDistanceUpper-Dec-26-2026/article.pdf}{BR:CS-F-CG-0006-PlanarUnitDistanceUpper-Dec-26-2026}},
   year = {2026}

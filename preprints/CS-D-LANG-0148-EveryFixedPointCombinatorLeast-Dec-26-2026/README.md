@@ -1,4 +1,4 @@
-# [A Machine-Verified Proof that Every Fixed-Point Combinator in the Pure Untyped Lambda Calculus Is a Least Fixed-Point Combinator](article.pdf)
+# [Every Fixed-Point Combinator in the Pure Untyped Lambda Calculus Is a Least Fixed-Point Combinator](article.pdf)
 
 Boundless Research Team  
 Dec 26, 2026
@@ -14,7 +14,7 @@ Dec 26, 2026
 ```bibtex
 @misc{BR:CS-D-LANG-0148-EveryFixedPointCombinatorLeast-Dec-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Proof that Every Fixed-Point Combinator in the Pure Untyped Lambda Calculus Is a Least Fixed-Point Combinator}},
+  title = {{Every Fixed-Point Combinator in the Pure Untyped Lambda Calculus Is a Least Fixed-Point Combinator}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-D-LANG-0148-EveryFixedPointCombinatorLeast-Dec-26-2026/article.pdf}{BR:CS-D-LANG-0148-EveryFixedPointCombinatorLeast-Dec-26-2026}},
   year = {2026},

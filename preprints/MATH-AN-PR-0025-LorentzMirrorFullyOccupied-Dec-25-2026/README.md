@@ -1,4 +1,4 @@
-# [A Machine-Checked Proof of Almost-Sure Trajectory Finiteness in the Fully Occupied Lorentz Mirror Model via Critical Planar Bond Percolation and Zhang's Argument](article.pdf)
+# [Proof of Almost-Sure Trajectory Finiteness in the Fully Occupied Lorentz Mirror Model via Critical Planar Bond Percolation and Zhang's Argument](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:MATH-AN-PR-0025-LorentzMirrorFullyOccupied-Dec-25-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Proof of Almost-Sure Trajectory Finiteness in the Fully Occupied Lorentz Mirror Model via Critical Planar Bond Percolation and Zhang's Argument}},
+  title = {{Proof of Almost-Sure Trajectory Finiteness in the Fully Occupied Lorentz Mirror Model via Critical Planar Bond Percolation and Zhang's Argument}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/MATH-AN-PR-0025-LorentzMirrorFullyOccupied-Dec-25-2026/article.pdf}{BR:MATH-AN-PR-0025-LorentzMirrorFullyOccupied-Dec-25-2026}},
   year = {2026}

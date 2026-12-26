@@ -1,4 +1,4 @@
-# [A Machine-Checked Proof of the Cubic Moore Upper Bound for Graphs of Maximum Degree Three and Diameter Six](article.pdf)
+# [Proof of the Cubic Moore Upper Bound for Graphs of Maximum Degree Three and Diameter Six](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:CS-A-ARCH-0007-DegreeDiameter36,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Proof of the Cubic Moore Upper Bound for Graphs of Maximum Degree Three and Diameter Six}},
+  title = {{Proof of the Cubic Moore Upper Bound for Graphs of Maximum Degree Three and Diameter Six}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-A-ARCH-0007-DegreeDiameter36/article.pdf}{BR:CS-A-ARCH-0007-DegreeDiameter36}},
   year = {2026}

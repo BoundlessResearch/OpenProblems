@@ -1,4 +1,4 @@
-# [A Machine-Verified Refutation of One-Pass Sublinear-Space Reed–Solomon Codeword Testing at Consecutive Thresholds](article.pdf)
+# [Refutation of One-Pass Sublinear-Space Reed–Solomon Codeword Testing at Consecutive Thresholds](article.pdf)
 
 Boundless Research Team  
 December 26, 2026
@@ -12,7 +12,7 @@ December 26, 2026
 ```bibtex
 @misc{BR:CS-E-STRM-0100-Refutation-One-Pass-Sublinear-Space-Reed-Solomon-Codeword-Testing-December-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Refutation of One-Pass Sublinear-Space Reed–Solomon Codeword Testing at Consecutive Thresholds}},
+  title = {{Refutation of One-Pass Sublinear-Space Reed–Solomon Codeword Testing at Consecutive Thresholds}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-E-STRM-0100-Refutation-One-Pass-Sublinear-Space-Reed-Solomon-Codeword-Testing-December-26-2026/article.pdf}{BR:CS-E-STRM-0100-Refutation-One-Pass-Sublinear-Space-Reed-Solomon-Codeword-Testing-December-26-2026}},
   year = {2026},

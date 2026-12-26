@@ -1,4 +1,4 @@
-# [A Machine-Checked Balanced Eight-Variable Boolean Function Achieving Nonlinearity One Hundred Sixteen via Modified Maiorana–McFarland Construction](article.pdf)
+# [A Balanced Eight-Variable Boolean Function Achieving Nonlinearity One Hundred Sixteen via Modified Maiorana–McFarland Construction](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:CS-C-CRYP-0014-BalancedNonlinearityEightVars-Dec-25-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Balanced Eight-Variable Boolean Function Achieving Nonlinearity One Hundred Sixteen via Modified Maiorana–McFarland Construction}},
+  title = {{A Balanced Eight-Variable Boolean Function Achieving Nonlinearity One Hundred Sixteen via Modified Maiorana–McFarland Construction}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-C-CRYP-0014-BalancedNonlinearityEightVars-Dec-25-2026/article.pdf}{BR:CS-C-CRYP-0014-BalancedNonlinearityEightVars-Dec-25-2026}},
   year = {2026}

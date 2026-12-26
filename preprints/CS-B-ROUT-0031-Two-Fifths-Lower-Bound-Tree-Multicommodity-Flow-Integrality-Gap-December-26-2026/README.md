@@ -1,4 +1,4 @@
-# [A Machine-Verified Two-Fifths Lower Bound on the Integrality Gap of the Natural Linear Programming Relaxation for Weighted Multicommodity Flow in Trees](article.pdf)
+# [A Two-Fifths Lower Bound on the Integrality Gap of the Natural Linear Programming Relaxation for Weighted Multicommodity Flow in Trees](article.pdf)
 
 Boundless Research Team  
 December 26, 2026
@@ -12,7 +12,7 @@ December 26, 2026
 ```bibtex
 @misc{BR:CS-B-ROUT-0031-Two-Fifths-Lower-Bound-Tree-Multicommodity-Flow-Integrality-Gap-December-26-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Verified Two-Fifths Lower Bound on the Integrality Gap of the Natural Linear Programming Relaxation for Weighted Multicommodity Flow in Trees}},
+  title = {{A Two-Fifths Lower Bound on the Integrality Gap of the Natural Linear Programming Relaxation for Weighted Multicommodity Flow in Trees}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-B-ROUT-0031-Two-Fifths-Lower-Bound-Tree-Multicommodity-Flow-Integrality-Gap-December-26-2026/article.pdf}{BR:CS-B-ROUT-0031-Two-Fifths-Lower-Bound-Tree-Multicommodity-Flow-Integrality-Gap-December-26-2026}},
   year = {2026},

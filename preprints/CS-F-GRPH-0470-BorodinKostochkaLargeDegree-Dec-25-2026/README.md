@@ -1,4 +1,4 @@
-# [A Machine-Checked Proof of the Borodin–Kostochka Conjecture in the Large Maximum-Degree Regime via Structural Clique Decomposition and the Lovász Local Lemma](article.pdf)
+# [Proof of the Borodin–Kostochka Conjecture in the Large Maximum-Degree Regime via Structural Clique Decomposition and the Lovász Local Lemma](article.pdf)
 
 Boundless Research Team  
 December 25, 2026
@@ -10,7 +10,7 @@ December 25, 2026
 ```bibtex
 @misc{BR:CS-F-GRPH-0470-BorodinKostochkaLargeDegree-Dec-25-2026,
   author = {{Boundless Research Team}},
-  title = {{A Machine-Checked Proof of the Borodin–Kostochka Conjecture in the Large Maximum-Degree Regime via Structural Clique Decomposition and the Lovász Local Lemma}},
+  title = {{Proof of the Borodin–Kostochka Conjecture in the Large Maximum-Degree Regime via Structural Clique Decomposition and the Lovász Local Lemma}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-GRPH-0470-BorodinKostochkaLargeDegree-Dec-25-2026/article.pdf}{BR:CS-F-GRPH-0470-BorodinKostochkaLargeDegree-Dec-25-2026}},
   year = {2026}
