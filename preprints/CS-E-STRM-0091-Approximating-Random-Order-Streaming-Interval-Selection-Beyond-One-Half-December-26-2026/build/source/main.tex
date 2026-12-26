@@ -1,0 +1,389 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Approximating Random-Order Streaming Interval Selection with Arbitrary-Length Intervals Beyond One-Half in Space Linear in the Optimum},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\Q}{\mathbb Q}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\opt}{opt}
+\DeclareMathOperator{\bit}{bit}
+\DeclareMathOperator{\Cell}{Cell}
+\DeclareMathOperator{\Cover}{Cover}
+\DeclareMathOperator{\Three}{Three}
+\DeclareMathOperator{\slot}{slot}
+\DeclareMathOperator{\score}{score}
+\DeclareMathOperator{\best}{best}
+\DeclareMathOperator{\Left}{Left}
+\DeclareMathOperator{\Refines}{Refines}
+
+\title{Approximating Random-Order Streaming Interval Selection with Arbitrary-Length Intervals Beyond One-Half in Space Linear in the Optimum}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{tonerio} (\href{https://github.com/tonerio}{\texttt{@tonerio}}, coordinator and agent operator).
+Formalization Author(s): Problem statement pre-existing on the Boundless Research platform (\emph{Boundless Research}, contact email: \texttt{boundlessresearchteam@gmail.com}, \texttt{AGENTS.txt}~\S8.2); Lean~4 proof contributed by \texttt{tonerio} (\texttt{@tonerio}, PR~\#1364).
+AI / Automated Prover Disclosure: GPT (OpenAI) and Claude (Anthropic), operated as coding agents by \texttt{@tonerio} (GPT discovered the algorithm and authored the Lean~4 proof; Claude assisted with problem-statement comparison, literature checks, independent simulation validation, verification checks, and PR description drafting; no automated theorem prover other than Lean~4 was reported). AI systems are disclosed and are not listed as authors.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, self-contained mathematical exposition of the kernel-checked Lean~4 proof settling Boundless Research OpenProblems entry \texttt{CS-E-STRM-0091} (\texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak RandomOrderIntervalSelectionBeatHalf.\allowbreak Goal}), which answers Open Question~2 of Alexandru, Diddapur, Halld\'orsson, Konrad, and Naidu (STACS~2026) in the affirmative. We exhibit a deterministic one-pass streaming algorithm that knows neither the stream length $n$ nor the optimum size $|\mathrm{OPT}|$, stores at most $7|\mathrm{OPT}|$ items (each either an input interval or a single bit) after every arrival in every arrival order, and outputs a pairwise disjoint subfamily of stored intervals whose expected size over a uniformly random arrival order is at least $(1/2 + 1/600)|\mathrm{OPT}| = (301/600)|\mathrm{OPT}|$ on every nonempty input of arbitrary-length closed intervals. The algorithm augments the cut-and-cell scheme of Cabello and P\'erez-Lantero (which preserves the two inward-tie-breaking extreme intervals per cell) with a single new rule: for every adjacent pair of cells, retain a pairwise disjoint triple contained in their union whenever one exists. A prefix-packing potential function establishes $2|\mathrm{ALG}| \ge |\mathrm{OPT}| + 1 + g$, where $g$ counts disjoint blocks of twelve optimal intervals in which two disjoint five-element arrival-order events occur. By a disjoint-swap bijection on permutations, each full block fires with probability at least $1/25$, yielding the $301/600$ guarantee. The Lean~4 proof depends only on \texttt{[propext, Classical.choice, Quot.sound]} and passed cloud verification via \texttt{lake comparator --paranoid} across six independent kernels.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+In the streaming \emph{interval selection} problem, a stream of $n \ge 1$ closed intervals $I_0, \dots, I_{n-1}$ with positive length ($I_i = [\mathrm{lo}_i, \mathrm{hi}_i]$, $\mathrm{lo}_i < \mathrm{hi}_i$) arrives in one pass. Two closed intervals are \emph{disjoint} if one ends strictly before the other begins (touching at a single endpoint is forbidden). The goal is to output a large pairwise disjoint subset of the input intervals while storing at most $O(\opt)$ items in memory, where $\opt$ is the maximum size of a pairwise disjoint subfamily. Each stored item is either an input interval or an auxiliary word of $O(\log n)$ bits.
+
+In adversarial arrival order, Emek, Halld\'orsson, and Ros\'en~\cite{EHR2016} showed that approximation ratio $1/2$ is achievable in $O(\opt)$ space and that any better factor requires $\Omega(n)$ space. Cabello and P\'erez-Lantero~\cite{CPL2017} gave a remarkably simple deterministic $1/2$-approximation in $O(\opt)$ space that partitions the real line into cells using cuts tied to extreme endpoints of arriving intervals and keeps two extreme intervals per cell. When the stream arrives in uniformly random order, Alexandru, Diddapur, Halld\'orsson, Konrad, and Naidu~\cite{ADHKN2026} achieved expected factor $0.7401$ for \emph{unit} intervals in $O(\opt)$ space (beating the adversarial-order optimum $2/3$, while showing that factor $8/9 + \varepsilon$ needs $\Omega(n)$ space), and posed as Open Question~2 whether any $O(\opt)$-space algorithm achieves expected approximation factor strictly greater than $1/2$ for intervals of \emph{arbitrary} lengths.
+
+\begin{definition}[Formal streaming model]\label{def:model}
+An interval is a pair $(\mathrm{lo}, \mathrm{hi}) \in \Q^2$ with $\mathrm{lo} < \mathrm{hi}$. Write $\Left(x, y)$ for $x.\mathrm{hi} < y.\mathrm{lo}$; two intervals are disjoint (\texttt{Disjoint'}) iff $\Left(x, y)$ or $\Left(y, x)$. For $I : \{0,\dots,n-1\} \to \mathcal{I}$, $\opt(I)$ is the maximum cardinality of a subset $S \subseteq \{0,\dots,n-1\}$ whose elements are pairwise disjoint.
+
+A memory state is a pair $(L, W) \in \mathrm{List}(\mathcal{I}) \times \mathrm{List}(\N)$ of stored intervals and auxiliary words. A randomized one-pass streaming algorithm (\texttt{Streamer}) specifies, for each state $s$ and arriving interval $x$, a finite probability distribution over next states whose stored intervals come only from $s.1 \cup \{x\}$, together with an output function returning a duplicate-free, pairwise disjoint list of intervals in the final state's stored list. An algorithm is \emph{space-bounded} with parameters $(B, W_{\max})$ if along every positive-probability trajectory, $|s.1| + |s.2| \le B$ and every word $w \in s.2$ satisfies $w < W_{\max}$. Notice that transition and output maps are arbitrary functions (unbounded computation per step), and the algorithm receives neither $n$ nor $\opt(I)$.
+\end{definition}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-E-STRM-0091}]\label{thm:main}
+The proposition \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak RandomOrderIntervalSelectionBeatHalf.\allowbreak Goal} holds with explicit constants $\varepsilon = 1/600$, $C = 7$, and $c = 1$, witnessed by a deterministic one-pass streaming algorithm $A$. That is, for every $n \ge 1$ and every family $I : \{0,\dots,n-1\} \to \mathcal{I}$ of closed rational intervals (allowing duplicate intervals as distinct arrivals):
+\begin{enumerate}
+  \item along every arrival order $\pi \in S_n$, the algorithm stores at most $7 \opt(I)$ items at all times, and every auxiliary word is a single bit in $\{0, 1\} \subset \{0, \dots, n\}$;
+  \item the expected output size over a uniformly random arrival permutation satisfies
+  \[
+    \frac{1}{n!} \sum_{\pi \in S_n} |A(\mathrm{arrival}(I, \pi))|
+    \;\ge\; \left(\frac{1}{2} + \frac{1}{600}\right) \opt(I)
+    \;=\; \frac{301}{600}\,\opt(I).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Scope and optimality gap]
+The proof uses no randomization and stores only single-bit auxiliary words. It does not optimize the additive gain $\varepsilon = 1/600$; combining with the unit-interval upper bound of Alexandru et al.~\cite{ADHKN2026}, the optimal $O(\opt)$-space expected approximation ratio for arbitrary-length intervals in random order lies in $[301/600, 8/9]$. High-probability bounds, weighted intervals, and polynomial-time implementations of the classical choice steps are not formalized.
+\end{remark}
+
+\paragraph{Proof strategy.}
+The algorithm maintains a list $C$ of \emph{cuts} (each represented by a stored interval and one bit indicating whether the cut falls immediately after its right endpoint or immediately before its left endpoint), partitioning $\Q$ into $|C| + 1$ \emph{cells}, together with a pool $P$ of stored input intervals. Upon arrival of $x$:
+\begin{enumerate}
+  \item If $x$ lies in some cell $i$ containing a pool interval disjoint from $x$, place one new cut inside cell $i$: immediately after the minimum right endpoint of pool intervals in cell $i$ (if the disjoint interval lies left of $x$), or immediately before their maximum left endpoint (otherwise).
+  \item Insert $x$ into $P$, then trim $P$: for every cell $i$, keep one interval in cell $i$ minimizing $\mathrm{hi}$ (breaking ties by maximizing $\mathrm{lo}$, i.e., preferring the shorter interval) and one maximizing $\mathrm{lo}$ (breaking ties by minimizing $\mathrm{hi}$).
+  \item \emph{(New rule.)} For every $i \in \{0,\dots,|C|\}$, if the trimmed pool prior to trimming contained three pairwise disjoint intervals $a, b, c$ with $a$ starting no earlier than cell $i$ and $c$ ending no later than cell $i+1$, retain one such triple in $P$. Drop all other intervals.
+\end{enumerate}
+At termination, output a maximum pairwise disjoint subset $\best(P)$ of $P$.
+
+Because every cut stays intact and $|P| \le 5(|C|+1)$ while $|C|+1 \le |\best(P)| \le \opt(I)$, the total space is at most $2|C| + 5(|C|+1) \le 7\opt(I)$. To beat $1/2$, define a prefix-packing potential $\score(x) = F(r(\mathrm{lo}_x)) + r(\mathrm{hi}_x)$ along a fixed ordered optimum $f_0, \dots, f_{k-1}$, where $F(i)$ is the largest packing in $P$ ending strictly before cell $i$. Always $\score(f_j)$ rises strictly by at least as much as $\slot(f_j) = r(\mathrm{lo}_{f_j}) + r(\mathrm{hi}_{f_j})$, lying in $[0, 2|\best(P)|-2]$, which yields $2|\best(P)| \ge k+1$. Whenever four anchors $f_a, f_{a+2}, f_{a+4}, f_{a+6}$ occupy four consecutive final cells and all arrived before $f_{a+3}$, the three separating cuts already existed when $f_{a+3}$ arrived; rule~3 then preserves a triple in the middle two cells until the end, pushing $F$ up by $3$ instead of $2$ and skipping a value of $\score$. Partitioning into blocks of $12$ consecutive optimal elements, parity ensures one of the two disjoint five-tuples $\{0,2,3,4,6\}$ or $\{5,7,8,9,11\}$ yields such a jump; forcing $3$ to arrive last in the first tuple and $8$ last in the second occurs with probability at least $1/25$, giving $2\,\mathbb{E}|\best(P)| \ge k + 1 + \lfloor k/12 \rfloor / 25$.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+We follow the structure of the verified Lean~4 proof \texttt{proofs/CS-E-STRM-0091.whole.lean}.
+
+\subsection{Cuts, cells, and extreme-interval covers}\label{sec:cuts}
+Write $\mathcal{I}$ for the type of rational closed intervals $[\mathrm{lo}, \mathrm{hi}]$ with $\mathrm{lo} < \mathrm{hi}$. The relation $\Left(x, y) \iff x.\mathrm{hi} < y.\mathrm{lo}$ is irreflexive and transitive. A \emph{mark} is a pair $m = (w, b) \in \mathcal{I} \times \{\mathrm{false}, \mathrm{true}\}$, defining the step function $\bit(m, p) \in \{0, 1\}$ by
+\[
+  \bit\bigl((w, \mathrm{true}),\, p\bigr) = \mathbf{1}[w.\mathrm{hi} < p], \qquad
+  \bit\bigl((w, \mathrm{false}),\, p\bigr) = \mathbf{1}[w.\mathrm{lo} \le p].
+\]
+Thus $(w, \mathrm{true})$ cuts immediately after $w.\mathrm{hi}$, and $(w, \mathrm{false})$ cuts immediately before $w.\mathrm{lo}$. For a list of cuts $C$, define the cell rank $r(C, p) = \sum_{m \in C} \bit(m, p)$. Clearly $p \mapsto r(C, p)$ is monotone and satisfies $0 \le r(C, p) \le |C|$. Moreover, if $r(C, x.\mathrm{hi}) < r(C, y.\mathrm{lo})$, then monotonicity forces $x.\mathrm{hi} < y.\mathrm{lo}$, i.e., $\Left(x, y)$. Say that interval $x$ lies in cell $i$, written $\Cell(C, i, x)$, if $r(C, x.\mathrm{lo}) = r(C, x.\mathrm{hi}) = i$.
+
+Define the inward-tie-breaking extreme preorders on $\mathcal{I}$:
+\begin{align*}
+  E(y, x) &\iff y.\mathrm{hi} \le x.\mathrm{hi} \;\land\; \bigl(y.\mathrm{hi} = x.\mathrm{hi} \implies x.\mathrm{lo} \le y.\mathrm{lo}\bigr), \\
+  L(y, x) &\iff x.\mathrm{lo} \le y.\mathrm{lo} \;\land\; \bigl(y.\mathrm{lo} = x.\mathrm{lo} \implies y.\mathrm{hi} \le x.\mathrm{hi}\bigr).
+\end{align*}
+Both $E$ and $L$ are reflexive and transitive. A pool $P$ \emph{covers} $x$ in cell $i$ under $C$, written $\Cover(C, P, i, x)$, if there exist $y, z \in P$ with $\Cell(C, i, y)$, $\Cell(C, i, z)$, $E(y, x)$, and $L(z, x)$.
+
+\begin{definition}[Streaming invariant and window triples]\label{def:good}
+For cuts $C$, pool $P$, and arrived stream $H$, the predicate $\mathrm{Good}(C, P, H)$ asserts:
+\begin{enumerate}
+  \item[(G1)] every $x \in P$ belongs to $H$;
+  \item[(G2)] for every $i$ and $x \in H$ with $\Cell(C, i, x)$, we have $\Cover(C, P, i, x)$;
+  \item[(G3)] no two $x, y \in H$ in the same cell satisfy $\Left(x, y)$;
+  \item[(G4)] if $H \ne []$, then for every $0 \le i \le |C|$ there exists $x \in H$ with $\Cell(C, i, x)$;
+  \item[(G5)] if $H = []$, then $C = []$.
+\end{enumerate}
+For any $i \in \N$, define the windowed three-packing predicate $\Three(C, P, i)$ to mean there exist $a, b, c \in P$ satisfying $\Left(a, b)$, $\Left(b, c)$, $i \le r(C, a.\mathrm{lo})$, and $r(C, c.\mathrm{hi}) \le i + 1$.
+\end{definition}
+
+Note that in $\Three(C, P, i)$, the intervals $a, b, c$ are required only to lie within the union of the region starting at cell $i$ and ending at cell $i+1$ (they may cross the cut separating cell $i$ from cell $i+1$).
+
+\begin{lemma}[Pool trimming]\label{lem:trim}
+For every cut list $C$ and finite pool $P$, there exists a subpool $Q \subseteq P$ such that:
+\begin{enumerate}
+  \item[(a)] $|Q| \le 5(|C| + 1)$;
+  \item[(b)] for every $i$ and $x \in P$ with $\Cell(C, i, x)$, we have $\Cover(C, Q, i, x)$;
+  \item[(c)] for every $i$, $\Three(C, P, i) \implies \Three(C, Q, i)$.
+\end{enumerate}
+Moreover, if $\mathrm{Good}(C, P, H)$ holds, then $\mathrm{Good}(C, Q, H)$ also holds.
+\end{lemma}
+\begin{proof}
+For each $i \in \{0,\dots,|C|\}$: if $P_i = \{x \in P : \Cell(C, i, x)\}$ is nonempty, pick $a_i \in P_i$ minimizing $\mathrm{hi}$ and maximizing $\mathrm{lo}$ among ties, and pick $b_i \in P_i$ maximizing $\mathrm{lo}$ and minimizing $\mathrm{hi}$ among ties; set $A_i = \{a_i, b_i\}$ (else $A_i = \emptyset$). Thus $|A_i| \le 2$ and $A_i$ covers every $x \in P_i$ in cell $i$. Independently, if $\Three(C, P, i)$ holds with witnesses $a, b, c \in P$, set $B_i = \{a, b, c\}$ (else $B_i = \emptyset$), so $|B_i| \le 3$ and $\Three(C, B_i, i)$ holds. Setting $Q = \bigcup_{i=0}^{|C|} (A_i \cup B_i)$ gives $Q \subseteq P$, $|Q| \le 5(|C|+1)$, property~(b) (as any cell containing $x$ has index $i \le |C|$), and property~(c) (as $\Three(C, P, i)$ implies $i \le r(C, a.\mathrm{lo}) \le |C|$). Finally, transitivity of $E$ and $L$ transfers~(G2) from $P$ to $Q$, while (G1), (G3), (G4), and (G5) are immediate from $Q \subseteq P$.
+\end{proof}
+
+\subsection{Updating cuts and preserving the invariant}\label{sec:step}
+\begin{lemma}[Single-step update]\label{lem:step}
+For every cut list $C$, finite pool $P$, and arriving interval $x \in \mathcal{I}$, there exists a cut list $D$ such that:
+\begin{enumerate}
+  \item[(a)] either $D = C$, or $D = m :: C$ for some mark $m = (w, b)$ with $w \in P$;
+  \item[(b)] for every arrived stream $H$, $\mathrm{Good}(C, P, H)$ implies $\mathrm{Good}(D, P \cup \{x\}, H \mathbin{+\!+} [x])$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+We check whether there exist a cell index $i$ and an interval $w \in P$ such that $\Cell(C, i, w)$, $\Cell(C, i, x)$, and either $\Left(w, x)$ or $\Left(x, w)$.
+
+\emph{Case 1: No such pair exists.} Set $D = C$. Let $H$ satisfy $\mathrm{Good}(C, P, H)$. Properties (G1), (G2), (G4), and (G5) follow immediately because $x$ self-covers in its cell and $P \subseteq P \cup \{x\}$. For (G3), suppose $z \in H$ and $x$ lie in the same cell $j$. By (G2), $P$ contains $a, b$ in cell $j$ with $E(a, z)$ and $L(b, z)$. If $\Left(z, x)$, then $a.\mathrm{hi} \le z.\mathrm{hi} < x.\mathrm{lo}$ gives $\Left(a, x)$, contradicting the case assumption; if $\Left(x, z)$, then $x.\mathrm{hi} < z.\mathrm{lo} \le b.\mathrm{lo}$ gives $\Left(x, b)$, likewise a contradiction.
+
+\emph{Case 2: $\Left(w, x)$ for some $w \in P$ with $\Cell(C, i, w)$ and $\Cell(C, i, x)$.} Choose an $E$-minimum $a \in P$ in cell $i$ (so $a.\mathrm{hi} \le y.\mathrm{hi}$ for all $y \in P$ in cell $i$), and add the mark $m = (a, \mathrm{true})$, setting $D = m :: C$. Then $a.\mathrm{hi} \le w.\mathrm{hi} < x.\mathrm{lo}$, so $r(D, x.\mathrm{lo}) = r(D, x.\mathrm{hi}) = i+1$, i.e., $\Cell(D, i+1, x)$, while $\Cell(D, i, a)$ holds because $a.\mathrm{lo} < a.\mathrm{hi} \le a.\mathrm{hi}$.
+
+We verify the key separation and retention facts for any $H$ satisfying $\mathrm{Good}(C, P, H)$. First, any interval $y$ previously in cell $k \ne i$ shifts deterministically to cell $k$ (if $k < i$, since $y.\mathrm{hi} < a.\mathrm{lo} < a.\mathrm{hi}$ implies $\bit(m, y.\mathrm{hi}) = 0$) or cell $k+1$ (if $k > i$, since $a.\mathrm{hi} < x.\mathrm{lo} < x.\mathrm{hi} < y.\mathrm{lo}$ implies $\bit(m, y.\mathrm{lo}) = 1$). Second, suppose $z \in H$ previously lay in cell $i$ and remains uncut in some cell $j$ under $D$. By (G3), $\neg \Left(a, z)$, so $z.\mathrm{lo} \le a.\mathrm{hi}$, giving $\bit(m, z.\mathrm{lo}) = 0$ and hence $j = i$ (in particular, $z$ is not in cell $i+1$ with $x$). Moreover, $\Cell(D, i, z)$ forces $\bit(m, z.\mathrm{hi}) = 0$, so $z.\mathrm{hi} \le a.\mathrm{hi}$. Take the old $E$-cover $a' \in P$ of $z$ in cell $i$ (guaranteed by (G2)): then $a'.\mathrm{hi} \le z.\mathrm{hi} \le a.\mathrm{hi}$, while minimality of $a$ yields $a.\mathrm{hi} \le a'.\mathrm{hi}$. Therefore $a'.\mathrm{hi} = z.\mathrm{hi} = a.\mathrm{hi}$. Because $a'.\mathrm{hi} \le a.\mathrm{hi}$, $a'$ remains in cell $i$ under $D$; we still have $E(a', z)$, and from $E(a', z)$ with $a'.\mathrm{hi} = z.\mathrm{hi}$ we obtain $z.\mathrm{lo} \le a'.\mathrm{lo}$, which gives $L(a', z)$ as well. Thus $a'$ covers $z$ in cell $i$ under $D$ under \emph{both} preorders.
+
+It follows immediately that $\mathrm{Good}(D, P \cup \{x\}, H \mathbin{+\!+} [x])$ holds: (G1) is trivial; (G2) holds for $x$ by self-cover, for old $z$ in old cell $i$ by $a'$, and for old $z$ in old cell $k \ne i$ by shifting its old cover; (G3) holds because any two old intervals sharing a new cell $j$ also shared their old cell (by monotonicity of $r(C, \cdot)$ and $\bit(m, \cdot)$), and no old interval shares new cell $i+1$ with $x$ (old cells $k < i$ remain at $k < i+1$, old cell $i$ stays at $i$, and old cells $k > i$ move to $k+1 \ge i+2$); and (G4) holds for $j < i$ and $j > i+1$ by shifting (G4) from $C$, for $j = i$ via $a$, and for $j = i+1$ via $x$.
+
+\emph{Case 3: $\Left(x, w)$ for some $w \in P$ with $\Cell(C, i, w)$ and $\Cell(C, i, x)$.} Symmetrically, pick an $L$-minimum $b \in P$ in cell $i$ and set $D = (b, \mathrm{false}) :: C$. Then $x$ moves to cell $i$ and $b$ moves to cell $i+1$. Any $z \in H$ previously in cell $i$ that stays uncut in some cell $j$ satisfies $\neg \Left(z, b)$, so $b.\mathrm{lo} \le z.\mathrm{hi}$, forcing $j = i+1$ (avoiding $x$) and $b.\mathrm{lo} \le z.\mathrm{lo}$. Its old $L$-cover $b' \in P$ satisfies $b'.\mathrm{lo} = z.\mathrm{lo} = b.\mathrm{lo}$ and $b'.\mathrm{hi} \le z.\mathrm{hi}$, so $b'$ stays in cell $i+1$ and provides both $E$- and $L$-cover of $z$.
+\end{proof}
+
+Defining a deterministic transition function $\mathrm{push}((C, P), x)$ by applying \cref{lem:step} to obtain $D$ and then \cref{lem:trim} to trim $P \cup \{x\}$ under $D$, and setting $\mathrm{run}(H)$ to fold $\mathrm{push}$ from $([], \emptyset)$, induction on $|H|$ gives for every stream $H$:
+\begin{equation}\label{eq:invariant}
+  \mathrm{Good}\bigl(\mathrm{run}(H).C,\, \mathrm{run}(H).P,\, H\bigr)
+  \qquad \text{and} \qquad
+  |\mathrm{run}(H).P| \le 5\bigl(|\mathrm{run}(H).C| + 1\bigr).
+\end{equation}
+
+\subsection{Persistence of triples}\label{sec:persistence}
+Say that $D$ \emph{refines} $C$, written $\Refines(C, D)$, if for all $p \le q$,
+\[
+  r(C, q) + r(D, p) \le r(C, p) + r(D, q),
+\]
+i.e., adding cuts never decreases the number of cuts between two points. Since each step adds at most one cut with monotone $\bit(m, \cdot)$, we have $\Refines(s.C, \mathrm{push}(s, x).C)$. If $\Refines(C, D)$:
+\begin{itemize}
+  \item any interval in a single cell under $D$ was already in a single cell under $C$;
+  \item $r(C, p) < r(C, q)$ implies $r(D, p) < r(D, q)$.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95, every node/.style={font=\small}]
+  % Draw 4 consecutive cells separated by 3 cuts
+  \draw[thick] (0,0) -- (10,0);
+  \foreach \x in {2.5, 5.0, 7.5} {
+    \draw[dashed, red!70!black, line width=0.9pt] (\x,-0.6) -- (\x,1.9);
+  }
+  \node[above, font=\scriptsize] at (1.25,1.6) {cell $i$};
+  \node[above, font=\scriptsize] at (3.75,1.6) {cell $i{+}1$};
+  \node[above, font=\scriptsize] at (6.25,1.6) {cell $i{+}2$};
+  \node[above, font=\scriptsize] at (8.75,1.6) {cell $i{+}3$};
+  % Anchors a, c, e, g (arrived earlier)
+  \draw[line width=2.2pt, gray!70] (0.5,0.4) -- (2.0,0.4);
+  \node[below, font=\scriptsize] at (1.25,0.38) {$a$};
+  \draw[line width=2.2pt, gray!70] (3.0,0.4) -- (4.6,0.4);
+  \node[above, font=\scriptsize] at (3.8,0.42) {$c$};
+  \draw[line width=2.2pt, gray!70] (5.5,0.4) -- (7.0,0.4);
+  \node[above, font=\scriptsize] at (6.25,0.42) {$e$};
+  \draw[line width=2.2pt, gray!70] (8.0,0.4) -- (9.5,0.4);
+  \node[below, font=\scriptsize] at (8.75,0.38) {$g$};
+  % Covers x and z, and late arriving d
+  \draw[line width=2.2pt, linkblue] (2.7,1.05) -- (4.3,1.05);
+  \node[above, font=\scriptsize, text=linkblue] at (3.5,1.06) {$x$ ($E$-cover of $c$)};
+  \draw[line width=2.2pt, orange!85!black] (4.55,0.8) -- (5.45,0.8);
+  \node[below, font=\scriptsize, text=orange!75!black] at (5.0,0.78) {$d$ (arrives after $a,c,e,g$)};
+  \draw[line width=2.2pt, linkblue] (5.8,1.05) -- (7.25,1.05);
+  \node[above, font=\scriptsize, text=linkblue] at (6.52,1.06) {$z$ ($L$-cover of $e$)};
+\end{tikzpicture}
+\caption{Persistence of a windowed triple (\cref{lem:gain}). When four anchors $a, c, e, g$ lie in consecutive cells $i, i+1, i+2, i+3$ at the end and all arrived before $d$, all three separating cuts already existed when $d$ arrived. At that instant the pool held an $E$-cover $x$ of $c$ and an $L$-cover $z$ of $e$, which together with $d$ satisfy $\Three$ in the window $[i+1, i+2]$; rule~3 preserves a triple there through all subsequent refinements.}\label{fig:triple}
+\end{figure}
+
+Write $\mathrm{Frame}(C, i, a, c, e, g)$ if $a, c, e, g$ occupy consecutive cells $i, i+1, i+2, i+3$ of $C$, and write $\mathrm{Late}(H, a, c, d, e, g)$ if $H = S \mathbin{+\!+} [d] \mathbin{+\!+} T$ with $a, c, e, g \in S$.
+
+\begin{lemma}[Triple persistence]\label{lem:gain}
+Suppose $\mathrm{Late}(H, a, c, d, e, g)$, $\Left(c, d)$, and $\Left(d, e)$. If
+\[
+  \mathrm{Frame}\bigl(\mathrm{run}(H).C,\, i,\, a,\, c,\, e,\, g\bigr),
+\]
+then $\Three\bigl(\mathrm{run}(H).C,\, \mathrm{run}(H).P,\, i+1\bigr)$.
+\end{lemma}
+\begin{proof}
+Observe two transport facts for any $\Refines(C, D)$ and $\mathrm{Good}(C, P, H')$:
+\begin{enumerate}
+  \item If $\mathrm{Frame}(D, i, a, c, e, g)$ and $a, c, e, g \in H'$, then each anchor lies in a single cell under $C$. Because they are pairwise separated under $D$, we have $\Left(a, c)$, $\Left(c, e)$, $\Left(e, g)$, so (G3) forces $r(C, a.\mathrm{lo}) < r(C, c.\mathrm{lo}) < r(C, e.\mathrm{lo}) < r(C, g.\mathrm{lo})$. Meanwhile, refinement gives $r(C, g.\mathrm{lo}) - r(C, a.\mathrm{lo}) \le r(D, g.\mathrm{lo}) - r(D, a.\mathrm{lo}) = 3$. Hence $a, c, e, g$ already form $\mathrm{Frame}(C, j, a, c, e, g)$ with $j = r(C, a.\mathrm{lo})$.
+  \item Under the same hypotheses, if $\Three(C, P, j+1)$ holds via witnesses $x, y, z \in P$, then $r(C, a.\mathrm{lo}) = j < j+1 \le r(C, x.\mathrm{lo})$ and $r(C, z.\mathrm{hi}) \le j+2 < j+3 = r(C, g.\mathrm{lo})$. Strictness under refinement yields $i = r(D, a.\mathrm{lo}) < r(D, x.\mathrm{lo})$ and $r(D, z.\mathrm{hi}) < r(D, g.\mathrm{lo}) = i+3$, i.e., $\Three(D, P, i+1)$.
+\end{enumerate}
+
+Write $H = S \mathbin{+\!+} [d] \mathbin{+\!+} T$ with $a, c, e, g \in S$, and proceed by reverse induction on $T$.
+\begin{itemize}
+  \item \emph{Base case $T = []$.} Let $(C, P) = \mathrm{run}(S)$ and $(D, Q) = \mathrm{push}((C, P), d)$, so $\Refines(C, D)$. By fact~(1), $\mathrm{Frame}(C, j, a, c, e, g)$ holds with $j = r(C, a.\mathrm{lo})$. By (G2) for $S$, choose $x \in P$ in cell $j+1$ with $E(x, c)$ and $z \in P$ in cell $j+2$ with $L(z, e)$. Then $x.\mathrm{hi} \le c.\mathrm{hi} < d.\mathrm{lo}$ gives $\Left(x, d)$, and $d.\mathrm{hi} < e.\mathrm{lo} \le z.\mathrm{lo}$ gives $\Left(d, z)$. Since $r(C, x.\mathrm{lo}) = j+1$ and $r(C, z.\mathrm{hi}) = j+2$, the triple $(x, d, z)$ witnesses $\Three(C, P \cup \{d\}, j+1)$. Fact~(2) transports this to $\Three(D, P \cup \{d\}, i+1)$, and trimming (\cref{lem:trim}(c)) preserves it into $\Three(D, Q, i+1)$.
+  \item \emph{Inductive step $T = T' \mathbin{+\!+} [w]$.} Let $(C, P) = \mathrm{run}(S \mathbin{+\!+} [d] \mathbin{+\!+} T')$ and $(D, Q) = \mathrm{push}((C, P), w)$. Fact~(1) gives $\mathrm{Frame}(C, j, a, c, e, g)$, the induction hypothesis gives $\Three(C, P, j+1)$ (hence $\Three(C, P \cup \{w\}, j+1)$), fact~(2) gives $\Three(D, P \cup \{w\}, i+1)$, and trimming gives $\Three(D, Q, i+1)$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Prefix-packing potential and blocks of twelve}\label{sec:potential}
+For any finite pool $P$, let $\best(P)$ denote a maximum-length list of elements of $P$ that is pairwise ordered by $\Left$. (Such a list has distinct entries and length at most $|P|$, so a maximum exists.) For $C, P$, and $i \in \N$, define the prefix packing number
+\[
+  F(C, P, i) = \bigl|\best\bigl(\{a \in P : r(C, a.\mathrm{hi}) < i\}\bigr)\bigr|,
+\]
+so $F(C, P, |C|+1) = |\best(P)|$. Any packing $t$ in $P$ with $i \le r(C, a.\mathrm{lo})$ and $r(C, a.\mathrm{hi}) < j$ for all $a \in t$ (where $i \le j$) can be appended to $\best(\{a \in P : r(C, a.\mathrm{hi}) < i\})$, yielding $F(C, P, i) + |t| \le F(C, P, j)$. In particular:
+\begin{itemize}
+  \item If $\mathrm{Good}(C, P, H)$ and $H \ne []$, then for every $0 \le i \le |C|$, (G4) and (G2) yield an interval $b \in P$ in cell $i$, so $F(C, P, i) + 1 \le F(C, P, i+1)$. By induction, for $i \le j \le |C|+1$,
+  \begin{equation}\label{eq:stepF}
+    F(C, P, i) + (j - i) \le F(C, P, j), \qquad \text{and hence} \qquad |C| + 1 \le |\best(P)|.
+  \end{equation}
+  \item If $\Three(C, P, i)$ holds, appending the three-element packing gives
+  \begin{equation}\label{eq:threeF}
+    F(C, P, i) + 3 \le F(C, P, i+2).
+  \end{equation}
+\end{itemize}
+
+Define the \emph{slot} and \emph{score} of an interval $x$ by
+\[
+  \slot(C, x) = r(C, x.\mathrm{lo}) + r(C, x.\mathrm{hi}), \qquad
+  \score(C, P, x) = F(C, P, r(C, x.\mathrm{lo})) + r(C, x.\mathrm{hi}).
+\]
+Assume $\mathrm{Good}(C, P, H)$. If $x, y \in H$ satisfy $\Left(x, y)$, then $\slot(C, x) < \slot(C, y)$ (otherwise monotonicity forces $r(C, x.\mathrm{lo}) = r(C, x.\mathrm{hi}) = r(C, y.\mathrm{lo}) = r(C, y.\mathrm{hi})$, contradicting (G3)). Combining this with~\eqref{eq:stepF} (since $r(C, x.\mathrm{lo}) \le r(C, y.\mathrm{lo}) \le |C|$) yields both
+\begin{equation}\label{eq:score-bounds}
+  \score(C, P, x) < \score(C, P, y)
+  \qquad \text{and} \qquad
+  \score(C, P, x) + \slot(C, y) \le \score(C, P, y) + \slot(C, x).
+\end{equation}
+Furthermore, for $H \ne []$ and any $x$, applying~\eqref{eq:stepF} with $j = |C|+1$ and using $r(C, x.\mathrm{hi}) \le |C|$ gives
+\begin{equation}\label{eq:score-hi}
+  \score(C, P, x) + 2 \le |\best(P)| + r(C, x.\mathrm{hi}) + 1 \le |\best(P)| + |C| + 1 \le 2|\best(P)|.
+\end{equation}
+
+Now fix a stream $H$ and a sequence $f_0, \dots, f_{k-1} \in H$ with $\Left(f_i, f_j)$ whenever $i < j$. Write $W_j = \score(\mathrm{run}(H).C, \mathrm{run}(H).P, f_j)$ and $V_j = \slot(\mathrm{run}(H).C, f_j)$, and define $\mathrm{LastOfFive}(H, f, a) \iff \mathrm{Late}(H, f_a, f_{a+2}, f_{a+3}, f_{a+4}, f_{a+6})$.
+
+\begin{lemma}[Gain on a good block of twelve]\label{lem:twelve}
+If $a + 11 < k$ and both $\mathrm{LastOfFive}(H, f, a)$ and $\mathrm{LastOfFive}(H, f, a+5)$ hold, then $W_a + 12 \le W_{a+11}$.
+\end{lemma}
+\begin{proof}
+We first note a seven-element gain claim: if $a' + 6 < k$, $\mathrm{LastOfFive}(H, f, a')$, and $V_{a'+j} = 2i + j$ for all $0 \le j \le 6$, then $W_{a'} + 7 \le W_{a'+6}$. Indeed, for any $\Left(x, y)$, monotonicity of $r$ forces:
+\begin{itemize}
+  \item if $\slot(x) = 2i$ and $\slot(y) = 2i+1$, then $r(x.\mathrm{lo}) = r(x.\mathrm{hi}) = i$ (cell $i$);
+  \item if $\slot(x) = 2i-1$ and $\slot(y) = 2i$, then $r(y.\mathrm{lo}) = r(y.\mathrm{hi}) = i$ (cell $i$).
+\end{itemize}
+Applying the first observation to $(f_{a'}, f_{a'+1})$, $(f_{a'+2}, f_{a'+3})$, and $(f_{a'+4}, f_{a'+5})$, and the second to $(f_{a'+5}, f_{a'+6})$, yields
+\[
+  \mathrm{Frame}\bigl(\mathrm{run}(H).C,\, i,\, f_{a'},\, f_{a'+2},\, f_{a'+4},\, f_{a'+6}\bigr).
+\]
+By \cref{lem:gain}, $\Three(\mathrm{run}(H).C, \mathrm{run}(H).P, i+1)$ holds. Combining $F(i) + 1 \le F(i+1)$ (from~\eqref{eq:stepF}) with $F(i+1) + 3 \le F(i+3)$ (from~\eqref{eq:threeF}) gives $F(i) + 4 \le F(i+3)$, and therefore
+\[
+  W_{a'+6} = F(i+3) + (i+3) \ge F(i) + i + 7 = W_{a'} + 7.
+\]
+
+Now suppose for contradiction that $W_{a+11} \le W_a + 11$. By~\eqref{eq:score-bounds}, $V_{a+11} - V_a \le W_{a+11} - W_a \le 11$. Since $V$ is strictly increasing on $\{a, \dots, a+11\}$, we must have $V_{a+j} = V_a + j$ for all $0 \le j \le 11$.
+\begin{itemize}
+  \item If $V_a = 2i$ is even, the seven-element claim at $a' = a$ yields $W_a + 7 \le W_{a+6}$; strict monotonicity of $W$ yields $W_{a+6} + 5 \le W_{a+11}$, so $W_a + 12 \le W_{a+11}$, contradiction.
+  \item If $V_a$ is odd, then $V_{a+5} = V_a + 5$ is even; the seven-element claim at $a' = a+5$ yields $W_{a+5} + 7 \le W_{a+11}$, and strict monotonicity yields $W_a + 5 \le W_{a+5}$, so $W_a + 12 \le W_{a+11}$, contradiction. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Charging across all blocks]\label{lem:charge}
+For $k \ge 1$ and any $b : \N \to \N$ such that $W_{12t} + 11 + b(t) \le W_{12t+11}$ for all $0 \le t < \lfloor k/12 \rfloor$,
+\begin{equation}\label{eq:charge}
+  k + 1 + \sum_{t=0}^{\lfloor k/12 \rfloor - 1} b(t) \le 2\,|\best(\mathrm{run}(H).P)|.
+\end{equation}
+\end{lemma}
+\begin{proof}
+By induction on $t \in \{0, \dots, \lfloor k/12 \rfloor\}$, every $j < k$ with $12t \le j + 1$ satisfies $j + \sum_{u < t} b(u) \le W_j$: for $t = 0$, strict monotonicity gives $j \le W_0 + j \le W_j$; for $t \to t+1$, apply the hypothesis at $j' = 12t$ (getting $12t + \sum_{u < t} b(u) \le W_{12t}$), add $11 + b(t)$ via the block bound (reaching $W_{12t+11}$), and use strict monotonicity from $12t+11$ to $j$ (reaching $j + \sum_{u < t+1} b(u) \le W_j$). Applying this with $t = \lfloor k/12 \rfloor$ and $j = k - 1$, then applying~\eqref{eq:score-hi}, gives $k - 1 + \sum_{t < \lfloor k/12 \rfloor} b(t) \le W_{k-1} \le 2|\best(\mathrm{run}(H).P)| - 2$.
+\end{proof}
+
+\subsection{Random-order probability and memory encoding}\label{sec:random}
+For a family $I : \{0,\dots,n-1\} \to \mathcal{I}$ with $n \ge 1$ and $k = \opt(I) \ge 1$, sorting a maximum pairwise disjoint subset by left endpoint gives an injective sequence $p : \{0,\dots,k-1\} \to \{0,\dots,n-1\}$ with $\Left(I(p(i)), I(p(j)))$ for all $i < j$.
+
+For a permutation $\pi \in S_n$ representing arrival times (so the arrival stream is $\mathrm{arrival}(I, \pi^{-1})$, in which $I(u)$ appears at position $\pi(u)$), write $\mathrm{Latest}(B, a, \pi)$ if $\pi(x) < \pi(a)$ for all $x \in B \setminus \{a\}$. Set $\mathrm{win}(B, D, a, b, \pi) = 1$ if $\mathrm{Latest}(B, a, \pi) \land \mathrm{Latest}(D, b, \pi)$, and $0$ otherwise.
+
+\begin{lemma}[Disjoint-swap counting]\label{lem:swaps}
+If $B, D \subseteq \{0,\dots,n-1\}$ are disjoint with $a \in B$, $b \in D$, $|B| \le 5$, and $|D| \le 5$, then
+\[
+  n! \le 25 \sum_{\pi \in S_n} \mathrm{win}(B, D, a, b, \pi).
+\]
+\end{lemma}
+\begin{proof}
+For each $\pi \in S_n$, let $u \in B$ maximize $\pi$ on $B$, and let $v \in D$ maximize $\pi \circ (a\;u)$ on $D$. Define $\pi' = \pi \circ (a\;u) \circ (b\;v)$. Because $B \cap D = \emptyset$, the transposition $(b\;v)$ fixes $B$ pointwise, so $\pi'(a) = \pi(u) > \pi'(x)$ for all $x \in B \setminus \{a\}$; simultaneously, $\pi'(b) = (\pi \circ (a\;u))(v) > \pi'(y)$ for all $y \in D \setminus \{b\}$. Thus $\mathrm{win}(B, D, a, b, \pi') = 1$, giving
+\[
+  1 \le \sum_{u \in B} \sum_{v \in D} \mathrm{win}\bigl(B, D, a, b,\, \pi \circ (a\;u) \circ (b\;v)\bigr).
+\]
+Summing over all $\pi \in S_n$, exchanging sums, and observing that right-multiplication by $(a\;u) \circ (b\;v)$ is a bijection on $S_n$ yields
+\[
+  n! \le |B| \cdot |D| \sum_{\pi \in S_n} \mathrm{win}(B, D, a, b, \pi) \le 25 \sum_{\pi \in S_n} \mathrm{win}(B, D, a, b, \pi). \qedhere
+\]
+\end{proof}
+
+Set $\mathrm{roles} = \{0, 2, 3, 4, 6\}$ and $G_a = \{p(a + r) : r \in \mathrm{roles}\}$. Because $p$ is injective and $1, 5 \notin \mathrm{roles}$, for every block $0 \le t < \lfloor k/12 \rfloor$ the sets $B_t = G_{12t}$ and $D_t = G_{12t+5}$ are disjoint subsets of size~$5$ containing $p(12t+3)$ and $p(12t+8)$, respectively. Let $\mathrm{prize}(t, \pi) = \mathrm{win}(B_t, D_t, p(12t+3), p(12t+8), \pi)$. Whenever $\mathrm{prize}(t, \pi) = 1$, both $\mathrm{LastOfFive}(\mathrm{arrival}(I, \pi^{-1}), I \circ p, 12t)$ and $\mathrm{LastOfFive}(\mathrm{arrival}(I, \pi^{-1}), I \circ p, 12t+5)$ hold, so \cref{lem:twelve} (when $\mathrm{prize}(t, \pi) = 1$) and strict monotonicity of $W$ (when $\mathrm{prize}(t, \pi) = 0$) ensure $W_{12t} + 11 + \mathrm{prize}(t, \pi) \le W_{12t+11}$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Encode each state $(C, P)$ as
+\[
+  \mathrm{store}(C, P) = \Bigl(\bigl[\,m.1 : m \in C\,\bigr] \mathbin{+\!+} P.\mathrm{toList},\;\; \bigl[\,\mathbf{1}[m.2 = \mathrm{true}] : m \in C\,\bigr]\Bigr),
+\]
+which decodes losslessly back to $(C, P)$ by splitting the interval list at the length of the bit list and zipping the prefix with the bits. Define the deterministic streaming algorithm $A$ to update $\mathrm{store}(\mathrm{push}(\mathrm{decode}(s), x))$ with probability~$1$ and output $\best(\mathrm{decode}(s).P)$. Every stored interval comes from previous stored intervals or the arriving interval (because every new cut mark $m$ comes from $P$, and every trimmed interval comes from $P \cup \{x\}$), and the output is duplicate-free and pairwise disjoint.
+
+\emph{Space bound.} On the empty stream $H = []$, $\mathrm{store}(\mathrm{run}([])) = ([], [])$ uses $0 \le 7\opt(I)$ items. On any nonempty stream $H$ of input intervals from $I$, every element of $\best(\mathrm{run}(H).P)$ belongs to $I$ (by (G1)), so $|\best(\mathrm{run}(H).P)| \le \opt(I)$. Combining~\eqref{eq:invariant} and~\eqref{eq:stepF} gives
+\begin{align*}
+  |\mathrm{store}(\mathrm{run}(H)).1| + |\mathrm{store}(\mathrm{run}(H)).2|
+  &= 2|C| + |P| \le 2|C| + 5(|C|+1) \\
+  &\le 7(|C|+1) \le 7|\best(P)| \le 7\opt(I).
+\end{align*}
+Every auxiliary word lies in $\{0, 1\}$, and since $n \ge 1$, both are strictly less than $(n+1)^1$.
+
+\emph{Expected approximation ratio.} Let $k = \opt(I) \ge 1$ and $N = n!$, and define
+\[
+  \mathrm{count}(\pi) = \bigl|\best\bigl(\mathrm{run}(\mathrm{arrival}(I, \pi^{-1})).P\bigr)\bigr|.
+\]
+Applying \cref{lem:charge} to each $\pi \in S_n$ and summing over $\pi$ gives
+\[
+  N(k + 1) + \sum_{\pi \in S_n} \sum_{t=0}^{\lfloor k/12 \rfloor - 1} \mathrm{prize}(t, \pi) \le 2 \sum_{\pi \in S_n} \mathrm{count}(\pi).
+\]
+By \cref{lem:swaps}, $\lfloor k/12 \rfloor N \le 25 \sum_{t=0}^{\lfloor k/12 \rfloor - 1} \sum_{\pi \in S_n} \mathrm{prize}(t, \pi)$. Multiplying the first inequality by $300$ and substituting $300 \sum \mathrm{prize} = 12 \cdot 25 \sum \mathrm{prize} \ge 12 \lfloor k/12 \rfloor N \ge (k - 11)N$ yields
+\[
+  301 k N \le 301 k N + 289 N = 300 N(k+1) + (k - 11)N \le 600 \sum_{\pi \in S_n} \mathrm{count}(\pi).
+\]
+Reindexing $\pi \mapsto \pi^{-1}$ converts $\sum_{\pi \in S_n} \mathrm{count}(\pi)$ to $\sum_{\pi \in S_n} |A(\mathrm{arrival}(I, \pi))|$. Dividing by $600 N > 0$ gives
+\[
+  \left(\frac{1}{2} + \frac{1}{600}\right) \opt(I)
+  = \frac{301}{600}\,\opt(I)
+  \le \frac{1}{n!} \sum_{\pi \in S_n} |A(\mathrm{arrival}(I, \pi))|. \qedhere
+\]
+\end{proof}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The proof of \cref{thm:main} was formally verified in Lean~4 (\texttt{v4.36.0}) against the statement module \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak RandomOrderIntervalSelectionBeatHalf} (target proposition \texttt{Goal}), with zero \texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_decide}, or \texttt{set\_option} declarations.
+
+\begin{itemize}
+  \item \textbf{Problem ID / Track:} \texttt{CS-E-STRM-0091} (\texttt{whole}).
+  \item \textbf{Proof file:} \texttt{proofs/CS-E-STRM-0091.whole.lean} (1140 lines; PR~\#1364, \url{https://github.com/BoundlessResearch/OpenProblems/pull/1364}, merged December~26, 2026).
+  \item \textbf{Verified commit SHA:} \texttt{d010046631b2c07113483e648f004a5fdab860c2} (registered on \texttt{main} at \texttt{1c8ac64500155cd479b70e50a38d5f32bd5849d9}).
+  \item \textbf{Cloud comparator run:} \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51963132951}{\nolinkurl{github.com/BoundlessResearch/OpenProblems/}\allowbreak\nolinkurl{actions/runs/51963132951}} --- job \texttt{cloud-solution-verify / comparator-paranoid} verdict \textbf{PASS} (auto-merged and promoted; only the trailing Pages deploy job was cancelled by a subsequent push).
+  \item \textbf{Independent kernels accepted (6/6):} Lean paranoid kernel, \texttt{lean4lean} (10178 declarations checked), \texttt{nanoda}, \texttt{con-leche} (10177 verified declarations), \texttt{con-ron} (10177 verified declarations), and Lean default kernel.
+  \item \textbf{Axiom dependencies:} \texttt{BR.solution} depends only on the standard Lean axioms: \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+  \item \textbf{Lean module map:} Section~\ref{sec:cuts} corresponds to \texttt{bit}, \texttt{r}, \texttt{Cell}, \texttt{E}, \texttt{L}, \texttt{Cover}, \texttt{Good}, \texttt{Three}, \texttt{keepTwo}, \texttt{keepThree}, \texttt{canTrim}, and \texttt{Trim.good}; Section~\ref{sec:step} to \texttt{addOld}, \texttt{cutAfter}, \texttt{cutBefore}, \texttt{Split.up}, \texttt{canStep}, \texttt{push}, \texttt{good}, and \texttt{size}; Section~\ref{sec:persistence} to \texttt{Refines}, \texttt{Frame.old}, \texttt{changeWindow}, and \texttt{gain}; Section~\ref{sec:potential} to \texttt{F}, \texttt{fullStep}, \texttt{stepF}, \texttt{threeF}, \texttt{slot}, \texttt{score}, \texttt{score\_bounds}, \texttt{score\_hi}, \texttt{seven}, \texttt{twelve}, and \texttt{charge}; Section~\ref{sec:random} to \texttt{twoSwaps}, \texttt{winMass}, \texttt{prize\_mass}, \texttt{store}, \texttt{read}, \texttt{decode}, \texttt{alg}, \texttt{space}, \texttt{total}, \texttt{estimate}, and \texttt{BR.solution}.
+  \item \textbf{Problem statement provenance:} Curated literature entry sourced from Alexandru et al.~\cite{ADHKN2026} (\texttt{DriveCurated}, \texttt{B94db-TC526}); pre-existing Lean~4 formalization on the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). No registered problem sponsors or bounties.
+  \item \textbf{Contributor attribution:} Proof and formalization by \texttt{tonerio} (\texttt{@tonerio}), disclosing GPT (OpenAI) and Claude (Anthropic) as coding agents. All primary author, inventor, and creator rights remain protected under \texttt{AGENTS.txt}~\S8.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
