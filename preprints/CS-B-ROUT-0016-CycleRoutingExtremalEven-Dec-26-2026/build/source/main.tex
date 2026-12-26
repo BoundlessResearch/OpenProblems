@@ -1,0 +1,187 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Machine-Verified Proof of the Li--Lu--Yang Extremal Cycle Routing Conjecture for All Even Cycles of Length at Least Six}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Tools:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} No external sponsor is registered for \texttt{CS-B-ROUT-0016} in \texttt{site/data/sponsors.json}, \texttt{site/data/bounties.json}, or problem metadata.
+\textbf{Verification \& Compilation:} Independently cloud-verified in Lean~4 and compiled into this technical report by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{Intellectual Property Notice:} This technical report documents a cloud-verified formal proof and does not substitute for or diminish the primary authorship, inventorship, or derivative intellectual property rights of the proof author in any subsequent academic publication, patent, or derivative work.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-verified Lean~4 proof of the even-cycle regime (\texttt{regime-even-n}, even $n \ge 6$) for Boundless Research Open Problem \texttt{CS-B-ROUT-0016} (the Li--Lu--Yang extremal cycle routing conjecture, settled for even $n \ge 6$ by He, Valentin, Yin, and Yu~\cite{hvyy2014}). In the Alon--Chung--Graham matching-routing model on the $n$-cycle $C_n$, every permutation $\pi \in S_n$ can be routed in at most $n - 1$ parallel matching-swap rounds. We prove that for every even integer $n \ge 6$, if a permutation $\pi$ on $C_n$ cannot be routed in $n - 2$ rounds, then $\pi$ must be one of the two unit rotations $i \mapsto i + 1 \pmod n$ or $i \mapsto i - 1 \pmod n$. The proof formalizes the complete minimal-disbursement (spin) framework, pebble precedence posets, diameter-of-spins analysis ($\max s - \min s < n$ versus $= n$), and a parity-flip obstruction showing that when $n$ is even, any non-rotational permutation with spin diameter $n$ admits a valid disbursement shift reducing the routing time to at most $n - 2$. The formalization spans $6{,}058$ lines across $159$ declarations with zero \texttt{sorry} placeholders.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Routing permutations via matchings on graphs was introduced by Alon, Chung, and Graham~\cite{acg1994} as a clean combinatorial model of parallel packet switching and synchronous swap networks. Given a connected graph $G = (V, E)$ with a labeled pebble at each vertex and a target permutation $\pi : V \to V$, each synchronous \emph{routing round} selects a matching $M \subseteq E$ and swaps the pebbles across every edge in $M$. The \emph{routing number} $\mathrm{rt}(G, \pi)$ is the minimum number of rounds needed to move every pebble $i$ to its destination $\pi(i)$, and $\mathrm{rt}(G) = \max_\pi \mathrm{rt}(G, \pi)$ is the routing number of $G$.
+
+For the $n$-cycle $C_n$, Alon, Chung, and Graham~\cite{acg1994} proved $\mathrm{rt}(C_n) \le n$, and Li, Lu, and Yang~\cite{lly2010} determined the exact value $\mathrm{rt}(C_n) = n - 1$ for all $n \ge 3$. Li, Lu, and Yang further conjectured that for every $n \ge 5$, the \emph{only} extremal permutations requiring all $n - 1$ rounds are the two unit rotations $i \mapsto i \pm 1 \pmod n$ (the conjecture fails at $n = 4$, where additional permutations require $3$ rounds). Li, Lu, and Yang verified the conjecture computationally for $n \in \{5, 6, 7\}$, and He, Valentin, Yin, and Yu~\cite{hvyy2014} proved it for all even $n \ge 6$, while the odd case $n \ge 9$ remains open. Table~\ref{tab:cycle-regimes} summarizes the status across cycle lengths.
+
+\begin{table}[ht]
+\centering
+\caption{Status of the Li--Lu--Yang extremal cycle routing conjecture across cycle lengths $n$.}
+\label{tab:cycle-regimes}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Cycle Length $n$ & $\mathrm{rt}(C_n)$ & Extremal Permutations ($\mathrm{rt}(C_n, \pi) = n - 1$) & Status \\
+\midrule
+$n = 4$ & $3$ & More than the two unit rotations & Conjecture fails \\
+$n \in \{5, 7\}$ & $n - 1$ & Only $i \mapsto i \pm 1 \pmod n$ & Computer-checked~\cite{lly2010} \\
+\textbf{Even $n \ge 6$} & $\mathbf{n - 1}$ & \textbf{Only $i \mapsto i \pm 1 \pmod n$} & \textbf{Machine-verified (\texttt{EvenCase})} \\
+Odd $n \ge 9$ & $n - 1$ & Conjectured: only $i \mapsto i \pm 1 \pmod n$ & Open (\texttt{OddCase}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Curated.CycleRoutingExtremal}, vertices of $C_n$ are indexed by $\mathrm{Fin}\,n$ with cyclic adjacency $i \sim i \pm 1 \pmod n$.
+
+\begin{definition}[Matching Step and $k$-Round Routability]
+A permutation $\tau \in \mathrm{Perm}(\mathrm{Fin}\,n)$ is a \emph{matching step} if $\tau^2 = \mathrm{id}$ and every $i \in \mathrm{Fin}\,n$ satisfies $\tau(i) \in \{i, i+1, i-1\} \pmod n$. A permutation $\pi \in \mathrm{Perm}(\mathrm{Fin}\,n)$ is \emph{routable in $k$ steps} if $\pi$ is the product of at most $k$ matching steps.
+\end{definition}
+
+\begin{theorem}[Main Result: \texttt{CycleRoutingExtremal.EvenCase}]
+\label{thm:main-cycle}
+For every even integer $n \ge 6$ and every permutation $\pi \in \mathrm{Perm}(\mathrm{Fin}\,n)$, if $\pi$ is not routable in $n - 2$ matching steps, then $\pi$ is either the clockwise unit rotation $i \mapsto i + 1 \pmod n$ or the counterclockwise unit rotation $i \mapsto i - 1 \pmod n$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The Lean~4 proof formalizes the full disbursement-and-spin method of Li--Lu--Yang~\cite{lly2010} and He--Valentin--Yin--Yu~\cite{hvyy2014} inside \texttt{CycleRoutingExtremalEvenProof}:
+
+\begin{enumerate}[leftmargin=*,nosep]
+\item \textbf{Clockwise Distance and Disbursement (Spin) States.} Define the directed clockwise distance $d^+(a, b) := (b - a) \bmod n \in \{0, \dots, n-1\}$ (\texttt{dPlus}). A \emph{disbursement} (or \emph{spin function}) $s : \mathrm{Fin}\,n \to \mathbb{Z}$ assigns to each pebble $p$ a signed integer displacement $s(p) \equiv d^+(p, \pi(p)) \pmod n$ with $\sum_{p} s(p) = 0$ (\texttt{BasicState}). A \emph{minimal disbursement} (\texttt{ValidState}, \texttt{exists\_min\_disbursement}) minimizes $\max_p s(p) - \min_p s(p)$, which always satisfies $\max_p s(p) - \min_p s(p) \le n$.
+
+\item \textbf{Precedence Poset and Greedy Matching Simulation.} Given a disbursement $s$, define the strict pebble-crossing precedence relation $\mathrm{pgt}(p, q)$ (\texttt{pgt}), which is irreflexive and transitive (\texttt{pgt\_irrefl}, \texttt{pgt\_trans}), and relates each pebble's spin $s(p)$ directly to the difference in counts of pebbles overtaking $p$ clockwise versus counterclockwise (\texttt{spin\_eq\_card\_diff}). Whenever two adjacent pebbles move toward each other under $s$, swapping them reduces the sum of $|s(p)|$ strictly; when all pebbles are incomparable, every pebble has reached its destination (\texttt{incomp\_all\_eq\_dest}).
+
+\item \textbf{Three-Way Dichotomy on the Spin Diameter $\Delta(s) := \max s - \min s$.} Let $M = \max_p s(p)$ and $m = \min_p s(p)$.
+\begin{itemize}[nosep]
+\item \emph{Case 1: $\Delta(s) < n$ (\texttt{routableIn\_of\_diff\_lt\_n}).} Because the maximal span of pebble trajectories is at most $n - 1$ and $n$ is even, an alternating-edge / greedy matching schedule routes $\pi$ in at most $n - 2$ rounds.
+\item \emph{Case 2: $\Delta(s) = n$ and no interior spins exist ($X := \{r : M - n < s(r) < M\} = \emptyset$, \texttt{routableIn\_or\_rot\_of\_X\_empty}).} Every pebble has spin either $M$ or $M - n$. From $\sum_r s(r) = 0$ and $n \ge 6$ even, either all spins are balanced in a way that admits an $(n-2)$-round routing, or $M \in \{1, n-1\}$ and $\pi$ is forced to be one of the two unit rotations $i \mapsto i \pm 1 \pmod n$.
+\item \emph{Case 3: $\Delta(s) = n$ and $X \neq \emptyset$ (\texttt{routableIn\_of\_diff\_eq\_n\_X\_nonempty}).} This is the deepest part of the proof (lines~4160--6030). Using the even-cycle parity invariant $d^+(a, b) \equiv a + b \pmod 2$ (\texttt{dPlus\_mod2}), the proof analyzes the blocking obstructions (\texttt{badAt}) that could prevent a single shifted disbursement $s'$ from routing in $n - 2$ rounds. Lemmas \texttt{no\_badAt\_XX}, \texttt{no\_badAt\_PP}, \texttt{parity\_flip\_impossible}, and \texttt{both\_fail\_XP\_structure} prove that two simultaneous blocking obstructions cannot coexist on an even cycle $C_n$ ($n \ge 6$), enabling an explicit perturbation $s \mapsto s'$ whose routing succeeds in at most $n - 2$ rounds (\texttt{s'\_not\_bad\_aX}, \texttt{s'\_not\_bad\_q}, \texttt{s'\_not\_bad\_xstar}, \texttt{s'\_not\_bad\_high}).
+\end{itemize}
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Existence and Diameter Bound of Minimal Disbursements]
+\label{lem:disbursement}
+For every $n \ge 2$ and every permutation $\pi \in \mathrm{Perm}(\mathrm{Fin}\,n)$, there exists a valid minimal disbursement $s : \mathrm{Fin}\,n \to \mathbb{Z}$ satisfying $\sum_{p} s(p) = 0$, $s(p) \equiv d^+(p, \pi(p)) \pmod n$ for all $p$, and $s(p) - s(q) \le n$ for all $p, q \in \mathrm{Fin}\,n$.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{exists\_basic\_disbursement}, \texttt{min\_from\_basic}, \texttt{exists\_min\_disbursement})]
+Starting from $s_0(p) = d^+(p, \pi(p)) \in [0, n-1]$, the total sum $\sum_p s_0(p)$ is a nonnegative multiple $k n$ of $n$ (\texttt{dPlus\_shift\_add}). Subtracting $n$ from $k$ distinct pebbles yields a balanced disbursement with $\sum_p s(p) = 0$ and values in $[-(n-1), n-1]$. Repeatedly replacing $(s(p_{\max}), s(p_{\min}))$ by $(s(p_{\max}) - n, s(p_{\min}) + n)$ whenever $s(p_{\max}) - s(p_{\min}) > n$ strictly decreases $\sum_p s(p)^2$ and terminates at a valid disbursement with diameter at most $n$.
+\end{proof}
+
+
+\begin{lemma}[Pebble Precedence Poset and Spin-Cardinality Identity]
+\label{lem:pgt}
+Let $(s, \mathrm{pos})$ be a valid disbursement state for $\pi$ on $C_n$. Define the strict precedence relation $p \succ_s q$ (\texttt{pgt}) to hold whenever pebble $p$'s clockwise trajectory strictly overtakes pebble $q$'s trajectory under the signed displacements $s$. Then $\succ_s$ is a strict partial order (irreflexive and transitive), and for every pebble $p \in \mathrm{Fin}\,n$,
+\[
+s(p) = \bigl|\{q \in \mathrm{Fin}\,n : p \succ_s q\}\bigr| - \bigl|\{q \in \mathrm{Fin}\,n : q \succ_s p\}\bigr|.
+\]
+In particular, if no two pebbles are comparable under $\succ_s$, then $s(p) = 0$ and $\mathrm{pos}(p) = \pi(p)$ for every $p \in \mathrm{Fin}\,n$.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{pgt\_irrefl}, \texttt{pgt\_trans}, \texttt{spin\_eq\_card\_diff}, \texttt{incomp\_all\_eq\_dest})]
+Transitivity follows from the cyclic triangle inequality on $d^+$ (\texttt{dPlus\_tri}, \texttt{dPlus\_cyc}) combined with the bound $s(p) - s(q) \le n$, which prevents two pebbles from overtaking each other twice in opposite directions. Summing the net signed crossings of pebble $p$ against all $q \neq p$ around the cycle telescopes to $s(p)$ (\texttt{spin\_eq\_card\_diff}). When $\succ_s$ is empty, every pebble has $s(p) = 0$, hence $d^+(\mathrm{pos}(p), \pi(p)) = 0$, so $\mathrm{pos}(p) = \pi(p)$ by \texttt{dPlus\_eq\_zero\_iff}.
+\end{proof}
+
+\begin{lemma}[Empty-Interior Dichotomy for Spin Diameter $n$]
+\label{lem:x-empty}
+Let $n \ge 6$ be even and let $s$ be a minimal disbursement of $\pi$ with $\max s = M$, $\min s = M - n$, and $X = \{r : M - n < s(r) < M\} = \emptyset$. Then either $\pi$ is routable in at most $n - 2$ matching rounds, or $\pi$ is one of the two unit rotations $i \mapsto i \pm 1 \pmod n$.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{routableIn\_or\_rot\_of\_X\_empty})]
+Let $A = \{r : s(r) = M\}$ and $B = \{r : s(r) = M - n\}$, so $|A| + |B| = n$. From $\sum_r s(r) = 0$ we obtain $M |A| + (M - n)|B| = 0$, i.e., $n M = n |B|$, hence $M = |B|$ and $|A| = n - M$. Because every pebble in $A$ moves clockwise by $M$ steps and every pebble in $B$ moves counterclockwise by $n - M$ steps, all pebbles land at $\pi(i) \equiv i + M \pmod n$, meaning $\pi$ is the cyclic shift by $M$! When $M \in \{1, n - 1\}$, $\pi$ is one of the two unit rotations. When $2 \le M \le n - 2$, decomposing the shift by $M$ into alternating even/odd matchings on the even cycle $C_n$ routes $\pi$ in $\min(M, n - M) \le n/2 \le n - 2$ rounds (since $n \ge 6$).
+\end{proof}
+
+\begin{lemma}[Parity Obstruction and Elimination of Interior-Spin Extremal Permutations]
+\label{lem:parity-elim}
+Let $n \ge 6$ be even, and let $s$ be a minimal disbursement of $\pi$ with $M = \max_p s(p)$ and $\min_p s(p) = M - n$. If there exists $x \in \mathrm{Fin}\,n$ with $M - n < s(x) < M$, then $\pi$ is routable in at most $n - 2$ matching steps.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{parity\_flip\_impossible}, \texttt{both\_fail\_XP\_structure}, \texttt{routableIn\_of\_diff\_eq\_n\_X\_nonempty})]
+A routing schedule derived from a disbursement $s$ can fail to finish in $n - 2$ rounds only if there is a tight bottleneck vertex $a$ (\texttt{badAt}) where the cumulative spin balance across an interval saturates the $n - 2$ round budget. On an even cycle $C_n$, every directed arc distance satisfies $d^+(u, v) \equiv u + v \pmod 2$ (\texttt{dPlus\_mod2}). Assuming both candidate shifts fail simultaneously yields a pair of bottlenecks of mixed $X$/$P$ type (\texttt{no\_badAt\_XX} and \texttt{no\_badAt\_PP} exclude same-type pairs), whose arc lengths and parities satisfy an incompatible modular constraint ruled out by \texttt{parity\_flip\_impossible}. Constructing the shifted disbursement $s'$ via \texttt{both\_fail\_XP\_structure} and ruling out bottlenecks at all four regions ($a_X$, $q$, $x^*$, and high-arc vertices) establishes an $(n-2)$-round routing of $\pi$.
+\end{proof}
+
+Table~\ref{tab:cycle-check} displays the concrete disbursement parameters on $C_6$ and $C_8$ comparing the unit rotation against a non-rotational permutation of spin diameter $n$.
+
+\begin{table}[ht]
+\centering
+\caption{Concrete disbursement and routing-round comparison on even cycles $C_6$ and $C_8$.}
+\label{tab:cycle-check}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Cycle $C_n$ & Permutation $\pi$ & Minimal Spin Vector $s$ & Spin Diameter $\Delta(s)$ & $\mathrm{rt}(C_n, \pi)$ \\
+\midrule
+$C_6$ & Unit rotation $i \mapsto i+1$ & $(1, 1, 1, 1, 1, -5)$ & $6$ ($X = \emptyset$) & $5 = n - 1$ \\
+$C_6$ & Antipodal swap $i \mapsto i+3$ & $(3, 3, 3, -3, -3, -3)$ & $6$ ($X = \emptyset$) & $3 \le 4 = n - 2$ \\
+$C_8$ & Unit rotation $i \mapsto i+1$ & $(1, 1, 1, 1, 1, 1, 1, -7)$ & $8$ ($X = \emptyset$) & $7 = n - 1$ \\
+$C_8$ & Non-rotational with $X \neq \emptyset$ & e.g.\ $(4, 2, 1, 0, 0, -1, -2, -4)$ & $8$ ($X \neq \emptyset$) & $\le 6 = n - 2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:main-cycle} formally certifies the entire even-cycle half (\texttt{EvenCase}) of the Li--Lu--Yang conjecture in Lean~4. The proof highlights why parity is decisive: on even cycles $C_n$, $d^+(u, v) \equiv u + v \pmod 2$ forces alternating matching phases around the cycle to stay globally synchronized, enabling \texttt{parity\_flip\_impossible} to eliminate simultaneous bottlenecks. On odd cycles $C_n$ ($n \ge 9$), wrapping around the cycle flips edge parity, allowing staggered bottleneck configurations that remain open (\texttt{OddCase} in \texttt{CS-B-ROUT-0016}).
+
+\section{Formal Verification and Audit Trail}
+
+The proof was independently verified by the Boundless Research cloud Comparator against \texttt{Boundless.Problems.Curated.CycleRoutingExtremal.EvenCase}. Table~\ref{tab:audit-cycle} records the full verification trail.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-B-ROUT-0016} (\texttt{regime-even-n}).}
+\label{tab:audit-cycle}
+\begin{tabular}{@{}p{0.34\linewidth}p{0.61\linewidth}@{}}
+\toprule
+Audit Field / Proof Stage & Verified Lean~4 Artifact / Declaration \\
+\midrule
+Problem ID \& Track & \texttt{CS-B-ROUT-0016} (\texttt{regime-even-n}, status: \texttt{partial}) \\
+Formal Module & \texttt{Boundless.Problems.Curated.CycleRoutingExtremal} \\
+Target Declaration & \texttt{Boundless.Problems.Curated.CycleRoutingExtremal.EvenCase} \\
+Proof File \& Size & \texttt{proofs/CS-B-ROUT-0016.regime-even-n.lean} ($6{,}058$ lines, $159$ declarations) \\
+Git Commit & \texttt{0f4225efbf9ee876b479e803f80d7fea4b65c81e} \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51817568612} \\
+Disbursement \& Poset & \texttt{exists\_min\_disbursement}, \texttt{pgt\_trans}, \texttt{spin\_eq\_card\_diff}, \texttt{incomp\_all\_eq\_dest} \\
+Parity \& Bottleneck Analysis & \texttt{dPlus\_mod2}, \texttt{no\_badAt\_XX}, \texttt{no\_badAt\_PP}, \texttt{parity\_flip\_impossible}, \texttt{both\_fail\_XP\_structure} \\
+Case Split \& Main Theorem & \texttt{routableIn\_of\_diff\_lt\_n}, \texttt{routableIn\_or\_rot\_of\_X\_empty}, \texttt{routableIn\_of\_diff\_eq\_n\_X\_nonempty}, \texttt{even\_case\_proof} \\
+Axiom Hygiene & Zero \texttt{sorry}, zero custom axioms; standard Lean~4 / Mathlib axioms only \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

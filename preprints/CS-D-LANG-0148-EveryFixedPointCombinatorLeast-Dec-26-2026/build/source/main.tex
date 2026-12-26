@@ -1,0 +1,166 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Machine-Verified Proof that Every Fixed-Point Combinator in the Pure Untyped Lambda Calculus Is a Least Fixed-Point Combinator}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Tools:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} No external sponsor is registered for \texttt{CS-D-LANG-0148} in \texttt{site/data/sponsors.json}, \texttt{site/data/bounties.json}, or problem metadata.
+\textbf{Verification \& Compilation:} Independently cloud-verified in Lean~4 and compiled into this technical report by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{Intellectual Property Notice:} This technical report documents a cloud-verified formal proof and does not substitute for or diminish the primary authorship, inventorship, or derivative intellectual property rights of the proof author in any subsequent academic publication, patent, or derivative work.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-verified Lean~4 proof of Boundless Research Open Problem \texttt{CS-D-LANG-0148}, affirmatively resolving Joseph Helfer's April~2025 conjecture~\cite{helfer2025}: in the pure untyped $\lambda$-calculus, \emph{every} fixed-point combinator $T$ is a least fixed-point combinator with respect to the operational $\beta$-normal-form preorder $\le_\beta$. In fact, our formalization proves the strictly stronger unrestricted statement (\texttt{fpc\_least\_all\_terms}) for arbitrary (possibly open) $\lambda$-terms $F, M, N$: whenever $T$ is a fixed-point combinator, $FM \approx_\beta M$, and $(TF)N$ has a $\beta$-normal form $\mathrm{nf}$, the term $MN$ also reduces to the exact same $\beta$-normal form $\mathrm{nf}$. The proof builds a complete de~Bruijn syntactic theory of $\beta$-reduction, finite $\Omega$-approximants (\texttt{OTerm}), indexed terms (\texttt{ITerm}), and Wadsworth's Syntactic Approximation Theorem (\texttt{approximation\_theorem}), then proves a universal structural upper bound (\texttt{fpc\_omega\_bound}) showing that every $\beta$-reduct $W$ of any fixed-point combinator $T$ has its immediate approximant $\omega(W)$ bounded above by $\lambda f.\, f^k(\bot)$ for some $k \in \mathbb{N}$. The formalization spans $2{,}843$ lines across $182$ declarations with zero \texttt{sorry} placeholders.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Fixed-point combinators---closed $\lambda$-terms $T$ satisfying $T F \approx_\beta F(TF)$ for every term $F$, exemplified by Curry's combinator $Y$ and Turing's combinator $\Theta$---are the foundational mechanism of general recursion in the untyped $\lambda$-calculus. In denotational semantics, Barendregt~\cite[Theorem~19.3.4]{barendregt1984} proved that $Y$ denotes the \emph{least} fixed-point operator in continuous lattice models such as Scott's $D_\infty$ and Plotkin's $P\omega$. Goldberg~\cite{goldberg2005} later gave a recursive enumeration of all fixed-point combinators, demonstrating that the class of fixed-point combinators is syntactically rich and infinite.
+
+In April~2025, Joseph Helfer~\cite{helfer2025} formulated a purely syntactic, operational analogue of Barendregt's theorem. Defining the $\beta$-normal-form preorder $A \le_\beta B$ to hold if, for every argument $N$, whenever $AN$ has a $\beta$-normal form $\mathrm{nf}$, $BN$ has the same $\beta$-normal form $\mathrm{nf}$, Helfer proved that Curry's $Y$ is a $\le_\beta$-least fixed-point combinator (i.e., $FM \approx_\beta M \implies YF \le_\beta M$), sketched the argument for Turing's $\Theta$, and conjectured in Section~4 of~\cite{helfer2025} that \emph{every} fixed-point combinator is a $\le_\beta$-least fixed-point combinator.
+
+Our machine-verified Lean~4 proof settles Helfer's conjecture completely in the affirmative for the $\beta$-preorder (both for closed test terms as stated in \texttt{Goal} and for arbitrary open terms in \texttt{fpc\_least\_all\_terms}). Remarkably, the proof does not depend on any specific syntactic form of $T$ (such as Curry's or Turing's combinators) and avoids constructing denotational models: it works purely syntactically via Wadsworth's Approximation Theorem and a universal finite-approximant bound on arbitrary fixed-point combinators.
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Curated.EveryFixedPointCombinatorLeast}, pure untyped $\lambda$-terms are represented canonically modulo $\alpha$-equivalence using de~Bruijn indices:
+\[
+\texttt{Term} ::= \texttt{var } n \;\mid\; \texttt{app } t\, u \;\mid\; \texttt{abs } b \qquad (n \in \mathbb{N}).
+\]
+
+\begin{definition}[$\beta$-Reduction, $\beta$-Equivalence, and $\beta$-Preorder]
+Let $\to_\beta$ (\texttt{BetaStep}) be one-step full $\beta$-reduction using capture-avoiding de~Bruijn substitution \texttt{subst}, let $\to_\beta^*$ (\texttt{BetaRed}) be its reflexive-transitive closure, and let $\approx_\beta$ (\texttt{BetaEq}) be its equivalence closure. A term $t$ has $\beta$-normal form $\mathrm{nf}$ (\texttt{HasBetaNF t nf}) if $t \approx_\beta \mathrm{nf}$ and $\mathrm{nf}$ is in $\beta$-normal form. Define the operational preorder $A \le_\beta B$ by: for every closed term $N$ and normal form $\mathrm{nf}$, $\mathrm{HasBetaNF}(AN, \mathrm{nf}) \implies \mathrm{HasBetaNF}(BN, \mathrm{nf})$.
+\end{definition}
+
+\begin{definition}[Fixed-Point and Least Fixed-Point Combinators]
+A closed term $T$ is a \emph{fixed-point combinator} (\texttt{IsFixedPointCombinator T}) if $T F \approx_\beta F(TF)$ for all closed terms $F$. It is a \emph{least fixed-point combinator} if, in addition, for all closed terms $F, M$ satisfying $FM \approx_\beta M$, we have $TF \le_\beta M$.
+\end{definition}
+
+\begin{theorem}[Main Result: \texttt{EveryFixedPointCombinatorLeast.Goal}]
+\label{thm:main-lang}
+Every fixed-point combinator $T$ in the pure untyped $\lambda$-calculus is a $\le_\beta$-least fixed-point combinator. More generally (\texttt{fpc\_least\_all\_terms}), for any fixed-point combinator $T$, any terms $F, M, N$ (possibly with free variables) satisfying $FM \approx_\beta M$, and any $\beta$-normal form $\mathrm{nf}$,
+\[
+\mathrm{HasBetaNF}\bigl((TF)N,\, \mathrm{nf}\bigr) \;\Longrightarrow\; \mathrm{HasBetaNF}\bigl(MN,\, \mathrm{nf}\bigr).
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof proceeds through four major syntactic stages inside \texttt{FixedPointCombinatorLeastProof}:
+
+\begin{enumerate}[leftmargin=*,nosep]
+\item \textbf{De~Bruijn Substitution and Confluence Infrastructure.} The first section establishes the complete equational algebra of de~Bruijn index shifting (\texttt{shiftUp}), substitution (\texttt{subst}), free-variable bounds (\texttt{NoFreeAbove}), and Church--Rosser confluence (so that \texttt{HasBetaNF t nf} implies $t \to_\beta^* \mathrm{nf}$, \texttt{betaRed\_of\_hasBetaNF}).
+
+\item \textbf{Finite $\Omega$-Approximants and the Syntactic Approximation Theorem.} Following Wadsworth~\cite{wadsworth1976} and Barendregt~\cite{barendregt1984}, the proof introduces $\Omega$-terms (\texttt{OTerm}, extending \texttt{Term} with a bottom symbol $\bot$) equipped with the prefix ordering $\le_O$ (\texttt{LeO}, where $\bot \le_O u$ for all $u$) and the immediate approximant function $\omega : \texttt{Term} \to \texttt{OTerm}$ which replaces every $\beta$-redex (and every non-head-normal redex) by $\bot$. Using indexed $\lambda$-terms (\texttt{ITerm}) with decreasing numeric labels that force strong normalization (\texttt{IsINF}) and a covering relation \texttt{Covers Q W}, the proof establishes the full \emph{Syntactic Approximation Theorem} (\texttt{approximation\_theorem}): if $(TF)N \to_\beta^* \mathrm{nf}$ with $\mathrm{nf}$ a $\beta$-normal form, then there exists a $\beta$-reduct $W$ of $T$ ($T \to_\beta^* W$) such that for \emph{every} term $P$ dominating $\omega(W)$ (i.e., $\omega(W) \le_O \mathrm{ofTerm}(P)$), we also have $(PF)N \to_\beta^* \mathrm{nf}$.
+
+\item \textbf{Universal Approximant Bound for Arbitrary Fixed-Point Combinators (\texttt{fpc\_omega\_bound}).} This is the conceptual core of the proof. For any $k \in \mathbb{N}$, define the $k$-fold iterated application approximant
+\[
+\mathrm{iterVar0O}(k) := \underbrace{0\,(0\,(\cdots(0\,\bot)\cdots))}_{k \text{ applications of de~Bruijn var } 0} \in \texttt{OTerm}.
+\]
+Because $T$ is a closed fixed-point combinator, for any reduct $T \to_\beta^* W$, applying $W$ to a fresh variable $v_0$ satisfies $W v_0 \approx_\beta v_0 (W v_0)$. By monotonicity of $\omega$ under $\beta$-reduction (\texttt{omega\_mono\_betaRed}) and induction on the structure of the finite $\Omega$-term $\omega(W)$ (\texttt{fp\_omega\_bound}), the proof shows that every finite approximant $\omega(W)$ of any reduct $W$ of $T$ must satisfy
+\[
+\exists k \in \mathbb{N},\qquad \omega(W) \le_O \lambda.\,\mathrm{iterVar0O}(k).
+\]
+
+\item \textbf{Instantiation with $P = \lambda.\, 0^k(M^{\uparrow 1})$.} Given $F, M$ with $FM \approx_\beta M$ and $(TF)N \to_\beta^* \mathrm{nf}$, let $W$ be the reduct from Step~2 and $k \in \mathbb{N}$ be the depth from Step~3. Define the concrete $\lambda$-term $P := \lambda.\,\mathrm{iterVar0}(k, \mathrm{shiftUp}\,1\,0\,M)$ (representing $\lambda f.\, f^k(M)$). Because $\bot \le_O M^{\uparrow 1}$, we have $\omega(W) \le_O \lambda.\,\mathrm{iterVar0O}(k) \le_O \mathrm{ofTerm}(P)$. By the Approximation Theorem, $(PF)N \to_\beta^* \mathrm{nf}$. On the other hand, one $\beta$-step yields $PF \to_\beta F^k(M)$, and $k$ applications of $FM \approx_\beta M$ yield $F^k(M) \approx_\beta M$ (\texttt{betaEq\_iterApp\_fix}). Therefore $MN \approx_\beta (PF)N \approx_\beta \mathrm{nf}$, proving $\mathrm{HasBetaNF}(MN, \mathrm{nf})$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Syntactic Approximation Theorem]
+\label{lem:approx}
+Let $T, F, N, \mathrm{nf} \in \texttt{Term}$ with $\mathrm{nf}$ in $\beta$-normal form and $(TF)N \to_\beta^* \mathrm{nf}$. Then there exists $W \in \texttt{Term}$ such that $T \to_\beta^* W$ and for every $P \in \texttt{Term}$ satisfying $\omega(W) \le_O \mathrm{ofTerm}(P)$, one has $(PF)N \to_\beta^* \mathrm{nf}$.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{covers\_inf\_le\_omega}, \texttt{approximation\_theorem})]
+Lift the finite reduction sequence $(TF)N \to_\beta^* \mathrm{nf}$ to an indexed reduction sequence starting from an indexed copy of $T$ with sufficiently large integer indices so that all $\beta$-steps in the reduction are faithfully simulated by indexed reductions. By strong normalization of indexed terms, the indexed copy of $T$ reduces to an indexed normal form $Q$ (\texttt{IsINF Q}) covering an ordinary $\beta$-reduct $W$ of $T$ (\texttt{Covers Q W}). By \texttt{covers\_inf\_le\_omega}, the underlying $\Omega$-approximant of $Q$ is bounded by $\omega(W)$, so replacing $Q$ by any term $P$ with $\omega(W) \le_O \mathrm{ofTerm}(P)$ preserves the entire reduction to $\mathrm{nf}$.
+\end{proof}
+
+\begin{lemma}[Universal $\Omega$-Approximant Bound on Fixed-Point Combinators]
+\label{lem:fpc-bound}
+If $T$ is a fixed-point combinator and $T \to_\beta^* W$, then there exists $k \in \mathbb{N}$ such that $\omega(W) \le_O \texttt{OTerm.abs}\;(\mathrm{iterVar0O}(k))$.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{fp\_omega\_bound}, \texttt{fpc\_omega\_bound})]
+Since $T$ is closed and $T \to_\beta^* W$, $W$ is also closed (\texttt{noFreeAbove\_betaRed}), so $W$ cannot have a free head variable (\texttt{not\_headVar\_of\_closed}). Thus either $\omega(W) = \bot$ (trivial for $k = 0$), or $W$ is an abstraction $\lambda.\,W_b$ (\texttt{headVar\_or\_abs\_of\_omega\_ne\_bot}). Because $T$ is a fixed-point combinator, $W_b \approx_\beta (\texttt{var } 0)\; W_b$ (after substituting a fresh variable $0$ for the bound parameter). By induction on the finite $\Omega$-term $o := \omega(W_b)$ using \texttt{omega\_mono\_betaRed} and \texttt{betaRed\_app\_var0}, any finite approximant $o$ of a term $t$ satisfying $t \approx_\beta (\texttt{var } 0)\, t$ must be bounded above by $\mathrm{iterVar0O}(k)$ for some $k \in \mathbb{N}$ (\texttt{fp\_omega\_bound}). Wrapping both sides in $\lambda$ yields $\omega(W) \le_O \lambda.\,\mathrm{iterVar0O}(k)$.
+\end{proof}
+
+Table~\ref{tab:fpc-examples} illustrates the concrete approximant depth $k$ and instantiating term $P = \lambda f.\,f^k(M)$ on canonical fixed-point combinators.
+
+\begin{table}[ht]
+\centering
+\caption{Illustration of finite approximants $\omega(W)$ and dominating terms $P = \lambda f.\,f^k(M)$ across fixed-point combinators.}
+\label{tab:fpc-examples}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Combinator $T$ & Reduct $W$ ($T \to_\beta^* W$) & Immediate Approximant $\omega(W)$ & Dominating Term $P$ \\
+\midrule
+Curry $Y = \lambda f.(\lambda x.f(xx))(\lambda x.f(xx))$ & $\lambda f.\,f^k(Yf)$ & $\lambda f.\,f^k(\bot)$ & $\lambda f.\,f^k(M)$ \\
+Turing $\Theta = (\lambda xy.y(xxy))(\lambda xy.y(xxy))$ & $\lambda y.\,y^k(\Theta y)$ & $\lambda y.\,y^k(\bot)$ & $\lambda y.\,y^k(M)$ \\
+Klop's $Y_K$ (26-combinator) & $\lambda f.\,f^k(Y_K f)$ & $\lambda f.\,f^k(\bot)$ & $\lambda f.\,f^k(M)$ \\
+Arbitrary FPC $T$ ($T \to_\beta^* W$) & General reduct $W$ & $\omega(W) \le_O \lambda f.\,f^k(\bot)$ & $\lambda f.\,f^k(M)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:main-lang} completely solves Boundless Research Open Problem \texttt{CS-D-LANG-0148} and confirms Helfer's 2025 conjecture~\cite{helfer2025} for the $\beta$-normal-form preorder. Because the proof relies only on the equational fixed-point law $TF \approx_\beta F(TF)$ and Wadsworth's Approximation Theorem, it shows that all fixed-point combinators---regardless of their internal self-replication structure or Goldberg enumeration index---share the exact same Böhm tree $\lambda f.\, f(f(f(\cdots)))$ and therefore induce the exact same least-fixed-point operational semantics under $\le_\beta$.
+
+A natural follow-up direction is extending this Lean~4 formalization from the $\beta$-preorder $\le_\beta$ to the extensional $\beta\eta$-preorder $\le_{\beta\eta}$ (also considered in~\cite{helfer2025}), which requires formalizing $\eta$-postponement and $\beta\eta$-approximants on top of the indexed-term machinery already built here.
+
+\section{Formal Verification and Audit Trail}
+
+The proof was independently verified by the Boundless Research cloud Comparator against \texttt{Boundless.Problems.Curated.EveryFixedPointCombinatorLeast.Goal}. Table~\ref{tab:audit-lang} records the full verification trail.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-D-LANG-0148} (\texttt{whole}, \texttt{solved}).}
+\label{tab:audit-lang}
+\begin{tabular}{@{}p{0.34\linewidth}p{0.61\linewidth}@{}}
+\toprule
+Audit Field / Proof Stage & Verified Lean~4 Artifact / Declaration \\
+\midrule
+Problem ID \& Track & \texttt{CS-D-LANG-0148} (\texttt{whole}, status: \texttt{solved}) \\
+Formal Module & \texttt{Boundless.Problems.Curated.EveryFixedPointCombinatorLeast} \\
+Target Declaration & \texttt{Boundless.Problems.Curated.EveryFixedPointCombinatorLeast.Goal} \\
+Proof File \& Size & \texttt{proofs/CS-D-LANG-0148.whole.lean} ($2{,}843$ lines, $182$ declarations) \\
+Git Commit & \texttt{19ca5ff5e7585344ae3cfc4687e644f6663e4e53} \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51818647469} \\
+De~Bruijn \& $\beta$-Reduction & \texttt{shiftUp\_subst\_ge}, \texttt{subst\_comp}, \texttt{noFreeAbove\_betaRed}, \texttt{betaRed\_of\_hasBetaNF} \\
+Approximation Theorem & \texttt{covers\_inf\_le\_omega}, \texttt{approximation\_theorem}, \texttt{omega\_mono\_betaRed} \\
+Universal FPC Bound \& Main & \texttt{fp\_omega\_bound}, \texttt{fpc\_omega\_bound}, \texttt{fpc\_least\_all\_terms}, \texttt{every\_fpc\_is\_least} \\
+Axiom Hygiene & Zero \texttt{sorry}, zero custom axioms; standard Lean~4 / Mathlib axioms only \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

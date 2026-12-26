@@ -1,0 +1,191 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{A Machine-Verified Four-Thirds Power Upper Bound on Planar Unit Distances via Topological Crossing Numbers}
+
+\author{Boundless Research Team\thanks{%
+\textbf{Proof Author:} \texttt{@tonerio} (GitHub).
+\textbf{Formalization:} Boundless Research platform formalization (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{AI / Tools:} Not specified in submission metadata.
+\textbf{Problem Sponsor:} No external sponsor is registered for \texttt{CS-F-CG-0006} in \texttt{site/data/sponsors.json}, \texttt{site/data/bounties.json}, or problem metadata.
+\textbf{Verification \& Compilation:} Independently cloud-verified in Lean~4 and compiled into this technical report by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+\textbf{Intellectual Property Notice:} This technical report documents a cloud-verified formal proof and does not substitute for or diminish the primary authorship, inventorship, or derivative intellectual property rights of the proof author in any subsequent academic publication, patent, or derivative work.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-verified Lean~4 proof of the upper-bound track (\texttt{upper}) for Boundless Research Open Problem \texttt{CS-F-CG-0006}, certifying the classical Spencer--Szemer\'edi--Trotter upper bound $u(n) = O(n^{4/3})$ on the maximum number of unit-distance pairs among $n$ points in the Euclidean plane $\mathbb{R}^2$, with the explicit constant $u(n) \le 8\,n^{4/3}$ for all $n \in \mathbb{N}$. Rather than relying on an unformalized topological Jordan curve theorem for arbitrary planar drawings, the proof develops a fully self-contained combinatorial sweep-line theory of $x$-monotone topological graph drawings (\texttt{XDrawing}), proves Euler's planar edge bound $|E| \le 3n - 6$ for crossing-free $x$-monotone drawings via gap-and-face component counting, derives the Crossing Lemma directly via random vertex sampling, and applies it to the upper-semicircle unit-circle incidence graph after a generic rotation. The formalization spans $2{,}118$ lines across $32$ declarations with zero \texttt{sorry} placeholders.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+In 1946, Paul Erd\H{o}s~\cite{erdos1946} posed the planar unit distance problem: what is the maximum number $u(n)$ of unordered pairs of points at Euclidean distance exactly $1$ among $n$ distinct points in $\mathbb{R}^2$? For eight decades, this question has stood as one of the most iconic open problems in discrete and computational geometry.
+
+On the upper-bound side, Erd\H{o}s~\cite{erdos1946} observed $u(n) = O(n^{3/2})$ from the absence of $K_{2,3}$ subgraphs, Józsa and Szemer\'edi~\cite{js1975} improved this to $o(n^{3/2})$, and Spencer, Szemer\'edi, and Trotter~\cite{sst1984} established the landmark bound $u(n) = O(n^{4/3})$, which Sz\'ekely~\cite{szekely1997} later reproved with extraordinary elegance via the Crossing Lemma~\cite{acns1982,leighton1983}. On the lower-bound side, Erd\H{o}s's integer lattice construction yielded $u(n) \ge n^{1 + c / \log \log n}$, motivating the longstanding conjecture $u(n) = n^{1 + o(1)}$. In May~2026, Will Sawin~\cite{sawin2026} dramatically refuted the $n^{1+o(1)}$ conjecture by constructing $n$-point configurations with $u(n) > n^{1.014}$ for infinitely many $n$, while the sharp polynomial exponent $\lim_{n \to \infty} \frac{\log u(n)}{\log n} \in [1.014, 4/3]$ remains open (a September~2026 manuscript claiming a power saving $\beta < 4/3$ has not been independently re-verified). Table~\ref{tab:ud-hist} summarizes this landscape.
+
+\begin{table}[ht]
+\centering
+\caption{Historical progression of lower and upper bounds on the planar unit-distance function $u(n)$.}
+\label{tab:ud-hist}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Reference & Bound on $u(n)$ & Key Technique \\
+\midrule
+Erd\H{o}s (1946)~\cite{erdos1946} & $\Omega(n^{1+c/\log\log n}) \le u(n) \le O(n^{3/2})$ & Integer grid / $K_{2,3}$-free K\H{o}v\'ari--S\'os--Tur\'an \\
+Spencer--Szemer\'edi--Trotter (1984)~\cite{sst1984} & $u(n) = O(n^{4/3})$ & Cell decomposition / point-circle incidences \\
+Sz\'ekely (1997)~\cite{szekely1997} & $u(n) = O(n^{4/3})$ & Crossing Lemma applied to unit-circle drawing \\
+Sawin (2026)~\cite{sawin2026} & $u(n) > n^{1.014}$ (infinitely often) & Algebraic/number-theoretic point construction \\
+\textbf{This report (\texttt{CS-F-CG-0006}, \texttt{upper})} & $\mathbf{u(n) \le 8\,n^{4/3}\;(\forall n \in \mathbb{N})}$ & \textbf{Machine-verified Lean~4 sweep-line Crossing Lemma} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Formalizing Sz\'ekely's Crossing Lemma proof in Lean~4 presents a notorious obstacle: standard proofs invoke Euler's formula $V - E + F \ge 2$ for arbitrary topological planar graphs, which in turn relies on the Jordan curve theorem and planar face topology---machinery not yet available in Mathlib in full generality. The present proof circumvents this bottleneck completely by developing an exact, purely combinatorial sweep-line theory for \emph{$x$-monotone drawings} (\texttt{XDrawing}), yielding a clean, elementary, and fully machine-verified proof of both Euler's bound and the Crossing Lemma for unit-circle arc drawings.
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \texttt{Boundless.Problems.Reserve.UnitDistanceOrder}, a planar configuration of $n$ distinct points is an injective function $P : \mathrm{Fin}\,n \to \mathbb{R} \times \mathbb{R}$.
+
+\begin{definition}[Unit Distance Pairs]
+For $P : \mathrm{Fin}\,n \to \mathbb{R} \times \mathbb{R}$, the number of unordered unit-distance pairs is
+\[
+\mathrm{unitPairs}(P) := \Bigl|\bigl\{(i, j) \in \mathrm{Fin}\,n \times \mathrm{Fin}\,n : i < j \;\wedge\; (x_i - x_j)^2 + (y_i - y_j)^2 = 1\bigr\}\Bigr|,
+\]
+where $P(i) = (x_i, y_i)$.
+\end{definition}
+
+\begin{theorem}[Main Result: \texttt{UnitDistanceOrder.Upper}]
+\label{thm:main-ud}
+There exists an explicit constant $C > 0$ (specifically $C = 8$) such that for every $n \in \mathbb{N}$ and every injective configuration $P : \mathrm{Fin}\,n \to \mathbb{R} \times \mathbb{R}$,
+\[
+\mathrm{unitPairs}(P) \le 8\,n^{4/3}.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The formal proof executes a five-stage pipeline inside \texttt{UnitDistanceUpperProof}:
+
+\begin{enumerate}[leftmargin=*,nosep]
+\item \textbf{Generic Rotation (\texttt{exists\_good\_rotation}).} Because there are only finitely many pairs of points in $P$, and the set of rotation angles $\theta$ for which two rotated points share an $x$- or $y$-coordinate is finite (\texttt{finite\_quad\_roots}), there exists an isometric rotation of $\mathbb{R}^2$ mapping $P$ to a configuration \texttt{pts} with all $x$-coordinates pairwise distinct and all $y$-coordinates pairwise distinct, while preserving all Euclidean distances.
+
+\item \textbf{Upper-Semicircle Decomposition.} Every ordered unit pair $(c, j)$ with $\|c - j\|_2 = 1$ satisfies either $y_j > y_c$ or $y_j < y_c$. Reflecting vertically ($y \mapsto -y$) swaps the two sets, so $2\,\mathrm{unitPairs}(P) = \sum_{c} |\mathrm{upSet}(\mathrm{pts}, c)| + \sum_{c} |\mathrm{upSet}(\mathrm{pts}', c)|$, where $\mathrm{upSet}(\mathrm{pts}, c) = \{j : \|c - j\|_2 = 1 \wedge y_j > y_c\}$. Thus it suffices to prove $\sum_c |\mathrm{upSet}(\mathrm{pts}, c)| \le 8\,n^{4/3}$ (\texttt{upper\_neighbors\_bound}).
+
+\item \textbf{Sweep-Line Euler Bound for $x$-Monotone Drawings (\texttt{XDrawing}).} Sorting the vertices by increasing $x$-coordinate $x_0 < x_1 < \dots < x_{n-1}$, an $x$-monotone drawing assigns each edge $e = (u, v)$ ($u < v$) a continuous curve $f_e : [x_u, x_v] \to \mathbb{R}$ with $f_e(x_u) = y_u$ and $f_e(x_v) = y_v$. Two edges \emph{cross} (\texttt{Crosses D e1 e2}) if their $x$-intervals overlap and their curves take opposite relative vertical order at two points (or intersect internally). By tracking the finite set of vertical gaps between active edges at each slab $i \in \{0, \dots, n\}$ and their adjacency relation (\texttt{StepAdj}, \texttt{FaceRel}), \texttt{compCount\_step} proves an exact inductive sweep-line accounting of faces and components, establishing the crossing-free Euler inequality $|E| \le 3n - 6$ (\texttt{euler\_bound\_crossing\_free}) and its restriction to any induced vertex subset $V \subseteq \mathrm{Fin}\,n$ (\texttt{restrict\_euler}).
+
+\item \textbf{Combinatorial Crossing Lemma (\texttt{crossing\_lemma}).} Given any $x$-monotone drawing $D$ on $n \ge 4$ vertices with $m = |E|$ edges, sampling each vertex independently with rational probability $p = 1/q$ (implemented via exact finite counting over functions $\mathrm{Fin}\,n \to \mathrm{Fin}\,q$, \texttt{card\_maps\_eq\_zero\_on}) yields an expected-value inequality
+\[
+\mathrm{cr}(D) \ge \frac{m}{q} \text{ (after optimizing } q \text{)} \implies \mathrm{cr}(D) \ge \frac{m^3}{64\,n^2} \quad \text{whenever } m \ge 4n.
+\]
+
+\item \textbf{Unit-Circle Incidence Graph and Upper-Semicircle Intersection Bound.} For each center $c$ with $k_c = |\mathrm{upSet}(\mathrm{pts}, c)| \ge 2$, ordering its upper neighbors by increasing $x$-coordinate connects consecutive neighbors by $k_c - 1$ arcs along the upper semicircle $y = y_c + \sqrt{1 - (x - x_c)^2}$ (\texttt{uArc c}). Because $x \mapsto \sqrt{1 - x^2}$ is strictly concave (\texttt{sqrt\_one\_sub\_sq\_strictConcave}), any two distinct upper semicircles intersect at most once (\texttt{upper\_semicircle\_at\_most\_one\_inter}). Deleting multi-edges (at most $2$ circles pass through any two points) and comparing the Crossing Lemma lower bound $\Omega(m^3 / n^2)$ against the upper bound $O(n^2)$ on total pairwise intersections of $n$ upper semicircles yields $m \le O(n^{4/3})$, whence $\sum_c k_c \le 8\,n^{4/3}$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\begin{lemma}[Strict Concavity and Single-Intersection of Upper Semicircles]
+\label{lem:semicircle}
+For distinct centers $c_1, c_2 \in \mathbb{R}^2$, the upper-semicircle functions $u_{c_i}(x) = y_{c_i} + \sqrt{1 - (x - x_{c_i})^2}$ (defined on $[x_{c_i}-1, x_{c_i}+1]$) satisfy $u_{c_1}(x) = u_{c_2}(x)$ for at most one $x$ in their common open domain.
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{upper\_semicircle\_diff\_strictAnti}, \texttt{upper\_semicircle\_at\_most\_one\_inter})]
+If $x_{c_1} = x_{c_2}$, then $y_{c_1} \neq y_{c_2}$ so $u_{c_1}(x) - u_{c_2}(x) = y_{c_1} - y_{c_2} \neq 0$ has zero intersections. If $x_{c_1} < x_{c_2}$, strict concavity of $t \mapsto \sqrt{1 - t^2}$ implies that the difference $x \mapsto \sqrt{1 - (x - x_{c_1})^2} - \sqrt{1 - (x - x_{c_2})^2}$ is strictly decreasing on the overlap interval, so $u_{c_1}(x) - u_{c_2}(x) = 0$ has at most one solution.
+\end{proof}
+
+\begin{lemma}[Crossing-Free Sweep-Line Euler Bound and Crossing Lemma]
+\label{lem:crossing}
+Let $D$ be an $x$-monotone drawing on $n \ge 4$ vertices with edge set $E$ (without parallel edges).
+\begin{enumerate}[label=(\roman*),nosep]
+\item If no two edges of $E$ cross in $D$, then $|E| \le 3n - 6$.
+\item In general, letting $\mathrm{cr}(D)$ be the number of unordered crossing edge pairs in $D$, if $|E| \ge 4n$ then $\mathrm{cr}(D) \ge |E|^3 / (64\,n^2)$ (or the equivalent integer-sampled form formalized in \texttt{crossing\_lemma}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof sketch (formalized in \texttt{euler\_bound\_crossing\_free}, \texttt{crossing\_lemma})]
+In a crossing-free $x$-monotone drawing, the vertical order of active edges in any open vertical strip $(x_i, x_{i+1})$ is invariant (\texttt{strict\_order\_preserve}). Sweeping left-to-right across vertex $i$ removes $a_i$ ending edges and inserts $b_i$ starting edges; tracking the connected components of the gap-adjacency graph (\texttt{compCount\_step}) yields an exact upper bound on the number of edges in terms of the number of vertices and faces, giving $|E| \le 3n - 6$. For general $D$, removing one edge from each crossing pair leaves a crossing-free drawing, so $\mathrm{cr}(D) \ge |E| - 3n + 6 \ge |E| - 3n$. Applying this linear bound to all $q^n$ induced subgraphs obtained by keeping vertices where $\phi : \mathrm{Fin}\,n \to \mathrm{Fin}\,q$ equals $0$ gives
+\[
+q^{n-4}\,\mathrm{cr}(D) \ge q^{n-2}\,|E| - 3 q^{n-1}\,n \implies \mathrm{cr}(D) \ge q^2 |E| - 3 q^3 n.
+\]
+Choosing $q = \lfloor |E| / (4n) \rfloor$ (when $|E| \ge 4n$) yields the cubic Crossing Lemma lower bound.
+\end{proof}
+
+Table~\ref{tab:ud-check} illustrates the concrete numerical separation between Sawin's lower bound, the certified upper bound $8\,n^{4/3}$, and the trivial $n^2/2$ pair count.
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative comparison of unit-distance bounds across representative point counts $n$.}
+\label{tab:ud-check}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$n$ & Sawin Lower ($\approx n^{1.014}$) & Certified Upper $\lfloor 8\,n^{4/3} \rfloor$ & Classical $n^{4/3}$ & Max Pairs $\binom{n}{2}$ \\
+\midrule
+$10$ & $10$ & $172$ & $21.54$ & $45$ \\
+$100$ & $106$ & $3{,}713$ & $464.16$ & $4{,}950$ \\
+$1{,}000$ & $1{,}101$ & $80{,}000$ & $10{,}000.00$ & $499{,}500$ \\
+$10{,}000$ & $11{,}376$ & $1{,}723{,}547$ & $215{,}443.47$ & $49{,}995{,}000$ \\
+$10^6$ & $1.213 \times 10^6$ & $8.000 \times 10^8$ & $1.000 \times 10^8$ & $5.000 \times 10^{11}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+The sweep-line \texttt{XDrawing} library introduced in \texttt{proofs/CS-F-CG-0006.upper.lean} is a notable formalization milestone: it proves Euler's planar edge bound and the Crossing Lemma for $x$-monotone topological curves in just over $1{,}400$ lines of elementary Lean~4 without invoking planar algebraic topology. This directly unlocks formal proofs of the Szemer\'edi--Trotter point-line incidence theorem, Beck's theorem, and unit-circle incidence bounds.
+
+Two major tracks remain open in \texttt{CS-F-CG-0006}:
+\begin{itemize}[leftmargin=*,nosep]
+\item \textbf{Power Saving (\texttt{Goal} track):} proving $u(n) \le C\,n^\beta$ for some absolute constant $\beta < 4/3$, which remains unverified and requires moving beyond the pure Crossing Lemma barrier.
+\item \textbf{Sawin's Lower Bound (\texttt{Lower} track):} formalizing Sawin's~\cite{sawin2026} construction yielding $u(n) > n^{507/500}$ for infinitely many $n$.
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}
+
+The proof was independently verified by the Boundless Research cloud Comparator against \texttt{Boundless.Problems.Reserve.UnitDistanceOrder.Upper}. Table~\ref{tab:audit-ud} records the verification metadata and lemma mapping.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-F-CG-0006} (\texttt{upper}).}
+\label{tab:audit-ud}
+\begin{tabular}{@{}p{0.34\linewidth}p{0.61\linewidth}@{}}
+\toprule
+Audit Field / Proof Stage & Verified Lean~4 Artifact / Declaration \\
+\midrule
+Problem ID \& Track & \texttt{CS-F-CG-0006} (\texttt{upper}, status: \texttt{partial}) \\
+Formal Module & \texttt{Boundless.Problems.Reserve.UnitDistanceOrder} \\
+Target Declaration & \texttt{Boundless.Problems.Reserve.UnitDistanceOrder.Upper} \\
+Proof File \& Size & \texttt{proofs/CS-F-CG-0006.upper.lean} ($2{,}118$ lines, $32$ declarations) \\
+Git Commit & \texttt{aa650f44b96c3ddefe01bade2aa396f88ab34a98} \\
+Cloud Comparator Run & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51823789498} \\
+Rotation \& Semicircle Geometry & \texttt{exists\_good\_rotation}, \texttt{sqrt\_one\_sub\_sq\_strictConcave}, \texttt{upper\_semicircle\_at\_most\_one\_inter} \\
+Sweep-Line Euler \& Crossing Lemma & \texttt{XDrawing}, \texttt{compCount\_step}, \texttt{euler\_bound\_crossing\_free}, \texttt{crossing\_lemma} \\
+Incidence Bound \& Main Theorem & \texttt{upper\_neighbors\_bound}, \texttt{unit\_distance\_upper}, \texttt{BR.solution} \\
+Axiom Hygiene & Zero \texttt{sorry}, zero custom axioms; standard Lean~4 / Mathlib axioms only \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
