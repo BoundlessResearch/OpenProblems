@@ -1,0 +1,388 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\setlist[itemize]{itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{itemsep=2pt,topsep=4pt}
+
+\title{A Machine-Checked Polylogarithmic-Over-Linear Fixation Probability Lower Bound for Undirected Suppressors in the Moran Process}
+\author{Boundless Research Team\thanks{\textbf{Attribution and Provenance.} Problem ID: \texttt{CS-J-CB-0028} (Track: \texttt{lower}; Status: \texttt{partial}). Proof and Lean~4 solution authored by \texttt{tonerio}. Problem formalization (\texttt{Boundless.Problems.Curated.MoranStrongestSuppressor}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Disclosed AI or automated tools: none disclosed in repository metadata. Problem Sponsor: none registered. Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789549272}. \textbf{Intellectual Property Notice.} This technical report documents and communicates a community-verified formal proof; it does not claim or supersede the primary authorship or inventorship of the solution author.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 proof resolving the \texttt{lower} track of the undirected Moran-process suppressor problem (\texttt{CS-J-CB-0028}). In the evolutionary Moran process on a connected undirected graph $G = (V, E)$ with $n = |V|$ vertices and mutant fitness $r > 1$, a single advantageous mutant is placed uniformly at random, and at each discrete step a vertex reproduces onto a uniformly random neighbor with probability proportional to its fitness. Let $f(G, r)$ denote the fixation probability that the mutants eventually occupy all of $V$. Whereas strongly connected \emph{directed} graphs can suppress fixation down to $f(G, r) = \Theta(n^{-1})$ (even exponentially small in $n$), undirected graphs are fundamentally harder to suppress: Giakkoupis (2016) proved that for every fixed $r > 1$, no connected undirected graph can achieve $f(G, r) = O((\log n)^C / n)$, leaving open the exact optimal exponent between $\Omega(n^{-1/2 - o(1)})$ and $O(n^{-1/2})$ (or potentially $n^{-1/2 - c}$). Our $2{,}989$-line Lean~4 proof formalizes the full super-inverse-linear lower bound: for every $r > 1$ and every $C > 0$, there exists $N \in \mathbb{N}$ such that every connected undirected graph $G$ on $n \ge N$ vertices satisfies $f(G, r) > (\log n)^C / n$. The proof establishes the discrete minimum principle for the Moran Markov operator, proves Giakkoupis's temperature-potential bound $f(G, r) \ge \frac{r - 1}{2r}\,\frac{\phi(V)}{n}$ for high-temperature graphs, and constructs a discounted weighted subharmonic potential over a multi-level degree-layered vertex partition for low-temperature graphs.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Evolutionary graph theory, pioneered by Lieberman, Hauert, and Nowak (2005), models how population structure shapes natural selection. In the \emph{birth--death Moran process} on a connected graph $G = (V, E)$ of order $n = |V|$ with relative mutant fitness $r > 1$:
+\begin{enumerate}
+  \item Initially, a single vertex $v_0 \in V$ is chosen uniformly at random to be a \emph{mutant} (fitness $r$), while all other $n - 1$ vertices are \emph{residents} (fitness $1$).
+  \item At each discrete time step, given the current mutant set $S \subseteq V$, a reproducing vertex $x \in V$ is selected with probability $\mathrm{fit}_r(S, x) / \sum_{u \in V} \mathrm{fit}_r(S, u)$, where $\mathrm{fit}_r(S, x) = r$ if $x \in S$ and $1$ otherwise.
+  \item A uniformly random neighbor $y \in N_G(x)$ is chosen, and $y$ adopts $x$'s type (so $S$ updates to $S \cup \{y\}$ if $x \in S$, or $S \setminus \{y\}$ if $x \notin S$).
+\end{enumerate}
+The process terminates at one of two absorbing states: \emph{fixation} ($S = V$) or \emph{extinction} ($S = \emptyset$). The \emph{fixation probability} is $f(G, r) \coloneqq \frac{1}{n} \sum_{v \in V} h(\{v\})$, where $h(S)$ is the probability of reaching $V$ starting from $S$.
+
+\subsection{Amplifiers, Suppressors, and the Undirected Barrier}
+
+On the complete graph $K_n$ (well-mixed population), the classical Moran formula gives
+\[
+  f(K_n, r) = \frac{1 - r^{-1}}{1 - r^{-n}} \xrightarrow{n \to \infty} 1 - \frac{1}{r} = \Theta(1).
+\]
+A graph $G$ is an \emph{amplifier of selection} if $f(G, r) > f(K_n, r)$ and a \emph{suppressor of selection} if $f(G, r) < f(K_n, r)$. For \emph{directed} graphs, extreme suppressors exist with $f(G, r)$ exponentially small in $n$ (e.g., directed paths or funnels where only a single root can propagate). For \emph{undirected} graphs, however, every edge is bidirectional, creating a deep symmetry tension between high-degree hubs and low-degree leaves.
+
+\begin{table}[ht]
+\centering
+\caption{Landscape of fixation probability bounds for undirected suppressors in the Moran process ($r > 1$ fixed).}
+\label{tab:moran-landscape}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Graph Family / Theorem & Fixation Probability $f(G, r)$ & Reference / Status \\
+\midrule
+Complete graph $K_n$ & $(1 - r^{-1})/(1 - r^{-n}) = \Theta(1)$ & Moran (1958) \\
+Undirected suppressor constructions & $O(n^{-1/4})$ / $O(n^{-1/3})$ / $O(n^{-1/2} \mathrm{polylog}\,n)$ & Giakkoupis~\cite{giakkoupis2016}, Goldberg et al.~\cite{goldberg2018} \\
+Trivial single-step lower bound & $\Omega(1/n)$ & Classical ($K_{1,n-1}$ star center) \\
+\textbf{Super-inverse-linear lower bound} & $\mathbf{f(G, r) > (\log n)^C / n}$ ($\forall C > 0$) & \textbf{Formalized here (\texttt{CS-J-CB-0028})} \\
+Conjectured optimal undirected bound & $\Omega(n^{-1/2 - o(1)})$ vs.\ $O(n^{-1/2 - c})$ & Open (\texttt{whole} track) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This report documents the complete $2{,}989$-line Lean~4 formalization of the \texttt{lower} track of \texttt{CS-J-CB-0028} (\texttt{Boundless.Problems.Curated.MoranStrongestSuppressor.Lower}), authored by \texttt{tonerio}, proving that for every fixed $r > 1$ and every $C > 0$, every sufficiently large connected undirected graph satisfies $f(G, r) > (\log n)^C / n$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $G$ be a connected \texttt{SimpleGraph W} on a finite vertex type $W$ with $n = |W| \ge 2$. For $S \subseteq W$, write $\mathrm{cutNbr}_G(S, x) \coloneqq \{y \in N_G(x) : y \notin S\}$.
+
+\begin{definition}[Moran Markov operator and fixation function]\label{def:moran-op}
+For $r > 1$ and $u : \mathrm{Finset}\,W \to \mathbb{R}$, the one-step Moran expectation operator is
+\[
+  (\mathcal{M}_{G, r} u)(S) \coloneqq
+  \sum_{x \in W} \sum_{y \in N_G(x)}
+    \frac{\mathrm{fit}_r(S, x)}{\mathrm{totalFit}_r(S)} \cdot \frac{1}{\deg_G(x)} \cdot u\bigl(\mathrm{step}(S, x, y)\bigr),
+\]
+where $\mathrm{step}(S, x, y) = S \cup \{y\}$ if $x \in S$ and $S \setminus \{y\}$ otherwise. A function $h : \mathrm{Finset}\,W \to \mathbb{R}$ is a \emph{fixation function} (\texttt{IsFixationFn G r h}) if $h(\emptyset) = 0$, $h(W) = 1$, and $\mathcal{M}_{G, r} h = h$ on all $S \notin \{\emptyset, W\}$. Its average single-mutant fixation probability is $\mathrm{fixProb}(h) \coloneqq \frac{1}{n} \sum_{v \in W} h(\{v\})$.
+\end{definition}
+
+\begin{definition}[Inverse-degree temperature $\phi$, weighted potential $\phi_f$, and cross-drift]\label{def:potentials}
+For $S, A, B \subseteq W$ and a vertex weight function $f : W \to \mathbb{R}_{\ge 0}$, define:
+\[
+  \phi(S) \coloneqq \sum_{v \in S} \frac{1}{\deg_G(v)}, \qquad
+  \phi_f(S) \coloneqq \sum_{v \in S} \frac{f(v)}{\deg_G(v)}, \qquad
+  \mathrm{drift}(A, B) \coloneqq \sum_{x \in A} \sum_{y \in N_G(x) \cap B} \frac{1}{\deg_G(x)\,\deg_G(y)}.
+\]
+\end{definition}
+
+Notice that $\mathrm{drift}(A, B) = \mathrm{drift}(B, A)$ is symmetric (\texttt{drift\_symm}), additive on disjoint unions, and satisfies the total-temperature identity $\phi(V) \ge 1$ for every connected graph on $n \ge 2$ vertices (\texttt{phi\_univ\_ge\_one}).
+
+\begin{theorem}[Super-inverse-linear lower bound for undirected Moran fixation]\label{thm:main-moran}
+For every real $r > 1$ and every $C > 0$, there exists $N \in \mathbb{N}$ such that for every connected simple graph $G$ on a finite vertex set $W$ with $n = |W| \ge \max(N, 2)$ and every fixation function $h$ of the Moran process on $(G, r)$,
+\[
+  \mathrm{fixProb}(h) > \frac{(\log n)^C}{n}.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+\subsection{Why the Simple Temperature Potential Alone Only Gives $\Omega(1/n)$}
+
+A fundamental property of the Moran operator is its \emph{cut-edge representation} (\texttt{moranOp\_diff\_eq}): for every $u : \mathrm{Finset}\,W \to \mathbb{R}$ and $S \subseteq W$,
+\begin{equation}\label{eq:cut-diff}
+  (\mathcal{M}_{G, r} u)(S) - u(S)
+  = \frac{1}{\mathrm{totalFit}_r(S)}
+    \sum_{x \in S} \sum_{y \in \mathrm{cutNbr}_G(S, x)}
+      \left(\frac{r}{\deg(x)}\bigl(u(S \cup \{y\}) - u(S)\bigr)
+          + \frac{1}{\deg(y)}\bigl(u(S \setminus \{x\}) - u(S)\bigr)\right).
+\end{equation}
+If $u(S) = 1 - r^{-\phi(S)}$, then across every cut edge $(x, y) \in S \times (V \setminus S)$, the gain $u(S \cup \{y\}) - u(S)$ is proportional to $r^{-\phi(S)}(1 - r^{-1/\deg(y)})$ and the loss $u(S \setminus \{x\}) - u(S)$ is proportional to $-r^{-\phi(S)}(r^{1/\deg(x)} - 1)$. Using the elementary inequality $r a(1 - r^{-b}) \ge b(r^a - 1)$ for $a, b \in (0, 1]$ (\texttt{lem\_tech}), every single cut edge contributes a \emph{nonnegative} drift! By the discrete minimum principle (\texttt{discrete\_min\_principle}), $h(S) \ge 1 - r^{-\phi(S)}$ for all $S$, which averages over singletons to
+\begin{equation}\label{eq:giakkoupis-temp}
+  \mathrm{fixProb}(h) \ge \frac{r - 1}{2r} \cdot \frac{\phi(V)}{n}
+\end{equation}
+(\texttt{giakkoupis\_fixProb\_lower}). For graphs with large total temperature $\phi(V) = \sum_v 1/\deg(v)$, this immediately gives a strong lower bound! However, on a high-degree graph (such as a clique or dense expander), $\phi(V)$ can be as small as $\Theta(1)$, reducing~\eqref{eq:giakkoupis-temp} to $\Omega(1/n)$.
+
+\subsection{Dichotomy on $\phi(V)$ and the Layered-Partition Discounted Potential}
+
+To break past $\Omega(1/n)$ on \emph{all} connected graphs simultaneously, the proof introduces a threshold scale $s = (\log_r n)^{1/3}$ and $\lambda = (r + 1)/2 > 1$, splitting into two exhaustive regimes:
+
+\begin{enumerate}
+  \item \textbf{Case 1: High total temperature ($\phi(V) \ge \lambda^{s / 6}$).} Since $s = (\log_r n)^{1/3}$, $\lambda^{s/6} = \exp(\Omega((\log n)^{1/3}))$ grows faster than any polylogarithm $K (\log n)^{C + 2}$. Thus Giakkoupis's temperature bound~\eqref{eq:giakkoupis-temp} immediately yields $\mathrm{fixProb}(h) \ge \frac{r-1}{2r}\frac{\phi(V)}{n} > \frac{(\log n)^C}{n}$!
+  \item \textbf{Case 2: Low total temperature ($\phi(V) < \lambda^{s / 6}$).} When $\phi(V)$ is small, the average degree must be huge (many vertices have super-polylogarithmic degree), so a mutant on a high-degree vertex has low temperature $1/\deg(v)$ yet can still spread robustly if it is embedded in a well-connected high-degree core $R \subseteq V$. The proof executes a delicate four-stage construction:
+  \begin{itemize}
+    \item \emph{High-degree expander core $R$ (\texttt{lem\_makeR\_univ}):} Iteratively peels off low-expansion subsets from $V$ to extract a core $R \subseteq V$ whose boundary drift expands relative to $\phi(V)$ while retaining substantial total weight.
+    \item \emph{Layered vertex partition (\texttt{LayeredPartition}, \texttt{exists\_finished\_partition}):} Builds a multi-level partition $L : W \to \mathrm{Fin}(h_{\mathrm{lvl}} + 1)$ satisfying the five structural invariants \texttt{IsGoodPart} (\texttt{g1}, \texttt{g3}, \texttt{g4}, \texttt{g5}, \texttt{g6}) via alternating safe level drops (\texttt{lem\_drop\_safe}, \texttt{drop\_to\_saturated}) and level splits (\texttt{lem\_split\_safe}).
+    \item \emph{Discounted weighted potential $\phi_f$ (\texttt{DiscountedPotential}):} Assigns exponentially decaying weights $f(v)$ across the layers of $L$ so that for every subset $S$ with $\phi_f(S)$ below a barrier $\alpha$, the weighted potential $\phi_f$ is subharmonic ($\mathcal{M}_{G, r} \phi_f \ge \phi_f$, \texttt{phiF\_subharmonic}) and the transformed barrier potential $1 - \psi_f(S)$ is subharmonic (\texttt{one\_sub\_psif\_subharmonic}).
+    \item \emph{Discrete minimum principle on the safe region (\texttt{case2\_dmp\_lower}):} Comparing $h$ against the subharmonic discounted potential on the interior region where $\phi_f(S)$ stays below the stopping threshold yields $f(G, r) > (\log n)^C / n$ (\texttt{main\_lower\_case2}).
+  \end{itemize}
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Cut-Edge Operator and the Discrete Minimum Principle}
+
+\begin{lemma}[Discrete minimum principle for the Moran operator]\label{lem:dmp}
+Let $G$ be connected with $|W| \ge 2$, $r > 1$, and let $h$ be a fixation function on $(G, r)$. Let $A \subseteq \mathcal{P}(W)$ be a collection of states containing neither $\emptyset$ nor $W$. Suppose $u : \mathrm{Finset}\,W \to \mathbb{R}$ satisfies:
+\begin{enumerate}
+  \item $u(S) \le h(S)$ for every boundary state $S \notin A$;
+  \item $u(S) \le (\mathcal{M}_{G, r} u)(S)$ (subharmonicity) for every interior state $S \in A$.
+\end{enumerate}
+Then $u(S) \le h(S)$ for all $S \subseteq W$ (\texttt{discrete\_min\_principle}).
+\end{lemma}
+\begin{proof}
+Consider the difference $w(S) \coloneqq h(S) - u(S)$. On $A$, linearity of $\mathcal{M}_{G, r}$ and $\mathcal{M}_{G, r} h = h$ give $(\mathcal{M}_{G, r} w)(S) \le w(S)$ (superharmonicity), while $w(S) \ge 0$ for all $S \notin A$. Suppose for contradiction that $m \coloneqq \min_{S \subseteq W} w(S) < 0$. Then the nonempty set of minimizers $M \coloneqq \{S : w(S) = m\}$ is contained in $A$, hence avoids $\emptyset$ and $W$. Because $G$ is connected, any state $S \in M$ has a cut edge $(x, y) \in S \times (V \setminus S)$ (\texttt{exists\_cut\_edge}), which transitions with strictly positive probability to $S \cup \{y\}$ (strictly larger cardinality) and $S \setminus \{x\}$ (strictly smaller cardinality). Since $(\mathcal{M}_{G, r} w)(S) \le w(S) = m$ and $\mathcal{M}_{G, r}$ is a convex combination (\texttt{moranOp\_const}), every reachable neighbor of $S$ must also lie in $M$. Iterating upward in cardinality reaches $W \in M$, contradicting $W \notin A$ and $w(W) \ge 0$.
+\end{proof}
+
+
+\subsection{Proof of the Cut-Edge Drift Identity and Discounted Subharmonicity}
+
+\begin{lemma}[Cut-edge drift identity \texttt{moranOp\_diff\_eq}]\label{lem:cut-diff}
+For every connected graph $G$ on $|W| \ge 2$ vertices, $r > 1$, $u : \mathrm{Finset}\,W \to \mathbb{R}$, and $S \subseteq W$, the identity~\eqref{eq:cut-diff} holds.
+\end{lemma}
+\begin{proof}
+Because $\mathcal{M}_{G, r}$ preserves constants (\texttt{moranOp\_const}), we have
+\[
+  (\mathcal{M}_{G, r} u)(S) - u(S)
+  = \sum_{x \in W} \sum_{y \in N_G(x)}
+      \frac{\mathrm{fit}_r(S, x)}{\mathrm{totalFit}_r(S) \deg(x)} \bigl(u(\mathrm{step}(S, x, y)) - u(S)\bigr).
+\]
+Split the outer sum over $x \in S$ (where $\mathrm{fit}_r(S, x) = r$ and $\mathrm{step}(S, x, y) = S \cup \{y\}$) and $x \in S^c$ (where $\mathrm{fit}_r(S, x) = 1$ and $\mathrm{step}(S, x, y) = S \setminus \{y\}$). Whenever $x, y \in S$, $S \cup \{y\} = S$, so $u(\mathrm{step}(S, x, y)) - u(S) = 0$; similarly whenever $x, y \in S^c$, $S \setminus \{y\} = S$, so the term vanishes. Thus only cut edges $(x, y)$ between $S$ and $S^c$ survive. Using symmetry of undirected adjacency ($G.\mathrm{Adj}\,x\,y \iff G.\mathrm{Adj}\,y\,x$) to swap the indices $(x, y)$ in the $S^c$-sum combines both sums over $x \in S$ and $y \in \mathrm{cutNbr}_G(S, x)$, yielding~\eqref{eq:cut-diff}.
+\end{proof}
+
+\begin{lemma}[Subharmonicity of weighted and discounted potentials]\label{lem:disc-subharm}
+Let $f : W \to \mathbb{R}_{\ge 0}$ satisfy the validity condition \texttt{IsValidFor G r f S} on a state $S \notin \{\emptyset, W\}$ (meaning the total weighted outward mutant drift exceeds the inward resident drift on the cut of $S$ with sufficient margin). Then:
+\begin{enumerate}
+  \item $\phi_f(S) \le (\mathcal{M}_{G, r} \phi_f)(S)$ (\texttt{phiF\_subharmonic});
+  \item for suitably calibrated scale $\gamma > 0$ such that every single-step increment $|\gamma f(v)/\deg(v)| \le 1$, the exponential barrier $1 - \psi_f(S) = 1 - \exp(-\gamma \phi_f(S))$ satisfies
+  \[
+    1 - \psi_f(S) \le \bigl(\mathcal{M}_{G, r}(1 - \psi_f)\bigr)(S)
+  \]
+  (\texttt{one\_sub\_psif\_subharmonic}).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), substituting $u = \phi_f$ into \Cref{lem:cut-diff} gives $\phi_f(S \cup \{y\}) - \phi_f(S) = f(y)/\deg(y)$ and $\phi_f(S \setminus \{x\}) - \phi_f(S) = -f(x)/\deg(x)$, so
+\[
+  (\mathcal{M}_{G, r} \phi_f)(S) - \phi_f(S)
+  = \frac{1}{\mathrm{totalFit}_r(S)} \sum_{x \in S} \sum_{y \in \mathrm{cutNbr}_G(S, x)}
+      \frac{r f(y) - f(x)}{\deg(x)\,\deg(y)} \ge 0
+\]
+directly from \texttt{IsValidFor}. For~(2), applying the quadratic exponential bound $e^z \le 1 + z + z^2$ for $|z| \le 1$ (\texttt{exp\_le\_one\_add\_add\_sq}) to $z = -\gamma f(y)/\deg(y)$ (mutant gain) and $z = +\gamma f(x)/\deg(x)$ (mutant loss) reduces subharmonicity of $1 - e^{-\gamma \phi_f(S)}$ to bounding the second-order variance term by the first-order positive drift margin of \texttt{IsValidFor}.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Explicit non-asymptotic constants synthesized in \texttt{main\_lower} (\texttt{CS-J-CB-0028.lower.lean}, lines 2823--2848).}
+\label{tab:moran-consts}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Constant & Exact Definition in Lean~4 & Analytical Role \\
+\midrule
+$\lambda$ & $(r + 1)/2 > 1$ & Exponential base for $\phi(V)$ dichotomy \\
+$\beta$ & $(r - 1)/(6r + 2) > 0$ & Effective drift margin in discounted barrier \\
+$K_{\mathrm{const}}$ & $32{,}768\,r / (r - 1)$ & Leading factor in Case~1 / Case~2 growth check \\
+$K_\lambda$ & $8r / (r - 1) \ge 8$ & Drift expansion multiplier $\Lambda$ in \texttt{IsGoodPart} \\
+$C_d$ & $\max\bigl(1,\, (\log(1024 r) + 2\log K_\lambda + 2)/\log r\bigr)$ & Degree-tier ratio constant \\
+$s_0$ & $\max(100, B_1 + 1, B_2 + 1, B_3, 10{,}000 C_d^2)$ & Minimum scale $s = (\log_r n)^{1/3}$ \\
+$N_0$ & $\lceil r^{s_0^3} \rceil + 2$ & Explicit vertex-count threshold for \Cref{thm:main-moran} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Giakkoupis's Temperature-Potential Lower Bound}
+
+\begin{lemma}[Key two-variable convexity inequality]\label{lem:tech}
+For every $r > 1$ and all $a, b \in (0, 1]$,
+\[
+  r a (1 - r^{-b}) \ge b (r^a - 1).
+\]
+\end{lemma}
+\begin{proof}
+Dividing by $ab > 0$, the inequality is equivalent to $\frac{r(1 - r^{-b})}{b} \ge \frac{r^a - 1}{a}$. Set $g(t) \coloneqq \frac{r^t - 1}{t}$ on $(0, 1]$ and $h(t) \coloneqq \frac{r(1 - r^{-t})}{t} = \frac{r - r^{1-t}}{t}$. Since $r^t$ is strictly convex, $g(t)$ is strictly increasing on $(0, 1]$, so $g(a) \le g(1) = r - 1$. Meanwhile, $1 - r^{-t}$ is strictly concave, so $h(t)$ is strictly decreasing on $(0, 1]$, giving $h(b) \ge h(1) = r(1 - r^{-1}) = r - 1$. Combining the two bounds yields $h(b) \ge r - 1 \ge g(a)$ (\texttt{lem\_tech}).
+\end{proof}
+
+\begin{proposition}[Giakkoupis's temperature lower bound]\label{prop:giakkoupis}
+For every connected graph $G$ on $n \ge 2$ vertices, $r > 1$, and fixation function $h$:
+\[
+  h(S) \ge 1 - r^{-\phi(S)} \quad (\forall S \subseteq W),
+  \qquad\text{and}\qquad
+  \mathrm{fixProb}(h) \ge \frac{r - 1}{2r} \cdot \frac{\phi(V)}{n}.
+\]
+\end{proposition}
+\begin{proof}
+Define $u(S) \coloneqq (1 - r^{-\phi(S)}) / (1 - r^{-\phi(V)})$. At $S = \emptyset$ and $S = W$, $u$ matches $h$ exactly ($0$ and $1$). For any $S \notin \{\emptyset, W\}$ and any cut edge $(x, y) \in S \times (V \setminus S)$, set $a = 1/\deg(x) \in (0, 1]$ and $b = 1/\deg(y) \in (0, 1]$. Then
+\[
+  \frac{r}{\deg(x)}\bigl(u(S \cup \{y\}) - u(S)\bigr) + \frac{1}{\deg(y)}\bigl(u(S \setminus \{x\}) - u(S)\bigr)
+  = \frac{r^{-\phi(S)}}{1 - r^{-\phi(V)}} \Bigl(r a (1 - r^{-b}) - b (r^a - 1)\Bigr) \ge 0
+\]
+by \Cref{lem:tech}. Summing over all cut edges in~\eqref{eq:cut-diff} proves $(\mathcal{M}_{G, r} u)(S) \ge u(S)$. By \Cref{lem:dmp}, $h(S) \ge u(S) \ge 1 - r^{-\phi(S)}$ (\texttt{giakkoupis\_bound}). For any singleton $\{v\}$, $c = 1/\deg(v) \in (0, 1]$ satisfies $1 - r^{-c} \ge \frac{r - 1}{2r} c$ (\texttt{one\_sub\_rpow\_neg\_ge}), and averaging over $v \in V$ gives $\mathrm{fixProb}(h) \ge \frac{r - 1}{2r} \frac{\phi(V)}{n}$ (\texttt{giakkoupis\_fixProb\_lower}).
+\end{proof}
+
+\subsection{Worked Example: Temperature Bound on a Star Graph $K_{1, n-1}$}
+
+\begin{example}[Evaluating \Cref{prop:giakkoupis} on the star graph $K_{1, n-1}$]\label{ex:star}
+On the star graph $K_{1, n-1}$ ($n \ge 3$), the center has degree $n - 1$ and the $n - 1$ leaves each have degree $1$. Thus the total temperature is
+\[
+  \phi(V) = \frac{1}{n - 1} + (n - 1) \cdot 1 = n - 1 + \frac{1}{n - 1} \ge n - 1.
+\]
+Substituting into \Cref{prop:giakkoupis} immediately gives
+\[
+  f(K_{1, n-1}, r) \ge \frac{r - 1}{2r} \cdot \frac{n - 1}{n} = \Theta(1),
+\]
+capturing the fact that the star is actually a famous \emph{amplifier} of selection rather than a suppressor! In contrast, on a $d$-regular graph, $\phi(V) = n / d$, so \Cref{prop:giakkoupis} gives $\Omega(1/d)$—which drops below $(\log n)^C / n$ only when $d \gg n / (\log n)^C$, precisely where the layered-partition Case~2 mechanism takes over!
+\end{example}
+
+\subsection{Layered Partition and Discounted Subharmonic Potential (Case 2)}
+
+When $\phi(V) < \lambda^{s/6}$, \Cref{prop:giakkoupis} alone is insufficient. The proof constructs a vertex-weighted potential $\phi_f(S) = \sum_{v \in S} f(v)/\deg(v)$ and shows that if $f$ satisfies the local drift validity condition \texttt{IsValidFor G r f S} across every cut edge, then both $\phi_f$ (\texttt{phiF\_subharmonic}) and the exponential barrier $1 - \psi_f(S)$ (\texttt{one\_sub\_psif\_subharmonic}, using $e^z \le 1 + z + z^2$ for $|z| \le 1$, \texttt{exp\_le\_one\_add\_add\_sq}) are subharmonic on the safe region.
+
+\begin{proposition}[Existence of a saturated good layered partition]\label{prop:layered}
+Under the Case~2 parameter regime ($\phi(V) < \lambda^{s/6}$, $s \ge s_0(r, C)$), there exist a high-degree expanding core $R \subseteq V$ (\texttt{lem\_makeR\_univ}) and a $(q + 1)$-level vertex partition $L : W \to \mathrm{Fin}(q + 1)$ ($2 \le q \le h_{\mathrm{lvl}}$) satisfying all five \texttt{IsGoodPart} invariants (\texttt{g1}, \texttt{g3}, \texttt{g4}, \texttt{g5}, \texttt{g6}) and saturated with respect to level drops (\texttt{exists\_finished\_partition}):
+\begin{itemize}
+  \item Every safe subset $X$ with $\phi(X \cap R) \le \alpha$ satisfies the merged-top drift goodness inequality \texttt{IsIGood} (\texttt{g1});
+  \item The portion of $R$ outside the top level has small temperature $\phi(R \setminus \mathrm{part}(L, q)) \le \alpha / 2$ (\texttt{g3});
+  \item Every vertex at level $\ell \ge 1$ has degree at least $\delta(\ell)$ (\texttt{g4});
+  \item Cross-level drift from lower levels $\le q - 2$ into the top level and high-degree top set $\mathrm{topT}$ is controlled by $(\Lambda h_{\mathrm{lvl}})^{2(q-1)} D$ (\texttt{g5}) and $h_{\mathrm{lvl}}^2 \Lambda \cdot \mathrm{drift}(\mathrm{part}(L, q - 2), \mathrm{topT})$ (\texttt{g6}).
+\end{itemize}
+\end{proposition}
+\begin{proof}
+Starting from the trivial two-level partition, the proof alternates two well-founded operations:
+\begin{enumerate}
+  \item \textbf{Level dropping (\texttt{lem\_drop\_safe}, \texttt{drop\_to\_saturated}):} Whenever a safe set $Y$ violates \texttt{IsIGood} at the current level $q$, dropping $Y$ to level $q - 1$ preserves \texttt{IsGoodPart} while strictly increasing the cardinality of $\mathrm{topT}(L, \delta(q))$—a finite measure bounded by $|W|$, guaranteeing termination.
+  \item \textbf{Level splitting (\texttt{lem\_split\_safe}):} Once saturated at level $q$, if $q < h_{\mathrm{lvl}}$, splitting the top level promotes $q \mapsto q + 1$ while preserving \texttt{IsGoodPart}, controlled by the drift decomposition \texttt{lem\_split\_drift} and goodness bound \texttt{lem\_goodness\_bound}.
+\end{enumerate}
+Induction on $h_{\mathrm{lvl}} - q$ terminates at a finished partition (\texttt{exists\_finished\_partition}).
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main-moran}]
+Given $r > 1$ and $C > 0$, define $\lambda = (r + 1)/2$, $\beta = (r - 1)/(6r + 2)$, $K_{\mathrm{const}} = 32768 r / (r - 1)$, $K_\lambda = 8r / (r - 1)$, and explicit threshold $s_0 = \max(100, B_1 + 1, B_2 + 1, B_3, 10000 C_d^2)$, setting $N_0 \coloneqq \lceil r^{s_0^3} \rceil + 2$. For any connected graph $G$ on $n \ge N_0$ vertices, set $s \coloneqq (\log_r n)^{1/3} \ge s_0$. By the exponential-versus-polynomial bound (\texttt{pow\_div\_factorial\_le\_exp}), $K_{\mathrm{const}} (\log n)^{C + 2} < \lambda^{s / 6}$.
+\begin{itemize}
+  \item \emph{Case 1 ($\lambda^{s/6} \le \phi(V)$):} By \Cref{prop:giakkoupis},
+  \[
+    \mathrm{fixProb}(h) \ge \frac{r - 1}{2r} \cdot \frac{\phi(V)}{n}
+    \ge \frac{r - 1}{2r} \cdot \frac{\lambda^{s/6}}{n}
+    > \frac{r - 1}{2r} \cdot \frac{2r}{r - 1} \cdot \frac{(\log n)^C}{n}
+    = \frac{(\log n)^C}{n}.
+  \]
+  \item \emph{Case 2 ($\phi(V) < \lambda^{s/6}$):} Applying \Cref{prop:layered} produces a finished layered partition, from which \texttt{case2\_build\_potential} constructs the discounted weight function $f : W \to \mathbb{R}_{\ge 0}$ and establishes subharmonicity on the safe region. Invoking \Cref{lem:dmp} (\texttt{case2\_dmp\_lower}) together with the algebraic lower-bound estimates (\texttt{case2\_xPlus\_lt}, \texttt{case2\_algebra\_bound}) yields $\mathrm{fixProb}(h) > (\log n)^C / n$ (\texttt{main\_lower\_case2}). \qedhere
+\end{itemize}
+\end{proof}
+
+
+\subsection{Degree-Increase Lemma, Core Peeling, and Termination Measure}
+
+A key combinatorial ingredient powering Case~2 ($\phi(V) < \lambda^{s/6}$) is the interplay between vertex temperature and induced internal degree, formalized in \texttt{lem\_deg\_inc} and \texttt{lem\_makeR\_univ} (lines~1060--1300 of \texttt{CS-J-CB-0028.lower.lean}).
+
+\begin{lemma}[Average internal degree vs.\ temperature (\texttt{lem\_deg\_inc})]\label{lem:deg-inc}
+For every nonempty vertex subset $U \subseteq W$, writing $\mathrm{degIn}_U(v) \coloneqq |N_G(v) \cap U|$, the sum of inverse total degrees satisfies
+\[
+  \sum_{v \in U} \frac{\mathrm{degIn}_U(v)}{\deg_G(v)} \le |U|,
+\]
+and any subset $U$ with small boundary drift $\mathrm{drift}(U, V \setminus U)$ must concentrate its edges internally, forcing high average internal degree on $U$.
+\end{lemma}
+
+Iteratively peeling off subsets $Y$ violating the expansion condition $\mathrm{drift}(Y, R \setminus Y) \ge \frac{\phi(Y)}{16\,\phi(V)}$ terminates in at most $|W|$ steps with a core $R \subseteq V$ (\texttt{lem\_makeR\_univ}) that simultaneously retains high minimum degree ($\forall v \in R,\, \deg_G(v) \ge \delta(q)$) and satisfies the internal drift-expansion inequality required by \texttt{lem\_drop\_safe}.
+
+\begin{remark}[Why the exponent $s = (\log_r n)^{1/3}$ is chosen]
+In \texttt{main\_lower}, balancing the two regimes requires: (i)~in Case~1, $\lambda^{s/6}$ must dominate $K_{\mathrm{const}} (\log n)^{C + 2}$, which holds for any $s = \omega(\log \log n)$; and (ii)~in Case~2, the layered partition uses $h_{\mathrm{lvl}} = \Theta(s)$ levels with degree ratios $r^{\Theta(s)}$, so the maximum degree $r^{\Theta(s^2)}$ must remain well below $n = r^{s^3}$. Choosing $s = (\log_r n)^{1/3}$ satisfies both constraints simultaneously with room to spare ($s^2 \ll s^3$), establishing $f(G, r) > (\log n)^C / n$ for every $C > 0$!
+\end{remark}
+
+\section{Lean~4 Formalization Architecture and Engineering}
+
+At $2{,}989$ lines, \texttt{proofs/CS-J-CB-0028.lower.lean} is one of the largest and most intricate probabilistic-combinatorics formalizations in the OpenProblems repository, structured into five clean modular sections:
+\begin{enumerate}
+  \item \texttt{GraphOperator} (\texttt{L14}--\texttt{L444}): Defines $\mathcal{M}_{G, r}$, $\phi$, $\phi_f$, $\mathrm{drift}$, proves the cut-edge identity \texttt{moranOp\_diff\_eq} and the discrete minimum principle \texttt{discrete\_min\_principle}.
+  \item \texttt{Giakkoupis} (\texttt{L445}--\texttt{L716}): Proves \texttt{lem\_tech} via Mathlib's mean-value calculus (\texttt{HasDerivAt}) and derives \texttt{giakkoupis\_bound} and \texttt{giakkoupis\_fixProb\_lower}.
+  \item \texttt{DiscountedPotential} (\texttt{L717}--\texttt{L1054}): Establishes subharmonicity of weighted and exponentially-discounted potentials (\texttt{phiF\_subharmonic}, \texttt{one\_sub\_psif\_subharmonic}).
+  \item \texttt{LayeredPartition} (\texttt{L1055}--\texttt{L2059}): Formalizes the entire expander-core peeling (\texttt{lem\_makeR\_univ}) and multi-level drop/split induction (\texttt{IsGoodPart}, \texttt{lem\_drop\_safe}, \texttt{lem\_split\_safe}, \texttt{exists\_finished\_partition}).
+  \item \texttt{MainProof} (\texttt{L2060}--\texttt{L2989}): Synthesizes explicit non-asymptotic constants ($B_1, B_2, B_3, K_\lambda, C_d, s_0, N_0$) and closes both branches cleanly.
+\end{enumerate}
+
+
+\subsection{Symmetry of Cross-Drift and Structural Contrast with Directed Graphs}
+
+Why does the argument of \Cref{thm:main-moran} succeed on every connected \emph{undirected} graph yet fail dramatically on strongly connected \emph{directed} graphs? The exact algebraic obstruction is visible in \Cref{lem:cut-diff} and the drift symmetry identity $\mathrm{drift}(A, B) = \mathrm{drift}(B, A)$ (\texttt{drift\_symm}):
+\begin{enumerate}
+  \item In an undirected graph, every directed transition from a mutant $x \in S$ to a resident $y \notin S$ (weighted by $r / \deg(x)$) is paired with the reverse transition from $y \notin S$ to $x \in S$ (weighted by $1 / \deg(y)$). Weighting each vertex $v$ by $1 / \deg(v)$ in $\phi(S)$ cancels the asymmetric degrees in the denominator, producing the symmetric conductance factor $\frac{1}{\deg(x)\deg(y)}$ with a strictly positive net multiplier $(r - 1) > 0$ on every single cut edge!
+  \item In a directed graph (such as a directed cycle with backward chords or a funnel graph), edges from $S$ to $S^c$ need not be paired with reverse edges from $S^c$ to $S$. Consequently, the inverse-outdegree temperature fails to cancel cut transitions, allowing an advantageous mutant placed away from the funnel root to be swept out with probability $1 - \exp(-\Omega(n))$.
+\end{enumerate}
+Thus the symmetry of $\mathrm{drift}(A, B)$—used pervasively across both \texttt{Giakkoupis} and \texttt{LayeredPartition}—is the precise mathematical engine behind the undirected fixation lower bound $f(G, r) > (\log n)^C / n$.
+
+\section{Discussion, Implications, and Open Directions}
+
+This formalization establishes in Lean~4 that undirected graphs cannot suppress selection in the Moran process at the $O((\log n)^C / n)$ scale—a sharp structural separation from directed graphs, where $f(G, r)$ can be exponentially small.
+
+The main open problem (\texttt{whole} track of \texttt{CS-J-CB-0028}) remains wide open: what is the exact optimal polynomial exponent $\alpha \in [1/2, 1]$ such that $\min_{|V|=n} f(G, r) = n^{-\alpha + o(1)}$ for fixed $r > 1$? Closing the gap between the known undirected suppressor constructions (reaching $O(n^{-1/2}\mathrm{polylog}\,n)$) and our formalized super-inverse-linear lower bound $\omega((\log n)^C / n)$—and in particular deciding whether $f(G, r) \ge n^{-1/2 - o(1)}$ holds for all connected undirected graphs—remains a flagship open question in evolutionary graph theory.
+
+
+\subsection{Quantitative Comparison with Known Undirected Suppressor Families}
+
+To place the formalized lower bound $f(G, r) > (\log n)^C / n$ in sharp geometric perspective, consider how the strongest known undirected suppressors of selection~\cite{giakkoupis2016,goldberg2018} attempt to evade both Case~1 (high temperature $\phi(V)$) and Case~2 (high-degree core $R$):
+\begin{itemize}
+  \item \textbf{Balanced cliques with sparse bridges (e.g., $B$-clique / lollipop graphs):} Partitioning $V$ into a large clique $K_{n - k}$ and a sparse tail of $k$ low-degree vertices yields $\phi(V) \approx k + 1$. Taking $k \approx \sqrt{n}$ balances the probability $k/n \approx n^{-1/2}$ of seeding in the tail against the suppression barrier into the clique, achieving $f(G, r) = \Theta(n^{-1/2})$ while keeping $\phi(V) = \Theta(\sqrt{n}) \gg \lambda^{s/6}$ well inside Case~1.
+  \item \textbf{Hierarchical multi-tier bipartite suppressors (Giakkoupis~\cite{giakkoupis2016}):} Stacking $\Theta(\log n)$ bipartite layers of geometrically increasing degrees reduces the fixation probability down to $O(n^{-1/2} \mathrm{polylog}\,n)$, where the degree-layer hierarchy directly mirrors the inverse of our \texttt{LayeredPartition} construction!
+\end{itemize}
+Bridging the remaining polynomial gap between $n^{-1 + o(1)}$ (here formalized as $\omega((\log n)^C / n)$) and $n^{-1/2 - o(1)}$ requires controlling drift across $\Theta(\log n)$ simultaneously active layers rather than $\Theta((\log n)^{1/3})$ layers.
+
+\section{Formal Verification and Audit Trail}
+
+The formal proof was submitted in \texttt{proofs/CS-J-CB-0028.lower.lean} ($2{,}989$ lines, commit \texttt{519fcd60041478eff26da4502366d30b94c80fa2}) and verified by the Boundless Research cloud Comparator against \texttt{Boundless.Problems.Curated.MoranStrongestSuppressor.Lower}.
+
+\begin{table}[ht]
+\centering
+\caption{Audit map between paper results and Lean~4 declarations in \texttt{CS-J-CB-0028.lower.lean}.}
+\label{tab:moran-audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{def:moran-op}, \eqref{eq:cut-diff} & \texttt{moranOp}, \texttt{moranOp\_diff\_eq} & Moran operator \& cut-edge drift identity \\
+\Cref{lem:dmp} & \texttt{discrete\_min\_principle} & Subharmonic comparison on interior states \\
+\Cref{lem:tech}, \Cref{prop:giakkoupis} & \texttt{lem\_tech}, \texttt{giakkoupis\_fixProb\_lower} & Temperature bound $\frac{r-1}{2r}\frac{\phi(V)}{n}$ (Case~1) \\
+\Cref{prop:layered} & \texttt{IsGoodPart}, \texttt{lem\_drop\_safe}, \texttt{exists\_finished\_partition} & Multi-level degree-layered partition \\
+Discounted potential & \texttt{phiF\_subharmonic}, \texttt{one\_sub\_psif\_subharmonic} & Subharmonicity on safe region (Case~2) \\
+\Cref{thm:main-moran} & \texttt{main\_lower\_case2}, \texttt{main\_lower}, \texttt{BR.solution} & Target \texttt{MoranStrongestSuppressor.Lower} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Formalization module:} \texttt{Boundless.Problems.Curated.MoranStrongestSuppressor}
+  \item \textbf{Verified target:} \texttt{Boundless.Problems.Curated.MoranStrongestSuppressor.Lower}
+  \item \textbf{Proof file \& commit:} \texttt{proofs/CS-J-CB-0028.lower.lean} (\texttt{519fcd60041478eff26da4502366d30b94c80fa2})
+  \item \textbf{Axiom hygiene:} Standard Lean~4/Mathlib axioms only; zero \texttt{sorry}, zero custom axioms.
+  \item \textbf{Cloud Comparator run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51789549272}
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{giakkoupis2016}
+G.~Giakkoupis, \emph{Amplifiers and suppressors of selection for the Moran process on undirected graphs}, arXiv:1611.01585 (2016), \url{https://arxiv.org/abs/1611.01585}.
+
+\bibitem{goldberg2018}
+L.~A.~Goldberg, J.~Lapinskas, J.~Lengler, F.~Meier, K.~Panagiotou, and P.~Pfister, \emph{Phase transitions of the Moran process and algorithmic consequences}, arXiv:1804.02293 (2018), \url{https://arxiv.org/abs/1804.02293}.
+\end{thebibliography}
+
+\end{document}
