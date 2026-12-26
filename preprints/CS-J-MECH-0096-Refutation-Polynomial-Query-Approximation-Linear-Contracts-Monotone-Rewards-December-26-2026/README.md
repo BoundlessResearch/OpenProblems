@@ -1,5 +1,7 @@
 # Refutation of Polynomial-Query Approximation for Optimal Linear Contracts with Monotone Rewards and Arbitrary Costs
 
+**DOI:** [10.5281/zenodo.25661049](https://doi.org/10.5281/zenodo.25661049)
+
 - **Problem ID:** `CS-J-MECH-0096` (`whole`)
 - **Status:** `refuted`
 - **Author:** `@tonerio` (with disclosed AI assistance: Claude, Anthropic; GPT, OpenAI)
