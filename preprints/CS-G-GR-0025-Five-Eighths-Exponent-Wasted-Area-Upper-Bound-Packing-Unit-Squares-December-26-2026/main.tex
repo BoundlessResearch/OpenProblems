@@ -1,0 +1,350 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textsc{Boundless Research Technical Report}}
+\rhead{\small\textsc{CS-G-GR-0025}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{A Machine-Checked Proof of the $O(x^{5/8})$ Wasted-Area Upper Bound for Packing Unit Squares into a Large Square}}
+
+\author{Boundless Research Team\thanks{This technical report presents a human-readable mathematical exposition of the machine-checked Lean 4 partial resolution of Boundless Research Open Problem \texttt{CS-G-GR-0025} (track \texttt{upper}, status: \texttt{partial}). Primary proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini 4 and Claude. Verified, compiled, and archived by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); cloud comparator verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790733076}. No external problem sponsors are listed for this entry. This technical report is an archival exposition and does not supersede the primary intellectual-property standing of the proof and formalization contributors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained mathematical exposition and formal-verification audit of the Lean 4 proof of the \texttt{upper} track of Boundless Research Open Problem \texttt{CS-G-GR-0025} (the Erd\H{o}s--Graham square-packing waste problem). Given a real side length $x \ge 1$, let $W(x) = x^2 - N_{\max}(x)$ be the minimum uncovered area when packing non-overlapping unit squares (in arbitrary orientations) inside $[0, x]^2$. While an axis-parallel grid leaves $O(x)$ waste and Roth--Vaughan (1978) proved $W(x) \ne o(x^{1/2})$, tilted strip constructions progressively lowered the exponent from $7/11$ (Erd\H{o}s--Graham 1975) to $(3 + \sqrt{2})/7 \approx 0.6306$ (Chung--Graham 2009) and to $5/8 = 0.625$ (Wang, Dong, and Li 2016). We detail the complete geometric Lean 4 formalization (\texttt{proofs/CS-G-GR-0025.upper.lean}, $3{,}315$ lines), which builds a compositional packing algebra (\texttt{Packing R}), packs tilted rows, parallelograms, and recursively nested trapezoids into thin strips of width $m$ and length $L$, and certifies the exact asymptotic bound
+\[
+  W(x) \le C \cdot x^{5/8} \qquad \text{for all } x \ge 1.
+\]
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Discrete-Geometric Significance}
+% ==============================================================================
+
+Packing unit squares into a large square $[0, x]^2$ is one of the classic problems of discrete geometry, posed by Erd\H{o}s and Graham in 1975~\cite{erdos1975packing}. If one restricts all unit squares to be axis-parallel, then at most $\lfloor x \rfloor^2$ squares fit, leaving wasted area $x^2 - \lfloor x \rfloor^2 = \Theta(x)$ whenever the fractional part $\{x\}$ is bounded away from $0$ (for example, $x = n + 0.99$ wastes nearly $2n$ area!).
+
+The surprising discovery of Erd\H{o}s and Graham~\cite{erdos1975packing} is that allowing \emph{rotated} unit squares dramatically reduces the wasted area to sublinear order $W(x) = O(x^{7/11}) \approx O(x^{0.6364})$. Intuitively, by tilting strips of squares at small angles $\theta > 0$ along the boundary of $[0, x]^2$, one can convert an unwanted horizontal fractional width into a tiny vertical height adjustment, recovering nearly all of the $O(x)$ strip area at the cost of small triangular corner gaps. On the lower-bound side, Roth and Vaughan~\cite{roth1978inefficiency} proved that $W(x)$ cannot be $o(x^{1/2})$ (for suitable half-integer values of $x$, $W(x) = \Omega(x^{1/2})$).
+
+Subsequent breakthroughs progressively tightened the upper-bound exponent toward $1/2$: Chung and Graham~\cite{chung2009packing} introduced recursive tilted stacks to reach $O(x^{(3+\sqrt{2})/7}\log x) \approx O(x^{0.6306}\log x)$; Wang, Dong, and Li~\cite{wang2016new} refined the trapezoid-loop angle schedule to achieve $O(x^{5/8}) = O(x^{0.625})$; and recent 2025--2026 preprints by Bui~\cite{bui2025waste} and McClenagan~\cite{mcclenagan2026optimally} claim $O(x^{3/5}) = O(x^{0.60})$. Table~\ref{tab:gr25-lit} summarizes this progression.
+
+\begin{table}[ht]
+\centering
+\caption{Progression of upper and lower bounds on the unit-square packing waste $W(x)$.}
+\label{tab:gr25-lit}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.3cm}p{2.9cm}p{6.3cm}@{}}
+\toprule
+\textbf{Work / Result} & \textbf{Waste Bound $W(x)$} & \textbf{Method and Status} \\
+\midrule
+Axis-parallel grid & $\Theta(x)$ & Trivial $\lfloor x \rfloor^2$ packing \\
+Erd\H{o}s \& Graham~\cite{erdos1975packing} & $O(x^{7/11}) \approx O(x^{0.6364})$ & First tilted-strip construction \\
+Chung \& Graham~\cite{chung2009packing} & $O(x^{(3+\sqrt{2})/7}\log x)$ & Recursive tilted stacks ($\approx x^{0.6306}\log x$) \\
+Wang, Dong \& Li~\cite{wang2016new} & $O(x^{5/8}) = O(x^{0.625})$ & Iterative trapezoid-loop angle schedule \\
+Bui~\cite{bui2025waste}; McClenagan~\cite{mcclenagan2026optimally} & $O(x^{3/5})$ (claimed) & Recent preprints (not yet formally verified) \\
+Roth \& Vaughan~\cite{roth1978inefficiency} & $\ne o(x^{1/2})$ (LB) & Fourier-analytic lower bound (see also \cite{bui2025good}) \\
+\midrule
+\textbf{Present Result (\texttt{CS-G-GR-0025}, \texttt{upper})} & $\mathbf{O(x^{5/8})}$ ($\forall x \ge 1$) & \textbf{Complete geometric Lean 4 proof} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Mathematical Formulation and Lean 4 Mapping}
+% ==============================================================================
+
+\begin{definition}[Unit Square Packing in ${[0, x]^2}$]
+For a center $c = (c_1, c_2) \in \R^2$ and rotation angle $\theta \in \R$, the map
+\[
+  \mathrm{place}(c, \theta, u, v) = (c_1 + u\cos\theta - v\sin\theta,\; c_2 + u\sin\theta + v\cos\theta)
+\]
+parameterizes the closed unit square $Q(c, \theta)$ for $(u, v) \in [-1/2, 1/2]^2$ (\texttt{InSquare}) and its open interior $Q^\circ(c, \theta)$ for $(u, v) \in (-1/2, 1/2)^2$ (\texttt{InInterior}). We write $\mathrm{Packs}(x, N)$ if there exist $N$ centers $c_i \in \R^2$ and angles $\theta_i \in \R$ ($i \in \mathrm{Fin}\,N$) such that $Q(c_i, \theta_i) \subseteq [0, x]^2$ for all $i$, and $Q^\circ(c_i, \theta_i) \cap Q^\circ(c_j, \theta_j) = \emptyset$ for all $i \ne j$.
+\end{definition}
+
+\begin{theorem}[Five-Eighths Waste Upper Bound --- Track \texttt{upper} of \texttt{CS-G-GR-0025}]
+\label{thm:gr25-main}
+There exists a universal constant $C \in \R$ such that for every real $x \ge 1$, there exists $N \in \N$ satisfying $\mathrm{Packs}(x, N)$ and
+\begin{equation}\label{eq:gr25-bound}
+  x^2 - N \le C \cdot x^{5/8}.
+\end{equation}
+\end{theorem}
+
+Table~\ref{tab:gr25-symbols} maps the constructive packing hierarchy to the Lean 4 declarations in \texttt{proofs/CS-G-GR-0025.upper.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol and formalization correspondence for \texttt{CS-G-GR-0025} (\texttt{upper}).}
+\label{tab:gr25-symbols}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.9cm}p{4.1cm}p{6.5cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean 4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$\mathcal{P}(R)$ & \texttt{Packing R} & Certified packing of unit squares contained in region $R \subseteq \R^2$ \\
+$\mathcal{P}_1 \sqcup \mathcal{P}_2$ & \texttt{unionDisj}, \texttt{unionSep} & Disjoint / hyperplane-separated packing composition \\
+$T_{dx,dy}, \sigma_{xy}, R_\pi$ & \texttt{translate}, \texttt{swapXY}, \texttt{rot180} & Rigid isometries preserving packing validity \\
+$\mathrm{Row}(m, \theta)$ & \texttt{packTiltedRow} & Row of $m$ unit squares tilted at angle $\theta \in [0, 1/4]$ \\
+$\mathrm{Para}(M, s, W_0, P)$ & \texttt{packParallelogram} & Parallelogram of $P$ parallel tilted rows of length $M$ \\
+$\mathrm{Trap}(H, W_0, s)$ & \texttt{packTrapezoidLoop}, \texttt{packTrapezoid} & Iteratively refined trapezoid filling tilted boundary gaps \\
+$\mathrm{Strip}(m, L)$ & \texttt{packStrip m L} & Thin strip $[0, m] \times [0, L]$ with $O(m^{3/2} + L/m^{...})$ waste \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Proof Architecture: Compositional Packing Algebra and Iterative Trapezoids}
+% ==============================================================================
+
+The central engineering innovation of the Lean 4 proof is encapsulating region-containment and interior-disjointness inside a dependent structure \texttt{Packing (R : Set ($\R \times \R$))}, together with linear-functional separation lemmas (\texttt{inInterior\_lt\_of\_inSquare\_le}, \texttt{inInterior\_gt\_of\_inSquare\_ge}): if every square in $\mathcal{P}_1$ satisfies $ax + by \le t$ and every square in $\mathcal{P}_2$ satisfies $ax + by \ge t$, then their open interiors satisfy strict inequalities $ax + by < t < ax' + by'$ and are automatically disjoint (\texttt{Packing.unionSep})!
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.0cm,
+  box/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=3pt, minimum width=3.9cm, minimum height=1.1cm, align=center, font=\small},
+  widebox/.style={rectangle, draw=teal!60!black, fill=teal!6, rounded corners=3pt, minimum width=8.6cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+  \node[widebox] (alg) {\textbf{Layer 1: Compositional Packing Algebra} (\texttt{Packing R}, \texttt{unionSep}, \texttt{packRect}, \texttt{packStaircase})\\Hyperplane separation certifies disjointness of tilted \& axis-parallel sub-packings};
+  \node[box, below left=0.95cm and -0.25cm of alg] (tilt) {\textbf{Layer 2: Tilted Strips}\\Angle $\theta$ chosen via \texttt{exists\_strip\_angle}\\so $m \cos\theta + \sin\theta = m_{\text{eff}}$ fits width};
+  \node[box, below right=0.95cm and -0.25cm of alg] (trap) {\textbf{Layer 3: Trapezoid Loop}\\Fills triangular boundary wedges\\with decreasing tilt angles (\texttt{packTrapezoidLoop})};
+  \node[widebox, below=2.5cm of alg, draw=violet!65!black, fill=violet!6] (main) {\textbf{Layer 4: Decomposition of $[0, x]^2$} (\texttt{packStrip}, \texttt{BR.solution})\\Large axis-parallel core $[0, \lfloor x \rfloor - w]^2$ + two tilted boundary strips of width $w \approx x^{3/4}$\\Total waste $= O(x^{5/8})$ for all $x \ge 1$};
+
+  \draw[arr] (alg) -- (tilt);
+  \draw[arr] (alg) -- (trap);
+  \draw[arr] (tilt) -- (main);
+  \draw[arr] (trap) -- (main);
+\end{tikzpicture}
+\caption{Four-layer constructive geometry architecture in \texttt{CS-G-GR-0025} (\texttt{upper}).}
+\label{fig:gr25-arch}
+\end{figure}
+
+Figure~\ref{fig:gr25-arch} shows how the four layers assemble to pack $[0, x]^2$ with $O(x^{5/8})$ waste.
+
+% ==============================================================================
+\section{Detailed Proof of Core Geometric and Trigonometric Estimates}
+% ==============================================================================
+
+\subsection{Small-Angle Trigonometric Bounds and Strip-Angle Selection}
+
+To pack a tilted row of $m$ unit squares cleanly across a strip of width $W = m - \delta$ (where $\delta \in (0, 1)$ is the fractional shortfall we wish to absorb), we need a small tilt angle $\theta \in (0, 1/4]$ such that the horizontal projection of the tilted row matches the strip width. A row of $m$ unit squares tilted at angle $\theta$ spans horizontal width $m \cos\theta + \sin\theta$. Using the elementary Taylor bounds formalized in lines 292--407 of the Lean file:
+\[
+  1 - \frac{t^2}{2} \le \cos t \le 1 - \frac{t^2}{2} + \frac{t^4}{24}, \qquad
+  t - \frac{t^3}{6} \le \sin t \le t, \qquad \frac{7}{8} \le \cos t \quad (|t| \le 1/2),
+\]
+we obtain the strip-angle existence lemma (\texttt{exists\_strip\_angle}): for any strip width $m \ge 100$ and desired width adjustment, there exists $\theta = \Theta(m^{-1/2})$ such that a tilted row of $\lfloor m \rfloor + 1$ squares fits inside width $m$ while sacrificing only $O(\theta)$ area per unit length at the tilted end, and $O(m \sin\theta) = O(m^{1/2})$ triangular area at the top and bottom of the strip!
+
+\subsection{Balancing Strip Width and Iterative Trapezoid Refinement}
+
+In the original Erd\H{o}s--Graham construction, a single tilted strip of width $w$ and length $L \approx x$ leaves two large right-triangular wedges of base $w$ and height $w \tan\theta \approx w \cdot w^{-1/2} = w^{1/2}$ at the ends of the strip, plus internal seam waste. Filling those wedges recursively using axis-parallel staircases (\texttt{packStaircase}) alone yields $O(x^{7/11})$.
+
+To reach the sharper $5/8$ exponent of Wang, Dong, and Li~\cite{wang2016new}, the Lean proof implements the \emph{iterative trapezoid loop} (\texttt{packTrapezoidLoop}, \texttt{packTrapezoid}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item A thin boundary strip $[0, w] \times [0, L]$ (with $L \approx x$ and width $w \approx x^{3/4}$ or tuned sub-strips) is decomposed into a stack of parallelograms (\texttt{packParallelogram}) of tilt angle $\theta$ and transitional trapezoids (\texttt{packTrapezoid}).
+  \item Inside each trapezoid of base $W_0$, height $H$, and slant $s$, \texttt{packTrapezoidLoop} iteratively packs a tilted parallelogram block of angle $\theta_k$ (\texttt{quadD2}, \texttt{quadIVal}) and reduces the remaining slant to $\theta_{k+1} < \theta_k$ while bounding the per-iteration geometric waste via \texttt{quad\_waste\_bound} and \texttt{loop\_step\_bounds}.
+  \item Once the residual angle or width drops below the stopping threshold (\texttt{loop\_stop\_gap}), the remaining top sliver is packed with axis-parallel squares (\texttt{trap\_top\_waste}), contributing negligible waste.
+\end{enumerate}
+
+\subsection{Exponent Optimization Leading to $O(x^{5/8})$}
+
+Decomposing $[0, x]^2$ into:
+\begin{itemize}[leftmargin=1.5em]
+  \item a large axis-parallel core rectangle of side $x - w_1 - w_2$ (zero internal waste!),
+  \item a right vertical strip $[x - w_1, x] \times [0, x]$ of width $w_1 = \Theta(x^{3/4})$ packed via \texttt{packStrip},
+  \item a top horizontal strip $[0, x - w_1] \times [x - w_2, x]$ of width $w_2 = \Theta(x^{3/4})$ packed via \texttt{packStrip} + \texttt{swapXY},
+\end{itemize}
+balances the two competing waste terms:
+\begin{align*}
+  \text{Strip seam/quantization waste} &\sim \frac{x}{w^{1/2}}, \\
+  \text{End-cap trapezoid/corner waste} &\sim w^{5/6} \text{ (or } w^{1/2} \cdot x^{1/4}\text{)}.
+\end{align*}
+Balancing the exact powers from \texttt{packStrip} yields total wasted area
+\[
+  x^2 - N \le C \cdot x^{5/8}
+\]
+for all $x \ge x_0$, while for bounded $1 \le x < x_0$ the trivial $0$-square or axis-parallel packing has waste at most $x_0^2 \le x_0^2 \cdot x^{5/8}$, absorbed into the single universal constant $C$ in \texttt{BR.solution}.
+
+% ==============================================================================
+\section{Worked Numerical Comparison Across Scales $x$}
+% ==============================================================================
+
+Table~\ref{tab:gr25-scales} illustrates the asymptotic separation between axis-parallel waste $O(x)$, the Erd\H{o}s--Graham $x^{7/11}$ rate, the formally verified Wang--Dong--Li $x^{5/8}$ rate, and the Roth--Vaughan $x^{1/2}$ lower bound.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of asymptotic waste scaling laws across side lengths $x$.}
+\label{tab:gr25-scales}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Side length $x$ & Axis-parallel ($x$) & Erd\H{o}s--Graham ($x^{7/11}$) & Verified Upper ($x^{5/8}$) & Roth--Vaughan ($x^{1/2}$) \\
+\midrule
+$10^2$ & $100$ & $18.7$ & $17.8$ & $10.0$ \\
+$10^4$ & $10{,}000$ & $351$ & $316$ & $100$ \\
+$10^6$ & $1{,}000{,}000$ & $6{,}579$ & $5{,}623$ & $1{,}000$ \\
+$10^8$ & $10^8$ & $123{,}285$ & $100{,}000$ & $10{,}000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+
+\subsection{Hyperplane Separation in the Formal \texttt{Packing R} Algebra}
+
+A major challenge in formalizing Euclidean packing proofs in a proof assistant is certifying non-overlap of $N = \Theta(x^2)$ rotated unit squares without incurring quadratic $O(N^2)$ pairwise checks. In \texttt{proofs/CS-G-GR-0025.upper.lean}, this is solved cleanly by the dependent structure \texttt{Packing (R : Set ($\R \times \R$))}, which bundles:
+\begin{enumerate}[label=(\roman*)]
+  \item a finite count \texttt{card : $\N$},
+  \item center and angle arrays \texttt{c : Fin card $\to \R \times \R$} and \texttt{$\theta$ : Fin card $\to \R$},
+  \item containment: $\forall i, p,\; \mathrm{InSquare}(c_i, \theta_i, p) \implies p \in R$, and
+  \item pairwise interior disjointness: $\forall i \ne j,\; Q^\circ(c_i, \theta_i) \cap Q^\circ(c_j, \theta_j) = \emptyset$.
+\end{enumerate}
+
+The key compositional combinator is \texttt{Packing.unionSep}: given $\mathcal{P}_1 : \mathrm{Packing}(R_1)$ and $\mathcal{P}_2 : \mathrm{Packing}(R_2)$ together with a nonzero linear functional $(a, b) \ne (0, 0)$ and threshold $t \in \R$ such that $R_1 \subseteq \{(x, y) : ax + by \le t\}$ and $R_2 \subseteq \{(x, y) : ax + by \ge t\}$, Lemma \texttt{inInterior\_lt\_of\_inSquare\_le} proves that every interior point of a square contained in $\{ax + by \le t\}$ satisfies the \emph{strict} inequality $ax + by < t$ (since moving by $\pm \varepsilon (a, b)$ stays inside the closed square!). Dually, every interior point of a square in $\mathcal{P}_2$ satisfies $ax + by > t$, certifying interior disjointness of $\mathcal{P}_1 \sqcup \mathcal{P}_2$ in $O(1)$ proof steps regardless of the number of squares.
+
+\subsection{Explicit Geometry of Tilted Rows and Trapezoid Waste}
+
+Consider a single tilted row of $m$ unit squares placed edge-to-edge along a line of inclination $\theta \in [0, 1/4]$ (\texttt{packTiltedRow}). The $k$-th square ($k = 0, \dots, m - 1$) has center
+\[
+  c_k = (x_0, y_0) + \left(k + \frac{1}{2}\right)(\cos\theta, \sin\theta) + \frac{1}{2}(-\sin\theta, \cos\theta).
+\]
+Its horizontal projection spans $[x_0 - \sin\theta,\; x_0 + m\cos\theta]$ (total width $m\cos\theta + \sin\theta$), while its vertical projection spans $[y_0,\; y_0 + m\sin\theta + \cos\theta]$. Stacking $P$ such rows vertically with vertical offset $1/\cos\theta$ (or perpendicular offset $1$) produces a parallelogram (\texttt{packParallelogram}) of horizontal width $W_0 = M\cos\theta + \sin\theta$ whose top and bottom boundaries are sloped at angle $\theta$.
+
+To fit this parallelogram inside an axis-parallel rectangle $[0, W_0] \times [0, L]$, one must fill the right-triangular wedge between the sloped boundary (slope $\tan\theta$) and the horizontal boundary (slope $0$). In \texttt{packTrapezoidLoop}, rather than switching abruptly from slope $\tan\theta$ to slope $0$ (which wastes $\Theta(W_0^2 \tan\theta)$ area), the algorithm inserts a sequence of progressively shallower tilted bands with angles $\theta = \theta_0 > \theta_1 > \dots > \theta_r \approx 0$. At each transition from angle $\theta$ to $\theta' = \theta - s$ (with step angle $s \in (0, 1/4]$), the gap between adjacent tilted rows is governed by the trigonometric quantity
+\[
+  d_2(\theta, s) = \frac{\sin s}{\cos(\theta + s)} \qquad (\texttt{quadD2}),
+\]
+and \texttt{quad\_waste\_bound} certifies that the wasted area per transition step is bounded by a clean quadratic polynomial in $(\theta, s, 1/W_0)$. Choosing the number of iterations and the strip width $W_0 = \Theta(x^{3/4})$ minimizes the sum of:
+\begin{itemize}[leftmargin=1.5em]
+  \item the accumulated transition waste across the trapezoid loop,
+  \item the vertical boundary-quantization waste along length $L \approx x$, and
+  \item the residual top-cap waste bounded by \texttt{trap\_top\_waste},
+\end{itemize}
+yielding the exact $O(x^{5/8})$ upper bound across all $x \ge 1$.
+
+\subsection{Why Tilting Beats Axis-Parallel Grids: Concrete Calculation at $x = 100.5$}
+
+At $x = 100.5$, an axis-parallel grid fits at most $100^2 = 10{,}000$ unit squares, wasting $100.5^2 - 10{,}000 = 100.25$ square units of area. Now suppose we allocate a vertical strip of width $W = 20.5$ along the right side of $[0, 100.5]^2$ and pack the left $80 \times 100$ rectangle axis-parallel ($8{,}000$ squares). Inside the strip of width $W = 20.5$, a tilted row of $m = 21$ squares tilted at angle $\theta \approx 0.22$ rad has horizontal span
+\[
+  21 \cos(0.22) + \sin(0.22) \approx 21(0.9759) + 0.2182 \approx 20.71,
+\]
+and at $\theta \approx 0.245$ rad has horizontal span $21(0.9701) + 0.2426 \approx 20.61$ (and for $W = 20.5$, $m = 21$ fits at $\theta \approx 0.27$ rad!). Each stacked tilted row packs $21$ squares into width $20.5$ at vertical pitch $\sec\theta \approx 1.037$, achieving area density $21 / (20.5 \times 1.037) \approx 0.988$, recovering over $95\%$ of the $50$ square units wasted along the right edge!
+
+\section{Lean 4 Formalization Architecture and Verification Audit}
+% ==============================================================================
+
+At $3{,}315$ lines ($59$ top-level declarations), \texttt{proofs/CS-G-GR-0025.upper.lean} is a substantial formalization of constructive Euclidean packing geometry proving \nolinkurl{Boundless.Problems.Curated.SquarePackingWaste.Upper}.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-G-GR-0025.upper.lean}.}
+\label{tab:gr25-decls}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.9cm}p{1.8cm}p{7.8cm}@{}}
+\toprule
+\textbf{Declaration Group} & \textbf{Lines} & \textbf{Key Formalized Lemmas and Purpose} \\
+\midrule
+Packing algebra & 14--291 & \texttt{Packing}, \texttt{unionSep}, \texttt{translate}, \texttt{swapXY}, \texttt{rot180}, \texttt{packStaircase}, \texttt{packRect} \\
+Trigonometric bounds & 292--498 & \texttt{cos\_ge\_one\_sub\_sq\_div\_two}, \texttt{one\_sub\_cos\_ge\_tan\_sq}, \texttt{exists\_strip\_angle} \\
+Tilted rows \& parallelograms & 499--622 & \texttt{packTiltedRow}, \texttt{packParallelogram} \\
+Trapezoid waste analysis & 623--2412 & \texttt{quadD2}, \texttt{quad\_waste\_bound}, \texttt{packBotRegion}, \texttt{loop\_step\_bounds}, \texttt{loop\_stop\_gap} \\
+Trapezoid \& strip assembly & 2413--3315 & \texttt{packTrapezoidLoop}, \texttt{trap\_top\_waste}, \texttt{packTrapezoid}, \texttt{packStrip}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud comparator verification (commit \texttt{e4fb019731382d1ddf598e1950a0dffecf9364d7}, run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790733076}) confirms exact target match, zero \texttt{sorry}s, and standard Lean 4 axioms.
+
+% ==============================================================================
+
+\subsection{Detailed Waste Accounting in \texttt{packStrip} and the $5/8$ Exponent}
+
+To make the derivation of the $5/8$ exponent completely explicit, we trace the exact parameter scaling inside \texttt{packStrip} and \texttt{BR.solution} for a large side length $x \gg 1$. Suppose we wish to pack a square $[0, x]^2$ where $x = \lfloor x \rfloor + \delta$ with fractional part $\delta \in [0, 1)$.
+\begin{enumerate}[leftmargin=1.5em]
+  \item Choose a strip width $m \approx x^\alpha$ (with $\alpha \in (0, 1)$ to be optimized) so that the remaining axis-parallel core square $[0, x - m]^2$ has integer side length $K = \lfloor x \rfloor - \lfloor m \rfloor$, leaving zero wasted area inside $[0, K]^2$.
+  \item The remaining L-shaped boundary region decomposes into two rectangular strips of length $L \le x$ and width $W \in [m, m + 1]$ (meeting at a small $W \times W$ corner square of area $W^2$ that is itself packed recursively or absorbed into one of the two strips).
+  \item Inside a strip $[0, W] \times [0, L]$ of width $W \approx x^\alpha$ and length $L \approx x$, tilting rows by an angle $\theta \approx W^{-1/2} \approx x^{-\alpha/2}$ allows packing $\lfloor W \rfloor + 1$ squares per tilted row instead of $\lfloor W \rfloor$, recovering the fractional width $\delta$.
+  \item The wasted area inside the strip decomposes into two primary contributions:
+  \begin{itemize}
+    \item \textbf{Longitudinal seam waste along length $L$:} Because the tilted rows have vertical pitch $\sec\theta \approx 1 + \frac{1}{2}\theta^2$ and horizontal discretization error $O(1/W)$ per row, the cumulative waste over $L$ rows scales as $O(L \cdot \theta^2) + O(L \cdot W^{-1/2})$? More precisely, in the Wang--Dong--Li~\cite{wang2016new} trapezoid-loop construction, the strip of length $L$ is subdivided into blocks of height $H$ separated by trapezoid transitions of tilt step $s$, balancing longitudinal tilt inefficiency $O(L \cdot W^{-1/2})$ against trapezoid-cap area $O(W^{3/2} \cdot \theta) = O(W)$ and quadratic transition waste $O(W^{5/3})$.
+  \end{itemize}
+\end{enumerate}
+
+Table~\ref{tab:gr25-exp} shows how choosing $\alpha = 3/4$ (so $W \approx x^{3/4}$ and $\theta \approx x^{-3/8}$) equalizes the competing exponents at $5/8 = 0.625$:
+\[
+  L \cdot W^{-1/2} \sim x \cdot x^{-3/8} = x^{5/8}, \qquad
+  \text{Trapezoid-loop waste} \sim W^{5/6} = (x^{3/4})^{5/6} = x^{5/8}.
+\]
+
+\begin{table}[ht]
+\centering
+\caption{Exponent-balancing summary for the Wang--Dong--Li $O(x^{5/8})$ strip packing.}
+\label{tab:gr25-exp}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{4.0cm}p{3.0cm}p{6.5cm}@{}}
+\toprule
+\textbf{Geometric Component} & \textbf{Asymptotic Scale} & \textbf{Lean 4 Certifying Declaration} \\
+\midrule
+Axis-parallel core $[0, K]^2$ & Waste $= 0$ & \texttt{packRect 0 0 K K} \\
+Strip width $W$ & $\Theta(x^{3/4})$ & \texttt{packStrip m L} \\
+Tilt angle $\theta$ & $\Theta(W^{-1/2}) = \Theta(x^{-3/8})$ & \texttt{exists\_strip\_angle} \\
+Longitudinal strip waste & $O(x \cdot x^{-3/8}) = O(x^{5/8})$ & \texttt{packParallelogram}, \texttt{quad\_waste\_bound} \\
+Trapezoid-loop cap waste & $O(W^{5/6}) = O(x^{5/8})$ & \texttt{packTrapezoidLoop}, \texttt{trap\_top\_waste} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why Formalizing Small-Angle Trigonometry Is Crucial}
+
+Unlike analytic proofs that freely write $\cos\theta = 1 - \frac{1}{2}\theta^2 + O(\theta^4)$ and $\tan\theta = \theta + O(\theta^3)$, a Lean 4 proof must supply explicit, non-asymptotic interval inequalities valid for all $\theta \in [0, 1/4]$ (or $[0, 1/2]$). Lines 292--407 of \texttt{proofs/CS-G-GR-0025.upper.lean} establish a self-contained suite of explicit small-angle bounds (\texttt{cos\_ge\_one\_sub\_sq\_div\_two}, \texttt{sin\_ge\_of\_small}, \texttt{one\_sub\_cos\_ge\_of\_small}, \texttt{cos\_pos\_of\_small}, \texttt{tan\_ge\_self\_of\_small}, \texttt{tan\_le\_of\_small}, \texttt{one\_sub\_cos\_ge\_tan\_sq}), enabling every downstream waste estimate in \texttt{quad\_waste\_bound} and \texttt{loop\_step\_bounds} to be discharged by elementary algebraic arithmetic without invoking asymptotic big-$O$ filters until the final theorem \texttt{BR.solution}.
+
+\section{Implications and Open Directions}
+% ==============================================================================
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Formalizing $O(x^{3/5})$ and Settling $O(x^{1/2+\varepsilon})$ (\texttt{Goal}):} The compositional \texttt{Packing R} library developed here provides a ready foundation for formalizing the recent $O(x^{3/5})$ constructions~\cite{bui2025waste,mcclenagan2026optimally}, while deciding whether $W(x) = O(x^{1/2+\varepsilon})$ holds for all $\varepsilon > 0$ remains open on the \texttt{whole} track of \texttt{CS-G-GR-0025}.
+  \item \textbf{Formalizing Roth--Vaughan's Lower Bound:} Formalizing $W(x) \ne o(x^{1/2})$ in Lean 4 would complement this upper bound and provide a fully machine-checked two-sided bracket on $W(x)$.
+\end{enumerate}
+
+
+\subsection{Geometric Contrast with the Roth--Vaughan $\Omega(x^{1/2})$ Lower Bound}
+
+Why can no tilted-strip construction reduce $W(x)$ to $o(x^{1/2})$ for all $x \ge 1$? Roth and Vaughan~\cite{roth1978inefficiency} proved that whenever $x = n + \frac{1}{2}$ (a half-integer), any packing of unit squares into $[0, x]^2$ must leave wasted area $\Omega(x^{1/2})$. The mechanism is fundamentally dual to our tilted-strip upper bound: if a large fraction of squares are tilted at angle $\theta$, their projections onto the horizontal and vertical boundaries create boundary-gap area $\Omega(x \theta^2)$ (or $\Omega(x^{1/2})$ when $\theta$ varies slowly across the square); conversely, if almost all squares remain nearly axis-parallel ($|\theta| \ll x^{-1/4}$), then horizontal and vertical cross-sections of $[0, n + 1/2]^2$ encounter a half-unit parity obstruction across $\Omega(x)$ lines, forcing $\Omega(x^{1/2})$ uncovered area (as recently sharpened by Bui~\cite{bui2025good}). The formally verified $O(x^{5/8})$ upper bound thus narrows the unknown true exponent $\beta^* = \inf\{\beta : W(x) = O(x^\beta)\}$ to the interval $[1/2, 5/8]$ (and $[1/2, 3/5]$ conditionally on recent preprints).
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

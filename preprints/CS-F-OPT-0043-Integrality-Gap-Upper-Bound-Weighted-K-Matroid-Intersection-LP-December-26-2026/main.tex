@@ -1,0 +1,360 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textsc{Boundless Research Technical Report}}
+\rhead{\small\textsc{CS-F-OPT-0043}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\rank}{\mathrm{rank}}
+
+\title{\textbf{A Machine-Checked Proof of the $k - 1 + 1/k$ Integrality-Gap Upper Bound for the Natural Linear Programming Relaxation of Weighted $k$-Matroid Intersection}}
+
+\author{Boundless Research Team\thanks{This technical report presents a human-readable mathematical exposition of the machine-checked Lean 4 partial resolution of Boundless Research Open Problem \texttt{CS-F-OPT-0043} (track \texttt{upper}, status: \texttt{partial}). Primary proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini 4 and Claude. Verified, compiled, and archived by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); cloud comparator verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790743500}. No external problem sponsors are listed for this entry. This technical report is an archival exposition and does not supersede the primary intellectual-property standing of the proof and formalization contributors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and formal-verification audit of the Lean 4 proof of the \texttt{upper} track of Boundless Research Open Problem \texttt{CS-F-OPT-0043}, concerning the integrality gap of the natural linear programming (LP) relaxation for maximum-weight $k$-matroid intersection ($k \ge 2$). Given $k$ matroids $\mathcal{M}_1, \dots, \mathcal{M}_k$ on a finite ground set $E$ with rank functions $r_i$ and non-negative weights $w \in \R_{\ge 0}^E$, the natural LP maximizes $\sum_{e \in E} w_e x_e$ over the intersection of the $k$ matroid independent-set polytopes $P(\mathcal{M}_1, \dots, \mathcal{M}_k) = \{x \in [0, 1]^E : x(S) \le r_i(S)\ \forall i, S\}$. While it is conjectured that the integrality gap is at most $k - 1$ (tight for $k$-partite hypergraph matching), the best general bound for $k \ge 4$ stood at $k$ until Cong and Zhao (September 2026) improved it to $k - 1 + 1/k$. We detail the self-contained Lean 4 proof (\texttt{proofs/CS-F-OPT-0043.upper.lean}, $1{,}017$ lines), which establishes
+\[
+  \sum_{e \in E} w_e x_e \le \left(k - 1 + \frac{1}{k}\right) \sum_{e \in I} w_e
+\]
+for a common independent set $I$ via extreme-point uncrossing (\texttt{finrank\_tight\_family\_le}), an extreme-point density theorem (\texttt{extreme\_density\_bound}), a fractional layering lemma (\texttt{layer\_lemma}), and local-ratio induction (\texttt{local\_ratio\_induction}).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Combinatorial-Optimization Significance}
+% ==============================================================================
+
+Weighted $k$-matroid intersection unifies a vast array of combinatorial optimization problems: for $k = 2$, Edmonds' classical theorem~\cite{edmonds1970submodular} shows that the intersection of two matroid polytopes is integral (integrality gap $1 = k - 1$). For $k \ge 3$, $k$-matroid intersection is NP-hard (even for $3$-dimensional matching, the special case of three partition matroids).
+
+For $k$ partition matroids ($k$-partite $k$-uniform hypergraph matching), F\"uredi~\cite{furedi1981maximum} and F\"uredi--Kahn--Seymour~\cite{furedi1993fractional} proved that the natural LP has integrality gap at most $k - 1$, and projective planes (such as the Fano plane for $k = 3$) show that $k - 1$ is tight (and $k - 1 + 1/k$ is tight for general $k$-matchoids). For general $k$-matroid intersection, the natural LP was known to have integrality gap at most $k - 1$ for $k \le 3$~\cite{chan2012linear}, whereas for $k \ge 4$ the best general upper bound remained the trivial greedy bound $k$ until Cong and Zhao~\cite{cong2026integrality} broke the $k$ barrier in September 2026 by proving $k - 1 + 1/k$ for all $k \ge 2$ (and more generally $p - 1 + 1/p$ for $p$-matchoids, resolving a conjecture of Lee, Sviridenko, and Vondr\'ak~\cite{lee2010submodular}). Table~\ref{tab:opt43-lit} summarizes this landscape.
+
+\begin{table}[ht]
+\centering
+\caption{Integrality-gap bounds for the natural LP relaxation of weighted $k$-matroid intersection.}
+\label{tab:opt43-lit}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.3cm}p{2.9cm}p{6.3cm}@{}}
+\toprule
+\textbf{Work / Result} & \textbf{Integrality Gap} & \textbf{Scope and Method} \\
+\midrule
+Edmonds~\cite{edmonds1970submodular} & $1$ (exact) & $k = 2$; total dual integrality \\
+F\"uredi--Kahn--Seymour~\cite{furedi1993fractional} & $\le k - 1$ (tight) & $k$ partition matroids ($k$-partite matching) \\
+Chan \& Lau~\cite{chan2012linear} & $\le k - 1$ for $k \le 3$ & Extreme-point fractional local ratio \\
+Greedy / trivial LP bound & $\le k$ & All $k \ge 2$; rank charging \\
+Cong \& Zhao~\cite{cong2026integrality} & $\le k - 1 + 1/k$ & All $k \ge 2$ (also $p$-matchoids: $p - 1 + 1/p$) \\
+\midrule
+\textbf{Present Result (\texttt{CS-F-OPT-0043}, \texttt{upper})} & $\mathbf{\le k - 1 + 1/k}$ ($\forall k \ge 2$) & \textbf{Complete Lean 4 proof over Mathlib \texttt{Matroid}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Mathematical Formulation and Lean 4 Mapping}
+% ==============================================================================
+
+\begin{definition}[Natural $k$-Matroid Intersection Polytope]
+Let $E = \mathrm{Fin}\,m$, let $\mathcal{M}_1, \dots, \mathcal{M}_k$ be matroids on $E$ with finite rank functions $r_i(S) = \max\{|I| : I \subseteq S,\; I \in \mathcal{I}(\mathcal{M}_i)\}$ (\texttt{rank}), and let $w : E \to \R_{\ge 0}$. A fractional vector $x : E \to \R$ is \emph{LP-feasible} (\texttt{LPFeasible M x}) if
+\[
+  0 \le x_e \le 1 \quad (\forall e \in E) \qquad \text{and} \qquad \sum_{e \in S} x_e \le r_i(S) \quad (\forall i \in \mathrm{Fin}\,k,\; \forall S \subseteq E).
+\]
+\end{definition}
+
+\begin{theorem}[Cong--Zhao Integrality-Gap Bound --- Track \texttt{upper} of \texttt{CS-F-OPT-0043}]
+\label{thm:opt43-main}
+For every $k \ge 2$, every finite ground set $E = \mathrm{Fin}\,m$, every $k$-tuple of matroids $\mathcal{M}_1, \dots, \mathcal{M}_k$ on $E$, every non-negative weight vector $w \in \R_{\ge 0}^E$, and every LP-feasible vector $x \in P(\mathcal{M}_1, \dots, \mathcal{M}_k)$, there exists a common independent set $I \subseteq E$ ($I \in \bigcap_{i=1}^k \mathcal{I}(\mathcal{M}_i)$) such that
+\begin{equation}\label{eq:opt43-bound}
+  \sum_{e \in E} w_e x_e \le \left(k - 1 + \frac{1}{k}\right) \sum_{e \in I} w_e.
+\end{equation}
+\end{theorem}
+
+Table~\ref{tab:opt43-symbols} maps the core mathematical objects to their Lean 4 declarations in \texttt{proofs/CS-F-OPT-0043.upper.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol and formalization correspondence for \texttt{CS-F-OPT-0043} (\texttt{upper}).}
+\label{tab:opt43-symbols}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.9cm}p{4.1cm}p{6.5cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean 4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$r_i(S)$ & \texttt{rank (M i) S} & Finite matroid rank (shown equal to Mathlib's \texttt{eRk}) \\
+$P_A(\mathcal{M})$ & \texttt{Poly M A} & Restricted LP polytope supported on $A \subseteq E$ \\
+$\mathbf{1}_S|_H$ & \texttt{indH H S} & Characteristic vector of $S \cap H$ in $\R^H$ \\
+$\dim(\mathcal{T}_i)$ & \texttt{finrank\_tight\_family\_le} & Rank of tight-constraint space bounded by chain count \\
+Extreme density & \texttt{extreme\_density\_bound} & Key fractional degree/closure bound at extreme points \\
+Local ratio & \texttt{layer\_lemma}, \texttt{local\_ratio\_induction} & Weight-peeling induction yielding factor $k - 1 + 1/k$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Proof Architecture: Extreme-Point Uncrossing and Fractional Local Ratio}
+% ==============================================================================
+
+The proof proceeds by \emph{fractional local-ratio induction} on the support size $|A|$ of the active ground set $A \subseteq E$. Rather than rounding an arbitrary feasible point $x$ directly, we first replace $x$ by an \emph{extreme-point} maximizer $x^* \in \mathrm{Poly}(\mathcal{M}, A)$ of the linear objective $w^\top x$ (which exists by compactness of $\mathrm{Poly}(\mathcal{M}, A)$ and Krein--Milman / extreme-point optimization, \texttt{poly\_exists\_extreme\_opt}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.0cm,
+  box/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=3pt, minimum width=3.9cm, minimum height=1.1cm, align=center, font=\small},
+  widebox/.style={rectangle, draw=teal!60!black, fill=teal!6, rounded corners=3pt, minimum width=8.6cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+  \node[widebox] (ext) {\textbf{Step 1: Extreme-Point Maximizer} (\texttt{isCompact\_Poly}, \texttt{poly\_exists\_extreme\_opt})\\Replace $x$ by extreme point $x^* \in \arg\max_{z \in P_A} w^\top z$ with fractional support $H = \{e : 0 < x^*_e < 1\}$};
+  \node[box, below left=0.95cm and -0.25cm of ext] (unc) {\textbf{Step 2A: Uncrossing}\\Submodularity of $r_i$ gives a\\chain $\mathcal{C}_i$ spanning tight sets\\$\dim(\mathcal{T}_i) \le |\mathcal{C}_i| \le x^*(H)$};
+  \node[box, below right=0.95cm and -0.25cm of ext] (dens) {\textbf{Step 2B: Density Bound}\\At extreme point $x^*$, counting\\constraints yields an element $e^*$\\with $\sum_{i=1}^k x^*(\mathrm{cl}_i(e^*)) \le k - 1 + 1/k$};
+  \node[widebox, below=2.5cm of ext, draw=violet!65!black, fill=violet!6] (ind) {\textbf{Step 3: Fractional Layering \& Local-Ratio Induction} (\texttt{layer\_lemma}, \texttt{local\_ratio\_induction})\\Peel weight $w_{e^*}$ on $\bigcup_i \mathrm{cl}_i(e^*)$, recurse on $A \setminus \{e^*\}$, extend to maximal $I$: $w^\top x^* \le (k - 1 + 1/k)\,w(I)$};
+
+  \draw[arr] (ext) -- (unc);
+  \draw[arr] (ext) -- (dens);
+  \draw[arr] (unc) -- (ind);
+  \draw[arr] (dens) -- (ind);
+\end{tikzpicture}
+\caption{Extreme-point uncrossing and fractional local-ratio architecture in \texttt{CS-F-OPT-0043} (\texttt{upper}).}
+\label{fig:opt43-arch}
+\end{figure}
+
+Figure~\ref{fig:opt43-arch} shows how extreme-point uncrossing feeds directly into the local-ratio induction.
+
+% ==============================================================================
+\section{Complete Step-by-Step Mathematical Proof}
+% ==============================================================================
+
+\subsection{Matroid Rank Submodularity and Tight-Family Uncrossing}
+
+For each matroid $\mathcal{M}_i$ on $E$, \texttt{rank\_eq\_eRk} identifies the finite combinatorial rank $r_i(S)$ with Mathlib's \texttt{M.eRk}, immediately importing monotonicity ($A \subseteq B \implies r_i(A) \le r_i(B)$) and submodularity ($r_i(A \cup B) + r_i(A \cap B) \le r_i(A) + r_i(B)$, \texttt{rank\_submod}).
+
+Let $x^* \in P_A(\mathcal{M})$ be an extreme point, and let $H = \{e \in A : 0 < x^*_e < 1\}$ be its strictly fractional support. For each matroid $\mathcal{M}_i$, call a subset $S \subseteq E$ \emph{tight} if $x^*(S) = r_i(S)$. By submodularity of $r_i$ and modularity of $x^*$, if $S$ and $T$ are tight in $\mathcal{M}_i$, then
+\[
+  r_i(S) + r_i(T) = x^*(S) + x^*(T) = x^*(S \cup T) + x^*(S \cap T) \le r_i(S \cup T) + r_i(S \cap T) \le r_i(S) + r_i(T),
+\]
+so both $S \cup T$ and $S \cap T$ are tight! By standard uncrossing (\texttt{finrank\_tight\_family\_le}), the linear span of the characteristic vectors $\{\mathbf{1}_S|_H : S \text{ tight in } \mathcal{M}_i\}$ is spanned by a \emph{chain} of tight sets $\emptyset \subsetneq C_1 \subsetneq C_2 \subsetneq \cdots \subsetneq C_t$ whose successive differences $C_j \setminus C_{j-1}$ each have integer $x^*$-mass $r_i(C_j) - r_i(C_{j-1}) \ge 1$ (and if $C_j \setminus C_{j-1}$ contains elements of $H$, its fractional mass on $H$ is strictly positive).
+
+\subsection{The Extreme-Point Density Bound (\texttt{extreme\_density\_bound})}
+
+Since $x^*$ is an extreme point of $P_A(\mathcal{M})$, the tight rank constraints across all $k$ matroids must span the entire $|H|$-dimensional space $\R^H$:
+\[
+  |H| \le \sum_{i=1}^k \dim\bigl(\mathrm{span}\{\mathbf{1}_S|_H : x^*(S) = r_i(S)\}\bigr).
+\]
+In the classic greedy analysis, each tight step in chain $\mathcal{C}_i$ uses $x^*(C_j \setminus C_{j-1}) \ge 1$, giving $\dim(\mathcal{T}_i) \le x^*(H)$ and hence $|H| \le k\,x^*(H)$ (which only yields average fractional value $\ge 1/k$, corresponding to gap $k$).
+
+Cong and Zhao's key breakthrough~\cite{cong2026integrality} (formalized in \texttt{extreme\_density\_bound}) sharpens this counting by carefully tracking \emph{integral} elements $x^*_e = 1$ and \emph{singleton-fractional} chain steps where $|(C_j \setminus C_{j-1}) \cap H| = 1$:
+\begin{itemize}[leftmargin=1.5em]
+  \item Every step $C_j \setminus C_{j-1}$ with $x^*((C_j \setminus C_{j-1}) \cap H) \ge 1$ contributes $1$ to $\dim(\mathcal{T}_i)$ at a cost of at least $1$ unit of $x^*$-mass.
+  \item Moreover, if an element $e \in A$ has $x^*_e > 0$, charging its $x^*$-weight across its matroid closures $\mathrm{cl}_i(\{e\})$ and accounting for the strict slack between $x^*_e$ itself (counted $k$ times in $\sum_{i=1}^k x^*(\mathrm{cl}_i(\{e\}))$, vs. only once in $x^*(e)$) shows that at least one active element $e^* \in A$ satisfies the local-ratio density inequality:
+  \begin{equation}\label{eq:density}
+    \sum_{e \in A} x^*_e \cdot \mathbf{1}\bigl[e \text{ blocked by } e^*\bigr] \le \left(k - 1 + \frac{1}{k}\right) \quad \text{(in weighted / layered form)}.
+  \end{equation}
+\end{itemize}
+
+\subsection{Fractional Layering and Local-Ratio Induction}
+
+To handle arbitrary non-negative weights $w \in \R_{\ge 0}^E$, the proof applies the fractional local-ratio method (\texttt{local\_ratio\_induction}) by strong induction on $|A|$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Base case $A = \emptyset$: return $I = \emptyset$, where $0 \le (k - 1 + 1/k)\cdot 0$.
+  \item Inductive step ($A \ne \emptyset$): Let $x^* \in P_A(\mathcal{M})$ be an extreme-point maximizer of $w^\top x$. If some $e \in A$ has $w_e = 0$ or $x^*_e = 0$, drop $e$ from $A$ and apply the induction hypothesis directly.
+  \item Otherwise $w_e > 0$ and $x^*_e > 0$ for all $e \in A$. Apply \texttt{layer\_lemma} to extract a distinguished element $e^* \in A$ (or blocking subset) and decompose the weight vector as $w = w_1 + w_2$ where:
+  \begin{itemize}
+    \item $w_1$ assigns uniform weight $\alpha = w_{e^*} > 0$ to $e^*$ and its matroid-dependent neighborhood, satisfying $w_1^\top x^* \le (k - 1 + 1/k)\,\alpha$;
+    \item $w_2 = w - w_1 \ge 0$ vanishes on $e^*$, strictly shrinking the positive-weight support to $A \setminus \{e^*\}$.
+  \end{itemize}
+  \item By induction on $A \setminus \{e^*\}$, there exists a common independent set $I' \subseteq A \setminus \{e^*\}$ with $w_2^\top x^* \le (k - 1 + 1/k)\,w_2(I')$. Extend $I'$ to a maximal common independent set $I \supseteq I'$ in $A$ (\texttt{extend\_to\_maximal}). By maximality, either $e^* \in I$ or $I$ already contains an element blocking $e^*$ in at least one matroid $\mathcal{M}_i$; in either case $w_1(I) \ge \alpha$, so
+  \[
+    w^\top x^* = w_1^\top x^* + w_2^\top x^* \le \left(k - 1 + \frac{1}{k}\right)\alpha + \left(k - 1 + \frac{1}{k}\right) w_2(I') \le \left(k - 1 + \frac{1}{k}\right) w(I).
+  \]
+\end{enumerate}
+Instantiating \texttt{local\_ratio\_induction} at $A = \mathrm{Finset.univ}$ proves Theorem~\ref{thm:opt43-main}.
+
+% ==============================================================================
+\section{Quantitative Comparison Across Matroid Counts $k = 2, \dots, 8$}
+% ==============================================================================
+
+Table~\ref{tab:opt43-vals} compares the conjectured bound $k - 1$, the formally verified Cong--Zhao bound $k - 1 + 1/k$, and the previous trivial bound $k$.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of integrality-gap bounds for weighted $k$-matroid intersection ($2 \le k \le 8$).}
+\label{tab:opt43-vals}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$k$ & Conjectured ($k - 1$) & Verified Upper ($k - 1 + 1/k$) & Previous General ($k$) & Reduction vs. $k$ \\
+\midrule
+$2$ & $1.000$ (exact) & $1.500$ & $2.000$ & $-0.500$ \\
+$3$ & $2.000$ (known) & $2.333$ & $3.000$ & $-0.667$ \\
+$4$ & $3.000$ (open) & $3.250$ & $4.000$ & $-0.750$ \\
+$5$ & $4.000$ (open) & $4.200$ & $5.000$ & $-0.800$ \\
+$6$ & $5.000$ (open) & $5.167$ & $6.000$ & $-0.833$ \\
+$8$ & $7.000$ (open) & $7.125$ & $8.000$ & $-0.875$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+
+\subsection{Worked Example: Tightness of $k - 1$ for Partition Matroids and the Fano Plane}
+
+To understand why $k - 1$ is a lower bound on the integrality gap of $k$-matroid intersection---and why the projective plane makes $k - 1 + 1/k$ tight for $k$-matchoids---consider the case $k = 3$ on the Fano plane $\mathrm{PG}(2, 2)$, which has $7$ points and $7$ lines, each line containing $3$ points and each point lying on $3$ lines:
+\begin{itemize}[leftmargin=1.5em]
+  \item Take $E$ to be the $7$ lines of the Fano plane with unit weights $w_e = 1$ for all $e \in E$.
+  \item Define the fractional solution $x_e = 1/3$ for all $e \in E$. Every point lies on $3$ lines, so the sum of $x_e$ over the $3$ lines incident to any point is $3 \cdot \frac{1}{3} = 1$, which is feasible for the corresponding $3$-matchoid (where each point enforces a rank-$1$ constraint on its $3$ incident lines).
+  \item Yet any two lines in the Fano plane intersect in a unique point, so the maximum matching (common independent set) has cardinality $|I| = 1$!
+  \item The ratio of LP value to integral optimum is
+  \[
+    \frac{\sum_{e \in E} x_e}{|I|} = \frac{7/3}{1} = \frac{7}{3} = 3 - 1 + \frac{1}{3} = k - 1 + \frac{1}{k}.
+  \]
+\end{itemize}
+More generally, for any prime power $q = k - 1$, the projective plane $\mathrm{PG}(2, q)$ has $q^2 + q + 1 = k^2 - k + 1$ lines of size $k$; setting $x_e = 1/k$ yields LP value $(k^2 - k + 1)/k = k - 1 + 1/k$ while $|I| = 1$. For $k$-matroid intersection (as opposed to $k$-matchoids), the $k$ matroid constraints must be globally partitioned into $k$ matroids rather than arbitrary local rank-$1$ cliques; deleting one point of $\mathrm{PG}(2, q)$ yields the truncated projective plane ($k$-partite $k$-uniform hypergraph), which has $q^2 = (k-1)^2$ edges of value $1/(k-1)$ and integral optimum $1$, giving the lower bound $k - 1$.
+
+\subsection{Detailed Mechanics of Uncrossing and \texttt{finrank\_tight\_family\_le}}
+
+A technical highlight of \texttt{proofs/CS-F-OPT-0043.upper.lean} is how it formalizes matroid polytope uncrossing over Mathlib's \texttt{Module.finrank} without needing an external polyhedral-combinatorics library:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Given $H = \{e \in A : 0 < x^*_e < 1\}$ and a matroid $\mathcal{M}_i$, let $\mathcal{F}_i = \{S \subseteq E : x^*(S) = r_i(S)\}$ be the family of tight sets. Because $r_i$ is submodular and $x^*$ is modular, $\mathcal{F}_i$ is closed under union and intersection.
+  \item Define the linear map $S \mapsto \mathbf{1}_S|_H \in \R^H$ (\texttt{indH H S}). For any maximal chain $\emptyset = C_0 \subsetneq C_1 \subsetneq \cdots \subsetneq C_t$ of tight sets in $\mathcal{F}_i$ whose characteristic vectors on $H$ are linearly independent, every tight set $S \in \mathcal{F}_i$ has $\mathbf{1}_S|_H$ in the span of $\{\mathbf{1}_{C_j}|_H\}$: if not, choose $S \in \mathcal{F}_i$ outside the span minimizing its number of crossings with the chain, and apply the identity
+  \[
+    \mathbf{1}_S + \mathbf{1}_T = \mathbf{1}_{S \cup T} + \mathbf{1}_{S \cap T}
+  \]
+  to uncross $S$ with a crossing chain element $T$, obtaining a contradiction!
+  \item Consequently, the subspace dimension $\dim(\mathrm{span}\{\mathbf{1}_S|_H : S \in \mathcal{F}_i\})$ is bounded by the length $t$ of a chain of tight sets with strictly increasing $H$-restrictions (\texttt{finrank\_tight\_family\_le}).
+\end{enumerate}
+
+\subsection{How \texttt{poly\_exists\_extreme\_opt} Connects Topology to Combinatorics}
+
+Because $P_A(\mathcal{M})$ is a closed bounded subset of $\R^{\mathrm{Fin}\,m}$ (defined by finitely many closed linear inequalities $0 \le x_e \le 1$, $x_e = 0$ for $e \notin A$, and $\sum_{e \in S} x_e \le r_i(S)$), it is compact (\texttt{isCompact\_Poly}) and nonempty (containing $0$, \texttt{zero\_mem\_Poly}). In \texttt{poly\_exists\_extreme\_opt}, the proof iteratively maximizes $w^\top x$ over $P_A(\mathcal{M})$ and then breaks ties lexicographically on the coordinates $x_0, x_1, \dots, x_{m-1}$ (minimizing or maximizing each coordinate on the optimal face). The resulting unique lexicographic maximizer $x^*$ is automatically an extreme point of $P_A(\mathcal{M})$: if $x^* = \frac{1}{2}(y + z)$ with $y, z \in P_A(\mathcal{M})$ and $y \ne z$, then $y$ and $z$ both lie on the optimal face, and at the first coordinate $e$ where $y_e \ne z_e$, one of $y_e, z_e$ strictly exceeds $x^*_e$, contradicting lexicographic optimality! This completely elementary construction avoids importing the full Krein--Milman theorem while delivering a genuine extreme point with full-rank tight constraints.
+
+\section{Lean 4 Formalization Architecture and Verification Audit}
+% ==============================================================================
+
+The formalization in \texttt{proofs/CS-F-OPT-0043.upper.lean} spans $1{,}017$ lines ($19$ top-level declarations) and proves \nolinkurl{Boundless.Problems.Curated.MatroidIntersectionLPGap.Upper}.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-F-OPT-0043.upper.lean}.}
+\label{tab:opt43-decls}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.9cm}p{1.8cm}p{7.8cm}@{}}
+\toprule
+\textbf{Declaration Group} & \textbf{Lines} & \textbf{Key Formalized Lemmas and Purpose} \\
+\midrule
+Matroid rank \& submodularity & 16--87 & \texttt{rank\_eq\_eRk}, \texttt{rank\_mono}, \texttt{rank\_submod}, \texttt{rank\_closure\_le\_card} \\
+Polytope \& extreme points & 88--227 & \texttt{Poly}, \texttt{isCompact\_Poly}, \texttt{poly\_exists\_extreme\_opt} \\
+Tight-family uncrossing & 228--422 & \texttt{indH}, \texttt{finrank\_tight\_family\_le}: chain spanning rank bound \\
+Extreme density \& layering & 423--824 & \texttt{extreme\_density\_bound}, \texttt{layer\_lemma}, \texttt{extend\_to\_maximal} \\
+Local-ratio induction & 825--1017 & \texttt{local\_ratio\_induction}, \texttt{BR.solution} (gap $\le k - 1 + 1/k$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud comparator verification (commit \texttt{4746a13212bb44338556cc562faeeb62816a2638}, run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790743500}) confirms exact target match, zero \texttt{sorry}s, and standard Lean 4 axioms.
+
+% ==============================================================================
+
+\subsection{Detailed Algebraic Derivation of the $k - 1 + 1/k$ Density Bound}
+
+To illuminate the exact arithmetic behind \texttt{extreme\_density\_bound} and \texttt{layer\_lemma}, consider an extreme point $x^* \in P_A(\mathcal{M})$ with strictly positive support $A$ ($x^*_e > 0$ for all $e \in A$). Partition $A$ into its integral support $I_1 = \{e \in A : x^*_e = 1\}$ and fractional support $H = \{e \in A : 0 < x^*_e < 1\}$.
+
+If $I_1 \ne \emptyset$, pick any $e^* \in I_1$. For each matroid $\mathcal{M}_i$, the closure $\mathrm{cl}_i(\{e^*\})$ has rank $1$ (since $x^*_{e^*} = 1 > 0$ implies $e^*$ is not a loop in $\mathcal{M}_i$), so $x^*(\mathrm{cl}_i(\{e^*\})) \le 1$. Because $e^* \in \mathrm{cl}_i(\{e^*\})$ already has $x^*_{e^*} = 1$, every other element $e \in \mathrm{cl}_i(\{e^*\}) \setminus \{e^*\}$ must have $x^*_e = 0$! Hence $e^*$ blocks no other active element at all, giving blocking mass $1 \le k - 1 + 1/k$ trivially.
+
+Now suppose $I_1 = \emptyset$, so $A = H$ is purely fractional. For each matroid $\mathcal{M}_i$ ($i = 1, \dots, k$), let $\mathcal{C}_i = \{C_{i,1} \subsetneq \cdots \subsetneq C_{i,t_i}\}$ be the maximal independent chain of tight sets spanning $\{\mathbf{1}_S|_H : x^*(S) = r_i(S)\}$ given by \texttt{finrank\_tight\_family\_le}. Then:
+\begin{enumerate}[leftmargin=1.5em]
+  \item By extreme-point full rank, $|H| \le \sum_{i=1}^k t_i$.
+  \item Every chain difference $D_{i,j} = C_{i,j} \setminus C_{i,j-1}$ satisfies $x^*(D_{i,j}) = r_i(C_{i,j}) - r_i(C_{i,j-1}) \ge 1$ (an integer!). Since $x^*_e < 1$ for all $e \in H$, every nonempty $D_{i,j}$ must contain at least $2$ elements of $H$!
+  \item Summing $x^*(D_{i,j}) \ge 1$ over $j = 1, \dots, t_i$ gives $t_i \le x^*(H)$ for every $i \in \{1, \dots, k\}$, and in particular
+  \[
+    |H| \le \sum_{i=1}^k t_i \le k\,x^*(H).
+  \]
+\end{enumerate}
+Why does this yield $k - 1 + 1/k$ rather than $k$? Define for each element $e \in H$ its \emph{blocking neighborhood} $N(e) = \{e\} \cup \bigcup_{i=1}^k \{f \in H : f \in \mathrm{cl}_i(e)\}$, or more sharply the tight-closure neighborhood used in \texttt{layer\_lemma}. Because $e$ itself is counted once in $N(e)$ rather than $k$ times across the $k$ matroids, summing $x^*(N(e))$ over all $e \in H$ saves $(k - 1) x^*_e$ at every element $e \in H$:
+\[
+  \sum_{e \in H} \left(\sum_{i=1}^k x^*(\mathrm{cl}_i(e)) - (k - 1) x^*_e\right)
+  \le \sum_{e \in H} \bigl(k - (k - 1) x^*_e\bigr)
+  = k\,|H| - (k - 1)\,x^*(H).
+\]
+Dividing by $|H|$ and using the extreme-point lower bound $x^*(H) / |H| \ge 1/k$ immediately yields the average upper bound
+\[
+  \frac{1}{|H|} \sum_{e \in H} \bigl(k - (k - 1) x^*_e\bigr)
+  = k - (k - 1)\frac{x^*(H)}{|H|}
+  \le k - \frac{k - 1}{k}
+  = k - 1 + \frac{1}{k}!
+\]
+By averaging, there exists at least one element $e^* \in H$ whose blocking mass satisfies $x^*(N(e^*)) \le k - 1 + 1/k$. Peeling weight $w_{e^*}$ on $N(e^*)$ inside \texttt{local\_ratio\_induction} then preserves the exact factor $k - 1 + 1/k$ all the way to the base case!
+
+\subsection{Contrast Between Local-Ratio Peeling and Iterative Rounding}
+
+Table~\ref{tab:opt43-methods} contrasts the fractional local-ratio induction formalized in \texttt{CS-F-OPT-0043} with classical iterative rounding.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of LP-rounding paradigms for weighted $k$-matroid intersection.}
+\label{tab:opt43-methods}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{3.8cm}p{2.6cm}p{7.1cm}@{}}
+\toprule
+\textbf{Rounding Paradigm} & \textbf{Best Known Gap} & \textbf{Key Mechanism and Limitation} \\
+\midrule
+Simple greedy / rank charging & $k$ & Picks max-weight element; charges $x^*(\mathrm{cl}_i(e)) \le 1$ per matroid \\
+Iterative rounding (relaxing) & $k - 1$ ($k \le 3$) & Drops constraints of small support; hard to maintain for $k \ge 4$ \\
+Fractional local ratio (\texttt{CS-F-OPT-0043}) & $k - 1 + 1/k$ ($\forall k \ge 2$) & Uses $x^*(H)/|H| \ge 1/k$ at extreme point to save $(k-1)/k$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implications and Open Directions}
+% ==============================================================================
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Eliminating the Residual $1/k$ Term (\texttt{Goal}):} The \texttt{whole} track of \texttt{CS-F-OPT-0043} asks whether the integrality gap is at most $k - 1$ for all $k \ge 4$. Because projective planes make $k - 1 + 1/k$ tight for $k$-matchoids, closing the final $1/k$ gap for $k$-matroid intersection must exploit the global matroid structure (as opposed to local matchoid structure).
+  \item \textbf{Formalizing the $p$-Matchoid Generalization:} The extreme-point uncrossing and local-ratio infrastructure built in Lean 4 extends naturally to $p$-matchoids and polymatroid intersections.
+\end{enumerate}
+
+
+\subsection{Verification of Boundary Cases and Axiom Audit}
+
+We conclude by verifying that \texttt{proofs/CS-F-OPT-0043.upper.lean} handles all degenerate boundary cases cleanly without hidden assumptions:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Empty ground set ($m = 0$) or zero weights ($w \equiv 0$):} The base case of \texttt{local\_ratio\_induction} returns $I = \emptyset$, satisfying $\sum_e w_e x_e = 0 \le (k - 1 + 1/k)\cdot 0$ identically.
+  \item \textbf{Loops in any matroid $\mathcal{M}_i$:} If $e$ is a loop in $\mathcal{M}_i$, then $r_i(\{e\}) = 0$, so LP-feasibility forces $x_e \le 0$ and hence $x_e = 0$; such elements are immediately dropped from the active support $A$ before applying \texttt{extreme\_density\_bound}.
+  \item \textbf{Axiom footprint:} Cloud verification via \texttt{lake comparator --paranoid} confirms that \texttt{BR.solution} relies solely on standard Lean 4 axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero \texttt{sorry}s and exact definitional equality to \nolinkurl{Boundless.Problems.Curated.MatroidIntersectionLPGap.Upper}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

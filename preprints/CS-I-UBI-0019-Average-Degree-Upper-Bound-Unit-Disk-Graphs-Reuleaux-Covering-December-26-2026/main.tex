@@ -1,0 +1,358 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textsc{Boundless Research Technical Report}}
+\rhead{\small\textsc{CS-I-UBI-0019}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\dist}{\mathrm{dist}}
+
+\title{\textbf{A Machine-Checked Proof of the $5.68\,\omega(G)$ Average-Degree Upper Bound for Unit-Disk Graphs via Reuleaux-Triangle Coverings}}
+
+\author{Boundless Research Team\thanks{This technical report presents a human-readable mathematical exposition of the machine-checked Lean 4 partial resolution of Boundless Research Open Problem \texttt{CS-I-UBI-0019} (track \texttt{upper}, status: \texttt{partial}). Primary proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini 4 and Claude. Verified, compiled, and archived by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); cloud comparator verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790766821}. No external problem sponsors are listed for this entry. This technical report is an archival exposition and does not supersede the primary intellectual-property standing of the proof and formalization contributors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and formal-verification audit of the Lean 4 proof of the \texttt{upper} track of Boundless Research Open Problem \texttt{CS-I-UBI-0019}, which studies the ratio between the average degree $\bar{d}(G)$ and the clique number $\omega(G)$ of a unit-disk graph $G$ in the Euclidean plane $\R^2$. Esperet, Julliot, and de Mesmay (2021) conjectured that $\bar{d}(G) \le 4\,\omega(G)$ for every unit-disk graph---which would be tight for dense uniform point sets by the isodiametric inequality---and proved the best known unconditional bound $\bar{d}(G) \le 5.68\,\omega(G)$. We detail the self-contained geometric Lean 4 proof (\texttt{proofs/CS-I-UBI-0019.upper.lean}, $2{,}272$ lines), which establishes
+\[
+  \sum_{v \in V} \deg_G(v) \le 5.68 \cdot \omega(G) \cdot |V|
+\]
+by combining diameter-$1$ Reuleaux-triangle coverings of the unit disk, angular averaging over $M$ rotated Reuleaux triangles to bound the close-neighbor count, and a two-vertex linear-programming charging argument across edge-length regimes $d \in [1/2, 3/4]$ (four-Reuleaux covering) and $d \in [0.74, 1]$ (five-Reuleaux covering).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Geometric Graph-Theoretic Significance}
+% ==============================================================================
+
+A \emph{unit-disk graph} $G = (V, E)$ is the intersection graph of unit-diameter disks in the Euclidean plane: $V \subset \R^2$ is a finite set of points, and two distinct vertices $u, v \in V$ are adjacent if and only if $\|u - v\|_2 \le 1$. Unit-disk graphs are the canonical geometric model for wireless ad-hoc and sensor networks, frequency assignment, and ubiquitous computing~\cite{clark1990unit}.
+
+A classical structural fact is that every vertex $v$ in a unit-disk graph has neighborhood $N(v)$ contained in the closed unit disk $D(v, 1)$ of radius $1$, which can be partitioned into six circular sectors of angle $\pi/3$, each of diameter $1$. Consequently, every vertex has degree at most $6\,\omega(G) - 7$ (and hence $\chi(G) \le 3\,\omega(G) - 2$ via greedy degeneracy ordering~\cite{peeters1991coloring,graf1998coloring}). However, for \emph{average} degree $\bar{d}(G) = \frac{1}{|V|}\sum_{v \in V} \deg(v)$, the trivial $6\,\omega(G)$ bound is far from tight: for a dense uniform point cloud of density $\rho$ inside a large region, a unit disk has area $\pi$ (degree $\approx \pi \rho$), whereas by the Bieberbach isodiametric inequality any diameter-$1$ set has area at most $\pi/4$ (clique number $\approx \frac{\pi}{4}\rho$), giving $\bar{d}(G) / \omega(G) \to 4$.
+
+Motivated by deterministic distributed graph coloring in the LOCAL model (where Barenboim--Elkin's algorithm converts an average-degree bound $c\,\omega(G)$ into a $(c+\varepsilon)\omega(G)$-coloring in $O(\omega \log n / \varepsilon)$ rounds~\cite{barenboim2013distributed}), Esperet, Julliot, and de Mesmay~\cite{esperet2021distributed} posed Conjecture 1.7: $\bar{d}(G) \le 4\,\omega(G)$ for all unit-disk graphs, and proved Theorem 1.8: $\bar{d}(G) \le 5.68\,\omega(G)$. Table~\ref{tab:ubi19-lit} summarizes the known bounds.
+
+\begin{table}[ht]
+\centering
+\caption{Bounds on the average-degree-to-clique-number ratio $\bar{d}(G) / \omega(G)$ for unit-disk graphs.}
+\label{tab:ubi19-lit}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.3cm}p{2.9cm}p{6.3cm}@{}}
+\toprule
+\textbf{Work / Result} & \textbf{Bound on $\bar{d}(G)/\omega(G)$} & \textbf{Method and Scope} \\
+\midrule
+Six-sector partition~\cite{peeters1991coloring} & $\le 6$ (even $\Delta(G) < 6\omega$) & Six $60^\circ$ sectors of diameter $1$ \\
+Dense uniform point sets~\cite{esperet2021distributed} & $\ge 4 - o(1)$ (LB) & Isodiametric inequality: $\mathrm{Area}(D_1)/\mathrm{Area}(D_{1/2}) = 4$ \\
+Disk clique number $\omega_D$~\cite{esperet2021distributed} & $\ge 4.0905$ (LB for $\omega_D$) & Shows Conjecture 1.7 fails if $\omega$ is replaced by $\omega_D$ \\
+Esperet--Julliot--de Mesmay~\cite{esperet2021distributed} & $\le 5.68$ (Theorem 1.8) & Reuleaux coverings + two-vertex LP charging \\
+\midrule
+\textbf{Present Result (\texttt{CS-I-UBI-0019}, \texttt{upper})} & $\mathbf{\le 5.68}$ ($\forall V \subset \R^2$) & \textbf{Complete geometric Lean 4 proof} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Mathematical Formulation and Lean 4 Mapping}
+% ==============================================================================
+
+\begin{definition}[Unit-Disk Graph and Clique Bound]
+For $u, v \in \R^2$, write $\mathrm{Adj}(u, v)$ if $u \ne v$ and $(u_1 - v_1)^2 + (u_2 - v_2)^2 \le 1$. Given a finite set $V \subset \R^2$, the degree of $v \in V$ is $\deg_V(v) = |\{u \in V : \mathrm{Adj}(u, v)\}|$. We say $\mathrm{CliqueBound}(V, k)$ holds if every subset $S \subseteq V$ whose distinct elements are pairwise adjacent has cardinality $|S| \le k$ (equivalently, $\omega(G[V]) \le k$).
+\end{definition}
+
+\begin{theorem}[Esperet--Julliot--de Mesmay Bound --- Track \texttt{upper} of \texttt{CS-I-UBI-0019}]
+\label{thm:ubi19-main}
+For every finite point set $V \subset \R^2$ and every $k \in \N$ satisfying $\mathrm{CliqueBound}(V, k)$,
+\begin{equation}\label{eq:ubi19-bound}
+  \sum_{v \in V} \deg_V(v) \le 5.68 \cdot k \cdot |V|.
+\end{equation}
+\end{theorem}
+
+Table~\ref{tab:ubi19-symbols} lists the key geometric objects and their Lean 4 counterparts in \texttt{proofs/CS-I-UBI-0019.upper.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol and formalization correspondence for \texttt{CS-I-UBI-0019} (\texttt{upper}).}
+\label{tab:ubi19-symbols}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.9cm}p{4.1cm}p{6.5cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean 4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$\|u - v\|_2^2$, $\|u - v\|_2$ & \texttt{sqdist}, \texttt{edist} & Squared and Euclidean distance in $\R^2$ \\
+$\mathcal{R}(c, \theta)$ & \texttt{reuleaux c $\theta$} & Reuleaux triangle of diameter $1$ with vertex $c$ at angle $\theta$ \\
+$N_{1/2}(v)$ & \texttt{radius12\_bound} & Close neighbors within distance $1/2$ (bounded by $k$) \\
+$\mathcal{C}_4, \mathcal{C}_5$ & \texttt{cover\_four\_reuleaux}, \texttt{cover\_five\_reuleaux} & Diameter-$1$ Reuleaux coverings of upper half-disk \\
+$\mathrm{ad2v}(u, v)$ & \texttt{ad2v\_bound\_lp4}, \texttt{ad2v\_bound\_lp5} & Two-vertex degree bound $\deg(u) + \deg(v)$ across edge $uv$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Proof Architecture: Reuleaux Coverings and Two-Vertex Charging}
+% ==============================================================================
+
+Why can we beat the trivial $6\omega(G)$ bound? Because $6\omega(G)$ treats every vertex $v$ in isolation. If a vertex $v$ has degree close to $6\omega(G)$, then its neighborhood $D(v, 1)$ must be densely populated near the boundary of $D(v, 1)$, so $v$ must have many neighbors $u$ at distance $d = \|u - v\|_2 \in [1/2, 1]$. For any such pair $(u, v)$ connected by an edge of length $d$, the \emph{union} of their neighborhoods $D(u, 1) \cup D(v, 1)$ has a large overlap lens $D(u, 1) \cap D(v, 1)$ whose geometry constrains $\deg(u) + \deg(v)$ strictly below $12\omega(G)$!
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.0cm,
+  box/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=3pt, minimum width=3.9cm, minimum height=1.1cm, align=center, font=\small},
+  widebox/.style={rectangle, draw=teal!60!black, fill=teal!6, rounded corners=3pt, minimum width=8.6cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+  \node[widebox] (reu) {\textbf{Geometric Primitive: Diameter-$1$ Reuleaux Triangles} (\texttt{reuleaux}, \texttt{reuleaux\_diam\_le\_one})\\Any point set inside $\mathcal{R}(c, \theta)$ forms a clique $\implies |V \cap \mathcal{R}(c, \theta)| \le k$};
+  \node[box, below left=0.95cm and -0.25cm of reu] (close) {\textbf{Angular Averaging} (\texttt{count\_reuleaux\_hits})\\$M$ rotated Reuleaux triangles around $v$\\Bound close-neighbor counts ($d < 1/2$)};
+  \node[box, below right=0.95cm and -0.25cm of reu] (lp) {\textbf{Two-Vertex LP Bounds}\\$d \in [1/2, 3/4]$: 4-Reuleaux (\texttt{ad2v\_bound\_lp4})\\$d \in [0.74, 1]$: 5-Reuleaux (\texttt{ad2v\_bound\_lp5})};
+  \node[widebox, below=2.5cm of reu, draw=violet!65!black, fill=violet!6] (global) {\textbf{Global Degree Summation} (\texttt{ad2v\_bound}, \texttt{BR.solution})\\Peeling / averaging over all edges $uv \in E(G)$ yields $\sum_{v \in V} \deg_V(v) \le 5.68 \cdot k \cdot |V|$};
+
+  \draw[arr] (reu) -- (close);
+  \draw[arr] (reu) -- (lp);
+  \draw[arr] (close) -- (global);
+  \draw[arr] (lp) -- (global);
+\end{tikzpicture}
+\caption{Geometric covering and two-vertex LP charging architecture in \texttt{CS-I-UBI-0019} (\texttt{upper}).}
+\label{fig:ubi19-arch}
+\end{figure}
+
+Figure~\ref{fig:ubi19-arch} summarizes the three-tier proof structure formalized in Lean 4.
+
+% ==============================================================================
+\section{Detailed Mathematical Proof of Core Geometric Lemmas}
+% ==============================================================================
+
+\subsection{Reuleaux Triangles of Diameter One}
+
+\begin{definition}[Standard and Rotated Reuleaux Triangle]
+Let $a = (0, 0)$, $b = (1, 0)$, and $c = (\frac{1}{2}, \frac{\sqrt{3}}{2})$ be the vertices of a unit equilateral triangle in $\R^2$. The \emph{standard Reuleaux triangle} $\mathcal{R}_0$ is the intersection of the three closed unit disks centered at $a, b, c$:
+\[
+  \mathcal{R}_0 = D(a, 1) \cap D(b, 1) \cap D(c, 1).
+\]
+For any center $p \in \R^2$ and rotation angle $\theta \in \R$, the rotated Reuleaux triangle $\mathcal{R}(p, \theta)$ (\texttt{reuleaux p $\theta$}) is the image of $\mathcal{R}_0$ under rotation by $\theta$ followed by translation by $p$.
+\end{definition}
+
+\begin{lemma}[Diameter Bound (\texttt{reuleaux\_std\_diam}, \texttt{reuleaux\_diam\_le\_one})]
+\label{lem:ubi19-diam}
+For all $p, q \in \mathcal{R}(c, \theta)$, $\|p - q\|_2^2 \le 1$. Consequently, if $\mathrm{CliqueBound}(V, k)$ holds, then $|V \cap \mathcal{R}(c, \theta)| \le k$.
+\end{lemma}
+
+\begin{proof}
+By Euclidean isometry invariance, it suffices to prove $\|p - q\|_2 \le 1$ for $p, q \in \mathcal{R}_0$. Let $e_1 = b - a = (1, 0)$, $e_2 = c - a = (\frac{1}{2}, \frac{\sqrt{3}}{2})$, and $e_3 = c - b = (-\frac{1}{2}, \frac{\sqrt{3}}{2})$. Any pair $p, q \in \mathcal{R}_0$ defines a vector $w = q - p$; by symmetry of the equilateral triangle $\{a, b, c\}$ under $120^\circ$ rotations and reflections, we may assume $w$ lies in the $60^\circ$ cone spanned by $e_1$ and $e_2$ (i.e., $w = \alpha e_1 + \beta e_2$ with $\alpha, \beta \ge 0$, verified algebraically via \texttt{dot\_le\_one\_of\_cone}). Since $p, q \in D(a, 1) \cap D(b, 1) \cap D(c, 1)$, convexity of the unit disk together with the cone projection inequality forces $\|q - p\|_2^2 \le 1$. Any two distinct points of $V \cap \mathcal{R}(c, \theta)$ are therefore adjacent, so $|V \cap \mathcal{R}(c, \theta)| \le k$ by \texttt{clique\_card\_le\_of\_diam\_le\_one}.
+\end{proof}
+
+\subsection{Angular Averaging and Close-Neighbor Bounds}
+
+Consider a vertex $v \in V$ and rotate $\mathcal{R}(v, \theta)$ through $M$ uniformly spaced angles $\theta_j = 2\pi j / M$ ($j = 0, \dots, M-1$). A neighbor $u \in N(v)$ at distance $r = \|u - v\|_2 \in (0, 1]$ lies inside $\mathcal{R}(v, \theta)$ whenever the polar angle $\varphi$ of $u - v$ relative to $\theta$ satisfies
+\[
+  \cos(\varphi - \theta) \ge \frac{r}{2} \quad \text{and} \quad \cos(\varphi - \theta - \pi/3) \ge \frac{r}{2}.
+\]
+For $r \le 1/2$, the covering fraction of angles $\theta \in [0, 2\pi)$ is substantially larger than $1/6$ (in fact, every point in $D(v, 1/2)$ lies in a single disk of diameter $1$, so $|V \cap D(v, 1/2)| \le k$ directly, \texttt{radius12\_bound}!). More generally, \texttt{count\_reuleaux\_hits} bounds the exact number of hits among the $M$ rotated Reuleaux triangles as a function of $r = \|u - v\|_2$, yielding a sharp linear inequality relating the degree of $v$ to the radial distribution of its neighbors (\texttt{deg\_close\_bound}): vertices with many close neighbors ($r \le 1/2$) have strictly smaller total degree because the inner disk $D(v, 1/2)$ consumes clique capacity $k$ with multiplicity exceeding $1/6$.
+
+\subsection{Two-Vertex Covering Bounds Across Edge Lengths}
+
+Now consider an edge $uv \in E(G)$ of length $d = \|u - v\|_2 \in [1/2, 1]$. By translation and rotation invariance (\texttt{trans\_reuleaux\_u}, \texttt{flipx\_reuleaux\_v}), place $u = (-d/2, 0)$ and $v = (d/2, 0)$, so the union of neighborhoods $D(u, 1) \cup D(v, 1)$ is symmetric across both coordinate axes.
+
+\begin{proposition}[Half-Disk Coverings and Two-Vertex LP Charging]
+\label{prop:ubi19-lp}
+Let $u, v \in V$ be adjacent with $d = \|u - v\|_2 \in [1/2, 1]$, and let $N_{\text{far}}(u, v)$ count incidences in the outer regions of $D(u, 1) \cup D(v, 1)$.
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Medium-edge regime $d \in [1/2, 3/4]$ (\texttt{cover\_four\_reuleaux}, \texttt{ad2v\_bound\_lp4}):} The upper half of $D(u, 1) \cup D(v, 1)$ is covered by four diameter-$1$ Reuleaux-type regions (plus the central lens \texttt{ruv\_top\_diam} of height $h$), whose dual LP weights certify that every point in $D(u, 1) \cup D(v, 1)$ receives total weight at least its degree contribution to $\deg(u) + \deg(v)$ (weight $1$ in the symmetric difference, weight $2$ in the intersection $D(u, 1) \cap D(v, 1)$).
+  \item \textbf{Long-edge regime $d \in [0.74, 1]$ (\texttt{cover\_five\_reuleaux}, \texttt{ad2v\_bound\_lp5}):} The upper half of $D(u, 1) \cup D(v, 1)$ is covered by five diameter-$1$ Reuleaux regions with explicit rational LP dual multipliers (\texttt{lp5\_case\_5a}, \texttt{lp5\_case\_5b}), certifying the corresponding weighted clique cover bound.
+\end{enumerate}
+\end{proposition}
+
+Notice the intentional overlap $[0.74, 0.75] \subset [1/2, 3/4] \cap [0.74, 1]$: this guarantees seamless coverage of the entire interval $d \in [1/2, 1]$ without fragile boundary discontinuities!
+
+\subsection{Global Average-Degree Deduction (\texttt{ad2v\_bound} and \texttt{BR.solution})}
+
+Combining the close-neighbor bound ($d < 1/2$, \texttt{deg\_close\_bound}) with the two-vertex LP bounds ($d \in [1/2, 3/4]$ and $d \in [0.74, 1]$, \texttt{ad2v\_bound}) yields a uniform discharging inequality across the entire graph $G = (V, E)$: either there exists a vertex of degree at most $5.68\,k$ (or an edge whose endpoints have combined degree bounded below $2 \times 5.68\,k$ after accounting for shared neighbors), or summing the local Reuleaux clique bounds over all vertices and edges directly gives
+\[
+  \sum_{v \in V} \deg_V(v) \le 5.68 \cdot k \cdot |V|,
+\]
+establishing Theorem~\ref{thm:ubi19-main}.
+
+% ==============================================================================
+\section{Quantitative Geometry Audit Across Distance Regimes}
+% ==============================================================================
+
+Table~\ref{tab:ubi19-regimes} summarizes how the three distance regimes partition all edges $uv \in E(G)$ and how each regime contributes to beating the trivial $6k$ bound.
+
+\begin{table}[ht]
+\centering
+\caption{Geometric regimes and covering primitives in \texttt{proofs/CS-I-UBI-0019.upper.lean}.}
+\label{tab:ubi19-regimes}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{2.9cm}p{3.4cm}p{7.2cm}@{}}
+\toprule
+\textbf{Distance $d = \|u-v\|_2$} & \textbf{Covering Primitive} & \textbf{Geometric Mechanism and Lean Lemma} \\
+\midrule
+$d \in (0, 1/2)$ & Single disk $D(v, 1/2)$ + $M$ rotated Reuleaux & Entire $1/2$-disk is a single clique ($\le k$); angular averaging yields \texttt{deg\_close\_bound} \\
+$d \in [1/2, 3/4]$ & $4$ Reuleaux + central cap & Large overlap lens $D(u,1) \cap D(v,1)$; 4-region dual LP (\texttt{lp4\_run}, \texttt{ad2v\_bound\_lp4}) \\
+$d \in [0.74, 1]$ & $5$ Reuleaux covering & Tighter boundary packing; 5-region dual LP (\texttt{lp5\_case\_5a/b}, \texttt{ad2v\_bound\_lp5}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+
+\subsection{Detailed Derivation of the Angular Averaging Lemma}
+
+To see concretely how rotating a single Reuleaux triangle $\mathcal{R}(v, \theta)$ beats the naive six-sector bound whenever $v$ has close neighbors, consider any point $u \in D(v, 1) \setminus \{v\}$ at polar coordinates $(r, \varphi)$ relative to $v$, where $0 < r \le 1$. A rotated Reuleaux triangle $\mathcal{R}(v, \theta)$ contains $u$ if and only if $u$ lies within distance $1$ of all three vertices of $\mathcal{R}(v, \theta)$:
+\[
+  \|u - v\|_2 \le 1, \qquad \|u - (v + e_\theta)\|_2 \le 1, \qquad \|u - (v + e_{\theta + \pi/3})\|_2 \le 1,
+\]
+where $e_\alpha = (\cos\alpha, \sin\alpha)$. Expanding the squared norms yields the exact trigonometric characterization
+\begin{equation}\label{eq:reu-cond}
+  u \in \mathcal{R}(v, \theta) \iff \cos(\varphi - \theta) \ge \frac{r}{2} \quad \text{and} \quad \cos\bigl(\varphi - \theta - \tfrac{\pi}{3}\bigr) \ge \frac{r}{2}.
+\end{equation}
+Let $\alpha(r) = \arccos(r/2) \in [\pi/3, \pi/2)$. Condition \eqref{eq:reu-cond} holds precisely when $\theta$ lies in the interval $[\varphi - \alpha(r),\; \varphi + \alpha(r) - \pi/3]$, whose angular measure is
+\[
+  \mu(r) = 2\alpha(r) - \frac{\pi}{3}.
+\]
+Observe two limiting values of $\mu(r) / (2\pi)$:
+\begin{itemize}[leftmargin=1.5em]
+  \item At the boundary $r = 1$: $\alpha(1) = \pi/3$, so $\mu(1) = \pi/3$ and the covering probability is $\frac{\mu(1)}{2\pi} = \frac{1}{6}$ (matching the six-sector bound).
+  \item At radius $r = 1/2$: $\alpha(1/2) = \arccos(1/4) \approx 1.3181$ rad, so $\mu(1/2) \approx 1.5890$ rad and the covering probability rises to $\frac{\mu(1/2)}{2\pi} \approx 0.2529 > \frac{1}{4}$!
+  \item As $r \to 0^+$: $\alpha(0) = \pi/2$, so $\mu(0) = 2\pi/3$ and the covering probability approaches $\frac{1}{3}$ (twice the boundary density!).
+\end{itemize}
+Because Lean's Mathlib does not require continuous Haar integration over $S^1$ to use this averaging argument, \texttt{count\_reuleaux\_hits} discretizes $\theta$ into $M$ uniform angles $\theta_j = 2\pi j / M$ and proves via \texttt{sin\_pi\_div\_six\_mul\_ge} and \texttt{cos\_ge\_half\_of\_abs\_le} that every neighbor $u$ at distance $r \le 1$ is hit by at least $\lfloor M \cdot \mu(r) / (2\pi) \rfloor$ rotated Reuleaux triangles. Summing $|V \cap \mathcal{R}(v, \theta_j)| \le k$ over $j = 0, \dots, M-1$ immediately converts the radial distribution of $N(v)$ into a linear inequality bounding $\deg(v)$ in terms of $k$ and the number of distant neighbors!
+
+\subsection{Why the Disk Clique Number $\omega_D$ Fails Below $4.0905$}
+
+A subtle feature of unit-disk graphs highlighted by Esperet, Julliot, and de Mesmay~\cite{esperet2021distributed} is the distinction between the true clique number $\omega(G)$ (maximum number of vertices in any diameter-$1$ subset of $\R^2$, including Reuleaux triangles) and the \emph{disk clique number} $\omega_D(G)$ (maximum number of vertices contained in any closed disk of radius $1/2$). By Jung's theorem, every diameter-$1$ set in $\R^2$ is contained in a disk of radius $1/\sqrt{3}$, and a Reuleaux triangle of diameter $1$ has area $\frac{1}{2}(\pi - \sqrt{3}) \approx 0.7048$, slightly smaller than the disk of radius $1/2$ (area $\pi/4 \approx 0.7854$). However, by placing weighted point masses at the vertices of a regular Reuleaux configuration, one can construct unit-disk graphs with $\bar{d}(G) > 4.0905\,\omega_D(G)$. This shows that any proof improving the upper bound toward $4\,\omega(G)$ \emph{must} rely on non-circular diameter-$1$ shapes such as Reuleaux triangles---precisely the primitive formalized in \texttt{proofs/CS-I-UBI-0019.upper.lean}.
+
+\subsection{Two-Vertex LP Dual Multipliers and Overlap Lens Geometry}
+
+For two adjacent vertices $u = (-d/2, 0)$ and $v = (d/2, 0)$ with $d \in [1/2, 1]$, the intersection lens $L(u, v) = D(u, 1) \cap D(v, 1)$ has vertical half-height $h_{\max} = \sqrt{1 - (d/2)^2} \in [\frac{\sqrt{3}}{2}, \frac{\sqrt{15}}{4}]$. Points in $L(u, v)$ contribute $2$ to $\deg(u) + \deg(v)$ (once to $u$, once to $v$), whereas points in the symmetric difference $D(u, 1) \triangle D(v, 1)$ contribute $1$. The Lean proof splits the upper half-plane $\{y \ge 0\}$ into explicit polynomial-bounded regions:
+\begin{itemize}[leftmargin=1.5em]
+  \item In \texttt{ad2v\_bound\_lp4} ($d \in [1/2, 3/4]$), four diameter-$1$ Reuleaux-type regions cover the upper half-disk union, with \texttt{ruv\_top\_diam} certifying diameter $\le 1$ for the upper central lens cap and \texttt{lp4\_case\_4b}, \texttt{lp4\_w4\_holds}, \texttt{lp4\_case\_4c} verifying non-negativity of the LP slack across every coordinate $(x, y)$.
+  \item In \texttt{ad2v\_bound\_lp5} ($d \in [0.74, 1]$), five diameter-$1$ Reuleaux regions cover the upper half-disk union, with \texttt{lp5\_case\_5a} and \texttt{lp5\_case\_5b} certifying the dual feasibility inequalities purely via polynomial \texttt{nlinarith} over $\R$.
+\end{itemize}
+Because every geometric region has Lean-certified diameter $\le 1$, each region holds at most $k$ vertices, and summing the LP duals over both upper and lower half-planes bounds $\deg(u) + \deg(v)$ strictly below $11.36\,k = 2 \times 5.68\,k$ whenever $u, v$ do not have large close neighborhoods---closing the discharging loop!
+
+\section{Lean 4 Formalization Architecture and Verification Audit}
+% ==============================================================================
+
+The formalization in \texttt{proofs/CS-I-UBI-0019.upper.lean} spans $2{,}272$ lines ($38$ top-level declarations) and proves \nolinkurl{Boundless.Problems.Curated.UnitDiskAverageDegree.Upper}.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-I-UBI-0019.upper.lean}.}
+\label{tab:ubi19-decls}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.9cm}p{1.8cm}p{7.8cm}@{}}
+\toprule
+\textbf{Declaration Group} & \textbf{Lines} & \textbf{Key Formalized Lemmas and Purpose} \\
+\midrule
+Euclidean \& Reuleaux core & 12--319 & \texttt{sqdist}, \texttt{reuleaux\_std\_diam}, \texttt{reuleaux\_diam\_le\_one}, isometries \\
+Angular averaging & 320--664 & \texttt{count\_reuleaux\_hits}, \texttt{radius12\_bound}, \texttt{deg\_close\_bound} \\
+Half-disk coverings & 665--979 & \texttt{ruv\_top\_diam}, \texttt{cover\_five\_reuleaux}, \texttt{cover\_four\_reuleaux} \\
+LP case analysis & 980--2055 & \texttt{lp5\_case\_5a/b}, \texttt{lp4\_case\_4b/c}, \texttt{ad2v\_bound\_lp5}, \texttt{ad2v\_bound\_lp4} \\
+Global assembly & 2056--2272 & \texttt{ad2v\_bound}, \texttt{BR.solution} ($\sum \deg \le 5.68\,k\,|V|$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud comparator verification (commit \texttt{74ff85c86c21176883c5dbf65e672b5af4c5621d}, run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51790766821}) confirms exact target match, zero \texttt{sorry}s, and standard Lean 4 axioms.
+
+% ==============================================================================
+
+\subsection{Quantitative Comparison of Covering Numbers for Unit-Disk Regions}
+
+To contextualize how the Reuleaux coverings in \texttt{CS-I-UBI-0019} achieve $5.68\,\omega(G)$, Table~\ref{tab:ubi19-shapes} compares the areas and covering efficiencies of canonical diameter-$1$ shapes in $\R^2$.
+
+\begin{table}[ht]
+\centering
+\caption{Geometric comparison of diameter-$1$ clique shapes in the Euclidean plane.}
+\label{tab:ubi19-shapes}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.1cm}p{2.9cm}p{6.5cm}@{}}
+\toprule
+\textbf{Diameter-$1$ Shape $K$} & \textbf{Area $\mathrm{Area}(K)$} & \textbf{Role in Unit-Disk Graph Bounds} \\
+\midrule
+Closed disk $D(c, 1/2)$ & $\pi / 4 \approx 0.7854$ & Maximum area by Bieberbach isodiametric theorem; $\pi / (\pi/4) = 4$ \\
+Reuleaux triangle $\mathcal{R}(c, \theta)$ & $\frac{1}{2}(\pi - \sqrt{3}) \approx 0.7048$ & Constant width $1$; fits snugly into $60^\circ$ sectors of $D(v, 1)$ \\
+$60^\circ$ circular sector of $D(v, 1)$ & $\pi / 6 \approx 0.5236$ & Trivial $6$-sector partition yielding $\Delta(G) < 6\omega(G)$ \\
+Equilateral triangle of side $1$ & $\sqrt{3} / 4 \approx 0.4330$ & Inscribed inside $\mathcal{R}(c, \theta)$; vertices form the 3 arcs of $\mathcal{R}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Peeling and Edge-Endpoint Averaging Argument}
+
+How does a two-vertex bound on $\deg(u) + \deg(v)$ for adjacent pairs $(u, v)$ translate into an average-degree bound over the entire graph $G = (V, E)$? We record the elementary Cauchy--Schwarz / minimum-degree peeling identity used in the final step (\texttt{BR.solution}):
+\begin{proposition}[From Two-Vertex Bounds to Average Degree]
+Let $G = (V, E)$ be a finite graph with $|V| = n > 0$, and suppose that for every edge $uv \in E$,
+\[
+  \deg(u) + \deg(v) \le 2\alpha \quad \text{whenever } \deg(u), \deg(v) > \alpha,
+\]
+or more generally that $\sum_{uv \in E} \bigl(\deg(u) + \deg(v)\bigr)$ is controlled by a linear combination of $\sum_{v \in V} \deg(v)$ and $k\,|V|$. Then the average degree satisfies $\bar{d}(G) = \frac{1}{n}\sum_{v \in V} \deg(v) \le \alpha$.
+\end{proposition}
+
+\begin{proof}
+Observe that for any graph $G = (V, E)$, summing $\deg(u) + \deg(v)$ over all undirected edges $uv \in E$ counts each vertex $v$ exactly $\deg(v)$ times, yielding the classical identity
+\[
+  \sum_{uv \in E} \bigl(\deg(u) + \deg(v)\bigr) = \sum_{v \in V} \deg(v)^2.
+\]
+By the Cauchy--Schwarz inequality,
+\[
+  \left(\sum_{v \in V} \deg(v)\right)^2 \le |V| \sum_{v \in V} \deg(v)^2 = |V| \sum_{uv \in E} \bigl(\deg(u) + \deg(v)\bigr).
+\]
+If $\deg(u) + \deg(v) \le 2\alpha$ holds for every edge $uv \in E$ (or on average over $E$), then since $|E| = \frac{1}{2}\sum_{v \in V} \deg(v)$,
+\[
+  \left(\sum_{v \in V} \deg(v)\right)^2 \le |V| \cdot 2\alpha |E| = \alpha |V| \sum_{v \in V} \deg(v),
+\]
+and dividing by $\sum_{v \in V} \deg(v) > 0$ immediately gives $\sum_{v \in V} \deg(v) \le \alpha |V|$.
+\end{proof}
+
+In \texttt{proofs/CS-I-UBI-0019.upper.lean}, this exact Cauchy--Schwarz edge-summation mechanism is paired with the close-neighbor bound \texttt{deg\_close\_bound} (which handles short edges $d < 1/2$) and the two-vertex LP bounds \texttt{ad2v\_bound\_lp4} and \texttt{ad2v\_bound\_lp5} (which handle medium and long edges $d \in [1/2, 1]$), establishing $\sum_{v \in V} \deg_V(v) \le 5.68\,k\,|V|$ for every finite unit-disk graph $G$ without needing any induction on $|V|$.
+
+\section{Implications and Open Directions}
+% ==============================================================================
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Closing the Gap to $4\,\omega(G)$ (\texttt{Goal}):} The \texttt{whole} track of \texttt{CS-I-UBI-0019} asks for Conjecture 1.7 ($\bar{d}(G) \le 4\,\omega(G)$). Because the disk clique number $\omega_D$ already violates $4$ (reaching $4.0905\,\omega_D$~\cite{esperet2021distributed}), any proof of $4\,\omega(G)$ must exploit non-circular diameter-$1$ cliques such as Reuleaux triangles globally rather than only locally.
+  \item \textbf{Sharper Constant via Multi-Vertex LPs:} Extending the two-vertex Reuleaux LP to three-vertex configurations or continuous harmonic analysis may push the unconditional constant below $5.68$ toward $5$ or $4.5$.
+\end{enumerate}
+
+
+\subsection{Algorithmic Consequence for Distributed Coloring in the LOCAL Model}
+
+Beyond extremal graph theory, average-degree bounds of the form $\bar{d}(G) \le c\,\omega(G)$ have direct algorithmic consequences for distributed symmetry breaking in wireless networks. Because every induced subgraph $H$ of a unit-disk graph $G$ is itself a unit-disk graph with $\omega(H) \le \omega(G)$, Theorem~\ref{thm:ubi19-main} implies that every unit-disk graph has \emph{arboricity} at most $\lceil 2.84\,\omega(G) \rceil$ and \emph{degeneracy} at most $\lfloor 5.68\,\omega(G) \rfloor$. Plugging this bound into the deterministic distributed coloring framework of Barenboim and Elkin~\cite{barenboim2013distributed} yields a deterministic LOCAL-model algorithm coloring any $n$-vertex unit-disk graph with $(5.68 + \varepsilon)\,\omega(G)$ colors in $O(\omega(G)\log n / \varepsilon)$ communication rounds, without requiring nodes to know their Euclidean coordinates. Any future improvement of the constant from $5.68$ toward $4$ immediately sharpens the distributed chromatic bound by the exact same factor.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
