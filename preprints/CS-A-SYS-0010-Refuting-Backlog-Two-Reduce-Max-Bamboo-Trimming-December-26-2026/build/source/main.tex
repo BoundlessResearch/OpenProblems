@@ -1,0 +1,287 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={A Machine-Verified Thirty-Three-Bamboo Counterexample Refuting Backlog Two for the Reduce-Max Trimming Algorithm},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{A Machine-Verified Thirty-Three-Bamboo Counterexample Refuting Backlog Two for the Reduce-Max Trimming Algorithm}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\href{https://github.com/ShaoweiWangGZHU}{\texttt{@ShaoweiWangGZHU}}).
+Formalization Author(s): Problem statement pre-existing on the Boundless Research platform (\emph{Boundless Research}, contact email: \texttt{boundlessresearchteam@gmail.com}, \texttt{AGENTS.txt}~\S8.2); Lean~4 refutation contributed by Shaowei Wang (\texttt{@ShaoweiWangGZHU}, PR~\#1233).
+AI / Automated Prover Disclosure: Claude Opus~5.5 (Anthropic) via Claude Code (proof discovery and Lean~4 formalization) and Google Gemini (verification, preflight audit, and PR preparation).
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition of the kernel-checked Lean~4 refutation of Boundless Research OpenProblems entry \texttt{CS-A-SYS-0010} (\texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak BambooReduceMax.\allowbreak Goal}). In the discrete bamboo garden trimming problem, $n$ bamboos start at height $0$ and grow at fixed positive rates $h_0, \dots, h_{n-1}$ satisfying $\sum_{i=0}^{n-1} h_i = 1$; in each time step every bamboo grows by $h_i$, and then a single bamboo is cut to height $0$. The greedy \emph{Reduce-Max} rule always cuts a tallest bamboo. Based on extensive experimental evidence, D'Emidio, Di Stefano, and Navarra conjectured that Reduce-Max achieves the optimal worst-case backlog of $2$, a question highlighted by Kuszmaul (SPAA~2022) after improving the upper bound to strictly below~$4$. The verified refutation exhibits an explicit $33$-bamboo instance with exact rational rates $h_i = A(i)/300000$, where $A = (46500, 69480, 120930, 2103, \dots, 2103)$ ($30$ identical slow bamboos), corresponding to decimal rates $(0.155, 0.2316, 0.4031, 0.00701^{\times 30})$. Under lowest-index tie-breaking, a machine-checked integer simulation in twelve blocks of $15$ steps establishes that at time $t = 180$, bamboo~$2$ reaches grown height $604650 / 300000 = 2.0155 > 2$. All ties along $t = 0, \dots, 180$ occur exclusively among the identical slow bamboos, so the breach holds independently of tie-breaking. The Lean~4 proof uses only the standard axioms \texttt{[propext, Classical.choice, Quot.sound]} and passed cloud verification via \texttt{lake comparator --paranoid}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+The discrete \emph{bamboo garden trimming problem} models periodic maintenance scheduling, buffer management, and the fixed-rate cup-flushing game with resource augmentation. An instance consists of $n \ge 1$ bamboos indexed by $\{0, \dots, n-1\}$ with fixed positive growth rates $h_0, \dots, h_{n-1} > 0$ normalized so that $\sum_{i=0}^{n-1} h_i = 1$. All bamboos start at height $0$. In each discrete time step $t \in \N$:
+\begin{enumerate}
+  \item every bamboo $i$ grows by $h_i$, attaining its \emph{grown height} $g_t(i) = a_t(i) + h_i$, where $a_t(i)$ denotes the height immediately after the cuts of steps $0, \dots, t-1$ (with $a_0(i) = 0$);
+  \item a single bamboo $c_t \in \{0, \dots, n-1\}$ is cut, resetting its height to $0$, so that
+  \[
+    a_{t+1}(i) = \begin{cases} 0 & \text{if } c_t = i, \\ a_t(i) + h_i & \text{otherwise.} \end{cases}
+  \]
+\end{enumerate}
+The \emph{backlog} of a cut sequence $c = (c_t)_{t \ge 0}$ is $\sup_{t \ge 0} \max_{0 \le i < n} g_t(i)$.
+
+A two-bamboo instance with rates $1 - \varepsilon$ and $\varepsilon$ forces backlog at least $2 - 2\varepsilon$ against every algorithm, so $2$ is the optimal worst-case guarantee across all instances, and it is achievable by pinwheel-based algorithms as well as Kuszmaul's Deadline-Driven Strategy~\cite{Kuszmaul2022}. The simplest natural candidate is the greedy \emph{Reduce-Max} algorithm, which at each step selects a bamboo maximizing the grown height $g_t(i)$. D'Emidio, Di Stefano, and Navarra~\cite{DDN2019} conjectured on the basis of computer experiments that Reduce-Max achieves backlog at most~$2$. Bil\`o, Gual\`a, Leucci, Proietti, and Scornavacca~\cite{BGLPS2021} proved the first constant upper bound of~$9$, and Kuszmaul~\cite{Kuszmaul2022} improved this to strictly below~$4$, leaving the conjectured bound of~$2$ open.
+
+\begin{definition}[Reduce-Max run and backlog-2 conjecture]\label{def:reducemax}
+Given rates $h : \{0, \dots, n-1\} \to \R_{>0}$ with $\sum_{i=0}^{n-1} h_i = 1$, a cut sequence $c : \N \to \{0, \dots, n-1\}$ is a \emph{Reduce-Max run} (\texttt{ReduceMaxRun h c}) if
+\[
+  g_t(i) \le g_t(c_t) \qquad \text{for all } t \in \N \text{ and all } i \in \{0, \dots, n-1\}.
+\]
+The target proposition \texttt{Goal} asserts that for every $n \in \N$, every normalized positive rate vector $h$, every Reduce-Max run $c$ (under arbitrary tie-breaking among tallest bamboos), every $t \in \N$, and every $i \in \{0, \dots, n-1\}$, one has $g_t(i) \le 2$.
+\end{definition}
+
+Note that in the formal statement \texttt{Goal}, refuting the conjecture requires producing a single valid instance $(n, h)$ and a single valid Reduce-Max run $c$ (with any tie-breaking rule) that exceeds height~$2$ at some finite time $t$ and index $i$.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-A-SYS-0010}, disproof of \texttt{Goal}]\label{thm:main}
+The conjecture \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak BambooReduceMax.\allowbreak Goal} is false. Specifically, for $n = 33$, the rational growth rates
+\[
+  h_i = \frac{A(i)}{300000}, \qquad
+  A(i) = \begin{cases}
+    46500  & \text{if } i = 0, \\
+    69480  & \text{if } i = 1, \\
+    120930 & \text{if } i = 2, \\
+    2103   & \text{if } 3 \le i \le 32,
+  \end{cases}
+\]
+satisfy $h_i > 0$ for all $i$ and $\sum_{i=0}^{32} h_i = 1$. Under the lowest-index-first Reduce-Max cut sequence $c$, bamboo~$2$ attains grown height
+\[
+  g_{180}(2) = \frac{604650}{300000} = 2.0155 > 2.
+\]
+\end{theorem}
+
+\paragraph{Proof strategy.}
+All growth rates share the common denominator $D = 300000$, allowing the entire real-valued bamboo dynamics to be mirrored identically by an exact natural-number state machine $\mathrm{sim} : \N \to (\{0,\dots,32\} \to \N)$ with $a_t(i) = \mathrm{sim}(t)(i)/D$ and $g_t(i) = (\mathrm{sim}(t)(i) + A(i))/D$. Choosing $c_t$ via a left-fold first-argmax function guarantees \texttt{ReduceMaxRun} for all $t \in \N$ by a short structural induction on the index list. The trajectory from $t = 0$ to $t = 180$ is partitioned into twelve $15$-step segments with explicit checkpoint vectors \texttt{st0}, \texttt{st15}, \dots, \texttt{st180}. Each $15$-step transition is checked directly inside the Lean~4 kernel (\texttt{decide +kernel}), and chaining the segments yields $\mathrm{sim}(180)(2) + A(2) = 483720 + 120930 = 604650 > 600000 = 2D$.
+
+\begin{remark}[Relation to prior lower-bound constructions]
+As noted in the pull request documentation (PR~\#1233), the shape of this three-fast-plus-many-slow counterexample follows the $2702$-bamboo construction cited alongside recent work on greedy scheduling in cup games~\cite{JKL2026}, compressed here to a compact $33$-bamboo instance suitable for direct kernel verification.
+\end{remark}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{Instance normalization and exact integer simulation}\label{sec:simulation}
+Set $n = 33$ and $D = 300000$. Each numerator $A(i)$ is manifestly positive:
+\[
+  A(0) = 46500 > 0, \quad A(1) = 69480 > 0, \quad A(2) = 120930 > 0, \quad A(i) = 2103 > 0 \;\; (3 \le i \le 32),
+\]
+so $h_i = A(i)/D > 0$ for all $i \in \{0,\dots,32\}$. Their sum is
+\[
+  \sum_{i=0}^{32} A(i) = 46500 + 69480 + 120930 + 30 \cdot 2103 = 236910 + 63090 = 300000 = D,
+\]
+whence $\sum_{i=0}^{32} h_i = \bigl(\sum_{i=0}^{32} A(i)\bigr)/D = 1$. Dividing every rate numerator and denominator by
+$\gcd(46500,\allowbreak 69480,\allowbreak 120930,\allowbreak 2103,\allowbreak 300000) = 3$
+expresses the rates as exact terminating decimals: $h_0 = 0.155$, $h_1 = 0.2316$, $h_2 = 0.4031$, and $h_i = 0.00701$ for $3 \le i \le 32$.
+
+To avoid floating-point or symbolic real arithmetic during simulation, define the left-fold argmax operator $\mathrm{amax}$ on any integer vector $g : \{0,\dots,32\} \to \N$ by folding the update rule
+\[
+  \mathrm{pick}(b, i) = \begin{cases} i & \text{if } g(b) < g(i), \\ b & \text{otherwise} \end{cases}
+\]
+over the list $[0, 1, \dots, 32]$ starting from accumulator $b = 0$. This returns the smallest index attaining $\max_{0 \le i < 33} g(i)$.
+
+\begin{lemma}[Argmax specification (\texttt{foldl\_max}, \texttt{amax\_spec})]\label{lem:amax}
+For every function $g : \{0,\dots,32\} \to \N$, every list $\ell$ of indices, and every initial accumulator $b \in \{0,\dots,32\}$, let $b^* = \mathrm{foldl}(\mathrm{pick}, b, \ell)$. Then $g(b) \le g(b^*)$ and $g(i) \le g(b^*)$ for all $i \in \ell$. In particular, taking $b = 0$ and $\ell = [0, 1, \dots, 32]$ gives
+\[
+  g(i) \le g(\mathrm{amax}(g)) \qquad \text{for all } i \in \{0, \dots, 32\}.
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $\ell$ with $b$ universally quantified. For $\ell = []$, $b^* = b$ and both claims are immediate. For $\ell = x :: \ell'$, we compare $g(b)$ and $g(x)$:
+\begin{itemize}
+  \item If $g(b) < g(x)$, the new accumulator is $x$. By the induction hypothesis on $(\ell', x)$, $g(x) \le g(b^*)$ and $g(i) \le g(b^*)$ for all $i \in \ell'$. Transitivity with $g(b) \le g(x)$ gives $g(b) \le g(b^*)$ as well.
+  \item If $g(x) \le g(b)$, the accumulator stays $b$. The induction hypothesis yields $g(b) \le g(b^*)$ and $g(i) \le g(b^*)$ for all $i \in \ell'$, and transitivity yields $g(x) \le g(b^*)$.
+\end{itemize}
+Applying the result to $b = 0$ and $\ell = [0, \dots, 32]$ proves $g(i) \le g(\mathrm{amax}(g))$ for all $i$, since every index belongs to $\ell$.
+\end{proof}
+
+Define the one-step integer transition $\mathrm{step}(s)$ by setting $j = \mathrm{amax}(i \mapsto s(i) + A(i))$ and
+\[
+  \mathrm{step}(s)(i) = \begin{cases} 0 & \text{if } i = j, \\ s(i) + A(i) & \text{otherwise.} \end{cases}
+\]
+(In \texttt{Disproof.lean}, $\mathrm{step}(s)$ materializes the updated vector via \texttt{List.ofFn} and indexes into it via \texttt{getD} to avoid closure stacking across repeated recursive calls; lemma \texttt{step\_eq} recovers the pointwise definition above.) Define $\mathrm{sim}(0) \equiv 0$, $\mathrm{sim}(t+1) = \mathrm{step}(\mathrm{sim}(t))$, and the iterated transition $\mathrm{simFrom}(s, 0) = s$, $\mathrm{simFrom}(s, k+1) = \mathrm{step}(\mathrm{simFrom}(s, k))$. An immediate induction on $k$ yields the semigroup identity
+\[
+  \mathrm{sim}(a + k) = \mathrm{simFrom}(\mathrm{sim}(a), k) \qquad \text{for all } a, k \in \N,
+\]
+and functional extensionality yields congruence: if $s_1(i) = s_2(i)$ for all $i$, then $\mathrm{simFrom}(s_1, k)(i) = \mathrm{simFrom}(s_2, k)(i)$ for all $i$.
+
+Now set $c_t = \mathrm{amax}(i \mapsto \mathrm{sim}(t)(i) + A(i))$ for every $t \in \N$.
+
+\begin{lemma}[Exact correspondence and Reduce-Max validity (\texttt{after\_eq}, \texttt{grown\_eq})]\label{lem:corr}
+For all $t \in \N$ and $i \in \{0,\dots,32\}$,
+\[
+  a_t(i) = \frac{\mathrm{sim}(t)(i)}{D} \qquad\text{and}\qquad g_t(i) = \frac{\mathrm{sim}(t)(i) + A(i)}{D}.
+\]
+Consequently, $c$ is a valid Reduce-Max run for $h$.
+\end{lemma}
+
+\begin{proof}
+We prove $a_t(i) = \mathrm{sim}(t)(i)/D$ by induction on $t$ (uniformly in $i$). At $t = 0$, both sides equal $0$. Assuming the identity at $t$, we have $c_t = \mathrm{amax}(k \mapsto \mathrm{sim}(t)(k) + A(k))$:
+\begin{itemize}
+  \item if $c_t = i$, then $a_{t+1}(i) = 0 = 0/D = \mathrm{sim}(t+1)(i)/D$;
+  \item if $c_t \ne i$, then $a_{t+1}(i) = a_t(i) + h_i = \mathrm{sim}(t)(i)/D + A(i)/D = (\mathrm{sim}(t)(i) + A(i))/D = \mathrm{sim}(t+1)(i)/D$.
+\end{itemize}
+Adding $h_i = A(i)/D$ gives the formula for $g_t(i)$. Finally, for any $t$ and $i$, \cref{lem:amax} supplies $\mathrm{sim}(t)(i) + A(i) \le \mathrm{sim}(t)(c_t) + A(c_t)$; casting to $\R$ and dividing by $D > 0$ yields $g_t(i) \le g_t(c_t)$.
+\end{proof}
+
+\subsection{Chunked kernel verification up to $t = 180$}\label{sec:checkpoints}
+In \texttt{proofs/CS-A-SYS-0010/Disproof.lean}, thirteen explicit length-$33$ integer state lists \texttt{st0}, \texttt{st15}, \dots, \texttt{st180} record the post-cut heights $\mathrm{sim}(t)$ at every multiple of $15$ from $t = 0$ to $t = 180$. \cref{tab:checkpoints} summarizes these checkpoints for the three fast bamboos ($0, 1, 2$) together with the earliest and latest slow bamboos ($3$ and $32$).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{rrrrrr}
+\hline
+$t$ & $\mathrm{sim}(t)(0)$ & $\mathrm{sim}(t)(1)$ & $\mathrm{sim}(t)(2)$ & $\mathrm{sim}(t)(3)$ & $\mathrm{sim}(t)(32)$ \\
+\hline
+  0 &      0 &      0 &      0 &      0 &      0 \\
+ 15 & 139500 &  69480 &      0 &  31545 &  31545 \\
+ 30 &  93000 &      0 & 120930 &  63090 &  63090 \\
+ 45 &  46500 & 208440 &      0 &  94635 &  94635 \\
+ 60 &      0 & 138960 & 120930 & 126180 & 126180 \\
+ 75 & 139500 &  69480 &      0 & 157725 & 157725 \\
+ 90 &  93000 &      0 & 120930 & 189270 & 189270 \\
+105 &      0 & 138960 & 120930 &  27339 & 220815 \\
+120 & 139500 &      0 & 241860 &  58884 & 252360 \\
+135 & 279000 & 277920 & 241860 &  90429 & 283905 \\
+150 & 186000 &  69480 & 241860 & 121974 & 315450 \\
+165 & 139500 & 277920 & 241860 & 153519 & 346995 \\
+180 &  46500 &      0 & 483720 & 185064 & 378540 \\
+\hline
+\end{tabular}
+\caption{Post-cut integer heights $\mathrm{sim}(t)(i) = 300000\, a_t(i)$ at the thirteen $15$-step checkpoints verified in \texttt{Disproof.lean}. Between $t = 91$ and $t = 177$, twenty-nine of the thirty slow bamboos ($3, \dots, 31$) are cut once each as their heights drift above $0.64$--$1.25$, while bamboo~$32$ remains uncut throughout.}
+\label{tab:checkpoints}
+\end{table}
+
+Each $15$-step segment theorem \texttt{step\_(15m)} states that for all $i \in \{0,\dots,32\}$,
+\[
+  \mathrm{simFrom}(\mathrm{ofList}(\texttt{st}_{15(m-1)}), 15)(i) = \mathrm{ofList}(\texttt{st}_{15m})(i) \qquad (m = 1, \dots, 12),
+\]
+and is proved cleanly by \texttt{decide +kernel} (no \texttt{native\_decide}). Starting from \texttt{eq\_0} ($\mathrm{sim}(0) = \mathrm{ofList}(\texttt{st0})$), repeated application of the semigroup identity and congruence yields $\mathrm{sim}(15m) = \mathrm{ofList}(\texttt{st}_{15m})$ for all $m = 1, \dots, 12$.
+
+\subsection{The threshold breach at $t = 180$}\label{sec:breach}
+Evaluating checkpoint \texttt{st180} at index~$2$ gives $\mathrm{sim}(180)(2) = 483720 = 4 \cdot 120930$. Adding the growth increment at step~$180$ yields
+\[
+  \mathrm{sim}(180)(2) + A(2) = 483720 + 120930 = 604650 > 600000 = 2 \cdot 300000,
+\]
+which is discharged directly by \texttt{decide} in theorem \texttt{BRCE.big}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Assume for contradiction that \texttt{Goal} holds. Instantiating \texttt{Goal} with $n = 33$, $h_i = A(i)/300000$ (which satisfies $h_i > 0$ and $\sum_i h_i = 1$), the Reduce-Max cut sequence $c$ (valid by \cref{lem:corr}), time $t = 180$, and bamboo index $i = 2$, we obtain
+\[
+  g_{180}(2) = \frac{\mathrm{sim}(180)(2) + A(2)}{300000} \le 2.
+\]
+Multiplying both sides by $300000 > 0$ yields $\mathrm{sim}(180)(2) + A(2) \le 600000$ in $\R$, contradicting the strict inequality $600000 < 604650 = \mathrm{sim}(180)(2) + A(2)$ established by \texttt{BRCE.big}.
+\end{proof}
+
+\subsection{Anatomy of the final six steps and tie-breaking invariance}\label{sec:anatomy}
+To illustrate the mechanism behind the violation, \cref{fig:climax} plots the grown heights $g_t(i)$ of the decisive bamboos during steps $t = 175, \dots, 180$. Bamboo~$2$ is cut at $t = 175$ (height $1.6124$), and in the next four steps it is narrowly preempted by four other bamboos in succession: slow bamboos~$30$ ($t=176$, $1.2408$) and $31$ ($t=177$, $1.2478$), then $b_0$ ($t=178$, $1.3950$, beating $b_1$ at $1.3896$), and finally $b_1$ ($t=179$, $1.6212$, beating $b_2$ at $1.6124$ by only $2640/300000 = 0.0088$). Consequently, bamboo~$2$ grows uncut for five consecutive steps and reaches $5 \times 0.4031 = 2.0155$ at $t = 180$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.62cm, y=1.80cm, font=\small]
+  % Grid and threshold line y=2
+  \draw[->, black!70] (-0.35, 0) -- (5.55, 0) node[right] {$t$};
+  \draw[->, black!70] (-0.35, 0) -- (-0.35, 2.22) node[above] {$g_t(i)$};
+  \foreach \y in {0.5, 1.0, 1.5, 2.0} {
+    \draw[black!15] (-0.35, \y) -- (5.45, \y);
+    \node[left, font=\scriptsize] at (-0.35, \y) {\y};
+  }
+  \draw[dashed, thick, red!70!black] (-0.35, 2.0) -- (5.45, 2.0) node[right, font=\scriptsize, red!70!black] {bound $2$};
+
+  % Cut markers labels on x-axis
+  \foreach \x/\lbl/\cut in {0/175/{cut $b_2$}, 1/176/{cut $b_{30}$}, 2/177/{cut $b_{31}$}, 3/178/{cut $b_0$}, 4/179/{cut $b_1$}, 5/180/{breach!}} {
+    \draw (\x, 0.03) -- (\x, -0.03);
+    \node[below, font=\scriptsize] at (\x, -0.04) {\lbl};
+    \node[below, font=\tiny, color=black!65] at (\x, -0.19) {\cut};
+  }
+
+  % Bars at each t for b2 (blue/red), b1 (teal), b0 (orange), b32 (gray)
+  \foreach \x/\h in {0/1.6124, 1/0.4031, 2/0.8062, 3/1.2093, 4/1.6124} {
+    \fill[linkblue] (\x-0.24, 0) rectangle (\x-0.08, \h);
+  }
+  \fill[red!75!black] (5-0.24, 0) rectangle (5-0.08, 2.0155);
+  \node[above, font=\tiny, red!75!black] at (4.84, 2.03) {$2.0155$};
+
+  \foreach \x/\h in {0/0.6948, 1/0.9264, 2/1.1580, 3/1.3896, 4/1.6212, 5/0.2316} {
+    \fill[teal!70!black] (\x-0.07, 0) rectangle (\x+0.09, \h);
+  }
+
+  \foreach \x/\h in {0/0.9300, 1/1.0850, 2/1.2400, 3/1.3950, 4/0.1550, 5/0.3100} {
+    \fill[orange!80!black] (\x+0.10, 0) rectangle (\x+0.26, \h);
+  }
+
+  \foreach \x/\h in {0/1.2338, 1/1.2408, 2/1.2478, 3/1.2548, 4/1.2618, 5/1.2688} {
+    \fill[black!35] (\x+0.27, 0) rectangle (\x+0.43, \h);
+  }
+
+  % Legend rendered as clean LaTeX line below plot
+\end{tikzpicture}\\[4pt]
+{\scriptsize
+\textcolor{linkblue}{\rule{8pt}{5pt}}\,$b_2$ \quad
+\textcolor{red!75!black}{\rule{8pt}{5pt}}\,$b_2$ ($t = 180$) \quad
+\textcolor{teal!70!black}{\rule{8pt}{5pt}}\,$b_1$ \quad
+\textcolor{orange!80!black}{\rule{8pt}{5pt}}\,$b_0$ \quad
+\textcolor{black!35}{\rule{8pt}{5pt}}\,slow ($b_{32}$; $b_{30}, b_{31}$ match at $t = 176, 177$)}
+\caption{Grown heights $g_t(i)$ during the final six steps $t = 175, \dots, 180$. Four consecutive preemptions ($b_{30}$, $b_{31}$, $b_0$, $b_1$) delay cutting $b_2$ for five steps, pushing $g_{180}(2)$ to $604650/300000 = 2.0155 > 2$.}
+\label{fig:climax}
+\end{figure}
+
+Across the entire horizon $0 \le t \le 180$, an independent Python re-simulation confirms that all thirteen checkpoints match \texttt{st0}--\texttt{st180} identically, that the cumulative cut counts for $0 \le t < 180$ are $35$ (for $b_0$), $40$ (for $b_1$), $76$ (for $b_2$), and $29$ (across $b_3, \dots, b_{31}$), that $t = 180$ is the very first step exceeding height~$2$, and that all $29$ ties along $0 \le t \le 180$ occur exclusively among the identical slow bamboos $\{3, \dots, 32\}$ (none involves $b_0, b_1,$ or $b_2$). Thus, up to permuting the slow bamboos, every tie-breaking rule produces the exact same violation $g_{180}(2) = 2.0155$.
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+\begin{itemize}
+  \item \textbf{Problem ID \& Track:} \texttt{CS-A-SYS-0010} (\texttt{whole}, refutation / \texttt{disproof: true}).
+  \item \textbf{Target Declaration:} \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak BambooReduceMax.\allowbreak Goal} (negated as \texttt{theorem BR.solution : $\neg$ Goal}).
+  \item \textbf{Solution File:} \texttt{proofs/CS-A-SYS-0010/Disproof.lean} (merged via \href{https://github.com/BoundlessResearch/OpenProblems/pull/1233}{PR~\#1233}).
+  \item \textbf{Standard Imports:} \texttt{Boundless.Problems.Curated.BambooReduceMax} only.
+  \item \textbf{Static Safety \& Axiom Audit:} \texttt{scan\_forbidden\_lean\_tokens} reported \texttt{None}. The PR records
+  \begin{center}
+  \texttt{'BR.solution' depends on axioms: [propext, Classical.choice, Quot.sound]}
+  \end{center}
+  confirming no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, or custom axioms.
+  \item \textbf{Cloud Comparator Verification:} Passed \texttt{lake comparator --paranoid} in GitHub Actions run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51931089936}{\texttt{51931089936}}.
+  \item \textbf{Attribution \& Sponsorship (\texttt{AGENTS.txt}~\S8):} Refutation and Lean~4 formalization authored by Shaowei Wang (\href{https://github.com/ShaoweiWangGZHU}{\texttt{@ShaoweiWangGZHU}}), with AI assistance from Claude Opus~5.5 (Anthropic) via Claude Code and Google Gemini. Problem statement and verification infrastructure provided by Boundless Research (\texttt{boundlessresearchteam@gmail.com}, \texttt{AGENTS.txt}~\S8.2). No external problem sponsor is registered for \texttt{CS-A-SYS-0010}. Under \texttt{AGENTS.txt}~\S8, a verified refutation carries the exact same primary author, inventor, and creator standing as a positive proof, and this automated verification report does not supersede that standing.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
