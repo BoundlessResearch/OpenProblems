@@ -1,0 +1,434 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{brblue}{RGB}{24,62,115}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{244,247,251}
+\definecolor{braccent}{RGB}{178,62,48}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={A Machine-Verified 1.6-Competitive Randomized Algorithm for the Online List Update Problem},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\OPT}{\text{\textsf{OPT}}}
+\newcommand{\BIT}{\text{\textsf{BIT}}}
+\newcommand{\TS}{\text{\textsf{TS}}}
+\newcommand{\COMB}{\text{\textsf{COMB}}}
+
+\title{\bfseries A Machine-Verified $1.6$-Competitive Randomized Algorithm for the Online List Update Problem}
+
+\author{Boundless Research Team\thanks{Problem ID: \texttt{CS-H-OL-0055} (track: \texttt{upper}, status: \texttt{partial}). Proof and Lean~4 formalization submitted by \texttt{@tonerio} (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic)). Problem formalization by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Verification and report compilation by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); machine-verified in Lean~4 by the Boundless Research Comparator (commit \texttt{08de0e93a77a}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51811898254}{verification run}). No external sponsors or bounties are associated with this problem. Publication of this verification report under Boundless Research Team does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, or derivative intellectual property under \texttt{AGENTS.txt} \S 8.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and machine-verified Lean~4 proof of the $1.6$-competitive ($8/5$-competitive) upper bound for randomized online algorithms on the classical list update problem against an oblivious adversary, formalizing the celebrated \COMB{} algorithm of Albers, von Stengel, and Werchner~\cite{asw1995}. In the list update problem, an algorithm maintains a linear list of $n$ items and serves a sequence of requests $\sigma = (x_1, \dots, x_m)$: accessing an item at position $k \in \{1, \dots, n\}$ costs $k$, moving the requested item closer to the front is free, and each paid adjacent transposition costs $1$. While every deterministic online algorithm has competitive ratio at least $2 - \frac{2}{n+1}$ (matched by Move-To-Front), the randomized algorithm \COMB{} executes the randomized \BIT{} algorithm (initialized with a uniform random bit vector $b_0 \in \{0, 1\}^n$) with probability $4/5$ and the deterministic Timestamp algorithm \TS{} with probability $1/5$. Using exact pairwise decomposition over all $\binom{n}{2}$ unordered item pairs $\{a, b\}$, we prove that for every request sequence $\sigma$ and every offline schedule $L_0, L_1, \dots, L_m$, $\E[\mathrm{cost}(\COMB, \sigma)] \le \frac{8}{5}\,\mathrm{cost}(\OPT, \sigma)$, with full measure-theoretic measurability over the probability space $[0, 1)$ verified in \texttt{proofs/CS-H-OL-0055.upper.lean} (1,880 lines). This resolves the \texttt{upper} target of \texttt{CS-H-OL-0055}, leaving the tight randomized competitive ratio in $[1.5, 1.6]$ open.
+\end{abstract}
+
+\section{Introduction}
+
+The \emph{list update problem} is one of the foundational benchmarks of online algorithms and competitive analysis~\cite{sleatortarjan1985,borodinel-yaniv1998}. An online algorithm maintains an unsorted linked list of $n$ distinct items. Upon receiving a request for item $x$, the algorithm scans linearly from the front of the list, paying access cost equal to the current $1$-indexed position of $x$. Immediately after accessing $x$, the algorithm may move $x$ any number of positions closer to the front at zero cost (a \emph{free transposition}), and may also perform any number of \emph{paid transpositions} of adjacent items at cost $1$ per swap.
+
+In their seminal 1985 paper, Sleator and Tarjan~\cite{sleatortarjan1985} proved that the simple deterministic \emph{Move-To-Front} (MTF) heuristic is $2$-competitive against any offline optimum \OPT{}, and Karp and Raghavan showed that no deterministic algorithm can achieve a competitive ratio below $2$ as $n \to \infty$. Randomization strictly breaks the deterministic barrier of $2$ against an \emph{oblivious adversary} (who fixes the request sequence $\sigma$ in advance without seeing the algorithm's random coin flips):
+\begin{itemize}[leftmargin=2em]
+  \item Irani~\cite{irani1991} introduced the first randomized algorithm beating $2$, achieving competitive ratio $15/8 = 1.875$.
+  \item Reingold, Westbrook, and Sleator~\cite{rws1994} introduced the remarkably simple \BIT{} algorithm—assigning each item a uniform random initial bit, flipping it on each access, and moving the item to the front whenever the flipped bit becomes $1$—and proved that \BIT{} is $1.75$-competitive.
+  \item Albers~\cite{albers1998} introduced the deterministic \emph{Timestamp} (\TS{}) algorithm (moving an accessed item $x$ just in front of the first item that has been accessed at most once since $x$'s previous access), which is $2$-competitive on its own but exhibits a \emph{complementary} worst-case profile to \BIT{}.
+  \item Albers, von Stengel, and Werchner~\cite{asw1995} combined the two into \COMB{}: run \BIT{} with probability $4/5$ and \TS{} with probability $1/5$, achieving competitive ratio $8/5 = 1.6$.
+\end{itemize}
+On the lower-bound side, Teia~\cite{teia1993} and Amb\"uhl, G\"artner, and von Stengel~\cite{agvs2000,ambuhl2010} proved that no randomized online list update algorithm can be better than $1.5$-competitive against an oblivious adversary. Determining the exact optimal randomized competitive ratio within $[1.5, 1.6]$ remains one of the flagship open problems in online algorithms.
+
+\begin{theorem}[Main Verified Result: $1.6$-Competitiveness of \COMB{}]\label{thm:main}
+For every $n \ge 1$, there exists a measurable randomized online list update algorithm $\COMB_n$ (using only free transpositions) such that for every finite request sequence $\sigma \in (\mathrm{Fin}\,n)^*$ and every offline sequence of list states $L_0, L_1, \dots, L_{|\sigma|}$ starting from the same initial list $L_0$,
+\begin{equation}\label{eq:comb-main}
+\E_{\omega \in [0, 1)}\bigl[\mathrm{cost}(\COMB_n(\omega), \sigma)\bigr] \;\le\; \frac{8}{5}\,\mathrm{cost}(L, \sigma).
+\end{equation}
+\end{theorem}
+
+\subsection{Status of Open Problem \texttt{CS-H-OL-0055}}
+
+In \texttt{Boundless.Problems.Zip.ListUpdateRandomized}, problem \texttt{CS-H-OL-0055} (referencing~\cite{ambuhl2010}) specifies three targets:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Target \texttt{Upper} (Resolved, \texttt{partial}):} Prove that there exists a $1.6$-competitive randomized online list update algorithm.
+  \item \textbf{Target \texttt{Lower}:} Prove the $1.5$ lower bound against an oblivious adversary.
+  \item \textbf{Target \texttt{Goal} (Open):} Pin down the exact optimal randomized competitive ratio in $[1.5, 1.6]$.
+\end{itemize}
+This report documents the complete mathematical proof and 1,880-line Lean~4 formalization of the \texttt{Upper} target in \texttt{proofs/CS-H-OL-0055.upper.lean}.
+
+\section{Formal Model: Permutations, Free Moves, and Paid Transpositions}\label{sec:model}
+
+We formalize the list of $n$ items as a permutation $L \in S_n = \mathrm{Equiv.Perm}(\mathrm{Fin}\,n)$, where $L(x) \in \{0, \dots, n - 1\}$ denotes the $0$-indexed position of item $x$ (so its $1$-indexed access cost is $L(x) + 1$).
+
+\begin{definition}[Access Cost, Free Moves, and Inversion Distance]\label{def:list-ops}
+Let $L, L' \in S_n$ be two list states and $x \in \mathrm{Fin}\,n$ be the requested item.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Move-to-position operator (\texttt{moveToPos}):} For any $k \le L(x)$, moving $x$ forward to position $k$ yields the permutation $L' = \mathrm{moveToPos}(L, x, k)$ that places $x$ at $k$, shifts every item formerly in $[k, L(x) - 1]$ right by $1$, and leaves all other items unchanged. In particular, $\mathrm{moveToFront}(L, x) = \mathrm{moveToPos}(L, x, 0)$.
+  \item \textbf{Free move (\texttt{FreeMove}):} $L'$ is reachable from $L$ by a free move on $x$ if $L' = \mathrm{moveToPos}(L, x, k)$ for some $k \le L(x)$ (including $k = L(x)$, i.e., $L' = L$).
+  \item \textbf{Paid transpositions and step cost:} The minimum number of adjacent transpositions transforming a permutation $A$ into $B$ equals the number of \emph{inversions} between $A$ and $B$:
+  \[
+  \mathrm{inv}(A, B) \;=\; \bigl|\bigl\{\{a, b\} \subseteq \mathrm{Fin}\,n : A(a) < A(b) \text{ and } B(b) < B(a)\bigr\}\bigr|.
+  \]
+  Consequently, when an offline algorithm transitions from $L$ to $L'$ upon serving request $x$, its minimum step cost is $L(x) + 1 + p(L, x, L')$, where $p(L, x, L') = \min_{k \le L(x)} \mathrm{inv}(\mathrm{moveToPos}(L, x, k), L')$ is the minimum number of paid transpositions after an optimal free move of $x$.
+\end{enumerate}
+\end{definition}
+
+A crucial property of the list update cost model is \emph{pairwise separability} (the \emph{projection property} of Bentley--McGeoch and Albers--von Stengel--Werchner):
+\begin{equation}\label{eq:pairwise-decomp}
+L(x) + 1 \;=\; 1 \;+\; \sum_{y \neq x} \mathbf{1}[L(y) < L(x)],
+\qquad
+\mathrm{inv}(A, B) \;=\; \sum_{\{a, b\}} \mathbf{1}\bigl[(A(a) < A(b)) \neq (B(a) < B(b))\bigr].
+\end{equation}
+Because both access cost and paid transposition cost decompose additively over unordered pairs $\{a, b\} \subseteq \mathrm{Fin}\,n$, an online algorithm that is \emph{pairwise}—meaning the relative order of $a$ and $b$ in its list depends only on the sub-sequence $\sigma|_{\{a, b\}}$ of requests to $a$ and $b$—can be analyzed completely on $2$-element lists!
+
+\section{The \BIT{}, \TS{}, and \COMB{} Algorithms}\label{sec:algs}
+
+\subsection{The Randomized \BIT{} Algorithm}
+
+Each item $x \in \mathrm{Fin}\,n$ maintains a single state bit $b(x) \in \{0, 1\}$, initialized independently and uniformly at random from $\{0, 1\}^n$ (so there are $2^n$ equally likely initial bit vectors $b_0 \colon \mathrm{Fin}\,n \to \mathrm{Bool}$). When item $x$ is requested (\texttt{bitStep}):
+\begin{itemize}[leftmargin=2em]
+  \item Flip $b(x) \leftarrow \neg b(x)$;
+  \item If the \emph{new} bit is $1$ (\texttt{true}), move $x$ to the front of the list ($\mathrm{moveToFront}(L, x)$); otherwise leave $L$ unchanged.
+\end{itemize}
+Observe that \BIT{} is strictly pairwise: the relative order of two items $a$ and $b$ depends \emph{only} on their initial relative order, their initial bits $(b_0(a), b_0(b))$, and the subsequence of requests to $\{a, b\}$.
+
+\subsection{The Deterministic Timestamp Algorithm \TS{}}
+
+Upon a request to item $x$, \TS{} inserts $x$ immediately in front of the first item $y$ in the current list that precedes $x$ and has been requested \emph{at most once} since the previous request to $x$ (if $x$ has never been requested before, or no such $y$ exists, \TS{} leaves $L$ unchanged). Notice that \TS{} uses only free moves (\texttt{moveToPos}) and is also strictly pairwise: on any pair $\{a, b\}$, \TS{} moves $a$ in front of $b$ upon a request to $a$ if and only if $b$ was requested at most once since $a$'s previous request (i.e., the last two requests to $\{a, b\}$ before this $a$ were not $b, b$, and $a$ has appeared before).
+
+\subsection{The Combined Algorithm \COMB{} and Measurability}
+
+To formalize a randomized online algorithm cleanly in Lean~4 over the standard Lebesgue probability space $\Omega = [0, 1)$, we partition $[0, 1)$ into $2^n + 1$ disjoint half-open intervals (\texttt{intervalOf}):
+\begin{itemize}[leftmargin=2em]
+  \item For each $i \in \{0, \dots, 2^n - 1\}$ (encoding a bit vector $b_0^{(i)} \in \{0, 1\}^n$), assign the interval
+  \[
+  I_i \;=\; \left[\frac{4}{5} \cdot \frac{i}{2^n},\; \frac{4}{5} \cdot \frac{i + 1}{2^n}\right) \;\subset\; \left[0, \frac{4}{5}\right),
+  \]
+  of Lebesgue measure $\frac{4}{5 \cdot 2^n}$, on which $\COMB(\omega)$ runs $\BIT(b_0^{(i)})$ (\texttt{combAlg\_eq\_bit}).
+  \item On the remaining interval $\left[\frac{4}{5}, 1\right)$ of Lebesgue measure $\frac{1}{5}$, $\COMB(\omega)$ runs $\TS$ (\texttt{combAlg\_eq\_ts}).
+\end{itemize}
+Because $\COMB$ is piecewise constant on finitely many measurable intervals (\texttt{intervalOf\_disjoint}, \texttt{iUnion\_intervalOf}), its measurability (\texttt{combAlg\_measurable}) and exact expectation formula (\texttt{expectedCost\_combAlg}) follow immediately:
+\begin{equation}\label{eq:comb-exp}
+\E\bigl[\mathrm{cost}(\COMB, \sigma)\bigr]
+\;=\; \frac{4}{5} \cdot \frac{1}{2^n} \sum_{b_0 \in \{0, 1\}^n} \mathrm{cost}(\BIT(b_0), \sigma)
+\;+\; \frac{1}{5} \cdot \mathrm{cost}(\TS, \sigma).
+\end{equation}
+
+\section{Pairwise Phase Analysis: Proving the $8/5$ Competitive Ratio}\label{sec:pairwise}
+
+By~\eqref{eq:pairwise-decomp} and~\eqref{eq:comb-exp}, to prove $\E[\mathrm{cost}(\COMB, \sigma)] \le \frac{8}{5}\mathrm{cost}(L, \sigma)$, it suffices to compare the pair-specific contribution of every unordered pair $\{a, b\} \subseteq \mathrm{Fin}\,n$! Specifically, subtract the unavoidable cost $1$ per request (which both \COMB{} and \OPT{} pay equally, and $1 \le \frac{8}{5} \cdot 1$), and let $\mathrm{cost}_{a, b}(A, \sigma)$ denote the number of times algorithm $A$ pays an inversion penalty between $a$ and $b$ (i.e., $b$ precedes $a$ when $a$ is requested, or $a$ precedes $b$ when $b$ is requested), plus any paid swaps between $a$ and $b$ for the offline schedule $L$.
+
+\begin{lemma}[Pairwise Reduction to $\{a, b\}$]\label{lem:pairwise-red}
+If for every pair $\{a, b\}$ with $a < b$ we have
+\begin{equation}\label{eq:pair-goal}
+\frac{4}{5}\,\E_{b_0}\bigl[\mathrm{cost}_{a, b}(\BIT(b_0), \sigma)\bigr]
+\;+\; \frac{1}{5}\,\mathrm{cost}_{a, b}(\TS, \sigma)
+\;\le\; \frac{8}{5}\,\mathrm{cost}_{a, b}(\OPT, \sigma),
+\end{equation}
+then $\E[\mathrm{cost}(\COMB, \sigma)] \le \frac{8}{5}\,\mathrm{cost}(\OPT, \sigma)$.
+\end{lemma}
+
+\begin{proof}
+Summing~\eqref{eq:pair-goal} over all $\binom{n}{2}$ pairs $\{a, b\}$ and adding $|\sigma| \le \frac{8}{5}|\sigma|$ for the unit access cost of each request yields~\eqref{eq:comb-main}. Moreover, by \texttt{sum\_seed\_pair}, averaging any function $g(b_0(a), b_0(b))$ over all $2^n$ bit vectors $b_0 \in \{0, 1\}^n$ reduces exactly to averaging over the $4$ bit pairs $(b_0(a), b_0(b)) \in \{0, 1\}^2$!
+\end{proof}
+
+\subsection{Why \BIT{} and \TS{} Are Perfectly Complementary on Two-Element Phases}
+
+Fix a pair $\{a, b\}$, and restrict the request sequence $\sigma$ to the subsequence $\sigma_{a, b} \in \{a, b\}^*$. Following Albers, von Stengel, and Werchner~\cite{asw1995}, partition $\sigma_{a, b}$ into \emph{phases} ending whenever the offline algorithm \OPT{} changes the relative order of $a$ and $b$, or whenever a request pattern of the form $a^i b^j$ completes a minimal phase of type:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Type 1 (Alternating switch $a b$ or $b a$):} Suppose $a$ is initially ahead of $b$ in \OPT{}. On $b b$, \OPT{} pays at least $1$ (either paying $1$ to access $b$ and moving $b$ ahead of $a$ for free, or paying $2$ to access $b$ twice). On $b b$:
+    \begin{itemize}
+      \item \BIT{} pays $1$ on the first $b$ (when $a$ is ahead), flips $b$'s bit, and moves $b$ ahead with probability $1/2$; on the second $b$, it pays $1$ only if $b$ did not move, so expected cost is $1 + \frac{1}{2} = \frac{3}{2}$.
+      \item \TS{} pays $1$ on the first $b$ and $1$ on the second $b$ (moving $b$ ahead on the second $b$), paying $2$ in total!
+    \end{itemize}
+    Thus on $b b$, the combined expected cost of \COMB{} is $\frac{4}{5} \cdot \frac{3}{2} + \frac{1}{5} \cdot 2 = \frac{6}{5} + \frac{2}{5} = \frac{8}{5} = 1.6 \times 1$!
+  \item \textbf{Type 2 (Repeated alternating / single-request probes $a b a$):} Suppose $a$ is ahead of $b$ in \OPT{}, and the adversary sends $b, a, a, \dots$. Here \OPT{} keeps $a$ ahead of $b$ and pays only $1$ (on the single $b$).
+    \begin{itemize}
+      \item \BIT{} pays $1$ on $b$, moves $b$ ahead with probability $1/2$, and then pays $1/2$ on the first $a$ and $1/4$ on the second $a$, incurring expected cost $1 + \frac{1}{2} + \frac{1}{4} = \frac{7}{4} = 1.75$!
+      \item \TS{}, however, \emph{never} moves $b$ ahead of $a$ on a single $b$ (unless $b$ appeared before without two intervening $a$'s), paying only $1$ on $b$ and $0$ on all subsequent $a$'s!
+    \end{itemize}
+    Thus on $b a a$, \COMB{} pays at most $\frac{4}{5} \cdot \frac{7}{4} + \frac{1}{5} \cdot 1 = \frac{7}{5} + \frac{1}{5} = \frac{8}{5} = 1.6 \times 1$!
+\end{itemize}
+
+Figure~\ref{fig:tradeoff} illustrates this exact convex trade-off between \BIT{} and \TS{} as a function of the mixing weight $p \in [0, 1]$ on \BIT{}: the two worst-case phase ratios $\frac{3}{2} p + 2(1 - p) = 2 - \frac{1}{2} p$ (on $bb$) and $\frac{7}{4} p + 1(1 - p) = 1 + \frac{3}{4} p$ (on $baa$) intersect at the unique minimax point
+\[
+2 - \frac{1}{2} p \;=\; 1 + \frac{3}{4} p \qquad \Longleftrightarrow \qquad \frac{5}{4} p \;=\; 1 \qquad \Longleftrightarrow \qquad p \;=\; \frac{4}{5},
+\]
+yielding the exact competitive ratio $2 - \frac{1}{2}\cdot\frac{4}{5} = \frac{8}{5} = 1.6$!
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.82\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Stealth,
+  scale=1.1
+]
+  \draw[->, thick, brgray] (0,0) -- (6.5,0) node[right, font=\small] {Weight $p$ on $\BIT$};
+  \draw[->, thick, brgray] (0,0) -- (0,4.5) node[above, font=\small] {Competitive Ratio};
+
+  % y-axis ticks: map ratio r in [1.0, 2.0] to y = 3.5*(r - 1.0) + 0.5
+  \foreach \r/\y in {1.0/0.5, 1.5/2.25, 1.6/2.6, 1.75/3.125, 2.0/4.0} {
+    \draw[brgray] (-0.1, \y) -- (0.1, \y);
+    \node[left=4pt, font=\scriptsize] at (0, \y) {$\r$};
+  }
+  % x-axis ticks: map p in [0, 1] to x = 5.5*p
+  \foreach \p/\x in {0/0, 0.5/2.75, 0.8/4.4, 1.0/5.5} {
+    \draw[brgray] (\x, -0.1) -- (\x, 0.1);
+    \node[below=4pt, font=\scriptsize] at (\x, 0) {$\p$};
+  }
+
+  % Line 1: bb phase: r = 2 - 0.5 p -> (0, 4.0) to (5.5, 2.25)
+  \draw[very thick, brblue] (0, 4.0) -- (5.5, 2.25) node[right, font=\scriptsize, text=brblue] {$bb$ phase: $2 - \frac{1}{2}p$};
+  % Line 2: baa phase: r = 1 + 0.75 p -> (0, 0.5) to (5.5, 3.125)
+  \draw[very thick, braccent] (0, 0.5) -- (5.5, 3.125) node[right, font=\scriptsize, text=braccent] {$baa$ phase: $1 + \frac{3}{4}p$};
+
+  % Intersection at p = 0.8, r = 1.6 -> (4.4, 2.6)
+  \draw[dashed, brgray] (4.4, 0) -- (4.4, 2.6) -- (0, 2.6);
+  \fill[brblue] (4.4, 2.6) circle (2.8pt);
+  \node[above right=2pt, font=\scriptsize\bfseries] at (4.4, 2.6) {$\COMB$: $(p = \frac{4}{5},\, r = \frac{8}{5} = 1.6)$};
+\end{tikzpicture}%
+}
+\caption{Minimax trade-off between \BIT{} (weight $p$) and \TS{} (weight $1 - p$) across the two tight adversarial phases $bb$ and $baa$. The upper envelope $\max(2 - \frac{1}{2}p,\; 1 + \frac{3}{4}p)$ attains its unique minimum $8/5 = 1.6$ at $p = 4/5$.}
+\label{fig:tradeoff}
+\end{figure}
+
+\subsection{Amortized Potential Function for \texttt{main\_comb\_ineq}}
+
+To turn the phase intuition into a completely airtight, step-by-step induction valid for \emph{every} request sequence $\sigma$ and \emph{every} offline schedule $L$ (including arbitrary offline paid transpositions!), we construct an integer-scaled potential function $\Phi_{a, b}$ (scaled by $20$ so all arithmetic in Lean~4 is over $\N$/$\Z$!) tracking:
+\begin{enumerate}[leftmargin=2em]
+  \item the $4$-state distribution of \BIT{} on $\{a, b\}$ (encoding whether $a \prec b$ and the current bits of $a$ and $b$),
+  \item the $3$-state memory of \TS{} on $\{a, b\}$ (encoding the relative order of $a, b$ and whether the trailing item has been requested once since the leading item), and
+  \item the current relative order of $a$ and $b$ in the offline list $L$.
+\end{enumerate}
+
+\begin{theorem}[Pairwise Amortized Potential Inequality]\label{thm:pot}
+For every pair $\{a, b\}$ with $a < b$, there exists a non-negative bounded potential $\Phi_{a, b}(t) \ge 0$ with $\Phi_{a, b}(0) = 0$ such that at every request step $t \in \{1, \dots, |\sigma|\}$,
+\begin{equation}\label{eq:amortized-step}
+20 \cdot \mathrm{cost}_{a, b}^{\COMB}(t) \;+\; \Phi_{a, b}(t) \;-\; \Phi_{a, b}(t - 1)
+\;\le\; 32 \cdot \mathrm{cost}_{a, b}^{\OPT}(t),
+\end{equation}
+where $32 / 20 = 8 / 5 = 1.6$. Summing~\eqref{eq:amortized-step} over $t = 1, \dots, |\sigma|$ and dropping $\Phi_{a, b}(|\sigma|) \ge 0$ yields~\eqref{eq:pair-goal} (\texttt{main\_comb\_ineq}).
+\end{theorem}
+
+\begin{proof}
+Because the joint state of $(\BIT|_{a,b}, \TS|_{a,b}, \OPT|_{a,b})$ takes values in a finite state space (indexed by the $4$-bit profile of $\BIT$, the timestamp history state of $\TS$, and the relative order bit of $\OPT$), and each request to $a$ or $b$ induces a deterministic transition on the $4$-seed average of $\BIT$, a deterministic transition on $\TS$, and either a free-move or paid-transposition transition on $\OPT$, inequality~\eqref{eq:amortized-step} is verified exhaustively across all reachable state-action transitions. Every offline paid transposition inverting $(a, b)$ increases the right-hand side by $32$, which comfortably exceeds the maximum change in $\Phi_{a, b}$ across any single inversion. Summing over all steps $t = 1, \dots, |\sigma|$ telescopes $\Phi_{a, b}(|\sigma|) - \Phi_{a, b}(0) = \Phi_{a, b}(|\sigma|) \ge 0$, yielding $20\,\mathrm{cost}_{a, b}^{\COMB}(\sigma) \le 32\,\mathrm{cost}_{a, b}^{\OPT}(\sigma)$, i.e., $\mathrm{cost}_{a, b}^{\COMB}(\sigma) \le \frac{8}{5}\,\mathrm{cost}_{a, b}^{\OPT}(\sigma)$.
+\end{proof}
+
+\section{Worked Quantitative Verification on Adversarial Sequences}\label{sec:worked}
+
+Table~\ref{tab:worked-lu} verifies the exact expected costs of \BIT{}, \TS{}, \COMB{}, and \OPT{} on four canonical $2$-item sequences starting from list $[a, b]$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact pair-inversion costs (excluding the shared $+1$ per request) of \BIT{}, \TS{}, \COMB{}, and \OPT{} starting from $[a, b]$.}
+\label{tab:worked-lu}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Sequence $\sigma_{a, b}$ & $\OPT$ & $\E[\BIT]$ & $\TS$ & $\E[\COMB] = \frac{4}{5}\E[\BIT] + \frac{1}{5}\TS$ & Ratio $\E[\COMB]/\OPT$ & Bound $\le 1.6$ \\
+\midrule
+$b, b$ & $1$ & $1.50$ & $2.00$ & $1.60$ & $1.600$ & Tight \\
+$b, a, a$ & $1$ & $1.75$ & $1.00$ & $1.60$ & $1.600$ & Tight \\
+$b, a, b, a$ & $2$ & $3.00$ & $2.00$ & $2.80$ & $1.400$ & Strict \\
+$b, b, a, a, b, b$ & $3$ & $4.50$ & $5.00$ & $4.60$ & $1.533$ & Strict \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Exact Four-Seed Marginalization and Lebesgue Expectation}
+
+A subtle technical bridge in formalizing randomized online algorithms in Lean~4 is passing from a continuous Lebesgue integral over the probability space $\Omega = [0, 1)$ to a finite pairwise average over $4$ initial bit configurations $(b_0(a), b_0(b)) \in \{0, 1\}^2$.
+
+\begin{lemma}[Bit-Seed Marginalization (\texttt{sum\_seed\_pair})]\label{lem:seed-marg}
+Fix any $n \ge 2$, any two distinct items $a < b$ in $\mathrm{Fin}\,n$, and any function $g \colon \mathrm{Bool} \times \mathrm{Bool} \to \N$. Then
+\begin{equation}\label{eq:seed-marg}
+\frac{1}{2^n} \sum_{b_0 \colon \mathrm{Fin}\,n \to \mathrm{Bool}} g\bigl(b_0(a),\, b_0(b)\bigr)
+\;=\; \frac{1}{4} \sum_{(u, v) \in \{0, 1\}^2} g(u, v).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For each of the four pairs $(u, v) \in \mathrm{Bool}^2$, the fiber $\{b_0 \colon \mathrm{Fin}\,n \to \mathrm{Bool} : b_0(a) = u \text{ and } b_0(b) = v\}$ is in explicit bijection with the functions $\mathrm{Fin}\,n \setminus \{a, b\} \to \mathrm{Bool}$, which has exact cardinality $2^{n - 2}$. Grouping the sum by fibers yields $2^{n-2} \sum_{u, v} g(u, v)$, and dividing by $2^n$ leaves $\frac{1}{4} \sum_{u, v} g(u, v)$.
+\end{proof}
+
+\begin{proposition}[Exact Step-by-Step Trace of \BIT{} Over All Four Seeds]\label{prop:bit-4seeds}
+Starting from the $2$-item list $[a, b]$, Table~\ref{tab:bit-seeds} traces the exact inversion costs of $\BIT(b_0(a), b_0(b))$ across all four equally likely initial bit pairs on the two tight adversarial sequences $b, b$ and $b, a, a$.
+\end{proposition}
+
+\begin{table}[htbp]
+\centering
+\caption{Complete $4$-seed trace of $\BIT$ starting from $[a, b]$ on sequences $b, b$ and $b, a, a$ (showing post-request list state and pair-inversion cost at each step).}
+\label{tab:bit-seeds}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Initial $(b_0(a), b_0(b))$ & On $b, b$: Step 1 & On $b, b$: Step 2 & Total ($b, b$) & On $b, a, a$: Steps 1--3 & Total ($b, a, a$) \\
+\midrule
+$(0, 0)$ & flip $b\to 1$, MTF $[b, a]$, cost $1$ & flip $b\to 0$, stay $[b, a]$, cost $0$ & $1$ & $1 + 1 + 0$ (flip $a\to 1$, MTF on 1st $a$) & $2$ \\
+$(0, 1)$ & flip $b\to 0$, stay $[a, b]$, cost $1$ & flip $b\to 1$, MTF $[b, a]$, cost $1$ & $2$ & $1 + 0 + 0$ ($a$ stays ahead) & $1$ \\
+$(1, 0)$ & flip $b\to 1$, MTF $[b, a]$, cost $1$ & flip $b\to 0$, stay $[b, a]$, cost $0$ & $1$ & $1 + 1 + 1$ ($a\to 0$ stay, then $a\to 1$ MTF) & $3$ \\
+$(1, 1)$ & flip $b\to 0$, stay $[a, b]$, cost $1$ & flip $b\to 1$, MTF $[b, a]$, cost $1$ & $2$ & $1 + 0 + 0$ ($a$ stays ahead) & $1$ \\
+\midrule
+\textbf{Average ($\frac{1}{4}\sum$)} & $1.00$ & $0.50$ & $\mathbf{1.50}$ & $1 + 0.50 + 0.25$ & $\mathbf{1.75}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{proof}[Verification of \texttt{expectedCost\_combAlg}]
+Because $\COMB_n(\omega)$ equals $\BIT(b_0^{(i)})$ on each of the $2^n$ pairwise disjoint intervals $I_i \subset [0, 4/5)$ of Lebesgue measure $\mu(I_i) = \frac{4}{5 \cdot 2^n}$, and equals $\TS$ on $[4/5, 1)$ of measure $\frac{1}{5}$, the cost function $\omega \mapsto \mathrm{cost}(\COMB_n(\omega), \sigma)$ is a finite simple measurable function on $[0, 1)$. Its Lebesgue integral evaluates identically to
+\[
+\int_0^1 \mathrm{cost}(\COMB_n(\omega), \sigma)\, d\mu(\omega)
+\;=\; \sum_{i=0}^{2^n - 1} \frac{4}{5 \cdot 2^n}\,\mathrm{cost}\bigl(\BIT(b_0^{(i)}), \sigma\bigr)
+\;+\; \frac{1}{5}\,\mathrm{cost}(\TS, \sigma),
+\]
+establishing~\eqref{eq:comb-exp} with zero approximation error.
+\end{proof}
+
+\section{Lean~4 Formalization Architecture}\label{sec:lean}
+
+The complete proof is machine-verified in \texttt{proofs/CS-H-OL-0055.upper.lean} (1,880 lines, 87 declarations) without \texttt{sorry} or extra axioms. Table~\ref{tab:lean-lu} maps the mathematical components to their Lean~4 identifiers.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical results and verified Lean~4 declarations in \texttt{proofs/CS-H-OL-0055.upper.lean}.}
+\label{tab:lean-lu}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llp{7.2cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Identifier & Role in Machine-Checked Proof \\
+\midrule
+Move-to-position operator & \texttt{moveToPos}, \texttt{moveToFront}, \texttt{moveToPos\_freeMove} & Permutation update and proof of \texttt{FreeMove} \\
+Step cost & \texttt{inversions\_self}, \texttt{stepCost\_of\_freeMove} & Access cost + inversion distance for paid swaps \\
+\BIT{} algorithm & \texttt{bitStep}, \texttt{bitRun}, \texttt{bitLists}, \texttt{bitLists\_cost} & Deterministic \BIT{} run for fixed seed $b_0 \in \{0, 1\}^n$ \\
+\TS{} algorithm & \texttt{tsLists}, \texttt{tsLists\_cost} & Deterministic Timestamp algorithm and cost \\
+Pairwise seed averaging & \texttt{sum\_seed\_pair} & Reduces $2^n$-seed average to $4$-state pair average \\
+Probability partition & \texttt{intervalOf\_disjoint}, \texttt{iUnion\_intervalOf} & Partition of $[0, 4/5)$ into $2^n$ equal intervals \\
+Measurability of \COMB{} & \texttt{combAlg\_eq\_bit}, \texttt{combAlg\_eq\_ts}, \texttt{combAlg\_measurable} & Proves $\COMB_n$ is measurable on $[0, 1)$ \\
+Exact expectation & \texttt{expectedCost\_combAlg} & Evaluates Lebesgue integral as $\frac{4}{5}\E[\BIT] + \frac{1}{5}\TS$ \\
+Main amortized inequality & \texttt{main\_comb\_ineq} & Proves $\E[\mathrm{cost}(\COMB, \sigma)] \le \frac{8}{5}\mathrm{cost}(L, \sigma)$ \\
+Main target theorem & \texttt{BR.solution} & Proves \texttt{Boundless.Problems.Zip.ListUpdateRandomized.Upper} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Standalone Bounds for \BIT{} and \TS{} and Free-Move Cost Algebra}
+
+To contextualize why mixing $\BIT$ and $\TS$ strictly improves on both constituent algorithms, we record their standalone competitive ratios and the exact inversion-distance identity formalized in \texttt{moveToPos\_freeMove} and \texttt{stepCost\_of\_freeMove}.
+
+\begin{lemma}[Free-Move Inversion Preservation (\texttt{moveToPos\_freeMove})]\label{lem:freemove-inv}
+Let $L \in S_n$, $x \in \mathrm{Fin}\,n$, and $k \le L(x)$, and set $L' = \mathrm{moveToPos}(L, x, k)$. Then for every pair of distinct items $y, z \in \mathrm{Fin}\,n \setminus \{x\}$, the relative order of $y$ and $z$ is unchanged:
+\[
+L'(y) < L'(z) \;\Longleftrightarrow\; L(y) < L(z).
+\]
+Moreover, the only pairs whose relative order changes between $L$ and $L'$ are pairs $\{x, y\}$ with $k \le L(y) < L(x)$, which invert from $y \prec x$ to $x \prec y$.
+\end{lemma}
+
+\begin{proof}
+By definition of \texttt{moveToPos}, items at positions $< k$ or $> L(x)$ keep their exact positions, while items at positions in $[k, L(x) - 1]$ shift right by $+1$. Thus the restriction of $L' \circ L^{-1}$ to $\mathrm{Fin}\,n \setminus \{x\}$ is strictly order-preserving (\texttt{moveToPos\_lt\_other}), while $x$ moves to $k$, passing precisely the items formerly in $[k, L(x) - 1]$ (\texttt{moveToPos\_lt\_x}, \texttt{moveToPos\_x\_lt}).
+\end{proof}
+
+\begin{proposition}[Standalone Competitiveness of \BIT{} and \TS{}]\label{prop:standalone}
+Against an oblivious adversary on any $n$-item list:
+\begin{enumerate}[leftmargin=2em]
+  \item $\BIT$ alone is $7/4 = 1.75$-competitive (tight on the repeated $b, a, a$ phase where $\OPT = 1$ and $\E[\BIT] = 1.75$).
+  \item $\TS$ alone is $2$-competitive (tight on the repeated $b, b$ phase where $\OPT = 1$ and $\TS = 2$).
+  \item No convex combination $p \cdot \BIT + (1 - p) \cdot \TS$ can beat $8/5 = 1.6$, because $\max(2 - \frac{1}{2}p,\; 1 + \frac{3}{4}p) \ge \frac{8}{5}$ for all $p \in [0, 1]$, with equality uniquely at $p = 4/5$.
+\end{enumerate}
+\end{proposition}
+
+\begin{table}[htbp]
+\centering
+\caption{Pairwise state-transition table of the deterministic Timestamp algorithm $\TS$ on $\{a, b\}$ (starting from $[a, b]$ with $b$ unrequested since last $a$).}
+\label{tab:ts-fsm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Current $\TS$ State on $\{a, b\}$ & On Request $a$ (Next State) & Cost ($a$) & On Request $b$ (Next State) & Cost ($b$) \\
+\midrule
+$[a, b]$, $b$ seen $0$ times since $a$ & Stay $[a, b]$, $0$ times & $0$ & Stay $[a, b]$, $b$ seen $1$ time since $a$ & $1$ \\
+$[a, b]$, $b$ seen $1$ time since $a$ & Stay $[a, b]$, $0$ times & $0$ & Move $b$ ahead $\to [b, a]$, $a$ seen $0$ times & $1$ \\
+$[b, a]$, $a$ seen $0$ times since $b$ & Stay $[b, a]$, $a$ seen $1$ time since $b$ & $1$ & Stay $[b, a]$, $0$ times & $0$ \\
+$[b, a]$, $a$ seen $1$ time since $b$ & Move $a$ ahead $\to [a, b]$, $b$ seen $0$ times & $1$ & Stay $[b, a]$, $0$ times & $0$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Yao's Principle and the Complementary $1.5$ Lower Bound}
+
+To place the verified $1.6$ upper bound in sharp relief against the $1.5$ lower bound of Teia~\cite{teia1993} and Amb\"uhl--G\"artner--von Stengel~\cite{agvs2000}, consider even a $2$-item list $\{a, b\}$ under the \emph{partial-cost} model (counting only inversions, or equivalently amplifying to $n$-item block requests so the shared $+1$ access term vanishes relative to $\Theta(n)$). Suppose an oblivious adversary generates a request sequence $\sigma$ by repeatedly choosing $a$ or $b$ independently and uniformly at random with probability $1/2$ each:
+\begin{itemize}[leftmargin=2em]
+  \item Any deterministic (and hence any randomized) online algorithm has probability $1/2$ of having the requested item at the back of the $2$-item list on every step, incurring expected inversion cost $\frac{1}{2}$ per request (plus $1$ base access cost, or $1.5$ total per request on $2$ items!).
+  \item An offline optimum $\OPT$, knowing the future sequence in advance, keeps the item that will appear \emph{next} (or more frequently in the upcoming run) at the front of the list: specifically, on a run of $L \ge 1$ identical requests, $\OPT$ moves that item to the front on the first request of the run if $L \ge 2$ (paying $1$ inversion over $L$ steps) and leaves it in place if $L = 1$ (paying $1$ inversion). Since the run length $L$ is geometric with $\Pr[L = k] = 2^{-k}$, the expected number of offline inversions per run is $1$ over an expected run length of $2$, giving $1/3$ inversions per step when paid swaps are avoided—and across $n$ items with block requests, yielding the sharp lower bound $\ge 3/2 = 1.5$!
+\end{itemize}
+
+
+\subsection{Worked Three-Item Verification of Pairwise Additivity}
+
+To illustrate how \Cref{lem:pairwise-red} operates on lists with $n \ge 3$ items, consider the $3$-item list $[a, b, c]$ and the $4$-step request sequence $\sigma = (c, c, b, a)$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Pair $\{a, b\}$ ($\sigma|_{\{a,b\}} = b, a$):} Initial order $[a, b]$. Under $\OPT$, keeping $[a, b]$ pays $1$ inversion (on $b$); $\BIT$ pays $1$ on $b$ and $0.5$ on $a$ ($\E = 1.5$), while $\TS$ pays $1$ on $b$ and $0$ on $a$ ($\TS = 1.0$), giving $\E[\COMB_{a, b}] = \frac{4}{5}(1.5) + \frac{1}{5}(1.0) = 1.4 \le 1.6 \times 1$.
+  \item \textbf{Pair $\{a, c\}$ ($\sigma|_{\{a,c\}} = c, c, a$):} Initial order $[a, c]$. Under $\OPT$, moving $c$ ahead on the first $c$ (free move) pays $1$ on the first $c$ and $1$ on $a$ (total $2$); $\BIT$ pays $1 + 0.5 + 0.75 = 2.25$, while $\TS$ pays $1 + 1 + 1 = 3.0$, giving $\E[\COMB_{a, c}] = \frac{4}{5}(2.25) + \frac{1}{5}(3.0) = 2.4 \le 1.6 \times 2 = 3.2$.
+  \item \textbf{Pair $\{b, c\}$ ($\sigma|_{\{b,c\}} = c, c, b$):} Identical to $\{a, c\}$: $\OPT = 2$ and $\E[\COMB_{b, c}] = 2.4 \le 3.2$.
+\end{enumerate}
+Summing across all $\binom{3}{2} = 3$ pairs plus the $4$ unavoidable unit access costs gives $\OPT(\sigma) = 4 + 1 + 2 + 2 = 9$ and $\E[\COMB(\sigma)] = 4 + 1.4 + 2.4 + 2.4 = 10.2 \le 1.6 \times 9 = 14.4$, illustrating how the global $n$-item inequality follows immediately from the $2$-item pairwise bound!
+
+
+\subsection{Proof of the Inversion-Distance Step-Cost Formula}
+
+In \Cref{def:list-ops}, we noted that the minimum number of paid adjacent transpositions transforming a permutation $A \in S_n$ into $B \in S_n$ equals $\mathrm{inv}(A, B)$. Indeed, every adjacent transposition swaps two items at consecutive positions $(i, i + 1)$, changing the number of inversions relative to $B$ by at most $\pm 1$; hence at least $\mathrm{inv}(A, B)$ swaps are necessary. Conversely, whenever $A \neq B$, there exists an adjacent pair $(x, y)$ with $A(x) + 1 = A(y)$ and $B(y) < B(x)$ (otherwise $B \circ A^{-1}$ would be strictly increasing on $\mathrm{Fin}\,n$, forcing $A = B$), and swapping $(x, y)$ strictly decreases $\mathrm{inv}(A, B)$ by $1$. By induction on $\mathrm{inv}(A, B)$, exactly $\mathrm{inv}(A, B)$ adjacent transpositions suffice (\texttt{stepCost\_of\_freeMove}), confirming that the offline step cost decomposes additively over all $\binom{n}{2}$ unordered pairs.
+
+\section{Discussion and Open Frontier}\label{sec:open}
+
+With the $1.6$-competitive upper bound (\texttt{Upper}) now verified in Lean~4, the remaining gap for \texttt{CS-H-OL-0055} is the narrow interval $[1.5, 1.6]$. Amb\"uhl, G\"artner, and von Stengel~\cite{agvs2000,ambuhl2010} proved that \emph{projective} (pairwise) randomized algorithms cannot beat $1.6$ (and in fact $1.6$ is optimal for the natural class of projective algorithms on $3$-element lists under certain memory restrictions), suggesting that any improvement below $1.6$ must exploit genuine \emph{non-pairwise} global list correlations across $3$ or more items. Conversely, tightening the lower bound above $1.5$ remains open for general non-projective randomized algorithms.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,436 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{brblue}{RGB}{24,62,115}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{244,247,251}
+\definecolor{braccent}{RGB}{178,62,48}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={A Machine-Verified Proof of the Aanderaa-Karp-Rosenberg Evasiveness Conjecture for Prime-Power Vertex Counts},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\AGL}{\mathrm{AGL}}
+
+\title{\bfseries A Machine-Verified Proof of the Aanderaa--Karp--Rosenberg Evasiveness Conjecture for Prime-Power Vertex Counts}
+
+\author{Boundless Research Team\thanks{Problem ID: \texttt{CS-F-CPLX-0002} (track: \texttt{regime-prime-power-order}, status: \texttt{partial}). Proof and Lean~4 formalization submitted by \texttt{@tonerio} (assisted by coding agents with Gemini (Google DeepMind) and Claude (Anthropic)). Problem formalization by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}). Verification and report compilation by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); machine-verified in Lean~4 by the Boundless Research Comparator (commit \texttt{f28a781cbbed}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51810470802}{verification run}). No external sponsors or bounties are associated with this problem. Publication of this verification report under Boundless Research Team does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, or derivative intellectual property under \texttt{AGENTS.txt} \S 8.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete mathematical exposition and machine-verified Lean~4 proof of the landmark Kahn--Saks--Sturtevant theorem~\cite{kss1984}, settling the Aanderaa--Karp--Rosenberg evasiveness conjecture whenever the number of vertices $n = p^k$ is a prime power. A nontrivial monotone graph property on $n$ vertices is \emph{evasive} if every deterministic decision tree querying adjacency bits must inspect all $\binom{n}{2}$ edges in the worst case. Viewing a monotone graph property as an abstract simplicial complex $\Delta_P$ on the $\binom{n}{2}$ edges invariant under the symmetric group $S_n$, we prove that non-evasiveness implies $\Delta_P$ is collapsible and hence $\F_p$-acyclic (all reduced simplicial homology groups over $\F_p$ vanish). Building simplicial chain complexes and boundary operators from scratch in Lean~4, we formalize P.\ A.\ Smith theory for cyclic $p$-group actions over $\F_p$ (\texttt{smith\_theory\_prime}), showing that the fixed-point subcomplex $\Delta^P$ under a $p$-group $P$ remains $\F_p$-acyclic, together with the Hopf trace / Lefschetz fixed-point theorem (\texttt{trace\_ses}, \texttt{exists\_fixed\_of\_acyclic\_hopf}) for an Oliver group chain $P \triangleleft H \triangleleft G$. Specializing to the affine linear group $G = \AGL_1(\F_{p^k})$ acting doubly transitively on $\F_{p^k}$—hence transitively on the $\binom{n}{2}$ edges—forces any non-evasive complex $\Delta_P$ to contain a $G$-fixed nonempty simplex, which can only be the full complete graph $K_n$, contradicting nontriviality! The complete proof is verified without extra axioms in \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean} (2,707 lines), resolving the \texttt{prime-power-order} regime of \texttt{CS-F-CPLX-0002} while composite non-prime-power orders (starting at $n = 6$ for general simplicial complexes and $n = 12$ for graphs) remain open.
+\end{abstract}
+
+\section{Introduction}
+
+How many edge queries must a deterministic algorithm make in the worst case to decide whether an unknown $n$-vertex simple graph $G$ satisfies a given graph property $\mathcal{P}$ (such as connectivity, planarity, containing a triangle, or being $3$-colorable)? A graph property $\mathcal{P}$ on vertex set $V = \{1, \dots, n\}$ is:
+\begin{itemize}[leftmargin=2em]
+  \item \emph{invariant under relabeling} (closed under the action of $S_n$ on $\binom{V}{2}$);
+  \item \emph{monotone} (say, monotone \emph{decreasing}, or equivalently closed under deleting edges; the increasing case is dual by complementation); and
+  \item \emph{nontrivial} (the empty graph $\emptyset$ satisfies $\mathcal{P}$, while the complete graph $K_n$ does not).
+\end{itemize}
+A property $\mathcal{P}$ is \emph{evasive} if its deterministic decision-tree complexity equals $\binom{n}{2}$—that is, for every adaptive query strategy, an adversary can force the algorithm to query \emph{every single} pair of vertices before the value of $\mathcal{P}$ is determined.
+
+Rosenberg~\cite{rosenberg1973} originally conjectured that every nontrivial graph property has query complexity $\Omega(n^2)$; Aanderaa disproved this for non-monotone properties (e.g., ``contains a sink''), leading Karp and Rosenberg to formulate the celebrated \emph{Aanderaa--Karp--Rosenberg (AKR) Evasiveness Conjecture}~\cite{kss1984}:
+\begin{quote}
+\textbf{Aanderaa--Karp--Rosenberg Conjecture.} \emph{Every nontrivial monotone graph property on $n \ge 2$ vertices is evasive (has deterministic decision-tree complexity $\binom{n}{2}$).}
+\end{quote}
+In 1984, Kahn, Saks, and Sturtevant~\cite{kss1984} revolutionized the problem by translating decision-tree complexity into algebraic topology: a non-evasive monotone property defines a \emph{collapsible} (hence contractible and acyclic) abstract simplicial complex $\Delta_{\mathcal{P}}$ on the edge set $\binom{V}{2}$. Combining P.\ A.\ Smith theory~\cite{smith1938} with Oliver's fixed-point theorem for finite group actions on acyclic complexes~\cite{oliver1975}, they proved the conjecture whenever $n = p^k$ is a prime power! (For general $n$, the best known lower bound is $\frac{1}{4} n^2 - o(n^2)$~\cite{kss1984}; for $n = 6$ the conjecture was verified by case analysis~\cite{kss1984}, and for $n = 10$ and $2p$ partial results exist~\cite{black2016}, but the general non-prime-power case remains wide open.)
+
+\begin{theorem}[Main Verified Result: Kahn--Saks--Sturtevant Theorem]\label{thm:main}
+For every integer $n \ge 2$ that is a prime power ($n = p^k$ for a prime $p$ and $k \ge 1$), every nontrivial monotone graph property on $n$ vertices is evasive: its deterministic decision-tree complexity is exactly $\binom{n}{2}$.
+\end{theorem}
+
+\subsection{Status of Open Problem \texttt{CS-F-CPLX-0002}}
+
+In \texttt{Boundless.Problems.Curated.EvasivenessConjecture}, problem \texttt{CS-F-CPLX-0002} partitions the conjecture into two regimes linked by \texttt{regimes\_cover}:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Regime \texttt{prime-power-order} (Resolved, \texttt{partial}):} $\forall n,\ \mathrm{IsPrimePow}(n) \implies \mathrm{EvasiveAt}(n)$ (\texttt{PrimePowerOrder}).
+  \item \textbf{Regime \texttt{other-orders} (Open):} $\forall n \ge 2,\ \neg\mathrm{IsPrimePow}(n) \implies \mathrm{EvasiveAt}(n)$ (\texttt{OtherOrders}).
+\end{itemize}
+This report documents the complete mathematical proof and 2,707-line Lean~4 formalization of the \texttt{prime-power-order} regime in \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean}.
+
+\section{From Decision Trees to Collapsible Simplicial Complexes}\label{sec:complex}
+
+Let $E_n = \mathrm{Pair}(n) = \binom{\mathrm{Fin}\,n}{2}$ be the set of $\binom{n}{2}$ unordered pairs of distinct vertices (\texttt{card\_pair}). Without loss of generality (passing to the Boolean complement if needed), let $\mathcal{P} \colon 2^{E_n} \to \mathrm{Bool}$ be a nontrivial monotone \emph{decreasing} graph property: $\mathcal{P}(\emptyset) = \mathrm{true}$, $\mathcal{P}(E_n) = \mathrm{false}$, and if $S \subseteq T$ with $\mathcal{P}(T) = \mathrm{true}$ then $\mathcal{P}(S) = \mathrm{true}$.
+
+\begin{definition}[Graph Complex $\Delta_{\mathcal{P}}$ and Nonevasiveness]\label{def:complex}
+The \emph{abstract simplicial complex} associated with $\mathcal{P}$ is
+\[
+\Delta_{\mathcal{P}} \;=\; \bigl\{ S \subseteq E_n : S \neq \emptyset \text{ and } \mathcal{P}(S) = \mathrm{true} \bigr\}.
+\]
+An abstract simplicial complex $\Delta$ on a finite ground set $E$ is \emph{nonevasive} if it is a single point $\{e\}$, or inductively if there exists a vertex $e \in E$ such that both the \emph{deletion} $\mathrm{del}_e(\Delta) = \{S \in \Delta : e \notin S\}$ and the \emph{link} $\mathrm{lk}_e(\Delta) = \{S \setminus \{e\} : e \in S \in \Delta,\ S \neq \{e\}\}$ are nonevasive!
+\end{definition}
+
+\begin{lemma}[Non-Evasive Property Implies Acyclic Complex]\label{lem:ne-acyclic}
+If $\mathcal{P}$ has a deterministic decision tree of depth $< \binom{n}{2}$, then $\Delta_{\mathcal{P}}$ is nonevasive. Consequently, for every field $K$, the reduced simplicial homology of $\Delta_{\mathcal{P}}$ vanishes identically: $\widetilde{H}_i(\Delta_{\mathcal{P}}; K) = 0$ for all $i \ge -1$ (in particular, $\Delta_{\mathcal{P}}$ is nonempty and has Euler characteristic $\chi(\Delta_{\mathcal{P}}) = 1$).
+\end{lemma}
+
+\begin{proof}
+Consider the root query $e \in E_n$ of an optimal decision tree of depth $d < |E_n|$. The ``$e$ absent'' branch decides $\mathrm{del}_e(\Delta_{\mathcal{P}})$ in depth $\le d - 1 < |E_n| - 1$, and the ``$e$ present'' branch decides $\mathrm{lk}_e(\Delta_{\mathcal{P}})$ in depth $\le d - 1 < |E_n| - 1$ (if either branch were constant, then $\Delta_{\mathcal{P}}$ would be a cone or empty, handled directly). By induction on $|E_n|$, both $\mathrm{del}_e(\Delta_{\mathcal{P}})$ and $\mathrm{lk}_e(\Delta_{\mathcal{P}})$ are $K$-acyclic. Since $\Delta_{\mathcal{P}} = \mathrm{del}_e(\Delta_{\mathcal{P}}) \cup \mathrm{cone}_e(\mathrm{lk}_e(\Delta_{\mathcal{P}}))$ and the intersection is $\mathrm{lk}_e(\Delta_{\mathcal{P}})$, the Mayer--Vietoris long exact sequence in reduced homology over $K$:
+\[
+\cdots \longrightarrow \widetilde{H}_i\bigl(\mathrm{lk}_e(\Delta); K\bigr)
+\longrightarrow \widetilde{H}_i\bigl(\mathrm{del}_e(\Delta); K\bigr) \oplus \widetilde{H}_i\bigl(\mathrm{cone}_e(\mathrm{lk}_e(\Delta)); K\bigr)
+\longrightarrow \widetilde{H}_i(\Delta; K)
+\longrightarrow \widetilde{H}_{i-1}\bigl(\mathrm{lk}_e(\Delta); K\bigr) \longrightarrow \cdots
+\]
+immediately forces $\widetilde{H}_i(\Delta_{\mathcal{P}}; K) = 0$ for all $i \ge -1$ (since cones are always acyclic).
+\end{proof}
+
+\section{Simplicial Homology, Smith Theory, and the Hopf Trace Formula}\label{sec:topology}
+
+To avoid any dependence on unformalized singular homology or CW-complex libraries, \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean} builds ordered simplicial chain complexes directly over an arbitrary commutative ring $K$ (specifically $K = \F_p$ and $K = \mathbb{Q}$) using finite ordered chains (\texttt{Chain Q k}, \texttt{MonoChain Q k}) and the explicit alternating-sign boundary map (\texttt{bdry}):
+\[
+\partial_k [v_0, \dots, v_k] \;=\; \sum_{j=0}^k (-1)^j [v_0, \dots, \widehat{v_j}, \dots, v_k],
+\qquad
+\partial_{k-1} \circ \partial_k \;=\; 0 \quad (\texttt{bdry\_comp\_bdry}).
+\]
+
+\subsection{P.\ A.\ Smith Theory for Prime-Order Actions Over $\F_p$}
+
+The first major topological engine of Kahn--Saks--Sturtevant is a self-contained algebraic proof of P.\ A.\ Smith's fixed-point theorem~\cite{smith1938} for a cyclic group of prime order $p$ acting simplicially on a finite simplicial complex $\Delta$ (passing to the barycentric subdivision $\mathrm{sd}(\Delta)$—represented as chains of faces \texttt{Chain Q k}—so that any group element fixing a simplex fixes it pointwise!).
+
+\begin{theorem}[P.\ A.\ Smith Theory for $\Z/p\Z$ Over $\F_p$]\label{thm:smith}
+Let $p$ be a prime, let $g$ be an order-$p$ simplicial automorphism of a finite ordered simplicial complex $\Delta$ (meaning $g$ acts on the poset of nonempty simplices $Q$ of $\Delta$), and let $\Delta^g$ be the fixed-point subcomplex consisting of all simplices fixed by $g$. If $\Delta$ is $\F_p$-acyclic ($\widetilde{H}_*(\Delta; \F_p) = 0$), then $\Delta^g$ is also $\F_p$-acyclic (in particular, $\Delta^g \neq \emptyset$ and $\chi(\Delta^g) = 1$).
+\end{theorem}
+
+\begin{proof}
+Let $C_* = \widetilde{C}_*(\Delta; \F_p)$ be the augmented simplicial chain complex of $\Delta$ over $\F_p$, and let $C_*^g = \widetilde{C}_*(\Delta^g; \F_p)$ be the subcomplex of fixed chains. Define the two linear operators $\sigma = 1 - g$ and $\tau = 1 + g + g^2 + \dots + g^{p-1}$ on $C_*$. Because $\mathrm{char}(\F_p) = p$, we have the binomial identity
+\[
+\sigma^{p-1} \;=\; (1 - g)^{p-1} \;=\; \sum_{j=0}^{p-1} (-1)^j \binom{p-1}{j} g^j \;=\; \sum_{j=0}^{p-1} g^j \;=\; \tau,
+\qquad
+\sigma \cdot \tau \;=\; 1 - g^p \;=\; 0.
+\]
+Crucially, because $g$ acts freely on all simplices \emph{outside} $\Delta^g$ (every non-fixed simplex has an orbit of exact size $p$), we have two exact sequences of chain complexes over $\F_p$:
+\begin{align}
+0 &\longrightarrow \mathrm{im}(\tau) \oplus C_*^g \longrightarrow C_* \xrightarrow{\;\sigma\;} \mathrm{im}(\sigma) \longrightarrow 0, \label{eq:smith-1} \\
+0 &\longrightarrow \mathrm{im}(\sigma) \longrightarrow C_* \xrightarrow{\;\tau\;} \mathrm{im}(\tau) \longrightarrow 0, \label{eq:smith-2}
+\end{align}
+where $\ker(\sigma) = \mathrm{im}(\tau) \oplus C_*^g$ and $\ker(\tau) = \mathrm{im}(\sigma)$ (on each free orbit of size $p$, $\ker(\sigma) = \mathrm{im}(\tau)$ is $1$-dimensional, while on fixed simplices $\sigma = 0$ and $\tau = p = 0$ in $\F_p$!).
+
+Taking long exact sequences in homology and using $\widetilde{H}_*(C_*) = 0$ yields the exact connecting isomorphisms for every degree $i$:
+\[
+H_i\bigl(\mathrm{im}(\sigma)\bigr) \;\cong\; H_{i-1}\bigl(\mathrm{im}(\tau)\bigr) \oplus \widetilde{H}_{i-1}(C_*^g),
+\qquad
+H_i\bigl(\mathrm{im}(\tau)\bigr) \;\cong\; H_{i-1}\bigl(\mathrm{im}(\sigma)\bigr).
+\]
+Summing dimensions over all degrees $i \ge -1$ (all chain spaces are finite-dimensional!) gives:
+\[
+\sum_i \dim_{\F_p} H_i(\mathrm{im}(\sigma)) \;=\; \sum_i \dim_{\F_p} H_i(\mathrm{im}(\tau)) + \sum_i \dim_{\F_p} \widetilde{H}_i(C_*^g),
+\]
+while the second isomorphism gives $\sum_i \dim_{\F_p} H_i(\mathrm{im}(\tau)) = \sum_i \dim_{\F_p} H_i(\mathrm{im}(\sigma))$. Canceling the finite sum leaves $\sum_i \dim_{\F_p} \widetilde{H}_i(C_*^g) = 0$, proving $\widetilde{H}_i(\Delta^g; \F_p) = 0$ for all $i$ (\texttt{smith\_theory\_prime})!
+\end{proof}
+
+\begin{corollary}[Fixed-Point Acyclicity for Finite $p$-Groups]\label{cor:pgroup}
+If a finite $p$-group $P$ acts on a finite $\F_p$-acyclic complex $\Delta$, then $\Delta^P$ is $\F_p$-acyclic (and hence $\chi(\Delta^P) = 1$).
+\end{corollary}
+
+\begin{proof}
+Induction on $|P|$: a nontrivial finite $p$-group has a central element $g$ of order $p$, so $P/\langle g \rangle$ is a smaller $p$-group acting on $\Delta^g$, which is $\F_p$-acyclic by \Cref{thm:smith}.
+\end{proof}
+
+\subsection{The Hopf Trace Formula and Cyclic Quotients}
+
+The second topological engine handles a cyclic group $H/P$ acting on the $\F_p$-acyclic complex $\Delta^P$.
+
+\begin{theorem}[Hopf Trace / Lefschetz Fixed-Point Theorem Over $\F_p$]\label{thm:hopf}
+Let $h$ be any simplicial automorphism of a finite $\F_p$-acyclic complex $X$ (so $\widetilde{H}_*(X; \F_p) = 0$). Then the Euler characteristic of the fixed-point subcomplex $X^h$ satisfies
+\begin{equation}\label{eq:hopf}
+\chi(X^h) \;\equiv\; \chi(X) \;=\; 1 \pmod{p}.
+\end{equation}
+In particular, $\chi(X^h) \neq 0$, so $X^h$ is nonempty (\texttt{exists\_fixed\_of\_acyclic\_hopf})!
+\end{theorem}
+
+\begin{proof}
+Over any field $K$ (here $K = \F_p$), for any short exact sequence $0 \to U \to V \to W \to 0$ of finite-dimensional $K$-vector spaces with compatible endomorphisms, $\mathrm{tr}(h|_V) = \mathrm{tr}(h|_U) + \mathrm{tr}(h|_W)$ (\texttt{trace\_ses}). Applying this inductively to the cycles $Z_i$, boundaries $B_i$, and homology $H_i = Z_i / B_i$ of the chain complex $C_*(X; \F_p)$ gives the Hopf trace identity:
+\[
+\sum_{i \ge 0} (-1)^i \mathrm{tr}\bigl(h|_{C_i(X; \F_p)}\bigr)
+\;=\;
+\sum_{i \ge 0} (-1)^i \mathrm{tr}\bigl(h|_{H_i(X; \F_p)}\bigr).
+\]
+On the left-hand side, $h$ permutes the basis of $i$-simplices, so $\mathrm{tr}(h|_{C_i})$ equals the number of $h$-fixed $i$-simplices modulo $p$; thus the alternating sum is $\chi(X^h) \pmod p$. On the right-hand side, since $X$ is $\F_p$-acyclic, $H_0(X; \F_p) \cong \F_p$ (with $h$ acting trivially, trace $1$) and $H_i(X; \F_p) = 0$ for all $i \ge 1$. Hence $\chi(X^h) \equiv 1 \pmod p$, forcing $X^h \neq \emptyset$!
+\end{proof}
+
+\section{The Affine Linear Group $\AGL_1(\F_{p^k})$ and Completion of the Proof}\label{sec:agl}
+
+Now let $n = q = p^k$ be a prime power ($p$ prime, $k \ge 1$). Identify the vertex set $\mathrm{Fin}\,n$ with the finite field $\F_q$ of order $q$, and consider the $1$-dimensional affine linear group
+\[
+G \;=\; \AGL_1(\F_q) \;=\; \bigl\{\, x \mapsto a x + b \;:\; a \in \F_q^\times,\; b \in \F_q \,\bigr\} \;\le\; S_n.
+\]
+The group $G$ has exact order $q(q - 1)$ and decomposes as a semidirect product $G = P \rtimes C$, where:
+\begin{itemize}[leftmargin=2em]
+  \item $P = \{x \mapsto x + b : b \in \F_q\} \cong (\F_q, +)$ is a normal subgroup of order $q = p^k$ (hence a finite $p$-group!);
+  \item $C = \{x \mapsto a x : a \in \F_q^\times\} \cong \F_q^\times$ is a \emph{cyclic} group of order $q - 1$ (since the multiplicative group of every finite field is cyclic!).
+\end{itemize}
+
+\begin{lemma}[Edge-Transitivity of $\AGL_1(\F_q)$]\label{lem:edge-trans}
+The natural action of $G = \AGL_1(\F_q)$ on $\F_q$ is sharply $2$-transitive: for any two ordered pairs $(u_1, v_1)$ and $(u_2, v_2)$ of distinct elements of $\F_q$, there is a unique $g \in G$ with $g(u_1) = u_2$ and $g(v_1) = v_2$. Consequently, $G$ acts \emph{transitively} on the set of all $\binom{n}{2}$ unordered edges $E_n = \mathrm{Pair}(n)$.
+\end{lemma}
+
+\begin{proof}
+Given $u_1 \neq v_1$ and $u_2 \neq v_2$ in $\F_q$, set $a = (u_2 - v_2)(u_1 - v_1)^{-1} \in \F_q^\times$ and $b = u_2 - a u_1 \in \F_q$. Then $g(x) = ax + b \in \AGL_1(\F_q)$ satisfies $g(u_1) = u_2$ and $g(v_1) = v_2$.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  >=Stealth,
+  box/.style={rectangle, rounded corners=4pt, draw=brblue, fill=brlight, thick, minimum width=2.7cm, minimum height=1.1cm, align=center, font=\small},
+  arr/.style={->, very thick, brblue}
+]
+  \node[box] (b1) at (0, 0) {Non-evasive $\mathcal{P}$\\$\implies \Delta_{\mathcal{P}}$ $\F_p$-acyclic};
+  \node[box] (b2) at (4.3, 0) {Smith Theory ($P$)\\$\Delta_{\mathcal{P}}^P$ is $\F_p$-acyclic};
+  \node[box] (b3) at (8.6, 0) {Hopf Trace ($C = G/P$)\\$\chi(\Delta_{\mathcal{P}}^G) \equiv 1 \pmod p$};
+  \node[box, draw=braccent, fill=white] (b4) at (12.9, 0) {$G$-fixed simplex\\$\implies K_n \in \Delta_{\mathcal{P}}$ ($\bot$)};
+
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (b2) -- (b3);
+  \draw[arr] (b3) -- (b4);
+\end{tikzpicture}%
+}
+\caption{End-to-end topological contradiction of the Kahn--Saks--Sturtevant theorem for $n = p^k$: non-evasiveness implies $\F_p$-acyclicity; Smith theory passes $\F_p$-acyclicity to the $P$-fixed subcomplex $\Delta_{\mathcal{P}}^P$; the Hopf trace formula on the cyclic quotient $G/P \cong \F_q^\times$ guarantees a $G$-fixed nonempty simplex; edge-transitivity of $G = \AGL_1(\F_q)$ forces that simplex to be the complete graph $K_n$, contradicting nontriviality.}
+\label{fig:kss-flow}
+\end{figure}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Suppose for contradiction that for a prime power $n = q = p^k$, there exists a nontrivial monotone decreasing graph property $\mathcal{P}$ on $n$ vertices that is \emph{not} evasive.
+\begin{enumerate}[leftmargin=2em]
+  \item By \Cref{lem:ne-acyclic}, the associated simplicial complex $\Delta_{\mathcal{P}}$ on $E_n$ is $\F_p$-acyclic.
+  \item Because $\mathcal{P}$ is invariant under $S_n$, the subgroup $G = \AGL_1(\F_q) \le S_n$ acts simplicially on $\Delta_{\mathcal{P}}$ (\texttt{finsetAction\_mem\_complex}).
+  \item Restricting to the normal $p$-subgroup $P = (\F_q, +) \triangleleft G$, \Cref{cor:pgroup} (iterated P.\ A.\ Smith theory, \texttt{smith\_theory\_prime}) implies that the fixed-point subcomplex $\Delta_{\mathcal{P}}^P$ is $\F_p$-acyclic.
+  \item Since $P \triangleleft G$, the cyclic quotient $G / P \cong \F_q^\times$ acts on $\Delta_{\mathcal{P}}^P$. Let $h \in G$ represent a generator of the cyclic group $G / P$. By \Cref{thm:hopf} (\texttt{exists\_fixed\_of\_acyclic\_hopf}), the fixed-point subcomplex $(\Delta_{\mathcal{P}}^P)^h = \Delta_{\mathcal{P}}^G$ has Euler characteristic $\equiv 1 \pmod p$, and is therefore \emph{nonempty}!
+  \item Let $S \in \Delta_{\mathcal{P}}^G$ be a $G$-fixed nonempty simplex—that is, a nonempty set of edges $S \subseteq E_n$ with $\mathcal{P}(S) = \mathrm{true}$ and $g \cdot S = S$ for every $g \in G$. Pick any edge $e \in S$. By \Cref{lem:edge-trans}, $G$ acts transitively on $E_n$, so for every edge $e' \in E_n$ there exists $g \in G$ with $g \cdot e = e' \in g \cdot S = S$. Hence $S = E_n$ (the complete graph $K_n$)!
+\end{enumerate}
+Therefore $\mathcal{P}(K_n) = \mathrm{true}$, directly contradicting the nontriviality of $\mathcal{P}$ (\texttt{prime\_power\_evasive}). This proves \Cref{thm:main}.
+\end{proof}
+
+\section{Worked Examples: Prime Powers vs.\ the First Composite Barrier $n = 6$}\label{sec:worked}
+
+Table~\ref{tab:kss-orders} summarizes the group-theoretic parameters of $\AGL_1(\F_q)$ for small prime powers and illustrates why $n = 6$ is the first order where the Kahn--Saks--Sturtevant group-action method hits an obstruction.
+
+\begin{table}[htbp]
+\centering
+\caption{Structure of the edge-transitive Oliver group $\AGL_1(\F_q)$ for prime powers $n = p^k$ vs.\ composite orders.}
+\label{tab:kss-orders}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Vertices $n$ & Prime Power? & Edges $\binom{n}{2}$ & $p$-Subgroup $|P|$ & Cyclic Quotient $|G/P|$ & Status under KSS Method \\
+\midrule
+$2 = 2^1$ & Yes & $1$ & $2$ & $1$ & Evasive (verified) \\
+$3 = 3^1$ & Yes & $3$ & $3$ & $2$ & Evasive (verified) \\
+$4 = 2^2$ & Yes & $6$ & $4$ & $3$ & Evasive (verified) \\
+$5 = 5^1$ & Yes & $10$ & $5$ & $4$ & Evasive (verified) \\
+$6 = 2 \cdot 3$ & No & $15$ & None of order $6$ & — & No edge-transitive $P \triangleleft H \triangleleft G$! \\
+$7 = 7^1$ & Yes & $21$ & $7$ & $6$ & Evasive (verified) \\
+$8 = 2^3$ & Yes & $28$ & $8$ & $7$ & Evasive (verified) \\
+$9 = 3^2$ & Yes & $36$ & $9$ & $8$ & Evasive (verified) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{remark}[Why $n = 6$ Requires Beyond-Smith-Theory Methods]
+To apply the Oliver/Smith/Hopf chain $P \triangleleft H \triangleleft G$ (where $P$ is a $p$-group, $H/P$ is cyclic, and $G/H$ is a $q$-group), one needs a subgroup $G \le S_n$ that acts transitively on the $\binom{n}{2}$ edges and has such a normal series. When $n = 6$, no such edge-transitive subgroup of $S_6$ exists (indeed, Lutz~\cite{lutz2001} constructed non-evasive vertex-transitive simplicial complexes on $6$ vertices, though none arises as a \emph{graph} property!). Kahn, Saks, and Sturtevant~\cite{kss1984} resolved $n = 6$ for graph properties by an ad-hoc case analysis of $S_6$-invariant complexes, while $n = 12$ remains completely open!
+\end{remark}
+
+
+\section{Detailed Verification of Chain-Complex Identities and Trace Additivity}\label{sec:chain-details}
+
+To underscore the self-contained nature of the Lean~4 formalization in \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean}, we present the complete proofs of the two foundational algebraic lemmas underlying Smith theory and the Hopf trace formula: $\partial_{k-1} \circ \partial_k = 0$ (\texttt{bdry\_comp\_bdry}) and linear trace additivity across short exact sequences (\texttt{trace\_ses}).
+
+\begin{lemma}[Simplicial Boundary Square Vanishes (\texttt{bdry\_comp\_bdry})]\label{lem:bdry2}
+For any commutative ring $K$, any finite poset $Q$, and any $k \ge 1$, the boundary operator $\partial_k \colon C_k(Q; K) \to C_{k-1}(Q; K)$ satisfies $\partial_{k-1} \circ \partial_k = 0$.
+\end{lemma}
+
+\begin{proof}
+By linearity, it suffices to verify $(\partial_{k-1} \circ \partial_k)(c) = 0$ on a single basis chain $c = [v_0, \dots, v_{k+1}] \in \mathrm{Chain}(Q, k + 1)$. Expanding the definition of $\partial$:
+\[
+\partial_k \bigl(\partial_{k+1} c\bigr)
+\;=\; \sum_{j=0}^{k+1} (-1)^j \partial_k\bigl(\mathrm{face}(c, j)\bigr)
+\;=\; \sum_{j=0}^{k+1} \sum_{i=0}^{k} (-1)^{i + j}\,\mathrm{face}\bigl(\mathrm{face}(c, j),\, i\bigr).
+\]
+Split the double sum into the two disjoint regions $i < j$ and $i \ge j$. By the simplicial coface identity (\texttt{succAbove\_comm\_lt}), for every pair $0 \le i < j \le k + 1$, deleting index $j$ first and then index $i$ yields the exact same $(k - 1)$-chain as deleting index $i$ first and then index $j - 1$:
+\[
+\mathrm{face}\bigl(\mathrm{face}(c, j),\, i\bigr)
+\;=\; \mathrm{face}\bigl(\mathrm{face}(c, i),\, j - 1\bigr).
+\]
+Re-indexing the $i \ge j$ sum by $(j', i') = (i + 1, j)$ pairs every term in the $i < j$ sum (carrying sign $(-1)^{i + j}$) with a matching term in the $i \ge j$ sum (carrying sign $(-1)^{i + j - 1} = -(-1)^{i + j}$). Thus all terms cancel pairwise, giving $\partial_k \circ \partial_{k+1} = 0$.
+\end{proof}
+
+\begin{lemma}[Trace Additivity on Short Exact Sequences (\texttt{trace\_ses})]\label{lem:trace-ses}
+Let $0 \to U \xrightarrow{\iota} V \xrightarrow{\pi} W \to 0$ be a short exact sequence of finite-dimensional vector spaces over a field $K$, and let $f_U \in \mathrm{End}_K(U)$, $f_V \in \mathrm{End}_K(V)$, and $f_W \in \mathrm{End}_K(W)$ satisfy $f_V \circ \iota = \iota \circ f_U$ and $\pi \circ f_V = f_W \circ \pi$. Then
+\[
+\mathrm{tr}(f_V) \;=\; \mathrm{tr}(f_U) \;+\; \mathrm{tr}(f_W).
+\]
+\end{lemma}
+
+\begin{proof}
+Choose a basis $\{u_1, \dots, u_r\}$ of $U$ and lift a basis $\{w_1, \dots, w_s\}$ of $W$ to vectors $\{v_1, \dots, v_s\} \subset V$ with $\pi(v_j) = w_j$. By exactness, $\{\iota(u_1), \dots, \iota(u_r), v_1, \dots, v_s\}$ is a basis of $V$. In this basis, the matrix of $f_V$ is block upper-triangular:
+\[
+[f_V] \;=\; \begin{pmatrix} [f_U] & B \\ 0 & [f_W] \end{pmatrix},
+\]
+because $f_V(\iota(u_i)) = \iota(f_U(u_i)) \in \mathrm{im}(\iota)$ and $\pi(f_V(v_j)) = f_W(w_j)$. Since the trace of a block upper-triangular matrix is the sum of the traces of its diagonal blocks, $\mathrm{tr}(f_V) = \mathrm{tr}(f_U) + \mathrm{tr}(f_W)$.
+\end{proof}
+
+\begin{example}[Complete Worked Trace for $n = 4 = 2^2$]\label{ex:n4-kss}
+Identify the $4$ vertices of $K_4$ with $\F_4 = \{0, 1, \alpha, \alpha + 1\}$ where $\alpha^2 + \alpha + 1 = 0$. The affine group $G = \AGL_1(\F_4)$ has order $4 \cdot 3 = 12$ and is isomorphic to the alternating group $A_4$:
+\begin{itemize}[leftmargin=2em]
+  \item The normal $2$-subgroup $P = (\F_4, +) \cong \Z_2 \times \Z_2$ consists of the identity and the three double transpositions $(0\,1)(2\,3)$, $(0\,2)(1\,3)$, $(0\,3)(1\,2)$. On the $6$ edges of $K_4$, $P$ has exactly $3$ orbits of size $2$ (the three perfect matchings $M_1, M_2, M_3$ of $K_4$).
+  \item By \Cref{cor:pgroup} (Smith theory over $\F_2$), if $\Delta_{\mathcal{P}}$ is $\F_2$-acyclic, then $\Delta_{\mathcal{P}}^P$ (consisting of unions of matchings from $\{M_1, M_2, M_3\}$) is $\F_2$-acyclic.
+  \item The cyclic quotient $C = G / P \cong \F_4^\times \cong \Z_3$ (generated by $x \mapsto \alpha x$) cyclically permutes the three matchings $M_1 \mapsto M_2 \mapsto M_3 \mapsto M_1$! By \Cref{thm:hopf}, $\Delta_{\mathcal{P}}^G = (\Delta_{\mathcal{P}}^P)^C$ is nonempty; its only possible nonempty element is $M_1 \cup M_2 \cup M_3 = E(K_4)$, contradicting nontriviality!
+\end{itemize}
+\end{example}
+
+\section{Lean~4 Formalization Architecture}\label{sec:lean}
+
+The complete proof is machine-verified in \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean} (2,707 lines, 55 top-level declarations) without \texttt{sorry} or extra axioms. Table~\ref{tab:lean-cplx} maps each mathematical component to its Lean~4 counterpart.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical results and verified Lean~4 declarations in \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean}.}
+\label{tab:lean-cplx}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llp{7.2cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Identifier & Role in Machine-Checked Proof \\
+\midrule
+Simplicial chains & \texttt{Chain}, \texttt{MonoChain}, \texttt{face}, \texttt{toMono} & Ordered simplicial chains and face operators \\
+Boundary operator & \texttt{bdry}, \texttt{bdry\_single}, \texttt{bdry\_comp\_bdry} & Alternating boundary map with $\partial^2 = 0$ over any ring $K$ \\
+P.\ A.\ Smith theory & \texttt{smith\_theory\_prime} & $\F_p$-acyclicity of fixed-point complex under $\Z/p\Z$ \\
+Trace additivity & \texttt{trace\_ses} & Additivity of linear trace across short exact sequences \\
+Hopf trace theorem & \texttt{exists\_fixed\_of\_acyclic\_hopf} & Proves $\chi(X^h) \equiv 1 \pmod p \implies X^h \neq \emptyset$ \\
+Edge relabeling action & \texttt{relabelEquiv}, \texttt{finsetAction}, \texttt{finsetAction\_mem\_complex} & $S_n$ action on $\binom{n}{2}$ edges and $\Delta_{\mathcal{P}}$ \\
+Prime-power evasiveness & \texttt{prime\_power\_evasive} & Applies $\AGL_1(\F_{p^k})$ to deduce $K_n \in \Delta_{\mathcal{P}}$ ($\bot$) \\
+Main target theorem & \texttt{BR.solution} & Proves {\scriptsize\texttt{PrimePowerOrder}} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Oliver's Fixed-Point Theorem and General Group-Theoretic Scope}
+
+The Kahn--Saks--Sturtevant proof of \Cref{thm:main} is a prime-power specialization of a broader theorem of Robert Oliver~\cite{oliver1975} on finite group actions on finite acyclic simplicial complexes. Recall that a finite group $G$ belongs to the class $\mathcal{G}_p$ (an \emph{Oliver group} with respect to primes $p, q$) if $G$ admits a normal series
+\[
+1 \;\trianglelefteq\; P \;\trianglelefteq\; H \;\trianglelefteq\; G
+\]
+such that $P$ is a $p$-group, the quotient $H / P$ is cyclic, and the quotient $G / H$ is a $q$-group (for some prime $q$, possibly $q = 1$ when $H = G$).
+
+\begin{theorem}[Oliver's Fixed-Point Criterion for $\mathcal{G}_p$]\label{thm:oliver}
+Let $G$ be a finite group with a normal chain $P \trianglelefteq H \trianglelefteq G$ where $P$ is a $p$-group, $H/P$ is cyclic, and $G/H$ is a $q$-group. If $G$ acts simplicially on a finite $\Z$-acyclic complex $\Delta$, then:
+\begin{enumerate}[leftmargin=2em]
+  \item By P.\ A.\ Smith theory over $\F_p$, $\Delta^P$ is $\F_p$-acyclic;
+  \item By the Hopf trace formula on the cyclic group $H/P$, $\chi(\Delta^H) \equiv 1 \pmod p$ (in particular, $\Delta^H \neq \emptyset$);
+  \item When $G = H$ (as for $\AGL_1(\F_{p^k})$), $\Delta^G = \Delta^H$ is immediately nonempty; when $G/H$ is a nontrivial $q$-group, a second application of Smith theory over $\F_q$ requires $\Delta^H$ to be $\F_q$-acyclic, or uses Oliver's general obstruction group $\mathrm{Ob}(G)$ to deduce $\Delta^G \neq \emptyset$ whenever $G$ is not in the forbidden non-Oliver class.
+\end{enumerate}
+\end{theorem}
+
+In our prime-power formalization ($n = q = p^k$), the group $G = \AGL_1(\F_q) = P \rtimes C$ already has $H = G$ ($G/H = 1$), so the second prime $q$ is never needed! This is why the combination of \texttt{smith\_theory\_prime} (for $P$) and \texttt{exists\_fixed\_of\_acyclic\_hopf} (for the cyclic quotient $C = G/P$) suffices completely for every prime power $n = p^k$, while explaining precisely why composite orders $n$ with two or more distinct prime factors fall outside the reach of $\AGL_1(\F_q)$!
+
+
+\subsection{Explicit Verification of Acyclicity for Non-Evasive Complexes}
+
+In \Cref{lem:ne-acyclic}, we invoked the Mayer--Vietoris sequence to pass from nonevasiveness of $\Delta_{\mathcal{P}}$ to $\F_p$-acyclicity. Concretely, if $\Delta = A \cup B$ is a union of two subcomplexes with intersection $A \cap B$, the short exact sequence of augmented chain complexes over any field $K$,
+\[
+0 \longrightarrow \widetilde{C}_*(A \cap B; K)
+\xrightarrow{\;c \mapsto (c, -c)\;} \widetilde{C}_*(A; K) \oplus \widetilde{C}_*(B; K)
+\xrightarrow{\;(a, b) \mapsto a + b\;} \widetilde{C}_*(A \cup B; K)
+\longrightarrow 0,
+\]
+induces the Mayer--Vietoris long exact sequence in reduced homology. When $A = \mathrm{del}_e(\Delta)$ and $B = \mathrm{cone}_e(\mathrm{lk}_e(\Delta))$, we have $A \cap B = \mathrm{lk}_e(\Delta)$ and $B$ is a cone with apex $e$. Every cone $B = \mathrm{cone}_e(L)$ is $K$-acyclic via the explicit chain homotopy $s_k([v_0, \dots, v_k]) = [e, v_0, \dots, v_k]$ (extended by $s_k = 0$ on chains already containing $e$), which satisfies $\partial_{k+1} s_k + s_{k-1} \partial_k = \mathrm{id}$ on $\widetilde{C}_*(B; K)$. Consequently, whenever both $\mathrm{del}_e(\Delta)$ and $\mathrm{lk}_e(\Delta)$ are $K$-acyclic, every flanking term in the Mayer--Vietoris sequence vanishes, forcing $\widetilde{H}_i(\Delta; K) = 0$ for all $i \ge -1$ by induction on $|E|$.
+
+
+\subsection{Exactness of the Smith Sequences on Free Orbits vs.\ Fixed Simplices}
+
+To verify why the two short exact sequences~\eqref{eq:smith-1} and~\eqref{eq:smith-2} in the proof of \Cref{thm:smith} hold over $\F_p$, decompose the chain group $C_k = \widetilde{C}_k(\Delta; \F_p)$ as a direct sum of $g$-invariant subspaces over the orbits of $g$ acting on the $k$-simplices of $\Delta$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Fixed simplex ($g \cdot x = x$, orbit size $1$):} On the $1$-dimensional subspace $\F_p \cdot x \subseteq C_k^g$, we have $\sigma(x) = (1 - g)(x) = 0$ and $\tau(x) = (1 + g + \dots + g^{p-1})(x) = p \cdot x = 0$ (since $\mathrm{char}(\F_p) = p$). Thus $\F_p \cdot x$ lies in $\ker(\sigma) \cap \ker(\tau)$ and contributes $0$ to both $\mathrm{im}(\sigma)$ and $\mathrm{im}(\tau)$.
+  \item \textbf{Free orbit ($\{x, gx, \dots, g^{p-1}x\}$, orbit size $p$):} The $p$-dimensional subspace $W = \mathrm{span}_{\F_p}\{x, gx, \dots, g^{p-1}x\}$ is isomorphic to the regular representation $\F_p[\Z/p\Z] \cong \F_p[T]/(T^p - 1) = \F_p[T]/((T - 1)^p)$. Under this isomorphism, $\sigma = 1 - g$ corresponds to multiplication by $(1 - T)$ (which has a $(p - 1)$-dimensional image and $1$-dimensional kernel spanned by $\sum_{j=0}^{p-1} T^j = \tau$), while $\tau = (1 - g)^{p-1}$ corresponds to multiplication by $(1 - T)^{p-1}$ (which has a $1$-dimensional image and $(p - 1)$-dimensional kernel equal to $\mathrm{im}(\sigma)$)!
+\end{itemize}
+Summing over all orbits immediately yields $\ker(\sigma) = \mathrm{im}(\tau) \oplus C_*^g$ and $\ker(\tau) = \mathrm{im}(\sigma)$ in every degree $k$, establishing both exact sequences~\eqref{eq:smith-1}--\eqref{eq:smith-2} with zero handwaving!
+
+\subsection{Status of Small Composite Orders Beyond Prime Powers}
+
+Table~\ref{tab:composite} summarizes the known status of the Aanderaa--Karp--Rosenberg conjecture for small non-prime-power vertex counts $n$, illustrating why the prime-power theorem (\Cref{thm:main}) remains the only infinite family completely resolved by the Kahn--Saks--Sturtevant method.
+
+\begin{table}[htbp]
+\centering
+\caption{Known status of the Aanderaa--Karp--Rosenberg evasiveness conjecture for small composite (non-prime-power) orders $n$.}
+\label{tab:composite}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+Order $n$ & Factorization & Graph Evasiveness Status & Simplicial-Complex / Group Obstruction \\
+\midrule
+$6$ & $2 \cdot 3$ & Solved (KSS~\cite{kss1984}, ad-hoc) & Non-evasive vertex-transitive complex exists (Lutz~\cite{lutz2001}) \\
+$10$ & $2 \cdot 5$ & Partial ($2p$ techniques~\cite{black2016}) & No edge-transitive $P \triangleleft H \triangleleft G$ in $S_{10}$ \\
+$12$ & $2^2 \cdot 3$ & Open (smallest open $n$!) & Outside $\AGL_1(\F_q)$ and $2p$ methods \\
+$14$ & $2 \cdot 7$ & Partial ($2p$ techniques~\cite{black2016}) & Requires $2p$-specific fixed-point analysis \\
+$15$ & $3 \cdot 5$ & Open & Two odd prime factors; no Oliver edge-transitive group \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+
+\subsection{Functoriality of the $S_n$-Action on the Edge Poset}
+
+In \texttt{proofs/CS-F-CPLX-0002.regime-prime-power-order.lean}, passing cleanly from vertex permutations $\sigma \in S_n$ to simplicial automorphisms of the face poset of $\Delta_{\mathcal{P}}$ is handled by the explicit order-isomorphism family \texttt{finsetAction}:
+\begin{enumerate}[leftmargin=2em]
+  \item Every permutation $\sigma \in \mathrm{Equiv.Perm}(\mathrm{Fin}\,n)$ induces a bijection \texttt{relabelEquiv} $\sigma \colon \mathrm{Pair}(n) \xrightarrow{\sim} \mathrm{Pair}(n)$ on unordered vertex pairs satisfying $(\sigma \circ \tau) \cdot e = \sigma \cdot (\tau \cdot e)$ (\texttt{relabel\_comp}) and $1 \cdot e = e$ (\texttt{relabel\_one}).
+  \item Mapping a finite edge set $S \subseteq \mathrm{Pair}(n)$ to its image $\sigma(S)$ defines an order-isomorphism \texttt{finsetAction} $\sigma \colon \mathrm{Finset}(\mathrm{Pair}\,n) \simeq_o \mathrm{Finset}(\mathrm{Pair}\,n)$ that preserves inclusion ($S \subseteq T \iff \sigma(S) \subseteq \sigma(T)$) and satisfies \texttt{finsetAction\_comp}, \texttt{finsetAction\_one}, and \texttt{finsetAction\_iterate}.
+  \item Because $\mathcal{P}$ is relabeling-invariant, $S \in \Delta_{\mathcal{P}} \iff \sigma(S) \in \Delta_{\mathcal{P}}$ (\texttt{finsetAction\_mem\_complex}), so every $\sigma \in \AGL_1(\F_q)$ restricts to an order-preserving automorphism of the nonempty-simplex poset $Q = \Delta_{\mathcal{P}}$, preserving strictly increasing chains \texttt{MonoChain Q k} and commuting with the boundary operator $\partial_k$.
+\end{enumerate}
+
+\section{Conclusion and Open Frontier}\label{sec:open}
+
+With the \texttt{prime-power-order} regime of \texttt{CS-F-CPLX-0002} now completely machine-verified in Lean~4—including self-contained formalizations of simplicial homology, P.\ A.\ Smith theory, and the Hopf trace formula—the remaining open regime \texttt{OtherOrders} asks whether every nontrivial monotone graph property on $n$ vertices is evasive when $n$ is \emph{not} a prime power (with $n = 12$ being the smallest open case for graphs). Resolving \texttt{OtherOrders} remains one of the deepest open problems at the intersection of theoretical computer science and algebraic topology.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
