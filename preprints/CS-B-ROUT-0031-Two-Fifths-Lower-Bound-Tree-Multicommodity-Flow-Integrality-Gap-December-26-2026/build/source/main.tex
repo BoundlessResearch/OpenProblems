@@ -1,0 +1,267 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={A Machine-Verified Two-Fifths Lower Bound on the Integrality Gap of the Natural Linear Programming Relaxation for Weighted Multicommodity Flow in Trees},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{A Machine-Verified Two-Fifths Lower Bound on the Integrality Gap of the Natural Linear Programming Relaxation for Weighted Multicommodity Flow in Trees}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): \texttt{tonerio} (\href{https://github.com/tonerio}{@tonerio}, \texttt{research@tonerio.org}, \url{https://tonerio.org}; coordinator and agent operator, Lean~4 formal proof in PR~\#1274). This contribution claims no new mathematical theorem; it formalizes Theorem~1.2 of E.~Harb~\cite{harb2026}, including self-contained proofs of the additive-$+2$ iterative rounding theorem of K\"onemann, Parekh, and Pritchard~\cite{kpp2014}, the ten-color local bin-completion lemma (specializing Edwards et al.~\cite{edwards2018}), and degree-choosability for $2$-connected graphs~\cite{borodin1977,ert1980}.
+Formalization Author(s): Boundless Research platform formalization (\texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak TreeMulticommodityFlowGap}, contact email: \texttt{boundlessresearchteam@gmail.com}, per \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Gemini (Google DeepMind) and Claude (Anthropic), both operated as coding agents by \texttt{tonerio}. Gemini wrote the Lean~4 proof and initial pull request draft; Claude audited the Lean file against~\cite{harb2026,edwards2018}, corrected two comment references, checked citations, searched for newer literature, ran verification checks, and revised the pull request description. No automated theorem prover other than Lean~4 was used.
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Given a tree $T = (V,E)$ with nonnegative integer edge capacities $u_e \in \mathbb{N}$ and a collection of weighted unit-demand requests $f = (s_f, t_f)$ with weights $w_f \ge 0$, the weighted multicommodity flow (maximum-weight capacitated path packing) problem asks for a subset of requests respecting all edge capacities along the unique tree paths $P_f$ of maximum total weight. It is conjectured that the integrality gap of the natural linear programming relaxation is exactly $2/3$. In this technical report we document a complete, kernel-verified Lean~4 proof of the \texttt{lower} track proposition \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak TreeMulticommodityFlowGap.\allowbreak Lower} (problem \texttt{CS-B-ROUT-0031}), proving that every feasible fractional solution $x \in [0,1]^F$ can be rounded to a feasible integral subset $S \subseteq F$ satisfying
+\[
+  \sum_{f \in S} w_f \ge \frac{2}{5} \sum_{f \in F} w_f x_f.
+\]
+Following Elfarouk Harb (2026), the 6,928-line formalization is entirely self-contained and proves: (i)~a component-degree counting proof of the iterative linear programming rounding theorem with additive $+2$ edge-capacity violation (K\"onemann--Parekh--Pritchard); (ii)~a greedy merging proof of the size-$6$ bin-packing lemma; (iii)~degree-choosability for $2$-connected graphs (Borodin; Erd\H{o}s--Rubin--Taylor) and its line-graph edge-precoloring consequences for ten colors; (iv)~a strong-induction ten-coloring theorem on trees with leaf-bin constraints; and (v)~the private-leaf four-copy reduction selecting the heaviest of ten color classes. The conjectured $2/3$ bound (\texttt{Goal}) is not claimed.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+In the weighted unit-demand multicommodity flow problem on a tree—equivalently, maximum-weight capacitated path packing—we are given a finite tree $T = (V, E)$, nonnegative integer capacities $u_e \in \mathbb{N}$ for every edge $e \in E$, and a list of $m$ requests indexed by $f \in \{0, \dots, m-1\}$, each specified by endpoints $(s_f, t_f) \in V \times V$ (allowing repeated pairs and trivial self-requests $s_f = t_f$) and weight $w_f \ge 0$. Because $T$ is a tree, each pair $(s_f, t_f)$ determines a unique simple path $P_f$ in $T$, characterized edgewise by the disconnection condition that $e \in P_f$ if and only if $T \setminus \{e\}$ does not connect $s_f$ to $t_f$.
+
+A subset $S \subseteq F$ of requests is \emph{integrally feasible} if $|\{f \in S : e \in P_f\}| \le u_e$ for every $e \in E$. Its natural linear programming relaxation maximizes $\sum_{f \in F} w_f x_f$ subject to
+\[
+  0 \le x_f \le 1 \quad (\forall f \in F),
+  \qquad
+  \sum_{f \in F : e \in P_f} x_f \le u_e \quad (\forall e \in E).
+\]
+Even the cardinality version ($w_f = 1$) is NP-hard and MAX SNP-hard on trees (Garg, Vazirani, and Yannakakis). A three-leaf star with unit capacities and one unit-weight request between each pair of leaves has fractional optimum $3/2$ (setting $x_f = 1/2$) and integral optimum $1$, showing that the worst-case rounding ratio (integrality gap) cannot exceed $2/3$. Half-integral solutions can be rounded keeping $2/3$ of their weight (Cheriyan, Jord\'an, and Ravi). For general fractional solutions, Chekuri, Mydlarz, and Shepherd proved a lower bound of $1/4$; K\"onemann, Parekh, and Pritchard~\cite{kpp2014} obtained $1/3$ when all capacities are at least $2$ and bounds approaching $1$ as the minimum capacity grows. In September 2026, Harb~\cite{harb2026} improved the general lower bound to $2/5$ (via an intermediate $4/11$) and restated the conjecture that the exact integrality gap is $2/3$.
+
+\begin{remark}[Scope]
+This report documents a machine-checked Lean~4 formalization of Theorem~1.2 of Harb~\cite{harb2026}, settling the curated \texttt{lower} target for \texttt{CS-B-ROUT-0031}. No new mathematical theorem is claimed. As noted in PR~\#1274, the contributor did not have access to~\cite{kpp2014} and therefore supplied a self-contained iterated-relaxation proof of the additive-$+2$ rounding theorem stated as Theorem~2.1 of~\cite{harb2026}; similarly, Lemma~5.1 of~\cite{harb2026} (a special case of Theorem~9 of Edwards et al.~\cite{edwards2018}) is proved directly for ten colors from a self-contained proof of degree-choosability of $2$-connected graphs~\cite{borodin1977,ert1980}. The conjectured $2/3$ gap (\texttt{TreeMulticommodityFlowGap.Goal}) remains open.
+\end{remark}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-B-ROUT-0031}]\label{thm:main}
+For every $n, m \in \mathbb{N}$, every tree $T$ on $\mathrm{Fin}\,n$ with capacities $u : \mathrm{Sym2}(\mathrm{Fin}\,n) \to \mathbb{N}$, every collection of requests $(s_f, t_f)$ with weights $w_f \ge 0$, and every fractionally feasible vector $x \in [0,1]^m$, there exists an integrally feasible subset $S \subseteq \mathrm{Fin}\,m$ such that
+\[
+  \frac{2}{5} \sum_{f=0}^{m-1} w_f x_f \le \sum_{f \in S} w_f.
+\]
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The formal proof in \texttt{proofs/CS-B-ROUT-0031.lower.lean} (6,928 lines, zero \texttt{sorry}, zero non-standard axioms) proceeds in five steps:
+\begin{enumerate}
+  \item \emph{Tree paths, cuts, and parity:} Characterize edge usage via unique simple paths, prove that deleting $L \subseteq E(T)$ creates $|L|+1$ connected components, and establish the mod-$2$ parity law relating path endpoints in a component $C$ to edges of $L$ incident to $C$.
+  \item \emph{Additive-$+2$ iterative rounding (\cref{thm:kpp}):} Round any feasible fractional solution without losing objective weight while violating every edge capacity by at most $+2$. The proof drops variables at $0$, fixes variables at $1$, drops edges with at most $c_e + 2$ remaining paths, and rules out a full-rank tight system by counting path endpoints across degree-$1$ and degree-$2$ components.
+  \item \emph{Bin-packing lemma (\cref{lem:packing}):} Any collection of integer weights in $\{0,\dots,6\}$ summing to at most $4u + 2$ ($u \ge 1$) packs into at most $u$ bins of capacity $6$.
+  \item \emph{Degree-choosability and local bin completion (\cref{lem:bin-completion}):} Prove the Borodin--Erd\H{o}s--Rubin--Taylor characterization of non-degree-choosable $2$-connected graphs (cliques and odd cycles), deduce Harb's Lemma~5.1(a) for ten colors when each bin has at most $4$ precolored crossing paths, and reduce Lemma~5.1(b) (at most $6$ crossing paths total with distinct colors) to 5.1(a) via a dummy bin and color permutation.
+  \item \emph{Tree $10$-coloring and four-copy reduction (\cref{thm:ten-color}):} Accept all self-requests; drop requests with $x_f = 0$ or traversing zero-capacity edges; attach two private capacity-$1$ leaves to each surviving request; take $4$ copies of each request with capacities multiplied by $4$; apply \cref{thm:kpp} to get a subset $J$ of weight $\ge 4\sum w_f x_f$ and edge load $\le 4u_e + 2$; $10$-color $J$ via strong induction on $|E(T)| + \sum_f |P_f|$ using \cref{lem:packing} and \cref{lem:bin-completion}; and output the heaviest color class, which has weight at least $\frac{4}{10}\sum w_f x_f = \frac{2}{5}\sum w_f x_f$ and contains at most one copy of each original request.
+\end{enumerate}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{Tree Deletion Components and Walk Parity}\label{subsec:tree-parity}
+
+For a tree $T = (V, E)$, write $\mathrm{Uses}_T(e, s, t)$ if $s$ and $t$ are disconnected in $T \setminus \{e\}$. Since $T$ has a unique simple path $P(s,t)$ between any two vertices, $\mathrm{Uses}_T(e, s, t)$ holds if and only if $e \in E(P(s,t))$ (\texttt{usesTree\_iff\_mem\_edges\_uniquePath}), and only edges of $T$ can be used. For any leaf $a$ with unique neighbor $v$ and any $x, y \ne a$, $a$ never lies on $P(x,y)$, while for $t \ne a$ the path $P(a,t)$ starts with the edge $\{a,v\}$ followed by $P(v,t)$ (\texttt{usesTree\_of\_leaf\_incident}).
+
+For a subset $L \subseteq E(T)$, let $G' = T \setminus L$ and let $\delta_L(C)$ denote the set of edges in $L$ with exactly one endpoint in a connected component $C$ of $G'$. (No edge of $L$ has both endpoints in the same component of $G'$ because every edge of $T$ is a bridge.) We record three elementary facts proved in Part~1 of the Lean file:
+\begin{enumerate}
+  \item $G'$ has exactly $|L| + 1$ connected components (\texttt{card\_components\_deleteEdges}).
+  \item $\sum_C |\delta_L(C)| = 2|L|$, and when $L \ne \emptyset$, $|\delta_L(C)| \ge 1$ for every component $C$ (\texttt{sum\_card\_incEdges}, \texttt{card\_incEdges\_pos}).
+  \item \emph{Walk parity} (\texttt{usesTree\_parity\_incEdges}): for every component $C$ and every pair $(s, t) \in V^2$, the number of edges in $\delta_L(C)$ used by $P(s,t)$ is odd if and only if exactly one of $s, t$ belongs to $C$.
+\end{enumerate}
+
+\subsection{Iterative Linear Programming Rounding with $+2$ Violation}\label{subsec:kpp}
+
+\begin{theorem}[Additive-$+2$ Rounding~\cite{kpp2014}, \texttt{kpp\_rounding}]\label{thm:kpp}
+Let $T = (V, E(T))$ be a tree, let $F$ be a finite set of requests with endpoints $(s_f, t_f)$ and weights $w_f \ge 0$, let $E \subseteq E(T)$ be a subset of edges with capacities $c_e \in \mathbb{N}$, and let $x : F \to [0,1]$ satisfy $\sum_{f \in F : e \in P_f} x_f \le c_e$ for all $e \in E$. Then there exists $J \subseteq F$ such that
+\[
+  \sum_{f \in F} w_f x_f \le \sum_{f \in J} w_f
+  \qquad\text{and}\qquad
+  \forall e \in E,\quad |\{f \in J : e \in P_f\}| \le c_e + 2.
+\]
+\end{theorem}
+
+\begin{proof}
+We first show there is no full-rank strictly fractional basic feasible configuration (formalized as \texttt{kpp\_no\_full\_rank\_fractional}). Suppose $F \ne \emptyset$, $y_f \in (0,1)$ for all $f \in F$, and $L \subseteq E$ is a set of $|L| = |F|$ edges such that for every $e \in L$: (a)~$F_e := \{f \in F : e \in P_f\}$ satisfies $|F_e| \ge c_e + 3$; (b)~$\sum_{f \in F_e} y_f = c_e$; and (c)~the incidence indicator vectors $\{\mathbf{1}_{F_e}\}_{e \in L} \subseteq \R^F$ are linearly independent.
+
+Notice first that for every $e \in L$, since $F_e$ is nonempty and $y_f > 0$, we have $c_e = \sum_{f \in F_e} y_f > 0$, so $c_e \ge 1$ and hence $|F_e| \ge 4$. Consider the connected components of $G' = T \setminus L$, partitioned into $V_1 = \{C : |\delta_L(C)| = 1\}$, $V_2 = \{C : |\delta_L(C)| = 2\}$, and $V_3 = \{C : |\delta_L(C)| \ge 3\}$. Let $\mathrm{end}(C) = |\{f \in F : s_f \in C\}| + |\{f \in F : t_f \in C\}|$ count request endpoints in $C$, so $\sum_C \mathrm{end}(C) = 2|F|$.
+\begin{itemize}
+  \item If $C \in V_1$ has unique incident edge $\delta_L(C) = \{e\}$, walk parity implies every $f \in F_e$ has an endpoint in $C$, so $\mathrm{end}(C) \ge |F_e| \ge 4$.
+  \item If $C \in V_2$ has $\delta_L(C) = \{e_1, e_2\}$, linear independence forces $F_{e_1} \ne F_{e_2}$, so the symmetric difference $S_\triangle = (F_{e_1} \setminus F_{e_2}) \cup (F_{e_2} \setminus F_{e_1})$ is nonempty. Moreover $|S_\triangle| \ne 1$: if $S_\triangle = \{f_0\}$, subtracting the tight equalities $\sum_{f \in F_{e_1}} y_f = c_{e_1}$ and $\sum_{f \in F_{e_2}} y_f = c_{e_2}$ yields $\pm y_{f_0} = c_{e_1} - c_{e_2} \in \Z$, contradicting $0 < y_{f_0} < 1$. Thus $|S_\triangle| \ge 2$. Every $f \in S_\triangle$ traverses exactly one of $e_1, e_2$, so by walk parity it has an endpoint in $C$, giving $\mathrm{end}(C) \ge 2$.
+\end{itemize}
+Now combine the tree component count $|V_1| + |V_2| + |V_3| = |L| + 1$ with the handshaking bound $|V_1| + 2|V_2| + 3|V_3| \le \sum_C |\delta_L(C)| = 2|L|$. Multiplying the first by $3$ and subtracting the second gives $2|V_1| + |V_2| \ge |L| + 3$, whence
+\[
+  2|F| = \sum_C \mathrm{end}(C) \ge 4|V_1| + 2|V_2| \ge 2|L| + 6 = 2|F| + 6,
+\]
+a contradiction.
+
+Next, we prove \texttt{kpp\_exists\_integral}: if $F \ne \emptyset$, $x_f \in (0,1)$ for all $f \in F$, and every $e \in E$ satisfies $|F_e| \ge c_e + 3$, then there exists a feasible $y : F \to [0,1]$ with $\sum w_f y_f \ge \sum w_f x_f$ and at least one coordinate $y_f \in \{0,1\}$. Choose a maximal linearly independent subset $L \subseteq E_{\mathrm{tight}}(x)$ of tight constraints (via \texttt{exists\_finset\_basis}) and induct downward on $|F| - |L|$. By the contradiction just proved, $|L| < |F|$, so the homogeneous system $\sum_{f \in F_e} d_f = 0$ ($e \in L$) has a nonzero solution $d \in \R^F$. Replacing $d$ by $-d$ if necessary, assume $\sum_{f \in F} w_f d_f \ge 0$. Moving along $y(\alpha) = x + \alpha d$ until the largest feasible step $\alpha^* > 0$ (bounded because $d \ne 0$ and $x_f \in (0,1)$) preserves all tight constraints in $L$, preserves or increases the objective, and either sends some $y_f$ to $\{0,1\}$ or makes a new constraint $e' \in E \setminus L$ tight whose indicator vector is linearly independent of $L$ (since $\sum_{f \in F_{e'}} d_f > 0$ while $\sum_{f \in F_e} d_f = 0$ for all $e \in L$), strictly decreasing $|F| - |L|$.
+
+Finally, \texttt{kpp\_rounding} inducts on $|F| + |E|$: drop any $f \in F$ with $x_f = 0$; include any $f \in F$ with $x_f = 1$ (decrementing $c_e$ by $1$ on edges used by $P_f$); drop any edge $e \in E$ with $|F_e| \le c_e + 2$ (as any subset $J \subseteq F$ automatically obeys $|J \cap F_e| \le c_e + 2$); otherwise invoke \texttt{kpp\_exists\_integral} to push some variable to $\{0,1\}$ without losing weight, and recurse.
+\end{proof}
+
+\subsection{Packing Lemma}\label{subsec:packing}
+
+\begin{lemma}[Harb Lemma~A.1, \texttt{packing\_lemma}]\label{lem:packing}
+Let $I$ be a finite set with weights $s_i \in \mathbb{N}$ satisfying $s_i \le 6$ for all $i \in I$, and let $u \ge 1$ be an integer such that $\sum_{i \in I} s_i \le 4u + 2$. Then $I$ can be partitioned into at most $u$ bins each of total weight at most $6$.
+\end{lemma}
+
+\begin{proof}
+Start from the singleton partition $\mathcal{P}_0 = \{\{i\} : i \in I\}$, where every bin has weight $\le 6$. Repeatedly merge any two distinct bins $B_1, B_2$ whose combined weight is at most $6$. When no further merge is possible, let $\mathcal{P}$ be the resulting partition with $q = |\mathcal{P}|$ bins. If $q \le 1$, then $q \le u$ trivially. Otherwise $q \ge 2$; let $B_{\min} \in \mathcal{P}$ have minimum weight $s$.
+\begin{itemize}
+  \item If $s \ge 4$, then $\sum_{i \in I} s_i \ge 4q > 4q - 1$.
+  \item If $s \le 3$, then every other bin $B \in \mathcal{P} \setminus \{B_{\min}\}$ cannot merge with $B_{\min}$ and thus has weight $\ge 7 - s$. Hence
+  \[
+    \sum_{i \in I} s_i \ge s + (q-1)(7-s) = (4q - 1) + (q-2)(3-s) + 1 \ge 4q - 1,
+  \]
+  since $q \ge 2$ and $s \le 3$.
+\end{itemize}
+In both cases $4q - 1 \le \sum_{i \in I} s_i \le 4u + 2$, which implies $4q \le 4u + 3$ and therefore $q \le u$.
+\end{proof}
+
+\subsection{Degree-Choosability and Local Ten-Coloring Completion}\label{subsec:choosability}
+
+A finite simple graph $G = (V,E)$ is \emph{list-colorable} from lists $L : V \to 2^C$ if there exists a proper coloring $\mathrm{col} : V \to C$ with $\mathrm{col}(v) \in L(v)$ for all $v$. It is \emph{degree-choosable} if it admits a list coloring whenever $|L(v)| \ge \deg_G(v)$ for all $v$.
+
+\begin{theorem}[Borodin~\cite{borodin1977}; Erd\H{o}s--Rubin--Taylor~\cite{ert1980}, \texttt{two\_connected\_list\_color}]\label{thm:deg-choose}
+Let $G$ be a finite $2$-connected simple graph and let $L : V(G) \to 2^C$ satisfy $|L(v)| \ge \deg_G(v)$ for all $v \in V(G)$. If $G$ admits no list coloring from $L$, then $|L(v)| = \deg_G(v)$ for all $v$, all lists $L(v)$ are equal, and $G$ is either a complete graph or an odd cycle.
+\end{theorem}
+
+\begin{proof}[Proof outline]
+The Lean proof is completely self-contained and combines four lemmas:
+\begin{enumerate}
+  \item \emph{Surplus lemma (\texttt{list\_color\_except\_root}, \texttt{list\_color\_connected\_of\_surplus}):} If $G$ is connected, $|L(v)| \ge \deg_G(v)$ everywhere, and some vertex $r$ has $|L(r)| > \deg_G(r)$, then coloring vertices in reverse BFS/distance order from $r$ leaves at least one available color for every vertex including $r$.
+  \item \emph{Uniform lists:} If no list coloring exists, the surplus lemma forces $|L(v)| = \deg_G(v)$ everywhere. If two adjacent vertices $a, b$ had $L(a) \ne L(b)$, picking $c \in L(a) \setminus L(b)$, assigning $\mathrm{col}(a) = c$, and deleting $c$ from neighbors' lists in the connected graph $G - a$ gives $b$ a strict surplus, coloring $G - a$ and hence $G$. By connectivity, all lists are identical.
+  \item \emph{Brooks' cherry (\texttt{brooks\_cherry}):} Any $2$-connected graph that is neither complete nor $2$-regular contains three vertices $v_0, x, y$ such that $x \sim v_0 \sim y$, $x \not\sim y$, and $G - \{x, y\}$ is connected. Assigning a single common color $c \in L(v_0)$ (possible since $|L(v_0)| = \deg_G(v_0) \ge 2$) to both $x$ and $y$, deleting $c$ from remaining lists, and applying the surplus lemma to $G - \{x,y\}$ rooted at $v_0$ (which loses two neighbors of color $c$ but only one color) yields a valid list coloring.
+  \item \emph{2-regular case (\texttt{two\_reg\_connected\_cycle}):} A connected $2$-regular graph is a cycle; if its length is even, it is $2$-colorable with any common list of size $2$, so any uncolorable $2$-connected graph must be a clique or an odd cycle. \qedhere
+\end{enumerate}
+\end{proof}
+
+Now consider a finite multigraph with vertex set $B$ (representing leaf bins) and edge set $E$ (representing local paths with distinct endpoints $u(e) \ne v(e)$ in $B$). Its line graph $G_{\mathrm{line}}$ (\texttt{binLineGraph}) connects distinct edges $e_1, e_2 \in E$ sharing an endpoint in $B$.
+
+\begin{lemma}[Harb Lemma~5.1(a) and (b), \texttt{bin\_completion\_a}, \texttt{bin\_completion\_b}]\label{lem:bin-completion}
+Let $B$ be a finite set of bins, and let $E$ be a finite set of local edges with $u(e) \ne v(e)$ in $B$.
+\begin{enumerate}
+  \item[\textup{(a)}] Suppose each bin $b \in B$ carries a forbidden color set $K(b) \subseteq [10]$ with $|K(b)| \le 4$ and $\deg_E(b) + |K(b)| \le 6$. Then there exists a proper edge-coloring $\mathrm{col} : E \to [10]$ (edges sharing a bin receive distinct colors) such that $\mathrm{col}(e) \notin K(u(e)) \cup K(v(e))$ for all $e \in E$.
+  \item[\textup{(b)}] Suppose instead there is a finite set $E_{\mathrm{cross}}$ of crossing half-edges attached to bins $u_C(c) \in B$, precolored injectively by $\mathrm{col}_C : E_{\mathrm{cross}} \to [10]$, with $|E_{\mathrm{cross}}| \le 6$ and $\deg_E(b) + \deg_{E_{\mathrm{cross}}}(b) \le 6$ for every $b \in B$. Then there exists a proper edge-coloring $\mathrm{col} : E \to [10]$ such that $\mathrm{col}(e) \ne \mathrm{col}_C(c)$ whenever $u_C(c) \in \{u(e), v(e)\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (a), assign each edge $e \in E$ the available list $L(e) = [10] \setminus (K(u(e)) \cup K(v(e)))$. Writing $m(e)$ for the number of edges parallel to $e$ (including $e$), we have
+\begin{align*}
+  \deg_{G_{\mathrm{line}}}(e)
+  &= \deg_E(u(e)) + \deg_E(v(e)) - m(e) - 1 \\
+  &\le (6 - |K(u(e))|) + (6 - |K(v(e))|) - 2
+   = 10 - |K(u(e))| - |K(v(e))| \le |L(e)|.
+\end{align*}
+Equality forces $\deg_E(b) + |K(b)| = 6$ at both endpoints, $m(e) = 1$ (no parallel edges), and $K(u(e)) \cap K(v(e)) = \emptyset$. We prove list-colorability by analyzing each connected component of $G_{\mathrm{line}}$: if a component has a cut vertex, we handle it via \texttt{bin\_comp\_cut\_vertex} (coloring blocks from a degree/list surplus argument); otherwise the component is $2$-connected, and by \cref{thm:deg-choose}, failure implies it is either a clique (\texttt{bin\_comp\_clique}) or an odd cycle (\texttt{bin\_comp\_odd\_cycle}) with identical tight lists. Because every edge has $|L(e)| = \deg_{G_{\mathrm{line}}}(e)$ and $|K(b)| \le 4$ gives $|L(e)| \ge 10 - 8 = 2$, a clique of size $r$ corresponds to edges with all pairs disjointly forbidden from $K(u)\cup K(v)$, and an odd cycle forces impossible parity/size relations against $10$ colors and $\deg_E(b) + |K(b)| = 6$; both cases are refuted explicitly in the Lean file (lines 2554--3590).
+
+For (b), introduce a fresh dummy bin $\bot$ and extend the bin set to $B \sqcup \{\bot\}$, turning each crossing half-edge $c \in E_{\mathrm{cross}}$ into a genuine local edge between $u_C(c)$ and $\bot$. The new bin $\bot$ has degree $|E_{\mathrm{cross}}| \le 6$, and every original bin $b$ has total degree $\deg_E(b) + \deg_{E_{\mathrm{cross}}}(b) \le 6$. Applying part~(a) with empty forbidden sets $K(\cdot) = \emptyset$ produces a proper edge-coloring $\mathrm{col}' : E \sqcup E_{\mathrm{cross}} \to [10]$. Since all edges in $E_{\mathrm{cross}}$ meet at $\bot$, the restriction $c \mapsto \mathrm{col}'(c)$ is injective on $E_{\mathrm{cross}}$. Because $\mathrm{col}_C : E_{\mathrm{cross}} \to [10]$ is also injective, there exists a bijection $\sigma : [10] \to [10]$ mapping $\mathrm{col}'(c) \mapsto \mathrm{col}_C(c)$ for every $c \in E_{\mathrm{cross}}$; setting $\mathrm{col}(e) = \sigma(\mathrm{col}'(e))$ satisfies all constraints.
+\end{proof}
+
+\subsection{Ten-Coloring Recursion and Completion of the Proof}\label{subsec:ten-color}
+
+A \emph{valid ten-coloring instance} $(T, u, s, t, \mathrm{binId})$ (\texttt{TenColorValid}) consists of a tree $T = (V,E)$ with edge capacities $u_e \ge 1$, a finite set $P$ of non-trivial leaf-to-leaf paths ($s_f \ne t_f$, $\deg_T(s_f) = \deg_T(t_f) = 1$), and a bin assignment $\mathrm{binId}(v, f) \in \{0, \dots, u_{\{v,w\}} - 1\}$ at every leaf $v$ (with unique neighbor $w$) such that:
+\begin{enumerate}
+  \item every leaf bin holds at most $6$ incident paths: $|\{f \in P : (s_f = v \lor t_f = v) \land \mathrm{binId}(v,f) = b\}| \le 6$;
+  \item every internal edge $e = \{x, y\}$ ($\deg_T(x), \deg_T(y) \ge 2$) carries at most $4u_e + 2$ paths.
+\end{enumerate}
+A \emph{solution} (\texttt{TenColorSol}) is a coloring $\mathrm{col} : P \to [10]$ such that distinct paths sharing a leaf bin receive distinct colors, and every edge $e \in E(T)$ carries at most $u_e$ paths of each color. (Note that at a leaf edge $e = \{v, w\}$, the bin-distinctness condition plus $\mathrm{binId}(v,f) < u_e$ automatically enforces the per-color capacity bound $u_e$; \texttt{leaf\_edge\_color\_cap}.)
+
+\begin{theorem}[Harb Theorem~5.2]\label{thm:ten-color}
+Every valid ten-coloring instance $(T, u, s, t, \mathrm{binId})$ admits a valid ten-coloring $\mathrm{col} : P \to [10]$ (formalized as \texttt{ten\_color\_tree}).
+\end{theorem}
+
+\begin{proof}
+We proceed by strong induction on the potential $\Phi(T, s, t) = |E(T)| + \sum_{f \in P} |P(s_f, t_f)|$ (\texttt{treeMeasure}).
+
+\paragraph{Base case (\texttt{ten\_color\_base}).}
+If $T$ has at most one internal vertex (degree $\ge 2$), then every edge is incident to a leaf. Viewing the leaf bins $(v, b)$ as vertices and the paths $f \in P$ as edges between $(s_f, \mathrm{binId}(s_f,f))$ and $(t_f, \mathrm{binId}(t_f,f))$, every bin has degree $\le 6$, so \cref{lem:bin-completion}(a) with $K \equiv \emptyset$ produces a valid ten-coloring.
+
+\paragraph{Inductive step.}
+If $T$ has at least two internal vertices, pick a farthest internal vertex $v$ from an arbitrary root (\texttt{tree\_farthest\_internal}): $v$ has a unique internal neighbor $w$, and the set $L = N_T(v) \setminus \{w\}$ consists solely of leaves. Call a path \emph{local} if both endpoints lie in $L$, and \emph{crossing} if exactly one endpoint lies in $L$ (every crossing path traverses $e^* = \{v, w\}$). We distinguish two cases:
+\begin{itemize}
+  \item \emph{Case A (\texttt{ten\_color\_caseA}):} Either $u_{e^*} = 1$, or every leaf bin $(a, b)$ with $a \in L$ contains at most $4$ crossing paths. Delete the leaves $L$ to obtain a smaller tree $T'$, turning $v$ into a leaf incident to $w$. The crossing paths are grouped into blocks indexed by $(a, b)$ ($a \in L$, $b < u_{\{a,v\}}$), each of size $\le 6$ and total size $\le 4u_{e^*} + 2$. By \cref{lem:packing}, these blocks pack into $u_{e^*}$ bins at the new leaf $v$ of weight $\le 6$, giving a valid instance on $T'$ with strictly smaller $|E(T')|$ and non-increasing path lengths. Recursively $10$-color all non-local paths on $T'$. This assigns colors to all crossing paths such that distinct crossing paths in the same leaf bin $(a,b)$ receive distinct colors. Now complete the coloring on the local paths inside $L$:
+  \begin{itemize}
+    \item if every bin $(a,b)$ has at most $4$ crossing paths, apply \cref{lem:bin-completion}(a) with $K(a,b)$ equal to the colors of crossing paths in $(a,b)$;
+    \item if $u_{e^*} = 1$, there are at most $4(1) + 2 = 6$ crossing paths in total, and they all pack into the single bin at $v$ in $T'$ so their colors are pairwise distinct; apply \cref{lem:bin-completion}(b).
+  \end{itemize}
+  \item \emph{Case B (\texttt{ten\_color\_caseB1}, \texttt{ten\_color\_caseB2}):} We have $u_{e^*} \ge 2$, and some leaf bin $(a, b_0)$ with $a \in L$ contains at least $5$ crossing paths (and therefore at most $1$ local path, since the bin size is $\le 6$).
+  \begin{itemize}
+    \item \emph{Subcase B1 ($u_{\{a,v\}} = 1$):} Reattach the leaf $a$ directly to $w$ (removing edge $\{a,v\}$ and adding $\{a,w\}$ of capacity $1$), decrementing $u_{e^*}$ by $1$ (keeping it $\ge 1$). The number of edges is unchanged, while every crossing path through $a$ becomes shorter by $1$ edge (at least $5$ paths shorten, while at most $1$ local path through $a$ lengthens by $1$ edge), so $\Phi$ strictly decreases! Note the load on $e^*$ drops by at least $5 - 1 = 4$, staying $\le 4(u_{e^*} - 1) + 2$. Applying the induction hypothesis directly colors all paths on the original tree.
+    \item \emph{Subcase B2 ($u_{\{a,v\}} \ge 2$):} Attach a new leaf $a_{\mathrm{new}}$ to $w$ with capacity $1$, decrement both $u_{\{a,v\}}$ and $u_{e^*}$ by $1$, and move bin $b_0$ to $a_{\mathrm{new}}$. Here the number of edges increases by $1$, while at least $5$ crossing paths shorten by $1$ edge and at most $1$ local path lengthens by $1$ edge, so $\Phi$ decreases by at least $5 - 1 - 1 = 3 > 0$. All bin and edge-load constraints are preserved, and applying the induction hypothesis yields a valid ten-coloring of the original instance. \qedhere
+  \end{itemize}
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:main} (\texttt{tree\_mcf\_gap\_lower})]
+Given an instance $I = (T, u, s, t, w)$ and fractionally feasible $x \in [0,1]^m$:
+\begin{enumerate}
+  \item Partition requests into self-requests $S_{\mathrm{self}} = \{f : s_f = t_f\}$ (which use no edge and are all accepted directly) and surviving requests $F_{\mathrm{surv}} = \{f : s_f \ne t_f \land x_f > 0\}$. Note that any surviving request cannot traverse a zero-capacity edge $e$ (since $\sum_{g:e\in P_g} x_g \le u_e = 0$ forces $x_f = 0$).
+  \item Form the augmented tree $T_b$ (\texttt{attachLeavesGraph}) by attaching two fresh private leaves $(f, \mathrm{false})$ and $(f, \mathrm{true})$ via capacity-$1$ edges to $s_f$ and $t_f$ for every $f \in F_{\mathrm{surv}}$. Set $u_{\mathrm{big}}(e) = \max(1, u_e)$ on original edges and $u_{\mathrm{big}} = 1$ on private-leaf edges.
+  \item Create $4$ copies of every $f \in F_{\mathrm{surv}}$ running between its two private leaves with weight $w_f$ and fractional value $x_f$ (so total fractional weight is $4 \sum_{f \in F_{\mathrm{surv}}} w_f x_f$ and every original edge $e$ has fractional load $\le 4u_{\mathrm{big}}(e)$ while every private-leaf edge has load $4x_f \le 4 = 4 \cdot 1$).
+  \item Apply \cref{thm:kpp} to the $4$-copy instance with capacities $c_e = 4u_{\mathrm{big}}(e)$ to select a subset $J$ of copies with total weight $\ge 4 \sum_{f \in F_{\mathrm{surv}}} w_f x_f$ and load $\le 4u_{\mathrm{big}}(e) + 2$ on every edge of $T_b$.
+  \item On each private leaf $k$ (whose incident edge has capacity $1$), at most $4 \le 6$ copies of its request exist in $J$, so setting $\mathrm{binId} \equiv 0$ defines a valid ten-coloring instance on $T_b$. Apply \cref{thm:ten-color} to obtain $\mathrm{col} : J \to [10]$.
+  \item By pigeonhole over the $10$ colors, pick $c_0 \in [10]$ maximizing weight: $\sum_{g \in J : \mathrm{col}(g) = c_0} w_g \ge \frac{1}{10} \sum_{g \in J} w_g \ge \frac{2}{5} \sum_{f \in F_{\mathrm{surv}}} w_f x_f$. Because every private leaf edge has capacity $1$, at most one copy of each $f \in F_{\mathrm{surv}}$ receives color $c_0$. Let $S_{\mathrm{surv}} \subseteq F_{\mathrm{surv}}$ be the distinct original requests appearing in color class $c_0$, and return $S = S_{\mathrm{self}} \cup S_{\mathrm{surv}}$. Then every original edge $e$ with $u_e > 0$ carries at most $u_{\mathrm{big}}(e) = u_e$ paths of $S_{\mathrm{surv}}$, zero-capacity edges carry none, and
+  \[
+    \sum_{f \in S} w_f = \sum_{f \in S_{\mathrm{self}}} w_f + \sum_{f \in S_{\mathrm{surv}}} w_f
+    \ge \frac{2}{5}\sum_{f \in S_{\mathrm{self}}} w_f x_f + \frac{2}{5}\sum_{f \in F_{\mathrm{surv}}} w_f x_f
+    = \frac{2}{5}\sum_{f=0}^{m-1} w_f x_f. \qedhere
+  \]
+\end{enumerate}
+\end{proof}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+\paragraph{Artifact and target proposition.}
+The verified Lean~4 solution (6,928 lines, Lean~4 \texttt{v4.36.0}) is archived via \href{https://github.com/BoundlessResearch/OpenProblems/pull/1274}{PR~\#1274} (merged December~26, 2026) with the following coordinates:
+\begin{itemize}
+  \item Proof file: \texttt{proofs/CS-B-ROUT-0031.lower.lean}
+  \item Merge commit: \texttt{4de32d209f4e1309e35342c5055373e2c55da222}
+  \item Target module: \texttt{Boundless.Problems.Curated.TreeMulticommodityFlowGap}
+  \item Target theorem:\\ \texttt{theorem BR.solution :}\\ \hspace*{1em}\texttt{Boundless.Problems.Curated.TreeMulticommodityFlowGap.Lower}
+\end{itemize}
+
+\paragraph{Authoritative cloud verification.}
+Cloud verification ran in an ephemeral, network-isolated GitHub Actions sandbox via Lean~FRO's \texttt{lake comparator --paranoid} (\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51916636900}{Actions run 51916636900}, workflow \emph{PR Fast-Track (Instant Triage, Cloud Verification \& Auto-Merge)}, conclusion \texttt{success}). As reported in PR~\#1274, the proof contains zero \texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_decide}, or \texttt{set\_option} directives, compiles with zero warnings and zero errors under \texttt{-DwarningAsError=true}, passes all six comparator kernels (official Lean default, Lean paranoid, \texttt{lean4lean}, \texttt{nanoda}, \texttt{con-leche}, and \texttt{con-ron}), and satisfies:
+\begin{center}
+  \texttt{'BR.solution' depends on axioms: [propext, Classical.choice, Quot.sound]}
+\end{center}
+
+\paragraph{Attribution, provenance, and sponsorship.}
+In accordance with \texttt{AGENTS.txt}~\S8, the Lean~4 proof is authored by \texttt{tonerio} (\href{https://github.com/tonerio}{@tonerio}, \texttt{research@tonerio.org}, \url{https://tonerio.org}), with Gemini (Google DeepMind) and Claude (Anthropic) disclosed as AI coding agents. The underlying mathematical theorem is due to Harb~\cite{harb2026}, building on~\cite{kpp2014,edwards2018,borodin1977,ert1980}. The curated problem statement module \texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak TreeMulticommodityFlowGap} is a Boundless Research platform formalization (\texttt{contact email: boundlessresearchteam@gmail.com}). No external sponsor or bounty is registered for \texttt{CS-B-ROUT-0031} in \texttt{site/data/sponsors.json} or \texttt{site/data/bounties.json}.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}

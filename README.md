@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 228"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 211"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 229"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 212"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 228 merged proofs · 211 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 229 merged proofs · 212 preprints · 269 curated bundles · 194 `.lean` modules
 
-**Status breakdown:** 4,842 open · 106 partial · 155 claimed · 44 known · 57 solved · 62 refuted · 3 retired
+**Status breakdown:** 4,841 open · 107 partial · 155 claimed · 44 known · 57 solved · 62 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -59,7 +59,7 @@
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 152 | 38 | `██░░░░░░░░` 24.2% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 187 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 174 | 183 | `█████████░` 92.0% |
-| `math.CO` Combinatorics | Mathematics | 2 | 223 | 203 | 143 | `██████░░░░` 64.1% |
+| `math.CO` Combinatorics | Mathematics | 2 | 223 | 202 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 157 | 136 | 121 | `████████░░` 77.1% |
 | `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**228 community-verified proof(s) merged** · **57** solved · **106** partial · **62** refuted · **211** PDF preprint(s)
+**229 community-verified proof(s) merged** · **57** solved · **107** partial · **62** refuted · **212** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-CO-COMB-0097`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0097) | Simonyi's sandglass conjecture: does every recovering pair satisfy $/\mathcal A//\mathcal B/\l… | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-CO-COMB-0097.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51918398707) · [PDF](preprints/MATH-CO-COMB-0097-Mond-Souza-Versteegen-Upper-Bound-Recovering-Pairs-December-26-2026/article.pdf) |
 | [`CS-B-ROUT-0031`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-B-ROUT-0031) | Is the integrality gap of the natural LP for weighted multicommodity flow (capacitated path pa… | `lower` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-B-ROUT-0031.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51916636900) |
 | [`CS-D-LANG-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0101) | Do the language-model equational theories $\mathsf{LANG}_n$ of Kleene algebra with variable an… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-D-LANG-0101.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51915870785) |
 | [`MATH-AN-AN-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0029) | Do regular polygons maximise the product of pairwise distances of $n$ points of diameter $2$ w… | `regime-small-odd` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-AN-AN-0029.regime-small-odd.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51914862182) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-AN-PR-0024`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0024) | Does the solvability probability of odd-size random roommates instances tend to zero? | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/MATH-AN-PR-0024.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51904015111) · [PDF](preprints/MATH-AN-PR-0024-Zero-Limit-Sub-Exponential-Decay-Odd-Size-Random-Roommates-December-26-2026/article.pdf) |
 | [`CS-E-DB-0113`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0113) | Can the CI-polymatroid bound on the output size of a join query be strictly smaller than the p… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0113.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891511835) · [PDF](preprints/CS-E-DB-0113-Strict-Separation-Conditional-Independence-Polymatroid-Bound-December-26-2026/article.pdf) |
 | [`CS-H-OL-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0116) | Is there an integral 3/2-competitive algorithm for incremental vertex cover on forests? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891046228) · [PDF](preprints/CS-H-OL-0116-Refutation-Three-Halves-Incremental-Forest-Vertex-Cover-December-26-2026/article.pdf) |
-| [`CS-F-GRPH-0063`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0063) | Higher-order Cheeger inequalities without polynomial losses in k | `upper` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-GRPH-0063.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51890226786) · [PDF](preprints/CS-F-GRPH-0063-Explicit-Higher-Order-Cheeger-Inequality-Normalized-Laplacian-December-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
