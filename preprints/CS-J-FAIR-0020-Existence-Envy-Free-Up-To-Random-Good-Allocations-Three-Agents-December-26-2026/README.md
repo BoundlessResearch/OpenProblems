@@ -1,5 +1,7 @@
 # Existence of Envy-Free Up to a Random Good Allocations for Up to Three Additive Agents
 
+**DOI:** [10.5281/zenodo.25662611](https://doi.org/10.5281/zenodo.25662611)
+
 - **Problem ID:** `CS-J-FAIR-0020` (`regime-small-n`)
 - **Status:** `partial`
 - **Author:** `@tonerio` (with disclosed AI assistance: Gemini (Google DeepMind), Claude (Anthropic))
