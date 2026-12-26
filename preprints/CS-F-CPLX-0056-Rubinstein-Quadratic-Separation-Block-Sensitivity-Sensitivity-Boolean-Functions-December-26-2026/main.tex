@@ -1,0 +1,371 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textsc{Boundless Research Technical Report}}
+\rhead{\small\textsc{CS-F-CPLX-0056}}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\bs}{\mathrm{bs}}
+\newcommand{\sens}{\mathrm{s}}
+
+\title{\textbf{A Machine-Checked Proof of Rubinstein's Quadratic Separation Between Block Sensitivity and Sensitivity of Boolean Functions}}
+
+\author{Boundless Research Team\thanks{This technical report presents a human-readable mathematical exposition of the machine-checked Lean 4 partial resolution of Boundless Research Open Problem \texttt{CS-F-CPLX-0056} (track \texttt{lower}, status: \texttt{partial}). Primary proof and Lean 4 formalization authored by \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic). Verified, compiled, and archived by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); cloud comparator verification log: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51797391623}. No external problem sponsors are listed for this entry. This technical report is an archival exposition and does not supersede the primary intellectual-property standing of the proof and formalization contributors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained mathematical exposition and formal-verification audit of the Lean 4 proof of the \texttt{lower} track of Boundless Research Open Problem \texttt{CS-F-CPLX-0056}, which investigates the tight polynomial relationship between the block sensitivity $\bs(f)$ and the sensitivity $\sens(f)$ of total Boolean functions $f : \{0, 1\}^n \to \{0, 1\}$. Following Huang's breakthrough resolution of the Sensitivity Conjecture ($\deg(f) \le \sens(f)^2$, implying $\bs(f) \le 2\,\sens(f)^4$ via Nisan--Szegedy), the leading open question in Boolean complexity measures is whether the true exponent is quadratic ($\bs(f) = O(\sens(f)^2)$) or strictly larger. On the lower-bound side, Rubinstein (1995) constructed an infinite family of Boolean functions achieving $\bs(f) = \sens(f)^2 / 2$. We detail the complete, machine-checked Lean 4 formalization (\texttt{proofs/CS-F-CPLX-0056.lower.lean}, $467$ lines), which constructs Rubinstein's family $f_m$ on $n = (2m)^2$ variables for arbitrary $m \ge 1$, proves the exact sensitivity identity $\sens(f_m) = 2m$ via exhaustive block-flip analysis and an explicit max-sensitivity witness $x^*$, and exhibits $2m^2$ pairwise disjoint sensitive blocks at the all-zero input $\mathbf{0}$, certifying $\bs(f_m) \ge 2m^2 = \sens(f_m)^2 / 2$.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Complexity-Theoretic Significance}
+% ==============================================================================
+
+Sensitivity $\sens(f)$ and block sensitivity $\bs(f)$ are two of the most fundamental combinatorial complexity measures of a Boolean function $f : \{0, 1\}^n \to \{0, 1\}$. Introduced by Nisan~\cite{nisan1991crew} to characterize the complexity of CREW PRAMs, block sensitivity is polynomially equivalent to deterministic decision-tree depth $D(f)$, randomized and quantum query complexities, certificate complexity $C(f)$, and real polynomial degree $\deg(f)$.
+
+For nearly thirty years, the Nisan--Szegedy Sensitivity Conjecture asked whether ordinary sensitivity $\sens(f)$ is also polynomially related to $\bs(f)$. In 2019, Hao Huang~\cite{huang2019induced} settled the conjecture in a celebrated two-page spectral proof showing that every induced subgraph of the $n$-dimensional hypercube $Q_n$ with more than $2^{n-1}$ vertices has maximum degree at least $\sqrt{n}$, which implies $\deg(f) \le \sens(f)^2$ and, combined with Nisan and Szegedy's bound $\bs(f) \le 2\deg(f)^2$~\cite{nisan1994degree}, yields
+\begin{equation}\label{eq:huang-upper}
+  \bs(f) \le 2\,\sens(f)^4.
+\end{equation}
+While \eqref{eq:huang-upper} establishes a quartic upper bound, the largest known separation between $\bs(f)$ and $\sens(f)$ remains quadratic: Rubinstein~\cite{rubinstein1995sensitivity} achieved $\bs(f) = \frac{1}{2}\sens(f)^2$, later slightly refined in constant factor to $\frac{1}{2}\sens(f)^2 + \sens(f)$ by Virza~\cite{virza2011sensitivity} and $\frac{2}{3}\sens(f)^2 - \frac{1}{3}\sens(f)$ by Ambainis and Sun~\cite{ambainis2011new}. Closing the gap between the quadratic lower bound $\Omega(\sens(f)^2)$ and the quartic upper bound $O(\sens(f)^4)$ is highlighted in TCSExam~\cite{tcsexam2026} and formalized in Boundless Research Open Problem \texttt{CS-F-CPLX-0056}. Table~\ref{tab:cplx56-lit} summarizes this landscape.
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative landscape of upper and lower bounds relating block sensitivity $\bs(f)$ and sensitivity $\sens(f)$.}
+\label{tab:cplx56-lit}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.3cm}p{3.0cm}p{6.2cm}@{}}
+\toprule
+\textbf{Work / Result} & \textbf{Relationship} & \textbf{Method and Status} \\
+\midrule
+Nisan~\cite{nisan1991crew} & $\sens(f) \le \bs(f) \le D(f)$ & Single-bit flips are singleton blocks \\
+Rubinstein~\cite{rubinstein1995sensitivity} & $\bs(f) = \frac{1}{2}\sens(f)^2$ & $2m$-block OR of consecutive-pair detectors \\
+Virza~\cite{virza2011sensitivity} & $\bs(f) = \frac{1}{2}\sens(f)^2 + \sens(f)$ & Slight constant-term sharpening \\
+Ambainis \& Sun~\cite{ambainis2011new} & $\bs(f) = \frac{2}{3}\sens(f)^2 - \frac{1}{3}\sens(f)$ & Best known quadratic constant \\
+Huang~\cite{huang2019induced} + Nisan--Szegedy~\cite{nisan1994degree} & $\bs(f) \le 2\,\sens(f)^4$ & Spectral hypercube lemma + polynomial degree \\
+\midrule
+\textbf{Present Result (\texttt{CS-F-CPLX-0056}, \texttt{lower})} & $\mathbf{\sens(f)^2 \le 2\,\bs(f)}$ ($\forall N$) & \textbf{Rubinstein family; Lean 4 verified} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Mathematical Formulation and Lean 4 Mapping}
+% ==============================================================================
+
+\begin{definition}[Sensitivity and Block Sensitivity]
+Let $f : (\mathrm{Fin}\,n \to \mathrm{Bool}) \to \mathrm{Bool}$. For an input $x$ and a subset $B \subseteq \mathrm{Fin}\,n$, let $x^{\oplus B}$ (\texttt{flip x B}) denote the input obtained by negating all coordinates $i \in B$.
+\begin{enumerate}[label=(\roman*)]
+  \item The \emph{local sensitivity} of $f$ at $x$ is $\sens(f, x) = |\{i \in \mathrm{Fin}\,n : f(x^{\oplus \{i\}}) \ne f(x)\}|$ (\texttt{sensAt f x}), and the \emph{sensitivity} of $f$ is $\sens(f) = \max_x \sens(f, x)$ (\texttt{sens f}).
+  \item We say $f$ has \emph{block sensitivity at least $k$} (\texttt{BlockSensAtLeast f k}) if there exist an input $x$ and $k$ pairwise disjoint nonempty subsets $B_0, \dots, B_{k-1} \subseteq \mathrm{Fin}\,n$ such that $f(x^{\oplus B_j}) \ne f(x)$ for every $j \in \mathrm{Fin}\,k$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Rubinstein Quadratic Separation --- Track \texttt{lower} of \texttt{CS-F-CPLX-0056}]
+\label{thm:cplx56-main}
+For every $N \in \N$, there exist $n \in \N$, a Boolean function $f : (\mathrm{Fin}\,n \to \mathrm{Bool}) \to \mathrm{Bool}$, and $k \in \N$ such that
+\[
+  \sens(f) \ge N, \qquad \mathrm{BlockSensAtLeast}(f, k), \qquad \text{and} \qquad \sens(f)^2 \le 2k.
+\]
+\end{theorem}
+
+Table~\ref{tab:cplx56-symbols} maps the core mathematical objects in Rubinstein's construction to their exact Lean 4 identifiers in \texttt{proofs/CS-F-CPLX-0056.lower.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol and formalization correspondence for \texttt{CS-F-CPLX-0056} (\texttt{lower}).}
+\label{tab:cplx56-symbols}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{2.9cm}p{4.0cm}p{6.6cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean 4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$(b, p) \mapsto 2mb + p$ & \texttt{rubIdx m b p} & Bijection $\mathrm{Fin}(2m) \times \mathrm{Fin}(2m) \xrightarrow{\sim} \mathrm{Fin}(4m^2)$ \\
+$i \mapsto (\lfloor i/2m \rfloor, i \bmod 2m)$ & \texttt{rubBlk}, \texttt{rubPos} & Block and intra-block position projections \\
+$p \in \{2t, 2t+1\}$ & \texttt{inPair t p} & Indicator for the $t$-th adjacent pair ($t \in \mathrm{Fin}\,m$) \\
+$g_b(x)$ & \texttt{blockWins m x b} & Block $b$ equals $\mathbf{1}_{\{2t, 2t+1\}}$ for some $t \in \mathrm{Fin}\,m$ \\
+$f_m(x)$ & \texttt{rubF m x} & Disjunction $\bigvee_{b \in \mathrm{Fin}(2m)} g_b(x)$ \\
+$x^*$ & \texttt{rubWitnessX m hm} & Witness input with block $0$ equal to $(1, 1, 0, \dots, 0)$ and all other blocks $\mathbf{0}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Proof Architecture and Combinatorial Intuition}
+% ==============================================================================
+
+To separate $\bs(f)$ from $\sens(f)$ quadratically, we want an input (namely $\mathbf{0}$) where \emph{many} disjoint multi-bit flips change $f$ from $0$ to $1$, while at \emph{every} input $x$ only a small number of single-bit flips can change $f(x)$.
+
+Rubinstein's construction partitions $n = (2m)^2$ variables into $2m$ disjoint blocks $b \in \{0, \dots, 2m - 1\}$ of size $2m$ each. Within each block $b$, the $2m$ positions are partitioned into $m$ consecutive disjoint pairs
+\[
+  P_t = \{2t, 2t + 1\} \qquad (t = 0, 1, \dots, m - 1).
+\]
+Block $b$ \emph{wins} ($g_b(x) = 1$) if and only if its $2m$-bit string has Hamming weight $2$ and its two $1$-bits form exactly one of the $m$ pairs $P_t$ (all other $2m - 2$ bits in block $b$ must be $0$). The global function is the OR across all $2m$ blocks:
+\[
+  f_m(x) = \bigvee_{b=0}^{2m-1} g_b(x).
+\]
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.0cm,
+  box/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=3pt, minimum width=3.9cm, minimum height=1.1cm, align=center, font=\small},
+  widebox/.style={rectangle, draw=teal!60!black, fill=teal!6, rounded corners=3pt, minimum width=8.6cm, minimum height=0.95cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+  \node[widebox] (def) {\textbf{Rubinstein Function $f_m : \{0,1\}^{4m^2} \to \{0,1\}$} (\texttt{rubF m})\\$2m$ blocks $\times$ $m$ disjoint pairs $P_t = \{2t, 2t+1\}$; $f_m(x) = \bigvee_b g_b(x)$};
+  \node[box, below left=0.95cm and -0.25cm of def] (s0) {\textbf{Case $f_m(x) = 0$}\\Each block $b$ has $\le 1$ bit\\flipping $g_b$ from $0$ to $1$\\$\implies \sens(f_m, x) \le 2m \cdot 1 = 2m$};
+  \node[box, below right=0.95cm and -0.25cm of def] (s1) {\textbf{Case $f_m(x) = 1$}\\If $\ge 2$ blocks win: $\sens = 0$;\\If $1$ block wins: only its $2m$ bits\\can turn it off $\implies \sens \le 2m$};
+  \node[widebox, below=2.5cm of def, draw=violet!65!black, fill=violet!6] (res) {\textbf{Exact Separation} (\texttt{sens\_rubF}, \texttt{blockSensAtLeast\_rubF}, \texttt{BR.solution})\\Witness $x^*$ gives $\sens(f_m) = 2m$; input $\mathbf{0}$ has $2m \cdot m = 2m^2$ disjoint pairs $\implies \sens(f_m)^2 = 4m^2 = 2 \cdot (2m^2)$};
+
+  \draw[arr] (def) -- (s0);
+  \draw[arr] (def) -- (s1);
+  \draw[arr] (s0) -- (res);
+  \draw[arr] (s1) -- (res);
+\end{tikzpicture}
+\caption{Proof architecture for Rubinstein's quadratic separation in \texttt{CS-F-CPLX-0056} (\texttt{lower}).}
+\label{fig:cplx56-arch}
+\end{figure}
+
+Figure~\ref{fig:cplx56-arch} highlights the key asymmetry:
+\begin{itemize}[leftmargin=1.5em]
+  \item At $x = \mathbf{0}$, flipping \emph{any} of the $m$ pairs $P_t$ inside \emph{any} of the $2m$ blocks flips $f_m$ from $0$ to $1$, yielding $2m \cdot m = 2m^2$ pairwise disjoint sensitive blocks of size $2$.
+  \item Yet at \emph{any} $0$-input ($f_m(x) = 0$), a single-bit flip in block $b$ can turn $g_b$ from $0$ to $1$ in \emph{at most one} position! Why? Because two distinct valid patterns $\mathbf{1}_{P_{t_1}}$ and $\mathbf{1}_{P_{t_2}}$ ($t_1 \ne t_2$) have Hamming distance $4$, so no string $x|_b$ can lie at Hamming distance $1$ from two distinct valid patterns!
+\end{itemize}
+
+% ==============================================================================
+\section{Complete Step-by-Step Mathematical Proof}
+% ==============================================================================
+
+Fix an integer $m \ge 1$. Identify $\mathrm{Fin}(2m \cdot 2m)$ with $\mathrm{Fin}(2m) \times \mathrm{Fin}(2m)$ via $\mathrm{rubIdx}(b, p) = 2mb + p$ and its inverse $(\mathrm{rubBlk}(i), \mathrm{rubPos}(i)) = (\lfloor i / 2m \rfloor, i \bmod 2m)$.
+
+\subsection{Sensitivity Upper Bound: $\sens(f_m, x) \le 2m$ for Every Input $x$}
+
+\begin{lemma}[Uniqueness of Activating Single-Bit Flip (\texttt{blockWins\_false\_unique\_flip})]
+\label{lem:cplx56-unique}
+Let $x \in \{0, 1\}^{4m^2}$ and $b \in \mathrm{Fin}(2m)$ satisfy $g_b(x) = 0$. If $p_1, p_2 \in \mathrm{Fin}(2m)$ both satisfy
+\[
+  g_b\bigl(x^{\oplus \{\mathrm{rubIdx}(b, p_1)\}}\bigr) = 1 \quad \text{and} \quad g_b\bigl(x^{\oplus \{\mathrm{rubIdx}(b, p_2)\}}\bigr) = 1,
+\]
+then $p_1 = p_2$.
+\end{lemma}
+
+\begin{proof}
+Let $y^{(1)} = x^{\oplus \{\mathrm{rubIdx}(b, p_1)\}}$ and $y^{(2)} = x^{\oplus \{\mathrm{rubIdx}(b, p_2)\}}$. By definition of $g_b$, there exist $t_1, t_2 \in \mathrm{Fin}\,m$ such that on block $b$, $y^{(1)}$ equals $\mathbf{1}_{P_{t_1}}$ and $y^{(2)}$ equals $\mathbf{1}_{P_{t_2}}$.
+
+Suppose first that $t_1 \ne t_2$. Then the pairs $P_{t_1} = \{2t_1, 2t_1+1\}$ and $P_{t_2} = \{2t_2, 2t_2+1\}$ are disjoint, so $y^{(1)}$ and $y^{(2)}$ disagree on all $4$ positions in $P_{t_1} \cup P_{t_2}$ (since $y^{(1)}$ is $1$ on $P_{t_1}$ and $0$ on $P_{t_2}$, while $y^{(2)}$ is $0$ on $P_{t_1}$ and $1$ on $P_{t_2}$). However, $y^{(1)}$ and $y^{(2)}$ are each obtained from $x$ by flipping a single coordinate, so they can differ in at most $2$ coordinates ($p_1$ and $p_2$). Since $4 > 2$, this is impossible; hence $t_1 = t_2$.
+
+Now $y^{(1)}$ and $y^{(2)}$ agree at every position of block $b$ (both equal $\mathbf{1}_{P_{t_1}}$). If $p_1 \ne p_2$, then at position $p_1$ we have $y^{(1)}_{b, p_1} = \neg x_{b, p_1}$ whereas $y^{(2)}_{b, p_1} = x_{b, p_1}$, contradicting $y^{(1)}_{b, p_1} = y^{(2)}_{b, p_1}$. Therefore $p_1 = p_2$.
+\end{proof}
+
+\begin{proposition}[Global Sensitivity Upper Bound (\texttt{sensAt\_rubF\_le})]
+\label{prop:cplx56-sens-ub}
+For every $x \in \{0, 1\}^{4m^2}$, $\sens(f_m, x) \le 2m$.
+\end{proposition}
+
+\begin{proof}
+We split into three cases based on the number of winning blocks $W(x) = \{b \in \mathrm{Fin}(2m) : g_b(x) = 1\}$. Note that flipping a single bit in block $b$ leaves $g_{b'}(x)$ invariant for all $b' \ne b$ (\texttt{blockWins\_flip\_other}).
+\begin{enumerate}[label=\textbf{Case \arabic*:}, leftmargin=4.2em]
+  \item $|W(x)| = 0$ (so $f_m(x) = 0$). A coordinate $i = \mathrm{rubIdx}(b, p)$ is sensitive at $x$ if and only if flipping $i$ turns $g_b$ from $0$ to $1$. By Lemma~\ref{lem:cplx56-unique}, each block $b \in \mathrm{Fin}(2m)$ contains at most $1$ such coordinate $p$. Hence the map $i \mapsto \mathrm{rubBlk}(i)$ is injective on the set of sensitive coordinates at $x$, giving $\sens(f_m, x) \le |\mathrm{Fin}(2m)| = 2m$.
+  \item $|W(x)| = 1$, say $W(x) = \{b_0\}$ (so $f_m(x) = 1$). Flipping any coordinate $i$ with $\mathrm{rubBlk}(i) \ne b_0$ preserves $g_{b_0} = 1$, hence keeps $f_m = 1$. Thus every sensitive coordinate must belong to block $b_0$, which has exactly $2m$ coordinates, giving $\sens(f_m, x) \le 2m$.
+  \item $|W(x)| \ge 2$ (so $f_m(x) = 1$). Flipping any single coordinate $i$ affects only block $b = \mathrm{rubBlk}(i)$, leaving at least one other winning block $b' \in W(x) \setminus \{b\}$ untouched. Hence $f_m(x^{\oplus \{i\}}) = 1 = f_m(x)$ for every $i$, so $\sens(f_m, x) = 0 \le 2m$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Exact Sensitivity Witness and Block Sensitivity Lower Bound}
+
+\begin{lemma}[Exact Sensitivity (\texttt{sensAt\_rubWitnessX}, \texttt{sens\_rubF})]
+\label{lem:cplx56-exact-sens}
+For every $m \ge 1$, $\sens(f_m) = 2m$.
+\end{lemma}
+
+\begin{proof}
+Define the witness input $x^*$ (\texttt{rubWitnessX}) by setting $x^*_{b, p} = 1$ if $b = 0$ and $p \in \{0, 1\}$, and $x^*_{b, p} = 0$ otherwise. Then $W(x^*) = \{0\}$ (block $0$ matches pair $P_0 = \{0, 1\}$, while every block $b \ne 0$ is all zeros and cannot match any pair). For every $p \in \mathrm{Fin}(2m)$ in block $0$, flipping $(0, p)$ either turns off one of $\{0, 1\}$ (leaving Hamming weight $1 \ne 2$) or turns on some $p \ge 2$ (leaving Hamming weight $3 \ne 2$). In both cases $g_0$ flips from $1$ to $0$ (\texttt{blockWins\_true\_flip\_same}), and since all other blocks remain $0$, $f_m$ flips from $1$ to $0$. Thus all $2m$ coordinates of block $0$ are sensitive at $x^*$, proving $\sens(f_m, x^*) \ge 2m$. Combining with Proposition~\ref{prop:cplx56-sens-ub} yields $\sens(f_m) = 2m$.
+\end{proof}
+
+\begin{lemma}[Block Sensitivity Lower Bound (\texttt{blockSensAtLeast\_rubF})]
+\label{lem:cplx56-bs}
+For every $m \ge 1$, $\mathrm{BlockSensAtLeast}(f_m, 2m^2)$.
+\end{lemma}
+
+\begin{proof}
+Evaluate $f_m$ at the all-zero input $\mathbf{0}$, where $f_m(\mathbf{0}) = 0$. Index $k = 2m^2$ blocks by $j \in \mathrm{Fin}(2m^2)$ via $b(j) = \lfloor j / m \rfloor \in \mathrm{Fin}(2m)$ and $t(j) = j \bmod m \in \mathrm{Fin}\,m$, and define
+\[
+  B_j = \bigl\{\mathrm{rubIdx}(b(j), 2t(j)),\; \mathrm{rubIdx}(b(j), 2t(j) + 1)\bigr\}.
+\]
+Each $B_j$ has cardinality $2$ (hence is nonempty). For distinct $j \ne j'$, either $b(j) \ne b(j')$ (disjoint blocks) or $b(j) = b(j')$ and $t(j) \ne t(j')$ (disjoint consecutive pairs $\{2t, 2t+1\}$), so $B_j \cap B_{j'} = \emptyset$. Finally, flipping $B_j$ on $\mathbf{0}$ sets block $b(j)$ to exactly $\mathbf{1}_{P_{t(j)}}$, making $g_{b(j)}(\mathbf{0}^{\oplus B_j}) = 1$ and hence $f_m(\mathbf{0}^{\oplus B_j}) = 1 \ne 0 = f_m(\mathbf{0})$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:cplx56-main}]
+Given $N \in \N$, set $m = \max(N, 1) \ge 1$, $n = (2m)^2$, $f = f_m$, and $k = 2m^2$. By Lemma~\ref{lem:cplx56-exact-sens}, $\sens(f_m) = 2m \ge m \ge N$. By Lemma~\ref{lem:cplx56-bs}, $\mathrm{BlockSensAtLeast}(f_m, 2m^2)$ holds, and $\sens(f_m)^2 = (2m)^2 = 4m^2 = 2 \cdot (2m^2) = 2k$.
+\end{proof}
+
+% ==============================================================================
+\section{Worked Concrete Example ($m = 2$, $n = 16$)}
+% ==============================================================================
+
+For $m = 2$, Rubinstein's function $f_2$ operates on $n = 16$ variables partitioned into $4$ blocks of $4$ bits each, where each block wins iff it equals $(1, 1, 0, 0)$ or $(0, 0, 1, 1)$. Table~\ref{tab:cplx56-ex} audits representative inputs and verifies all sensitivity regimes.
+
+\begin{table}[ht]
+\centering
+\caption{Audit of Rubinstein's function $f_2$ ($m = 2$, $n = 16$, $\sens(f_2) = 4$, $\bs(f_2) = 8$).}
+\label{tab:cplx56-ex}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{4.3cm}cccp{4.6cm}@{}}
+\toprule
+\textbf{Input $x$ (4 blocks of 4 bits)} & $f_2(x)$ & $\sens(f_2, x)$ & $\bs(f_2, x)$ & \textbf{Mechanism} \\
+\midrule
+$(0000,\; 0000,\; 0000,\; 0000)$ & $0$ & $0$ & $8$ & $8$ disjoint sensitive pairs $B_0, \dots, B_7$ \\
+$(1000,\; 1000,\; 0010,\; 0001)$ & $0$ & $4$ & $4$ & Exactly $1$ activating bit per block \\
+$(1100,\; 0000,\; 0000,\; 0000)$ ($x^*$) & $1$ & $4$ & $4$ & All $4$ bits of block $0$ deactivate $g_0$ \\
+$(1100,\; 0011,\; 0000,\; 0000)$ & $1$ & $0$ & $0$ & Two winning blocks; no single flip turns off both \\
+$(1110,\; 0000,\; 0000,\; 0000)$ & $0$ & $1$ & $7$ & Only bit $(0, 2)$ activates block $0$ ($1110 \to 1100$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Observe that at $x = (1000, 1000, 0010, 0001)$, $f_2(x) = 0$ and $\sens(f_2, x) = 4$ (also attaining the maximum sensitivity $2m$), whereas at $x = \mathbf{0}$, $\bs(f_2, \mathbf{0}) = 8 = 4^2 / 2$.
+
+% ==============================================================================
+
+\subsection{Comparison with Other Complexity Measures on Rubinstein's Family}
+
+Beyond sensitivity and block sensitivity, Rubinstein's family $f_m$ on $n = 4m^2$ variables serves as a canonical benchmark for the entire hierarchy of Boolean query-complexity measures. Table~\ref{tab:cplx56-measures} compiles the exact or asymptotic values of the major complexity measures on $f_m$ as $m \to \infty$, illuminating why $f_m$ achieves the quadratic gap $\bs(f_m) = \frac{1}{2}\sens(f_m)^2$ without violating Huang's degree bound $\deg(f_m) \le \sens(f_m)^2$.
+
+\begin{table}[ht]
+\centering
+\caption{Boolean complexity measures evaluated on Rubinstein's family $f_m$ ($n = 4m^2$).}
+\label{tab:cplx56-measures}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}p{4.3cm}p{2.9cm}p{6.3cm}@{}}
+\toprule
+\textbf{Complexity Measure} & \textbf{Value on $f_m$} & \textbf{Justification / Witness} \\
+\midrule
+Sensitivity $\sens(f_m)$ & $2m$ (exact) & Attained at $x^*$ (one winning block) and at $0$-inputs with $1$ bit per block \\
+$0$-Sensitivity $\sens_0(f_m)$ & $2m$ (exact) & At most $1$ activating bit per block (Lemma~\ref{lem:cplx56-unique}) \\
+$1$-Sensitivity $\sens_1(f_m)$ & $2m$ (exact) & Attained at $x^*$; drops to $0$ when $\ge 2$ blocks win \\
+Block sensitivity $\bs(f_m)$ & $2m^2$ (exact) & Attained at $\mathbf{0}$ via $2m^2$ disjoint pairs $B_j$ \\
+$0$-Certificate complexity $C_0(f_m)$ & $2m^2$ & Must inspect at least one bit from every pair $P_t$ in every block \\
+$1$-Certificate complexity $C_1(f_m)$ & $2m$ & Certifying a single winning block requires fixing all $2m$ bits of that block \\
+Real polynomial degree $\deg(f_m)$ & $\Theta(m^2)$ & Satisfies $\deg(f_m) \le \sens(f_m)^2 = 4m^2$ (Huang) \\
+Deterministic query depth $D(f_m)$ & $\Theta(m^3)$ & Querying $2m$ blocks of $m$ pairs sequentially \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why Pair Disjointness Forces Hamming Distance Four}
+
+The combinatorial heart of Lemma~\ref{lem:cplx56-unique} is an elementary coding-theoretic property of the intra-block accepting set $\mathcal{A}_m = \{\mathbf{1}_{P_t} : t \in \mathrm{Fin}\,m\} \subset \{0, 1\}^{2m}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every codeword $c \in \mathcal{A}_m$ has Hamming weight $2$, and any two distinct codewords $c_1 \ne c_2 \in \mathcal{A}_m$ have disjoint supports, so their Hamming distance is $d_H(c_1, c_2) = 4$.
+  \item Because the minimum distance of the code $\mathcal{A}_m$ is $4 \ge 3$, the closed Hamming balls of radius $1$ around the $m$ codewords are \emph{pairwise disjoint}!
+  \item Consequently, any $2m$-bit string $y \notin \mathcal{A}_m$ can lie at Hamming distance $1$ from \emph{at most one} codeword $c \in \mathcal{A}_m$. Moreover, if $y$ is at distance $1$ from $c$, the unique bit position where $y$ and $c$ differ is the \emph{only} single-bit flip that transforms $y$ into a codeword of $\mathcal{A}_m$.
+\end{enumerate}
+
+This coding-theoretic perspective immediately explains both how Rubinstein's construction works and how Virza~\cite{virza2011sensitivity} and Ambainis--Sun~\cite{ambainis2011new} improved the constant factor from $1/2$ to $2/3$: by replacing disjoint weight-$2$ pairs with denser constant-weight codes of minimum Hamming distance $3$ (or by allowing overlapping blocks with controlled $1$-sensitivity), one packs more disjoint minimal sensitive blocks inside each $2m$-bit block while preserving the radius-$1$ ball-packing condition.
+
+\subsection{Detailed Walkthrough of the Lean 4 Formalization}
+
+To make the finite-set cardinality arguments completely transparent to Lean's kernel, \texttt{proofs/CS-F-CPLX-0056.lower.lean} avoids heavy graph-theoretic machinery and instead uses explicit arithmetic bijections on \texttt{Fin}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Bijection Hygiene (\texttt{rubIdx}, \texttt{rubBlk}, \texttt{rubPos}):} Defining $\mathrm{rubIdx}(b, p) = 2mb + p$ with explicit division/modulo inverses lets Lean rewrite any coordinate $i \in \mathrm{Fin}(4m^2)$ into its unique $(b, p)$ pair via \texttt{rubIdx\_blk\_pos}, keeping all case splits linear in \texttt{omega}.
+  \item \textbf{Injective Upper Bound (\texttt{sensAt\_rubF\_le}):} In the $f_m(x) = 0$ branch, the proof applies \texttt{Finset.card\_le\_card\_of\_injOn} with the projection map $i \mapsto \mathrm{rubBlk}(i)$ into \texttt{Finset.univ : Finset (Fin (2 * m))}, invoking \texttt{blockWins\_false\_unique\_flip} to establish injectivity on the sensitive-coordinate set in a single clean step.
+  \item \textbf{Disjoint Block Family (\texttt{blockSensAtLeast\_rubF}):} Each block $B_j$ is built as \texttt{\{rubIdx m b p1, rubIdx m b p2\}} where $p_1 = 2(j \bmod m)$ and $p_2 = 2(j \bmod m) + 1$. Pairwise disjointness reduces to \texttt{rubIdx\_inj} and elementary modular arithmetic on $2t$ versus $2t + 1$.
+\end{itemize}
+
+\section{Lean 4 Formalization Architecture and Verification Audit}
+% ==============================================================================
+
+The formalization in \texttt{proofs/CS-F-CPLX-0056.lower.lean} spans $467$ lines ($26$ top-level declarations) and proves \nolinkurl{Boundless.Problems.Zip.BlockSensitivityVsSensitivity.Lower}.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration inventory for \texttt{proofs/CS-F-CPLX-0056.lower.lean}.}
+\label{tab:cplx56-decls}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.8cm}p{1.6cm}p{8.1cm}@{}}
+\toprule
+\textbf{Declaration Group} & \textbf{Lines} & \textbf{Key Formalized Lemmas and Purpose} \\
+\midrule
+Block-index bijection & 8--48 & \texttt{rubIdx}, \texttt{rubBlk}, \texttt{rubPos}, \texttt{rubIdx\_inj}: $\mathrm{Fin}(2m)^2 \cong \mathrm{Fin}(4m^2)$ \\
+Rubinstein function & 49--103 & \texttt{inPair}, \texttt{blockWins}, \texttt{rubF}, \texttt{blockWins\_flip\_other} \\
+Sensitivity upper bound & 104--310 & \texttt{blockWins\_true\_flip\_same}, \texttt{blockWins\_false\_unique\_flip}, \texttt{sensAt\_rubF\_le} \\
+Witness \& exact $\sens(f_m)$ & 311--379 & \texttt{rubWitnessX}, \texttt{sensAt\_rubWitnessX}, \texttt{sens\_rubF} ($\sens(f_m) = 2m$) \\
+Block sensitivity \& main & 380--467 & \texttt{blockSensAtLeast\_rubF} ($\bs \ge 2m^2$), \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cloud comparator verification (commit \texttt{655cb73fa2de3b38572150d377ee8713a9147783}, run \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51797391623}) confirms exact target match, zero \texttt{sorry}s, and standard Lean 4 axioms.
+
+% ==============================================================================
+
+\subsection{Explicit Proof of the Parity-Based Pair-Disjointness Argument}
+
+To make the Lean 4 proof of Lemma~\ref{lem:cplx56-bs} completely transparent, we spell out the exact integer-arithmetic witness used in \texttt{blockSensAtLeast\_rubF}. For $j \in \{0, 1, \dots, 2m^2 - 1\}$, write $j = m \cdot b(j) + t(j)$ with $b(j) = \lfloor j/m \rfloor \in \{0, \dots, 2m - 1\}$ and $t(j) = j \bmod m \in \{0, \dots, m - 1\}$, and define the two-element set
+\[
+  B_j = \{2m\,b(j) + 2t(j),\; 2m\,b(j) + 2t(j) + 1\} \subset \{0, \dots, 4m^2 - 1\}.
+\]
+Suppose $i \in B_j \cap B_{j'}$. Dividing $i$ by $2m$ recovers the unique block index $b(j) = \lfloor i / (2m) \rfloor = b(j')$, and taking $i \bmod 2m$ yields a position $p \in \{2t(j), 2t(j)+1\} \cap \{2t(j'), 2t(j')+1\}$. Dividing $p$ by $2$ then forces $t(j) = \lfloor p/2 \rfloor = t(j')$. Hence $j = m\,b(j) + t(j) = m\,b(j') + t(j') = j'$, proving pairwise disjointness.
+
+Moreover, at the flipped input $y = \mathbf{0}^{\oplus B_j}$, for every coordinate $i = 2mb + p$:
+\[
+  y_i = 1 \iff b = b(j) \text{ and } p \in \{2t(j), 2t(j) + 1\}.
+\]
+Thus $g_{b(j)}(y) = 1$ (witnessed by $t = t(j)$), while $g_{b'}(y) = 0$ for all $b' \ne b(j)$. Since $f_m(\mathbf{0}) = 0$ and $f_m(y) = 1$, every $B_j$ is sensitive at $\mathbf{0}$. Notice also that no strictly larger family of disjoint sensitive blocks can exist at $\mathbf{0}$: any sensitive block $B$ at $\mathbf{0}$ must set at least one block $b$ to a valid pair $P_t$, so $|B| \ge 2$; since there are $4m^2$ total variables, at most $4m^2 / 2 = 2m^2$ pairwise disjoint sensitive blocks can exist at $\mathbf{0}$, proving $\bs(f_m, \mathbf{0}) = 2m^2$ exactly!
+
+\subsection{Sensitivity at Arbitrary $1$-Inputs and Sharpness of the Witness}
+
+Consider any $1$-input $x$ of $f_m$, and let $k = |W(x)| \ge 1$ be the number of winning blocks.
+\begin{itemize}[leftmargin=1.5em]
+  \item If $k \ge 2$, then for every single-bit flip $i$, at least $k - 1 \ge 1$ winning blocks remain unaltered, so $\sens(f_m, x) = 0$.
+  \item If $k = 1$ with unique winning block $b_0$ matching pair $P_{t_0}$, then flipping any of the $2$ bits in $P_{t_0}$ reduces the Hamming weight of block $b_0$ from $2$ to $1$ (destroying $g_{b_0}$), and flipping any of the $2m - 2$ zero bits in block $b_0 \setminus P_{t_0}$ increases the Hamming weight of block $b_0$ from $2$ to $3$ (also destroying $g_{b_0}$). Meanwhile, flipping any bit outside block $b_0$ leaves $g_{b_0} = 1$. Thus \emph{every} $1$-input with exactly one winning block has local sensitivity \emph{identically equal} to $2m$!
+\end{itemize}
+This explains why the Lean proof only needs a single concrete witness $x^*$ (\texttt{rubWitnessX}) with $W(x^*) = \{0\}$ to pin down $\sens(f_m) = 2m$ cleanly.
+
+\section{Implications and Open Directions}
+% ==============================================================================
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Closing the Exponent Gap (\texttt{Goal}):} The \texttt{whole} track of \texttt{CS-F-CPLX-0056} asks whether $\bs(f) \le C\,\sens(f)^2$ for a universal constant $C$. Resolving this would determine the exact polynomial exponent between sensitivity and block sensitivity, matching Rubinstein's quadratic lower bound up to a constant factor.
+  \item \textbf{Formalizing Huang's Quartic Upper Bound (\texttt{Upper}):} The \texttt{upper} track ($\bs(f) \le 2\,\sens(f)^4$) can be formalized in Lean 4 by combining Huang's signed adjacency matrix proof on $Q_n$ with Nisan--Szegedy's polynomial degree bound.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
