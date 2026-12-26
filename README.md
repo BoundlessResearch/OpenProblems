@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 224"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 206"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 207"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 224 merged proofs · 206 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,811 Lean 4 stated (53.3%) · 224 merged proofs · 207 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,849 open · 103 partial · 155 claimed · 41 known · 57 solved · 61 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**224 community-verified proof(s) merged** · **57** solved · **103** partial · **61** refuted · **206** PDF preprint(s)
+**224 community-verified proof(s) merged** · **57** solved · **103** partial · **61** refuted · **207** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-J-FAIR-0062`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0062) | For divisible items and arbitrary continuous utilities, is there always a lottery over allocat… | `whole` (disproof) | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-J-FAIR-0062.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51910073724) · [PDF](preprints/CS-J-FAIR-0062-Counterexample-Ex-Ante-Envy-Free-Pareto-Efficient-Lotteries-December-26-2026/article.pdf) |
-| [`MATH-NT-NUM-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0116) | For distinct positive integers $x_1,\dots,x_k$ with sum $n$, is $\sum_{i,j}\gcd(x_i,x_j)=\tild… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-NUM-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51907564965) |
+| [`MATH-NT-NUM-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-NT-NUM-0116) | For distinct positive integers $x_1,\dots,x_k$ with sum $n$, is $\sum_{i,j}\gcd(x_i,x_j)=\tild… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/MATH-NT-NUM-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51907564965) · [PDF](preprints/MATH-NT-NUM-0116-Refutation-Polylogarithmic-Bounds-Greatest-Common-Divisor-Sums-December-26-2026/article.pdf) |
 | [`MATH-AN-PR-0024`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-PR-0024) | Does the solvability probability of odd-size random roommates instances tend to zero? | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/MATH-AN-PR-0024.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51904015111) · [PDF](preprints/MATH-AN-PR-0024-Zero-Limit-Sub-Exponential-Decay-Odd-Size-Random-Roommates-December-26-2026/article.pdf) |
 | [`CS-E-DB-0113`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0113) | Can the CI-polymatroid bound on the output size of a join query be strictly smaller than the p… | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-E-DB-0113.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891511835) · [PDF](preprints/CS-E-DB-0113-Strict-Separation-Conditional-Independence-Polymatroid-Bound-December-26-2026/article.pdf) |
 | [`CS-H-OL-0116`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-OL-0116) | Is there an integral 3/2-competitive algorithm for incremental vertex cover on forests? | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-H-OL-0116.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51891046228) · [PDF](preprints/CS-H-OL-0116-Refutation-Three-Halves-Incremental-Forest-Vertex-Cover-December-26-2026/article.pdf) |
