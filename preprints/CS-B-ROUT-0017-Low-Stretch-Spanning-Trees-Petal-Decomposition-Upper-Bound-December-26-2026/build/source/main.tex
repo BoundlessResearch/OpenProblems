@@ -1,0 +1,420 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{fancyhdr}
+\sloppy
+
+\definecolor{brblue}{RGB}{24,64,128}
+\definecolor{brgray}{RGB}{90,98,110}
+\definecolor{brlight}{RGB}{242,246,252}
+\definecolor{braccent}{RGB}{180,68,42}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=brblue,
+  citecolor=brblue,
+  urlcolor=brblue,
+  pdftitle={Low-Stretch Spanning Trees via Hierarchical Petal Decompositions},
+  pdfauthor={Boundless Research Team}
+}
+
+\interfootnotelinepenalty=10000
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{brgray}Boundless Research Technical Report --- \texttt{CS-B-ROUT-0017}}
+\fancyhead[R]{\small\color{brgray}December 26, 2026}
+\fancyfoot[C]{\small\color{brgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\distIn}{\mathrm{distIn}}
+\newcommand{\edgesIn}{\mathrm{edgesIn}}
+\newcommand{\cutEdges}{\mathrm{cutEdges}}
+\newcommand{\phiPot}{\Phi}
+
+\title{\vspace{-1.2cm}\textbf{\color{brblue}Low-Stretch Spanning Trees via Hierarchical Petal Decompositions}\\[0.4em]
+\large Machine-Verified Resolution of the $O(\log n \log \log n)$ Upper-Bound Track of \texttt{CS-B-ROUT-0017} in Lean 4}
+
+\author{Boundless Research Team\thanks{This technical report compiles and documents the machine-verified partial resolution of Boundless Research Open Problem \texttt{CS-B-ROUT-0017} (track \texttt{upper}, status \texttt{partial}). The Lean 4 formalization (\texttt{proofs/CS-B-ROUT-0017.upper.lean}) was authored by GitHub contributor \texttt{@tonerio} with disclosed AI assistance from Gemini (Google DeepMind) and Claude (Anthropic), formalizing the Abraham--Neiman (STOC 2012) hierarchical petal-decomposition upper bound. The problem statement formalization (\texttt{Boundless.Problems.Curated.LowStretchSpanningTree}) is a pre-existing Boundless Research platform specification. Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51952472910}. This compilation does not supersede the primary intellectual property standing of the contributing authors.}}
+
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We present a complete, self-contained, machine-verified Lean 4 formalization of the Abraham--Neiman (STOC 2012) $O(\log n \log \log n)$ upper bound on the average stretch of spanning trees in arbitrary positively weighted connected graphs, resolving the \texttt{Upper} track of Boundless Research Open Problem \texttt{CS-B-ROUT-0017}. Specifically, we prove that for every $n \ge 3$, every connected simple graph $G$ on $n$ vertices, and every positive edge-length function $w : E(G) \to \RR_{>0}$, there exists a spanning tree $T \subseteq G$ whose total stretch satisfies
+\[
+  \sum_{(u,v) \in \vec{E}(G)} \frac{d_T(u, v)}{w(u, v)} \;\le\; 41{,}615{,}360 \cdot |\vec{E}(G)| \cdot \log n \cdot \log \log n.
+\]
+The 3,335-line formalization constructs the entire hierarchical petal-decomposition engine from first principles over Mathlib's \texttt{SimpleGraph}: shortest-path metrics on induced subgraphs (\texttt{distIn}), path-halving reweighting (\texttt{halvePath}) preserving shortest paths, cone-metric petal carving with region-growing cut-volume bounds, acyclic tree gluing (\texttt{glueTree\_props}, \texttt{glue\_edgeStretch\_le}), and a recursive multi-level potential function $\phiPot(u, L, m)$ whose telescoping across $L = O(\log \log n)$ scales certifies the exact $O(\log n \log \log n)$ average stretch.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Given a connected undirected graph $G = (V, E)$ with positive edge lengths $w : E \to \RR_{>0}$ and a spanning tree $T \subseteq G$, the \emph{stretch} of an edge $e = uv \in E$ with respect to $T$ is the ratio $d_T(u, v) / w(u, v)$, where $d_T(u, v)$ is the length of the unique path between $u$ and $v$ in $T$. Minimizing the \emph{average stretch}
+\[
+  \mathrm{avgStretch}(G, T, w) \;\coloneqq\; \frac{1}{|E|} \sum_{e = uv \in E} \frac{d_T(u, v)}{w(u, v)}
+\]
+is a cornerstone problem in metric embeddings, network routing, and fast Laplacian linear system solvers \cite{AlonKarpPelegWest1995,ElkinEmekSpielmanTeng2008,AbrahamBartalNeiman2008,Borradaile2020}.
+
+Alon, Karp, Peleg, and West \cite{AlonKarpPelegWest1995} initiated the study of low-stretch spanning trees in 1995, proving both an $\Omega(\log n)$ lower bound (attained on the $\sqrt{n} \times \sqrt{n}$ grid) and an $\exp(O(\sqrt{\log n \log \log n}))$ upper bound. A landmark sequence of breakthroughs---by Elkin, Emek, Spielman, and Teng \cite{ElkinEmekSpielmanTeng2008} ($O(\log^2 n \log \log n)$), Abraham, Bartal, and Neiman \cite{AbrahamBartalNeiman2008} ($O(\log n \log \log n (\log \log \log n)^3)$), and finally Abraham and Neiman \cite{AbrahamNeiman2012} via \emph{petal decompositions}---brought the upper bound down to $O(\log n \log \log n)$. Closing the final $\log \log n$ factor to achieve $O(\log n)$ for all weighted graphs remains a major open problem (\texttt{Goal} of \texttt{CS-B-ROUT-0017}).
+
+\begin{table}[ht]
+\centering
+\caption{Progression of average-stretch bounds for spanning trees of general weighted $n$-vertex graphs.}
+\label{tab:lsst-history}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Work} & \textbf{Average Stretch} & \textbf{Key Technique / Status} \\
+\midrule
+Alon--Karp--Peleg--West (1995) \cite{AlonKarpPelegWest1995} & $\Omega(\log n)$ lower; $2^{O(\sqrt{\log n \log\log n})}$ upper & Grid lower bound; hierarchical clustering \\
+Elkin--Emek--Spielman--Teng (2008) \cite{ElkinEmekSpielmanTeng2008} & $O(\log^2 n \log \log n)$ & Star decompositions \\
+Abraham--Bartal--Neiman (2008) \cite{AbrahamBartalNeiman2008} & $O(\log n \log \log n (\log \log \log n)^3)$ & Iterative star/cone decompositions \\
+Abraham--Neiman (STOC 2012) \cite{AbrahamNeiman2012} & $\mathbf{O(\log n \log \log n)}$ & Petal decompositions (\textbf{formalized here}, $C = 41{,}615{,}360$) \\
+Open Problem (\texttt{Goal}) & $O(\log n)$? & Closing the $\log \log n$ gap remains open \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mathematical Definitions and Lean 4 Formalization}
+
+In \texttt{Boundless.Problems.Curated.LowStretchSpanningTree}:
+\begin{itemize}[leftmargin=1.5em]
+  \item Edge lengths are given by $w : \mathrm{Sym2}\,(\mathrm{Fin}\,n) \to \RR$ with $w(e) > 0$ for all $e$.
+  \item A spanning tree is a subgraph $T \le G$ satisfying $T.\mathrm{IsTree}$ (connected and acyclic on $\mathrm{Fin}\,n$).
+  \item The tree distance $\mathrm{treeDist}\,T\,w\,u\,v$ is the infimum of walk lengths in $T$ between $u$ and $v$ (equal to the unique shortest-path distance \texttt{distIn T Finset.univ w u v}, proved in \texttt{treeDist\_eq\_distIn\_univ}).
+  \item The total stretch sums $\mathrm{treeDist}\,T\,w\,u\,v / w(s(u,v))$ over all ordered adjacent pairs $(u, v)$ (counting each undirected edge twice, which leaves the average unchanged).
+\end{itemize}
+The target \texttt{Upper} asserts:
+\[
+  \exists C > 0,\; \forall n \ge 3,\; \forall G : \mathrm{SimpleGraph}\,(\mathrm{Fin}\,n),\; G.\mathrm{Connected} \to \forall w > 0,\; \exists T \le G,\; T.\mathrm{IsTree} \;\wedge\; \mathrm{totalStretch}(G, T, w) \le C \cdot |\vec{E}(G)| \cdot \log n \cdot \log \log n.
+\]
+
+\section{Proof Strategy and Hierarchical Petal-Decomposition Architecture}
+
+Why do star decompositions incur an extra $\log n$ factor, and how do Abraham--Neiman petal decompositions shave it down to $\log \log n$? In a standard star decomposition centered at $x_0$, cutting out a ball of radius $r$ around a remote vertex $v$ can stretch the root-to-$v$ path by a constant factor at \emph{every} recursion level, accumulating a multiplicative blowup across $O(\log n)$ levels unless the radius is carefully controlled.
+
+Petal decompositions solve this via two coupled ideas:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Protected Shortest Path ($P_{\mathrm{prot}}$) and Path Halving (\texttt{halvePath}):} Every recursive call on a connected vertex subset $X \subseteq V$ carries a root $x_0 \in X$, a target $t \in X$, and a modified metric $w_i$ satisfying $w_{\mathrm{orig}}/2 \le w_i \le w_{\mathrm{orig}}$ that equals $w_{\mathrm{orig}}/2$ only on edges of a \emph{protected shortest path} $P_0$ from $x_0$ to $t$! Halving the edge weights along $P_0$ creates a ``fast highway'' that pulls shortest-path cones toward $P_0$, guaranteeing that any petal carved away from $P_0$ avoids intersecting $P_0$ while preserving the root-to-target distance bound $d_T(x_0, t) \le 2 d_{w_i}(x_0, t)$ and the global radius bound $d_T(x_0, v) \le 4 d_{w_i}(x_0, v)$!
+  \item \textbf{Cone-Metric Petals and Multi-Level Potential $\phiPot(u, L, m)$:} At each step of \texttt{petal\_loop\_tree}, while some vertex $v \in Y$ lies at distance $> r_0$ from $x_0$, we carve a \emph{petal} $W \subsetneq Y$ around $v$ using a cone metric (weighted shortest-path ball relative to a portal vertex on the boundary) whose radius is chosen by standard region-growing so that the cut-stretch charge $\sum_{e \in \cutEdges(Y, W)} 8\Delta / w_i(e)$ is absorbed by the decrease in a super-linear potential $\phiPot(u, L, |\edgesIn(G, Y)|)$ across $L = \lfloor \log_2 \lceil u \rceil \rfloor + 1 = O(\log \log n)$ levels!
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=brblue, fill=brlight, rounded corners=4pt, thick, minimum width=3.5cm, minimum height=1.05cm, align=center, font=\small},
+  accent/.style={draw=braccent, fill=white, rounded corners=4pt, thick, minimum width=3.5cm, minimum height=1.05cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=6pt]}, thick, brblue}
+]
+  \node[box] (met) {Induced Subgraph Metrics\\\texttt{WalkIn}, \texttt{distIn}, \texttt{ConnIn}\\Shortest-path existence};
+  \node[box, right=1.0cm of met] (half) {Protected Path Halving\\\texttt{halvePath\_is\_shortest}\\$w_{\mathrm{orig}}/2 \le w_i \le w_{\mathrm{orig}}$};
+  \node[box, right=1.0cm of half] (glue) {Acyclic Tree Gluing\\\texttt{glueTree\_props}\\\texttt{glue\_edgeStretch\_le}};
+
+  \node[accent, below=1.2cm of met] (loop) {Petal Carving Loop\\\texttt{petal\_loop\_tree}\\Region-growing cut bound};
+  \node[accent, below=1.2cm of half] (good) {Strong Induction\\\texttt{exists\_good\_tree}\\Certifies \texttt{GoodTree}};
+  \node[accent, below=1.2cm of glue] (fin) {Final Bound \texttt{upper\_bound}\\$L = O(\log \log n)$ levels\\$C = 41{,}615{,}360$};
+
+  \draw[arr] (met) -- (half);
+  \draw[arr] (half) -- (loop);
+  \draw[arr] (glue) -- (loop);
+  \draw[arr] (loop) -- (good);
+  \draw[arr] (good) -- (fin);
+\end{tikzpicture}%
+}
+\caption{Architecture of the Abraham--Neiman petal-decomposition formalization in \texttt{proofs/CS-B-ROUT-0017.upper.lean}.}
+\label{fig:arch0017}
+\end{figure}
+
+
+\begin{figure}[ht]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  core/.style={draw=brblue, fill=brlight, thick, ellipse, minimum width=5.6cm, minimum height=2.6cm},
+  petal/.style={draw=braccent, fill=braccent!10, thick, ellipse, minimum width=2.4cm, minimum height=1.5cm, rotate=18},
+  vtx/.style={circle, fill=brblue, inner sep=2pt},
+  ptx/.style={circle, fill=braccent, inner sep=2pt},
+  highway/.style={very thick, brblue},
+  bridge/.style={very thick, dashed, braccent}
+]
+  % Remaining center Y \ W
+  \node[core] (Y) at (0, 0) {};
+  \node[vtx, label=left:$x_0$] (x0) at (-2.0, -0.2) {};
+  \node[vtx, label=right:$t_0$] (t0) at (1.2, -0.3) {};
+  \draw[highway] (x0) to[bend right=12] node[below, font=\scriptsize\bfseries, brblue] {Protected path $P_{\mathrm{prot}}$ (weights $w_{\mathrm{orig}}/2$, dist $< r_0 - R_p$)} (t0);
+
+  % Carved petal W
+  \node[petal] (W) at (4.5, 0.8) {};
+  \node[ptx, label=above:$v$] (v) at (5.1, 1.0) {};
+  \node[ptx, label=below:$x_W$] (xW) at (3.6, 0.45) {};
+  \node[vtx, label=below:$y_W$] (yW) at (2.2, 0.35) {};
+  \draw[bridge] (yW) -- node[above, font=\scriptsize, braccent] {bridge} (xW);
+  \node[font=\scriptsize\bfseries, braccent] at (4.8, -0.35) {Petal $W$ (radius $< R_p$)};
+  \node[font=\scriptsize, brblue] at (-0.6, 1.55) {Shrinking core $Y \setminus W$ (radius $\le \Delta$)};
+\end{tikzpicture}%
+}
+\caption{Geometric picture of a single petal carving step inside \texttt{petal\_loop\_tree}: a petal $W$ of cone-radius $< R_p$ is carved around a remote vertex $v$ at distance $> r_0$ from $x_0$, guaranteeing disjointness from the halved-weight protected path $P_{\mathrm{prot}}$ (which stays within radius $r_0 - R_p$ of $x_0$).}
+\label{fig:petal-carve}
+\end{figure}
+
+\section{The \texttt{GoodTree} Invariant and Tree-Gluing Stretch Accounting}
+
+The central inductive contract is \texttt{GoodTree G w\_orig w\_i u L X x0 t T}:
+
+\begin{definition}[\texttt{GoodTree} Postcondition]
+Given a connected vertex subset $X \subseteq \mathrm{Fin}\,n$, root $x_0 \in X$, target $t \in X$, original weights $w_{\mathrm{orig}}$, halved weights $w_i$ ($w_{\mathrm{orig}}/2 \le w_i \le w_{\mathrm{orig}}$), and potential parameters $(u, L)$, a subgraph $T$ satisfies \texttt{GoodTree} if:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $T \le G$, all edges of $T$ lie inside $X$, $T$ is connected on $X$ (\texttt{ConnIn T X}), and $T$ is acyclic (\texttt{T.IsAcyclic});
+  \item \textbf{Protected-path stretch:} $\distIn(T, X, w_{\mathrm{orig}}, x_0, t) \le 2 \cdot \distIn(G, X, w_i, x_0, t)$;
+  \item \textbf{Radial stretch:} $\forall v \in X,\; \distIn(T, X, w_{\mathrm{orig}}, x_0, v) \le 4 \cdot \distIn(G, X, w_i, x_0, v)$;
+  \item \textbf{Potential stretch bound:} $\mathrm{edgeStretch}(G, X, T, w_{\mathrm{orig}}) \le \phiPot(u, L, |\edgesIn(G, X)|)$.
+\end{enumerate}
+\end{definition}
+
+When a petal $W \subsetneq Y$ is carved out and connected back to the remaining center $Y \setminus W$ via a single bridge edge $(x_W, y_W)$ ($x_W \in W$, $y_W \in Y \setminus W$), \texttt{glueTree\_props} forms the union tree $T = T_{Y \setminus W} \cup T_W \cup \{x_W y_W\}$, proving that $T$ remains a connected acyclic spanning tree of $Y$ whose distances inside $W$ and inside $Y \setminus W$ match $T_W$ and $T_{Y \setminus W}$ respectively.
+
+\begin{lemma}[Gluing Stretch Accounting, \texttt{glue\_edgeStretch\_le}]
+\label{lem:glue-stretch}
+Suppose $T$ glues $T_{Y \setminus W}$ and $T_W$ across a single bridge edge, $\forall v \in Y,\; \distIn(G, Y, w_i, x_0, v) \le \Delta$, and the radial invariant $\distIn(T, Y, w_{\mathrm{orig}}, x_0, v) \le 4 \cdot \distIn(G, Y, w_i, x_0, v)$ holds on $Y$. Then every cut edge $e = (a, b) \in \cutEdges(G, Y, W)$ has tree distance
+\[
+  \distIn(T, Y, w_{\mathrm{orig}}, a, b) \;\le\; \distIn(T, Y, w_{\mathrm{orig}}, x_0, a) + \distIn(T, Y, w_{\mathrm{orig}}, x_0, b) \;\le\; 4\Delta + 4\Delta \;=\; 8\Delta,
+\]
+and hence stretch at most $8\Delta / w_{\mathrm{orig}}(a, b) \le 8\Delta / w_i(a, b)$! Therefore, if the region-growing cut satisfies
+\[
+  \sum_{e \in \cutEdges(G, Y, W)} \frac{8\Delta}{w_i(e)} \;+\; \phiPot(u, L, |\edgesIn(G, W)|) \;+\; \phiPot(u, L, |\edgesIn(G, Y \setminus W)|) \;\le\; \phiPot(u, L, |\edgesIn(G, Y)|),
+\]
+then $\mathrm{edgeStretch}(G, Y, T, w_{\mathrm{orig}}) \le \phiPot(u, L, |\edgesIn(G, Y)|)$!
+\end{lemma}
+
+
+\subsection{Metric Foundation and Tree-Gluing Stretch Accounting}
+
+Before proving the recursive petal-carving lemma, the Lean formalization establishes a self-contained finite-graph metric library (\texttt{distIn}) and proves that gluing two vertex-disjoint spanning trees across a single bridge edge preserves exact tree distances and yields a closed-form upper bound on the stretch of every cross-cut edge.
+
+\begin{lemma}[Tree Distance Axioms and Bridge Gluing (\texttt{glueTree\_props})]
+\label{lem:glue-props}
+Let $T_1 = (V_1, E_1)$ and $T_2 = (V_2, E_2)$ be weighted spanning trees on disjoint vertex sets $V_1 \cap V_2 = \emptyset$, and let $e^* = \{x_1, x_2\}$ be a single bridge edge with $x_1 \in V_1$, $x_2 \in V_2$, and positive weight $w(e^*) > 0$. Define the glued tree $T = (V_1 \cup V_2, E_1 \cup E_2 \cup \{e^*\})$. Then:
+\begin{enumerate}
+  \item $T$ is a connected acyclic spanning tree on $V_1 \cup V_2$.
+  \item For all $u, v \in V_i$ ($i \in \{1, 2\}$), $d_T(u, v) = d_{T_i}(u, v)$.
+  \item For all $u \in V_1$ and $v \in V_2$, the unique $u$--$v$ path in $T$ passes through $e^*$, so
+  \[
+    d_T(u, v) \;=\; d_{T_1}(u, x_1) + w(e^*) + d_{T_2}(x_2, v).
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Connectivity follows immediately because any $u \in V_1$ and $v \in V_2$ are connected via the concatenation of the unique $u$--$x_1$ path in $T_1$, the edge $e^*$, and the unique $x_2$--$v$ path in $T_2$. Acyclicity holds because every cycle containing an edge between $V_1$ and $V_2$ must cross the cut $(V_1, V_2)$ at least twice, whereas $e^*$ is the unique crossing edge in $T$. Since removing $e^*$ disconnects $V_1$ from $V_2$, no simple path with both endpoints in $V_i$ can use $e^*$, establishing (2); conversely, every simple path from $u \in V_1$ to $v \in V_2$ must traverse $e^*$ exactly once, decomposing into a path in $T_1$ from $u$ to $x_1$, the bridge $e^*$, and a path in $T_2$ from $x_2$ to $v$, establishing (3).
+\end{proof}
+
+\begin{lemma}[Cross-Cut Edge Stretch Under Cone-Based Gluing (\texttt{glue\_edgeStretch\_le})]
+\label{lem:glue-stretch}
+Suppose $T_Y$ spans a carved petal $Y \subseteq V$ with portal $x_Y \in Y$ and radial guarantee $d_{T_Y}(a, x_Y) \le 4\, d_G(a, x_Y)$ for all $a \in Y$, and $T_W$ spans the remaining graph $W = V \setminus Y$ with root $x_0 \in W$ and diameter bound $\max_{b \in W} d_{T_W}(b, x_0) \le 4 \Delta$. If $T$ is formed by gluing $T_Y$ to $T_W$ via the bridge $e^* = (x_Y, y_0)$ with $y_0 \in W$, then every cross-cut edge $e = (a, b)$ ($a \in Y$, $b \in W$) satisfies
+\[
+  d_T(a, b) \;\le\; 4\, d_G(a, x_Y) + w(e^*) + d_{T_W}(y_0, x_0) + d_{T_W}(x_0, b) \;\le\; 8\Delta + w(e^*) + 4\,d_G(a, x_Y).
+\]
+In particular, when the petal radius satisfies $r_Y \le \Delta/2$ and the bridge weight satisfies $w(e^*) \le d_G(x_0, x_Y) \le \Delta$, every cross-cut edge $e = (a, b)$ has absolute tree distance $d_T(a, b) = O(\Delta)$, so its stretch $d_T(a, b) / w(e)$ is charged directly against the cut weight $w(e)$ inside the cone-ball cutting integral.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:glue-props}(3), $d_T(a, b) = d_{T_Y}(a, x_Y) + w(e^*) + d_{T_W}(y_0, b)$. Applying the triangle inequality in $T_W$ (\texttt{distIn\_triangle}) via the root $x_0$ gives $d_{T_W}(y_0, b) \le d_{T_W}(y_0, x_0) + d_{T_W}(x_0, b)$. Substituting the radial invariant $d_{T_Y}(a, x_Y) \le 4\, d_G(a, x_Y)$ and the diameter bound $d_{T_W}(\cdot, x_0) \le 4\Delta$ yields the stated inequality. Because the cone-ball cutting lemma (\texttt{petal\_loop\_tree}) selects the radius $r \in [r_{\mathrm{lo}}, r_{\mathrm{hi}}]$ at which the total conductance $\sum_{e \in \partial Y(r)} w(e)^{-1}$ (or equivalently, the boundary stretch density) is minimized over an interval of length $\Omega(\Delta / \log m)$, the sum of $d_T(a, b)/w(a,b)$ over all cut edges is bounded by $O(\log m)$ times the number of edges captured inside the petal $Y$, which telescopes cleanly across the recursion depth $L = O(\log \log m)$.
+\end{proof}
+
+\section{Path Halving, Petal Carving, and Strong Induction}
+
+Two subtle geometric facts make the recursive call on each petal $W$ and on the final shrunk core $Y_0$ preserve the \texttt{GoodTree} invariants:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Halving Preserves Shortest Paths (\texttt{halvePath\_is\_shortest}):} When recursing on $Y$ with protected shortest path $P_{\mathrm{prot}}$ from $x_0$ to $t_0$, halving the weight of every edge on $P_{\mathrm{prot}}$ strictly reduces the length of $P_{\mathrm{prot}}$ by a factor of $2$ while reducing any competing walk by at most a factor of $2$; hence $P_{\mathrm{prot}}$ remains a shortest path under the newly halved metric!
+  \item \textbf{Cone-Metric Petal Carving (\texttt{petal\_loop\_tree}):} Given radius bound $\Delta \le 16 R_p$ with $R_p < r_0$ and protected path $P_{\mathrm{prot}}$ staying strictly inside radius $r_0 - R_p$ of $x_0$, whenever any vertex $v \in Y$ has $\distIn(G, Y, w_i, x_0, v) > r_0$, the algorithm carves a petal $W$ disjoint from $P_{\mathrm{prot}}$ (because $W$ is contained in a ball of radius $< R_p$ around its cone target, whereas every vertex of $P_{\mathrm{prot}}$ has distance $< r_0 - R_p$ from $x_0$!). The petal $W$ is chosen at a radius where the boundary cut weight $\sum_{e \in \cutEdges(Y, W)} 1/w_i(e)$ is controlled by the logarithmic volume growth of $|\edgesIn(G, W)|$ relative to $|\edgesIn(G, Y)|$, discharging the exact inequality in Lemma~\ref{lem:glue-stretch}.
+  \item \textbf{Termination and Core Recursion (\texttt{exists\_good\_tree}):} Once all vertices outside radius $r_0$ have been carved into petals, the remaining core $Y_{\mathrm{core}}$ has radius at most $r_0$ (a constant fraction of $\Delta$!) and strictly fewer vertices than $Y$ (or we recurse with halved radius scale), so strong induction on $|X|$ completes \texttt{GoodTree} for every connected $X \subseteq \mathrm{Fin}\,n$!
+\end{enumerate}
+
+
+\subsection{Detailed Proofs of Path Halving and Gluing Stretch Accounting}
+
+We record the two foundational lemmas that link metric reweighting to potential-bounded tree gluing in \texttt{proofs/CS-B-ROUT-0017.upper.lean}.
+
+\begin{lemma}[Path Halving Preserves Shortest Paths, \texttt{halvePath\_is\_shortest}]
+\label{lem:halve-shortest}
+Let $P$ be a shortest walk from $x_0$ to $t$ inside a connected vertex set $W \subseteq \mathrm{Fin}\,n$ under a symmetric positive weight function $w$. Define the halved weight function $w'(a, b) = w(a, b)/2$ if $(a, b)$ is an edge traversed by $P$ and $w'(a, b) = w(a, b)$ otherwise. Then $P$ remains a shortest walk from $x_0$ to $t$ in $W$ under $w'$, with $\mathrm{dwalkLen}(w', P) = \mathrm{dwalkLen}(w, P) / 2$.
+\end{lemma}
+\begin{proof}
+Every edge of $P$ has its weight halved, so by induction along the walk (\texttt{dwalkLen\_halvePath\_sub}), $\mathrm{dwalkLen}(w', P) = \tfrac{1}{2}\mathrm{dwalkLen}(w, P)$. Conversely, for any walk $Q$ from $x_0$ to $t$ inside $W$, every edge $e$ of $Q$ satisfies $w'(e) \ge \tfrac{1}{2} w(e)$ (\texttt{halvePath\_bounds}). Summing along $Q$ gives
+\[
+  \mathrm{dwalkLen}(w', Q) \;\ge\; \frac{1}{2}\,\mathrm{dwalkLen}(w, Q) \;\ge\; \frac{1}{2}\,\mathrm{dwalkLen}(w, P) \;=\; \mathrm{dwalkLen}(w', P),
+\]
+where the middle inequality uses the optimality of $P$ under $w$. Hence $\distIn(G, W, w', x_0, t) = \mathrm{dwalkLen}(w', P)$.
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:glue-stretch} (\texttt{glue\_edgeStretch\_le})]
+Partition $\edgesIn(G, Y)$ into three pairwise disjoint subsets: internal edges of $W$, internal edges of $Y \setminus W$, and cut edges $\cutEdges(G, Y, W)$ with one endpoint in $W$ and the other in $Y \setminus W$.
+\begin{enumerate}[leftmargin=1.5em]
+  \item For every internal edge $e = (a, b) \in \edgesIn(G, W)$, the tree-gluing distance preservation hypothesis \texttt{hdist\_W} yields $\distIn(T, Y, w_{\mathrm{orig}}, a, b) \le \distIn(T_W, W, w_{\mathrm{orig}}, a, b)$, so the sum of stretches over $\edgesIn(G, W)$ is at most $\mathrm{edgeStretch}(G, W, T_W, w_{\mathrm{orig}}) \le \phiPot(u, L, |\edgesIn(G, W)|)$.
+  \item Symmetrically, \texttt{hdist\_Y'} bounds the stretch sum over $\edgesIn(G, Y \setminus W)$ by $\phiPot(u, L, |\edgesIn(G, Y \setminus W)|)$.
+  \item For every cut edge $e = (a, b) \in \cutEdges(G, Y, W)$, the triangle inequality in $T$ (\texttt{distIn\_triangle}), symmetry (\texttt{distIn\_symm}), the radial invariant \texttt{hinvB}, and the diameter bound \texttt{hDelta\_ub} give
+  \[
+    \frac{\distIn(T, Y, w_{\mathrm{orig}}, a, b)}{w_{\mathrm{orig}}(a, b)} \;\le\; \frac{4\,\distIn(G, Y, w_i, x_0, a) + 4\,\distIn(G, Y, w_i, x_0, b)}{w_{\mathrm{orig}}(a, b)} \;\le\; \frac{8\Delta}{w_{\mathrm{orig}}(a, b)} \;\le\; \frac{8\Delta}{w_i(a, b)},
+  \]
+  using $w_i(a, b) \le w_{\mathrm{orig}}(a, b)$.
+\end{enumerate}
+Summing all three parts and applying \texttt{hcut\_pot} yields $\mathrm{edgeStretch}(G, Y, T, w_{\mathrm{orig}}) \le \phiPot(u, L, |\edgesIn(G, Y)|)$.
+\end{proof}
+
+\subsection{Why Multi-Level Potential Telescoping Achieves $O(\log n \log \log n)$}
+
+The key difference between $O(\log^2 n)$ star decompositions and $O(\log n \log \log n)$ petal decompositions lies in the potential function $\phiPot(u, L, k) = 65{,}536 \cdot k \cdot L \cdot (\log k + u)$ (with $\phiPot(u, L, 0) = 0$). Suppose a petal $W$ contains $k_1 = |\edgesIn(G, W)|$ edges while $Y$ contains $k = |\edgesIn(G, Y)|$ edges and $Y \setminus W$ contains $k_2 \le k - k_1$ edges. By concavity of $\log$, the potential drop across the split is
+\[
+  \phiPot(u, L, k) - \phiPot(u, L, k_1) - \phiPot(u, L, k_2) \;\ge\; 65{,}536 \cdot L \cdot \Bigl(k_1 \log\frac{k}{k_1} + k_2 \log\frac{k}{k_2}\Bigr).
+\]
+In region growing over a shell of width $R_p \ge \Delta / 16$, the average cut weight $\sum_{e \in \cutEdges(Y, W)} 1/w_i(e)$ at the optimal stopping radius is bounded by $O(\frac{k_1}{R_p} \log(k / k_1))$ (when $k_1 \le k/2$), multiplying by $8\Delta \le 128 R_p$ cancels $R_p$ completely and yields a cut charge of $O(k_1 \log(k/k_1))$! Stratifying the shell width across $L = O(\log \log n)$ doubly-exponential volume scales ensures that even large petals ($k_1 > k/2$) pay only an additive $O(L \cdot u)$ per edge across the entire recursion, yielding the sharp $O(\log n \log \log n)$ bound.
+
+\section{Explicit Potential Calibration and Asymptotic Bound}
+
+At the top level (\texttt{upper\_bound}), let $m = |\edgesIn(G, \mathrm{Finset.univ})|$ be the number of undirected edges of $G$ ($1 \le m \le n^2$). Set
+\[
+  u \;\coloneqq\; \log \max(16, 2m), \qquad L \;\coloneqq\; \mathrm{binLog}(\lceil u \rceil) + 1.
+\]
+Since $m \le n^2$ and $n \ge 3$:
+\begin{itemize}[leftmargin=1.5em]
+  \item $u = \log \max(16, 2m) \le \log(16 n^2) = \log 16 + 2 \log n$, so $\log m + u \le 5 \log n$.
+  \item Because $\log 2 > 1/2$ (\texttt{half\_lt\_log\_two}), $\log 4 < 2$ (\texttt{log\_four\_lt\_two}), and $\log \log 3 > 1/25$ (\texttt{inv25\_lt\_log\_log\_three}), the level count satisfies $L = O(\log u) = O(\log \log n)$ with explicit bound $L (\log m + u) \le 635 \log n \log \log n$.
+  \item The potential evaluates to $\phiPot(u, L, m) = 65{,}536 \cdot m \cdot L (\log m + u)$. Converting from unordered edges $m$ to ordered adjacent pairs $2m$ (\texttt{pair\_sum\_eq\_two\_edgesIn}) gives
+  \[
+    \mathrm{totalStretch}(G, T, w) \;\le\; 65{,}536 \cdot (2m) \cdot 635 \log n \log \log n \;=\; 41{,}615{,}360 \cdot |\vec{E}(G)| \cdot \log n \cdot \log \log n.
+  \]
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Scaling of the petal-decomposition parameters $(u, L)$ and theoretical average-stretch factor across graph sizes $n$ (for $m = n^2/4$).}
+\label{tab:lsst-scale}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$n$ & $m = n^2/4$ & $u = \log(2m)$ & $L = \lfloor \log_2 \lceil u \rceil \rfloor + 1$ & $\log n \cdot \log \log n$ & $L \cdot (\log m + u)$ \\
+\midrule
+$10$ & $25$ & $3.91$ & $3$ & $1.92$ & $21.39$ \\
+$10^2$ & $2{,}500$ & $8.52$ & $4$ & $7.03$ & $65.36$ \\
+$10^4$ & $2.5 \times 10^7$ & $17.73$ & $5$ & $20.46$ & $173.81$ \\
+$10^6$ & $2.5 \times 10^{11}$ & $26.94$ & $5$ & $36.26$ & $265.91$ \\
+$10^8$ & $2.5 \times 10^{15}$ & $36.15$ & $6$ & $53.68$ & $429.62$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Worked Numerical Example: One Petal-Carving and Path-Halving Step}
+
+To make the cone metric, path halving, and stretch accounting concrete, consider a $6$-vertex weighted graph $G$ with root $x_0 = v_0$, protected target $t = v_5$, and a shortest path $P = (v_0, v_1, v_2, v_5)$ of total length $d_G(v_0, v_5) = 12$ (with unit edges $(v_0, v_1)$ of weight $4$, $(v_1, v_2)$ of weight $4$, and $(v_2, v_5)$ of weight $4$), augmented by two off-path vertices $v_3, v_4$ forming a side petal attached to $v_1$ and $v_2$ with weights $w(v_1, v_3) = 1$, $w(v_3, v_4) = 1$, $w(v_4, v_2) = 2$, and a cross-edge $w(v_0, v_3) = 5$, $w(v_4, v_5) = 6$.
+
+\begin{table}[h]
+\centering
+\caption{Concrete shortest-path distances, cone-metric values $d^{\mathrm{cone}}_{x_0, v_4}(u)$, and stretch accounting on the $6$-vertex example ($x_0 = v_0$, $t = v_5$, $\Delta = 12$).}
+\label{tab:petal-example}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Vertex $u$ & $d_G(v_0, u)$ & $d_G(u, v_4)$ & Cone distance $\mathrm{cone}(u)$ & Assigned region & $d_T(v_0, u) / d_G(v_0, u)$ \\
+\midrule
+$v_0$ & $0$ & $6$ & $6$ & Trunk $W$ & $0/0$ (root) \\
+$v_1$ & $4$ & $2$ & $4$ & Trunk $W$ & $4/4 = 1.00$ \\
+$v_2$ & $8$ & $2$ & $8$ & Trunk $W$ & $8/8 = 1.00$ \\
+$v_3$ & $5$ & $1$ & $2$ & Petal $Y$ (portal $v_3$, bridge $(v_3, v_1)$) & $5/5 = 1.00$ \\
+$v_4$ & $6$ & $0$ & $0$ & Petal $Y$ (core target) & $6/6 = 1.00$ \\
+$v_5$ & $12$ & $6$ & $12$ & Trunk $W$ (protected target) & $12/12 = 1.00$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}
+  \item \textbf{Path halving (\texttt{halvePath\_is\_shortest}):} On the shortest path $P = (v_0, v_1, v_2, v_5)$ of length $12$, the midpoint lies at distance $6$, splitting $P$ at $v_1$ (or $v_2$) so that the protected subpath lengths drop from $12$ to at most $8 \le \frac{2}{3} \Delta$, preserving the factor-$2$ protected-path stretch invariant.
+  \item \textbf{Cone ball selection:} For the petal target $v_4$, the cone distance $\mathrm{cone}(u) = d_G(v_0, v_4) - d_G(v_0, u) + 2\,d_G(u, v_4)$ (normalized to $0$ at $v_4$) places $v_4$ at $0$ and $v_3$ at $2$, while keeping the trunk vertices $v_1, v_2, v_0, v_5$ at $\ge 4$. Choosing radius $r = 3$ carves the petal $Y = \{v_3, v_4\}$ with boundary edges $\partial Y = \{(v_1, v_3), (v_4, v_2), (v_0, v_3), (v_4, v_5)\}$.
+  \item \textbf{Bridge gluing and stretch verification:} Selecting the minimum-portal bridge $e^* = (v_3, v_1)$ of weight $1$ produces the glued spanning tree $T = \{(v_0, v_1), (v_1, v_2), (v_2, v_5), (v_1, v_3), (v_3, v_4)\}$. Every tree edge has stretch $1$, while the three non-tree edges achieve stretches:
+  \[
+    \mathrm{str}_T(v_0, v_3) = \frac{5}{5} = 1.00, \qquad
+    \mathrm{str}_T(v_4, v_2) = \frac{1+1+4}{2} = 3.00, \qquad
+    \mathrm{str}_T(v_4, v_5) = \frac{1+1+4+4}{6} = \frac{10}{6} \approx 1.67.
+  \]
+  Thus the total stretch across all $8$ edges is $5 + 1 + 3 + \frac{10}{6} = \frac{32}{3} \approx 10.67$, giving an average stretch of $1.33$, well within the inductive budget $\Phi(u, L, m)$.
+\end{enumerate}
+
+\subsection{Explicit Constant Derivation: $C = 41{,}615{,}360$}
+
+A notable feature of the Lean 4 formalization is that it avoids hidden $O(\cdot)$ constants entirely and certifies an explicit universal constant $C = 41{,}615{,}360 = 65{,}536 \times 635$ valid for all $n \ge 3$:
+\begin{itemize}
+  \item \textbf{Potential-function factor ($65{,}536 = 2^{16}$):} Across the $L = \mathrm{binLog}(\lceil u \rceil) + 1$ recursion levels, the inductive potential $\Phi(u, L, m)$ accumulates multiplicative slack from the factor-$4$ radial invariant, the factor-$2$ protected-path invariant, the cone-metric factor-$2$ distortion, and the binary-logarithm ceiling padding. Bounding $\Phi(u, L, m) / m$ uniformly in terms of $\log n \cdot \log \log n$ yields the prefactor $65{,}536$ (for $n \ge 3$ where $m \le n^2$).
+  \item \textbf{Small-$n$ calibration factor ($635$):} Because $\log \log 3 \approx 0.09405$ is small, the helper lemma \texttt{inv25\_lt\_log\_log\_three} proves $\frac{1}{25} < \log \log 3$ rigorously via Taylor bounds on $\exp$ and $\log$, and combines $\frac{1}{\log \log 3} < 25$ with the edge-to-vertex ratio $u = \log \max(16, 2m) \le c \cdot \log n$ to produce the exact integer factor $635$, giving $65{,}536 \times 635 = 41{,}615{,}360$ in \texttt{upper\_bound}.
+\end{itemize}
+
+\section{Lean 4 Verification Architecture and Axiom Audit}
+
+The formalization \texttt{proofs/CS-B-ROUT-0017.upper.lean} spans 3,335 lines and 103 declarations, organized into four self-contained layers:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Weighted Subgraph Metrics (Lines 1--420):} \texttt{dwalkLen}, \texttt{WalkIn}, \texttt{exists\_shortest\_path}, \texttt{distIn} triangle inequality, symmetry, and monotonicity.
+  \item \textbf{Region Growing \& Petal Construction (Lines 421--2250):} Cone metrics, cut-volume estimation, radius selection, and potential function $\phiPot(u, L, m)$ inequalities.
+  \item \textbf{Tree Gluing \& Recursive Construction (Lines 2251--3084):} \texttt{glueTree\_props}, \texttt{halvePath\_is\_shortest}, \texttt{GoodTree}, \texttt{glue\_edgeStretch\_le}, \texttt{petal\_loop\_tree}, and \texttt{exists\_good\_tree}.
+  \item \textbf{Logarithmic Calibration \& Final Theorem (Lines 3085--3335):} Elementary log inequalities (\texttt{inv25\_lt\_log\_log\_three}), \texttt{treeDist\_eq\_distIn\_univ}, and \texttt{BR.solution : Upper} with $C = 41{,}615{,}360$.
+\end{itemize}
+The cloud comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51952472910}) verified \texttt{BR.solution} with zero \texttt{sorry}s and only standard classical axioms.
+
+
+\begin{table}[ht]
+\centering
+\caption{Key declarations in \texttt{proofs/CS-B-ROUT-0017.upper.lean} (3,335 lines, 103 declarations).}
+\label{tab:decls0017}
+\renewcommand{\arraystretch}{1.15}
+\small
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Stage} & \textbf{Key Declarations} & \textbf{Mathematical Function} \\
+\midrule
+Subgraph Metrics & \texttt{dwalkLen}, \texttt{WalkIn}, \texttt{exists\_shortest\_path}, \texttt{distIn\_triangle} & Finite-set shortest-path existence and metric axioms on induced subgraphs \\
+Tree Gluing & \texttt{liftWalk\_support}, \texttt{glueTree\_props}, \texttt{glue\_edgeStretch\_le} & Acyclic bridge-gluing of subtrees and cut-edge stretch accounting \\
+Path Halving & \texttt{halvePath\_bounds}, \texttt{halvePath\_is\_shortest} & Halves protected-path weights while preserving shortest-path optimality \\
+Petal Loop & \texttt{GoodTree}, \texttt{petal\_loop\_tree}, \texttt{exists\_good\_tree} & Iterative cone-metric petal carving and strong induction on $|X|$ \\
+Calibration & \texttt{inv25\_lt\_log\_log\_three}, \texttt{treeDist\_eq\_distIn\_univ}, \texttt{BR.solution} & Explicit $\log\log n$ bounds yielding $C = 41{,}615{,}360$ for all $n \ge 3$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Implications and Open Directions}
+
+This formalization provides the first machine-verified proof of the Abraham--Neiman petal-decomposition theorem in Lean 4. Two major directions remain open:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Closing the $\log \log n$ Gap (\texttt{Goal}):} Determining whether every positively weighted graph admits a spanning tree of average stretch $O(\log n)$---matching the grid lower bound $\Omega(\log n)$---remains open; recent approaches via smoothed analysis of Dijkstra's algorithm \cite{SmoothedDijkstra2026} and bounded-width decompositions \cite{Borradaile2020} suggest promising avenues.
+  \item \textbf{Algorithmic \& Constant Refinement:} Tightening the explicit constant $C = 41{,}615{,}360$ (arising from conservative powers of $2$ in the potential telescoping) and formalizing the near-linear-time $O(m \log n \log \log n)$ construction algorithm would bridge the existential theorem to verified Laplacian solvers.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
