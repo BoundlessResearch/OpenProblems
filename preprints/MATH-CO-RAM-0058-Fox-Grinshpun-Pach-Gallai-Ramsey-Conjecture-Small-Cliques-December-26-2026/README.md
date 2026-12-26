@@ -1,5 +1,7 @@
 # Formal Verification of the Fox–Grinshpun–Pach Gallai–Ramsey Conjecture for Triangles and Four-Cliques
 
+**DOI:** [10.5281/zenodo.25662233](https://doi.org/10.5281/zenodo.25662233)
+
 - **Problem ID:** `MATH-CO-RAM-0058` (`regime-t-at-most-4`, status: `partial`)
 - **Date:** December 26, 2026
 - **Pages:** 10
@@ -17,6 +19,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem MATH-CO-RAM-0058 (regime-t-at-most-4), verified in Lean 4}
+  note        = {Problem MATH-CO-RAM-0058 (regime-t-at-most-4), verified in Lean 4},
+  doi = {10.5281/zenodo.25662233},
+  url = {https://doi.org/10.5281/zenodo.25662233}
 }
 ```

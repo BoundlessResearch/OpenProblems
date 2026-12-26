@@ -1,5 +1,7 @@
 # Complete Proof of the Musawi–Nazari Diameter Upper Bound for General Knödel Graphs
 
+**DOI:** [10.5281/zenodo.25662297](https://doi.org/10.5281/zenodo.25662297)
+
 - **Problem ID:** `CS-B-NET-0062` (`whole`, status: `solved`)
 - **Date:** December 26, 2026
 - **Pages:** 10
@@ -17,6 +19,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-B-NET-0062 (whole), verified in Lean 4}
+  note        = {Problem CS-B-NET-0062 (whole), verified in Lean 4},
+  doi = {10.5281/zenodo.25662297},
+  url = {https://doi.org/10.5281/zenodo.25662297}
 }
 ```

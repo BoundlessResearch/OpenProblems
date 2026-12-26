@@ -1,5 +1,7 @@
 # Linear Length Upper Bounds for Singleton-Optimal Locally Repairable Codes with Constant Dimension
 
+**DOI:** [10.5281/zenodo.25662246](https://doi.org/10.5281/zenodo.25662246)
+
 - **Problem ID:** `CS-F-INFO-0021` (`upper`, status: `partial`)
 - **Date:** December 26, 2026
 - **Pages:** 10
@@ -17,6 +19,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-F-INFO-0021 (upper), verified in Lean 4}
+  note        = {Problem CS-F-INFO-0021 (upper), verified in Lean 4},
+  doi = {10.5281/zenodo.25662246},
+  url = {https://doi.org/10.5281/zenodo.25662246}
 }
 ```
