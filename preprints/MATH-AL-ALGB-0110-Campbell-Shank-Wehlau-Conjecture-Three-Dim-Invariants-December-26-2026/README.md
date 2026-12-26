@@ -1,5 +1,7 @@
 # A Machine-Verified Proof of the Campbell–Shank–Wehlau Conjecture for Three-Dimensional Modular Invariant Rings of Elementary Abelian $p$-Groups
 
+**DOI:** [10.5281/zenodo.25654520](https://doi.org/10.5281/zenodo.25654520)
+
 - **Problem ID:** `MATH-AL-ALGB-0110` (track: `whole`, status: `solved`)
 - **Date:** December 26, 2026
 - **Pages:** 11
@@ -19,6 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (MATH-AL-ALGB-0110, track: whole)},
-  url    = {https://github.com/BoundlessResearch/OpenProblems/tree/main/preprints/MATH-AL-ALGB-0110-Campbell-Shank-Wehlau-Conjecture-Three-Dim-Invariants-December-26-2026}
+  url = {https://doi.org/10.5281/zenodo.25654520},
+  doi = {10.5281/zenodo.25654520},
 }
 ```

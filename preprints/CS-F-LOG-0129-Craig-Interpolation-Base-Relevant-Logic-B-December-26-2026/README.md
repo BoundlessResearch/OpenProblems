@@ -1,5 +1,7 @@
 # A Machine-Verified Proof of the Craig Interpolation Property for the Base Relevant Logic $\mathsf{B}$
 
+**DOI:** [10.5281/zenodo.25654493](https://doi.org/10.5281/zenodo.25654493)
+
 - **Problem ID:** `CS-F-LOG-0129` (track: `whole`, status: `solved`)
 - **Date:** December 26, 2026
 - **Pages:** 16
@@ -19,6 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-F-LOG-0129, track: whole)},
-  url    = {https://github.com/BoundlessResearch/OpenProblems/tree/main/preprints/CS-F-LOG-0129-Craig-Interpolation-Base-Relevant-Logic-B-December-26-2026}
+  url = {https://doi.org/10.5281/zenodo.25654493},
+  doi = {10.5281/zenodo.25654493},
 }
 ```

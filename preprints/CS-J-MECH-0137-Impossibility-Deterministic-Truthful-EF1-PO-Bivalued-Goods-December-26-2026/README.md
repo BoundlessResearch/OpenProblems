@@ -1,5 +1,7 @@
 # A Machine-Verified Refutation of Deterministic Truthful, Envy-Free up to One Good, and Pareto-Optimal Mechanisms for Bi-Valued Goods
 
+**DOI:** [10.5281/zenodo.25654529](https://doi.org/10.5281/zenodo.25654529)
+
 - **Problem ID:** `CS-J-MECH-0137` (track: `whole`, status: `refuted`)
 - **Date:** December 26, 2026
 - **Pages:** 10
@@ -19,6 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-J-MECH-0137, track: whole, disproof)},
-  url    = {https://github.com/BoundlessResearch/OpenProblems/tree/main/preprints/CS-J-MECH-0137-Impossibility-Deterministic-Truthful-EF1-PO-Bivalued-Goods-December-26-2026}
+  url = {https://doi.org/10.5281/zenodo.25654529},
+  doi = {10.5281/zenodo.25654529},
 }
 ```

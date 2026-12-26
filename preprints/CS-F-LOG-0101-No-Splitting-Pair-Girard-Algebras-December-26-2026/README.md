@@ -1,5 +1,7 @@
 # A Machine-Verified Proof that the Subvariety Lattice of Girard Algebras Has No Splitting Pair
 
+**DOI:** [10.5281/zenodo.25654512](https://doi.org/10.5281/zenodo.25654512)
+
 - **Problem ID:** `CS-F-LOG-0101` (track: `whole`, status: `solved`)
 - **Date:** December 26, 2026
 - **Pages:** 11
@@ -19,6 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-F-LOG-0101, track: whole)},
-  url    = {https://github.com/BoundlessResearch/OpenProblems/tree/main/preprints/CS-F-LOG-0101-No-Splitting-Pair-Girard-Algebras-December-26-2026}
+  url = {https://doi.org/10.5281/zenodo.25654512},
+  doi = {10.5281/zenodo.25654512},
 }
 ```
