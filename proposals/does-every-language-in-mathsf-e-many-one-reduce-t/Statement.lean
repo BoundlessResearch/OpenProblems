@@ -19,7 +19,7 @@ Modelling choices:
   time budget and all `2^{O(n)}` reachable memory cells have distinct addresses. The original
   version hard-coded `w = Θ(log n)`, which caps the addressable memory at `poly(n)` cells and makes
   `InClassE` a strict subclass of `E` (exponential time but only polynomial space), weakening the
-  question. `PolyManyOneReduces` uses logarithmic word width `stdWordBits` (`max 64 (2 * (log2(len+2) + 1))`)
+  question. `PolyManyOneReduces` uses logarithmic word width `polyWordBits T` (`max 64 (Nat.log2 T + 1)`)
   and `WordRAMOutputsList` enforces `out.length ≤ T` so polynomial-time reductions cannot encode
   arbitrary strings into an exponential output length.
 * `E`: on input `x` the machine runs for `2^{c(|x|+1)}` steps and outputs nonzero iff `L x`,
@@ -135,9 +135,9 @@ def runWordRAM (w : Nat) (prog : WordRAMProg) (steps : Nat) (inputWords : List N
 addresses the full exponential-time memory of `E`. -/
 def linWordBits (c len : Nat) : Nat := max 64 (c * (len + 1))
 
-/-- The program outputs the list `out` into memory cells `0..|out|-1` and halts within `T` steps. -/
-/-- Standard logarithmic word size for polynomial-time reductions. -/
-def stdWordBits (len : Nat) : Nat := max 64 (2 * (Nat.log2 (len + 2) + 1))
+/-- Logarithmic word size scaling with `T`: `max 64 (Nat.log2 T + 1)` bits, so `2^w > T`
+addresses all `T` cells reachable by a `T`-step polynomial-time reduction while keeping `w = O(log |x|)`. -/
+def polyWordBits (T : Nat) : Nat := max 64 (Nat.log2 T + 1)
 
 /-- The program outputs `out` (of length at most `T`) into memory cells `0..|out|-1` and halts within `T` steps. -/
 def WordRAMOutputsList (prog : WordRAMProg) (w : Nat) (inp out : List Nat) (T : Nat) : Prop :=
@@ -175,14 +175,14 @@ def InPolySizeDNF (L' : List Bool → Prop) : Prop :=
       ∀ x : Fin m → Bool,
         L' ((List.finRange m).map x) ↔ evalDNF φ x = true
 
-/-- Polynomial-time many-one reduction `L ≤_m L'` on the word-RAM (linear word size, so the
-reduction's polynomially many output cells all have distinct addresses). -/
+/-- Polynomial-time many-one reduction `L ≤_m L'` on the word-RAM (logarithmic word size
+`polyWordBits T = max 64 (Nat.log2 T + 1)`, so all `T` reachable cells are addressable and `out.length ≤ T`). -/
 def PolyManyOneReduces (L L' : List Bool → Prop) : Prop :=
   ∃ (R : WordRAMProg) (c d : Nat), 1 ≤ c ∧ 1 ≤ d ∧
     ∀ x : List Bool,
       let inp := x.map (fun b => if b then 1 else 0)
-      let w := stdWordBits inp.length
       let T := c * (x.length + 2) ^ d
+      let w := polyWordBits T
       ∃ y : List Bool,
         let out := y.map (fun b => if b then 1 else 0)
         WordRAMOutputsList R w inp out T ∧ (L x ↔ L' y)
