@@ -1,5 +1,7 @@
 # Refutation of Finite-Field Monotonicity for Scalar Linear Multicast Network Coding Over the Ternary Field
 
+**DOI:** [10.5281/zenodo.25675028](https://doi.org/10.5281/zenodo.25675028)
+
 - **Problem ID**: `CS-F-INFO-0022` (`whole` track, `refuted`)
 - **Date**: December 27, 2026
 - **PDF**: [article.pdf](article.pdf)
@@ -22,6 +24,8 @@ We present a machine-checked Lean 4 refutation of the open conjecture of Sun, Yi
   institution = {Boundless Research},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-F-INFO-0022 (whole track, refuted). Refutation by Shaowei Wang (@ShaoweiWangGZHU); formalization by Boundless Research; cloud verified in Lean 4}
+  note        = {Problem CS-F-INFO-0022 (whole track, refuted). Refutation by Shaowei Wang (@ShaoweiWangGZHU); formalization by Boundless Research; cloud verified in Lean 4},
+  doi = {10.5281/zenodo.25675028},
+  url = {https://doi.org/10.5281/zenodo.25675028}
 }
 ```
