@@ -2,14 +2,15 @@
 Boundless Curated (literature; Curated Formal Open Problems (Drive), B170db-SE803): is `FNC¹`
 strictly contained in `FCH`?
 
-Source: Antonelli, Ertel and Skapinakis, "The Counting Hierarchy and Related Function Classes"
+Source: Antonelli, Ertel and Skapinakis, "Applicative theories can count"
 (arXiv:2611.10711, November 2026). The paper gives a function-class characterisation of `FPSPACE`
 inside the counting hierarchy and studies the functional counting hierarchy `FCH`. In the abstract
 it records that "While it is unknown whether `FNC¹` and `FCH` are different, ...", i.e. whether the
 inclusion `FNC¹ ⊆ FCH` is strict is open.
 
 What `Goal` states: there is a bit-string function `f : List Bool → List Bool` that lies in `FCH`
-but not in `FNC¹` (an unrelativized separation).
+but not in non-uniform `FNC¹/poly` (a stronger unrelativized separation target than
+DLOGTIME-uniform `FNC¹` in `arXiv:2611.10711`).
 
 Formalisation choices and the caveat carried from the checker: the paper separates only the
 *relativized* classes and solves the `FPSPACE` characterization; the unrelativized separation
