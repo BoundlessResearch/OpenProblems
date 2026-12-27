@@ -1,0 +1,441 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks=true,linkcolor=NavyBlue,citecolor=NavyBlue,urlcolor=NavyBlue]{hyperref}
+\usepackage{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\combB}{\mathbf{B}}
+\newcommand{\combW}{\mathbf{W}}
+\newcommand{\combI}{\mathbf{I}}
+\newcommand{\combM}{\mathbf{M}}
+\newcommand{\combK}{\mathbf{K}}
+\newcommand{\combS}{\mathbf{S}}
+\newcommand{\combC}{\mathbf{C}}
+\newcommand{\redw}{\to_w}
+\newcommand{\redws}{\to_w^*}
+\newcommand{\parred}{\Rightarrow}
+\newcommand{\comb}{\operatorname{comb}}
+\newcommand{\cnt}{\operatorname{cnt}}
+\newcommand{\NoV}{\operatorname{NoV}}
+\newcommand{\Good}{\operatorname{Good}}
+
+\title{Impossibility of a Turing-Type Fixed-Point Combinator in the $\mathbf{BWI}$-Fragment of Combinatory Logic}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.} Problem ID: \texttt{CS-D-LANG-0088} (Track: \texttt{whole}; Status: \texttt{refuted}).
+Disproof and Lean~4 solution (\texttt{proofs/CS-D-LANG-0088/Disproof.lean}, 559 lines) authored by \texttt{ShaoweiWangGZHU}.
+Problem formalization (\texttt{Boundless.Problems.Curated.BwiTuringFixedPointCombinator}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}).
+Disclosed AI / Automated Tools: none specified in repository metadata.
+Problem Sponsor: no external sponsor registered.
+Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180309759}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a machine-checked refutation and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the solution author in any subsequent academic publication, patent, or derivative work.}}
+\date{December 27, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 refutation of Problem~5.2 of Imamura~\cite{imamura2026bwi} (Boundless Research OpenProblem \texttt{CS-D-LANG-0088}), proving that no Turing-type fixed-point combinator exists in the $\combB\combW\combI$-fragment of combinatory logic under weak reduction. While the $\combB\combW\combI$-fragment is well known to admit a Curry-type fixed-point combinator $Y = \combB(\combW\combI)(\combB\combW\combB)$ satisfying $Y x =_w x(Yx)$ via a two-step conversion zigzag, Imamura asked whether there exists a closed $\combB\combW\combI$-term $\Theta$ satisfying the directed reduction $\Theta x \redws x(\Theta x)$. We answer this question in the negative: no closed term $\Theta$ built from $\combB, \combW, \combI$ satisfies $\Theta x \redws x(\Theta x)$. The proof combines five self-contained syntactic ingredients: (1) non-erasing monotonicity of variable occurrence counts $\cnt$, (2) structural decomposition of right-nested application chains (\emph{combs}) into single-comb and $\combW$-duplicated regimes (Lemmas~OS and~A), (3) preservation of three-comb factorizations under count-preserving reductions (Lemma~B), (4) a complete formalization of the Church--Rosser confluence theorem for $\combB\combW\combI$ weak reduction via Tait--Martin-L\"of parallel reduction, and (5) a persistence invariant $\Good$ tracking an applied occurrence of $x$ whose argument avoids a fresh variable $z$. The entire 559-line Lean~4 proof compiles with zero \texttt{sorry} placeholders using only standard axioms.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+\label{sec:0088lang-intro}
+
+Fixed-point combinators occupy a central position in combinatory logic, lambda calculus, and the foundations of programming languages~\cite{barendregt1984lambda,hindley2008lambda}. Given a combinatory basis $\mathcal{B}$ equipped with weak reduction $\redw$ (closing the defining rewrite rules of $\mathcal{B}$ under arbitrary application contexts) and weak convertibility $=_w$ (the symmetric-transitive-reflexive closure of $\redw$), two distinct notions of fixed-point combinator arise:
+\begin{itemize}
+    \item A \textbf{Curry-type fixed-point combinator} is a closed term $Y$ such that $Y x =_w x(Y x)$ (there exists a common reduct $u$ with $Y x \redws u$ and $x(Y x) \redws u$).
+    \item A \textbf{Turing-type fixed-point combinator} (also called a \emph{strong} or \emph{reducing} fixed-point combinator) is a closed term $\Theta$ such that $\Theta x \redws x(\Theta x)$ in the forward reduction direction alone.
+\end{itemize}
+
+In the full $\combS\combK$-basis (or equivalently the untyped $\lambda$-calculus), both types exist: Curry's $Y = \lambda f.\,(\lambda x.\,f(xx))(\lambda x.\,f(xx))$ satisfies $Y f =_\beta f(Yf)$ (but not $Y f \to_\beta^* f(Yf)$), whereas Turing's combinator $\Theta = (\lambda x y.\,y(xxy))(\lambda x y.\,y(xxy))$ satisfies the strict forward reduction $\Theta f \to_\beta^* f(\Theta f)$.
+
+\subsection{The $\combB\combW\combI$-Fragment and Imamura's Open Problem}
+
+Restricting the basis to sub-Turing combinatory fragments reveals sharp structural separations between convertibility and directed reduction~\cite{statman1989fixed}. Consider the three-combinator basis $\{\combB, \combW, \combI\}$ governed by the weak reduction rules:
+\begin{equation}
+\label{eq:0088lang-rules}
+\combB\,x\,y\,z \redw x(y z), \qquad \combW\,x\,y \redw x\,y\,y, \qquad \combI\,x \redw x.
+\end{equation}
+Notice two fundamental properties of the $\combB\combW\combI$-fragment:
+\begin{enumerate}
+    \item \textbf{Non-erasing ($\lambda I$-like):} None of the three rules deletes an argument, so every free variable occurrence in a term $t$ persists (with non-decreasing multiplicity) in every reduct $t'$ of $t$.
+    \item \textbf{No permutation ($\combC$-free):} While $\combB$ re-associates applications to the right and $\combW$ duplicates the rightmost argument of a binary head, neither $\combB$ nor $\combW$ can swap the relative left-to-right order of two distinct arguments without duplicating one of them!
+\end{enumerate}
+
+Despite lacking both $\combK$ and $\combC$, the $\combB\combW\combI$-fragment \emph{does} contain a remarkably compact Curry-type fixed-point combinator:
+\[
+Y_{\combB\combW\combI} := \combB(\combW\combI)(\combB\combW\combB).
+\]
+Indeed, let $A := \combB\combW\combB$. Then for any term $x$,
+\begin{align*}
+Y_{\combB\combW\combI}\,x &= \combB(\combW\combI)A x \redw \combW\combI(A x) \redw \combI(A x)(A x) \redw A x (A x) \\
+                          &= \combB\combW\combB x (A x) \redw \combW(\combB x)(A x) \redw \combB x (A x)(A x) \redw x\bigl((A x)(A x)\bigr),
+\end{align*}
+while $x(Y_{\combB\combW\combI}\,x) \redws x\bigl((A x)(A x)\bigr)$ via the exact same initial three steps inside the argument of $x$! Thus $Y_{\combB\combW\combI}\,x$ and $x(Y_{\combB\combW\combI}\,x)$ share the common reduct $x((Ax)(Ax))$, establishing $Y_{\combB\combW\combI}\,x =_w x(Y_{\combB\combW\combI}\,x)$. Notice, however, that $Y_{\combB\combW\combI}\,x$ does \emph{not} reduce directly to $x(Y_{\combB\combW\combI}\,x)$ because $(Ax)(Ax)$ has already unfolded $Y_{\combB\combW\combI}\,x$ past its redex!
+
+In October 2026, Imamura~\cite{imamura2026bwi} studied finite $\combB\combM$-algebras and fixed-point combinators (building on his negative resolution of the $\combB\combM$-fragment~\cite{imamura2026bm}) and posed Problem~5.2:
+\begin{quote}
+\emph{``Is there a closed term $\Theta$ in the $\combB\combW\combI$-fragment such that $\Theta x \redws x(\Theta x)$?''}
+\end{quote}
+Table~\ref{tab:0088lang-fragments} situates this problem within the landscape of classical combinatory fragments.
+
+\begin{table}[htbp]
+\centering
+\caption{Existence of Curry-type ($Yx =_w x(Yx)$) vs.\ Turing-type ($\Theta x \redws x(\Theta x)$) fixed-point combinators across sub-bases of combinatory logic.}
+\label{tab:0088lang-fragments}
+\small
+\begin{tabular}{@{}lccl@{}}
+\toprule
+Combinatory Fragment & Curry-Type $Y$? & Turing-Type $\Theta$? & Witness or Obstruction \\
+\midrule
+$\{\combS, \combK\}$ & Yes & Yes & Standard Turing $\Theta$ translation \\
+$\{\combB, \combC, \combW\}$ & Yes & Yes & $\combC$ allows moving $x$ past a self-applicator \\
+$\{\combB, \combM\}$ ($\combM x \to xx$) & No & No & Finite $\combB\combM$-algebra model~\cite{imamura2026bm} \\
+$\{\combB, \combW, \combI\}$ & \textbf{Yes} & \textbf{No (Thm.~\ref{thm:0088lang-main})} & $Y = \combB(\combW\combI)(\combB\combW\combB)$; no $\Theta$ (this work) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+\label{sec:0088lang-setting}
+
+We follow the Lean~4 formalization in \texttt{Boundless.Problems.Curated.BwiTuringFixedPointCombinator}.
+
+\begin{definition}[$\combB\combW\combI$-Terms and Weak Reduction]
+\label{def:0088lang-terms}
+The set $\mathcal{T}$ of $\combB\combW\combI$-terms (\texttt{Term}) is generated inductively by:
+\[
+t ::= \operatorname{var}(n) \;\mid\; \combB \;\mid\; \combW \;\mid\; \combI \;\mid\; (t_1\,t_2), \qquad n \in \mathbb{N}.
+\]
+We write $x := \operatorname{var}(0)$ and $z := \operatorname{var}(1)$. A term $t \in \mathcal{T}$ is \emph{closed} (\texttt{Term.IsClosed}) if it contains no $\operatorname{var}(n)$ subterm. One-step weak reduction $\redw$ (\texttt{Step}) is the least relation on $\mathcal{T}$ closed under the three axioms
+\[
+\combB\,a\,b\,c \redw a(b c), \qquad \combW\,a\,b \redw a\,b\,b, \qquad \combI\,a \redw a,
+\]
+and the two context rules: $a \redw a' \implies a\,b \redw a'\,b$ and $b \redw b' \implies a\,b \redw a\,b'$. Multi-step weak reduction $\redws$ (\texttt{RT}) is the reflexive-transitive closure of $\redw$.
+\end{definition}
+
+The target proposition \texttt{Goal} asserts the existence of a closed term $\Theta \in \mathcal{T}$ such that $\Theta\,x \redws x(\Theta\,x)$. Our main theorem establishes its negation.
+
+\begin{theorem}[Main Result --- \texttt{BR.solution} / $\neg\,\texttt{BwiTuringFixedPointCombinator.Goal}$]
+\label{thm:0088lang-main}
+There does not exist a closed $\combB\combW\combI$-term $\Theta \in \mathcal{T}$ such that
+\[
+\Theta\,x \redws x(\Theta\,x).
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+\label{sec:0088lang-strategy}
+
+At first glance, proving that $\Theta x \redws x(\Theta x)$ is impossible looks delicate because $\Theta$ can be arbitrarily large and may apply $\combB, \combW, \combI$ in arbitrarily nested ways before producing $x(\Theta x)$. The key insight of \texttt{proofs/CS-D-LANG-0088/Disproof.lean} is to track the \emph{rightmost spine} containing $x$ together with the exact multiplicity $\cnt(t)$ of $x$!
+
+Observe that in the starting term $\Theta x$, the variable $x$ occurs \emph{once} ($\cnt(\Theta x) = 1$) at the rightmost position of a right-nested application chain (\emph{comb}) $\comb([\Theta], x) = \Theta x$. In the target term $x(\Theta x)$, the variable $x$ occurs \emph{twice} ($\cnt(x(\Theta x)) = 2$). Because weak reduction in $\combB\combW\combI$ is non-erasing ($\cnt(t) \le \cnt(t')$ whenever $t \redws t'$), any reduction sequence $\Theta x \redws x(\Theta x)$ MUST execute a $\combW$-step that duplicates an $x$-containing subterm \emph{at least once}---and in fact, \emph{exactly once} in multiplicity!
+
+This observation splits the proof into five crisp stages:
+\begin{enumerate}
+    \item \textbf{Combs and First Duplication (Lemmas~OS and~A):} Define $\comb([e_1, \dots, e_k], t) := e_1(e_2(\cdots(e_k\,t)\cdots))$. Starting from $\comb(L, x)$ with $\cnt = 1$, every reduction step either keeps the term as a single comb $\comb(L', x)$ (with a uniform reduction $\comb(L, v) \redws \comb(L', v)$ for all $v$), or applies a $\combW$-redex to split the comb into a duplicated structure $\comb(L_1, (a(\comb(L_2, x)))(\comb(L_2, x)))$ whose $x$-count strictly exceeds $1$ (hence is $\ge 2$).
+    \item \textbf{Count-Preserving Propagation (Lemma~B):} Once the reduction reaches a term of the three-comb shape $s_0 = \comb(P, (\comb(G, x))(\comb(F, x)))$ with $\cnt(s_0) = 2$, the remaining reduction $s_0 \redws x(\Theta x)$ cannot increase $\cnt$ any further (since $\cnt(x(\Theta x)) = 2$). Lemma~B proves that any count-preserving reduction from $\comb(P, (\comb(G, x))(\comb(F, x)))$ preserves this three-comb shape $\comb(P', (\comb(G', x))(\comb(F', x)))$ while inducing \emph{independent parametric reductions}:
+    \[
+    \forall v,\; \comb(P, (\comb(G, x))\,v) \redws \comb(P', (\comb(G', x))\,v) \qquad \text{and} \qquad \forall v,\; \comb(F, v) \redws \comb(F', v).
+    \]
+    \item \textbf{Uniqueness of Terminal Decomposition (\texttt{shape}):} Because $\Theta$ is closed, equating $x(\Theta x) = \comb(P', (\comb(G', x))(\comb(F', x)))$ uniquely forces $P' = []$, $G' = []$, and $F' = [\Theta]$!
+    \item \textbf{Parametric Substitution with a Fresh Variable $z = \operatorname{var}(1)$:} Plugging $v := z$ into the first parametric reduction of Lemma~B gives
+    \[
+    \comb(L_1, (a(\comb(L_2, x)))\,z) \redws x\,z,
+    \]
+    while plugging $v := \Theta x$ into the same reduction (or tracing the original prefix $\Theta x \redws \comb(L_1, \dots)$) shows that the left-hand side ALSO reduces to a term in which $x$ is applied to an argument avoiding $z$!
+    \item \textbf{Church--Rosser Confluence and the $\Good$ Invariant:} Using a fully formalized Church--Rosser theorem (\texttt{cr}) for $\combB\combW\combI$ weak reduction, the two reducts must have a common reduct $R$. Because $x z$ is already in normal form (\texttt{xz\_normal}), $R = x z$. Yet the persistence invariant $\Good$ (asserting that a subterm $x\,b$ with $\NoV(1, b)$ exists) is preserved under all reduction steps (\texttt{good\_rt}) and holds along the $\Theta$-branch, forcing $\Good(x\,z)$---contradicting $\neg\Good(x\,z)$ since $z = \operatorname{var}(1)$!
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+\label{sec:0088lang-proof}
+
+We now present the complete mathematical proofs of every lemma in \texttt{proofs/CS-D-LANG-0088/Disproof.lean}.
+
+\subsection{Variable Multiplicity Monotonicity and Avoidance}
+
+Define $\cnt \colon \mathcal{T} \to \mathbb{N}$ by $\cnt(\operatorname{var}(0)) = 1$, $\cnt(\operatorname{var}(n+1)) = 0$, $\cnt(\combB) = \cnt(\combW) = \cnt(\combI) = 0$, and $\cnt(a\,b) = \cnt(a) + \cnt(b)$. Similarly, define $\NoV(n, t)$ inductively to mean that $\operatorname{var}(n)$ does not occur in $t$.
+
+\begin{lemma}[Non-Erasing Monotonicity (\texttt{cnt\_mono}, \texttt{noV\_step})]
+\label{lem:0088lang-mono}
+If $t \redw t'$, then:
+\begin{enumerate}
+    \item $\cnt(t) \le \cnt(t')$, and hence $t \redws t' \implies \cnt(t) \le \cnt(t')$;
+    \item for every $n \in \mathbb{N}$, $\NoV(n, t) \implies \NoV(n, t')$, and hence $t \redws t' \implies (\NoV(n, t) \implies \NoV(n, t'))$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by structural induction on the derivation of $t \redw t'$.
+\begin{itemize}
+    \item For $\combB\,a\,b\,c \redw a(b c)$, $\cnt(\combB\,a\,b\,c) = \cnt(a) + \cnt(b) + \cnt(c) = \cnt(a(bc))$, and $\NoV(n, \combB\,a\,b\,c) \iff \NoV(n,a) \wedge \NoV(n,b) \wedge \NoV(n,c) \iff \NoV(n, a(bc))$.
+    \item For $\combW\,a\,b \redw a\,b\,b$, $\cnt(\combW\,a\,b) = \cnt(a) + \cnt(b) \le \cnt(a) + 2\cnt(b) = \cnt(a\,b\,b)$, and $\NoV(n, a) \wedge \NoV(n, b) \implies \NoV(n, a\,b\,b)$.
+    \item For $\combI\,a \redw a$, $\cnt(\combI\,a) = \cnt(a)$ and $\NoV(n, \combI\,a) \iff \NoV(n, a)$.
+    \item Context rules $a\,b \redw a'\,b$ and $a\,b \redw a\,b'$ follow immediately from the inductive hypotheses and additivity of $\cnt$.
+\end{itemize}
+Multi-step versions follow by induction on the length of $\redws$.
+\end{proof}
+
+\subsection{Right-Nested Combs, Lemma OS, and Lemma A}
+
+For a finite list of terms $L = [e_1, \dots, e_k]$ and a term $t$, define the right-nested comb
+\[
+\comb([], t) := t, \qquad \comb(e :: L, t) := e\,(\comb(L, t)).
+\]
+Clearly $\cnt(\comb(L, t)) = \sum_{e \in L} \cnt(e) + \cnt(t) \ge \cnt(t)$, so $\cnt(\comb(L, x)) \ge 1$ and $\comb(L, x)$ is never closed.
+
+\begin{lemma}[One-Step Comb Dichotomy --- Lemma OS (\texttt{os})]
+\label{lem:0088lang-os}
+For every list $L$ and term $w$ such that $\comb(L, x) \redw w$, at least one of the following holds:
+\begin{enumerate}
+    \item \textbf{Single-comb preservation:} There exists a list $L'$ such that $w = \comb(L', x)$ and $\comb(L, v) \redws \comb(L', v)$ for every term $v \in \mathcal{T}$.
+    \item \textbf{First $\combW$-duplication:} There exist lists $L_1, L_2$ and a term $a$ such that
+    \[
+    w = \comb\bigl(L_1,\, (a\,(\comb(L_2, x)))(\comb(L_2, x))\bigr)
+    \qquad \text{and} \qquad
+    \cnt(\comb(L, x)) < \cnt(w).
+    \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Induct on the list $L$. If $L = []$, then $\comb([], x) = x$ is irreducible, vacuous. Now suppose $L = e :: L_0$, so $\comb(L, x) = e\,(\comb(L_0, x)) \redw w$. Case-split on the derivation of this step:
+\begin{itemize}
+    \item \emph{Root $\combI$-redex ($e = \combI$):} $w = \comb(L_0, x)$, giving case~(1) with $L' = L_0$ since $\combI(\comb(L_0, v)) \redw \comb(L_0, v)$ for all $v$.
+    \item \emph{Root $\combB$-redex ($e = \combB\,a\,b$):} $w = a\,(b\,(\comb(L_0, x))) = \comb(a :: b :: L_0, x)$, giving case~(1) with $L' = a :: b :: L_0$ since $\combB\,a\,b\,(\comb(L_0, v)) \redw a(b(\comb(L_0, v)))$ for all $v$.
+    \item \emph{Root $\combW$-redex ($e = \combW\,a$):} $w = (a\,(\comb(L_0, x)))(\comb(L_0, x))$, giving case~(2) with $L_1 = []$, $L_2 = L_0$, and $\cnt(w) = \cnt(\comb(L, x)) + \cnt(\comb(L_0, x)) \ge \cnt(\comb(L, x)) + 1 > \cnt(\comb(L, x))$.
+    \item \emph{Left context step ($e \redw e'$):} $w = e'\,(\comb(L_0, x)) = \comb(e' :: L_0, x)$, giving case~(1) with $L' = e' :: L_0$.
+    \item \emph{Right context step ($\comb(L_0, x) \redw w_0$):} Apply the inductive hypothesis to $L_0$. If case~(1) holds with $L_0'$, prepend $e$ to get $L' = e :: L_0'$. If case~(2) holds with $(L_1, a, L_2)$, prepend $e$ to $L_1$ to get $(e :: L_1, a, L_2)$, preserving the strict $\cnt$ inequality.
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Multi-Step Comb Dichotomy --- Lemma A (\texttt{lemA})]
+\label{lem:0088lang-lemA}
+If $\comb(L, x) \redws u$, then either:
+\begin{enumerate}
+    \item there exists $L'$ such that $u = \comb(L', x)$ and $\forall v,\;\comb(L, v) \redws \comb(L', v)$; or
+    \item there exist $L_1, a, L_2$ such that $\comb\bigl(L_1, (a(\comb(L_2, x)))(\comb(L_2, x))\bigr) \redws u$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Induct on the multi-step derivation $\comb(L, x) \redws u$. The base case $u = \comb(L, x)$ satisfies~(1) with $L' = L$. For a step $u_1 \redw u_2$: if $u_1$ already satisfies~(2), appending $u_1 \redw u_2$ keeps~(2). If $u_1 = \comb(L', x)$ satisfies~(1), apply Lemma~\ref{lem:0088lang-os} to $\comb(L', x) \redw u_2$: case~(1) composes the parametric reductions $\forall v,\;\comb(L, v) \redws \comb(L', v) \redws \comb(L'', v)$, while case~(2) directly yields~(2) via reflexivity.
+\end{proof}
+
+\subsection{Count-Preserving Three-Comb Propagation (Lemma B) and Terminal Shape}
+
+Once a $\combW$-step produces a duplicated $x$-comb, the term has the form $\comb(P, (\comb(G, x))(\comb(F, x)))$ with $P = L_1$, $G = [a] \mathbin{+\!\!+} L_2$, and $F = L_2$. Notice that $\cnt(\comb(P, (\comb(G, x))(\comb(F, x)))) \ge 2$.
+
+\begin{lemma}[Count-Preserving Three-Comb Propagation --- Lemma B (\texttt{lemB})]
+\label{lem:0088lang-lemB}
+Suppose $\comb\bigl(P, (\comb(G, x))(\comb(F, x))\bigr) \redws u$ and $\cnt(u) \le \cnt\bigl(\comb(P, (\comb(G, x))(\comb(F, x)))\bigr)$. Then there exist lists $P', G', F'$ such that
+\[
+u = \comb\bigl(P',\, (\comb(G', x))(\comb(F', x))\bigr),
+\]
+and for every term $v \in \mathcal{T}$:
+\begin{align*}
+\comb\bigl(P,\, (\comb(G, x))\,v\bigr) &\redws \comb\bigl(P',\, (\comb(G', x))\,v\bigr), \\
+\comb(F, v) &\redws \comb(F', v).
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:0088lang-mono}, $\cnt$ is non-decreasing at every step, so $\cnt(u) \le \cnt(s_0)$ forces $\cnt$ to remain \emph{strictly constant} at every intermediate step of the reduction! Hence it suffices to prove the one-step version (\texttt{stepB}): if $s = \comb(P, (\comb(G, x))(\comb(F, x))) \redw w$ with $\cnt(w) = \cnt(s)$, then the desired $(P', G', F')$ exist.
+
+We induct on $P$:
+\begin{itemize}
+    \item \emph{Case $P = e :: P_0$:} A root $\combW$-redex on $e = \combW\,a$ would duplicate $\comb(P_0, (\comb(G,x))(\comb(F,x)))$, which has $\cnt \ge 2$, strictly increasing $\cnt$—impossible! Thus the step is either a root $\combI$-redex ($P' = P_0$), a root $\combB$-redex ($P' = a :: b :: P_0$), a reduction inside $e$ ($P' = e' :: P_0$), or a reduction inside the right subterm (handled by the inductive hypothesis on $P_0$).
+    \item \emph{Case $P = []$:} Here $s = (\comb(G, x))(\comb(F, x))$. Could $s$ itself be a root redex? Since $\comb(G, x)$ contains $x$, it is neither $\combI$, nor $\combW\,a$, nor $\combB\,a\,b$? Wait: what if $G = [\combW]$? No, $\comb([\combW], x) = \combW x$, so $(\combW x)(\comb(F, x)) \redw x(\comb(F, x))(\comb(F, x))$ would duplicate $\comb(F, x)$ (which has $\cnt \ge 1$), strictly increasing $\cnt$—impossible! What if $G = [\combB\,a]$? Then $\comb([\combB\,a], x) = \combB\,a\,x$, so $(\combB\,a\,x)(\comb(F, x)) \redw a(x(\comb(F, x))) = \comb([a], (\comb([], x))(\comb(F, x)))$, which preserves the three-comb shape with $P' = [a], G' = [], F' = F$, and satisfies $(\combB\,a\,x)\,v \redw a(x\,v) = \comb([a], (\comb([], x))\,v)$ for every $v$! Any internal step inside $\comb(G, x)$ or $\comb(F, x)$ must be count-preserving, so by Lemma~\ref{lem:0088lang-os} (since case~(2) strictly increases $\cnt$), it must be a single-comb step updating $G \mapsto G'$ or $F \mapsto F'$ parametrically!
+\end{itemize}
+Composing single steps by induction on the reduction length yields Lemma~\ref{lem:0088lang-lemB}.
+\end{proof}
+
+\begin{lemma}[Uniqueness of Terminal Decomposition (\texttt{shape})]
+\label{lem:0088lang-shape}
+If $\Theta$ is closed and $x(\Theta x) = \comb\bigl(P, (\comb(G, x))(\comb(F, x))\bigr)$, then $P = []$, $G = []$, and $F = [\Theta]$.
+\end{lemma}
+
+\begin{proof}
+If $P = e :: P_0$, then equating $x(\Theta x) = e\,(\comb(P_0, \dots))$ forces $e = x$ and $\Theta x = \comb(P_0, (\comb(G, x))(\comb(F, x)))$. Taking $\cnt$ of both sides gives $1 = \cnt(\Theta x) \ge 2$ (since $\cnt(\Theta) = 0$), a contradiction! Hence $P = []$. Equating $x(\Theta x) = (\comb(G, x))(\comb(F, x))$ gives $\comb(G, x) = x$ (forcing $G = []$) and $\comb(F, x) = \Theta x$. Because $\Theta$ is closed, $F$ cannot be empty (else $\Theta x = x$), so $F = e :: F_0$ with $e = \Theta$ and $\comb(F_0, x) = x$, forcing $F_0 = []$ and $F = [\Theta]$.
+\end{proof}
+
+\subsection{Church--Rosser Confluence via Parallel Reduction}
+
+To reconcile the two reductions arising from substituting $v := z$ and $v := \Theta x$, the Lean~4 proof formalizes the full Church--Rosser theorem for $\combB\combW\combI$ weak reduction from scratch.
+
+\begin{definition}[Parallel Reduction (\texttt{Par})]
+\label{def:0088lang-par}
+Define $t \parred s$ inductively by reflexivity ($t \parred t$), congruence ($a \parred a' \wedge b \parred b' \implies a\,b \parred a'\,b'$), and the three parallel redex contractions:
+\begin{align*}
+a \parred a' \wedge b \parred b' \wedge c \parred c' &\implies \combB\,a\,b\,c \parred a'(b' c'), \\
+a \parred a' \wedge b \parred b' &\implies \combW\,a\,b \parred a'\,b'\,b', \\
+a \parred a' &\implies \combI\,a \parred a'.
+\end{align*}
+\end{definition}
+
+\begin{theorem}[Diamond Property and Church--Rosser Confluence (\texttt{par\_diamond}, \texttt{cr})]
+\label{thm:0088lang-cr}
+Parallel reduction $\parred$ satisfies the diamond property: if $t \parred s_1$ and $t \parred s_2$, then there exists $u \in \mathcal{T}$ such that $s_1 \parred u$ and $s_2 \parred u$. Consequently, $\redws$ is confluent: whenever $a \redws b$ and $a \redws c$, there exists $d \in \mathcal{T}$ such that $b \redws d$ and $c \redws d$.
+\end{theorem}
+
+\begin{proof}
+Because $\combB\combW\combI$ is left-linear and non-overlapping (orthogonal), the diamond property follows by structural induction on $t \parred s_1$ paired with inversion lemmas for partial combinator heads (\texttt{inv\_B}, \texttt{inv\_W}, \texttt{inv\_I}, \texttt{inv\_Bx}, \texttt{inv\_Wx}, \texttt{inv\_Bxy}). Since $\redw \;\subseteq\; \parred \;\subseteq\; \redws$, the reflexive-transitive closures of $\redw$ and $\parred$ coincide, and the diamond property of $\parred$ lifts by standard strip-lemma induction to confluence of $\redws$.
+\end{proof}
+
+\subsection{The Persistence Invariant $\Good$ and Final Contradiction}
+
+Define $\Good \colon \mathcal{T} \to \mathrm{Prop}$ structurally by:
+\[
+\Good(a\,b) \iff \bigl(a = x \wedge \NoV(1, b)\bigr) \;\vee\; \Good(a) \;\vee\; \Good(b),
+\]
+and $\Good(t) = \mathrm{False}$ for atomic terms ($x, z, \combB, \combW, \combI$). Intuitively, $\Good(t)$ asserts that $t$ contains a subterm of the form $x\,b$ where $b$ does not contain the fresh variable $z = \operatorname{var}(1)$.
+
+\begin{lemma}[Persistence of $\Good$ (\texttt{good\_step}, \texttt{good\_rt})]
+\label{lem:0088lang-good}
+If $\Good(t)$ and $t \redws t'$, then $\Good(t')$. Moreover, $\neg\Good(x\,z)$, and $x\,z$ is in normal form ($x\,z \redws R \implies R = x\,z$).
+\end{lemma}
+
+\begin{proof}
+For one step $t \redw t'$, the only way an application $x\,b$ (with $\NoV(1, b)$) could be destroyed is if $x\,b$ were the head or redex of a $\combB, \combW, \combI$ rule—impossible because $x = \operatorname{var}(0)$ is a variable, not a combinator! If a step occurs inside $b \redw b'$, then $\NoV(1, b')$ holds by Lemma~\ref{lem:0088lang-mono}(2), so $x\,b'$ still witnesses $\Good(t')$. Inside any $\combB, \combW, \combI$ redex, every argument $a, b, c$ is preserved (non-erasing), so any $\Good$ witness inside $a, b,$ or $c$ survives verbatim in the contractum. Finally, $\neg\Good(x\,z)$ holds because $\neg\NoV(1, z)$, and $x\,z$ has no redexes.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:0088lang-main}]
+Suppose for contradiction that $\Theta$ is a closed $\combB\combW\combI$-term with $\Theta x \redws x(\Theta x)$. Viewing $\Theta x = \comb([\Theta], x)$ and applying Lemma~\ref{lem:0088lang-lemA} gives two cases:
+\begin{enumerate}
+    \item \emph{Single-comb case:} $x(\Theta x) = \comb(L', x)$ with $\forall v,\;\Theta v \redws \comb(L', v)$. Substituting $v := z = \operatorname{var}(1)$ gives $\Theta z \redws \comb(L', z)$. Since $\Theta$ is closed, $\NoV(0, \Theta z)$ holds, so by Lemma~\ref{lem:0088lang-mono}(2), $\NoV(0, \comb(L', z))$. Yet $x(\Theta x) = \comb(L', x)$ forces $L'$ to begin with $x$, contradicting $\NoV(0, \comb(L', z))$.
+    \item \emph{Duplicated-comb case:} There exist $L_1, a, L_2$ such that
+    \[
+    s_0 := \comb\bigl(L_1,\, (a(\comb(L_2, x)))(\comb(L_2, x))\bigr) \redws x(\Theta x).
+    \]
+    Since $\cnt(x(\Theta x)) = 2 \le \cnt(s_0)$, Lemma~\ref{lem:0088lang-lemB} applies with $P = L_1$, $G = a :: L_2$, $F = L_2$, and Lemma~\ref{lem:0088lang-shape} forces $P' = [], G' = [], F' = [\Theta]$. Therefore:
+    \begin{equation}
+    \label{eq:0088lang-param}
+    \forall v,\;\comb\bigl(L_1,\, (a(\comb(L_2, x)))\,v\bigr) \redws x\,v
+    \qquad \text{and} \qquad
+    \forall v,\;\comb(L_2, v) \redws \Theta\,v.
+    \end{equation}
+    Now examine the term $T_0 := \comb\bigl(L_1,\, (a(\comb(L_2, x)))\,z\bigr)$ (which has $\NoV(1, \dots)$ everywhere except at the single rightmost leaf $z$).
+    \begin{itemize}
+        \item On the one hand, taking $v = z$ in the first half of \eqref{eq:0088lang-param} gives $T_0 \redws x\,z$.
+        \item On the other hand, taking $v = x$ in the second half of \eqref{eq:0088lang-param} gives $\comb(L_2, x) \redws \Theta x \redws x(\Theta x)$! Substituting this reduction inside $T_0$ yields
+        \[
+        T_0 \redws \comb\bigl(L_1,\, (a\,(x(\Theta x)))\,z\bigr) =: T_1.
+        \]
+        Because $\Theta$ is closed, $\NoV(1, \Theta x)$ holds, so the subterm $x(\Theta x)$ inside $T_1$ immediately witnesses $\Good(T_1)$!
+    \end{itemize}
+    By Church--Rosser confluence (Theorem~\ref{thm:0088lang-cr}), $T_0 \redws x\,z$ and $T_0 \redws T_1$ have a common reduct $R$ with $x\,z \redws R$ and $T_1 \redws R$. By Lemma~\ref{lem:0088lang-good}, $x\,z \redws R$ forces $R = x\,z$, while $\Good(T_1)$ and $T_1 \redws R$ force $\Good(R) = \Good(x\,z)$—contradicting $\neg\Good(x\,z)$!
+\end{enumerate}
+\end{proof}
+
+\section{Worked Comparison: Why Curry's $Y_{\combB\combW\combI}$ Escapes the Obstruction}
+\label{sec:0088lang-worked}
+
+It is illuminating to trace our proof on Curry's combinator $Y = \combB(\combW\combI)(\combB\combW\combB)$ to see precisely where the Turing requirement $\Theta x \redws x(\Theta x)$ fails while the Curry requirement $Y x =_w x(Y x)$ succeeds. Letting $A = \combB\combW\combB$, the reduction of $Y x$ is:
+\begin{align*}
+Y x &= \comb([Y], x) \redw \comb([\combW\combI, A], x) \\
+    &\redw \comb([], (\combI(A x))(A x)) \qquad \text{(first $\combW$-duplication: $L_1 = [], a = \combI, L_2 = [A]$)} \\
+    &\redw (A x)(A x) = (\combB\combW\combB x)(A x) \redw (\combW(\combB x))(A x) \\
+    &\redw (\combB x (A x))(A x) \qquad \text{(second $\combW$-duplication: $\cnt$ jumps from $2$ to $3$!)}
+\end{align*}
+Notice the exact point of divergence: in $(Ax)(Ax)$, $x$ appears twice ($\cnt = 2$); then $(\combW(\combB x))(Ax) \redw (\combB x (Ax))(Ax)$ duplicates $Ax$, raising $\cnt$ from $2$ to $3$. Thus $Y x \redws x((Ax)(Ax))$ ends at a term of $\cnt = 3$, whereas $x(Y x)$ has $\cnt = 2$. In fact, ANY reduction of $Y x$ that brings $x$ to the head position must duplicate $Ax$ a second time (reaching $\cnt \ge 3$), so $Y x$ can NEVER reduce to $x(Y x)$ (which has $\cnt = 2$), even though $x(Y x)$ can reduce forward to $x((Ax)(Ax))$ to meet $Y x$ at $\cnt = 3$!
+
+\begin{table}[htbp]
+\centering
+\caption{Step-by-step comparison of $x$-multiplicity $\cnt$ along the reduction of Curry's $Y_{\combB\combW\combI} x$ versus a hypothetical Turing combinator $\Theta x \redws x(\Theta x)$.}
+\label{tab:0088lang-trace}
+\small
+\begin{tabular}{@{}clcc@{}}
+\toprule
+Stage & Term in $Y_{\combB\combW\combI}\,x$ Reduction & $\cnt$ & Hypothetical $\Theta x \redws x(\Theta x)$ Constraint \\
+\midrule
+0 & $\combB(\combW\combI)A x$ & $1$ & $\cnt(\Theta x) = 1$ (single comb $\comb([\Theta], x)$) \\
+1 & $\combW\combI(Ax)$ & $1$ & Still single comb (Lemma~A case~1) \\
+2 & $(\combI(Ax))(Ax)$ & $2$ & First $\combW$-duplication (Lemma~A case~2) \\
+3 & $(\combW(\combB x))(Ax)$ & $2$ & Must stay at $\cnt = 2$ (Lemma~B forbids new $\combW$ on $x$) \\
+4 & $(\combB x(Ax))(Ax) \redw x((Ax)(Ax))$ & $3$ & Impossible for $\Theta$ since $\cnt(x(\Theta x)) = 2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% === BATCH57_PART2_CS-D-LANG-0088 ===
+
+\subsection{Inversion Lemmas and Diamond-Property Verification for Parallel Reduction}
+
+Because Theorem~\ref{thm:0088lang-cr} is mechanized from scratch inside \texttt{proofs/CS-D-LANG-0088/Disproof.lean} without external rewriting libraries, the heart of the Church--Rosser proof lies in six structural inversion lemmas (\texttt{inv\_B}, \texttt{inv\_W}, \texttt{inv\_I}, \texttt{inv\_Bx}, \texttt{inv\_Wx}, \texttt{inv\_Bxy}) for partial combinator applications under parallel reduction $\parred$.
+
+\begin{proposition}[Partial-Head Inversion for $\combB\combW\combI$ Parallel Reduction]
+\label{prop:0088lang-inv}
+For all terms $x, y, s \in \mathcal{T}$:
+\begin{enumerate}
+    \item $\combB \parred s \implies s = \combB$, $\combW \parred s \implies s = \combW$, and $\combI \parred s \implies s = \combI$.
+    \item $\combB\,x \parred s \implies \exists x',\; s = \combB\,x' \wedge x \parred x'$; and $\combW\,x \parred s \implies \exists x',\; s = \combW\,x' \wedge x \parred x'$.
+    \item $\combB\,x\,y \parred s \implies \exists x', y',\; s = \combB\,x'\,y' \wedge x \parred x' \wedge y \parred y'$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Each assertion follows by a single case analysis on the inductive definition of $\parred$ (Definition~\ref{def:0088lang-par}): none of $\combB$, $\combW$, $\combI$, $\combB x$, $\combW x$, or $\combB x y$ is a full redex ($\combI$ requires $1$ argument, $\combW$ requires $2$, and $\combB$ requires $3$), so only reflexivity or the congruence rule $a \parred a' \wedge b \parred b' \implies a b \parred a' b'$ can apply, propagating the inversion down to the head combinator.
+\end{proof}
+
+Proposition~\ref{prop:0088lang-inv} makes the proof of \texttt{par\_diamond} completely mechanical: whenever a term $t = \combB\,a\,b\,c$ reduces on one side by the root $\combB$-rule to $a_1(b_1 c_1)$ and on the other side by congruence to $u\,c_2$ with $\combB\,a\,b \parred u$, assertion~(3) forces $u = \combB\,a_2\,b_2$ with $a \parred a_2$ and $b \parred b_2$. Applying the inductive hypothesis to $(a_1, a_2)$, $(b_1, b_2)$, and $(c_1, c_2)$ produces common parallel reducts $a_3, b_3, c_3$, whence $a_1(b_1 c_1) \parred a_3(b_3 c_3)$ by congruence and $\combB\,a_2\,b_2\,c_2 \parred a_3(b_3 c_3)$ by a single root $\combB$-parallel step. The $\combW$- and $\combI$-redex cases proceed identically using assertions~(2) and~(1).
+
+\subsection{Why Adding $\combC$ Restores a Turing-Type Fixed-Point Combinator}
+
+In contrast to Theorem~\ref{thm:0088lang-main}, adding the permutation combinator $\combC$ ($\combC x y z \redw x z y$) immediately breaks Lemma~\ref{lem:0088lang-os} and restores a Turing-type fixed-point combinator. Indeed, in $\{\combB, \combC, \combW, \combI\}$, one can define the self-application combinator $U := \combB(\combC(\combB\combW(\combB\combB\combC)))\combI$ (or translate Turing's $\Theta = (\lambda u f.\,f(u u f))(\lambda u f.\,f(u u f))$ directly using $\combB, \combC, \combW$ without ever needing $\combK$), because $\combC$ moves the argument $f$ from the rightmost spine to the leftmost head position \emph{before} duplicating $u$, avoiding the count-2 trap of Lemma~\ref{lem:0088lang-lemB}.
+
+\section{Discussion, Implications, and Open Directions}
+\label{sec:0088lang-disc}
+
+Theorem~\ref{thm:0088lang-main} completely resolves Imamura's Problem~5.2~\cite{imamura2026bwi}, demonstrating a crisp syntactic separation between Curry-type and Turing-type fixed-point combinators in the $\combB\combW\combI$-fragment. Unlike Imamura's earlier refutation of the $\combB\combM$-fragment~\cite{imamura2026bm} (which relied on finite semantic models), our proof is purely syntactic and constructive, using only variable counting, comb decomposition, and Church--Rosser confluence.
+
+Two natural open directions follow immediately:
+\begin{enumerate}
+    \item \textbf{Minimal Permuting Extensions:} Adding the swap combinator $\combC$ ($\combC x y z \redw x z y$) to $\{\combB, \combW, \combI\}$ enables Turing-type fixed-point combinators; what is the weakest combinator (in terms of order or arity) that restores a Turing-type fixed-point combinator over $\{\combB, \combW, \combI\}$?
+    \item \textbf{Higher-Order Fixed-Point Schemes:} Does the $\combB\combW\combI$-fragment admit a \emph{double} or \emph{mutual} Turing-type fixed-point system $(\Theta_1, \Theta_2)$ with $\Theta_1 x y \redws x(\Theta_1 x y)(\Theta_2 x y)$? Our Lemma~B and $\Good$-invariant framework suggests that non-erasing count monotonicity similarly blocks any finite-copy directed unrolling.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+\label{sec:0088lang-audit}
+
+The proof is formalized in Lean~4 in \texttt{proofs/CS-D-LANG-0088/Disproof.lean} (559 lines) against the target \texttt{Boundless.Problems.Curated.BwiTuringFixedPointCombinator.Goal}, verified by the Boundless Research cloud Comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180309759}) with zero \texttt{sorry} placeholders and only standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\begin{table}[htbp]
+\centering
+\caption{Lean 4 declaration audit trail for \texttt{proofs/CS-D-LANG-0088/Disproof.lean}.}
+\label{tab:0088lang-audit}
+\small
+\begin{tabular}{@{}p{0.28\linewidth}p{0.30\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Lean Declaration & Mathematical Role & Proof Technique \\
+\midrule
+\texttt{cnt\_mono}, \texttt{noV\_step} & Lemma~\ref{lem:0088lang-mono} (non-erasing monotonicity) & Induction on \texttt{Step} \\
+\texttt{os}, \texttt{lemA} & Lemmas~\ref{lem:0088lang-os}--\ref{lem:0088lang-lemA} (comb dichotomy) & List induction + \texttt{RT} induction \\
+\texttt{stepB}, \texttt{lemB}, \texttt{shape} & Lemmas~\ref{lem:0088lang-lemB}--\ref{lem:0088lang-shape} (3-comb propagation) & Count-constancy + structural inversion \\
+\texttt{Par}, \texttt{par\_diamond}, \texttt{cr} & Theorem~\ref{thm:0088lang-cr} (Church--Rosser) & Tait--Martin-L\"of parallel reduction \\
+\texttt{Good}, \texttt{good\_rt}, \texttt{xz\_normal} & Lemma~\ref{lem:0088lang-good} (persistence invariant) & Structural induction on \texttt{Step} \\
+\texttt{main}, \texttt{BR.solution} & Theorem~\ref{thm:0088lang-main} ($\neg\texttt{Goal}$) & Combines \texttt{lemA}, \texttt{lemB}, \texttt{cr}, \texttt{Good} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
