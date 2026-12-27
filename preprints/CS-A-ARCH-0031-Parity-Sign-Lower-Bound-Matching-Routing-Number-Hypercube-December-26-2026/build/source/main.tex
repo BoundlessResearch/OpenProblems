@@ -9,7 +9,11 @@
 \usepackage{microtype}
 \usepackage{needspace}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
 \definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{boxbg}{RGB}{246,248,251}
+\definecolor{accentborder}{RGB}{60,100,145}
 \usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
 \usepackage[nameinlink,noabbrev]{cleveref}
 \pdftrailerid{}
@@ -43,121 +47,334 @@ Independent cloud verification and technical report compilation performed by Bou
 \maketitle
 
 \begin{abstract}
-We present a complete, machine-checked Lean~4 proof of the lower bound $\operatorname{rt}(Q_n) \ge n + 1$ ($n \ge 3$) on the matching routing number of the $n$-dimensional hypercube $Q_n$, resolving the \texttt{lower} track of the Alon--Chung--Graham conjecture (\texttt{CS-A-ARCH-0031}). In the matching-routing model introduced by Alon, Chung, and Graham (1994), pebbles placed on the vertices of $Q_n$ are permuted in discrete rounds, each round swapping pebbles along the edges of a matching. While the diameter of $Q_n$ gives the trivial lower bound $\operatorname{rt}(Q_n) \ge n$, Li, Lu, and Yang (2010) proved $\operatorname{rt}(Q_n) \ge n + 1$ for all $n \ge 3$. Our Lean~4 proof establishes this lower bound via a remarkably clean group-theoretic parity-sign obstruction: composing the antipodal involution with a single transposition between two odd-parity basis vertices $e_0, e_1$ produces an odd permutation $\pi$ ($\operatorname{sgn}(\pi) = -1$) that still sends every even-parity vertex to its antipode at Hamming distance $n$. Any $n$-step routing of $\pi$ must therefore move every vertex along a full matching in every round; since every full matching of $Q_n$ ($n \ge 2$) consists of $2^{n-1}$ disjoint transpositions and has sign $+1$, no $n$-step routing can realize $\pi$.
+We present a complete, machine-checked Lean~4 proof of the lower bound $\operatorname{rt}(Q_n) \ge n + 1$ ($n \ge 3$) on the matching routing number of the $n$-dimensional hypercube $Q_n$, resolving the \texttt{lower} track of the Alon--Chung--Graham conjecture (\texttt{CS-A-ARCH-0031}). In the matching-routing model introduced by Alon, Chung, and Graham (1994), pebbles placed on the vertices of $Q_n$ are permuted in discrete rounds, each round swapping pebbles along the edges of a matching. While the diameter of $Q_n$ gives the trivial lower bound $\operatorname{rt}(Q_n) \ge n$, Li, Lu, and Yang (2010) proved $\operatorname{rt}(Q_n) \ge n + 1$ for all $n \ge 3$. Our Lean~4 proof establishes this lower bound via a remarkably clean group-theoretic parity-sign obstruction: composing the antipodal involution with a single transposition between two odd-parity basis vertices $e_0, e_1$ produces an odd permutation $\pi$ ($\operatorname{sgn}(\pi) = -1$) that still sends every even-parity vertex to its antipode at Hamming distance $n$. Any $n$-step routing of $\pi$ must therefore move every vertex along a full matching in every round; since every full matching of $Q_n$ ($n \ge 2$) consists of $2^{n-1}$ disjoint transpositions and has sign $+1$, no $n$-step routing can realize $\pi$. We accompany the formal proof with a complete exposition of the bipartite parity algebra, explicit worked constructions on $Q_2$ and $Q_3$ (including an explicit $4$-step routing of the witness permutation on $Q_3$ demonstrating why the parity-sign obstruction is sharp at $n+1$), and a declaration-level Lean~4 audit.
 \end{abstract}
 
 \section{Introduction and Problem Significance}
 
-Packet routing via matchings on interconnection networks was introduced by Alon, Chung, and Graham~\cite{alon1994routing} as a clean combinatorial model of parallel swap-based communication. Given a connected graph $G = (V, E)$ and a target permutation $\pi \in \operatorname{Sym}(V)$, each vertex $v$ initially holds a pebble destined for $\pi(v)$. In a single round, one selects a matching $M \subseteq E$ and swaps the pebbles across every edge of $M$. The \emph{routing number} $\operatorname{rt}(G, \pi)$ is the minimum number of rounds required to route $\pi$, and $\operatorname{rt}(G) := \max_{\pi \in \operatorname{Sym}(V)} \operatorname{rt}(G, \pi)$.
+Packet routing via matchings on interconnection networks was introduced by Alon, Chung, and Graham~\cite{alon1994routing} as a clean combinatorial model of parallel swap-based communication. Given a connected graph $G = (V, E)$ and a target permutation $\pi \in \operatorname{Sym}(V)$, each vertex $v \in V$ initially holds a pebble destined for $\pi(v)$. In a single round, one selects a matching $M \subseteq E$ (a set of vertex-disjoint edges) and simultaneously swaps the pebbles across every edge of $M$. The \emph{routing number} $\operatorname{rt}(G, \pi)$ is the minimum number of rounds required to realize $\pi$ as a product of matching involutions, and the graph routing number is the worst-case value
+\[
+  \operatorname{rt}(G) := \max_{\pi \in \operatorname{Sym}(V)} \operatorname{rt}(G, \pi).
+\]
+This model captures synchronous all-to-all permutation routing with unit-capacity half-duplex links, and also admits a natural group-theoretic interpretation: $\operatorname{rt}(G)$ is the diameter of the Cayley graph of $\operatorname{Sym}(V)$ generated by the set $\mathcal{M}(G)$ of all matching involutions of $G$.
 
-For the $n$-dimensional hypercube $Q_n$ ($|V| = 2^n$, diameter $n$), Alon, Chung, and Graham established the baseline bounds $n \le \operatorname{rt}(Q_n) \le 2n - 1$ (via Bene\v{s}-network routing) and posed two influential conjectures:
+Among interconnection topologies, the $n$-dimensional binary hypercube $Q_n$ ($|V(Q_n)| = 2^n$, regular of degree $n$, diameter $n$) is the central benchmark. Alon, Chung, and Graham~\cite{alon1994routing} established the foundational bounds
+\[
+  n \le \operatorname{rt}(Q_n) \le 2n - 1,
+\]
+where the lower bound follows immediately from the diameter of $Q_n$ (since each matching step moves any pebble by Hamming distance at most $1$) and the upper bound follows from Bene\v{s}-network routing. They posed two influential conjectures:
 \begin{enumerate}
-  \item $\operatorname{rt}(Q_n) \ge n + 1$ for $n \ge 3$ (the diameter bound $n$ is not tight);
-  \item $\operatorname{rt}(Q_n) = n + O(1)$ (routing requires only an additive constant beyond the diameter).
+  \item \textbf{Strict Diameter Gap:} $\operatorname{rt}(Q_n) \ge n + 1$ for $n \ge 3$ (the diameter bound $n$ is never tight for $n \ge 3$);
+  \item \textbf{Constant Additive Overhead:} $\operatorname{rt}(Q_n) = n + O(1)$ (routing requires only an additive constant beyond the diameter).
 \end{enumerate}
-In 2010, Li, Lu, and Yang~\cite{li2010routing} settled the first conjecture and tightened the upper bound by proving $n + 1 \le \operatorname{rt}(Q_n) \le 2n - 2$ for all $n \ge 3$ (see also~\cite{banerjee2014extremal}), while leaving the stronger conjecture $\operatorname{rt}(Q_n) = n + O(1)$ open.
 
-Problem \texttt{CS-A-ARCH-0031} formalizes this benchmark in Lean~4 under \texttt{Boundless.Problems.Curated.HypercubeRoutingNumber}, pairing the open conjecture \texttt{Goal} with the Li--Lu--Yang bounds \texttt{Upper} and \texttt{Lower}. In this report, we present the complete Lean~4 proof of \texttt{Lower} authored by \texttt{tonerio}.
+In 2010, Li, Lu, and Yang~\cite{li2010routing} settled the first conjecture and tightened the upper bound by proving
+\[
+  n + 1 \le \operatorname{rt}(Q_n) \le 2n - 2 \qquad \text{for all } n \ge 3
+\]
+(see also~\cite{banerjee2014extremal} for extremal generalizations), while leaving the stronger conjecture $\operatorname{rt}(Q_n) = n + O(1)$ wide open.
+
+Problem \texttt{CS-A-ARCH-0031} formalizes this benchmark in Lean~4 under \texttt{Boundless.Problems.Curated.HypercubeRoutingNumber}, pairing the open conjecture \texttt{Goal} with the Li--Lu--Yang bounds \texttt{Upper} and \texttt{Lower}. In this report, we present the complete, machine-checked Lean~4 proof of \texttt{Lower} authored by \texttt{tonerio}, together with an extended structural analysis of the parity-sign obstruction and explicit small-cube demonstrations.
 
 \section{Formal Setting, Notation, and Main Result}
 
-Let $V_n := (\operatorname{Fin} n \to \texttt{Bool})$ be the vertex set of $Q_n$ ($|V_n| = 2^n$). Two vertices $u, v \in V_n$ are adjacent (\texttt{CubeAdj}) if their Hamming distance $d_H(u, v) := |\{i \in \operatorname{Fin} n : u(i) \ne v(i)\}|$ equals $1$.
+Let $V_n := (\operatorname{Fin} n \to \texttt{Bool})$ be the vertex set of the $n$-dimensional hypercube $Q_n$ ($|V_n| = 2^n$). For any two vertices $u, v \in V_n$, define their \emph{Hamming distance}
+\[
+  d_H(u, v) := \bigl|\{i \in \operatorname{Fin} n : u(i) \ne v(i)\}\bigr|.
+\]
+Two vertices $u, v \in V_n$ are \emph{adjacent} in $Q_n$ (\texttt{CubeAdj u v}) if $d_H(u, v) = 1$.
 
-\begin{definition}[Matching Step and Routing Number]
-A permutation $\tau \in \operatorname{Sym}(V_n)$ is a \emph{matching step} (\texttt{IsMatchingStep}) if $\tau$ is an involution ($\tau(\tau(v)) = v$) and $\tau(v) = v \vee \texttt{CubeAdj}(v, \tau(v))$ for every $v \in V_n$. A permutation $\pi \in \operatorname{Sym}(V_n)$ is \emph{routable in at most $k$ steps} (\texttt{RoutableIn k} $\pi$) if there exists a list $l = [\tau_1, \dots, \tau_m]$ of matching steps with $m \le k$ and $\tau_1 \cdots \tau_m = \pi$. We write $\operatorname{rt}(Q_n) \le k$ (\texttt{RoutingNumberLE n k}) if every $\pi \in \operatorname{Sym}(V_n)$ is routable in at most $k$ steps.
+\begin{definition}[Matching Step, Full Matching, and Routing Number]\label{def:matching-0031}
+A permutation $\tau \in \operatorname{Sym}(V_n)$ is a \emph{matching step} (\texttt{IsMatchingStep}) if:
+\begin{enumerate}
+  \item $\tau$ is an involution: $\tau(\tau(v)) = v$ for all $v \in V_n$; and
+  \item every vertex either stays fixed or moves along a hypercube edge: $\tau(v) = v \lor \texttt{CubeAdj}(v, \tau(v))$ for all $v \in V_n$.
+\end{enumerate}
+A matching step $\tau$ is a \emph{full matching} (or \emph{perfect matching}) if it has no fixed points, i.e., $\texttt{CubeAdj}(v, \tau(v))$ for every $v \in V_n$.
+
+A permutation $\pi \in \operatorname{Sym}(V_n)$ is \emph{routable in at most $k$ steps} (\texttt{RoutableIn k} $\pi$) if there exists a list $l = [\tau_1, \dots, \tau_m]$ of matching steps with $m \le k$ and $\tau_1 \circ \cdots \circ \tau_m = \pi$ (written $l.\mathrm{prod} = \pi$ in Lean~4). We write $\operatorname{rt}(Q_n) \le k$ (\texttt{RoutingNumberLE n k}) if every $\pi \in \operatorname{Sym}(V_n)$ is routable in at most $k$ steps.
+\end{definition}
+
+\begin{definition}[Vertex Parity, Coordinate Flips, and Antipodal Map]\label{def:parity-0031}
+For $v \in V_n$, define its \emph{Hamming parity}
+\[
+  \operatorname{parity}(v) := \bigl|\{i \in \operatorname{Fin} n : v(i) = \mathrm{true}\}\bigr| \bmod 2 \;\in\; \mathbb{Z}/2\mathbb{Z}.
+\]
+For each coordinate $j \in \operatorname{Fin} n$, define the \emph{coordinate-flip involution} $\mathrm{flipCoord}(j) \in \operatorname{Sym}(V_n)$ by flipping bit $j$ and fixing all other bits. Define the \emph{antipodal involution} $\mathrm{antipodal}(n) \in \operatorname{Sym}(V_n)$ by $(\mathrm{antipodal}(n)(v))(i) := \neg v(i)$ for all $i \in \operatorname{Fin} n$.
 \end{definition}
 
 \begin{theorem}[Hypercube Routing Number Lower Bound]\label{thm:main-0031}
 For every integer $n \ge 3$, $\operatorname{rt}(Q_n) \ge n + 1$; that is, there exists a permutation $\pi \in \operatorname{Sym}(V_n)$ that cannot be routed in $n$ matching steps. Consequently, \texttt{HypercubeRoutingNumber.Lower} holds.
 \end{theorem}
 
-\section{Proof Strategy and Technical Methodology}
+\section{Proof Architecture and Group-Theoretic Obstruction}
 
-The proof relies on an elegant interaction between \emph{bipartite vertex parity}, \emph{exact Hamming-distance saturation}, and the \emph{alternating group sign homomorphism} $\operatorname{sgn} : \operatorname{Sym}(V_n) \to \{\pm 1\}$:
+The proof exploits a sharp interaction between three elementary properties of $Q_n$: its \emph{bipartite structure}, the \emph{tightness of the Hamming triangle inequality}, and the \emph{sign homomorphism} $\operatorname{sgn} : \operatorname{Sym}(V_n) \to \{\pm 1\}$. \Cref{fig:arch-0031} diagrams the logical flow.
 
-\begin{enumerate}
-  \item \textbf{Even Sign of Every Full Matching.} Define vertex parity $\operatorname{parity}(v) := \sum_{i=0}^{n-1} \mathbf{1}[v(i) = \mathrm{true}] \in \mathbb{Z}/2\mathbb{Z}$. Every edge of $Q_n$ flips parity, and for $n \ge 1$ there are exactly $2^{n-1}$ even-parity vertices and $2^{n-1}$ odd-parity vertices. A \emph{full matching} (a matching step with no fixed points) pairs each of the $2^{n-1}$ even vertices with a distinct odd vertex, decomposing into $2^{n-1}$ disjoint transpositions. For $n \ge 2$, $2^{n-1}$ is even, so every full matching has sign $(-1)^{2^{n-1}} = +1$!
-  \item \textbf{Saturation Forces Full Matchings.} If a $k$-step routing $l = [\tau_1, \dots, \tau_k]$ moves \emph{every} even-parity vertex a full Hamming distance $k$ (the maximum possible since each matching step changes Hamming distance by at most $1$), then by the triangle inequality no even-parity vertex can ever remain fixed in any round, and each round maps the set of $2^{n-1}$ currently tracked vertices bijectively onto the opposite parity class. Since every $\tau_j$ is an involution swapping the two parity classes bijectively, every $\tau_j$ must be a full matching!
-  \item \textbf{Odd Witness Permutation.} Define $\mathrm{antipodal}(n)(v)(i) := \neg v(i)$. As the product of $n$ coordinate-flip involutions (each a full matching of sign $+1$ for $n \ge 2$), $\operatorname{sgn}(\mathrm{antipodal}(n)) = +1$. Now let $w_1 = e_0$ and $w_2 = e_1$ be two distinct standard basis vectors (both of \emph{odd} parity $1$), and set
-  \[
-    \pi := \mathrm{antipodal}(n) \circ \mathrm{swap}(w_1, w_2).
-  \]
-  Then $\operatorname{sgn}(\pi) = (+1) \cdot (-1) = -1$, yet for every \emph{even}-parity vertex $v$, $v \notin \{w_1, w_2\}$, so $\pi(v) = \mathrm{antipodal}(n)(v)$ lies at Hamming distance $n$ from $v$. Any $n$-step routing of $\pi$ must consist solely of full matchings (all of sign $+1$), yielding $\operatorname{sgn}(\pi) = +1 \ne -1$, a contradiction!
-\end{enumerate}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.65cm and 0.8cm,
+  box/.style={rectangle, rounded corners=3pt, draw=accentborder, fill=boxbg, thick, text width=6.1cm, align=left, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=accentborder}
+]
+  \node[box] (b1) {\textbf{1. Bipartite Parity Decomposition:} $V_n = E_n \sqcup O_n$ with $|E_n| = |O_n| = 2^{n-1}$. Every edge of $Q_n$ flips parity, so any full matching pairs $E_n$ bijectively with $O_n$ into $2^{n-1}$ disjoint transpositions.};
+  \node[box, below=of b1] (b2) {\textbf{2. Even Sign of Full Matchings ($n \ge 2$):} For $n \ge 2$, $2^{n-1}$ is even, so every full matching $\tau$ satisfies $\operatorname{sgn}(\tau) = (-1)^{2^{n-1}} = +1$. In particular, $\mathrm{antipodal}(n) = \prod_{j=0}^{n-1} \mathrm{flipCoord}(j)$ has sign $+1$.};
+  \node[box, below=of b2] (b3) {\textbf{3. Witness Permutation $\pi$:} Pick two distinct odd-parity basis vertices $w_1 = e_0, w_2 = e_1 \in O_n$ and set $\pi := \mathrm{antipodal}(n) \circ \mathrm{swap}(w_1, w_2)$. Then $\operatorname{sgn}(\pi) = (+1)(-1) = -1$, yet $d_H(v, \pi(v)) = n$ for \emph{every} even vertex $v \in E_n$.};
+  \node[box, below=of b3] (b4) {\textbf{4. Saturation Forces All Steps Full:} If $\pi = \tau_1 \cdots \tau_m$ with $m \le n$, then $m = n$ and every $\tau_j$ must move every currently tracked vertex by distance $1$, bijectively swapping $E_n \leftrightarrow O_n$. Hence every $\tau_j$ is a full matching.};
+  \node[box, below=of b4] (b5) {\textbf{5. Parity-Sign Contradiction:} $\operatorname{sgn}(\pi) = \prod_{j=1}^n \operatorname{sgn}(\tau_j) = (+1)^n = +1 \ne -1$. Thus no $n$-step routing of $\pi$ exists, proving $\operatorname{rt}(Q_n) \ge n + 1$.};
+
+  \draw[arr] (b1) -- (b2);
+  \draw[arr] (b2) -- (b3);
+  \draw[arr] (b3) -- (b4);
+  \draw[arr] (b4) -- (b5);
+\end{tikzpicture}
+\caption{Group-theoretic parity-sign obstruction proving $\operatorname{rt}(Q_n) \ge n + 1$ in \texttt{proofs/CS-A-ARCH-0031.lower.lean}.}
+\label{fig:arch-0031}
+\end{figure}
+
+Notice why the witness $\pi = \mathrm{antipodal}(n) \circ \mathrm{swap}(e_0, e_1)$ is so surgical:
+\begin{itemize}
+  \item Modifying $\mathrm{antipodal}(n)$ by a single transposition $\mathrm{swap}(e_0, e_1)$ flips its sign from $+1$ to $-1$.
+  \item Because both $e_0$ and $e_1$ lie in the \emph{odd}-parity class $O_n$, the entire \emph{even}-parity class $E_n$ ($2^{n-1}$ vertices, half the cube!) is completely untouched by $\mathrm{swap}(e_0, e_1)$ and still travels the maximum possible Hamming distance $n$.
+  \item Because $Q_n$ is bipartite with equal parts $|E_n| = |O_n| = 2^{n-1}$, forcing half the vertices (all of $E_n$) to move at every single step automatically forces the \emph{other} half ($O_n$) to move as well, leaving zero room for an odd-sign partial matching!
+\end{itemize}
 
 \section{Detailed Proof and Intermediate Lemmas}
 
-\subsection{Hamming Distance and Bipartite Parity}
+We now present the complete proofs of all intermediate lemmas in \texttt{proofs/CS-A-ARCH-0031.lower.lean}.
 
-\begin{lemma}[Triangle Inequality and Step Bound]\label{lem:hamming-0031}
-For all $u, v, w \in V_n$, $d_H(u, w) \le d_H(u, v) + d_H(v, w)$. If $\tau$ is a matching step, then $d_H(v, \tau(v)) \le 1$, and for any list $l$ of matching steps, $d_H(v, l.\mathrm{prod}(v)) \le l.\mathrm{length}$ (\texttt{hammingDist\_list\_prod\_le}).
+\subsection{Hamming Distance Metric and Matching-Step Bound}
+
+\begin{lemma}[Triangle Inequality and List-Product Distance Bound]\label{lem:hamming-0031}
+For all $u, v, w \in V_n$:
+\begin{enumerate}
+  \item $d_H(u, w) \le d_H(u, v) + d_H(v, w)$ (\texttt{hammingDist\_triangle}).
+  \item If $\tau \in \operatorname{Sym}(V_n)$ is a matching step, then $d_H(v, \tau(v)) \le 1$ (\texttt{hammingDist\_le\_one\_of\_matching}).
+  \item For any list $l$ of matching steps, $d_H(v, l.\mathrm{prod}(v)) \le l.\mathrm{length}$ (\texttt{hammingDist\_list\_prod\_le}).
+\end{enumerate}
 \end{lemma}
 
 \begin{proof}
-The triangle inequality holds coordinatewise since $u(i) \ne w(i)$ implies $u(i) \ne v(i)$ or $v(i) \ne w(i)$. For a matching step $\tau$, either $\tau(v) = v$ ($d_H = 0$) or $\texttt{CubeAdj}(v, \tau(v))$ ($d_H = 1$). Induction on $l$ yields the list bound.
-\end{proof}
-
-\begin{lemma}[Parity-Class Cardinality and Full-Matching Sign]\label{lem:sign-full}
-For every $n \ge 1$ and $b \in \mathbb{Z}/2\mathbb{Z}$, $|\{v \in V_n : \operatorname{parity}(v) = b\}| = 2^{n-1}$ (\texttt{card\_parity\_eq}). Moreover, if $n \ge 2$ and $\tau \in \operatorname{Sym}(V_n)$ is a full matching ($\tau(\tau(v)) = v$ and $\texttt{CubeAdj}(v, \tau(v))$ for all $v$), then $\operatorname{sgn}(\tau) = +1$ (\texttt{sign\_eq\_one\_of\_full\_matching}).
-\end{lemma}
-
-\begin{proof}
-Fixing coordinate $0$, the coordinate-flip involution $\mathrm{flipCoord}(0)$ bijectively maps $\{v : \operatorname{parity}(v) = 0\}$ onto $\{v : \operatorname{parity}(v) = 1\}$, so both halves have cardinality $2^n / 2 = 2^{n-1}$. Given a full matching $\tau$, for any subset $S \subseteq \{v : \operatorname{parity}(v) = 0\}$, define the restricted involution $\operatorname{restrictInv}(\tau, S)$ that swaps $v$ and $\tau(v)$ for $v \in S$ and fixes all other vertices. Induction on $|S|$ shows $\operatorname{sgn}(\operatorname{restrictInv}(\tau, S)) = (-1)^{|S|}$ (\texttt{sign\_restrictInv}). Taking $S = \{v : \operatorname{parity}(v) = 0\}$ recovers $\tau$, so $\operatorname{sgn}(\tau) = (-1)^{2^{n-1}} = +1$ since $2^{n-1}$ is even for $n \ge 2$.
-\end{proof}
-
-\subsection{Distance Saturation Forces Full Matchings}
-
-\begin{lemma}[Saturation Implies All Steps Are Full Matchings]\label{lem:all-full}
-Let $n \ge 1$, $b \in \mathbb{Z}/2\mathbb{Z}$, and let $l$ be a list of matching steps such that $d_H(v, l.\mathrm{prod}(v)) = l.\mathrm{length}$ for every $v \in V_n$ with $\operatorname{parity}(v) = b$. Then every $\tau \in l$ is a full matching (\texttt{all\_steps\_full\_of\_exact\_dist}).
-\end{lemma}
-
-\begin{proof}
-We proceed by induction on $l$. The empty list is vacuous. For $l = \tau :: l'$, write $l.\mathrm{prod}(v) = \tau(l'.\mathrm{prod}(v))$. Let $v$ have parity $b$, and set $u := l'.\mathrm{prod}(v)$. By \Cref{lem:hamming-0031},
+For~(1), if coordinate $i \in \operatorname{Fin} n$ satisfies $u(i) \ne w(i)$, then necessarily $u(i) \ne v(i)$ or $v(i) \ne w(i)$; summing indicator functions over $\operatorname{Fin} n$ gives the triangle inequality. For~(2), by \Cref{def:matching-0031}, either $\tau(v) = v$ (so $d_H(v, \tau(v)) = 0 \le 1$) or $\texttt{CubeAdj}(v, \tau(v))$ (so $d_H(v, \tau(v)) = 1 \le 1$). For~(3), we induct on $l$: when $l = []$, $l.\mathrm{prod}(v) = v$ and $d_H(v, v) = 0$; when $l = \tau :: l'$, setting $u := l'.\mathrm{prod}(v)$ gives
 \[
-  1 + l'.\mathrm{length} = d_H(v, \tau(u)) \le d_H(v, u) + d_H(u, \tau(u)) \le l'.\mathrm{length} + 1.
+  d_H(v, (\tau :: l').\mathrm{prod}(v)) = d_H(v, \tau(u)) \le d_H(v, u) + d_H(u, \tau(u)) \le l'.\mathrm{length} + 1 = (\tau :: l').\mathrm{length}. \qedhere
 \]
-Thus both inequalities are tight: $d_H(v, u) = l'.\mathrm{length}$ and $d_H(u, \tau(u)) = 1$ (so $\texttt{CubeAdj}(u, \tau(u))$). By the inductive hypothesis applied to $l'$ at parity $b$, every step in $l'$ is a full matching! Since each full matching flips parity, the image $\{l'.\mathrm{prod}(v) : \operatorname{parity}(v) = b\}$ is the \emph{entire} parity class $b' := b + (l'.\mathrm{length} \bmod 2)$ (by cardinality equality $2^{n-1}$). Hence $\texttt{CubeAdj}(u, \tau(u))$ holds for every $u$ of parity $b'$. Because $\tau$ is an involution flipping parity on class $b'$, it maps class $b'$ bijectively onto class $b' + 1$, so $\texttt{CubeAdj}(w, \tau(w))$ also holds for every $w$ of parity $b' + 1$. Thus $\tau$ is a full matching.
 \end{proof}
 
-\subsection{Proof of \Cref{thm:main-0031} and Small-Dimension Summary}
+\subsection{Bipartite Parity Classes and the Sign of Full Matchings}
+
+Let $E_n := \{v \in V_n : \operatorname{parity}(v) = 0\}$ and $O_n := \{v \in V_n : \operatorname{parity}(v) = 1\}$.
+
+\begin{lemma}[Edge Parity Flip and Parity-Class Cardinality]\label{lem:parity-card}
+Let $n \ge 1$.
+\begin{enumerate}
+  \item If $\texttt{CubeAdj}(u, v)$, then $\operatorname{parity}(v) = \operatorname{parity}(u) + 1$ in $\mathbb{Z}/2\mathbb{Z}$ (\texttt{parity\_of\_cubeAdj}).
+  \item For each $b \in \mathbb{Z}/2\mathbb{Z}$, $|\{v \in V_n : \operatorname{parity}(v) = b\}| = 2^{n-1}$ (\texttt{card\_parity\_eq}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), $\texttt{CubeAdj}(u, v)$ means $u$ and $v$ differ in a unique coordinate $j \in \operatorname{Fin} n$, so the count of \texttt{true} coordinates changes by $\pm 1$, flipping its residue modulo $2$.
+
+For~(2), since $n \ge 1$, the coordinate-flip involution $\mathrm{flipCoord}(0)$ satisfies $\texttt{CubeAdj}(v, \mathrm{flipCoord}(0)(v))$ for every $v \in V_n$, and therefore maps $E_n$ bijectively onto $O_n$ by~(1). Thus $|E_n| = |O_n|$. Since $E_n \sqcup O_n = V_n$ and $|V_n| = 2^n$, we obtain $2 |E_n| = 2^n$, hence $|E_n| = |O_n| = 2^{n-1}$.
+\end{proof}
+
+To compute the sign of an arbitrary full matching $\tau$ cleanly in Lean~4 without invoking general cycle-decomposition machinery, \texttt{proofs/CS-A-ARCH-0031.lower.lean} introduces a direct subset-restriction construction.
+
+\begin{lemma}[Restricted-Involution Sign and Even Sign of Full Matchings]\label{lem:sign-full}
+Let $n \ge 2$ and let $\tau \in \operatorname{Sym}(V_n)$ be a full matching.
+\begin{enumerate}
+  \item For any subset $S \subseteq E_n$, define $\operatorname{restrictInv}(\tau, S) \in \operatorname{Sym}(V_n)$ by
+  \[
+    \operatorname{restrictInv}(\tau, S)(v) := \begin{cases}
+      \tau(v) & \text{if } v \in S \lor \tau(v) \in S, \\
+      v & \text{otherwise}.
+    \end{cases}
+  \]
+  Then $\operatorname{sgn}(\operatorname{restrictInv}(\tau, S)) = (-1)^{|S|}$ (\texttt{sign\_restrictInv}).
+  \item Taking $S = E_n$ recovers $\tau$, and therefore $\operatorname{sgn}(\tau) = (-1)^{2^{n-1}} = +1$ (\texttt{sign\_eq\_one\_of\_full\_matching}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We prove~(1) by finite-set induction on $S \subseteq E_n$. When $S = \emptyset$, $\operatorname{restrictInv}(\tau, \emptyset) = \mathrm{id}$, which has sign $+1 = (-1)^0$. For the inductive step, let $a \in E_n \setminus S$ and set $S' := S \cup \{a\}$. Because $\tau$ is an involution flipping parity (\Cref{lem:parity-card}(1)), $\tau(a) \in O_n$, so $\tau(a) \ne a$, $\tau(a) \notin E_n \supseteq S$, and $a \notin \tau(S) \subseteq O_n$. Hence the $2$-cycle $\mathrm{swap}(a, \tau(a))$ has support $\{a, \tau(a)\}$ completely disjoint from the support $S \cup \tau(S)$ of $\operatorname{restrictInv}(\tau, S)$. Therefore
+\[
+  \operatorname{restrictInv}(\tau, S \cup \{a\}) = \mathrm{swap}(a, \tau(a)) \circ \operatorname{restrictInv}(\tau, S).
+\]
+Since $\operatorname{sgn} : \operatorname{Sym}(V_n) \to \{\pm 1\}$ is a group homomorphism and $\operatorname{sgn}(\mathrm{swap}(a, \tau(a))) = -1$ (as $a \ne \tau(a)$), the inductive hypothesis gives
+\[
+  \operatorname{sgn}(\operatorname{restrictInv}(\tau, S \cup \{a\})) = (-1) \cdot (-1)^{|S|} = (-1)^{|S| + 1} = (-1)^{|S \cup \{a\}|}.
+\]
+For~(2), when $S = E_n$, every vertex $v \in V_n$ satisfies either $v \in E_n$ or $v \in O_n$ (in which case $\tau(v) \in E_n$), so $\operatorname{restrictInv}(\tau, E_n) = \tau$. By \Cref{lem:parity-card}(2), $|E_n| = 2^{n-1}$. Since $n \ge 2$, $2^{n-1} = 2 \cdot 2^{n-2}$ is even, yielding $\operatorname{sgn}(\tau) = (-1)^{2^{n-1}} = +1$.
+\end{proof}
+
+\begin{corollary}[Sign of the Antipodal Map (\texttt{antipodal\_eq\_prod\_flips}, \texttt{sign\_antipodal})]\label{cor:antipodal}
+For every $n \ge 2$, $\mathrm{antipodal}(n) = \prod_{j=0}^{n-1} \mathrm{flipCoord}(j)$, and $\operatorname{sgn}(\mathrm{antipodal}(n)) = +1$.
+\end{corollary}
+
+\begin{proof}
+Each $\mathrm{flipCoord}(j)$ flips bit $j$ and leaves all other bits intact, so composing them over $j = 0, \dots, n-1$ flips every bit, yielding $\mathrm{antipodal}(n)$. Moreover, each $\mathrm{flipCoord}(j)$ is a full matching of $Q_n$, so $\operatorname{sgn}(\mathrm{flipCoord}(j)) = +1$ by \Cref{lem:sign-full}(2). By multiplicativity of $\operatorname{sgn}$, $\operatorname{sgn}(\mathrm{antipodal}(n)) = (+1)^n = +1$.
+\end{proof}
+
+\subsection{Exact Distance Saturation Forces Every Step to Be a Full Matching}
+
+\begin{lemma}[Saturation Implies All Steps Are Full Matchings (\texttt{all\_steps\_full\_of\_exact\_dist})]\label{lem:all-full}
+Let $n \ge 1$, $b \in \mathbb{Z}/2\mathbb{Z}$, and let $l$ be a list of matching steps such that
+\[
+  d_H\bigl(v, l.\mathrm{prod}(v)\bigr) = l.\mathrm{length} \qquad \text{for every } v \in V_n \text{ with } \operatorname{parity}(v) = b.
+\]
+Then every matching step $\tau \in l$ is a full matching.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on the list $l$. The empty list $l = []$ is vacuous. For $l = \tau :: l'$, we have $l.\mathrm{prod}(v) = \tau(l'.\mathrm{prod}(v))$. Let $v \in V_n$ be any vertex with $\operatorname{parity}(v) = b$, and set $u := l'.\mathrm{prod}(v)$. Applying \Cref{lem:hamming-0031}(1)--(3) gives
+\[
+  1 + l'.\mathrm{length} = l.\mathrm{length} = d_H(v, \tau(u)) \le d_H(v, u) + d_H(u, \tau(u)) \le l'.\mathrm{length} + 1.
+\]
+Because the two ends are equal, both inequalities must be tight:
+\begin{equation}\label{eq:tight-0031}
+  d_H(v, l'.\mathrm{prod}(v)) = l'.\mathrm{length} \qquad \text{and} \qquad d_H(u, \tau(u)) = 1.
+\end{equation}
+The first equality in \eqref{eq:tight-0031} holds for every $v$ of parity $b$, so by the inductive hypothesis, every step in $l'$ is a full matching!
+
+It remains to show that the head step $\tau$ is also a full matching, i.e., $\texttt{CubeAdj}(w, \tau(w))$ for \emph{every} $w \in V_n$. Let $b' := b + (l'.\mathrm{length} \bmod 2) \in \mathbb{Z}/2\mathbb{Z}$, and write $P_{b} := \{v : \operatorname{parity}(v) = b\}$ and $P_{b'} := \{w : \operatorname{parity}(w) = b'\}$. Since every step in $l'$ is a full matching and therefore flips parity (\Cref{lem:parity-card}(1)), the bijection $l'.\mathrm{prod}$ maps $P_b$ injectively into $P_{b'}$. By \Cref{lem:parity-card}(2), $|P_b| = 2^{n-1} = |P_{b'}|$, so $l'.\mathrm{prod}$ maps $P_b$ \emph{surjectively} onto $P_{b'}$! Consequently, the second equality in \eqref{eq:tight-0031} tells us that $\texttt{CubeAdj}(u, \tau(u))$ holds for \emph{every} $u \in P_{b'}$.
+
+Finally, since $\tau$ is an involution satisfying $\texttt{CubeAdj}(u, \tau(u))$ for all $u \in P_{b'}$, $\tau$ maps $P_{b'}$ injectively into the opposite parity class $P_{b'+1}$ (\Cref{lem:parity-card}(1)). Again by cardinality equality $|P_{b'}| = 2^{n-1} = |P_{b'+1}|$, $\tau$ maps $P_{b'}$ surjectively onto $P_{b'+1}$. Thus for any $w \in P_{b'+1}$, writing $w = \tau(u)$ with $u \in P_{b'}$ gives $\tau(w) = \tau(\tau(u)) = u$, and symmetry of adjacency gives $\texttt{CubeAdj}(w, \tau(w))$. Combining $P_{b'}$ and $P_{b'+1}$ shows $\texttt{CubeAdj}(w, \tau(w))$ for all $w \in V_n$, so $\tau$ is a full matching.
+\end{proof}
+
+\subsection{Proof of \Cref{thm:main-0031}}
 
 \begin{proof}[Proof of \Cref{thm:main-0031}]
-Fix $n \ge 3$ and suppose toward a contradiction that $\operatorname{rt}(Q_n) \le n$. Let $w_1 = e_0$ and $w_2 = e_1$ be the two distinct basis vectors of Hamming weight $1$ (both of odd parity $1$), and define $\pi := \mathrm{antipodal}(n) \circ \mathrm{swap}(w_1, w_2)$. Since $\mathrm{antipodal}(n) = \prod_{j=0}^{n-1} \mathrm{flipCoord}(j)$ is a product of $n$ full matchings (\texttt{antipodal\_eq\_prod\_flips}), \Cref{lem:sign-full} gives $\operatorname{sgn}(\mathrm{antipodal}(n)) = +1$ (\texttt{sign\_antipodal}), so $\operatorname{sgn}(\pi) = (+1)(-1) = -1$.
+Fix $n \ge 3$ and suppose toward a contradiction that $\operatorname{rt}(Q_n) \le n$. Let $w_1 = e_0$ and $w_2 = e_1$ be the first two standard basis vectors in $V_n$ (each having exactly one \texttt{true} coordinate, so $w_1 \ne w_2$ and $\operatorname{parity}(w_1) = \operatorname{parity}(w_2) = 1$). Define the witness permutation
+\[
+  \pi := \mathrm{antipodal}(n) \circ \mathrm{swap}(w_1, w_2) \;\in\; \operatorname{Sym}(V_n).
+\]
+By \Cref{cor:antipodal}, $\operatorname{sgn}(\mathrm{antipodal}(n)) = +1$, while $\operatorname{sgn}(\mathrm{swap}(w_1, w_2)) = -1$ since $w_1 \ne w_2$. Hence
+\[
+  \operatorname{sgn}(\pi) = (+1) \cdot (-1) = -1.
+\]
+By hypothesis, there exists a list $l$ of matching steps with $l.\mathrm{length} \le n$ and $l.\mathrm{prod} = \pi$.
 
-By hypothesis, $\pi = l.\mathrm{prod}$ for a list $l$ of matching steps with $l.\mathrm{length} \le n$. Every even-parity vertex $v$ avoids $\{w_1, w_2\}$, so $\pi(v) = \mathrm{antipodal}(n)(v)$ and $d_H(v, l.\mathrm{prod}(v)) = n$. Evaluating at the all-false vertex ($0^n$, parity $0$) forces $n \le l.\mathrm{length}$ by \Cref{lem:hamming-0031}, so $l.\mathrm{length} = n$. By \Cref{lem:all-full} (at $b = 0$), every $\tau \in l$ is a full matching, so \Cref{lem:sign-full} gives $\operatorname{sgn}(l.\mathrm{prod}) = \prod_{\tau \in l} \operatorname{sgn}(\tau) = +1$, contradicting $\operatorname{sgn}(\pi) = -1$ (\texttt{hypercube\_routing\_lower}, \texttt{BR.solution}).
+Consider any even-parity vertex $v \in E_n$ ($\operatorname{parity}(v) = 0$). Since $\operatorname{parity}(w_1) = \operatorname{parity}(w_2) = 1$, we have $v \notin \{w_1, w_2\}$, so $\mathrm{swap}(w_1, w_2)(v) = v$ and hence $\pi(v) = \mathrm{antipodal}(n)(v)$. Every coordinate of $\mathrm{antipodal}(n)(v)$ differs from $v$, giving
+\[
+  d_H\bigl(v, l.\mathrm{prod}(v)\bigr) = d_H\bigl(v, \pi(v)\bigr) = n \qquad \text{for every } v \in E_n.
+\]
+Evaluating this identity at the all-\texttt{false} vertex $0^n \in E_n$ and applying \Cref{lem:hamming-0031}(3) gives $n = d_H(0^n, l.\mathrm{prod}(0^n)) \le l.\mathrm{length}$. Together with $l.\mathrm{length} \le n$, this forces $l.\mathrm{length} = n$.
+
+Now \Cref{lem:all-full} (at $b = 0$) implies that every matching step $\tau \in l$ is a full matching. By \Cref{lem:sign-full}(2), every $\tau \in l$ has $\operatorname{sgn}(\tau) = +1$, and therefore
+\[
+  \operatorname{sgn}(\pi) = \operatorname{sgn}(l.\mathrm{prod}) = \prod_{\tau \in l} \operatorname{sgn}(\tau) = (+1)^n = +1,
+\]
+contradicting $\operatorname{sgn}(\pi) = -1$ (\texttt{hypercube\_routing\_lower}, \texttt{BR.solution}).
 \end{proof}
 
-\Cref{tab:cube-0031} summarizes the parity-sign parameters for $n = 2, 3, 4, 5$, showing why $n \ge 2$ already yields even full-matching sign and why $n \ge 3$ is the threshold of the Li--Lu--Yang statement (note that $w_1 = e_0, w_2 = e_1$ already exist for $n \ge 2$, where $Q_2 = C_4$ has $\operatorname{rt}(C_4) = 3 = 2 + 1$).
+\section{Worked Examples on $Q_2$ and $Q_3$ and Sharpness of the Obstruction}
+
+To illuminate how the parity-sign obstruction operates---and precisely why it cannot be pushed to $n + 2$---we inspect the witness permutation $\pi$ explicitly on $Q_2$ and $Q_3$.
+
+\begin{example}[Explicit Witness Permutation and $4$-Step Routing on $Q_3$]\label{ex:q3}
+For $n = 3$, write vertices of $Q_3$ as $3$-bit strings $b_0 b_1 b_2 \in \{0,1\}^3$, with $e_0 = 100$ and $e_1 = 010$ (both of odd Hamming weight $1$). \Cref{tab:q3-witness} lists $\pi(v) = \mathrm{antipodal}(3)(\mathrm{swap}(e_0, e_1)(v))$ for all $8$ vertices of $Q_3$.
 
 \begin{table}[ht]
 \centering
-\caption{Parameters of the parity-sign lower bound for the hypercube $Q_n$ ($n = 2, 3, 4, 5$).}
-\label{tab:cube-0031}
-\begin{tabular}{rrrrcc}
+\caption{Action of the witness permutation $\pi = \mathrm{antipodal}(3) \circ \mathrm{swap}(100, 010)$ on all $8$ vertices of $Q_3$. All four even-parity vertices travel Hamming distance $3$; two odd-parity vertices travel only distance $1$, yet $\operatorname{sgn}(\pi) = -1$.}
+\label{tab:q3-witness}
+\begin{tabular}{@{}cccccc@{}}
 \toprule
-Dimension $n$ & $|V(Q_n)| = 2^n$ & Full-Matching Edges $2^{n-1}$ & $\operatorname{sgn}(\text{full matching})$ & $\operatorname{sgn}(\pi)$ & Proven Bound \\
+Vertex $v$ & $\operatorname{parity}(v)$ & $\mathrm{swap}(e_0, e_1)(v)$ & $\pi(v)$ & $d_H(v, \pi(v))$ & Cycle Type \\
 \midrule
-$2$ & $4$ & $2$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_2) \ge 3$ \\
-$3$ & $8$ & $4$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_3) \ge 4$ \\
-$4$ & $16$ & $8$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_4) \ge 5$ \\
-$5$ & $32$ & $16$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_5) \ge 6$ \\
+$000$ & $0$ (even) & $000$ & $111$ & $3$ & \multirow{2}{*}{$2$-cycle $(000\ 111)$} \\
+$111$ & $1$ (odd) & $111$ & $000$ & $3$ & \\
+\midrule
+$110$ & $0$ (even) & $110$ & $001$ & $3$ & \multirow{2}{*}{$2$-cycle $(110\ 001)$} \\
+$001$ & $1$ (odd) & $001$ & $110$ & $3$ & \\
+\midrule
+$101$ & $0$ (even) & $101$ & $010$ & $3$ & \multirow{4}{*}{$4$-cycle $(101\ 010\ 011\ 100)$} \\
+$010$ & $1$ (odd) & $100$ & $011$ & $1$ & \\
+$011$ & $0$ (even) & $011$ & $100$ & $3$ & \\
+$100$ & $1$ (odd) & $010$ & $101$ & $1$ & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+From \Cref{tab:q3-witness}, $\pi$ decomposes into two $2$-cycles and one $4$-cycle, so $\operatorname{sgn}(\pi) = (-1)^1 (-1)^1 (-1)^3 = -1$, confirming $\operatorname{rt}(Q_3, \pi) \ge 4$.
+
+Can $\pi$ be routed in $4 = n + 1$ steps on $Q_3$? \textbf{Yes!} Indeed, Li, Lu, and Yang~\cite{li2010routing} proved $\operatorname{rt}(Q_3) = 4$. With $4 = n + 1$ rounds available, every vertex has $1$ unit of slack in the Hamming triangle inequality, so rounds no longer need to be full matchings and odd-sign partial matchings (with $1$ or $3$ edges) become available. Because $\mathrm{antipodal}(3)$ is the product of the three full coordinate-flip matchings $\mathrm{flipCoord}(0), \mathrm{flipCoord}(1), \mathrm{flipCoord}(2)$ (each of sign $+1$), any odd permutation of $Q_3$---including $\pi$---is realizable in $4$ rounds as soon as at least one round uses an odd number of edges.
+\end{example}
+
+
+To make the $4$-step realizability of $\pi$ on $Q_3$ completely explicit, we verified by meet-in-the-middle search over all $108$ matchings of $Q_3$ that $\pi = \sigma_4 \circ \sigma_3 \circ \sigma_2 \circ \sigma_1$ is realized by the four matching involutions
+\begin{align*}
+  \sigma_1 &= (000\ 100)(001\ 011)(110\ 111) && (3 \text{ edges},\ \operatorname{sgn}(\sigma_1) = -1), \\
+  \sigma_2 &= (000\ 001)(010\ 011)(100\ 110)(101\ 111) && (4 \text{ edges},\ \operatorname{sgn}(\sigma_2) = +1), \\
+  \sigma_3 &= (110\ 111) && (1 \text{ edge},\ \operatorname{sgn}(\sigma_3) = -1), \\
+  \sigma_4 &= (000\ 100)(001\ 101)(010\ 110) && (3 \text{ edges},\ \operatorname{sgn}(\sigma_4) = -1).
+\end{align*}
+Notice that $\operatorname{sgn}(\sigma_4 \sigma_3 \sigma_2 \sigma_1) = (-1)(-1)(+1)(-1) = -1 = \operatorname{sgn}(\pi)$: three of the four rounds are partial matchings of odd cardinality! \Cref{tab:q3-routing} traces every pebble's exact trajectory across all four rounds, confirming that each step moves every pebble by Hamming distance $0$ or $1$ and terminates at $\pi(v)$.
+
+\begin{table}[ht]
+\centering
+\caption{Verified $4$-step matching routing $\pi = \sigma_4 \circ \sigma_3 \circ \sigma_2 \circ \sigma_1$ on $Q_3$, illustrating how a single unit of Hamming-distance slack beyond the diameter $n = 3$ unlocks odd-sign partial matchings.}
+\label{tab:q3-routing}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+Start $v$ & After $\sigma_1$ & After $\sigma_2$ & After $\sigma_3$ & After $\sigma_4 = \pi(v)$ & Idle Rounds & $d_H(v, \pi(v))$ \\
+\midrule
+$000$ & $100$ & $110$ & $111$ & $111$ & $1$ (round $4$) & $3$ \\
+$001$ & $011$ & $010$ & $010$ & $110$ & $1$ (round $3$) & $3$ \\
+$010$ & $010$ & $011$ & $011$ & $011$ & $3$ (rounds $1,3,4$) & $1$ \\
+$011$ & $001$ & $000$ & $000$ & $100$ & $1$ (round $3$) & $3$ \\
+$100$ & $000$ & $001$ & $001$ & $101$ & $1$ (round $3$) & $1$ \\
+$101$ & $101$ & $111$ & $110$ & $010$ & $1$ (round $1$) & $3$ \\
+$110$ & $111$ & $101$ & $101$ & $001$ & $1$ (round $3$) & $3$ \\
+$111$ & $110$ & $100$ & $100$ & $000$ & $1$ (round $3$) & $3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Abstract Scope of the Parity-Sign Method}
+
+Inspecting \Cref{lem:parity-card,lem:sign-full,lem:all-full} shows that the parity-sign obstruction generalizes verbatim beyond $Q_n$ to any finite connected bipartite graph $G = (E \sqcup O, \mathcal{E})$ of diameter $D$ satisfying three structural axioms:
+\begin{enumerate}
+  \item \textbf{Balanced Even Parts:} $|E| = |O| = 2m$ is even ($m \ge 1$), so every perfect matching of $G$ decomposes into $2m$ disjoint transpositions and has sign $(-1)^{2m} = +1$.
+  \item \textbf{Even-Sign Diameter Map:} There exists an even permutation $\alpha \in \operatorname{Alt}(V(G))$ (such as $\mathrm{antipodal}(n)$ on $Q_n$) mapping every $v \in E$ to a vertex $\alpha(v)$ at graph distance exactly $D$ from $v$.
+  \item \textbf{Odd-Part Transposition:} $|O| \ge 2$, allowing two distinct vertices $w_1, w_2 \in O$ to be swapped without disturbing $\alpha|_E$.
+\end{enumerate}
+Under these three conditions, $\pi := \alpha \circ \mathrm{swap}(w_1, w_2)$ has $\operatorname{sgn}(\pi) = -1$ yet forces every step of any $D$-step routing to be a perfect matching, yielding $\operatorname{rt}(G) \ge D + 1$. For instance, this immediately applies to even-length cycles $C_{4m}$ ($D = 2m$, $|E| = |O| = 2m$) and Cartesian products $Q_n \square C_{4m}$.
+
+\Cref{tab:cube-0031} summarizes the parity-sign parameters alongside the Li--Lu--Yang upper bound $2n - 2$ for $n = 2, 3, 4, 5, 6$. Notice that for $n = 2$, $Q_2 = C_4$ already has $2^{n-1} = 2$ (even) and two odd-parity vertices $e_0 = 10, e_1 = 01$, so the exact same proof gives $\operatorname{rt}(Q_2) \ge 3$ (which is tight since $\operatorname{rt}(C_4) = 3$). For $n \ge 3$, the gap between the lower bound $n + 1$ and the upper bound $2n - 2$ grows linearly with $n$.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of diameter $n$, parity-sign lower bound $n + 1$, and Li--Lu--Yang upper bound $2n - 2$ for the hypercube $Q_n$ ($n = 2, \dots, 6$).}
+\label{tab:cube-0031}
+\begin{tabular}{@{}rrrrccc@{}}
+\toprule
+Dim.\ $n$ & $|V(Q_n)|$ & Full-Matching Edges $2^{n-1}$ & $\operatorname{sgn}(\text{full})$ & $\operatorname{sgn}(\pi)$ & Lower Bound & Upper Bound~\cite{li2010routing} \\
+\midrule
+$2$ & $4$ & $2$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_2) \ge 3$ & $3$ (exact) \\
+$3$ & $8$ & $4$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_3) \ge 4$ & $4$ (exact) \\
+$4$ & $16$ & $8$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_4) \ge 5$ & $6$ \\
+$5$ & $32$ & $16$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_5) \ge 6$ & $8$ \\
+$6$ & $64$ & $32$ (even) & $+1$ & $-1$ & $\operatorname{rt}(Q_6) \ge 7$ & $10$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Discussion, Implications, and Open Directions}
 
-The parity-sign proof is remarkably tight: it requires $n \ge 2$ only so that $2^{n-1}$ is even and two distinct odd-parity vertices $e_0, e_1$ exist, and uses zero ad-hoc casework on small cubes. Interestingly, the exact same mechanism fails to push the lower bound to $n + 2$, because an $(n+1)$-step routing has one unit of slack in the Hamming triangle inequality, allowing partial matchings of odd sign.
+The parity-sign proof is remarkably concise and structural: it requires $n \ge 2$ only so that $2^{n-1}$ is even and two distinct odd-parity vertices $e_0, e_1$ exist, and avoids all ad-hoc case analysis on small cubes. At the same time, \Cref{ex:q3} pinpoints the exact barrier preventing this method from reaching $n + 2$: in an $(n+1)$-step routing, every even-parity vertex has $1$ unit of slack in the Hamming triangle inequality, so rounds no longer need to be full matchings and odd-sign partial matchings become freely available.
 
 Two major open challenges remain on \texttt{CS-A-ARCH-0031}:
 \begin{itemize}
-  \item \textbf{The Alon--Chung--Graham Conjecture (\texttt{Goal}).} Determining whether $\operatorname{rt}(Q_n) = n + O(1)$---or whether $\operatorname{rt}(Q_n) - n$ grows unboundedly with $n$---remains completely open. Even improving the upper bound below $2n - 2$ (e.g., to $(2 - \varepsilon)n$) would be a breakthrough.
-  \item \textbf{Formalizing \texttt{Upper} ($\operatorname{rt}(Q_n) \le 2n - 2$).} Formalizing the Li--Lu--Yang inductive Bene\v{s}-style routing algorithm in Lean~4 would complete the known-bounds pair for $Q_n$.
+  \item \textbf{The Alon--Chung--Graham Conjecture (\texttt{Goal}).} Determining whether $\operatorname{rt}(Q_n) = n + O(1)$---or whether $\operatorname{rt}(Q_n) - n$ grows unboundedly with $n$---remains completely open. Even improving the upper bound below $2n - 2$ (e.g., to $(2 - \varepsilon)n$) or proving $\operatorname{rt}(Q_4) \in \{5, 6\}$ in Lean~4 would be a notable milestone.
+  \item \textbf{Formalizing \texttt{Upper} ($\operatorname{rt}(Q_n) \le 2n - 2$).} Formalizing the Li--Lu--Yang inductive Bene\v{s}-style routing algorithm~\cite{li2010routing} in Lean~4 would complete the formalized known-bounds pair for $Q_n$.
 \end{itemize}
 
 \section{Formal Verification and Audit Trail}
 
-The proof was independently verified by the Boundless Research cloud Comparator in Lean~4 against \texttt{Boundless.Problems.Curated.HypercubeRoutingNumber}.
+The proof was independently verified by the Boundless Research cloud Comparator in Lean~4 using \texttt{lake comparator --paranoid} against \texttt{Boundless.Problems.Curated.HypercubeRoutingNumber}.
 
 \begin{itemize}
   \item \textbf{Proof file:} \texttt{proofs/CS-A-ARCH-0031.lower.lean} (468 lines, commit \texttt{cdb3a5518d5b}).
@@ -174,10 +391,10 @@ The proof was independently verified by the Boundless Research cloud Comparator 
 Lean~4 Declaration & Report Reference & Role in Proof \\
 \midrule
 \texttt{hammingDist\_triangle}, \texttt{hammingDist\_list\_prod\_le} & \Cref{lem:hamming-0031} & Distance triangle inequality and step bound \\
-\texttt{card\_parity\_eq}, \texttt{sign\_restrictInv} & \Cref{lem:sign-full} & Parity-class size $2^{n-1}$ and involution sign \\
-\texttt{sign\_eq\_one\_of\_full\_matching} & \Cref{lem:sign-full} & Every full matching has sign $+1$ for $n \ge 2$ \\
+\texttt{parity\_of\_cubeAdj}, \texttt{card\_parity\_eq} & \Cref{lem:parity-card} & Bipartite parity flip and class size $2^{n-1}$ \\
+\texttt{sign\_restrictInv}, \texttt{sign\_eq\_one\_of\_full\_matching} & \Cref{lem:sign-full} & Every full matching has sign $+1$ for $n \ge 2$ \\
+\texttt{antipodal}, \texttt{antipodal\_eq\_prod\_flips}, \texttt{sign\_antipodal} & \Cref{cor:antipodal} & Antipodal map is even for $n \ge 2$ \\
 \texttt{all\_steps\_full\_of\_exact\_dist} & \Cref{lem:all-full} & Distance-$k$ saturation forces full matchings \\
-\texttt{antipodal}, \texttt{sign\_antipodal} & \Cref{thm:main-0031} & Antipodal map is even for $n \ge 2$ \\
 \texttt{hypercube\_routing\_lower}, \texttt{BR.solution} & \Cref{thm:main-0031} & Full proof of $\operatorname{rt}(Q_n) \ge n + 1$ ($n \ge 3$) \\
 \bottomrule
 \end{tabular}

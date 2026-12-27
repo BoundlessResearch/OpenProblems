@@ -1,0 +1,417 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
+\definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{boxbg}{RGB}{246,248,251}
+\definecolor{accentborder}{RGB}{60,100,145}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{Unachievability of the Individual Key Rate $1/K$ for Hierarchical Secure Aggregation with Full Association}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{CS-F-INFO-0076} (Track: \texttt{whole}; Status: \texttt{solved}).
+Proof and Lean~4 solution authored by Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+Problem formalization (\texttt{Boundless.Problems.Curated.HierarchicalSecureAggregationFullAssociation}) authored by the Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: Claude Code (Google Gemini, Claude Opus 5.5, Anthropic; no AI authorship).
+Problem Sponsor: none registered.
+Independent cloud verification and technical report compilation performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}); cloud Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032893569}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a community-verified formal proof; it does not claim or supersede the primary authorship or inventorship of the solution author.}}
+\date{December 27, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 proof resolving the open conjecture of Zhang, Li, Wan, Sun, Ji, and Caire~\cite{zhang2025hierarchical} (\S V-B) on the fundamental limits of hierarchical secure aggregation (HSA) under full user--relay association ($B = K$), formalized as Problem \texttt{CS-F-INFO-0076}. In a three-tier HSA system with $K$ users, $K$ intermediate relays, and an aggregation server, each user holds a private vector $W_k \in F^L$ over a finite field $F$ and an individual secret key $Z_k \in F^{L_Z}$ generated from a shared randomness source. Under full association, every user transmits a masked message $X_{k,i}$ to every relay $i$, each relay forwards an aggregate message $Y_i$ to the server, and the server must recover the exact sum $\sum_{k=0}^{K-1} W_k$ while preserving information-theoretic security against each individual relay and against the server. Zhang et al.\ proved that the target rate tuple $(R_X, R_Y, R_Z) = (1, 1, 1/K)$ is unachievable when $B = K = 2$, and conjectured that it remains unachievable for all $B = K \ge 3$. We confirm this conjecture in full generality: for every $K \ge 3$, every finite field $F$, and every message length $L \ge 1$, no scheme can satisfy correctness, relay security, and the target rate bounds---remarkably, even when the server-security requirement is dropped completely. The proof combines single-user encoder bijectivity, relay-security surjectivity, a global dimension double-counting saturation showing $\sum_k L_{X,k,i} = K L_Z = L$, and a single-user key-perturbation collision at a fixed relay that contradicts key-to-view injectivity.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Secure aggregation is a foundational primitive in privacy-preserving federated learning~\cite{bonawitz2017practical,zhao2023secure}: a central server wishes to compute the sum $\sum_{k=0}^{K-1} W_k$ of private model updates held by $K$ distributed users without learning any additional information about the individual inputs. Information-theoretic formulations of secure aggregation~\cite{zhao2023secure} characterize the minimum communication overhead and secret-key randomness required to achieve perfect Shannon secrecy~\cite{shannon1949communication}, establishing exact capacity regions in terms of user-to-server communication rate, individual key rate, and source key rate.
+
+To scale secure aggregation to large deployments and relieve bandwidth bottlenecks at the central server, Zhang, Li, Wan, Sun, Ji, and Caire~\cite{zhang2025hierarchical} introduced \emph{Hierarchical Secure Aggregation (HSA) with Cyclic User Association}. In their three-layer architecture, $K$ users connect to $K$ intermediate relays according to a cyclic wrap-around pattern of association degree $B \in \{1, \dots, K\}$: each user transmits masked messages to $B$ relays, and each relay aggregates its incoming messages and forwards a single summary message to the server. Two security constraints govern the system:
+\begin{enumerate}
+  \item \textbf{Relay Security:} No individual relay $i$ may learn any information about the collection of user inputs $(W_0, \dots, W_{K-1})$ from its received messages $(X_{k,i})_{k=0}^{K-1}$.
+  \item \textbf{Server Security:} The central server may learn only the desired sum $\sum_{k=0}^{K-1} W_k$, and nothing else about the individual inputs, from the relay outputs $(Y_0, \dots, Y_{K-1})$.
+\end{enumerate}
+
+The communication and key-storage efficiency of an HSA scheme over a finite field $F$ with input length $L \ge 1$ is measured by three normalized rates: the user-to-relay communication rate $R_X$, the relay-to-server communication rate $R_Y$, and the individual key rate $R_Z = L_Z / L$. In the full-association regime $B = K$, where every user connects to every relay, Zhang et al.~\cite{zhang2025hierarchical} established converse bounds showing that any achievable rate tuple must satisfy $R_X \ge 1$, $R_Y \ge 1$, and $R_Z \ge 1/K$. They further proved in Lemma~6 of~\cite{zhang2025hierarchical} that for $B = K = 2$, the corner point $(R_X, R_Y, R_Z) = (1, 1, 1/2)$ is \emph{not} achievable, and explicitly posed as an open conjecture in Section~V-B whether the corner point $(R_X, R_Y, R_Z) = (1, 1, 1/K)$ is likewise unachievable for all $B = K \ge 3$.
+
+Problem \texttt{CS-F-INFO-0076} formalizes this conjecture in Lean~4~\cite{moura2021lean4} under \texttt{Boundless.Problems.Curated.HierarchicalSecureAggregationFullAssociation}. In this technical report, we present the complete, machine-checked proof authored by Shaowei Wang (\texttt{@ShaoweiWangGZHU}) establishing the unachievability of $(R_X, R_Y, R_Z) = (1, 1, 1/K)$ for all $K \ge 3$.
+
+\paragraph{A Structural Surprise: Server Security Is Redundant.}
+A striking feature of the proof is that it \emph{never invokes server security} (\texttt{ServerSecure}). Correctness, relay security, and the rate inequalities $R_X \le 1$ and $R_Z \le 1/K$ alone are already mutually inconsistent! In fact, the relay-to-server communication bound $R_Y \le 1$ is also unused: the impossibility is driven purely by the tension between (i) the injectivity of each user's total message tuple across all $K$ relays (forced by correctness), (ii) the input-independence of every relay's observation (forced by relay security), and (iii) the tight dimension budget $\sum_{i} L_{X,k,i} \le L$ and $K L_Z \le L$.
+
+\section{Formal Model, Definitions, and Main Theorem}
+
+We now recall the exact mathematical model formalized in \texttt{Boundless.Problems.Curated.HierarchicalSecureAggregationFullAssociation}. Throughout, let $K \ge 3$ be an integer, let $F$ be a finite field (so $|F| \ge 2$), and let $L \ge 1$ be the input vector length. Write $[K] := \operatorname{Fin} K = \{0, 1, \dots, K-1\}$.
+
+\begin{definition}[Full-Association Hierarchical Secure Aggregation Scheme]\label{def:scheme}
+A \emph{full-association HSA scheme} (\texttt{Scheme K F L}) consists of:
+\begin{itemize}
+  \item A finite randomness space $\Omega$ (\texttt{SourceKey}, with \texttt{Fintype} and \texttt{DecidableEq}) equipped with a probability mass function $p : \Omega \to \mathbb{R}_{\ge 0}$ satisfying $\sum_{z \in \Omega} p(z) = 1$ (in particular, $\Omega$ has at least one element $z_0$ with $p(z_0) > 0$).
+  \item An individual key dimension $L_Z \in \mathbb{N}$ (\texttt{keyLen}) and a key-generation map $\mathrm{keyGen} : \Omega \to ([K] \to F^{L_Z})$, where $Z_k(z) := \mathrm{keyGen}(z)(k) \in F^{L_Z}$ denotes user $k$'s individual secret key under source randomness $z$.
+  \item For each user $k \in [K]$ and relay $i \in [K]$, a message dimension $L_{X,k,i} \in \mathbb{N}$ (\texttt{userMsgLen k i}) and a deterministic encoder
+  \[
+    X_{k,i} : F^L \times F^{L_Z} \to F^{L_{X,k,i}}
+  \]
+  (\texttt{userEnc k i}), producing the message $X_{k,i}(W_k, Z_k(z))$ sent from user $k$ to relay $i$.
+  \item For each relay $i \in [K]$, a forwarded message dimension $L_{Y,i} \in \mathbb{N}$ (\texttt{relayMsgLen i}) and a relay encoder
+  \[
+    Y_i : \Bigl(\prod_{k \in [K]} F^{L_{X,k,i}}\Bigr) \to F^{L_{Y,i}}
+  \]
+  (\texttt{relayEnc i}), applied to relay $i$'s received tuple $\mathrm{relayView}_i(W, z) := (X_{k,i}(W_k, Z_k(z)))_{k \in [K]}$.
+  \item A server decoder $\mathrm{dec} : \bigl(\prod_{i \in [K]} F^{L_{Y,i}}\bigr) \to F^L$, applied to the server observation $\mathrm{serverView}(W, z) := (Y_i(\mathrm{relayView}_i(W, z)))_{i \in [K]}$.
+\end{itemize}
+\end{definition}
+
+We now state the four operational and rate conditions of the formalization.
+
+\begin{definition}[Correctness, Relay Security, Server Security, and Target Rates]\label{def:conditions}
+Let $\mathcal{C}$ be a \texttt{Scheme K F L}.
+\begin{enumerate}
+  \item \textbf{Correctness (\texttt{Correct}):} For every input tuple $W \in (F^L)^K$ and every source key $z \in \Omega$ with $p(z) \ne 0$,
+  \[
+    \mathrm{dec}\bigl(\mathrm{serverView}(W, z)\bigr) = \sum_{k \in [K]} W_k.
+  \]
+  \item \textbf{Relay Security (\texttt{RelaySecure}):} For every relay $i \in [K]$, every pair of input tuples $W, W' \in (F^L)^K$, and every possible observation $\mathrm{obs} \in \prod_{k \in [K]} F^{L_{X,k,i}}$, the induced probability distribution of relay $i$'s view is identical under $W$ and $W'$:
+  \[
+    \sum_{\substack{z \in \Omega \\ \mathrm{relayView}_i(W, z) = \mathrm{obs}}} p(z)
+    \;=\;
+    \sum_{\substack{z \in \Omega \\ \mathrm{relayView}_i(W', z) = \mathrm{obs}}} p(z).
+  \]
+  \item \textbf{Server Security (\texttt{ServerSecure}):} For every pair of input tuples $W, W' \in (F^L)^K$ with $\sum_k W_k = \sum_k W'_k$ and every possible server observation $\mathrm{obs}$, the probability of $\mathrm{serverView}(W, z) = \mathrm{obs}$ equals that of $\mathrm{serverView}(W', z) = \mathrm{obs}$.
+  \item \textbf{Target Rates (\texttt{MeetsTargetRates}):}
+  \begin{align}
+    \sum_{i \in [K]} L_{X,k,i} &\le L \qquad \text{for every user } k \in [K] && (R_X \le 1), \label{eq:rx} \\
+    L_{Y,i} &\le L \qquad \text{for every relay } i \in [K] && (R_Y \le 1), \label{eq:ry} \\
+    K \cdot L_Z &\le L && (R_Z \le 1/K). \label{eq:rz}
+  \end{align}
+\end{enumerate}
+\end{definition}
+
+\begin{remark}[Exact Support Semantics]
+Because $\Omega$ is finite and $p(z) \ge 0$, the relay-security equality in \Cref{def:conditions}(2) immediately implies \emph{support invariance}: for any relay $i$, any observation $\mathrm{obs}$, and any two input tuples $W, W'$, there exists $z \in \Omega$ with $p(z) \ne 0$ and $\mathrm{relayView}_i(W, z) = \mathrm{obs}$ if and only if there exists $z' \in \Omega$ with $p(z') \ne 0$ and $\mathrm{relayView}_i(W', z') = \mathrm{obs}$. Our proof uses only this exact zero-error support consequence of Shannon relay security---no entropy inequalities or asymptotic arguments are required!
+\end{remark}
+
+\begin{theorem}[Unachievability of $(R_X, R_Y, R_Z) = (1, 1, 1/K)$ for Full-Association HSA]\label{thm:main-0076}
+For every integer $K \ge 3$, every finite field $F$, and every message length $L \ge 1$, there exists no \texttt{Scheme K F L} simultaneously satisfying \texttt{Correct}, \texttt{RelaySecure}, \texttt{ServerSecure}, and \texttt{MeetsTargetRates}. In fact, \texttt{Correct}, \texttt{RelaySecure}, and the rate bounds \eqref{eq:rx} and \eqref{eq:rz} alone are contradictory. Consequently, \texttt{HierarchicalSecureAggregationFullAssociation.Goal} holds.
+\end{theorem}
+
+\section{Proof Architecture and Conceptual Overview}
+
+Rather than appealing to Shannon-type linear programs or Fano's inequality, the proof proceeds entirely by finite-set cardinality and bijectivity arguments over the finite field $F$. \Cref{fig:arch-0076} illustrates the seven-step logical chain leading from the hypotheses to the final contradiction.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.65cm and 0.9cm,
+  box/.style={rectangle, rounded corners=3pt, draw=accentborder, fill=boxbg, thick, text width=5.9cm, align=left, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=accentborder}
+]
+  \node[box] (s1) {\textbf{Step 1 (\texttt{hinj}):} Single-user inputs $\mathrm{Pi.single}\,k\,w$ + \texttt{Correct} $\implies$ full user encoder $E_{k,z} : w \mapsto (X_{k,i}(w, Z_k(z)))_i$ is injective.};
+  \node[box, below=of s1] (s2) {\textbf{Step 2 (\texttt{hsumx}, \texttt{hbij}, \texttt{hcoord}):} $|F|^L \le |F|^{\sum_i L_{X,k,i}}$ + \eqref{eq:rx} $\implies$ $\sum_i L_{X,k,i} = L$, so $E_{k,z}$ is bijective and each $w \mapsto X_{k,i}(w, Z_k(z))$ is surjective.};
+  \node[box, below=of s2] (s3) {\textbf{Step 3--4 (\texttt{hsupp}, \texttt{hall}, \texttt{hm}):} \texttt{RelaySecure} + coordinate surjectivity $\implies$ key-to-view map $\Psi_{i,W} : c \mapsto (X_{k,i}(W_k, c_k))_k$ is surjective onto $\prod_k F^{L_{X,k,i}}$, forcing $\sum_k L_{X,k,i} \le K L_Z$.};
+  \node[box, below=of s3] (s4) {\textbf{Step 5 (\texttt{hsumm}, \texttt{hall\_eq}, \texttt{hKL}, \texttt{hlz}):} Double-counting $\sum_{i,k} L_{X,k,i} = K L \le K(K L_Z) \le K L$ $\implies$ $\sum_k L_{X,k,i} = K L_Z = L$ for every relay $i$, and $L_Z > 0$.};
+  \node[box, below=of s4] (s5) {\textbf{Step 6 (\texttt{hpsi}, \texttt{hkeys}):} At relay $i_0 = 0$, $\Psi_{i_0, W}$ is a surjection between equal-size finite sets, hence bijective; every key tuple $c \in (F^{L_Z})^K$ is realized by some $z$ with $p(z) \ne 0$.};
+  \node[box, below=of s5] (s6) {\textbf{Step 7 (Key-Perturbation Collision):} Perturb $Z_0(z_0) \mapsto a \ne Z_0(z_0)$ via realized $z'$; pick $w'$ matching user $0$'s messages under $(0, Z_0(z_0))$. Then $\mathrm{serverView}$ matches $\implies w' = 0 \implies \Psi_{i_0, 0}$ collides on distinct key tuples, contradiction!};
+
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- (s4);
+  \draw[arr] (s4) -- (s5);
+  \draw[arr] (s5) -- (s6);
+\end{tikzpicture}
+\caption{Seven-step cardinality and collision architecture of the Lean~4 proof of \Cref{thm:main-0076}.}
+\label{fig:arch-0076}
+\end{figure}
+
+At a high level, the mechanism is remarkably transparent:
+\begin{itemize}
+  \item \textbf{Tight User Bandwidth Forces Bijectivity:} Because each user must injectively encode an $L$-symbol vector $W_k \in F^L$ into $\sum_{i} L_{X,k,i} \le L$ symbols across all $K$ relays, there is zero slack: $\sum_i L_{X,k,i} = L$, and for any fixed key, user $k$'s encoder is a bijection $F^L \xrightarrow{\sim} \prod_i F^{L_{X,k,i}}$. Consequently, every single observation tuple $\mathrm{obs} \in \prod_k F^{L_{X,k,i}}$ at relay $i$ is actually realized by \emph{some} input $W$ even under a single fixed key $z_0$.
+  \item \textbf{Relay Security Transfers Surjectivity to Keys:} Because relay $i$'s view distribution is independent of $W$, every observation tuple $\mathrm{obs}$ must also be reachable when the input is fixed to $W = 0$ purely by varying the source randomness $z$. Since the view at relay $i$ depends on $z$ only through the $K$-tuple of individual keys $(Z_0(z), \dots, Z_{K-1}(z)) \in (F^{L_Z})^K$, the key-to-view map at relay $i$ must be surjective.
+  \item \textbf{Double-Counting Locks Every Dimension:} Surjectivity forces $\sum_k L_{X,k,i} \le K L_Z$ at every relay $i$. Summing over all $K$ relays gives $K L = \sum_{k,i} L_{X,k,i} \le K^2 L_Z \le K L$, clamping every single inequality to equality: $\sum_k L_{X,k,i} = K L_Z = L$ for every relay $i$, and $L_Z = L/K \ge 1$.
+  \item \textbf{Bijective Key-to-View Collides with Correctness:} With domain and codomain of identical cardinality $|F|^L$, the key-to-view map at relay $i_0 = 0$ is a \emph{bijection}, which also forces the key generator $\mathrm{keyGen}$ to hit \emph{every} key tuple $c \in (F^{L_Z})^K$ with positive probability. In particular, we can perturb user $0$'s key $Z_0(z_0)$ to a distinct key $a \ne Z_0(z_0)$ while holding all other users' keys $Z_1(z_0), \dots, Z_{K-1}(z_0)$ fixed! Because user $0$'s encoder under key $a$ is bijective, there exists an input $w' \in F^L$ that makes user $0$ emit the \emph{exact same} vector of $K$ relay messages under $(w', a)$ as under $(0, Z_0(z_0))$. Since users $1, \dots, K-1$ also have unchanged inputs ($0$) and unchanged keys, every relay---and hence the server---sees the exact same messages as under $(0, z_0)$. Correctness then forces $w' = 0$, which means user $0$ emits the same message to relay $0$ under $(0, a)$ as under $(0, Z_0(z_0))$---violating the injectivity of the key-to-view map at relay $0$!
+\end{itemize}
+
+\section{Complete Step-by-Step Proof}
+
+We now give the full, rigorous mathematical proof of every step, cross-referenced to the verified Lean~4 declarations in \texttt{proofs/CS-F-INFO-0076/Proof.lean}. Fix $K \ge 3$, a finite field $F$, an integer $L \ge 1$, and suppose toward a contradiction that $\mathcal{C}$ is a \texttt{Scheme K F L} satisfying \texttt{Correct}, \texttt{RelaySecure}, and \texttt{MeetsTargetRates}.
+
+\subsection{Existence of Positive-Probability Randomness and Single-User Injectivity}
+
+First, since $\sum_{z \in \Omega} p(z) = 1 \ne 0$, there exists at least one source key $z_0 \in \Omega$ with $p(z_0) \ne 0$ (\texttt{hz0}).
+
+For any user $k \in [K]$ and any source key $z \in \Omega$, define user $k$'s \emph{full encoder} across all $K$ relays:
+\[
+  E_{k,z} : F^L \to \prod_{i \in [K]} F^{L_{X,k,i}}, \qquad
+  E_{k,z}(w) := \bigl(X_{k,i}(w, Z_k(z))\bigr)_{i \in [K]}.
+\]
+
+\begin{lemma}[Single-User Encoder Injectivity (\texttt{hinj})]\label{lem:hinj}
+For every user $k \in [K]$ and every source key $z \in \Omega$ with $p(z) \ne 0$, the full encoder $E_{k,z}$ is injective.
+\end{lemma}
+
+\begin{proof}
+Suppose $w_1, w_2 \in F^L$ satisfy $E_{k,z}(w_1) = E_{k,z}(w_2)$, i.e., $X_{k,i}(w_1, Z_k(z)) = X_{k,i}(w_2, Z_k(z))$ for every relay $i \in [K]$. Consider the two single-user input tuples $W^{(1)} := \mathrm{Pi.single}\,k\,w_1$ and $W^{(2)} := \mathrm{Pi.single}\,k\,w_2$, which assign $w_1$ (resp.\ $w_2$) to user $k$ and $0 \in F^L$ to every user $j \ne k$.
+
+For every relay $i \in [K]$ and every user $j \in [K]$:
+\begin{itemize}
+  \item if $j = k$, then $X_{k,i}(W^{(1)}_k, Z_k(z)) = X_{k,i}(w_1, Z_k(z)) = X_{k,i}(w_2, Z_k(z)) = X_{k,i}(W^{(2)}_k, Z_k(z))$;
+  \item if $j \ne k$, then $W^{(1)}_j = 0 = W^{(2)}_j$, so $X_{j,i}(W^{(1)}_j, Z_j(z)) = X_{j,i}(W^{(2)}_j, Z_j(z))$.
+\end{itemize}
+Hence $\mathrm{relayView}_i(W^{(1)}, z) = \mathrm{relayView}_i(W^{(2)}, z)$ for every relay $i \in [K]$, and therefore $\mathrm{serverView}(W^{(1)}, z) = \mathrm{serverView}(W^{(2)}, z)$. Applying the deterministic server decoder $\mathrm{dec}$ and invoking \texttt{Correct} at $z$ (since $p(z) \ne 0$) yields
+\[
+  w_1 = \sum_{j \in [K]} W^{(1)}_j = \mathrm{dec}\bigl(\mathrm{serverView}(W^{(1)}, z)\bigr)
+  = \mathrm{dec}\bigl(\mathrm{serverView}(W^{(2)}, z)\bigr) = \sum_{j \in [K]} W^{(2)}_j = w_2. \qedhere
+\]
+\end{proof}
+
+\subsection{Tight User-to-Relay Bandwidth, Bijectivity, and Coordinate Surjectivity}
+
+\begin{lemma}[Exact User Message Dimension and Bijectivity (\texttt{hsumx}, \texttt{hbij}, \texttt{hcoord})]\label{lem:hbij}
+Let $q := |F| \ge 2$. Then:
+\begin{enumerate}
+  \item For every user $k \in [K]$, $\sum_{i \in [K]} L_{X,k,i} = L$ (\texttt{hsumx}).
+  \item For every user $k \in [K]$ and every $z \in \Omega$ with $p(z) \ne 0$, the full encoder $E_{k,z} : F^L \to \prod_{i \in [K]} F^{L_{X,k,i}}$ is bijective (\texttt{hbij}).
+  \item For every user $k \in [K]$, every relay $i \in [K]$, and every $z \in \Omega$ with $p(z) \ne 0$, the single-relay map $w \mapsto X_{k,i}(w, Z_k(z))$ from $F^L$ to $F^{L_{X,k,i}}$ is surjective (\texttt{hcoord}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Fix $k \in [K]$ and let $z_0 \in \Omega$ satisfy $p(z_0) \ne 0$. By \Cref{lem:hinj}, $E_{k,z_0}$ is an injection from $F^L$ into $\prod_{i \in [K]} F^{L_{X,k,i}}$. Comparing finite cardinalities gives
+\[
+  q^L = |F^L| \le \Bigl|\prod_{i \in [K]} F^{L_{X,k,i}}\Bigr| = \prod_{i \in [K]} q^{L_{X,k,i}} = q^{\sum_{i \in [K]} L_{X,k,i}}.
+\]
+Since $F$ is a field, $q = |F| > 1$, so monotonicity of the exponential $m \mapsto q^m$ implies $L \le \sum_{i \in [K]} L_{X,k,i}$. Combining this with the user-to-relay rate constraint \eqref{eq:rx} ($\sum_{i \in [K]} L_{X,k,i} \le L$) yields the exact identity $\sum_{i \in [K]} L_{X,k,i} = L$.
+
+Consequently, for any $z$ with $p(z) \ne 0$, the domain and codomain of $E_{k,z}$ have identical finite cardinality $q^L$. Because $E_{k,z}$ is injective by \Cref{lem:hinj}, it is automatically bijective (\texttt{Fintype.bijective\_iff\_injective\_and\_card}).
+
+Finally, for any $k, i \in [K]$, $z$ with $p(z) \ne 0$, and target vector $y \in F^{L_{X,k,i}}$, define the full target tuple $t \in \prod_{j \in [K]} F^{L_{X,k,j}}$ by setting $t_i := y$ and $t_j := 0$ for $j \ne i$. By surjectivity of $E_{k,z}$, there exists $w \in F^L$ with $E_{k,z}(w) = t$, and in particular $X_{k,i}(w, Z_k(z)) = t_i = y$.
+\end{proof}
+
+\subsection{Relay Security Implies Full-Support Reachability and Key-to-View Surjectivity}
+
+For each relay $i \in [K]$ and each fixed input tuple $W \in (F^L)^K$, define the \emph{key-to-view map}
+\[
+  \Psi_{i,W} : (F^{L_Z})^K \to \prod_{k \in [K]} F^{L_{X,k,i}}, \qquad
+  \Psi_{i,W}(c) := \bigl(X_{k,i}(W_k, c_k)\bigr)_{k \in [K]}.
+\]
+Note that for any source key $z \in \Omega$, $\mathrm{relayView}_i(W, z) = \Psi_{i,W}(\mathrm{keyGen}(z))$.
+
+\begin{lemma}[Full Reachability of Relay Views (\texttt{hsupp}, \texttt{hall}, \texttt{hm})]\label{lem:hall}
+For every relay $i \in [K]$, every input tuple $W \in (F^L)^K$, and every observation $\mathrm{obs} \in \prod_{k \in [K]} F^{L_{X,k,i}}$:
+\begin{enumerate}
+  \item There exists a source key $z \in \Omega$ with $p(z) \ne 0$ such that $\mathrm{relayView}_i(W, z) = \mathrm{obs}$ (\texttt{hall}).
+  \item In particular, $\Psi_{i,W}$ is surjective, and therefore $\sum_{k \in [K]} L_{X,k,i} \le K \cdot L_Z$ (\texttt{hm}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+First we establish support invariance (\texttt{hsupp}): for any relay $i$, observation $\mathrm{obs}$, and input tuples $W', W$, if there exists $z_1$ with $p(z_1) \ne 0$ and $\mathrm{relayView}_i(W', z_1) = \mathrm{obs}$, then
+\[
+  0 < p(z_1) \le \sum_{\substack{z \in \Omega \\ \mathrm{relayView}_i(W', z) = \mathrm{obs}}} p(z)
+  = \sum_{\substack{z \in \Omega \\ \mathrm{relayView}_i(W, z) = \mathrm{obs}}} p(z),
+\]
+where the first inequality uses $p(z) \ge 0$ for all $z$ and the equality is \texttt{RelaySecure}. Because a sum of non-negative terms is strictly positive only if at least one summand is non-zero, there exists $z_2 \in \Omega$ with $p(z_2) \ne 0$ and $\mathrm{relayView}_i(W, z_2) = \mathrm{obs}$.
+
+Now fix any relay $i$, any input $W$, and any target observation $\mathrm{obs} = (\mathrm{obs}_k)_{k \in [K]} \in \prod_k F^{L_{X,k,i}}$. Using our fixed positive-probability key $z_0$ and \Cref{lem:hbij}(3) independently for each user $k \in [K]$, choose $W'_k \in F^L$ such that $X_{k,i}(W'_k, Z_k(z_0)) = \mathrm{obs}_k$. Then $\mathrm{relayView}_i(W', z_0) = \mathrm{obs}$ with $p(z_0) \ne 0$. Applying support invariance (\texttt{hsupp}) from $W'$ to $W$ produces $z \in \Omega$ with $p(z) \ne 0$ and $\mathrm{relayView}_i(W, z) = \mathrm{obs}$, proving~(1).
+
+For~(2), taking $c := \mathrm{keyGen}(z)$ gives $\Psi_{i,W}(c) = \mathrm{obs}$, so $\Psi_{i,W}$ is surjective. Comparing cardinalities of the codomain and domain of $\Psi_{i,W}$ (taking $W = 0$) gives
+\[
+  q^{\sum_{k \in [K]} L_{X,k,i}} = \Bigl|\prod_{k \in [K]} F^{L_{X,k,i}}\Bigr| \le \bigl|(F^{L_Z})^K\bigr| = q^{K \cdot L_Z}.
+\]
+Since $q > 1$, we conclude $\sum_{k \in [K]} L_{X,k,i} \le K \cdot L_Z$.
+\end{proof}
+
+\subsection{Global Double-Counting Saturation and Key-to-View Bijectivity}
+
+\begin{lemma}[Dimension Saturation (\texttt{hsumm}, \texttt{hall\_eq}, \texttt{hKL}, \texttt{hlz})]\label{lem:saturation}
+Every relay $i \in [K]$ satisfies
+\[
+  \sum_{k \in [K]} L_{X,k,i} = K \cdot L_Z = L,
+\]
+and moreover $L_Z > 0$.
+\end{lemma}
+
+\begin{proof}
+Double-counting the matrix of message dimensions $(L_{X,k,i})_{k,i \in [K]}$ using \Cref{lem:hbij}(1), \Cref{lem:hall}(2), and the individual key rate bound \eqref{eq:rz} ($K L_Z \le L$) yields the chain of inequalities
+\[
+  K \cdot L
+  = \sum_{k \in [K]} \sum_{i \in [K]} L_{X,k,i}
+  = \sum_{i \in [K]} \sum_{k \in [K]} L_{X,k,i}
+  \le \sum_{i \in [K]} (K \cdot L_Z)
+  = K \cdot (K \cdot L_Z)
+  \le K \cdot L.
+\]
+Hence every inequality in the chain is an equality! First, $K \cdot (K \cdot L_Z) = K \cdot L$; canceling $K \ge 3 > 0$ gives $K \cdot L_Z = L$ (\texttt{hKL}). Since $L \ge 1$, this immediately forces $L_Z > 0$ (\texttt{hlz}). Second, $\sum_{i \in [K]} \sum_{k \in [K]} L_{X,k,i} = \sum_{i \in [K]} (K \cdot L_Z)$ with each term satisfying $\sum_{k \in [K]} L_{X,k,i} \le K \cdot L_Z$ forces every term to hit the upper bound: $\sum_{k \in [K]} L_{X,k,i} = K \cdot L_Z = L$ for every $i \in [K]$ (\texttt{hall\_eq}).
+\end{proof}
+
+\begin{lemma}[Bijective Key-to-View Map and Full Key-Tuple Realization (\texttt{hpsi}, \texttt{hkeys})]\label{lem:hkeys}
+Fix relay $i_0 := 0 \in [K]$. Then:
+\begin{enumerate}
+  \item For every input tuple $W \in (F^L)^K$, the key-to-view map $\Psi_{i_0, W} : (F^{L_Z})^K \to \prod_{k \in [K]} F^{L_{X,k,i_0}}$ is bijective (\texttt{hpsi}).
+  \item Every key tuple $c \in (F^{L_Z})^K$ is realized with positive probability: there exists $z \in \Omega$ with $p(z) \ne 0$ and $\mathrm{keyGen}(z) = c$ (\texttt{hkeys}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By \Cref{lem:saturation}, the domain and codomain of $\Psi_{i_0, W}$ have identical finite cardinality:
+\[
+  \bigl|(F^{L_Z})^K\bigr| = q^{K L_Z} = q^{\sum_{k \in [K]} L_{X,k,i_0}} = \Bigl|\prod_{k \in [K]} F^{L_{X,k,i_0}}\Bigr|.
+\]
+Since $\Psi_{i_0, W}$ is surjective by \Cref{lem:hall}(2), it is bijective (\texttt{Fintype.bijective\_iff\_surjective\_and\_card}).
+
+For~(2), fix any key tuple $c \in (F^{L_Z})^K$, and set $\mathrm{obs} := \Psi_{i_0, 0}(c)$. By \Cref{lem:hall}(1) applied to relay $i_0$, input $W = 0$, and observation $\mathrm{obs}$, there exists $z \in \Omega$ with $p(z) \ne 0$ such that
+\[
+  \Psi_{i_0, 0}(\mathrm{keyGen}(z)) = \mathrm{relayView}_{i_0}(0, z) = \mathrm{obs} = \Psi_{i_0, 0}(c).
+\]
+Since $\Psi_{i_0, 0}$ is injective by~(1), we conclude $\mathrm{keyGen}(z) = c$.
+\end{proof}
+
+\subsection{The Key-Perturbation Collision and Proof of \Cref{thm:main-0076}}
+
+We now assemble the final contradiction, which occupies the closing 30 lines of \texttt{proofs/CS-F-INFO-0076/Proof.lean}.
+
+\begin{proof}[Proof of \Cref{thm:main-0076}]
+Fix user $k_0 := 0 \in [K]$ and relay $i_0 := 0 \in [K]$, and recall our positive-probability source key $z_0 \in \Omega$ ($p(z_0) \ne 0$). Because $L_Z > 0$ (\Cref{lem:saturation}) and $1 \ne 0$ in the field $F$, we can perturb coordinate $0$ of user $k_0$'s key $Z_{k_0}(z_0) \in F^{L_Z}$ by adding $1$:
+\[
+  a \in F^{L_Z}, \qquad
+  a(j) := \begin{cases} Z_{k_0}(z_0)(0) + 1 & \text{if } j = 0, \\ Z_{k_0}(z_0)(j) & \text{if } j \ne 0. \end{cases}
+\]
+Clearly $a \ne Z_{k_0}(z_0)$ (\texttt{ha}). Define the perturbed key tuple
+\[
+  c' := \mathrm{Function.update}\,(\mathrm{keyGen}(z_0))\,k_0\,a \;\in\; (F^{L_Z})^K,
+\]
+which replaces only user $k_0$'s key with $a$ while leaving $Z_k(z_0)$ unchanged for every $k \ne k_0$. Note that $c' \ne \mathrm{keyGen}(z_0)$ because their $k_0$-th coordinates are $a \ne Z_{k_0}(z_0)$.
+
+By \Cref{lem:hkeys}(2), there exists a source key $z' \in \Omega$ with $p(z') \ne 0$ and $\mathrm{keyGen}(z') = c'$. In particular, $Z_{k_0}(z') = a$ and $Z_k(z') = Z_k(z_0)$ for all $k \ne k_0$.
+
+By \Cref{lem:hbij}(2), user $k_0$'s full encoder $E_{k_0, z'}$ under key $z'$ is surjective onto $\prod_{i \in [K]} F^{L_{X,k_0,i}}$. Hence there exists an input vector $w' \in F^L$ such that
+\begin{equation}\label{eq:match-user0}
+  X_{k_0, i}(w', a) = X_{k_0, i}\bigl(0, Z_{k_0}(z_0)\bigr) \qquad \text{for every relay } i \in [K].
+\end{equation}
+Consider the single-user input tuple $W' := \mathrm{Function.update}\,0\,k_0\,w' = \mathrm{Pi.single}\,k_0\,w' \in (F^L)^K$. We claim that every relay $i \in [K]$ sees the exact same view under $(W', z')$ as under $(0, z_0)$:
+\begin{itemize}
+  \item For user $k = k_0$: $X_{k_0, i}(W'_{k_0}, Z_{k_0}(z')) = X_{k_0, i}(w', a) = X_{k_0, i}(0, Z_{k_0}(z_0))$ by \eqref{eq:match-user0}.
+  \item For every user $k \ne k_0$: $W'_k = 0$ and $Z_k(z') = c'_k = Z_k(z_0)$, so $X_{k,i}(W'_k, Z_k(z')) = X_{k,i}(0, Z_k(z_0))$.
+\end{itemize}
+Thus $\mathrm{relayView}_i(W', z') = \mathrm{relayView}_i(0, z_0)$ for all $i \in [K]$, and therefore $\mathrm{serverView}(W', z') = \mathrm{serverView}(0, z_0)$ (\texttt{hsv}).
+
+Now apply \texttt{Correct} to both $(W', z')$ and $(0, z_0)$ (both $p(z') \ne 0$ and $p(z_0) \ne 0$):
+\[
+  w' = \sum_{k \in [K]} W'_k = \mathrm{dec}\bigl(\mathrm{serverView}(W', z')\bigr)
+  = \mathrm{dec}\bigl(\mathrm{serverView}(0, z_0)\bigr) = \sum_{k \in [K]} 0 = 0.
+\]
+Substituting $w' = 0$ back into \eqref{eq:match-user0} at relay $i_0 = 0$ gives
+\[
+  X_{k_0, i_0}(0, a) = X_{k_0, i_0}\bigl(0, Z_{k_0}(z_0)\bigr).
+\]
+Since $c'_k = Z_k(z_0)$ for every $k \ne k_0$, it follows that $\Psi_{i_0, 0}(c') = \Psi_{i_0, 0}(\mathrm{keyGen}(z_0))$. By the injectivity of $\Psi_{i_0, 0}$ (\Cref{lem:hkeys}(1)), we obtain $c' = \mathrm{keyGen}(z_0)$, and evaluating at $k_0$ yields $a = Z_{k_0}(z_0)$, contradicting $a \ne Z_{k_0}(z_0)$.
+\end{proof}
+
+\section{Worked Concrete Illustration and Structural Analysis}
+
+To make the algebraic obstruction completely tangible, we walk through the smallest open instance covered by \Cref{thm:main-0076}: $K = 3$ users, $K = 3$ relays, the binary field $F = \mathbb{F}_2$ ($q = 2$), and message length $L = 3$.
+
+\begin{example}[Obstruction for $K = 3$, $F = \mathbb{F}_2$, $L = 3$]\label{ex:k3}
+Suppose a scheme $\mathcal{C}$ satisfies \texttt{Correct}, \texttt{RelaySecure}, and \texttt{MeetsTargetRates} for $K = 3$, $F = \mathbb{F}_2$, and $L = 3$.
+\begin{enumerate}
+  \item \textbf{Bandwidth and Key Dimensions:} By \Cref{lem:hbij}(1) and \Cref{lem:saturation}, the $3 \times 3$ matrix of message lengths $(L_{X,k,i})_{0 \le k, i \le 2}$ must have every row sum equal to $L = 3$ and every column sum equal to $K L_Z = 3$, with $L_Z = L / K = 1$. For instance, a symmetric allocation assigns $L_{X,k,i} = 1$ bit for every pair $(k, i)$, so each user splits its $3$-bit secret $W_k \in \mathbb{F}_2^3$ into three $1$-bit messages $(X_{k,0}, X_{k,1}, X_{k,2})$ using a single $1$-bit secret key $Z_k \in \mathbb{F}_2$.
+  \item \textbf{Bijective Key-to-View at Relay $0$:} Relay $0$ receives $3$ bits total: $(X_{0,0}, X_{1,0}, X_{2,0}) \in \mathbb{F}_2^3$. Meanwhile, the global tuple of individual keys is $(Z_0, Z_1, Z_2) \in \mathbb{F}_2^3$---also $3$ bits! By \Cref{lem:hkeys}(1), for $W = (0,0,0)$, the map $(Z_0, Z_1, Z_2) \mapsto (X_{0,0}(0, Z_0), X_{1,0}(0, Z_1), X_{2,0}(0, Z_2))$ must be a bijection $\mathbb{F}_2^3 \xrightarrow{\sim} \mathbb{F}_2^3$. Because each coordinate $X_{k,0}(0, Z_k)$ depends only on $Z_k$, each individual map $Z_k \mapsto X_{k,0}(0, Z_k)$ must be a bijection $\mathbb{F}_2 \to \mathbb{F}_2$. Moreover, all $8$ key triples $(Z_0, Z_1, Z_2) \in \mathbb{F}_2^3$ must occur with positive probability (\Cref{lem:hkeys}(2))---meaning the individual keys cannot satisfy a zero-sum constraint $Z_0 + Z_1 + Z_2 = 0$!
+  \item \textbf{Collision under Single-User Key Flip:} Fix a positive-probability key triple $(z_0, z_1, z_2) = (0, 0, 0)$. Since $(1, 0, 0)$ also occurs with positive probability, flip user $0$'s key from $0$ to $1$ while keeping users $1$ and $2$ at key $0$ and input $0$. Because user $0$'s $3$-bit encoder $(X_{0,0}(\cdot, 1), X_{0,1}(\cdot, 1), X_{0,2}(\cdot, 1))$ is a bijection $\mathbb{F}_2^3 \xrightarrow{\sim} \mathbb{F}_2^3$, there is a unique input $w' \in \mathbb{F}_2^3$ that reproduces the exact $3$-bit transcript $(X_{0,0}(0,0), X_{0,1}(0,0), X_{0,2}(0,0))$. Then every relay sees identical inputs, so the server decodes $w' + 0 + 0 = 0 + 0 + 0 = 0$, forcing $w' = 0$. Consequently $X_{0,0}(0, 1) = X_{0,0}(0, 0)$, contradicting the fact that $Z_0 \mapsto X_{0,0}(0, Z_0)$ is a bijection!
+\end{enumerate}
+\end{example}
+
+\begin{remark}[Information-Theoretic Intuition: Why Independent Keys Cannot Cancel]
+\Cref{ex:k3} reveals the conceptual core of the impossibility. In standard secure aggregation (one server, no relays), users achieve correctness with zero-sum keys $\sum_k Z_k = 0$, which requires $K - 1$ independent key blocks rather than $K$ independent blocks. Under full-association HSA at rate $R_Z = 1/K$, relay security forces each relay's $L$-symbol observation to be uniformly masked by the $K$-tuple $(Z_0, \dots, Z_{K-1}) \in (F^{L/K})^K$. That saturates the entire entropy budget of all $K$ individual keys: the keys $(Z_0, \dots, Z_{K-1})$ must take \emph{every} value in $(F^{L/K})^K$ with positive probability, leaving \emph{zero} correlation among the $Z_k$! Without inter-user key correlation, changing user $0$'s key alone cannot be distinguished by the server from changing user $0$'s message---violating correctness.
+\end{remark}
+
+\Cref{tab:params-0076} summarizes the saturated dimension parameters and key-space sizes across $K = 2, 3, 4, 5$ at the minimal feasible length $L = K$ over $F = \mathbb{F}_2$. Notice that the proof argument itself actually uses only $K \ge 1$ (and $L \ge 1$, $|F| \ge 2$) once $K \cdot L_Z = L$ is established, so it uniformly encompasses both the previously known $K = 2$ case of Zhang et al.~\cite[Lemma~6]{zhang2025hierarchical} and all $K \ge 3$!
+
+\begin{table}[ht]
+\centering
+\caption{Saturated dimension parameters at minimal length $L = K$ over $F = \mathbb{F}_2$ in the contradiction of \Cref{thm:main-0076}.}
+\label{tab:params-0076}
+\begin{tabular}{@{}rrrrrrl@{}}
+\toprule
+$K$ & $L$ & $L_Z = L/K$ & $\sum_i L_{X,k,i}$ & $\sum_k L_{X,k,i}$ & $|(F^{L_Z})^K|$ & Literature Status \\
+\midrule
+$2$ & $2$ & $1$ & $2$ & $2$ & $4$ & Proved in Zhang et al.~\cite[Lemma~6]{zhang2025hierarchical} \\
+$3$ & $3$ & $1$ & $3$ & $3$ & $8$ & \textbf{Conjecture resolved here (\texttt{CS-F-INFO-0076})} \\
+$4$ & $4$ & $1$ & $4$ & $4$ & $16$ & \textbf{Conjecture resolved here (\texttt{CS-F-INFO-0076})} \\
+$5$ & $5$ & $1$ & $5$ & $5$ & $32$ & \textbf{Conjecture resolved here (\texttt{CS-F-INFO-0076})} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+Resolving the Section~V-B conjecture of~\cite{zhang2025hierarchical} establishes that for full-association HSA ($B = K \ge 3$), the converse lower bound $R_Z \ge 1/K$ is \emph{strictly loose} whenever the communication rate hits $R_X = 1$. In particular, any scheme achieving $(R_X, R_Y) = (1, 1)$ must pay a strictly larger individual key rate $R_Z > 1/K$ (or, conversely, achieving $R_Z = 1/K$ requires strictly higher user-to-relay communication $R_X > 1$).
+
+Several natural research directions follow from our proof:
+\begin{enumerate}
+  \item \textbf{Tight Characterization of the Trade-off $(R_X, R_Z)$:} Since $(R_X, R_Z) = (1, 1/K)$ is unachievable for all $B = K \ge 2$, determining the exact optimal individual key rate $R_Z^*(K)$ at $R_X = 1$---and characterizing the entire $(R_X, R_Y, R_Z, R_{Z_\Sigma})$ capacity region for $B = K \ge 3$---remains an active open problem.
+  \item \textbf{Asymptotic versus Zero-Error Secrecy:} Our proof operates in the exact zero-error setting formalized by \texttt{CS-F-INFO-0076}. Extending the collision mechanism via quantitative mutual-information or total-variation bounds to $\varepsilon$-approximate secrecy is an interesting information-theoretic question.
+  \item \textbf{Partial Cyclic Association ($2 \le B < K$):} When each user connects to a strict subset of $B < K$ relays, the global double-counting identity changes from $K L = K^2 L_Z$ to $K L = K B L_Z$, raising the question of whether analogous key-independence collisions rule out the corner point $R_Z = 1/B$ for general $B$.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The proof was independently verified by the Boundless Research cloud Comparator in Lean~4 using \texttt{lake comparator --paranoid} against \texttt{Boundless.Problems.Curated.HierarchicalSecureAggregationFullAssociation}.
+
+\begin{itemize}
+  \item \textbf{Proof file:} \texttt{proofs/CS-F-INFO-0076/Proof.lean} (189 lines, commit \texttt{2d9cc0a8bd33}).
+  \item \textbf{Target theorem:} \texttt{BR.solution : Boundless.Problems.Curated.HierarchicalSecureAggregationFullAssociation.Goal}.
+  \item \textbf{Cloud Comparator run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032893569}.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical steps in this report and verified Lean~4 declarations/hypotheses in \texttt{proofs/CS-F-INFO-0076/Proof.lean}.}
+\label{tab:audit-0076}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Symbol / Step & Report Reference & Role in Proof \\
+\midrule
+\texttt{hz0} & Section~4.1 & Existence of $z_0 \in \Omega$ with $p(z_0) \ne 0$ \\
+\texttt{hinj} & \Cref{lem:hinj} & Single-user full encoder $E_{k,z}$ is injective \\
+\texttt{hsumx}, \texttt{hbij}, \texttt{hcoord} & \Cref{lem:hbij} & $\sum_i L_{X,k,i} = L$, bijectivity, coordinate surjectivity \\
+\texttt{hsupp}, \texttt{hall}, \texttt{hm} & \Cref{lem:hall} & Support invariance, view reachability, $\sum_k L_{X,k,i} \le K L_Z$ \\
+\texttt{hsumm}, \texttt{hall\_eq}, \texttt{hKL}, \texttt{hlz} & \Cref{lem:saturation} & Double-counting saturation $\sum_k L_{X,k,i} = K L_Z = L$ and $L_Z > 0$ \\
+\texttt{hpsi}, \texttt{hkeys} & \Cref{lem:hkeys} & Bijectivity of $\Psi_{0,W}$ and full key-tuple realization \\
+\texttt{ha}, \texttt{hsv}, \texttt{BR.solution} & \Cref{thm:main-0076} & Key-perturbation collision and final contradiction \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Axiom Audit.} The cloud Comparator verified that \texttt{BR.solution} matches the target statement \texttt{Goal} definitionally and relies exclusively on standard Lean~4 and Mathlib axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero \texttt{sorry} placeholders and zero custom axioms.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
