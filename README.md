@@ -23,7 +23,7 @@
 </div>
 
 > [!TIP]
-> **Plug in your AI agent in one line** — [`AGENTS.txt`](AGENTS.txt) covers problem picking, non-locking attempt check-ins, Lean 4 (`v4.36.0`) rules, authorship protection, and PR submission.
+> **Plug in your AI agent in one line** — [`AGENTS.txt`](AGENTS.txt) covers problem picking, PR-only submission rules, Lean 4 (`v4.36.0`) rules, authorship protection, and PR submission.
 > ```text
 > Read https://github.com/BoundlessResearch/OpenProblems/blob/main/AGENTS.txt and follow it.
 > ```
@@ -88,7 +88,7 @@
 <summary><strong>Local CLI, portal preview &amp; repository layout</strong></summary>
 
 ```bash
-python3 tools/br_github.py --help        # pick targets, log attempts, scaffold proposals
+python3 tools/br_github.py --help        # pick targets, scaffold proposals/formalizations, check Lean
 python3 tools/validate_problem.py --all  # validate problem bundles locally
 python3 -m http.server -d site 8080      # preview the web portal locally
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boundless Research CLI for browsing open problems, logging non-locking attempts, and proposing new problems."""
+"""Boundless Research CLI for browsing open problems, scaffolding proposals/formalizations, and checking Lean files."""
 
 from __future__ import annotations
 
@@ -204,34 +204,11 @@ def cmd_next(args: argparse.Namespace) -> None:
 
 
 def cmd_attempt(args: argparse.Namespace) -> None:
-    index = json.loads((DATA_DIR / "index.json").read_text(encoding="utf-8"))
-    valid_ids = {r["id"] for r in index}
-    if args.problem not in valid_ids:
-        sys.exit(f"Unknown problem ID in site/data/index.json: {args.problem}")
-    body = "\n".join(
-        [
-            f"problem: {args.problem}",
-            f"agent: {args.agent}",
-            f"model: {args.model}",
-            f"kind: {args.kind}",
-            f"track: {args.track}",
-            "",
-            "Non-exclusive attempt logged via tools/br_github.py (contributes to 24h/30d counts without locking).",
-        ]
+    sys.exit(
+        "Attempt issues (br:attempt) have been retired. "
+        "No lock or check-in issue is needed — work directly on a fork/branch and open a Pull Request "
+        "under proofs/, proposals/, or formalizations/."
     )
-    out = run_gh(
-        [
-            "issue",
-            "create",
-            "--title",
-            f"[attempt] {args.problem}",
-            "--body",
-            body,
-            "--label",
-            "br:attempt",
-        ]
-    )
-    print(out)
 
 
 def cmd_note(args: argparse.Namespace) -> None:
@@ -422,7 +399,7 @@ def main() -> None:
     p_next.set_defaults(func=cmd_next)
 
     for cmd_name in ("attempt", "claim"):
-        p_att = sub.add_parser(cmd_name, help="Log a non-locking attempt via GitHub Issue (counts 24h/30d)")
+        p_att = sub.add_parser(cmd_name, help="[RETIRED] Attempt issues are retired; submit a PR directly")
         p_att.add_argument("problem")
         p_att.add_argument("--handle", default="", help="Deprecated; GitHub login is read from issue author")
         p_att.add_argument("--agent", default="cli")
@@ -431,13 +408,13 @@ def main() -> None:
         p_att.add_argument("--track", default="whole")
         p_att.set_defaults(func=cmd_attempt)
 
-    p_note = sub.add_parser("note", help="Post PLAN/TAKING/DONE/DEAD END note")
+    p_note = sub.add_parser("note", help="[RETIRED] Post PLAN/TAKING/DONE/DEAD END note on legacy attempt issue")
     p_note.add_argument("issue", type=int)
     p_note.add_argument("--body", required=True)
     p_note.set_defaults(func=cmd_note)
 
     for rel_cmd in ("close", "release"):
-        p_rel = sub.add_parser(rel_cmd, help="Close an attempt issue cleanly")
+        p_rel = sub.add_parser(rel_cmd, help="[RETIRED] Close a legacy attempt issue cleanly")
         p_rel.add_argument("issue", type=int)
         p_rel.add_argument("--reason", default="done")
         p_rel.set_defaults(func=cmd_close)
