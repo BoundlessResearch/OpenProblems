@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 281"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 291"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 293"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,297 problems · 2,826 Lean 4 stated (53.4%) · 281 merged proofs · 291 preprints · 297 curated bundles · 215 `.lean` modules
+**Overall:** 5,297 problems · 2,826 Lean 4 stated (53.4%) · 281 merged proofs · 293 preprints · 297 curated bundles · 215 `.lean` modules
 
 **Status breakdown:** 4,819 open · 112 partial · 153 claimed · 46 known · 85 solved · 79 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**281 community-verified proof(s) merged** · **85** solved · **112** partial · **79** refuted · **291** PDF preprint(s)
+**281 community-verified proof(s) merged** · **85** solved · **112** partial · **79** refuted · **293** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-CG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0057) | Does every exact semi-discrete flow-matching cell contain its inverse-flow centre? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0057/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113911053) |
-| [`CS-A-SYS-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0013) | Kurz–Yaakobi conjecture: does $P(s,2^{s-2})-2^{s-1}$ tend to infinity? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113937332) |
+| [`CS-F-CG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0057) | Does every exact semi-discrete flow-matching cell contain its inverse-flow centre? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0057/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113911053) · [PDF](preprints/CS-F-CG-0057-Exact-Semi-Discrete-Flow-Matching-Cell-Centres-December-27-2026/article.pdf) |
+| [`CS-A-SYS-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0013) | Kurz–Yaakobi conjecture: does $P(s,2^{s-2})-2^{s-1}$ tend to infinity? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113937332) · [PDF](preprints/CS-A-SYS-0013-Unbounded-Redundancy-Gap-Binary-Private-Information-Retrieval-Codes-December-27-2026/article.pdf) |
 | [`CS-F-SCI-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0044) | Schur ordering problem: does a $1/\mathrm{poly}(n)$ perturbation keep the Schur-form loss orde… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-SCI-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113898191) |
 | [`CS-F-INFO-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0022) | Does linear multicast solvability over GF(3) imply solvability over all larger fields? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52048495834) · [PDF](preprints/CS-F-INFO-0022-Refutation-Finite-Field-Monotonicity-Scalar-Linear-Multicast-Network-Coding-Ternary-Field-December-27-2026/article.pdf) |
 | [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712066089) · [PDF](preprints/CS-H-AI-0006-Upper-Bound-Seven-Five-Variable-Clause-Occurrence-Threshold-December-27-2026/article.pdf) |
