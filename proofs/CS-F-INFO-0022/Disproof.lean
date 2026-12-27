@@ -1,5 +1,4 @@
 import Boundless.Problems.Zip.MulticastFieldMonotonicity
-import Mathlib.Tactic.DeriveFintype
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.FinCases
@@ -14,7 +13,11 @@ namespace MFMcex
 /-! The field with four elements, built by hand. -/
 
 inductive GF4 | z | o | a | b
-  deriving DecidableEq, Fintype
+  deriving DecidableEq
+
+instance : Fintype GF4 where
+  elems := {GF4.z, GF4.o, GF4.a, GF4.b}
+  complete := fun x => by cases x <;> decide
 
 namespace GF4
 
