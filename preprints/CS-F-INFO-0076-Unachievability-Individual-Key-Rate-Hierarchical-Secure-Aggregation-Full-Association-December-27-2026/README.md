@@ -1,5 +1,7 @@
 # Unachievability of the Individual Key Rate 1/K for Hierarchical Secure Aggregation with Full Association
 
+**DOI:** [10.5281/zenodo.25673809](https://doi.org/10.5281/zenodo.25673809)
+
 - **Problem ID**: `CS-F-INFO-0076` (`whole` track, `solved`)
 - **Date**: December 27, 2026
 - **PDF**: [article.pdf](article.pdf)
@@ -22,6 +24,8 @@ We present a machine-checked Lean 4 proof resolving the open conjecture of Zhang
   institution = {Boundless Research},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-F-INFO-0076 (whole track, solved). Proof by Shaowei Wang (@ShaoweiWangGZHU); formalization by Boundless Research; cloud verified in Lean 4}
+  note        = {Problem CS-F-INFO-0076 (whole track, solved). Proof by Shaowei Wang (@ShaoweiWangGZHU); formalization by Boundless Research; cloud verified in Lean 4},
+  doi = {10.5281/zenodo.25673809},
+  url = {https://doi.org/10.5281/zenodo.25673809}
 }
 ```

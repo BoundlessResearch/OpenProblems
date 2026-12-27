@@ -1,5 +1,7 @@
 # Refutation of DA Language Closure Under Ordered Immediate-Observation Population Protocol Reachability
 
+**DOI:** [10.5281/zenodo.25673827](https://doi.org/10.5281/zenodo.25673827)
+
 - **Problem ID**: `CS-A-DIST-0010` (`whole` track, `refuted`)
 - **Date**: December 27, 2026
 - **PDF**: [article.pdf](article.pdf)
@@ -22,6 +24,8 @@ We present a machine-checked Lean 4 refutation of Conjecture 38 from *Population
   institution = {Boundless Research},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-A-DIST-0010 (whole track, refuted). Refutation by Shaowei Wang (@ShaoweiWangGZHU); formalization by Boundless Research; cloud verified in Lean 4}
+  note        = {Problem CS-A-DIST-0010 (whole track, refuted). Refutation by Shaowei Wang (@ShaoweiWangGZHU); formalization by Boundless Research; cloud verified in Lean 4},
+  doi = {10.5281/zenodo.25673827},
+  url = {https://doi.org/10.5281/zenodo.25673827}
 }
 ```
