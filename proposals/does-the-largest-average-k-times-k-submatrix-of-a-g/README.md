@@ -1,0 +1,15 @@
+# Does the largest average $k\times k$ submatrix of a Gaussian random matrix converge to a limiting constant in the linear regime $k=\Theta(N)$?
+
+## Question
+
+Let $M$ be an $N\times N$ random matrix with independent standard Gaussian $N(0,1)$ entries. For $1\le k\le N$ let $A^*_{N,k}(M)=\max_{|R|=|C|=k}\frac1{k^2}\sum_{i\in R,\,j\in C}M_{ij}$ be the largest average entry over all $k\times k$ submatrices (choosing $k$ rows $R$ and $k$ columns $C$, not necessarily contiguous). Fix a density $\alpha\in(0,1)$ and set $k=\lfloor\alpha N\rfloor$. Does the largest average submatrix, under its natural scaling, converge in probability to a deterministic constant $E^*(\alpha)$ as $N\to\infty$? That is, is there a deterministic $E^*(\alpha)$ (and a normalising sequence) to which the normalised $A^*_{N,\lfloor\alpha N\rfloor}$ converges in probability, and if so what is $E^*(\alpha)$? Even the existence of such a limit in this linear regime is unresolved, so the problem is read as the yes/no existence-of-limit question.
+
+## Known
+
+Bhamidi, Dey and Nobel ("Energy landscape for large average submatrix detection problems in Gaussian random matrices", arXiv:1211.2284) determined the first-order asymptotics $A^*_{N,k}=(1+o(1))\,2\sqrt{\log N/k}$ with high probability for $k=O(\log N/\log\log N)$ by a non-constructive second-moment argument, and explicitly raised the regime $k=\Theta(N)$ as an open question. Gamarnik and Li ("Finding a large submatrix of a Gaussian random matrix", arXiv:1602.08529) analyse the overlap-gap property and polynomial-time algorithms, but only for $k\le c\log N$; their guarantees are stated to be informative only for sublinear $k$. Hegade K. R. and Kizildag ("Large average subtensor problem: ground-state, algorithms, and algorithmic barriers", arXiv:2506.17118, Jun 2025) introduce and, for large tensor order $p$, resolve the analogous large average subtensor problem (order-$p$ tensors with i.i.d. standard normal entries) via an Ising $p$-spin-glass and multi-overlap-gap-property analysis; they note that for submatrices Bhamidi, Dey and Nobel "explicitly highlight the regime $k=\Theta(N)$ as an intriguing open question" and that this case "remains open for submatrices". Mihailo Stojnic ("RDT based upper bounds on the largest average submatrix values", arXiv:2609.18312, 2026) derives closed-form random-duality-theory upper bounds in the proportional regime but reports that its analytical treatment "remains challenging", matching only in a vanishing-proportionality limit outside $k=\Theta(N)$. The nearest site entry, CS-E-DB-0005, is unrelated. arXiv searches (title "average submatrix", all-fields "large average submatrix" with "linear regime", paced, December 2026) and a web search found no determination of the linear-regime limit.
+
+## Sources
+
+- [Large Average Subtensor Problem: Ground-State, Algorithms, and Algorithmic Barriers](https://arxiv.org/abs/2506.17118)
+- [Energy Landscape for large average submatrix detection problems in Gaussian random matrices](https://arxiv.org/abs/1211.2284)
+- [Finding a Large Submatrix of a Gaussian Random Matrix](https://arxiv.org/abs/1602.08529)
