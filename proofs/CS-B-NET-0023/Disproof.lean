@@ -2705,7 +2705,33 @@ theorem delivOf_sound : ∀ o : Option (Packet 6), delivOf o = true → ∃ prev
   | some (prev, v), h => ⟨prev, by simp only [delivOf, beq_iff_eq] at h; rw [h]⟩
   | none, h => by simp [delivOf] at h
 
-def deliv (l : List Bool) (s : Fin 6) : Bool := delivOf (run G 5 s rA (fL l) 42)
+def delivLoop (l : List Bool) (s : Fin 6) : Nat → Option (Packet 6) → Bool
+  | 0, o => delivOf o
+  | _ + 1, none => false
+  | k + 1, some (prev, v) =>
+    if v == 5 then true
+    else delivLoop l s k (advance G 5 s rA (fL l) (some (prev, v)))
+
+theorem delivLoop_sound (l : List Bool) (s : Fin 6) :
+    ∀ (m k : Nat), delivLoop l s m (run G 5 s rA (fL l) k) = true →
+      ∃ k' prev, run G 5 s rA (fL l) k' = some (prev, 5)
+  | 0, k, h => let ⟨prev, hp⟩ := delivOf_sound _ h; ⟨k, prev, hp⟩
+  | m + 1, k, h => by
+    cases hr : run G 5 s rA (fL l) k with
+    | none => rw [hr] at h; simp [delivLoop] at h
+    | some pv =>
+      rcases pv with ⟨prev, v⟩
+      rw [hr] at h
+      simp only [delivLoop] at h
+      by_cases hv : v == 5
+      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; rw [← hv]; exact hr⟩
+      · simp only [hv, Bool.false_eq_true, ↓reduceIte] at h
+        have hstep : advance G 5 s rA (fL l) (some (prev, v)) = run G 5 s rA (fL l) (k + 1) := by
+          simp [run, hr]
+        rw [hstep] at h
+        exact delivLoop_sound l s m (k + 1) h
+
+def deliv (l : List Bool) (s : Fin 6) : Bool := delivLoop l s 12 (some (none, s))
 
 def reachStep (l : List Bool) (R : List (Fin 6)) : List (Fin 6) :=
   allF.filter (fun w => R.contains w || R.any (fun v => live G (fL l) v w))
@@ -2927,8 +2953,8 @@ theorem rA_perfect : Perfect G 5 rA := by
   simp only [okA, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hok
   rcases hok with (h5 | hd) | ⟨⟨hs, h5n⟩, hc⟩
   · subst h5; exact ⟨0, none, rfl⟩
-  · obtain ⟨prev, hrun⟩ := delivOf_sound (run G 5 source rA (fL (bitsL f)) 42) hd
-    exact ⟨42, prev, by rw [run_congr hm]; exact hrun⟩
+  · obtain ⟨k', prev, hrun⟩ := delivLoop_sound (bitsL f) source 12 0 hd
+    exact ⟨k', prev, by rw [run_congr hm]; exact hrun⟩
   · exfalso
     have hclosed : ∀ v ∈ reachSet (bitsL f) source, ∀ w,
         live G (fL (bitsL f)) v w = true → w ∈ reachSet (bitsL f) source := by
