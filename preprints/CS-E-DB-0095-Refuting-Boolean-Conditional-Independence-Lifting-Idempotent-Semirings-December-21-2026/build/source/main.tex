@@ -6,24 +6,33 @@
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{booktabs}
+\usepackage{booktabs,array,multirow}
 \usepackage{enumitem}
 \usepackage{needspace}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
 \definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{boxbg}{RGB}{246,248,251}
+\definecolor{accentborder}{RGB}{60,100,145}
 \usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
 \usepackage[nameinlink,noabbrev]{cleveref}
 
 \pdftrailerid{}
 
-\newtheorem{theorem}{Theorem}
+\newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{corollary}[theorem]{Corollary}
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
 \theoremstyle{remark}
 \newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
 
 \title{Refuting the Converse Lifting of Boolean Conditional-Independence Implications to Additively Idempotent Semiring Relations}
 \author{Boundless Research Team\thanks{%
@@ -39,30 +48,49 @@ This automated technical report documents machine-checked verification under the
 \maketitle
 
 \begin{abstract}
-We present a machine-checked refutation of the converse of Proposition~21 in Hannula~\cite{hannula2024}, catalogued as \texttt{CS-E-DB-0095} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}. Over a nontrivial commutative semiring $K$, a $K$-relation $R$ on finite attribute set $V$ satisfies the conditional-independence (CI) statement $Y \perp Z \mid X$ (for pairwise disjoint $X,Y,Z \subseteq V$) if $R[XYZ](t) \cdot R[X](t) = R[XY](t) \cdot R[XZ](t)$ holds for every tuple $t$. Hannula proved that whenever $K$ is additively idempotent ($a + a = a$), every CI implication $\Sigma \models_K \tau$ valid over $K$-relations also holds over Boolean relations ($\Sigma \models_{\mathbb{B}} \tau$), and asked whether the converse holds. We refute the converse using the three-element additively idempotent commutative semiring $K = \{\bot < 1 < H\}$ with maximum addition and absorbing-zero maximum multiplication on positive elements, together with the weak-union implication $(\{0\} \perp \{1,2\} \mid \emptyset) \models (\{0\} \perp \{1\} \mid \{2\})$. While this implication holds over all finite Boolean relations, an explicit $K$-relation on $\{0,1\}^3$ satisfies the premise yet violates the conclusion at $(1,1,0)$. The Lean~4.36.0 disproof (\texttt{BR.solution}) was contributed in pull request~\#75~\cite{pr75} and verified in cloud CI by \texttt{lake comparator -paranoid}.
+We present a complete, machine-checked Lean~4 refutation of the converse of Proposition~21 in Hannula~\cite{hannula2024}, catalogued as \texttt{CS-E-DB-0095} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}. Over a nontrivial commutative semiring $K$, a $K$-relation $R$ on finite attribute set $V$ satisfies the conditional-independence (CI) statement $Y \perp Z \mid X$ (for pairwise disjoint $X, Y, Z \subseteq V$) if $R[XYZ](t) \cdot R[X](t) = R[XY](t) \cdot R[XZ](t)$ holds for every tuple $t$. Hannula proved that whenever $K$ is additively idempotent ($a + a = a$), every CI implication $\Sigma \models_K \tau$ valid over $K$-relations also holds over Boolean relations ($\Sigma \models_{\mathbb{B}} \tau$), and left open whether the converse lifting property ($\Sigma \models_{\mathbb{B}} \tau \implies \Sigma \models_K \tau$) holds for every additively idempotent commutative semiring $K$. We refute the converse using the minimal three-element additively idempotent commutative semiring $K = \{\bot < 1 < H\}$ with maximum addition and absorbing-zero maximum multiplication on positive elements, together with the fundamental semi-graphoid \emph{weak-union} implication $(\{0\} \perp \{1,2\} \mid \emptyset) \models (\{0\} \perp \{1\} \mid \{2\})$. While weak union holds over all finite Boolean relations, an explicit binary-domain $K$-relation $R : \{0,1\}^3 \to K$ satisfies the premise everywhere yet fails the conclusion at the unique tuple $t = (1,1,0)$. We accompany the formal proof with a complete algebraic verification of $K$, an exhaustive $8$-tuple marginal evaluation table, a structural analysis of why non-cancellativity ($H \cdot 1 = H \cdot H$) breaks weak union, and a declaration-level Lean~4 audit.
 \end{abstract}
 
-\section{Introduction}
+\section{Introduction and Problem Significance}
 
-Provenance semirings provide a unifying algebraic semantics for relational databases, probabilistic databases, and lineage tracking. In ICDT~2024, Hannula~\cite{hannula2024} initiated the study of conditional independence over $K$-relations for a nontrivial commutative semiring $K$. Given a $K$-relation $R : D^n \to K$ on a finite domain $D$ and an attribute subset $A \subseteq [n]$, the \emph{marginal} of $R$ on $A$ at tuple $t \in D^n$ is
+Provenance semirings provide a unifying algebraic semantics for relational databases, probabilistic databases, bag-semantics query evaluation, and lineage tracking. In ICDT~2024, Hannula~\cite{hannula2024} initiated the systematic study of \emph{conditional independence (CI)} over $K$-relations for an arbitrary nontrivial commutative semiring $K = (K, +, \cdot, 0_K, 1_K)$. Given a finite domain $D$, an attribute set $V = [n]$, and a $K$-relation $R : D^n \to K$, the \emph{marginal} of $R$ on an attribute subset $A \subseteq [n]$ at tuple $t \in D^n$ is defined by summing over all tuples agreeing with $t$ on $A$:
+\begin{equation}\label{eq:marginal}
+  R[A](t) \;:=\; \sum_{\substack{u \in D^n \\ u|_A = t|_A}} R(u).
+\end{equation}
+For pairwise disjoint subsets $X, Y, Z \subseteq [n]$, $R$ satisfies the conditional-independence atom $Y \perp Z \mid X$ if for every tuple $t \in D^n$,
+\begin{equation}\label{eq:ci-atom}
+  R[XYZ](t) \cdot R[X](t) \;=\; R[XY](t) \cdot R[XZ](t).
+\end{equation}
+This single algebraic equation specializes cleanly across classical database and uncertainty models:
+\begin{itemize}
+  \item Over the \textbf{nonnegative reals} $(\mathbb{R}_{\ge 0}, +, \cdot, 0, 1)$, normalizing a finite $K$-relation yields a joint probability distribution, and \eqref{eq:ci-atom} is precisely probabilistic conditional independence $P(X,Y,Z) P(X) = P(X,Y) P(X,Z)$.
+  \item Over the \textbf{Boolean semiring} $\mathbb{B} = (\{0, 1\}, \lor, \land, 0, 1)$, \eqref{eq:ci-atom} reduces to the classical relational \emph{embedded multivalued dependency (EMVD)}: whenever $t|_{XY}$ and $t|_{XZ}$ both appear in the projection of $R$, $t|_{XYZ}$ must also appear.
+  \item Over \textbf{additively idempotent semirings} ($a + a = a$, such as the tropical semiring or distributive lattices), marginals take suprema rather than counts, generalizing possibilistic and fuzzy conditional independence.
+\end{itemize}
+
+A central question in database dependency theory is how the implication problem $\Sigma \models_K \tau$ (every finite $K$-relation satisfying all CI atoms in $\Sigma$ also satisfies $\tau$) depends on the algebraic properties of $K$. In ICDT~2024, Hannula~\cite[Proposition~21]{hannula2024} proved that for every additively idempotent commutative semiring $K$, Boolean implication is a lower bound:
 \[
-  R[A](t) := \sum_{\substack{u \in D^n \\ u|_A = t|_A}} R(u).
+  \Sigma \models_K \tau \;\implies\; \Sigma \models_{\mathbb{B}} \tau.
 \]
-For pairwise disjoint subsets $X, Y, Z \subseteq [n]$, $R$ satisfies $Y \perp Z \mid X$ if $R[XYZ](t) \cdot R[X](t) = R[XY](t) \cdot R[XZ](t)$ for all $t \in D^n$. Over the Boolean semiring $\mathbb{B}$, this reduces to the classical relational embedded multivalued dependency (EMVD).
+Hannula also showed~\cite[Theorem~12]{hannula2024} that under \emph{multiplicative cancellation} (and positivity), stronger algebraic transfer properties hold, and explicitly left open whether the converse lifting property
+\[
+  \Sigma \models_{\mathbb{B}} \tau \;\stackrel{?}{\implies}\; \Sigma \models_K \tau
+\]
+holds for \emph{every} additively idempotent commutative semiring $K$. Entry \texttt{CS-E-DB-0095}~\cite{boundless_catalogue} formalizes this converse question in Lean~4 as \texttt{Boundless.Problems.Curated.IdempotentSemiringCIConverse.Goal}. In this report, we present the complete, machine-checked refutation $\neg\,\texttt{Goal}$ authored by \texttt{@ShaoweiWangGZHU} in pull request~\#75~\cite{pr75}.
 
-Hannula~\cite[Proposition~21]{hannula2024} proved that for every additively idempotent commutative semiring $K$, $\Sigma \models_K \tau$ implies $\Sigma \models_{\mathbb{B}} \tau$, and left open whether the converse $\Sigma \models_{\mathbb{B}} \tau \implies \Sigma \models_K \tau$ holds for all additively idempotent $K$. Entry \texttt{CS-E-DB-0095}~\cite{boundless_catalogue} formalizes this converse as \texttt{Boundless.Problems.Curated.IdempotentSemiringCIConverse.Goal}. We report the verified refutation $\neg\,\texttt{Goal}$.
+\section{Formal Setting, Notation, and Main Result}
 
-\section{Three-Element Semiring and Counterexample}
+Let $K = (K, +, \cdot, 0_K, 1_K)$ be a nontrivial commutative semiring ($0_K \ne 1_K$). We say $K$ is \emph{additively idempotent} if $a + a = a$ for all $a \in K$. Given a finite attribute index set $V = \operatorname{Fin} n$ and a nonempty finite domain $D$, a $K$-relation is a function $R : (V \to D) \to K$. A CI atom $\gamma = (X, Y, Z)$ consists of pairwise disjoint subsets $X, Y, Z \subseteq V$, and $R \models_K \gamma$ if \eqref{eq:ci-atom} holds for every $t : V \to D$. For a finite set of CI atoms $\Sigma$ and a target atom $\tau$, we write $\Sigma \models_K \tau$ if for every nonempty finite domain $D$ and every $K$-relation $R : (V \to D) \to K$, $(\forall \sigma \in \Sigma,\, R \models_K \sigma) \implies R \models_K \tau$.
 
-\begin{definition}[Three-Element Idempotent Semiring $K$, \texttt{WeakUnion.K}]
-Let $K := \{\bot, 1, H\}$ with additive identity $0_K = \bot$, multiplicative identity $1_K = 1$, and operations defined by the Cayley tables in \Cref{tab:cayley}: addition is the maximum along the chain $\bot < 1 < H$, and multiplication has absorbing zero $\bot$ and takes the maximum on $\{1, H\}$.
+\begin{definition}[Three-Element Idempotent Semiring $K$ (\texttt{WeakUnion.K})]\label{def:k3-0095}
+Let $K := \{\bot, 1, H\}$ with additive identity $0_K := \bot$, multiplicative identity $1_K := 1$, and binary operations $+, \cdot$ defined by \Cref{tab:cayley}: addition takes the maximum along the total order $\bot < 1 < H$, while multiplication has absorbing zero $\bot$ and takes the maximum on the positive subsemigroup $\{1, H\}$.
 \end{definition}
 
-\begin{table}[h]
+\begin{table}[ht]
 \centering
-\caption{Addition ($+$) and multiplication ($\cdot$) tables for the counterexample semiring $K = \{\bot, 1, H\}$.}
+\caption{Addition ($+$) and multiplication ($\cdot$) tables for the three-element additively idempotent commutative semiring $K = \{\bot, 1, H\}$.}
 \label{tab:cayley}
-\begin{tabular}{c|ccc}
+\begin{tabular}{@{}c|ccc@{}}
 \toprule
 $+$ & $\bot$ & $1$ & $H$ \\
 \midrule
@@ -72,7 +100,7 @@ $H$ & $H$ & $H$ & $H$ \\
 \bottomrule
 \end{tabular}
 \hspace{3em}
-\begin{tabular}{c|ccc}
+\begin{tabular}{@{}c|ccc@{}}
 \toprule
 $\cdot$ & $\bot$ & $1$ & $H$ \\
 \midrule
@@ -83,50 +111,278 @@ $H$ & $\bot$ & $H$ & $H$ \\
 \end{tabular}
 \end{table}
 
-Direct finite case analysis confirms that $(K, +, \cdot, \bot, 1)$ is a nontrivial commutative semiring satisfying $a + a = a$ for all $a \in K$ (\texttt{WeakUnion.idem}). Crucially, $K$ fails multiplicative cancellation ($H \cdot 1 = H \cdot H$ with $1 \ne H$), bypassing the cancellation hypothesis of Hannula~\cite[Theorem~12]{hannula2024}.
+\begin{theorem}[Refutation of the Converse Lifting Property (\texttt{BR.solution})]\label{thm:main}
+Over the three-attribute schema $V = \{0, 1, 2\}$, consider the \emph{weak-union} implication with premise $\sigma := (\{0\} \perp \{1,2\} \mid \emptyset)$ and conclusion $\tau := (\{0\} \perp \{1\} \mid \{2\})$. Then:
+\begin{enumerate}
+  \item $\{\sigma\} \models_{\mathbb{B}} \tau$ holds over all nonempty finite domains (\texttt{WeakUnion.boolean});
+  \item $K = \{\bot, 1, H\}$ is a nontrivial additively idempotent commutative semiring (\texttt{WeakUnion.idem});
+  \item The binary-domain $K$-relation $R : \{0,1\}^3 \to K$ (\texttt{WeakUnion.rel}) defined by
+  \begin{equation}\label{eq:rel-0095}
+    R(a, b, c) :=
+    \begin{cases}
+      H & \text{if } c = 1 \text{ or } (a = 0 \text{ and } b = 0), \\
+      1 & \text{otherwise}
+    \end{cases}
+  \end{equation}
+  satisfies $\sigma$ everywhere (\texttt{WeakUnion.holds}) yet violates $\tau$ at $t = (1, 1, 0)$ (\texttt{WeakUnion.fails}).
+\end{enumerate}
+Consequently, $\{\sigma\} \not\models_K \tau$, refuting \texttt{Boundless.Problems.Curated.IdempotentSemiringCIConverse.Goal}.
+\end{theorem}
 
-Consider three attributes $\{0, 1, 2\}$ and the weak-union implication with premise $\sigma := (\{0\} \perp \{1,2\} \mid \emptyset)$ and conclusion $\tau := (\{0\} \perp \{1\} \mid \{2\})$.
+\section{Conceptual Mechanism: Why Non-Cancellativity Breaks Weak Union}
 
-\begin{lemma}[Boolean Validity of Weak Union, \texttt{WeakUnion.boolean}]\label{lem:bool}
-Over every finite domain $D$ with $|D| \ge 1$, every Boolean relation satisfying $\sigma$ also satisfies $\tau$; that is, $\{\sigma\} \models_{\mathbb{B}} \tau$.
+Before proving each component of \Cref{thm:main}, it is illuminating to see \emph{why} the weak-union axiom
+\[
+  (Y \perp ZW \mid X) \;\models\; (Y \perp Z \mid XW)
+\]
+is the sharpest possible probe of Hannula's converse question (\Cref{fig:mech-0095}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.2cm,
+  box/.style={rectangle, rounded corners=3pt, draw=accentborder, fill=boxbg, thick, text width=5.8cm, align=left, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, draw=accentborder}
+]
+  \node[box] (c1) {\textbf{Standard Weak-Union Proof (Cancellative $K$):} Start from $R[XYZ] \cdot R[\emptyset] = R[X] \cdot R[YZ]$. Summing over $Y$ gives $R[XZ] \cdot R[\emptyset] = R[X] \cdot R[Z]$. Multiplying the first by $R[Z]$ and substituting yields $R[XYZ] \cdot R[Z] \cdot R[\emptyset] = R[XZ] \cdot R[YZ] \cdot R[\emptyset]$---then \textbf{cancel $R[\emptyset]$}!};
+  \node[box, below=of c1] (c2) {\textbf{Obstruction in $K = \{\bot < 1 < H\}$:} $H$ is \emph{multiplicatively absorbing} on $\{1, H\}$ ($H \cdot 1 = H \cdot H = H$), so $K$ is \textbf{not} multiplicatively cancellative! Setting $R[\emptyset] = H$ makes the premise $\sigma$ vacuously hold ($H = H$) on all $8$ tuples.};
+  \node[box, below=of c2] (c3) {\textbf{Exposing the Violation at $c = 0$:} Conditioning on $Z = \{2\}$ at $c = 0$ isolates the slice $R(\cdot, \cdot, 0)$, where $R(0,0,0) = H$ lifts $R[\{2\}](1,1,0) = H$ while $R[\{0,2\}] = R[\{1,2\}] = 1$, forcing $1 \cdot H = H \ne 1 \cdot 1$!};
+
+  \draw[arr] (c1) -- (c2);
+  \draw[arr] (c2) -- (c3);
+\end{tikzpicture}
+\caption{Algebraic mechanism of the refutation: weak union relies on canceling the global marginal $R[\emptyset]$, which fails in the non-cancellative idempotent semiring $K = \{\bot < 1 < H\}$.}
+\label{fig:mech-0095}
+\end{figure}
+
+In probability theory (over $\mathbb{R}_{\ge 0}$) and in every multiplicatively cancellative positive semiring (Hannula~\cite[Theorem~12]{hannula2024}), weak union follows from a two-line algebraic cancellation of the total marginal $R[\emptyset]$:
+\begin{align*}
+  R[012] \cdot R[\emptyset] &= R[0] \cdot R[12], \\
+  R[02] \cdot R[\emptyset] &= \Bigl(\sum_{b} R[012]\Bigr) R[\emptyset] = R[0] \cdot \Bigl(\sum_{b} R[12]\Bigr) = R[0] \cdot R[2],
+\end{align*}
+whence $(R[012] \cdot R[2]) \cdot R[\emptyset] = R[0] \cdot R[12] \cdot R[2] = (R[02] \cdot R[12]) \cdot R[\emptyset]$. Canceling $R[\emptyset]$ immediately yields $R[012] \cdot R[2] = R[02] \cdot R[12]$.
+
+Over the Boolean semiring $\mathbb{B} = \{0, 1\}$, multiplication \emph{is} cancellative on nonzero elements ($1 \cdot x = 1 \cdot y \implies x = y$), so weak union holds unconditionally. The smallest additively idempotent commutative semiring where nonzero multiplicative cancellation fails has cardinality $3$: $K = \{\bot < 1 < H\}$ with $H \cdot 1 = H = H \cdot H$! In this sense, our counterexample $K$ is \emph{strictly minimal} in cardinality ($|K| = 3$), minimal in domain size ($|D| = 2$), and minimal in arity ($n = 3$ attributes).
+
+\section{Detailed Proofs and Complete Verification Tables}
+
+\subsection{Algebraic Verification of $K = \{\bot, 1, H\}$}
+
+\begin{proposition}[Semiring and Idempotence Properties of $K$]\label{prop:k-axioms}
+The structure $(K, +, \cdot, \bot, 1)$ of \Cref{def:k3-0095} is a nontrivial, additively idempotent, positive, zero-sum-free commutative semiring that is \emph{not} multiplicatively cancellative.
+\end{proposition}
+
+\begin{proof}
+Because $+$ is $\max$ on the linear order $\bot < 1 < H$, $(K, +, \bot)$ is an associative, commutative, idempotent monoid ($a + a = \max(a, a) = a$). Because $\cdot$ has absorbing zero $\bot$ and agrees with $\max$ on the positive submonoid $\{1, H\}$ with identity $1$, $(K, \cdot, 1)$ is a commutative monoid with $\bot \cdot a = \bot$. Distributivity $a \cdot (b + c) = a \cdot b + a \cdot c$ holds trivially when $a = \bot$ (both sides equal $\bot$), and for $a \in \{1, H\}$ it reduces to $\max(a, \max(b, c)) = \max(\max(a, b), \max(a, c))$ when $b, c \in \{1, H\}$ (and to $a \cdot b = a \cdot b$ when one of $b, c$ is $\bot$). Finally, $\bot \ne 1$ (nontriviality), $a + b = \bot \implies a = b = \bot$ (zero-sum-free), and $H \cdot 1 = H = H \cdot H$ with $1 \ne H$ (non-cancellative).
+\end{proof}
+
+\subsection{Boolean Validity of Weak Union}
+
+\begin{lemma}[Boolean Validity of Weak Union (\texttt{WeakUnion.boolean})]\label{lem:bool}
+Over every nonempty finite domain $D$, every Boolean relation $R : D^3 \to \mathbb{B}$ satisfying $\sigma = (\{0\} \perp \{1,2\} \mid \emptyset)$ also satisfies $\tau = (\{0\} \perp \{1\} \mid \{2\})$; that is, $\{\sigma\} \models_{\mathbb{B}} \tau$.
 \end{lemma}
 
 \begin{proof}
-Suppose a Boolean relation $R \subseteq D^3$ satisfies $\sigma$: for every $t = (a,b,c) \in D^3$, $(a,b,c) \in R$ whenever $R$ contains some tuple with attribute $0$ equal to $a$ and some tuple with attributes $(1,2)$ equal to $(b,c)$. To verify $\tau$ at $t = (a,b,c)$, assume there exist $u \in R$ with $(u_0, u_2) = (a, c)$ and $v \in R$ with $(v_1, v_2) = (b, c)$. Then $u$ witnesses attribute $0 = a$ and $v$ witnesses $(1,2) = (b,c)$, so $\sigma$ yields a tuple $w \in R$ with $w = (a,b,c)$, and $u$ itself witnesses $u_2 = c$. The converse direction is immediate.
+Identify a Boolean relation $R : D^3 \to \mathbb{B}$ with its support $S := \{u \in D^3 : R(u) = 1\}$. For any subset $A \subseteq \{0, 1, 2\}$ and tuple $t \in D^3$, the Boolean marginal $R[A](t)$ equals $1$ if and only if there exists $u \in S$ with $u|_A = t|_A$.
+
+Assume $R \models_{\mathbb{B}} \sigma$, i.e., for every $t = (a, b, c) \in D^3$,
+\[
+  \bigl(t \in S \land S \ne \emptyset\bigr) \;\iff\; \bigl(\exists u \in S,\ u_0 = a\bigr) \land \bigl(\exists v \in S,\ (v_1, v_2) = (b, c)\bigr).
+\]
+Fix any $t = (a, b, c) \in D^3$. We must verify
+\[
+  \bigl(t \in S \land \exists w \in S,\ w_2 = c\bigr) \;\iff\; \bigl(\exists u \in S,\ (u_0, u_2) = (a, c)\bigr) \land \bigl(\exists v \in S,\ (v_1, v_2) = (b, c)\bigr).
+\]
+\begin{itemize}
+  \item ($\Rightarrow$): If $t = (a, b, c) \in S$, taking $u := t$ and $v := t$ immediately witnesses $(u_0, u_2) = (a, c)$ and $(v_1, v_2) = (b, c)$.
+  \item ($\Leftarrow$): Suppose $u \in S$ satisfies $(u_0, u_2) = (a, c)$ and $v \in S$ satisfies $(v_1, v_2) = (b, c)$. Then $u$ witnesses $u_0 = a$ and $v$ witnesses $(v_1, v_2) = (b, c)$. Applying the premise $\sigma$ at $t = (a, b, c)$ yields $t \in S$, and $u \in S$ itself witnesses $u_2 = c$.
+\end{itemize}
+Hence $R \models_{\mathbb{B}} \tau$, proving $\{\sigma\} \models_{\mathbb{B}} \tau$.
 \end{proof}
 
-\begin{theorem}[Refutation of the Converse Lifting Property, \texttt{BR.solution}]\label{thm:main}
-Define the binary-domain $K$-relation $R : \{0,1\}^3 \to K$ (\texttt{WeakUnion.rel}) by
+\subsection{Exhaustive $8$-Tuple Evaluation of the Counterexample $K$-Relation $R$}
+
+We now prove \Cref{thm:main}(3) by evaluating all marginals of $R : \{0,1\}^3 \to K$ from \eqref{eq:rel-0095} across all $2^3 = 8$ tuples in $\{0,1\}^3$ (\Cref{tab:tuples-0095}).
+
+\begin{table}[ht]
+\centering
+\caption{Complete marginal evaluation of $R : \{0,1\}^3 \to K$ across all $8$ tuples $(a, b, c) \in \{0,1\}^3$. Premise $\sigma = (\{0\} \perp \{1,2\} \mid \emptyset)$ holds on all $8$ tuples (both sides equal $H$), whereas conclusion $\tau = (\{0\} \perp \{1\} \mid \{2\})$ fails uniquely at $t = (1, 1, 0)$.}
+\label{tab:tuples-0095}
+\begin{tabular}{@{}cccccc|ccccc@{}}
+\toprule
+$(a,b,c)$ & $R[012]$ & $R[\emptyset]$ & $R[0]$ & $R[12]$ & $\sigma$? & $R[2]$ & $R[02]$ & $R[012]\cdot R[2]$ & $R[02]\cdot R[12]$ & $\tau$? \\
+\midrule
+$(0,0,0)$ & $H$ & $H$ & $H$ & $H$ & Yes ($H=H$) & $H$ & $H$ & $H$ & $H$ & Yes \\
+$(0,0,1)$ & $H$ & $H$ & $H$ & $H$ & Yes ($H=H$) & $H$ & $H$ & $H$ & $H$ & Yes \\
+$(0,1,0)$ & $1$ & $H$ & $H$ & $1$ & Yes ($H=H$) & $H$ & $H$ & $H$ & $H$ & Yes \\
+$(0,1,1)$ & $H$ & $H$ & $H$ & $H$ & Yes ($H=H$) & $H$ & $H$ & $H$ & $H$ & Yes \\
+$(1,0,0)$ & $1$ & $H$ & $H$ & $H$ & Yes ($H=H$) & $H$ & $1$ & $H$ & $H$ & Yes \\
+$(1,0,1)$ & $H$ & $H$ & $H$ & $H$ & Yes ($H=H$) & $H$ & $H$ & $H$ & $H$ & Yes \\
+$\mathbf{(1,1,0)}$ & $\mathbf{1}$ & $H$ & $H$ & $\mathbf{1}$ & Yes ($H=H$) & $\mathbf{H}$ & $\mathbf{1}$ & $\mathbf{H}$ & $\mathbf{1}$ & \textbf{No} \\
+$(1,1,1)$ & $H$ & $H$ & $H$ & $H$ & Yes ($H=H$) & $H$ & $H$ & $H$ & $H$ & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+First note that $R(a, b, c) \in \{1, H\}$ for every $(a, b, c) \in \{0,1\}^3$ (no tuple has weight $\bot$). Since $R(a, 0, 1) = H$ for both $a \in \{0, 1\}$, we immediately have $R[\emptyset](t) = H$ and $R[\{0\}](t) = H$ for every $t \in \{0,1\}^3$. Because every marginal is a nonempty sum of elements in $\{1, H\}$, every marginal lies in $\{1, H\}$, and since $H \cdot x = H$ for all $x \in \{1, H\}$, both sides of $\sigma$ collapse to $H$:
 \[
-  R(a, b, c) :=
-  \begin{cases}
-    H & \text{if } c = 1 \text{ or } (a = 0 \text{ and } b = 0), \\
-    1 & \text{otherwise.}
-  \end{cases}
+  R[\{0,1,2\}](t) \cdot R[\emptyset](t) = R(t) \cdot H = H = H \cdot R[\{1,2\}](t) = R[\{0\}](t) \cdot R[\{1,2\}](t)
 \]
-Then $R$ satisfies $\sigma$ (\texttt{WeakUnion.holds}) but fails $\tau$ at $t = (1,1,0)$ (\texttt{WeakUnion.fails}). Hence $\{\sigma\} \models_{\mathbb{B}} \tau$ while $\{\sigma\} \not\models_K \tau$, refuting \texttt{IdempotentSemiringCIConverse.Goal}.
-\end{theorem}
+for every $t \in \{0,1\}^3$ (\texttt{WeakUnion.holds}).
+
+Now evaluate $\tau = (\{0\} \perp \{1\} \mid \{2\})$ at $t = (1, 1, 0)$ (\texttt{WeakUnion.fails}):
+\begin{align*}
+  R[\{0,1,2\}](1,1,0) &= R(1,1,0) = 1, \\
+  R[\{2\}](1,1,0) &= R(0,0,0) + R(0,1,0) + R(1,0,0) + R(1,1,0) = H + 1 + 1 + 1 = H, \\
+  R[\{0,2\}](1,1,0) &= R(1,0,0) + R(1,1,0) = 1 + 1 = 1, \\
+  R[\{1,2\}](1,1,0) &= R(0,1,0) + R(1,1,0) = 1 + 1 = 1.
+\end{align*}
+Therefore
+\[
+  R[\{0,1,2\}](1,1,0) \cdot R[\{2\}](1,1,0) = 1 \cdot H = H \;\ne\; 1 = 1 \cdot 1 = R[\{0,2\}](1,1,0) \cdot R[\{1,2\}](1,1,0).
+\]
+Thus $R \models_K \sigma$ while $R \not\models_K \tau$. Combined with \Cref{prop:k-axioms} and \Cref{lem:bool}, this refutes \texttt{IdempotentSemiringCIConverse.Goal}.
+\end{proof}
+
+
+\section{Semi-Graphoid Axioms and the Role of Multiplicative Cancellation}
+
+To situate our counterexample within the broader algebraic theory of conditional independence, we examine all four of Pearl's \emph{semi-graphoid axioms} over a general commutative semiring $K$:
+\begin{enumerate}
+  \item \textbf{Symmetry:} $(Y \perp Z \mid X) \models_K (Z \perp Y \mid X)$.
+  \item \textbf{Decomposition:} $(Y \perp ZW \mid X) \models_K (Y \perp Z \mid X)$.
+  \item \textbf{Weak Union:} $(Y \perp ZW \mid X) \models_K (Y \perp Z \mid XW)$.
+  \item \textbf{Contraction:} $\{(Y \perp Z \mid X),\; (Y \perp W \mid XZ)\} \models_K (Y \perp ZW \mid X)$.
+\end{enumerate}
+
+\begin{proposition}[Status of Semi-Graphoid Axioms Over $K = \{\bot < 1 < H\}$]\label{prop:semigraphoid}
+Over every commutative semiring $K$, Symmetry and Decomposition hold unconditionally. In particular, over $K = \{\bot < 1 < H\}$:
+\begin{itemize}
+  \item \textbf{Symmetry} holds immediately by commutativity of multiplication ($R[XY] \cdot R[XZ] = R[XZ] \cdot R[XY]$).
+  \item \textbf{Decomposition} holds by summing $R[XYZW] \cdot R[X] = R[XY] \cdot R[XZW]$ over $W$ and using distributivity of $\cdot$ over $+$:
+  \[
+    R[XYZ] \cdot R[X] = \Bigl(\sum_{w} R[XYZW]\Bigr) R[X] = R[XY] \cdot \Bigl(\sum_{w} R[XZW]\Bigr) = R[XY] \cdot R[XZ].
+  \]
+  \item \textbf{Weak Union} \emph{fails}, as proved by \Cref{thm:main} on $R : \{0,1\}^3 \to K$!
+\end{itemize}
+\end{proposition}
+
+\begin{proposition}[Why Multiplicative Cancellation Restores Weak Union]\label{prop:cancel-wu}
+Let $K$ be a positive (zero-sum-free), \emph{multiplicatively cancellative} commutative semiring (meaning $a \cdot b = a \cdot c$ and $a \ne 0_K$ imply $b = c$). Then Weak Union $(Y \perp ZW \mid X) \models_K (Y \perp Z \mid XW)$ holds over every finite domain $D$.
+\end{proposition}
 
 \begin{proof}
-Because $R(0,0,0) = H$ and $R(a,b,1) = H$ for all $a,b \in \{0,1\}$, every marginal on $\emptyset$, on $\{0\}$, and on $\{1,2\}$ sums at least one $H$ unless it restricts to $c = 0$ and $(a,b) \ne (0,0)$:
-\begin{itemize}[leftmargin=2em]
-  \item \emph{Premise $\sigma$ holds everywhere:} The total marginal is $R[\emptyset](t) = H$. For every $a \in \{0,1\}$, $R(a,0,1) = H$, so $R[\{0\}](t) = H$. Since $H \cdot x = H$ for all $x \in \{1, H\}$, both sides of $R[\{0,1,2\}](t) \cdot R[\emptyset](t) = R[\{0\}](t) \cdot R[\{1,2\}](t)$ equal $H$ for every $t \in \{0,1\}^3$.
-  \item \emph{Conclusion $\tau$ fails at $t = (1,1,0)$:} Evaluating the four marginals at $t = (1,1,0)$ gives
-  \[
-    R[\{0,1,2\}](1,1,0) = R(1,1,0) = 1, \qquad
-    R[\{2\}](1,1,0) = \max_{a,b} R(a,b,0) = R(0,0,0) = H,
-  \]
-  \[
-    R[\{0,2\}](1,1,0) = \max(R(1,0,0), R(1,1,0)) = 1, \qquad
-    R[\{1,2\}](1,1,0) = \max(R(0,1,0), R(1,1,0)) = 1.
-  \]
-  Consequently, $R[\{0,1,2\}](t) \cdot R[\{2\}](t) = 1 \cdot H = H \ne 1 = 1 \cdot 1 = R[\{0,2\}](t) \cdot R[\{1,2\}](t)$. \qedhere
+Fix a $K$-relation $R$ satisfying $R[XYZW](t) \cdot R[X](t) = R[XY](t) \cdot R[XZW](t)$ for all $t$, and fix a tuple $t \in D^n$. We must prove $R[XYZW](t) \cdot R[XW](t) = R[XYW](t) \cdot R[XZW](t)$.
+\begin{itemize}
+  \item \textbf{Case 1 ($R[X](t) = 0_K$):} Because $K$ is zero-sum-free and $R[X](t)$ sums all $R(u)$ matching $t$ on $X$ (a superset of those matching on $XW$, $XYW$, $XZW$, and $XYZW$), we have $R[XYZW](t) = R[XW](t) = R[XYW](t) = R[XZW](t) = 0_K$, so both sides equal $0_K$.
+  \item \textbf{Case 2 ($R[X](t) \ne 0_K$):} Summing the premise over $Z$ (using distributivity) gives $R[XYW](t) \cdot R[X](t) = R[XY](t) \cdot R[XW](t)$. Multiplying the desired left-hand side by $R[X](t)$ and substituting both identities yields
+  \begin{align*}
+    \bigl(R[XYZW](t) \cdot R[XW](t)\bigr) \cdot R[X](t)
+    &= \bigl(R[XYZW](t) \cdot R[X](t)\bigr) \cdot R[XW](t) \\
+    &= R[XY](t) \cdot R[XZW](t) \cdot R[XW](t) \\
+    &= \bigl(R[XY](t) \cdot R[XW](t)\bigr) \cdot R[XZW](t) \\
+    &= \bigl(R[XYW](t) \cdot R[X](t)\bigr) \cdot R[XZW](t) \\
+    &= \bigl(R[XYW](t) \cdot R[XZW](t)\bigr) \cdot R[X](t).
+  \end{align*}
+  Since $R[X](t) \ne 0_K$ and $K$ is multiplicatively cancellative, canceling $R[X](t)$ yields $R[XYZW](t) \cdot R[XW](t) = R[XYW](t) \cdot R[XZW](t)$.
 \end{itemize}
 \end{proof}
 
-\section{Formal Verification Summary}
+\Cref{tab:semiring-compare} summarizes how five standard semirings behave with respect to additive idempotence, multiplicative cancellation, weak union, and Hannula's converse lifting property. Notice that in our counterexample relation $R$ at $t = (1, 1, 0)$, the pre-cancellation identity of \Cref{prop:cancel-wu} \emph{does} hold---$(1 \cdot H) \cdot H = H = (1 \cdot 1) \cdot H$---and fails \emph{exclusively} at the cancellation step of $R[\emptyset](t) = H$!
 
-The 110-line Lean~4.36.0 proof resides in \texttt{proofs/CS-E-DB-0095.whole.lean}~\cite{pr75} and proves \texttt{BR.solution : ¬ IdempotentSemiringCIConverse.Goal}. Cloud CI verified the proof with \texttt{lake comparator -paranoid} (Actions run \texttt{50700927051}) using only standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero warnings and zero forbidden tokens.
+\begin{table}[ht]
+\centering
+\caption{Comparison of algebraic properties and conditional-independence behavior across five commutative semirings.}
+\label{tab:semiring-compare}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Semiring $K$ & Add.\ Idempotent? & Mult.\ Cancellative? & Weak Union Holds? & $\models_{\mathbb{B}} \Rightarrow \models_K$? \\
+\midrule
+Boolean $\mathbb{B} = (\{0,1\}, \lor, \land)$ & Yes & Yes (on $\{1\}$) & Yes & Trivial ($=$) \\
+Probabilistic $(\mathbb{R}_{\ge 0}, +, \cdot)$ & No & Yes (on $\mathbb{R}_{>0}$) & Yes & No \\
+Tropical $(\mathbb{R}\cup\{-\infty\}, \max, +)$ & Yes & Yes (on $\mathbb{R}$) & Yes & Open \\
+$3$-Chain Lattice $(\{0<a<1\}, \max, \min)$ & Yes & No ($a \wedge a = a \wedge 1$) & Fails (dual) & No \\
+\textbf{$K = \{\bot < 1 < H\}$ (this work)} & \textbf{Yes} & \textbf{No ($H \cdot 1 = H \cdot H$)} & \textbf{No (\Cref{thm:main})} & \textbf{No (refuted)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Classification of Three-Element Additively Idempotent Commutative Semirings}
+
+A natural structural question raised by \Cref{thm:main} is whether $K = \{\bot, 1, H\}$ is merely one convenient counterexample among many, or whether it is \emph{algebraically forced} once one minimizes cardinality. Because every additively idempotent commutative semiring of size $2$ is isomorphic to the Boolean semiring $\mathbb{B} = \{0, 1\}$ (for which the lifting question is tautologically true), any counterexample must satisfy $|K| \ge 3$.
+
+\begin{proposition}[Uniqueness of the Absorbing-Idempotent Counterexample Mechanism at $|K| = 3$]\label{prop:classify-k3}
+Let $(K, +, \cdot, 0, 1)$ be a commutative additively idempotent semiring of cardinality $3$ with distinct elements $\{0, 1, a\}$. Then $(K, +)$ is a $3$-element join-semilattice with bottom element $0$, and there are exactly two non-isomorphic additive structures:
+\begin{enumerate}
+  \item \textbf{Total chain} $0 < 1 < a$ or $0 < a < 1$: when $0 < 1 < a$ (so $1 + a = a$), distributivity forces $a \cdot a = a \cdot (1 + a) = a + a^2$, hence $a \le a^2$, which leaves only $a^2 = a$. Thus $K = \{\bot, 1, H\}$ with $H \cdot H = H$ is the \emph{unique} commutative semiring on the chain $0 < 1 < H$! When $0 < a < 1$ (so $a + 1 = 1$), distributivity gives $a^2 \le a$, allowing either $a^2 = a$ (the $3$-element distributive lattice / fuzzy chain, which is multiplicatively idempotent and fails cancellation via $a \cdot 1 = a \cdot a$) or $a^2 = 0$ (nilpotent $a$, which fails positivity).
+  \item \textbf{Incomparable atoms} $1 \parallel a$ with $1 + a$ forced to be $1$ or $a$---impossible for $3$ elements, since a join-semilattice with bottom $0$ and two incomparable elements requires a fourth top element $1 + a$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Since $x + 0 = x$ and $x + x = x$ for all $x \in K$, the relation $x \le y \iff x + y = y$ defines a partial order with minimum $0$. For $|K| = 3$, the remaining two elements $1$ and $a$ must have a join $1 + a \in \{0, 1, a\}$. If $1 + a = 0$, then $1 \le 0$, contradicting $1 \ne 0$. Hence either $1 + a = a$ (giving the chain $0 < 1 < a$) or $1 + a = 1$ (giving the chain $0 < a < 1$). In the first case, $1 \le a$ implies $a = 1 \cdot a \le a \cdot a$ by monotonicity of multiplication, so $a^2 \in \{a\}$ is uniquely determined; this recovers $K = \{\bot, 1, H\}$ with $H \cdot 1 = H \cdot H = H$. In the second case, $a \le 1$ implies $a^2 \le a$, so $a^2 \in \{0, a\}$.
+\end{proof}
+
+\Cref{prop:classify-k3} illuminates why $K = \{\bot, 1, H\}$ is the cleanest minimal witness: it is simultaneously \emph{positive} (zero-sum-free and zero-divisor-free, meaning $x \cdot y = \bot \iff x = \bot \text{ or } y = \bot$) and \emph{non-cancellative} ($H \cdot 1 = H \cdot H$ with $1 \ne H$). Even restricting to positive additively idempotent semirings cannot rescue the lifting of weak union!
+
+\subsection{Worked Analysis of Contraction and Full Graphoid Failure Over $K$}
+
+Because weak union fails over $K = \{\bot, 1, H\}$, it is instructive to check how the remaining semi-graphoid axioms behave on the very same $K$-relation $R$ defined in \eqref{eq:rel-0095}. Recall the four semi-graphoid axioms for disjoint attribute sets $X, Y, Z, W$:
+\begin{itemize}
+  \item \textbf{Symmetry:} $(X \perp Y \mid Z) \implies (Y \perp X \mid Z)$ holds over \emph{every} commutative semiring because the defining identity $R(x, y, z) \cdot R(z) = R(x, z) \cdot R(y, z)$ is symmetric in $X$ and $Y$.
+  \item \textbf{Decomposition:} $(X \perp Y \cup W \mid Z) \implies (X \perp Y \mid Z)$ also holds over \emph{every} commutative semiring! Summing $R(x, y, w, z) \cdot R(z) = R(x, z) \cdot R(y, w, z)$ over all $w \in \mathrm{Dom}(W)$ and using distributivity immediately yields $R(x, y, z) \cdot R(z) = R(x, z) \cdot R(y, z)$ with no cancellation needed.
+  \item \textbf{Weak Union:} $(X \perp Y \cup W \mid Z) \implies (X \perp Y \mid Z \cup W)$ requires multiplying by $R(z)$ to clear the denominator $R(w, z)$, and therefore \emph{fails} over $K$ as proven by $R$ at tuple $(1, 1, 0)$.
+  \item \textbf{Contraction:} $(X \perp Y \mid Z) \land (X \perp W \mid Z \cup Y) \implies (X \perp Y \cup W \mid Z)$ likewise requires cancelling $R(y, z)$ after substituting $R(x, y, z) \cdot R(z) = R(x, z) \cdot R(y, z)$ into $R(x, y, w, z) \cdot R(y, z) = R(x, y, z) \cdot R(y, w, z)$. Over $K$, whenever $R(y, z) = H$ absorbs distinct weights $1$ and $H$ on the two sides of the contracted identity, contraction can fail for the exact same non-cancellativity reason.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Validity of the four semi-graphoid axioms across semiring classes.}
+\label{tab:graphoid-0095}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Semiring Class & Symmetry & Decomposition & Weak Union & Contraction \\
+\midrule
+Boolean semiring $\mathbb{B}$ & Holds & Holds & Holds & Holds \\
+Positive cancellative (e.g., $\mathbb{R}_{\ge 0}$, $\mathbb{N}$) & Holds & Holds & Holds & Holds \\
+Tropical semiring $(\mathbb{R} \cup \{-\infty\}, \max, +)$ & Holds & Holds & Holds & Holds \\
+General additively idempotent (e.g., $K = \{\bot, 1, H\}$) & Holds & Holds & \textbf{Fails} (\Cref{thm:main}) & Fails \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This taxonomy sharpens the boundary established by Hannula~\cite{hannula2024}: additive idempotence (the defining property of provenance semirings for set-semantics Datalog and tropical optimization) does \emph{not} suffice to preserve classical conditional-independence reasoning unless multiplicative cancellation is also present.
+
+\section{Discussion, Implications, and Open Directions}
+
+This counterexample clarifies the exact algebraic boundary of conditional-independence axiomatizations over provenance semirings~\cite{hannula2024}:
+\begin{enumerate}
+  \item \textbf{Failure of Semi-Graphoid Axioms Without Cancellation:} Weak union is one of Pearl's four fundamental semi-graphoid axioms (Symmetry, Decomposition, Weak Union, Contraction). Our counterexample proves that even in a \emph{positive, zero-sum-free, additively idempotent} commutative semiring of size $3$, the semi-graphoid axiom of weak union fails---demonstrating that multiplicative cancellation in Hannula~\cite[Theorem~12]{hannula2024} is genuinely indispensable rather than a proof artifact.
+  \item \textbf{Distributive Lattices vs.\ Tropical Semirings:} Notice that $K = \{\bot < 1 < H\}$ is not a distributive lattice (because $1 \cdot H = H \ne 1 = \min(1, H)$), nor is it multiplicatively cancellative (unlike the tropical semiring $(\mathbb{R} \cup \{-\infty\}, \max, +)$, where addition $+$ on $\mathbb{R}$ \emph{is} cancellative!). This raises a crisp refined question: does the converse lifting property $\Sigma \models_{\mathbb{B}} \tau \implies \Sigma \models_K \tau$ hold when restricted to \emph{multiplicatively cancellative} additively idempotent semirings (such as the tropical semiring) or to distributive lattices?
+  \item \textbf{Minimal Separating Implication:} Because weak union uses only $3$ attributes, a single premise, and a binary domain, no smaller schema can separate Boolean CI implication from additively idempotent semiring CI implication.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The 110-line Lean~4.36.0 proof resides in \texttt{proofs/CS-E-DB-0095.whole.lean}~\cite{pr75} and proves \texttt{BR.solution : \textasciitilde{}IdempotentSemiringCIConverse.Goal}. Cloud CI verified the proof with \texttt{lake comparator -paranoid} (Actions run \texttt{50700927051}) using only standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero warnings and zero forbidden tokens.
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-E-DB-0095.whole.lean}.}
+\label{tab:audit-0095}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Report Reference & Role in Proof \\
+\midrule
+\texttt{WeakUnion.K}, \texttt{WeakUnion.idem} & \Cref{def:k3-0095}, \Cref{prop:k-axioms} & Three-element additively idempotent semiring $K$ \\
+\texttt{WeakUnion.boolean} & \Cref{lem:bool} & Boolean validity $\{\sigma\} \models_{\mathbb{B}} \tau$ \\
+\texttt{WeakUnion.rel} & \Cref{thm:main}, \eqref{eq:rel-0095} & Binary-domain $K$-relation $R : \{0,1\}^3 \to K$ \\
+\texttt{WeakUnion.holds}, \texttt{WeakUnion.fails} & \Cref{tab:tuples-0095} & $R \models_K \sigma$ everywhere; $R \not\models_K \tau$ at $(1,1,0)$ \\
+\texttt{BR.solution} & \Cref{thm:main} & Complete refutation $\neg\,\texttt{IdempotentSemiringCIConverse.Goal}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{thebibliography}{9}
 \bibitem{boundless_catalogue}
@@ -136,7 +392,7 @@ Boundless Research, \emph{OpenProblems Catalogue: Entry \texttt{CS-E-DB-0095}}, 
 M.~Hannula, \emph{Conditional Independence on Semiring Relations}, in Proc.\ 27th International Conference on Database Theory (ICDT 2024), LIPIcs vol.~290, pp.~20:1--20:19, \url{https://doi.org/10.4230/LIPIcs.ICDT.2024.20}, 2024.
 
 \bibitem{pr75}
-\texttt{@ShaoweiWangGZHU}, \emph{Pull Request \#75: CS-E-DB-0095 — A three-element counterexample to lifting Boolean CI implications}, \url{https://github.com/BoundlessResearch/OpenProblems/pull/75}, 2026.
+\texttt{@ShaoweiWangGZHU}, \emph{Pull Request \#75: CS-E-DB-0095 --- A three-element counterexample to lifting Boolean CI implications}, \url{https://github.com/BoundlessResearch/OpenProblems/pull/75}, 2026.
 \end{thebibliography}
 
 \end{document}

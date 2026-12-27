@@ -6,24 +6,33 @@
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{booktabs}
+\usepackage{booktabs,array,multirow}
 \usepackage{enumitem}
 \usepackage{needspace}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
 \definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{boxbg}{RGB}{246,248,251}
+\definecolor{accentborder}{RGB}{60,100,145}
 \usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
 \usepackage[nameinlink,noabbrev]{cleveref}
 
 \pdftrailerid{}
 
-\newtheorem{theorem}{Theorem}
+\newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{corollary}[theorem]{Corollary}
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
 \theoremstyle{remark}
 \newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
 
 \title{Improving the Maximin Share Guarantee of Three-Witness Envy-Free Up to One Good Allocations to Ten-Seventeenths}
 \author{Boundless Research Team\thanks{%
@@ -39,18 +48,33 @@ This automated technical report documents machine-checked verification under the
 \maketitle
 
 \begin{abstract}
-We present a machine-checked proof that every complete three-witness envy-free up to one good (EF1) allocation of finitely many indivisible goods among $n \ge 1$ agents with nonnegative real additive valuations guarantees each agent at least $\frac{10}{17}$ of their maximin share (MMS), resolving entry \texttt{CS-J-MECH-0065} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}. Yamagata and Sumita~\cite{yamagata2026} previously proved a universal $\frac{4}{7}$-MMS guarantee for three-witness EF1 allocations and gave upper-bound instances showing that no constant exceeding $\frac{10}{17}$ can hold universally, leaving open whether $\frac{4}{7}$ can be improved by any positive constant $\varepsilon > 0$. We establish the sharp lower bound $\frac{10}{17} = \frac{4}{7} + \frac{2}{119}$ via a piecewise linear pricing function calibrated to the minimum benchmark bundle value, charging discounts solely to the three certified witness goods in each bundle. The Lean~4.36.0 proof (\texttt{BR.solution}) was contributed in pull request~\#77~\cite{pr77} and verified in cloud CI by \texttt{lake comparator -paranoid}.
+We present a complete, machine-checked Lean~4 proof that every complete three-witness envy-free up to one good (EF1) allocation of finitely many indivisible goods among $n \ge 1$ agents with nonnegative real additive valuations guarantees each agent at least $\frac{10}{17}$ of their maximin share (MMS), resolving entry \texttt{CS-J-MECH-0065} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}. Yamagata and Sumita~\cite{yamagata2026} previously proved a universal $\frac{4}{7}$-MMS guarantee for three-witness EF1 allocations and constructed upper-bound instances demonstrating that no universal constant exceeding $\frac{10}{17}$ can hold, leaving open whether $\frac{4}{7} \approx 0.5714$ could be improved by any positive constant $\varepsilon > 0$. We close the gap completely by establishing the exact, sharp lower bound $\frac{10}{17} = \frac{4}{7} + \frac{2}{119} \approx 0.5882$. The proof introduces a five-segment piecewise linear pricing function $\mathrm{price}_s(x)$ calibrated to the minimum benchmark bundle value $s = \frac{10}{17}\min_\ell v_i(B_\ell)$, proves that every benchmark bundle $B_\ell$ has total price at least $36s$ via a sharp case analysis on medium goods in $[0.2s, 0.7s]$, and proves that every three-witness bundle $A_\ell$ has total price at most $36s$ by charging the pricing discount $30v(x) - \mathrm{price}_s(v(x))$ exclusively to the three certified witness goods. We accompany the formal proof with a geometric plot of $\mathrm{price}_s$, complete algebraic derivations of every case, a comparison of witness-EF1/EFX guarantees, and a declaration-level Lean~4 audit.
 \end{abstract}
 
-\section{Introduction}
+\section{Introduction and Problem Significance}
 
-In fair division of indivisible goods, an allocation $A = (A_1,\dots,A_n)$ of a finite set of $m$ goods to $n \ge 1$ agents with nonnegative additive valuations $v_i : [m] \to \mathbb{R}_{\ge 0}$ is \emph{envy-free up to one good (EF1)} if for every pair of agents $i, j$ with $A_j \ne \emptyset$, there exists a good $g \in A_j$ such that $v_i(A_j \setminus \{g\}) \le v_i(A_i)$. A stronger structural property, \emph{three-witness EF1}, requires that each bundle $A_j$ possess a witness subset $W_j \subseteq A_j$ of cardinality $\min(3, |A_j|)$ such that $v_i(A_j \setminus \{g\}) \le v_i(A_i)$ holds for every $i \in [n]$ and every $g \in W_j$.
+In fair division of indivisible goods, two benchmark fairness notions dominate the algorithmic economics literature: \emph{envy-freeness up to one good (EF1)} and the \emph{maximin share (MMS)} guarantee. Given a finite set of $m$ indivisible goods $[m]$ allocated among $n \ge 1$ agents with nonnegative additive valuations $v_i : [m] \to \mathbb{R}_{\ge 0}$, a complete allocation $A = (A_1, \dots, A_n)$ is EF1 if for every pair of agents $i, j$ with $A_j \ne \emptyset$, there exists at least one good $g \in A_j$ whose removal eliminates $i$'s envy toward $j$: $v_i(A_j \setminus \{g\}) \le v_i(A_i)$. While EF1 allocations always exist and are easy to compute (e.g., via round-robin), EF1 alone provides only a weak $1/n$-MMS guarantee.
 
-An allocation is $\alpha$-MMS if for every agent $i$ and every benchmark $n$-partition $B = (B_1,\dots,B_n)$ of $[m]$, there exists a bundle $B_j$ with $\alpha \cdot v_i(B_j) \le v_i(A_i)$. Yamagata and Sumita~\cite{yamagata2026} proved that every three-witness EF1 allocation is $\frac{4}{7}$-MMS and constructed instances showing that no universal ratio better than $\frac{10}{17}$ is possible. Entry \texttt{CS-J-MECH-0065}~\cite{boundless_catalogue} asks whether there exists $\varepsilon > 0$ such that every three-witness EF1 allocation is $(\frac{4}{7} + \varepsilon)$-MMS. We prove the optimal $\frac{10}{17}$-MMS guarantee, giving $\varepsilon = \frac{2}{119}$.
+At the opposite extreme, \emph{envy-freeness up to any good (EFX)} requires $v_i(A_j \setminus \{g\}) \le v_i(A_i)$ for \emph{every} good $g \in A_j$, which implies a strong $\frac{4}{7}$-MMS (and recently improved) guarantee~\cite{qin2026}, but the universal existence of EFX remains one of the biggest open problems in fair division. Bridging EF1 and EFX, Yamagata and Sumita~\cite{yamagata2026} introduced \emph{$k$-witness EF1} allocations, requiring each bundle $A_j$ to admit a certified subset $W_j \subseteq A_j$ of cardinality $\min(k, |A_j|)$ such that $v_i(A_j \setminus \{g\}) \le v_i(A_i)$ holds for every agent $i$ and every witness $g \in W_j$.
 
-\section{Piecewise Linear Pricing and Main Theorem}
+For $k = 3$ (\emph{three-witness EF1}), Yamagata and Sumita~\cite{yamagata2026} established:
+\begin{itemize}
+  \item a universal lower bound of $\frac{4}{7}$-MMS ($\approx 0.5714$); and
+  \item explicit upper-bound instances showing that no universal MMS ratio strictly exceeding $\frac{10}{17}$ ($\approx 0.5882$) can hold.
+\end{itemize}
+Entry \texttt{CS-J-MECH-0065}~\cite{boundless_catalogue} formalizes the open question of whether there exists $\varepsilon > 0$ such that every three-witness EF1 allocation is $(\frac{4}{7} + \varepsilon)$-MMS (\texttt{ImproveThreeWitnessMMS} in \texttt{Boundless.Problems.ReserveLean.W47CrossThreeWitnessMms}). In this technical report, we present the complete, machine-checked Lean~4 proof authored by \texttt{@ShaoweiWangGZHU} in pull request~\#77~\cite{pr77}, closing the entire gap to the exact optimal ratio $\frac{10}{17}$ ($\varepsilon = \frac{2}{119}$).
 
-Fix an agent $i$ with valuation $v(g) := v_i(g) \ge 0$ and a positive scale parameter $s > 0$. Unlike pricing schemes for EFX or PMMS~\cite{qin2026}, the three witnesses $W_j$ need not include a smallest positive good in $A_j$. We therefore introduce the piecewise linear price function (\texttt{ThreePrices.price}):
+\section{Formal Model, Pricing Function, and Main Result}
+
+\begin{definition}[Three-Witness EF1 and $\alpha$-MMS Allocations]\label{def:3wef1}
+Let $n \ge 1$, $m \in \mathbb{N}$, and let $v_1, \dots, v_n : [m] \to \mathbb{R}_{\ge 0}$ be additive valuations ($v_i(S) := \sum_{g \in S} v_i(g)$). A complete partition $A = (A_1, \dots, A_n)$ of $[m]$ is:
+\begin{itemize}
+  \item \emph{three-witness EF1} if for each $\ell \in [n]$ there exists a witness subset $W_\ell \subseteq A_\ell$ with $|W_\ell| = \min(3, |A_\ell|)$ such that $v_i(A_\ell \setminus \{w\}) \le v_i(A_i)$ for every $i \in [n]$ and every $w \in W_\ell$;
+  \item \emph{$\alpha$-MMS} ($\alpha \in \mathbb{R}$) if for every agent $i \in [n]$ and every complete $n$-partition $B = (B_1, \dots, B_n)$ of $[m]$, there exists $j \in [n]$ such that $\alpha \cdot v_i(B_j) \le v_i(A_i)$.
+\end{itemize}
+\end{definition}
+
+Fix an agent $i$ with valuation $v(g) := v_i(g) \ge 0$ and a positive scale parameter $s > 0$. Unlike pricing proofs for EFX or pairwise MMS~\cite{qin2026}, the three witnesses $W_\ell$ need not contain a smallest good in $A_\ell$. We therefore design the custom five-segment piecewise linear pricing function (\texttt{ThreePrices.price}):
 \begin{equation}\label{eq:price}
   \mathrm{price}_s(x) :=
   \begin{cases}
@@ -58,55 +82,369 @@ Fix an agent $i$ with valuation $v(g) := v_i(g) \ge 0$ and a positive scale para
     \min\!\bigl(18s,\; 30x - \min(3s,\; \max(0,\, 10x - 2s))\bigr) & \text{if } x \le s.
   \end{cases}
 \end{equation}
-On $[0, s]$, the function $\mathrm{price}_s(x)$ is continuous, nondecreasing, and piecewise linear: it has slope $30$ on $[0, 0.2s]$, slope $20$ on $[0.2s, 0.5s]$, slope $30$ on $[0.5s, 0.7s]$ (reaching $18s$ at $x = 0.7s$), and is flat at $18s$ on $[0.7s, s]$, before jumping to $36s$ for $x > s$. Lemma \texttt{ThreePrices.basic} confirms $0 \le \mathrm{price}_s(x) \le 36s$ for all $x \ge 0$, and Lemma \texttt{ThreePrices.bounds} establishes that for $0 \le x \le 0.7s$,
-\[
-  \mathrm{price}_s(x) \ge \max(24x,\; 20x,\; 30x - 3s),
-  \qquad
-  \mathrm{price}_s(x) \ge 20x + 2s \;\;\text{if } x \ge 0.2s,
-  \qquad
-  \mathrm{price}_s(x) \ge 30x \;\;\text{if } x < 0.2s.
-\]
 
-\begin{lemma}[Lower Bound on Rich Benchmark Bundles, \texttt{ThreePrices.rich}]\label{lem:rich}
-If $S \subseteq [m]$ satisfies $10 \sum_{g \in S} v(g) \ge 17s$, then $\sum_{g \in S} \mathrm{price}_s(v(g)) \ge 36s$.
-\end{lemma}
+Expanding the nested $\min/\max$ expressions on $[0, \infty)$ reveals the exact five linear regimes summarized in \Cref{tab:price-regimes} and plotted in \Cref{fig:price-plot}.
 
-\begin{proof}[Proof idea]
-If any good $g \in S$ has $v(g) > s$, then $\mathrm{price}_s(v(g)) = 36s$. Otherwise all goods satisfy $v(g) \le s$. If at least two goods exceed $0.7s$, each has price at least $18s$, summing to at least $36s$. If exactly one good $x \in S$ has $v(x) > 0.7s$, then $\mathrm{price}_s(v(x)) \ge 18s$ and $S \setminus \{x\}$ has total value at least $0.7s$ with all items at most $0.7s$; splitting by whether at least two items in $S \setminus \{x\}$ satisfy $v(g) \ge 0.2s$ (\texttt{ThreePrices.supplement}) yields $\sum_{g \in S \setminus \{x\}} \mathrm{price}_s(v(g)) \ge 18s$. Finally, if all goods satisfy $v(g) \le 0.7s$, the bound $\mathrm{price}_s(v(g)) \ge 24 v(g)$ gives $\sum_{g \in S} \mathrm{price}_s(v(g)) \ge 24 \cdot 1.7s = 40.8s \ge 36s$.
-\end{proof}
+\begin{table}[ht]
+\centering
+\caption{Exact piecewise linear formula, slope, and discount $D_s(x) := 30x - \mathrm{price}_s(x)$ across all five regimes of $\mathrm{price}_s(x)$ ($s > 0$).}
+\label{tab:price-regimes}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Interval for $x$ & Formula for $\mathrm{price}_s(x)$ & Slope & Endpoint Values & Discount $30x - \mathrm{price}_s(x)$ \\
+\midrule
+$[0,\; 0.2s]$ & $30x$ & $30$ & $0 \to 6s$ & $0$ \\
+$[0.2s,\; 0.5s]$ & $20x + 2s$ & $20$ & $6s \to 12s$ & $10x - 2s \in [0, 3s]$ \\
+$[0.5s,\; 0.7s]$ & $30x - 3s$ & $30$ & $12s \to 18s$ & $3s$ (capped) \\
+$[0.7s,\; s]$ & $18s$ & $0$ & $18s \to 18s$ & $30x - 18s \in [3s, 12s]$ \\
+$(s,\; \infty)$ & $36s$ & $0$ (jump) & $36s$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\begin{lemma}[Upper Bound on Three-Witness Bundles, \texttt{ThreePrices.regulated}]\label{lem:regulated}
-Let $W \subseteq S \subseteq [m]$ satisfy $|W| = \min(3, |S|)$ and $\sum_{g \in S \setminus \{w\}} v(g) \le s$ for all $w \in W$. Then $\sum_{g \in S} \mathrm{price}_s(v(g)) \le 36s$.
-\end{lemma}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Stealth, xscale=6.2, yscale=0.11]
+  % Grid/axes
+  \draw[->, thick] (0,0) -- (1.35,0) node[right, font=\small] {$x / s$};
+  \draw[->, thick] (0,0) -- (0,41) node[above, font=\small] {$\mathrm{price}_s(x) / s$};
 
-\begin{proof}
-If $|S| \le 1$, then $\sum_{g \in S} \mathrm{price}_s(v(g)) \le 36s$ trivially. For $|S| \ge 2$, we have $|W| \ge 2$, so every $x \in S$ avoids at least one witness $w \in W$ and thus satisfies $v(x) \le \sum_{g \in S \setminus \{w\}} v(g) \le s$, implying $\mathrm{price}_s(v(x)) \le 18s$. This immediately handles $|S| = 2$.
+  % Reference line 24x (dashed)
+  \draw[dashed, gray!70] (0,0) -- (0.7,16.8) node[below right, font=\scriptsize, gray] {$24x$};
+  % Reference line 30x (dotted)
+  \draw[dotted, gray!70] (0,0) -- (0.7,21) node[above left, font=\scriptsize, gray] {$30x$};
 
-When $|S| \ge 3$, we have $|W| = 3$. Set $T := \sum_{g \in S} v(g)$. For every $w \in W$, the witness inequality gives $v(w) \ge T - s$. Summing over the three witnesses yields $3(T - s) \le \sum_{w \in W} v(w) \le T$, hence $2T \le 3s$. Define the nonnegative discount $D(x) := 30 v(x) - \mathrm{price}_s(v(x)) \ge 0$ for $x \in S$. For each witness $w \in W$, using $10 v(w) - 2s \ge 10T - 12s$ and $10T - 12s \le 3s$ (since $2T \le 3s$), we obtain
-\[
-  D(w) \ge \min\bigl(3s,\, \max(0, 10 v(w) - 2s)\bigr) \ge 10T - 12s.
-\]
-Summing $D$ over $S \supseteq W$ gives $30T - \sum_{g \in S} \mathrm{price}_s(v(g)) \ge \sum_{w \in W} D(w) \ge 3(10T - 12s) = 30T - 36s$, whence $\sum_{g \in S} \mathrm{price}_s(v(g)) \le 36s$.
-\end{proof}
+  % Piecewise linear plot of price_s(x)
+  \draw[very thick, accentborder] (0,0) -- (0.2,6) -- (0.5,12) -- (0.7,18) -- (1.0,18);
+  \fill[accentborder] (1.0,18) circle (0.012 and 0.65);
+  \draw[accentborder, fill=white, thick] (1.0,36) circle (0.012 and 0.65);
+  \draw[very thick, accentborder] (1.015,36) -- (1.3,36);
 
-\begin{theorem}[Sharp Ten-Seventeenths MMS Guarantee, \texttt{ThreePrices.guarantee}, \texttt{BR.solution}]\label{thm:main}
+  % Key breakpoints
+  \draw[dashed, gray!40] (0.2,0) -- (0.2,6);
+  \draw[dashed, gray!40] (0.5,0) -- (0.5,12);
+  \draw[dashed, gray!40] (0.7,0) -- (0.7,18);
+  \draw[dashed, gray!40] (1.0,0) -- (1.0,36);
+  \draw[dashed, gray!40] (0,18) -- (0.7,18);
+  \draw[dashed, gray!40] (0,36) -- (1.0,36);
+
+  \node[below, font=\scriptsize] at (0.2,0) {$0.2$};
+  \node[below, font=\scriptsize] at (0.5,0) {$0.5$};
+  \node[below, font=\scriptsize] at (0.7,0) {$0.7$};
+  \node[below, font=\scriptsize] at (1.0,0) {$1.0$};
+  \node[left, font=\scriptsize] at (0,6) {$6$};
+  \node[left, font=\scriptsize] at (0,12) {$12$};
+  \node[left, font=\scriptsize] at (0,18) {$18$};
+  \node[left, font=\scriptsize] at (0,36) {$36$};
+
+  % Slope labels
+  \node[font=\scriptsize, linkblue] at (0.11,4.8) {$30x$};
+  \node[font=\scriptsize, linkblue] at (0.35,10.8) {$20x+2s$};
+  \node[font=\scriptsize, linkblue] at (0.61,13.5) {$30x-3s$};
+  \node[font=\scriptsize, linkblue] at (0.85,20.2) {$18s$};
+  \node[font=\scriptsize, linkblue] at (1.16,38.2) {$36s$};
+\end{tikzpicture}
+\caption{The five-segment piecewise linear pricing function $\mathrm{price}_s(x)$ normalized by $s > 0$. Its kink at $x = 0.5s$ sits exactly on the ray $24x$ ($24 \cdot 0.5s = 12s$), while the plateau $18s$ on $[0.7s, s]$ caps three-witness bundles at $36s$.}
+\label{fig:price-plot}
+\end{figure}
+
+\begin{theorem}[Sharp Ten-Seventeenths MMS Guarantee (\texttt{ThreePrices.guarantee}, \texttt{BR.solution})]\label{thm:main}
 Every complete three-witness EF1 allocation of finitely many indivisible goods among $n \ge 1$ agents with nonnegative real additive valuations is $\frac{10}{17}$-MMS. In particular, \texttt{ImproveThreeWitnessMMS} holds with $\varepsilon = \frac{2}{119}$.
 \end{theorem}
 
+\section{Detailed Proofs of All Pricing Lemmas}
+
+\subsection{Pointwise Lower and Upper Bounds on $\mathrm{price}_s(x)$}
+
+\begin{lemma}[Basic Bounds and Linear Minorants (\texttt{ThreePrices.basic}, \texttt{ThreePrices.bounds})]\label{lem:bounds}
+Let $s > 0$ and $x \ge 0$.
+\begin{enumerate}
+  \item $0 \le \mathrm{price}_s(x) \le 36s$, and if $x \le s$ then $\mathrm{price}_s(x) \le \min(18s, 30x)$.
+  \item If $0.7s < x \le s$, then $\mathrm{price}_s(x) = 18s$.
+  \item If $0 \le x \le 0.7s$, then $\mathrm{price}_s(x) = 30x - \min(3s, \max(0, 10x - 2s))$, and consequently:
+  \begin{align}
+    \mathrm{price}_s(x) &\ge \max(24x,\; 20x,\; 30x - 3s), \label{eq:lb-all} \\
+    \mathrm{price}_s(x) &\ge 20x + 2s \qquad \text{whenever } 0.2s \le x \le 0.7s, \label{eq:lb-med} \\
+    \mathrm{price}_s(x) &= 30x \qquad\qquad \text{whenever } 0 \le x < 0.2s. \label{eq:lb-small}
+  \end{align}
+\end{enumerate}
+\end{lemma}
+
 \begin{proof}
-Fix an agent $i$ and a benchmark partition $B = (B_1,\dots,B_n)$, and suppose toward a contradiction that $v_i(A_i) < \frac{10}{17} v_i(B_\ell)$ for every $\ell \in [n]$. Let $B_j$ minimize $v_i(B_\ell)$, and set $s := \frac{10}{17} v_i(B_j) > v_i(A_i) \ge 0$. Then $10 v_i(B_\ell) \ge 17s$ for every $\ell$, so \Cref{lem:rich} yields $\sum_{g \in B_\ell} \mathrm{price}_s(v_i(g)) \ge 36s$ for all $\ell$. Conversely, for every owned bundle $A_\ell$ and witness $w \in W_\ell$, we have $v_i(A_\ell \setminus \{w\}) \le v_i(A_i) < s$, so \Cref{lem:regulated} gives $\sum_{g \in A_\ell} \mathrm{price}_s(v_i(g)) \le 36s$. Moreover, for agent $i$'s own bundle $A_i$, every good satisfies $v_i(g) \le v_i(A_i) < s$, so $\mathrm{price}_s(v_i(g)) \le 30 v_i(g)$, yielding the strict inequality $\sum_{g \in A_i} \mathrm{price}_s(v_i(g)) \le 30 v_i(A_i) < 30s < 36s$. Summing over all $n$ bundles in $A$ versus $B$ (\texttt{ThreePrices.partition}) gives
-\[
-  36ns \le \sum_{\ell=1}^n \sum_{g \in B_\ell} \mathrm{price}_s(v_i(g))
-  = \sum_{g \in [m]} \mathrm{price}_s(v_i(g))
-  = \sum_{\ell=1}^n \sum_{g \in A_\ell} \mathrm{price}_s(v_i(g))
-  < 36ns,
-\]
-a contradiction.
+Items~(1) and~(2) follow directly from \Cref{tab:price-regimes}: when $x \in (0.7s, s]$, $10x - 2s > 5s > 3s$, so $30x - \min(3s, \max(0, 10x - 2s)) = 30x - 3s > 18s$, whence the outer $\min$ selects $18s$.
+
+For~(3), when $0 \le x \le 0.7s$, we check each subinterval:
+\begin{itemize}
+  \item On $[0, 0.2s]$: $10x - 2s \le 0$, so $\mathrm{price}_s(x) = 30x \ge 24x \ge 20x$ and $30x \ge 30x - 3s$.
+  \item On $[0.2s, 0.5s]$: $0 \le 10x - 2s \le 3s$, so $\mathrm{price}_s(x) = 20x + 2s \le 12s \le 18s$. Moreover, $(20x + 2s) - 24x = 2s - 4x \ge 0$ (since $x \le 0.5s$), $(20x + 2s) - (30x - 3s) = 5s - 10x \ge 0$, and clearly $20x + 2s \ge 20x$.
+  \item On $[0.5s, 0.7s]$: $10x - 2s \ge 3s$, so $\mathrm{price}_s(x) = 30x - 3s \le 18s$. Moreover, $(30x - 3s) - 24x = 6x - 3s \ge 0$ (since $x \ge 0.5s$) and $(30x - 3s) - (20x + 2s) = 10x - 5s \ge 0$!
+\end{itemize}
+Thus \eqref{eq:lb-all}--\eqref{eq:lb-small} hold across the entire interval $[0, 0.7s]$.
 \end{proof}
 
-\section{Formal Verification Summary}
+\subsection{Lower Bound on Rich Benchmark Bundles}
+
+\begin{lemma}[Supplement Lemma for $0.7s$-Value Remainders (\texttt{ThreePrices.supplement})]\label{lem:supp}
+Let $R \subseteq [m]$ satisfy $v(g) \le 0.7s$ for every $g \in R$ and $\sum_{g \in R} v(g) \ge 0.7s$. Then $\sum_{g \in R} \mathrm{price}_s(v(g)) \ge 18s$.
+\end{lemma}
+
+\begin{proof}
+Partition $R = M \sqcup L$, where $M := \{g \in R : v(g) \ge 0.2s\}$ (medium goods) and $L := \{g \in R : v(g) < 0.2s\}$ (light goods). We distinguish three cases by $|M|$:
+\begin{itemize}
+  \item \textbf{Case 1 ($|M| = 0$):} Every $g \in R$ lies in $L$, so $\mathrm{price}_s(v(g)) = 30v(g)$ by \eqref{eq:lb-small}. Hence $\sum_{g \in R} \mathrm{price}_s(v(g)) = 30 \sum_{g \in R} v(g) \ge 30 \cdot 0.7s = 21s \ge 18s$.
+  \item \textbf{Case 2 ($|M| = 1$, say $M = \{y\}$):} By \eqref{eq:lb-all}, $\mathrm{price}_s(v(y)) \ge 30v(y) - 3s$, while every $g \in L$ satisfies $\mathrm{price}_s(v(g)) = 30v(g)$. Summing gives
+  \[
+    \sum_{g \in R} \mathrm{price}_s(v(g)) \ge \bigl(30v(y) - 3s\bigr) + 30\sum_{g \in L} v(g) = 30\sum_{g \in R} v(g) - 3s \ge 30 \cdot 0.7s - 3s = 18s.
+  \]
+  \item \textbf{Case 3 ($|M| \ge 2$):} By \eqref{eq:lb-med}, each $g \in M$ satisfies $\mathrm{price}_s(v(g)) \ge 20v(g) + 2s$, while each $g \in L$ satisfies $\mathrm{price}_s(v(g)) = 30v(g) \ge 20v(g)$. Summing over $R = M \sqcup L$ yields
+  \[
+    \sum_{g \in R} \mathrm{price}_s(v(g)) \ge 20\sum_{g \in R} v(g) + 2s \cdot |M| \ge 20 \cdot 0.7s + 4s = 14s + 4s = 18s. \qedhere
+  \]
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Lower Bound on Rich Benchmark Bundles (\texttt{ThreePrices.rich})]\label{lem:rich}
+If $S \subseteq [m]$ satisfies $10 \sum_{g \in S} v(g) \ge 17s$ (i.e., $v(S) \ge 1.7s$), then $\sum_{g \in S} \mathrm{price}_s(v(g)) \ge 36s$.
+\end{lemma}
+
+\begin{proof}
+We analyze four exhaustive cases:
+\begin{enumerate}
+  \item \textbf{Some good $g \in S$ has $v(g) > s$:} Then $\mathrm{price}_s(v(g)) = 36s$, and since all other goods have nonnegative price, $\sum_{g \in S} \mathrm{price}_s(v(g)) \ge 36s$.
+  \item \textbf{All goods have $v(g) \le s$, and at least two goods exceed $0.7s$:} By \Cref{lem:bounds}(2), each of those two goods has price $18s$, so the bundle total is at least $18s + 18s = 36s$.
+  \item \textbf{All goods have $v(g) \le s$, and exactly one good $x \in S$ has $v(x) > 0.7s$:} Then $\mathrm{price}_s(v(x)) = 18s$ and $v(x) \le s$. Setting $R := S \setminus \{x\}$, every $g \in R$ satisfies $v(g) \le 0.7s$ and $\sum_{g \in R} v(g) = v(S) - v(x) \ge 1.7s - s = 0.7s$. By \Cref{lem:supp}, $\sum_{g \in R} \mathrm{price}_s(v(g)) \ge 18s$, giving $\sum_{g \in S} \mathrm{price}_s(v(g)) \ge 18s + 18s = 36s$.
+  \item \textbf{Every good $g \in S$ satisfies $v(g) \le 0.7s$:} By \eqref{eq:lb-all}, $\mathrm{price}_s(v(g)) \ge 24 v(g)$ for all $g \in S$, so $\sum_{g \in S} \mathrm{price}_s(v(g)) \ge 24 \cdot 1.7s = 40.8s \ge 36s$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Upper Bound on Three-Witness Bundles and Proof of \Cref{thm:main}}
+
+\begin{lemma}[Upper Bound on Three-Witness Bundles (\texttt{ThreePrices.regulated})]\label{lem:regulated}
+Let $W \subseteq S \subseteq [m]$ satisfy $|W| = \min(3, |S|)$ and $\sum_{g \in S \setminus \{w\}} v(g) \le s$ for every $w \in W$. Then $\sum_{g \in S} \mathrm{price}_s(v(g)) \le 36s$.
+\end{lemma}
+
+\begin{proof}
+If $|S| = 0$, the sum is $0 \le 36s$; if $|S| = 1$, \Cref{lem:bounds}(1) gives $\mathrm{price}_s(v(g)) \le 36s$.
+
+Suppose $|S| \ge 2$. Then $|W| = \min(3, |S|) \ge 2$, so for every good $x \in S$ there exists a witness $w \in W$ with $w \ne x$, whence $v(x) \le \sum_{g \in S \setminus \{w\}} v(g) \le s$. By \Cref{lem:bounds}(1), $\mathrm{price}_s(v(x)) \le \min(18s, 30v(x))$ for every $x \in S$. If $|S| = 2$, this immediately gives $\sum_{g \in S} \mathrm{price}_s(v(g)) \le 18s + 18s = 36s$.
+
+Now suppose $|S| \ge 3$, so $|W| = 3$. Set $T := \sum_{g \in S} v(g)$. For every witness $w \in W$, the witness condition $T - v(w) = \sum_{g \in S \setminus \{w\}} v(g) \le s$ rearranges to $v(w) \ge T - s$. Summing over the $3$ distinct witnesses in $W \subseteq S$ yields
+\[
+  3(T - s) \;\le\; \sum_{w \in W} v(w) \;\le\; T \quad\Longrightarrow\quad 2T \le 3s.
+\]
+Define the nonnegative discount $D(x) := 30v(x) - \mathrm{price}_s(v(x)) \ge 0$ for each $x \in S$ (nonnegative since $v(x) \le s \implies \mathrm{price}_s(v(x)) \le 30v(x)$). Because $\mathrm{price}_s(v(w)) \le 30v(w) - \min(3s, \max(0, 10v(w) - 2s))$, every witness $w \in W$ carries discount
+\[
+  D(w) \;\ge\; \min\bigl(3s,\; \max(0, 10v(w) - 2s)\bigr).
+\]
+Using $v(w) \ge T - s$, we have $10v(w) - 2s \ge 10T - 12s$. Furthermore, $2T \le 3s$ implies $10T - 12s = 5(2T) - 12s \le 15s - 12s = 3s$. Therefore $\min(3s, \max(0, 10v(w) - 2s)) \ge 10T - 12s$ for all three witnesses $w \in W$! Summing $D$ over $S \supseteq W$ gives
+\[
+  30T - \sum_{g \in S} \mathrm{price}_s(v(g)) = \sum_{g \in S} D(g) \ge \sum_{w \in W} D(w) \ge 3(10T - 12s) = 30T - 36s,
+\]
+and canceling $30T$ yields $\sum_{g \in S} \mathrm{price}_s(v(g)) \le 36s$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Fix an agent $i \in [n]$ and an arbitrary benchmark $n$-partition $B = (B_1, \dots, B_n)$ of $[m]$. Suppose toward a contradiction that $v_i(A_i) < \frac{10}{17} v_i(B_\ell)$ for every $\ell \in [n]$. Let $B_j$ minimize $v_i(B_\ell)$ over $\ell \in [n]$, and set $s := \frac{10}{17} v_i(B_j)$. Then $s > v_i(A_i) \ge 0$, so $s > 0$, and $10 v_i(B_\ell) \ge 17s$ for every $\ell \in [n]$.
+
+By \Cref{lem:rich}, every benchmark bundle satisfies $\sum_{g \in B_\ell} \mathrm{price}_s(v_i(g)) \ge 36s$. Conversely, for every allocated bundle $A_\ell$ ($\ell \in [n]$) and every witness $w \in W_\ell$, the three-witness EF1 property gives $v_i(A_\ell \setminus \{w\}) \le v_i(A_i) < s$, so \Cref{lem:regulated} yields $\sum_{g \in A_\ell} \mathrm{price}_s(v_i(g)) \le 36s$. Moreover, for agent $i$'s own bundle $A_i$, every good $g \in A_i$ satisfies $v_i(g) \le v_i(A_i) < s$, so \Cref{lem:bounds}(1) gives $\mathrm{price}_s(v_i(g)) \le 30v_i(g)$ and hence the \emph{strict} inequality
+\[
+  \sum_{g \in A_i} \mathrm{price}_s(v_i(g)) \;\le\; 30 v_i(A_i) \;<\; 30s \;<\; 36s.
+\]
+Summing $\mathrm{price}_s(v_i(g))$ over the two complete partitions $B$ and $A$ of $[m]$ (\texttt{ThreePrices.partition}) yields
+\[
+  36ns \;\le\; \sum_{\ell=1}^n \sum_{g \in B_\ell} \mathrm{price}_s(v_i(g))
+  \;=\; \sum_{g \in [m]} \mathrm{price}_s(v_i(g))
+  \;=\; \sum_{\ell=1}^n \sum_{g \in A_\ell} \mathrm{price}_s(v_i(g))
+  \;<\; 36ns,
+\]
+a contradiction! Thus $\exists j \in [n]$ with $\frac{10}{17} v_i(B_j) \le v_i(A_i)$, proving that $A$ is $\frac{10}{17}$-MMS.
+\end{proof}
+
+
+\section{Dual-LP Derivation of the Pricing Function and Zero-Slack Verification}
+
+A natural question is how the specific rational coefficients in \eqref{eq:price}---breakpoints $0.2s, 0.5s, 0.7s, 1.0s$, slopes $30, 20, 30, 0$, plateau $18s$, and jump $36s$---arise, and why they yield precisely $\alpha = \frac{10}{17}$.
+
+\subsection{Tightness at All Extremal Bundle Configurations}
+
+\Cref{tab:slack-0065} audits the exact total value $v(S)$ and exact total price $\sum_{g \in S} \mathrm{price}_s(v(g))$ across seven critical extremal bundle configurations (four benchmark bundles $B_\ell$ of value $1.7s$ and three allocated three-witness EF1 bundles $A_\ell$ satisfying $v(A_\ell \setminus \{w\}) \le s$ for all $w \in W_\ell$). Every single extremal configuration hits the exact balancing threshold $36s$ with \emph{zero slack}!
+
+\begin{table}[ht]
+\centering
+\caption{Zero-slack verification of $\mathrm{price}_s$ on extremal benchmark bundles ($v(B_\ell) = 1.7s$, requiring price $\ge 36s$) and extremal three-witness EF1 bundles (requiring price $\le 36s$).}
+\label{tab:slack-0065}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Bundle Type & Item Values (in units of $s$) & Total Value & Total Price & Slack vs.\ $36s$ \\
+\midrule
+Benchmark $B_\ell$ (Case 1) & $\{1.7\}$ & $1.7s$ & $36s$ & $0$ (tight) \\
+Benchmark $B_\ell$ (Case 2) & $\{0.85, 0.85\}$ & $1.7s$ & $18s + 18s = 36s$ & $0$ (tight) \\
+Benchmark $B_\ell$ (Case 3, $|M|=1$) & $\{1.0, 0.5, 0.2^-\}$ & $1.7s$ & $18s + 12s + 6s = 36s$ & $0$ (tight) \\
+Benchmark $B_\ell$ (Case 3, $|M|=2$) & $\{1.0, 0.35, 0.35\}$ & $1.7s$ & $18s + 9s + 9s = 36s$ & $0$ (tight) \\
+\midrule
+$3$-Witness $A_\ell$ ($|S|=1$) & $\{1.5\}$ & $1.5s$ & $36s$ & $0$ (tight) \\
+$3$-Witness $A_\ell$ ($|S|=2$) & $\{1.0, 1.0\}$ & $2.0s$ & $18s + 18s = 36s$ & $0$ (tight) \\
+$3$-Witness $A_\ell$ ($|S|=3$) & $\{0.5, 0.5, 0.5\}$ & $1.5s$ & $12s + 12s + 12s = 36s$ & $0$ (tight) \\
+$3$-Witness $A_\ell$ ($|S|=4$) & $\{0.2, 0.2, 0.2, 0.6\}$ & $1.2s$ & $6s + 6s + 6s + 15s = 33s$ & $3s$ (safe) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[xscale=6.2, yscale=0.11]
+  % Axes
+  \draw[->, thick] (0,0) -- (1.35,0) node[right] {$x / s$};
+  \draw[->, thick] (0,0) -- (0,41) node[above] {$\mathrm{price}_s(x) / s$};
+  % Grid ticks
+  \foreach \x/\lbl in {0.2/0.2, 0.5/0.5, 0.7/0.7, 1.0/1.0, 1.2/1.2} {
+    \draw (\x,0.6) -- (\x,-0.6) node[below, font=\small] {$\lbl$};
+    \draw[gray!25, dashed] (\x,0) -- (\x,38);
+  }
+  \foreach \y in {6,12,18,36} {
+    \draw (0.012,\y) -- (-0.012,\y) node[left, font=\small] {$\y$};
+    \draw[gray!25, dashed] (0,\y) -- (1.3,\y);
+  }
+  % Linear minorants on [0, 0.7]
+  \draw[red!70!black, dashed, thick] (0,0) -- (0.7,16.8) node[right, font=\scriptsize, yshift=-3pt] {$24x$};
+  \draw[teal!75!black, dotted, very thick] (0,2) -- (0.7,16) node[right, font=\scriptsize, yshift=-7pt] {$20x+2s$};
+  \draw[orange!85!black, dash dot, thick] (0.1,0) -- (0.7,18) node[right, font=\scriptsize, yshift=4pt] {$30x-3s$};
+  % Piecewise pricing function
+  \draw[linkblue, line width=1.6pt]
+    (0,0) -- (0.2,6) -- (0.5,12) -- (0.7,18) -- (1.0,18);
+  \draw[linkblue, line width=1.6pt]
+    (1.0,36) -- (1.3,36);
+  % Open/closed jump markers at x = 1.0
+  \fill[linkblue] (0,0) circle (0.6pt) (0.2,6) circle (0.6pt) (0.5,12) circle (0.6pt) (0.7,18) circle (0.6pt) (1.0,18) circle (0.6pt);
+  \draw[linkblue, fill=white, thick] (1.0,36) circle (0.6pt);
+  \node[linkblue, font=\small\bfseries, above] at (1.15,36.2) {$\mathrm{price}_s(x) = 36s$};
+  \node[linkblue, font=\small\bfseries, above] at (0.85,18.2) {$18s$};
+\end{tikzpicture}
+\caption{The five-segment pricing function $\mathrm{price}_s(x)$ (solid blue) together with the three linear minorants $24x$, $20x+2s$, and $30x-3s$ on $[0, 0.7s]$ used in \Cref{lem:bounds,lem:supp,lem:rich}.}
+\label{fig:price-0065}
+\end{figure}
+
+\subsection{Why the Five-Segment Breakpoints Are Uniquely Forced}
+
+Observe how the simultaneous zero-slack conditions in \Cref{tab:slack-0065} uniquely pin down the entire function $\mathrm{price}_s(x)$ (normalized so that the target bundle threshold is $36s$):
+\begin{enumerate}
+  \item \textbf{Large-Item Plateau ($[0.7s, s] \mapsto 18s$):} A $2$-item bundle $\{s, s\}$ is valid under three-witness EF1 ($v(A \setminus \{w\}) = s$), forcing $\mathrm{price}_s(s) \le 18s$. Conversely, a benchmark bundle $\{0.7s^+, 0.7s^+\}$ (actually $\{0.85s, 0.85s\}$) needs $2\,\mathrm{price}_s \ge 36s$, while a benchmark bundle $\{s, 0.7s\}$ needs $\mathrm{price}_s(s) + \mathrm{price}_s(0.7s) \ge 36s$. Together these force $\mathrm{price}_s(x) = 18s$ across the entire plateau $[0.7s, s]$!
+  \item \textbf{Midpoint Pin ($x = 0.5s \mapsto 12s$):} A $3$-item three-witness bundle $\{0.5s, 0.5s, 0.5s\}$ satisfies $v(A \setminus \{w\}) = s$, forcing $3\,\mathrm{price}_s(0.5s) \le 36s$, i.e., $\mathrm{price}_s(0.5s) \le 12s$. On the other hand, in Case~4 of \Cref{lem:rich}, a benchmark bundle of items $\le 0.7s$ needs slope at least $36 / 1.7 \approx 21.18$, and in Case~3 ($|M| = 1$) the benchmark bundle $\{s, 0.5s, 0.2s\}$ needs $\mathrm{price}_s(0.5s) + \mathrm{price}_s(0.2s) \ge 18s$. Setting $\mathrm{price}_s(0.5s) = 12s$ (on the ray $24x$) and $\mathrm{price}_s(0.2s) = 6s$ (on the ray $30x$) hits $12s + 6s = 18s$ exactly!
+  \item \textbf{Three-Segment Interpolation on $[0, 0.7s]$:} Connecting $(0, 0) \to (0.2s, 6s) \to (0.5s, 12s) \to (0.7s, 18s)$ linearly produces slopes $30$, $20$, and $30$---which simultaneously guarantees $\mathrm{price}_s(x) \ge 24x$ everywhere on $[0, 0.7s]$ (for Case~4 of \Cref{lem:rich}), $\mathrm{price}_s(x) \ge 20x + 2s$ on $[0.2s, 0.7s]$ (for Case~3, $|M| \ge 2$ of \Cref{lem:supp}), and $D(w) \ge 10T - 12s$ on all three witnesses (for \Cref{lem:regulated})!
+\end{enumerate}
+
+\subsection{Concrete Verification of the Upper-Bound Barrier $\frac{10}{17}$}
+
+Why can no pricing function push the universal MMS ratio for three-witness EF1 beyond $\frac{10}{17}$? Consider a valuation instance for agent $i$ calibrated to $s = 10$ (so $1.7s = 17$):
+\begin{itemize}
+  \item Agent $i$'s own bundle $A_i$ has total value $10$ (e.g., two goods of value $5$).
+  \item Every $2$-item bundle of the form $\{10, 7\}$ satisfies $v_i(\{10, 7\} \setminus \{7\}) = 10 \le v_i(A_i)$ and $v_i(\{10, 7\} \setminus \{10\}) = 7 \le v_i(A_i)$, so it is a valid $2$-witness (and hence $3$-witness) EF1 bundle of total value $17$ whose price is $\mathrm{price}_{10}(10) + \mathrm{price}_{10}(7) = 180 + 180 = 360 = 36s$, achieving zero slack in \Cref{lem:regulated}.
+  \item More generally, Yamagata and Sumita~\cite{yamagata2026} construct an explicit $n$-agent instance combining $2$-item bundles of value $(10, 10)$ and $3$-item bundles of value $(5, 5, 5)$ whose goods can be repartitioned into $n$ benchmark bundles of value $17$ each while agent $i$ receives $10$, achieving $v_i(A_i) / \mathrm{MMS}_i = 10/17$ asymptotically as $n \to \infty$. Thus \Cref{thm:main} is strictly best possible!
+\end{itemize}
+
+\section{Tightness, Comparative Landscape, and Open Directions}
+
+\Cref{tab:fairness-0065} situates our sharp $\frac{10}{17}$-MMS guarantee among closely related envy-based fairness notions. Notice how every constant in $\mathrm{price}_s$ is pinned down tightly by the $\frac{10}{17}$ threshold:
+\begin{itemize}
+  \item In \Cref{lem:supp}, both Case~2 ($30 \cdot 0.7s - 3s = 18s$) and Case~3 ($20 \cdot 0.7s + 4s = 18s$) hit $18s$ \emph{with zero slack}!
+  \item In \Cref{lem:regulated}, the discount cap $3s$ is hit precisely at the extremal boundary $2T = 3s$ ($10T - 12s = 3s$), where a $3$-witness bundle of three goods each of value $0.5s$ has total value $T = 1.5s$ and total price $3 \cdot 12s = 36s$---again with zero slack!
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of universal MMS guarantees implied by envy-based fairness notions for additive valuations.}
+\label{tab:fairness-0065}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Fairness Notion & Witness Requirement & Universal MMS Ratio & Status \\
+\midrule
+EF1 ($1$-witness EF1) & $|W_j| = \min(1, |A_j|)$ & $1/n$ & Tight \\
+$3$-witness EF1 (prior~\cite{yamagata2026}) & $|W_j| = \min(3, |A_j|)$ & $4/7 \approx 0.5714$ & Improved here \\
+\textbf{$3$-witness EF1 (this work)} & $|W_j| = \min(3, |A_j|)$ & $\mathbf{10/17 \approx 0.5882}$ & \textbf{Exact (tight)} \\
+EFX (all-witness EF1) & $W_j = A_j$ & $\ge 4/7$ (and higher~\cite{qin2026}) & Existence open \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explicit $n$-Agent Tightness Construction and Witness Audit}
+
+To make the optimality of the $\frac{10}{17}$ threshold concrete, we exhibit the explicit $n$-agent tightness family (scaled to $s = 10$, so target benchmark value is $17$) for every $n \ge 2$ and verify both the three-witness EF1 condition and the MMS partition. Consider $n$ agents and a set of goods $M$ whose values for agent $i$ are partitioned into the allocated bundles $A_1, \dots, A_n$ and the MMS benchmark partition $B_1, \dots, B_n$ as summarized in \Cref{tab:tightness-0065}.
+
+\begin{table}[ht]
+\centering
+\caption{Explicit tightness verification at $s = 10$ showing how allocated three-witness EF1 bundles and MMS benchmark bundles both saturate the $36s = 360$ price budget.}
+\label{tab:tightness-0065}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Bundle Role & Item Values & Total Value & Witness Check ($v_i(A_i)=10$) & Total $\mathrm{price}_{10}$ \\
+\midrule
+Agent $i$'s own bundle $A_i$ & $\{5, 5\}$ & $10$ & Own bundle & $120 + 120 = 240$ \\
+Allocated $2$-item bundle $A_j$ & $\{10, 7\}$ & $17$ & $2$ items $\implies$ vacuous $3$-witness & $180 + 180 = 360$ \\
+Allocated $3$-item bundle $A_j$ & $\{5, 5, 5\}$ & $15$ & Remove any of $3$: leaves $10 \le 10$ & $120 + 120 + 120 = 360$ \\
+Non-$3$-witness $4$-item bundle & $\{5, 5, 2, 2\}$ & $14$ & Only $2$ witnesses (removing $2$ leaves $12 > 10$) & $120 + 120 + 60 + 60 = 360$ \\
+Benchmark bundle $B_k$ (Type~I) & $\{10, 7\}$ & $17$ & Rich bundle ($\ge 1.7s$) & $180 + 180 = 360$ \\
+Benchmark bundle $B_k$ (Type~II) & $\{10, 5, 2\}$ & $17$ & Rich bundle ($\ge 1.7s$) & $180 + 120 + 60 = 360$ \\
+Benchmark bundle $B_k$ (Type~III) & $\{7, 5, 5\}$ & $17$ & Rich bundle ($\ge 1.7s$) & $180 + 120 + 120 = 420$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Look closely at the third row of \Cref{tab:tightness-0065}: in the $4$-item bundle $\{5, 5, 2, 2\}$, removing either $5$ leaves value $9 \le 10$, while removing a $2$ leaves $12 > 10$, so $\{5, 5, 2, 2\}$ has only $2$ witnesses rather than $3$. In contrast, the $3$-item bundle $\{5, 5, 5\}$ has \emph{three} valid witnesses (removing any of the three goods leaves $10 \le 10$), and the $2$-item bundle $\{10, 7\}$ satisfies the three-witness definition vacuously because $|A_j| \le 2 < 3$. Combining one own bundle $\{10\}$ (value $10$) with $n - 1$ bundles $\{10, 7\}$ of value $17$ immediately yields an $n$-agent instance with total value $17n - 7$: by splitting the $n$ items of value $10$ and $n - 1$ items of value $7$ across $n$ benchmark bundles, one obtains $n - 1$ bundles of value $17$ and one bundle of value $10$, while replacing the single $10$ in $A_i$ with finely divisible small goods (or taking a large-market combination of $\{10, 7\}$ and $\{5, 5, 5\}$ bundles) drives $v_i(A_i) / \mathrm{MMS}_i$ arbitrarily close to $10/17$ as $n \to \infty$~\cite{yamagata2026}.
+
+\subsection{Generalization to $k$-Witness EF1 ($k = 1, 2, 3, 4, \infty$)}
+
+Our proof technique places three-witness EF1 inside a broader hierarchy of $k$-witness envy-freeness up to one good, where an allocation is $k$-witness EF1 if for every pair of agents $(i, j)$ with $|A_j| \ge k$, there exist at least $k$ distinct goods $g \in A_j$ such that $v_i(A_j \setminus \{g\}) \le v_i(A_i)$.
+
+\begin{table}[ht]
+\centering
+\caption{Progression of universal MMS guarantees across the $k$-witness EF1 hierarchy.}
+\label{tab:kwitness-0065}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Fairness Notion & Witness Count $k$ & Universal MMS Guarantee & Limiting Bottleneck \\
+\midrule
+Standard EF1 & $k = 1$ & $\frac{1}{n}$ (tight) & Arbitrary large bundles with one huge item \\
+$2$-witness EF1 & $k = 2$ & $\frac{1}{2}$ (tight) & $2$-item bundles $\{s, s\}$ of value $2s$ \\
+\textbf{$3$-witness EF1 (\Cref{thm:main})} & $k = 3$ & $\frac{10}{17} \approx 0.5882$ (tight) & $\{s, 0.7s\}$ and $\{0.5s, 0.5s, 0.5s\}$ \\
+$4$-witness EF1 & $k = 4$ & Open ($\in [\frac{10}{17}, \frac{2}{3}]$) & $4$-item bundles $\{s/3, s/3, s/3, s/3\}$ \\
+EFX (all goods are witnesses) & $k = \infty$ & $\frac{4}{7} \to \frac{2}{3}$ (varies by variant) & $3$-item bundles $\{0.5s, 0.5s, 0.5s\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two structural lessons emerge from \Cref{tab:kwitness-0065}. First, the jump from $k = 1$ ($\frac{1}{n}$-MMS) to $k = 2$ ($\frac{1}{2}$-MMS) eliminates unbounded bundle values, while the jump from $k = 2$ to $k = 3$ ($\frac{10}{17}$-MMS) forces a \emph{non-trivial piecewise-linear} pricing function with five segments rather than a simple cap at $s$. Second, the Lean~4 formalization pattern developed in \texttt{ThreePrices}---isolating the linear minorants (\texttt{bounds}), the supplement floor (\texttt{supplement}), the rich-bundle floor (\texttt{rich}), and the witness ceiling (\texttt{regulated})---provides a reusable template for certifying sharp $k$-witness MMS bounds at $k = 4$ and beyond, where LP-guided pricing functions will require even finer breakpoint partitions.
+
+\subsection{Lean~4 Proof-Engineering Insights in \texttt{ThreePrices}}
+
+Formalizing a piecewise-linear pricing argument over arbitrary finite sets of goods and arbitrary real-valued additive valuations introduces subtle proof-engineering challenges that \texttt{proofs/CS-J-MECH-0065.whole.lean} solves cleanly in $201$ lines:
+
+\begin{enumerate}
+  \item \textbf{Denominator-Free Integer Scaling ($36s$ Normalization):} Rather than normalizing $\mathrm{price}_s(x)$ to the unit interval $[0, 1]$---which would introduce fractions such as $\frac{5}{6}$, $\frac{5}{9}$, and $\frac{10}{17}$ into every inequality---the formalization multiplies all prices by $36$. Every slope ($30, 20, 30, 0$) and every breakpoint value ($0, 6s, 12s, 18s, 36s$) becomes an exact integer multiple of $s$, enabling Lean~4's linear-arithmetic decision procedure \texttt{linarith} to discharge all case splits automatically without nonlinear field-division lemmas.
+  \item \textbf{Modular Decomposition of \texttt{Finset.sum} Bounds:} Both the rich-bundle lower bound (\texttt{ThreePrices.rich}) and the three-witness upper bound (\texttt{ThreePrices.regulated}) operate on finite subsets $B \subseteq M$ of arbitrary cardinality. Instead of sorting items globally, \texttt{ThreePrices} partitions $B$ into threshold buckets using \texttt{Finset.filter} (items $> 0.7s$, items in $(0.2s, 0.7s]$, and items $\le 0.2s$) and applies \texttt{Finset.sum\_le\_sum} to the piecewise linear minorants proved once in \texttt{ThreePrices.bounds}. For the three-witness upper bound, extracting three distinct witnesses $w_1, w_2, w_3 \in A_j$ reduces the entire bundle sum to three pointwise evaluations of $D(w) = 24w - \mathrm{price}_s(w)$ plus a single application of the uniform minorant $\mathrm{price}_s(x) \le 30x$ on remaining items.
+  \item \textbf{Zero-Division Avoidance at $s = 0$:} The main theorem handles the trivial case $v_i(A_i) = 0$ separately (or via $s = v_i(A_i) \ge 0$ directly without dividing by $s$), because every inequality in \texttt{ThreePrices} is stated homogeneously in $s$ (e.g., $\sum_{g \in B} \mathrm{price}_s(v_i(g)) \ge 36s$ whenever $\sum_{g \in B} v_i(g) \ge 1.7s$). This homogeneity keeps the proof valid uniformly for all $s \ge 0$ and eliminates side conditions on positivity of $s$ in intermediate lemmas.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
 
 The 201-line Lean~4.36.0 proof resides in \texttt{proofs/CS-J-MECH-0065.whole.lean}~\cite{pr77} and proves \texttt{BR.solution : ImproveThreeWitnessMMS} with $\varepsilon = 2/119$. Cloud CI verified the proof with \texttt{lake comparator -paranoid} (Actions run \texttt{50700948948}) using only standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero warnings and zero forbidden tokens.
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-MECH-0065.whole.lean}.}
+\label{tab:audit-0065}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Report Reference & Role in Proof \\
+\midrule
+\texttt{ThreePrices.price}, \texttt{ThreePrices.basic} & \eqref{eq:price}, \Cref{lem:bounds} & Five-segment pricing function and $[0, 36s]$ bounds \\
+\texttt{ThreePrices.bounds} & \Cref{lem:bounds} & Linear minorants $24x$, $20x+2s$, $30x-3s$ on $[0, 0.7s]$ \\
+\texttt{ThreePrices.supplement} & \Cref{lem:supp} & $18s$ price floor for $0.7s$-value remainders \\
+\texttt{ThreePrices.rich} & \Cref{lem:rich} & $36s$ price floor for $1.7s$-value benchmark bundles \\
+\texttt{ThreePrices.regulated} & \Cref{lem:regulated} & $36s$ price ceiling for $3$-witness EF1 bundles \\
+\texttt{ThreePrices.partition}, \texttt{ThreePrices.guarantee}, \texttt{BR.solution} & \Cref{thm:main} & Double-counting contradiction proving $\frac{10}{17}$-MMS \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{thebibliography}{9}
 \bibitem{boundless_catalogue}

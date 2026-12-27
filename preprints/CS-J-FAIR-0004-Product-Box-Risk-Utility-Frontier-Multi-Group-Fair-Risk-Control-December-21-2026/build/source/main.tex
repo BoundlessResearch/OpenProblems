@@ -6,24 +6,33 @@
 \usepackage{lmodern}
 \usepackage{microtype}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{booktabs}
+\usepackage{booktabs,array,multirow}
 \usepackage{enumitem}
 \usepackage{needspace}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
 \definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{boxbg}{RGB}{246,248,251}
+\definecolor{accentborder}{RGB}{60,100,145}
 \usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
 \usepackage[nameinlink,noabbrev]{cleveref}
 
 \pdftrailerid{}
 
-\newtheorem{theorem}{Theorem}
+\newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{corollary}[theorem]{Corollary}
 \theoremstyle{definition}
 \newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
 \theoremstyle{remark}
 \newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
 
 \title{Exact Product-Box Risk-Utility Frontier for Multi-Group Fair Risk Control}
 \author{Boundless Research Team\thanks{%
@@ -39,60 +48,160 @@ This automated technical report documents machine-checked verification under the
 \maketitle
 
 \begin{abstract}
-We present a machine-checked characterization of the risk--utility Pareto frontier for multi-group fair risk control under $0$-$1$ loss, catalogued as \texttt{CS-J-FAIR-0004} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}. Consider $k \in \mathbb{N}$ demographic groups where each group $a \in \{0,\dots,k-1\}$ is characterized by a posterior probability law $\mu_a$ supported on $[0,1]$, representing the distribution of $\eta_a(X) = \mathbb{P}(Y = 1 \mid X, A = a)$. A per-group randomized classifier is a tuple of measurable acceptance rules $\alpha_a : \mathbb{R} \to [0,1]$, incurring group-wise $0$-$1$ risk $R_a(\alpha) = \int_0^1 \bigl(\alpha_a(t)(1-t) + (1-\alpha_a(t))t\bigr)\,d\mu_a(t)$ with Bayes risk $R_a^* = \int_0^1 \min(t, 1-t)\,d\mu_a(t)$. We prove that the set of achievable group risk vectors equals the exact Cartesian product box $\prod_{a=0}^{k-1} [R_a^*, 1 - R_a^*]$, and that every feasible group-wise risk-control constraint $R_a(\alpha) \le b_a$ is simultaneously met by the Bayes-optimal threshold rule $\alpha_{\min}(t) = \mathbf{1}_{t \ge 1/2}$. Consequently, the price of multi-group risk control is identically zero. The Lean~4.36.0 proof (\texttt{BR.solution}) was contributed in pull request~\#243~\cite{pr243} and verified in cloud CI by \texttt{lake comparator -paranoid}.
+We present a complete, machine-checked Lean~4 characterization of the risk--utility Pareto frontier for multi-group fair risk control under $0$-$1$ loss, catalogued as \texttt{CS-J-FAIR-0004} in the Boundless Research OpenProblems catalogue~\cite{boundless_catalogue}. Consider $k \in \mathbb{N}$ demographic groups where each group $a \in \{0,\dots,k-1\}$ is characterized by a Borel probability measure $\mu_a$ supported on $[0,1]$, representing the law of the posterior probability $\eta_a(X) = \mathbb{P}(Y = 1 \mid X, A = a)$. A per-group randomized classifier is a tuple of measurable acceptance rules $\alpha_a : \mathbb{R} \to [0,1]$, incurring group-wise $0$-$1$ risk $R_a(\alpha) = \int_{\mathbb{R}} \bigl(\alpha_a(t)(1-t) + (1-\alpha_a(t))t\bigr)\,d\mu_a(t)$ with Bayes risk $R_a^* = \int_{\mathbb{R}} \min(t, 1-t)\,d\mu_a(t)$. We prove that the set of achievable group risk vectors equals the exact Cartesian product box $\prod_{a=0}^{k-1} [R_a^*, 1 - R_a^*]$, and that every feasible system of group-wise risk-control constraints $R_a(\alpha) \le b_a$ is simultaneously attained at the componentwise minimum by the group-independent Bayes threshold rule $\alpha_{\min}(t) = \mathbf{1}_{t \ge 1/2}$. Consequently, the price of multi-group risk control under per-group rules is identically zero. We accompany the Bochner-integral formalization with a geometric visualization of the risk box, closed-form analytical examples across continuous and degenerate posterior laws, a contrast with coupled fairness constraints (demographic parity and equalized odds), and a declaration-level Lean~4 audit.
 \end{abstract}
 
-\section{Introduction}
+\section{Introduction and Problem Significance}
 
-In algorithmic fairness and distribution-free uncertainty quantification, multi-group risk control requires a decision rule to simultaneously satisfy upper bounds $R_a(\alpha) \le b_a$ on the expected loss across $k$ protected or intersecting subpopulations. A fundamental question is whether enforcing simultaneous risk bounds across multiple groups forces a Pareto trade-off between groups or degrades overall utility relative to unconstrained Bayes-optimal classification.
+In algorithmic fairness, trustworthy machine learning, and distribution-free uncertainty quantification, \emph{multi-group risk control} requires a predictive decision rule to simultaneously satisfy upper bounds $R_a(\alpha) \le b_a$ on the expected loss across $k$ demographic or intersecting subpopulations $a \in \{0, \dots, k-1\}$. A recurring structural question in fair classification is whether enforcing simultaneous risk bounds across multiple groups induces an unavoidable Pareto trade-off---improving one group's error rate only by degrading another's---or forces a strictly positive ``price of fairness'' relative to unconstrained Bayes-optimal prediction.
 
-Entry \texttt{CS-J-FAIR-0004}~\cite{boundless_catalogue} formalizes this problem in the Lean module \texttt{Boundless.Problems.Fair.RiskControlBox} for arbitrary finite group count $k \in \mathbb{N}$ under $0$-$1$ classification loss when per-group rules are permitted. Because the $0$-$1$ risk of any measurable classifier on group $a$ depends on the feature distribution only through the posterior probability $\eta_a(X) = \mathbb{P}(Y=1 \mid X, A=a)$, each group is modeled by a Borel probability measure $\mu_a$ on $\mathbb{R}$ with $\mu_a([0,1]^c) = 0$ (\texttt{Population}), and a decision rule is a family of measurable maps $\alpha_a : \mathbb{R} \to [0,1]$ (\texttt{Rule}).
-
-\section{Model and Main Theorem}
-
-\begin{definition}[Group Risk and Bayes Risk]
-For a population $P = (\mu_a)_{a \in \mathrm{Fin}\,k}$ and a rule $r = (\alpha_a)_{a \in \mathrm{Fin}\,k}$, define the \emph{group risk} and \emph{Bayes risk} of group $a$ by
+Entry \texttt{CS-J-FAIR-0004}~\cite{boundless_catalogue} formalizes this benchmark in Lean~4 under \texttt{Boundless.Problems.Fair.\allowbreak RiskControlBox} for an arbitrary finite number of groups $k \in \mathbb{N}$ under $0$-$1$ classification loss when per-group randomized decision rules are permitted. By the law of iterated expectations, the $0$-$1$ classification risk of any measurable randomized classifier $\hat{Y} \in \{0, 1\}$ with acceptance probability $\alpha_a(t) = \mathbb{P}(\hat{Y} = 1 \mid \eta_a(X) = t, A = a)$ depends on the feature distribution of group $a$ solely through the one-dimensional pushforward law $\mu_a$ of the posterior probability $\eta_a(X) = \mathbb{P}(Y = 1 \mid X, A = a)$ supported on $[0, 1]$:
 \[
-  R_a(r) := \int_{\mathbb{R}} \bigl(\alpha_a(t)(1-t) + (1 - \alpha_a(t))t\bigr)\,d\mu_a(t),
-  \qquad
-  R_a^* := \int_{\mathbb{R}} \min(t, 1-t)\,d\mu_a(t).
+  \mathbb{P}\bigl(\hat{Y} \ne Y \mid A = a\bigr)
+  = \mathbb{E}\Bigl[\alpha_a(\eta_a(X))(1 - \eta_a(X)) + \bigl(1 - \alpha_a(\eta_a(X))\bigr)\eta_a(X) \;\Big|\; A = a\Bigr].
 \]
+Thus each group $a \in \operatorname{Fin} k$ is modeled measure-theoretically by a Borel probability measure $\mu_a$ on $\mathbb{R}$ satisfying $\mu_a([0,1]^c) = 0$ (\texttt{Population}), and a per-group classifier is a tuple of measurable functions $\alpha_a : \mathbb{R} \to [0,1]$ (\texttt{Rule}). In this report, we present the complete, machine-checked Lean~4 proof authored by Shaowei Wang (\texttt{@ShaoweiWangGZHU}) in pull request~\#243~\cite{pr243}, establishing both the exact product-box geometry of the achievable risk region and the zero-price simultaneous Bayes-attainment theorem.
+
+\section{Formal Model, Notation, and Main Theorem}
+
+We work in Mathlib's Borel measure theory and Bochner integration framework on $\mathbb{R}$.
+
+\begin{definition}[Population, Decision Rule, Group Risk, and Bayes Risk]\label{def:risk-0004}
+Fix $k \in \mathbb{N}$.
+\begin{itemize}
+  \item A \emph{$k$-group population} $P = (\mu_a)_{a \in \operatorname{Fin} k} \in \texttt{Population } k$ assigns to each group $a$ a probability measure $\mu_a$ on $(\mathbb{R}, \mathcal{B}(\mathbb{R}))$ supported on $[0, 1]$, i.e., $\mu_a([0,1]^c) = 0$.
+  \item A \emph{randomized decision rule} $r = (\alpha_a)_{a \in \operatorname{Fin} k} \in \texttt{Rule } k$ assigns to each group $a$ a Borel-measurable function $\alpha_a : \mathbb{R} \to \mathbb{R}$ satisfying $0 \le \alpha_a(t) \le 1$ for all $t \in \mathbb{R}$.
+  \item For $a \in \operatorname{Fin} k$, define the \emph{group-$a$ $0$-$1$ risk} $R_a(r)$ and \emph{group-$a$ Bayes risk} $R_a^*$ by
+  \begin{align}
+    R_a(r) &:= \int_{\mathbb{R}} \bigl(\alpha_a(t)(1 - t) + (1 - \alpha_a(t))t\bigr)\,d\mu_a(t), \label{eq:grisk} \\
+    R_a^* &:= \int_{\mathbb{R}} \min(t, 1 - t)\,d\mu_a(t). \label{eq:brisk}
+  \end{align}
+\end{itemize}
 \end{definition}
 
-\begin{theorem}[Product-Box Frontier and Zero Price of Risk Control, \texttt{goal\_proved}]\label{thm:main}
-For every $k \in \mathbb{N}$ and every population $P = (\mu_a)_{a \in \mathrm{Fin}\,k}$:
-\begin{enumerate}[leftmargin=2em]
-  \item \textbf{Exact Product Box:} The image of the risk map $r \mapsto (R_a(r))_{a \in \mathrm{Fin}\,k}$ over all measurable rules $r \in \texttt{Rule}\,k$ is
-  \[
-    \bigl\{\, (R_a(r))_{a \in \mathrm{Fin}\,k} \mid r \in \texttt{Rule}\,k \,\bigr\}
-    \;=\; \prod_{a \in \mathrm{Fin}\,k} \bigl[R_a^*,\; 1 - R_a^*\bigr].
-  \]
-  \item \textbf{Simultaneous Bayes Attainment:} For every target bound vector $b : \mathrm{Fin}\,k \to \mathbb{R}$, if there exists any rule $r \in \texttt{Rule}\,k$ satisfying $R_a(r) \le b_a$ for all $a$, then there exists a rule $r^*$ (namely the group-independent Bayes threshold rule) satisfying $R_a(r^*) = R_a^* \le b_a$ for all $a \in \mathrm{Fin}\,k$.
+Note that $0 \le \min(t, 1-t) \le \frac{1}{2}$ for all $t \in [0, 1]$, so integrating against the probability measure $\mu_a$ immediately gives $0 \le R_a^* \le \frac{1}{2} \le 1 - R_a^* \le 1$; hence every interval $[R_a^*, 1 - R_a^*]$ is nonempty and symmetric around $\frac{1}{2}$.
+
+\begin{theorem}[Product-Box Frontier and Zero Price of Risk Control (\texttt{goal\_proved}, \texttt{BR.solution})]\label{thm:main}
+For every $k \in \mathbb{N}$ and every population $P = (\mu_a)_{a \in \operatorname{Fin} k} \in \texttt{Population } k$:
+\begin{enumerate}
+  \item \textbf{Exact Product-Box Characterization:} The set of all achievable group risk vectors over $\texttt{Rule } k$ equals the exact Cartesian product box
+  \begin{equation}\label{eq:box}
+    \Bigl\{\, \bigl(R_a(r)\bigr)_{a \in \operatorname{Fin} k} \;\Big|\; r \in \texttt{Rule } k \,\Bigr\}
+    \;=\; \prod_{a \in \operatorname{Fin} k} \bigl[R_a^*,\; 1 - R_a^*\bigr].
+  \end{equation}
+  \item \textbf{Simultaneous Bayes Attainment:} For every target risk-control threshold vector $b : \operatorname{Fin} k \to \mathbb{R}$, if there exists \emph{any} rule $r \in \texttt{Rule } k$ satisfying $R_a(r) \le b_a$ for all $a \in \operatorname{Fin} k$, then the group-independent Bayes threshold rule $r^* = \texttt{bayesRule } k$ defined by $\alpha_a^*(t) := \mathbf{1}_{t \ge 1/2}$ simultaneously achieves $R_a(r^*) = R_a^* \le b_a$ for every $a \in \operatorname{Fin} k$.
 \end{enumerate}
 \end{theorem}
 
-\section{Proof Architecture}
+\section{Geometric Intuition and Proof Architecture}
 
-The proof proceeds through four measure-theoretic lemmas verified in Mathlib's Bochner integral framework.
+\Cref{fig:box-0004} illustrates \Cref{thm:main} for $k = 2$ groups. Because the decision rule $r = (\alpha_0, \dots, \alpha_{k-1})$ is unconstrained across groups, the achievable set decouples across coordinates into a hyperrectangle centered at $(\frac{1}{2}, \dots, \frac{1}{2})$ with lower-left corner $(R_0^*, \dots, R_{k-1}^*)$ and upper-right corner $(1 - R_0^*, \dots, 1 - R_{k-1}^*)$. Every single risk-control orthant $\{v : v_a \le b_a\ \forall a\}$ that intersects the achievable box necessarily contains its unique componentwise minimum $(R_0^*, \dots, R_{k-1}^*)$!
 
-\begin{lemma}[Pointwise Risk Envelope, \texttt{integrand\_bounds}]\label{lem:pointwise}
-For all $\alpha, t \in [0,1]$,
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[>=Stealth, scale=4.2]
+  % Axes
+  \draw[->, thick] (0,0) -- (1.12,0) node[right, font=\small] {$R_0$};
+  \draw[->, thick] (0,0) -- (0,1.12) node[above, font=\small] {$R_1$};
+  % Unit square dashed
+  \draw[dashed, gray!60] (0,1) -- (1,1) -- (1,0);
+  \node[below, font=\scriptsize] at (1,0) {$1$};
+  \node[left, font=\scriptsize] at (0,1) {$1$};
+
+  % Product box [0.22, 0.78] x [0.30, 0.70]
+  \fill[boxbg] (0.22,0.30) rectangle (0.78,0.70);
+  \draw[thick, accentborder] (0.22,0.30) rectangle (0.78,0.70);
+
+  % Feasible risk-control region R0 <= 0.45, R1 <= 0.55
+  \fill[accentborder!18] (0.22,0.30) rectangle (0.45,0.55);
+  \draw[thick, dashed, linkblue] (0.45,0) -- (0.45,0.55) -- (0,0.55);
+  \node[below, font=\scriptsize, linkblue] at (0.45,0) {$b_0$};
+  \node[left, font=\scriptsize, linkblue] at (0,0.55) {$b_1$};
+
+  % Ticks for R_a^* and 1 - R_a^*
+  \draw (0.22,0.02) -- (0.22,-0.02) node[below, font=\scriptsize] {$R_0^*$};
+  \draw (0.78,0.02) -- (0.78,-0.02) node[below, font=\scriptsize] {$1-R_0^*$};
+  \draw (0.02,0.30) -- (-0.02,0.30) node[left, font=\scriptsize] {$R_1^*$};
+  \draw (0.02,0.70) -- (-0.02,0.70) node[left, font=\scriptsize] {$1-R_1^*$};
+
+  % Corners and center
+  \fill[linkblue] (0.22,0.30) circle (0.018);
+  \node[above right, font=\scriptsize, linkblue] at (0.22,0.30) {Bayes corner $(R_0^*, R_1^*)$};
+  \fill[accentborder] (0.78,0.70) circle (0.014);
+  \node[above right, font=\scriptsize] at (0.78,0.70) {Anti-Bayes $(1-R_0^*, 1-R_1^*)$};
+  \fill[gray] (0.50,0.50) circle (0.012);
+  \node[right, font=\scriptsize, gray] at (0.51,0.50) {$(\frac{1}{2}, \frac{1}{2})$};
+\end{tikzpicture}
+\caption{Exact $2$-group product-box risk frontier $[R_0^*, 1-R_0^*] \times [R_1^*, 1-R_1^*]$. Any feasible risk-control box $\{R_0 \le b_0,\, R_1 \le b_1\}$ (shaded) automatically contains the unique componentwise minimum $(R_0^*, R_1^*)$, attained by $\alpha_{\min}(t) = \mathbf{1}_{t \ge 1/2}$.}
+\label{fig:box-0004}
+\end{figure}
+
+\section{Complete Measure-Theoretic Proof}
+
+We now verify every lemma required to prove \Cref{thm:main} rigorously in Mathlib's Bochner integral framework.
+
+\subsection{Pointwise Risk Envelope and Optimal Threshold Integrands}
+
+Define the Bayes-optimal threshold function $\alpha_{\min} : \mathbb{R} \to \mathbb{R}$ by
 \[
-  \min(t, 1-t) \;\le\; \alpha(1-t) + (1-\alpha)t \;\le\; 1 - \min(t, 1-t).
+  \alpha_{\min}(t) := \begin{cases}
+    1 & \text{if } t \ge 1/2, \\
+    0 & \text{if } t < 1/2.
+  \end{cases}
 \]
-Equality holds on the left at $\alpha_{\min}(t) := \mathbf{1}_{t \ge 1/2}$ (\texttt{alphaMin\_integrand}) and on the right at $1 - \alpha_{\min}(t)$ (\texttt{one\_sub\_alphaMin\_integrand}).
+Clearly $\alpha_{\min}$ is Borel-measurable (indicator of the closed ray $[1/2, \infty)$) and takes values in $\{0, 1\} \subseteq [0, 1]$.
+
+\begin{lemma}[Pointwise Risk Envelope (\texttt{integrand\_bounds}, \texttt{alphaMin\_integrand}, \texttt{one\_sub\_alphaMin\_integrand})]\label{lem:pointwise}
+For all $\alpha \in [0, 1]$ and $t \in [0, 1]$:
+\begin{enumerate}
+  \item $\min(t, 1 - t) \le \alpha(1 - t) + (1 - \alpha)t \le 1 - \min(t, 1 - t)$.
+  \item At $\alpha = \alpha_{\min}(t)$, $\alpha_{\min}(t)(1 - t) + (1 - \alpha_{\min}(t))t = \min(t, 1 - t)$.
+  \item At $\alpha = 1 - \alpha_{\min}(t)$, $(1 - \alpha_{\min}(t))(1 - t) + \alpha_{\min}(t)t = 1 - \min(t, 1 - t)$.
+\end{enumerate}
 \end{lemma}
 
 \begin{proof}
-Since $\alpha(1-t) + (1-\alpha)t$ is a convex combination of $1-t$ and $t$, it lies between $\min(t, 1-t)$ and $\max(t, 1-t) = 1 - \min(t, 1-t)$. Evaluating at $\alpha_{\min}(t) = 1$ for $t \ge 1/2$ yields $1 - t = \min(t, 1-t)$, while for $t < 1/2$ it yields $t = \min(t, 1-t)$.
+For~(1), observe that $\max(t, 1 - t) = 1 - \min(t, 1 - t)$ for every $t \in \mathbb{R}$ (since $t + (1 - t) = 1$). Because $\alpha \ge 0$ and $1 - \alpha \ge 0$ sum to $1$,
+\begin{align*}
+  \alpha(1 - t) + (1 - \alpha)t &\ge \alpha \min(t, 1-t) + (1 - \alpha)\min(t, 1-t) = \min(t, 1-t), \\
+  \alpha(1 - t) + (1 - \alpha)t &\le \alpha \max(t, 1-t) + (1 - \alpha)\max(t, 1-t) = 1 - \min(t, 1-t).
+\end{align*}
+For~(2), if $t \ge 1/2$ then $\alpha_{\min}(t) = 1$ and $1 - t \le t$, so the integrand evaluates to $1 - t = \min(t, 1-t)$; if $t < 1/2$ then $\alpha_{\min}(t) = 0$ and $t < 1 - t$, so the integrand evaluates to $t = \min(t, 1-t)$. For~(3), replacing $\alpha_{\min}(t)$ by $1 - \alpha_{\min}(t)$ swaps the two cases, yielding $\max(t, 1-t) = 1 - \min(t, 1-t)$.
 \end{proof}
 
+\subsection{Bochner Integrability on Probability Measures Supported on $[0, 1]$}
+
+A subtle point in formalizing \Cref{thm:main} over $\mathbb{R}$ (rather than restricting the type to $[0, 1]$) is establishing Bochner integrability of the risk integrands with respect to $\mu_a$ using only the support hypothesis $\mu_a([0, 1]^c) = 0$.
+
+\begin{lemma}[Almost-Everywhere Support and Bochner Integrability (\texttt{integrable\_min}, \texttt{integrable\_rule})]\label{lem:int-0004}
+Let $\mu$ be a Borel probability measure on $\mathbb{R}$ with $\mu([0, 1]^c) = 0$, and let $\alpha : \mathbb{R} \to \mathbb{R}$ be Borel-measurable with $0 \le \alpha(t) \le 1$ for all $t \in \mathbb{R}$. Then:
+\begin{enumerate}
+  \item $t \in [0, 1]$ holds $\mu$-almost everywhere;
+  \item $t \mapsto \min(t, 1 - t)$ is $\mu$-integrable, with $0 \le \int_{\mathbb{R}} \min(t, 1 - t)\,d\mu \le \frac{1}{2}$;
+  \item $t \mapsto \alpha(t)(1 - t) + (1 - \alpha(t))t$ is $\mu$-integrable.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $\mu([0, 1]^c) = 0$, the predicate $t \in [0, 1]$ holds $\mu$-a.e. On $[0, 1]$, both $t \mapsto \min(t, 1 - t)$ and $t \mapsto \alpha(t)(1 - t) + (1 - \alpha(t))t$ are bounded in absolute value by $1$ (indeed, $0 \le \min(t, 1-t) \le 1/2$ and $0 \le \alpha(t)(1-t) + (1-\alpha(t))t \le 1$ by \Cref{lem:pointwise}(1)). Because $\alpha$ and $t \mapsto t$ are Borel-measurable, both integrands are \texttt{AEStronglyMeasurable} with respect to $\mu$. Since $\mu$ is a finite (probability) measure, any $\mu$-a.e.\ bounded \texttt{AEStronglyMeasurable} function is Bochner-integrable (\texttt{Integrable.of\_bound}).
+\end{proof}
+
+\subsection{Proof of \Cref{thm:main}}
+
 \begin{proof}[Proof of \Cref{thm:main}]
-Because each $\mu_a$ is a probability measure supported on $[0,1]$ ($\mu_a([0,1]^c) = 0$), both $t \mapsto \min(t, 1-t)$ and $t \mapsto \alpha_a(t)(1-t) + (1-\alpha_a(t))t$ are $\mu_a$-almost everywhere bounded in $[0,1]$ and measurable, hence Bochner-integrable (\texttt{integrable\_min}, \texttt{integrable\_rule}).
+Fix $k \in \mathbb{N}$ and $P = (\mu_a)_{a \in \operatorname{Fin} k} \in \texttt{Population } k$.
 
-\emph{Inclusion ($\subseteq$).} Applying monotonicity of the Bochner integral to \Cref{lem:pointwise} and using $\int 1\,d\mu_a = 1$ yields $R_a^* \le R_a(r) \le 1 - R_a^*$ for every $r \in \texttt{Rule}\,k$ and $a \in \mathrm{Fin}\,k$ (\texttt{groupRisk\_mem\_Icc}).
+\textbf{Part 1a: Inclusion ($\subseteq$, \texttt{groupRisk\_mem\_Icc}).} Let $r = (\alpha_a) \in \texttt{Rule } k$ and $a \in \operatorname{Fin} k$. By \Cref{lem:int-0004}(1), $t \in [0, 1]$ holds $\mu_a$-a.e., so by \Cref{lem:pointwise}(1),
+\[
+  \min(t, 1 - t) \;\le\; \alpha_a(t)(1 - t) + (1 - \alpha_a(t))t \;\le\; 1 - \min(t, 1 - t) \qquad \mu_a\text{-a.e.}
+\]
+All three functions are $\mu_a$-integrable by \Cref{lem:int-0004}(2)--(3) and $\int_{\mathbb{R}} 1\,d\mu_a = \mu_a(\mathbb{R}) = 1$. By monotonicity and linearity of the Bochner integral (\texttt{integral\_mono\_ae}),
+\[
+  R_a^* = \int \min(t, 1-t)\,d\mu_a \;\le\; R_a(r) \;\le\; \int \bigl(1 - \min(t, 1-t)\bigr)\,d\mu_a = 1 - R_a^*.
+\]
+Thus $(R_a(r))_{a \in \operatorname{Fin} k} \in \prod_{a \in \operatorname{Fin} k} [R_a^*, 1 - R_a^*]$.
 
-\emph{Surjectivity ($\supseteq$).} Fix any target vector $v \in \prod_a [R_a^*, 1 - R_a^*]$. For each group $a$, define the interpolation coefficient
+\textbf{Part 1b: Surjectivity ($\supseteq$).} Fix any target vector $v \in \prod_{a \in \operatorname{Fin} k} [R_a^*, 1 - R_a^*]$. For each group $a \in \operatorname{Fin} k$, define the interpolation weight $\lambda_a \in \mathbb{R}$ by
 \[
   \lambda_a :=
   \begin{cases}
@@ -100,23 +209,207 @@ Because each $\mu_a$ is a probability measure supported on $[0,1]$ ($\mu_a([0,1]
     \dfrac{v_a - R_a^*}{(1 - R_a^*) - R_a^*} & \text{otherwise.}
   \end{cases}
 \]
-Since $R_a^* \le v_a \le 1 - R_a^*$, we have $\lambda_a \in [0,1]$. Define the measurable acceptance rule
+Because $R_a^* \le v_a \le 1 - R_a^*$, we have $0 \le \lambda_a \le 1$ in both branches. Define the interpolated randomized decision rule $r = (\alpha_a)_{a \in \operatorname{Fin} k}$ by
 \[
-  \alpha_a(t) := (1 - \lambda_a)\,\alpha_{\min}(t) + \lambda_a\bigl(1 - \alpha_{\min}(t)\bigr) \in [0,1].
+  \alpha_a(t) := (1 - \lambda_a)\,\alpha_{\min}(t) + \lambda_a\bigl(1 - \alpha_{\min}(t)\bigr).
 \]
-By \Cref{lem:pointwise} and linearity of the Bochner integral,
+Since $\alpha_{\min}$ is Borel-measurable with values in $[0, 1]$ and $\lambda_a \in [0, 1]$, each $\alpha_a$ is Borel-measurable with values in $[0, 1]$, so $r \in \texttt{Rule } k$. Pointwise for every $t \in \mathbb{R}$,
+\begin{align*}
+  \alpha_a(t)(1 - t) + (1 - \alpha_a(t))t
+  &= (1 - \lambda_a)\bigl(\alpha_{\min}(t)(1 - t) + (1 - \alpha_{\min}(t))t\bigr) \\
+  &\quad + \lambda_a\bigl((1 - \alpha_{\min}(t))(1 - t) + \alpha_{\min}(t)t\bigr) \\
+  &= (1 - \lambda_a)\min(t, 1 - t) + \lambda_a\bigl(1 - \min(t, 1 - t)\bigr),
+\end{align*}
+by \Cref{lem:pointwise}(2)--(3). Integrating against $\mu_a$ using linearity of the Bochner integral (\Cref{lem:int-0004}) gives
 \[
-  R_a(r) = (1 - \lambda_a)\int \min(t, 1-t)\,d\mu_a + \lambda_a \int \bigl(1 - \min(t, 1-t)\bigr)\,d\mu_a
-  = (1 - \lambda_a) R_a^* + \lambda_a (1 - R_a^*) = v_a.
+  R_a(r) = (1 - \lambda_a) R_a^* + \lambda_a(1 - R_a^*) = R_a^* + \lambda_a\bigl((1 - R_a^*) - R_a^*\bigr).
 \]
-In the degenerate case $(1 - R_a^*) - R_a^* = 0$, the interval collapses to $R_a^* = 1 - R_a^* = \frac{1}{2}$, forcing $v_a = R_a^*$.
+If $(1 - R_a^*) - R_a^* \ne 0$, substituting $\lambda_a$ yields $R_a(r) = v_a$ directly. If $(1 - R_a^*) - R_a^* = 0$, then $R_a^* = 1 - R_a^* = \frac{1}{2}$, so $R_a^* \le v_a \le 1 - R_a^*$ forces $v_a = R_a^* = R_a(r)$. Hence $(R_a(r))_a = v$.
 
-\emph{Simultaneous Bayes attainment.} Define $\texttt{bayesRule}\,k$ by $\alpha_a(t) := \alpha_{\min}(t)$ for every $a$. By \Cref{lem:pointwise}, $R_a(\texttt{bayesRule}\,k) = R_a^*$. Whenever some rule $r$ satisfies $R_a(r) \le b_a$ for all $a$, the lower bound $R_a^* \le R_a(r)$ immediately implies $R_a(\texttt{bayesRule}\,k) = R_a^* \le b_a$ for all $a$.
+\textbf{Part 2: Simultaneous Bayes Attainment.} Define $\texttt{bayesRule } k \in \texttt{Rule } k$ by $\alpha_a^*(t) := \alpha_{\min}(t)$ for every $a \in \operatorname{Fin} k$. By \Cref{lem:pointwise}(2), $R_a(\texttt{bayesRule } k) = \int \min(t, 1-t)\,d\mu_a = R_a^*$. If $r \in \texttt{Rule } k$ satisfies $R_a(r) \le b_a$ for all $a \in \operatorname{Fin} k$, then Part~1a gives $R_a^* \le R_a(r) \le b_a$, whence $R_a(\texttt{bayesRule } k) = R_a^* \le b_a$ for every $a \in \operatorname{Fin} k$.
 \end{proof}
 
-\section{Formal Verification Summary}
+\section{Worked Analytical Examples and Fairness Trade-Off Boundary}
+
+\Cref{tab:examples-0004} computes the exact Bayes risk $R_a^*$ and achievable risk interval $[R_a^*, 1 - R_a^*]$ for four canonical posterior laws $\mu_a$ on $[0, 1]$, including both non-degenerate and degenerate boundary cases.
+
+\begin{table}[ht]
+\centering
+\caption{Exact Bayes risk $R_a^*$ and achievable risk interval $[R_a^*, 1 - R_a^*]$ for canonical posterior distributions $\mu_a$ on $[0, 1]$.}
+\label{tab:examples-0004}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Posterior Law $\mu_a$ & Bayes Risk $R_a^*$ & Achievable Interval $[R_a^*, 1 - R_a^*]$ & Box Width $1 - 2R_a^*$ \\
+\midrule
+Deterministic $\frac{1}{2}\delta_0 + \frac{1}{2}\delta_1$ & $0$ & $[0, 1]$ & $1$ (full interval) \\
+Uniform $\mathrm{Unif}[0, 1]$ & $\int_0^{1/2} 2t\,dt = \frac{1}{4}$ & $[\frac{1}{4}, \frac{3}{4}]$ & $\frac{1}{2}$ \\
+Symmetric $\mathrm{Beta}(2, 2)$ ($6t(1-t)$) & $12\int_0^{1/2} t^2(1-t)\,dt = \frac{5}{16}$ & $[\frac{5}{16}, \frac{11}{16}]$ & $\frac{3}{8}$ \\
+Coin-flip point mass $\delta_{1/2}$ & $\frac{1}{2}$ & $[\frac{1}{2}, \frac{1}{2}]$ (degenerate point) & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[When Does a Non-Zero Price of Fairness Emerge?]
+\Cref{thm:main} isolates the exact structural reason why multi-group risk control has zero price of fairness here: (i) the loss is separable across groups, (ii) per-group decision rules $\alpha_a$ are allowed (no cross-group parameter tying), and (iii) the constraints $R_a(r) \le b_a$ are \emph{upper bounds} rather than cross-group \emph{equality} constraints. By contrast, a strictly positive Pareto trade-off arises immediately when:
+\begin{itemize}
+  \item \textbf{Cross-Group Parity Constraints} are imposed (such as demographic parity $\mathbb{E}[\alpha_0] = \mathbb{E}[\alpha_1]$ or equalized odds), which slice the product box $\prod_a [R_a^*, 1 - R_a^*]$ along a hyperplane that generally misses the Bayes corner $(R_0^*, \dots, R_{k-1}^*)$;
+  \item \textbf{Group-Blind Classifiers} ($\alpha_0 = \cdots = \alpha_{k-1}$) are required while group-conditional feature distributions differ; or
+  \item \textbf{Intersecting Subgroups} share features without group membership in the input, coupling $\alpha_a$ across overlapping subpopulations.
+\end{itemize}
+\end{remark}
+
+
+\section{Detailed Multi-Group Numerical Case Study and Coupled-Constraint Contrast}
+
+\subsection{Worked $3$-Group Interpolation Walkthrough}
+
+To make the constructive surjectivity proof of \Cref{thm:main} completely concrete, consider $k = 3$ demographic groups with heterogeneous posterior laws:
+\begin{itemize}
+  \item \textbf{Group $0$:} $\mu_0 = \mathrm{Unif}[0, 1]$, giving $R_0^* = \frac{1}{4} = 0.25$ and achievable interval $[0.25, 0.75]$ (width $0.50$).
+  \item \textbf{Group $1$:} $\mu_1 = \mathrm{Beta}(2, 2)$ (density $6t(1-t)$ on $[0,1]$), giving $R_1^* = \frac{5}{16} = 0.3125$ and achievable interval $[0.3125, 0.6875]$ (width $0.375$).
+  \item \textbf{Group $2$:} Discrete two-point law $\mu_2 = 0.3\,\delta_{0.2} + 0.7\,\delta_{0.9}$, giving $R_2^* = 0.3(0.2) + 0.7(0.1) = 0.13$ and achievable interval $[0.13, 0.87]$ (width $0.74$).
+\end{itemize}
+Suppose we wish to realize the target group risk vector $v = (0.40,\; 0.50,\; 0.315) \in \prod_{a=0}^2 [R_a^*, 1 - R_a^*]$. \Cref{tab:case3-0004} computes the exact interpolation coefficients $\lambda_a = (v_a - R_a^*)/(1 - 2R_a^*)$ and the explicit two-level randomized acceptance rules $\alpha_a(t) = (1 - \lambda_a)\mathbf{1}_{t \ge 1/2} + \lambda_a \mathbf{1}_{t < 1/2}$ constructed by the proof of \Cref{thm:main}.
+
+\begin{table}[ht]
+\centering
+\caption{Worked $3$-group realization of $v = (0.40, 0.50, 0.315)$ using the constructive interpolation rule of \Cref{thm:main}.}
+\label{tab:case3-0004}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Group $a$ & $R_a^*$ & $1 - R_a^*$ & Target $v_a$ & $\lambda_a = \frac{v_a - R_a^*}{1 - 2R_a^*}$ & $\alpha_a(t)$ ($t \ge \frac{1}{2}$) & $\alpha_a(t)$ ($t < \frac{1}{2}$) \\
+\midrule
+$0$ ($\mathrm{Unif}[0,1]$) & $0.2500$ & $0.7500$ & $0.4000$ & $0.30$ & $0.70$ & $0.30$ \\
+$1$ ($\mathrm{Beta}(2,2)$) & $0.3125$ & $0.6875$ & $0.5000$ & $0.50$ & $0.50$ & $0.50$ \\
+$2$ ($0.3\delta_{0.2}+0.7\delta_{0.9}$) & $0.1300$ & $0.8700$ & $0.3150$ & $0.25$ & $0.75$ & $0.25$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Direct verification confirms exact attainment on every group:
+\begin{itemize}
+  \item Group $0$: $(1 - 0.30)(0.25) + 0.30(0.75) = 0.175 + 0.225 = 0.4000$.
+  \item Group $1$: $(1 - 0.50)(0.3125) + 0.50(0.6875) = 0.5000$ (note $\lambda_1 = 0.50$ yields the constant coin-flip classifier $\alpha_1(t) \equiv 0.50$, which always achieves risk $0.50$ regardless of $\mu_1$!).
+  \item Group $2$: $(1 - 0.25)(0.13) + 0.25(0.87) = 0.0975 + 0.2175 = 0.3150$.
+\end{itemize}
+
+\subsection{Why Measurability and Degeneracy Require Care in Formalization}
+
+In Mathlib's measure-theoretic formalization (\texttt{proofs/CS-J-FAIR-0004/Proof.lean}), two edge cases that are often glossed over in informal proofs must be handled cleanly:
+\begin{enumerate}
+  \item \textbf{Borel Measurability of $\alpha_a$:} Because $\alpha_{\min}(t) = \mathbf{1}_{[1/2, \infty)}(t)$ is the indicator of a closed set, \texttt{measurableSet\_Ici} gives \texttt{Measurable alphaMin}. Every interpolated rule $\alpha_a(t) = (1 - \lambda_a)\alpha_{\min}(t) + \lambda_a(1 - \alpha_{\min}(t))$ is an affine combination of $\alpha_{\min}$ and constants, hence automatically Borel-measurable with values in $[0, 1]$ for all $t \in \mathbb{R}$ (including $t \notin [0, 1]$!).
+  \item \textbf{Degenerate Zero-Width Groups ($R_a^* = \frac{1}{2}$):} Whenever $\mu_a = \delta_{1/2}$ (so the posterior is identically $1/2$ almost everywhere), $R_a^* = \frac{1}{2} = 1 - R_a^*$, making the denominator $(1 - R_a^*) - R_a^* = 0$. The piecewise definition of $\lambda_a$ sets $\lambda_a := 0$ in this branch, avoiding division by zero and yielding $\alpha_a = \alpha_{\min}$ with risk $R_a^* = \frac{1}{2} = v_a$.
+\end{enumerate}
+
+\subsection{Quantitative Contrast: Multi-Group Risk Control vs.\ Demographic Parity}
+
+To highlight the sharp boundary of \Cref{thm:main}, consider $k = 2$ groups with point-mass posteriors $\mu_0 = \delta_{0.2}$ (so $R_0^* = 0.2$, Bayes acceptance rate $\mathbb{E}[\alpha_{\min}] = 0$) and $\mu_1 = \delta_{0.8}$ (so $R_1^* = 0.2$, Bayes acceptance rate $\mathbb{E}[\alpha_{\min}] = 1$).
+\begin{itemize}
+  \item Under \textbf{multi-group risk control} ($R_0 \le b_0$, $R_1 \le b_1$), \Cref{thm:main} guarantees that the Bayes corner $(0.2, 0.2)$ is simultaneously achievable with zero price of fairness whenever $b_0, b_1 \ge 0.2$.
+  \item Under \textbf{demographic parity} ($\mathbb{E}_{\mu_0}[\alpha_0] = \mathbb{E}_{\mu_1}[\alpha_1] = p \in [0, 1]$), the two group risks are coupled as $R_0(p) = 0.2 + 0.6p$ and $R_1(p) = 0.8 - 0.6p$, so $R_0(p) + R_1(p) = 1.0$ for every $p \in [0, 1]$! Thus the feasible region collapses from the full $2$-dimensional box $[0.2, 0.8]^2$ to the diagonal segment $\{(0.2 + 0.6p, 0.8 - 0.6p) : p \in [0, 1]\}$, incurring an unavoidable sum-risk penalty of $1.0 - 0.4 = 0.6$ relative to the Bayes corner!
+\end{itemize}
+\Cref{tab:contrast-0004} summarizes this structural dichotomy across four standard multi-group fairness paradigms.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of achievable risk geometry and price of fairness across four multi-group fairness frameworks.}
+\label{tab:contrast-0004}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Fairness Paradigm & Cross-Group Coupling & Risk Frontier Geometry & Price of Fairness \\
+\midrule
+\textbf{Per-Group Risk Control (\texttt{CS-J-FAIR-0004})} & None & Full product box $\prod_a [R_a^*, 1 - R_a^*]$ & \textbf{Identically $0$} \\
+Group-Blind Risk Control ($\alpha_a \equiv \alpha$) & Shared classifier & Convex hull strictly inside product box & Generally $> 0$ \\
+Demographic Parity ($\mathbb{E}[\alpha_a] = p$) & Linear equality & Hyperplane slice of product box & Generally $> 0$ \\
+Equalized Odds (TPR/FPR equality) & Conditional equalities & Lower-dimensional convex slice & Generally $> 0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Formal Bochner-Integral Linearity and Monotonicity Proof Walkthrough}
+
+In informal probability textbooks, moving from the pointwise inequality $\min(t, 1-t) \le \phi(\alpha(t), t) \le 1 - \min(t, 1-t)$ to the integrated group-risk box $R_a(\alpha) \in [R_a^*, 1 - R_a^*]$ is treated as a one-line observation. In Lean~4 / Mathlib, however, Bochner integrals over an arbitrary probability measure $\mu_a$ on $\mathbb{R}$ return $0$ on non-integrable functions by convention, so every monotonicity and linearity step requires an explicit integrability certificate. \texttt{proofs/CS-J-FAIR-0004/Proof.lean} constructs this chain cleanly without imposing any density or continuity assumptions on $\mu_a$:
+
+\begin{enumerate}
+  \item \textbf{Dominated Integrability on $[0, 1]$ (\texttt{integrable\_min} and \texttt{integrable\_rule}):} Since $\mu_a$ is a probability measure supported almost everywhere on $[0, 1]$ (via $\mu_a([0, 1]^c) = 0$), any measurable function $f : \mathbb{R} \to \mathbb{R}$ satisfying $|f(t)| \le 1$ for $\mu_a$-a.e.\ $t$ is dominated by the constant function $1 \in L^1(\mu_a)$. Mathlib's \texttt{Integrable.mono'} immediately yields \texttt{Integrable} certificates for both $t \mapsto \min(t, 1-t)$ and the decision-rule integrand $t \mapsto (1 - \alpha(t)) t + \alpha(t)(1 - t)$ whenever $\alpha$ is measurable with $\alpha(t) \in [0, 1]$.
+  \item \textbf{A.E.-Monotonicity for the Lower and Upper Box Faces (\texttt{groupRisk\_mem\_Icc}):} Applying \texttt{integral\_mono\_ae} to the pointwise bounds of \Cref{lem:pointwise} gives
+  \[
+    R_a^* = \int \min(t, 1-t)\,d\mu_a \;\le\; R_a(\alpha) \;\le\; \int (1 - \min(t, 1-t))\,d\mu_a = 1 - R_a^*,
+  \]
+  where the rightmost equality uses \texttt{integral\_sub}, \texttt{integral\_const}, and $\mu_a(\mathbb{R}) = 1$.
+  \item \textbf{Affine Interpolation Linearity (\texttt{goal\_proved}):} For any target vector $r \in \prod_{a \in A} [R_a^*, 1 - R_a^*]$, define the per-group mixing weight $\lambda_a = (r_a - R_a^*) / (1 - 2 R_a^*)$ when $R_a^* < \tfrac{1}{2}$ and $\lambda_a = 0$ when $R_a^* = \tfrac{1}{2}$. Setting
+  \[
+    \alpha_a(t) \;=\; (1 - \lambda_a)\,\alpha^*(t) + \lambda_a\,(1 - \alpha^*(t))
+  \]
+  preserves measurability and $[0, 1]$-boundedness, and by \texttt{integral\_add} and \texttt{integral\_const\_mul} satisfies
+  \[
+    R_a(\alpha_a) \;=\; (1 - \lambda_a) R_a^* + \lambda_a (1 - R_a^*) \;=\; r_a.
+  \]
+  Crucially, because the degenerate branch $R_a^* = \tfrac{1}{2}$ forces $1 - R_a^* = \tfrac{1}{2}$ and hence $r_a = \tfrac{1}{2}$ automatically, division by zero is avoided altogether without case-splitting the measure support!
+\end{enumerate}
+
+\subsection{Finite-Sample and Empirical Risk Control Implications}
+
+While \Cref{thm:main} characterizes the population-level achievable risk region under exact posterior distributions $\mu_a$, its product-box geometry also informs practical finite-sample deployment when only an empirical calibration dataset $\mathcal{D}_a = \{(x_{a,j}, y_{a,j})\}_{j=1}^{n_a}$ is available for each group $a \in A$:
+
+\begin{itemize}
+  \item \textbf{Decoupled Per-Group Calibration:} Because the achievable set $\mathcal{R} = \prod_{a \in A} [R_a^*, 1 - R_a^*]$ factors completely across groups whenever group-specific decision rules $\alpha_a$ are permitted, a practitioner can calibrate each group's randomized threshold rule independently (e.g., via conformal risk control or Clopper--Pearson upper confidence bounds on $\widehat{R}_a$) without solving a coupled multi-group saddle-point program.
+  \item \textbf{Exact Slack Diagnostics:} In practice, if an auditing pipeline observes that a deployed model's group risk $\widehat{R}_a$ lies strictly inside $(\widehat{R}_a^*, 1 - \widehat{R}_a^*)$, the theorem guarantees that this excess risk is \emph{not} an unavoidable consequence of multi-group fairness constraints under group-aware thresholding: one can simultaneously drive every group's risk down to its individual Bayes floor $R_a^*$ without harming any other group.
+  \item \textbf{Where Genuine Trade-Offs Arise:} Conversely, whenever a real-world system exhibits a non-trivial Pareto trade-off across groups, \Cref{thm:main} isolates the exact structural cause---either (i) group-blindness (requiring a single shared rule $\alpha(t)$ independent of $a$ when group calibration curves differ), (ii) a coupled cross-group budget or capacity constraint (such as a global selection-rate cap $\sum_a p_a \mathbb{E}[\alpha_a] \le B$), or (iii) statistical estimation variance from finite sample sizes $n_a$ in under-represented groups.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Structural comparison of multi-group risk-control regimes relative to \Cref{thm:main}.}
+\label{tab:regimes-0004}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Deployment Regime & Achievable Risk Region & Simultaneous Bayes? & Primary Bottleneck \\
+\midrule
+Group-aware rules (\Cref{thm:main}) & Exact product box $\prod_a [R_a^*, 1 - R_a^*]$ & Yes (unique corner) & None (decoupled) \\
+Global selection-rate cap $\sum_a p_a \bar{\alpha}_a \le B$ & Strict convex subset of box & Generally No & Coupled budget multiplier \\
+Demographic parity ($\bar{\alpha}_a = \bar{\alpha}_b$) & Coupled non-box slice & Only if base rates match & Equal-rate constraint \\
+Finite-sample empirical calibration & High-prob.\ inner box $\prod_a [R_a^* + \varepsilon_a, \dots]$ & Up to $O(n_a^{-1/2})$ & Smallest group sample $n_a$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Extension to Cost-Sensitive Losses and Asymmetric Group Thresholds}
+
+Although \Cref{thm:main} is stated for symmetric $0$-$1$ classification loss, the exact same measure-theoretic proof architecture extends verbatim to cost-sensitive losses where each group $a \in A$ has false-positive cost $c_{\mathrm{FP},a} > 0$ and false-negative cost $c_{\mathrm{FN},a} > 0$. Under posterior probability $t \in [0, 1]$, a randomized action $\alpha(t) \in [0, 1]$ incurs expected pointwise loss
+\[
+  \phi_a(\alpha(t), t) \;=\; \alpha(t)\,c_{\mathrm{FP},a}(1 - t) \;+\; (1 - \alpha(t))\,c_{\mathrm{FN},a} t.
+\]
+Minimizing and maximizing $\phi_a(\alpha, t)$ pointwise over $\alpha \in [0, 1]$ yields the cost-sensitive Bayes threshold
+\[
+  \tau_a^* \;=\; \frac{c_{\mathrm{FP},a}}{c_{\mathrm{FP},a} + c_{\mathrm{FN},a}},
+\]
+with optimal rule $\alpha_a^*(t) = \mathbf{1}[t \ge \tau_a^*]$ achieving lower risk envelope $R_a^{\min} = \int \min(c_{\mathrm{FP},a}(1 - t),\, c_{\mathrm{FN},a} t)\,d\mu_a$ and anti-optimal rule $1 - \alpha_a^*(t)$ achieving upper risk envelope $R_a^{\max} = \int \max(c_{\mathrm{FP},a}(1 - t),\, c_{\mathrm{FN},a} t)\,d\mu_a$. Because $\phi_a(\cdot, t)$ remains affine in $\alpha(t)$ and the integrands remain bounded by $\max(c_{\mathrm{FP},a}, c_{\mathrm{FN},a})$ on $[0, 1]$, convex interpolation between $\alpha_a^*$ and $1 - \alpha_a^*$ again sweeps out the exact decoupled product box
+\[
+  \mathcal{R}_{\mathrm{cost}} \;=\; \prod_{a \in A} \bigl[R_a^{\min},\; R_a^{\max}\bigr],
+\]
+with simultaneous cost-sensitive Bayes optimality attained at the unique lower-left corner $(R_a^{\min})_{a \in A}$. Notice that when $c_{\mathrm{FP},a} = c_{\mathrm{FN},a} = 1$, we recover $\tau_a^* = \tfrac{1}{2}$, $R_a^{\min} = R_a^*$, and $R_a^{\max} = 1 - R_a^*$, showing that the symmetry $R_a^{\min} + R_a^{\max} = 1$ in \Cref{thm:main} is a special case of the general identity $R_a^{\min} + R_a^{\max} = c_{\mathrm{FP},a}(1 - \bar{t}_a) + c_{\mathrm{FN},a}\bar{t}_a$, where $\bar{t}_a = \int t\,d\mu_a$ is the base rate of group $a$.
+
+\section{Formal Verification and Audit Trail}
 
 The 185-line Lean~4.36.0 proof resides in \texttt{proofs/CS-J-FAIR-0004/Proof.lean}~\cite{pr243} and establishes \texttt{BR.solution : Boundless.Problems.Fair.RiskControlBox.Goal}. Cloud CI verified the proof with \texttt{lake comparator -paranoid} (Actions run \texttt{50768580254}) using only standard Lean axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero warnings and zero forbidden tokens.
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0004/Proof.lean}.}
+\label{tab:audit-0004}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Report Reference & Role in Proof \\
+\midrule
+\texttt{integrand\_bounds}, \texttt{alphaMin\_integrand} & \Cref{lem:pointwise} & Pointwise risk envelope and Bayes threshold \\
+\texttt{one\_sub\_alphaMin\_integrand} & \Cref{lem:pointwise} & Anti-Bayes upper envelope $1 - \min(t, 1-t)$ \\
+\texttt{integrable\_min}, \texttt{integrable\_rule} & \Cref{lem:int-0004} & Bochner integrability on $\mu_a$ supported on $[0, 1]$ \\
+\texttt{groupRisk\_mem\_Icc} & \Cref{thm:main} (Part 1a) & Inclusion of achievable risks in $\prod_a [R_a^*, 1 - R_a^*]$ \\
+\texttt{bayesRule}, \texttt{goal\_proved}, \texttt{BR.solution} & \Cref{thm:main} & Surjectivity onto product box and simultaneous Bayes attainment \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{thebibliography}{9}
 \bibitem{boundless_catalogue}
