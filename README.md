@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 279"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 280"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 291"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,13 +42,13 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,287 problems · 2,820 Lean 4 stated (53.3%) · 279 merged proofs · 291 preprints · 287 curated bundles · 209 `.lean` modules
+**Overall:** 5,287 problems · 2,820 Lean 4 stated (53.3%) · 280 merged proofs · 291 preprints · 287 curated bundles · 209 `.lean` modules
 
-**Status breakdown:** 4,811 open · 112 partial · 153 claimed · 46 known · 83 solved · 79 refuted · 3 retired
+**Status breakdown:** 4,810 open · 112 partial · 153 claimed · 46 known · 84 solved · 79 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 229 | 140 | `██████░░░░` 55.8% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 228 | 140 | `██████░░░░` 55.8% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 438 | 213 | `█████░░░░░` 46.2% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 374 | 352 | 220 | `██████░░░░` 58.8% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**279 community-verified proof(s) merged** · **83** solved · **112** partial · **79** refuted · **291** PDF preprint(s)
+**280 community-verified proof(s) merged** · **84** solved · **112** partial · **79** refuted · **291** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-A-SYS-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0013) | Kurz–Yaakobi conjecture: does $P(s,2^{s-2})-2^{s-1}$ tend to infinity? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113937332) |
 | [`CS-F-SCI-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0044) | Schur ordering problem: does a $1/\mathrm{poly}(n)$ perturbation keep the Schur-form loss orde… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-SCI-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113898191) |
 | [`CS-F-INFO-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0022) | Does linear multicast solvability over GF(3) imply solvability over all larger fields? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52048495834) · [PDF](preprints/CS-F-INFO-0022-Refutation-Finite-Field-Monotonicity-Scalar-Linear-Multicast-Network-Coding-Ternary-Field-December-27-2026/article.pdf) |
 | [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712066089) · [PDF](preprints/CS-H-AI-0006-Upper-Bound-Seven-Five-Variable-Clause-Occurrence-Threshold-December-27-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-A-DIST-0092`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0092) | Does local certification of $2$-vertex-connectivity need $\omega(1)$-bit certificates when ver… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0092/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032878596) · [PDF](preprints/CS-A-DIST-0092-Superconstant-Lower-Bound-Local-Certification-Two-Vertex-Connectivity-IDs-December-27-2026/article.pdf) |
 | [`CS-F-INFO-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0069) | For multicast networks with two messages, can vector linear network coding need a smaller alph… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0069/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032916110) · [PDF](preprints/CS-F-INFO-0069-Vector-Linear-Network-Coding-Outperforms-Scalar-Two-Message-Multicast-December-27-2026/article.pdf) |
 | [`CS-A-DIST-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0027) | Constant-size radius-one certificates with IDs for even node count | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0027/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032907216) · [PDF](preprints/CS-A-DIST-0027-Impossibility-Constant-Size-Radius-One-Certification-Even-Parity-IDs-December-27-2026/article.pdf) |
-| [`CS-A-DIST-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0087) | Can an oblivious algorithm solve local $k$-set agreement in fewer than $\mathrm{radius}(G,t,k)… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0087/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032867115) · [PDF](preprints/CS-A-DIST-0087-Beating-Oblivious-Flooding-Radius-Local-k-Set-Agreement-December-27-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
