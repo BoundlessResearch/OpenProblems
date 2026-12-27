@@ -3,6 +3,8 @@
 Boundless Research Team  
 December 25, 2026
 
+**DOI:** [10.5281/zenodo.25699491](https://doi.org/10.5281/zenodo.25699491)
+
 > Automated verification preprint for `CS-A-PAR-0012` (`upper`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
 ## Citation
@@ -13,6 +15,8 @@ December 25, 2026
   title = {{A Size-Fifty-Six Sorting Network on Fifteen Wires via Hypercube Prefix Factorization and Staged Tree Contraction}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-A-PAR-0012-SortingNetworkSize15/article.pdf}{BR:CS-A-PAR-0012-SortingNetworkSize15}},
-  year = {2026}
+  year = {2026},
+  doi = {10.5281/zenodo.25699491},
+  url = {https://doi.org/10.5281/zenodo.25699491}
 }
 ```
