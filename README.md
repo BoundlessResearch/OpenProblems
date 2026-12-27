@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 275"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 280"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 282"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,269 problems · 2,805 Lean 4 stated (53.2%) · 275 merged proofs · 280 preprints · 269 curated bundles · 194 `.lean` modules
+**Overall:** 5,269 problems · 2,805 Lean 4 stated (53.2%) · 275 merged proofs · 282 preprints · 269 curated bundles · 194 `.lean` modules
 
 **Status breakdown:** 4,796 open · 111 partial · 153 claimed · 46 known · 82 solved · 78 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**275 community-verified proof(s) merged** · **82** solved · **111** partial · **78** refuted · **280** PDF preprint(s)
+**275 community-verified proof(s) merged** · **82** solved · **111** partial · **78** refuted · **282** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-AI-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0050) | Does Gaussian-initialized gated linear attention learn drifting tasks globally? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032918875) |
-| [`CS-I-UBI-0008`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0008) | Is the Delaunay triangulation of points in convex position a $\pi/2$-spanner? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0008/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032965594) |
+| [`CS-H-AI-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0050) | Does Gaussian-initialized gated linear attention learn drifting tasks globally? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032918875) · [PDF](preprints/CS-H-AI-0050-Refuting-Global-Convergence-Gated-Linear-Attention-December-27-2026/article.pdf) |
+| [`CS-I-UBI-0008`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0008) | Is the Delaunay triangulation of points in convex position a $\pi/2$-spanner? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0008/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032965594) · [PDF](preprints/CS-I-UBI-0008-Refuting-Delaunay-Convex-Position-Half-Pi-Spanner-December-27-2026/article.pdf) |
 | [`CS-A-DIST-0092`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0092) | Does local certification of $2$-vertex-connectivity need $\omega(1)$-bit certificates when ver… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0092/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032878596) |
 | [`CS-F-INFO-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0069) | For multicast networks with two messages, can vector linear network coding need a smaller alph… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0069/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032916110) |
 | [`CS-A-DIST-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0027) | Constant-size radius-one certificates with IDs for even node count | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0027/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032907216) |
