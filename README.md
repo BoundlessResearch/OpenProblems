@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 275"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 276"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 286"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,274 problems · 2,809 Lean 4 stated (53.3%) · 275 merged proofs · 286 preprints · 274 curated bundles · 198 `.lean` modules
+**Overall:** 5,274 problems · 2,809 Lean 4 stated (53.3%) · 276 merged proofs · 286 preprints · 274 curated bundles · 198 `.lean` modules
 
-**Status breakdown:** 4,801 open · 111 partial · 153 claimed · 46 known · 82 solved · 78 refuted · 3 retired
+**Status breakdown:** 4,800 open · 112 partial · 153 claimed · 46 known · 82 solved · 78 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -55,7 +55,7 @@
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 322 | 291 | 126 | `████░░░░░░` 39.1% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,739 | 1,614 | 949 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 619 | 559 | 176 | `███░░░░░░░` 28.4% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 619 | 558 | 176 | `███░░░░░░░` 28.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 233 | 183 | 125 | `█████░░░░░` 53.6% |
 | `math.NT` Number theory | Mathematics | 2 | 199 | 174 | 183 | `█████████░` 92.0% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**275 community-verified proof(s) merged** · **82** solved · **111** partial · **78** refuted · **286** PDF preprint(s)
+**276 community-verified proof(s) merged** · **82** solved · **112** partial · **78** refuted · **286** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712051569) |
 | [`CS-H-AI-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0050) | Does Gaussian-initialized gated linear attention learn drifting tasks globally? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032918875) · [PDF](preprints/CS-H-AI-0050-Refuting-Global-Convergence-Gated-Linear-Attention-December-27-2026/article.pdf) |
 | [`CS-I-UBI-0008`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-I-UBI-0008) | Is the Delaunay triangulation of points in convex position a $\pi/2$-spanner? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-I-UBI-0008/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032965594) · [PDF](preprints/CS-I-UBI-0008-Refuting-Delaunay-Convex-Position-Half-Pi-Spanner-December-27-2026/article.pdf) |
 | [`CS-A-DIST-0092`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0092) | Does local certification of $2$-vertex-connectivity need $\omega(1)$-bit certificates when ver… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0092/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032878596) · [PDF](preprints/CS-A-DIST-0092-Superconstant-Lower-Bound-Local-Certification-Two-Vertex-Connectivity-IDs-December-27-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-INFO-0076`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0076) | Is the rate tuple $(1,\frac1{K-1},\frac1K,1)$ unachievable for hierarchical secure aggregation… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0076/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032893569) |
 | [`CS-A-DIST-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0010) | Does ordered immediate-observation reachability preserve DA languages? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032931247) |
 | [`CS-F-ALG-0095`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0095) | Is there a randomized median algorithm in which the median takes part in only $O(1)$ compariso… | `whole` (disproof) | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-ALG-0095.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51984020643) · [PDF](preprints/CS-F-ALG-0095-Refutation-Constant-Expected-Fragile-Complexity-Median-December-26-2026/article.pdf) |
-| [`CS-F-ALG-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0045) | Can CKR-Pivot beat factor 3 for correlation clustering with hard must-link constraints? | `whole` | [@tonerio](https://boundlessresearch.github.io/OpenProblems/#/a/tonerio) | [Lean](proofs/CS-F-ALG-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51983401447) · [PDF](preprints/CS-F-ALG-0045-Sub-Three-Approximation-CKR-Pivot-Constrained-Correlation-Clustering-December-26-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
