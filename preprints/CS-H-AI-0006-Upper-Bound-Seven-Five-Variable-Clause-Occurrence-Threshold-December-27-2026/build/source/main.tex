@@ -1,0 +1,321 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Upper Bound of Seven on the Variable-Occurrence Threshold for Five-Variable Conjunctive Normal Form Satisfiability},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\pdfobjcompresslevel=0
+\newcommand{\KsMod}{\texttt{Boundless.\allowbreak Problems.\allowbreak Curated.\allowbreak KsSatFive}}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\AtBeginDocument{\setlength{\abovedisplayskip}{6.5pt plus 2pt minus 2pt}\setlength{\belowdisplayskip}{6.5pt plus 2pt minus 2pt}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{Upper Bound of Seven on the Variable-Occurrence Threshold for Five-Variable Conjunctive Normal Form Satisfiability}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}), merged via Pull Request~\#941.
+Formalization Author(s): Pre-existing Boundless Research platform formalization (\texttt{Boundless.Problems.Curated.KsSatFive}, contact email: \texttt{boundlessresearchteam@gmail.com}; \texttt{AGENTS.txt}~\S8.2).
+AI / Automated Prover Disclosure: Proof construction and Lean~4 formalization assisted by Google Gemini (disclosed in Pull Request~\#941; AI tools are not authors or inventors under \texttt{AGENTS.txt}~\S8).
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 27, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For positive integers $k$ and $s$, a $(k,s)$-CNF formula is a finite conjunction of clauses, each being a disjunction of exactly $k$ literals on pairwise distinct Boolean variables, such that every variable occurs in at most $s$ clauses. Let $f(k)$ denote the largest integer $s$ for which every $(k,s)$-CNF formula is satisfiable. While $f(k) = k$ for $k \le 4$, the exact value of $f(5) \in \{5,6,7\}$ remains open (\texttt{CS-H-AI-0006}). This technical report documents a complete proof of the \texttt{upper} track of \texttt{CS-H-AI-0006}: there exists an unsatisfiable $(5,8)$-CNF formula, establishing $f(5) \le 7$. The construction operates on an inductive family $\mathrm{Buildable}(D)$ of unsatisfiable partial formulas with maximum variable occurrence at most~$8$ whose incomplete clauses carry remaining literal demands listed by $D$. Starting from the single empty clause ($\mathrm{Buildable}([5])$), a merging rule joins two variable-disjoint partial formulas with at most~$8$ open clauses combined by inserting a fresh splitting variable positively into all open clauses of the first subformula and negatively into all open clauses of the second. An explicit $43$-step directed acyclic derivation reaches $\mathrm{Buildable}([])$, producing an unsatisfiable $(5,8)$-CNF formula on $1{,}487$ variables and $1{,}488$ clauses (which also lies in the minimal unsatisfiable class $\mathrm{MU}(1)$). The Lean~4 proof (\texttt{proofs/CS-H-AI-0006.upper.lean}) is machine-checked in cloud CI via \texttt{lake comparator --paranoid} using only the standard axioms \texttt{propext}, \texttt{Quot.sound}, and \texttt{Classical.choice}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+The bounded-occurrence satisfiability threshold $f(k)$ was introduced by Kratochv\'il, Savick\'y, and Tuza~\cite{KratochvilSavickyTuza1993}. A Boolean formula in conjunctive normal form is a \emph{$(k,s)$-CNF formula} if every clause consists of exactly $k$ literals on pairwise distinct variables and every variable appears (positively or negatively) in at most $s$ clauses. Defining $f(k)$ to be the largest integer $s$ such that every $(k,s)$-CNF formula is satisfiable, Kratochv\'il, Savick\'y, and Tuza proved a sharp complexity dichotomy: for every $k \ge 3$, $(k,s)$-SAT is trivial for $s \le f(k)$ and NP-complete for all $s \ge f(k)+1$.
+
+Elementary arguments yield $f(k) = k$ for $k \le 4$, and Hall's marriage theorem~\cite{Hall1935} gives the general lower bound $f(k) \ge k$. Asymptotically, Gebauer, Szab\'o, and Tardos~\cite{GebauerSzaboTardos2016} established that the Lov\'asz Local Lemma is tight up to lower-order terms, proving
+\[
+f(k) = \left(\frac{2}{e} + O\!\left(\frac{1}{\sqrt{k}}\right)\right) \frac{2^k}{k}.
+\]
+For small $k$, however, exact values remain elusive. Hoory and Szeider~\cite{HoorySzeider2005} introduced the computable upper-bound function $f_1(k)$, defined as the largest $s$ such that no $(k,s)$-CNF formula lies in the class $\mathrm{MU}(1)$ of minimal unsatisfiable formulas having exactly one more clause than variables. Via a calculus of integer sequences, they computed $f_1(5) = 7$, $f_1(6) = 11$, $f_1(7) = 17$, $f_1(8) = 29$, and $f_1(9) = 51$, yielding $f(5) \le f_1(5) = 7$. Thus $f(5) \in \{5,6,7\}$, and determining whether $f(5) = 7$ (i.e., whether every $(5,7)$-CNF formula is satisfiable) is the open question recorded as \texttt{CS-H-AI-0006} in the Boundless Research OpenProblems catalogue~\cite{OpenProblems2026}.
+
+This report covers the \texttt{upper} track of \texttt{CS-H-AI-0006}, which asks for a self-contained proof of the upper bound $f(5) \le 7$ by exhibiting an unsatisfiable $(5,8)$-CNF formula. It represents a partial result toward \texttt{CS-H-AI-0006}: the main target \texttt{Goal} ($\mathrm{AllSat}(7)$) remains open.
+
+\begin{definition}[Clauses, Occurrence Bound, and Satisfiability]\label{def:kssat}
+Let $V, m \in \N$. A \emph{$5$-clause} over the variable set $[V] := \{0,1,\dots,V-1\}$ is a pair $(\mathrm{var}, \mathrm{sign})$ consisting of an injective map $\mathrm{var} : \{0,1,2,3,4\} \hookrightarrow [V]$ and a polarity map $\mathrm{sign} : \{0,1,2,3,4\} \to \{\mathrm{false}, \mathrm{true}\}$. A \emph{$5$-CNF formula} is a finite indexed family $F = (C_j)_{j=0}^{m-1}$ of $5$-clauses over $[V]$.
+\begin{enumerate}[leftmargin=2em]
+\item We say $F$ satisfies $\mathrm{MaxOcc}(F, s)$ if for every variable $v \in [V]$,
+\[
+\bigl|\{ j \in [m] : \exists i \in \{0,1,2,3,4\},\; C_j.\mathrm{var}(i) = v \}\bigr| \le s.
+\]
+\item We say $F$ is \emph{satisfiable} if there exists a truth assignment $\alpha : [V] \to \{\mathrm{false}, \mathrm{true}\}$ such that for every $j \in [m]$, there exists $i \in \{0,1,2,3,4\}$ with $\alpha(C_j.\mathrm{var}(i)) = C_j.\mathrm{sign}(i)$.
+\item Let $\mathrm{AllSat}(s)$ denote the proposition that for all $V, m \in \N$ and every $5$-CNF formula $F$ over $[V]$ with $m$ clauses, $\mathrm{MaxOcc}(F, s)$ implies that $F$ is satisfiable.
+\end{enumerate}
+\end{definition}
+
+Note that in \cref{def:kssat}, a variable $v$ is counted once per clause containing it, and injectivity of $C_j.\mathrm{var}$ ensures that each clause contains five distinct variables (hence no tautological pair $v \lor \neg v$ and no repeated literal within a clause).
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-AI-0006}, \texttt{upper} track]\label{thm:main}
+The proposition $\mathrm{AllSat}(8)$ is false. Equivalently, there exist integers $V, m \in \N$ and a $5$-CNF formula $F = (C_j)_{j=0}^{m-1}$ over $[V]$ such that every variable occurs in at most $8$ clauses of $F$ and no truth assignment $\alpha : [V] \to \{\mathrm{false},\mathrm{true}\}$ satisfies every clause of $F$. In particular, $f(5) \le 7$.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+Rather than writing out an explicit formula of nearly $1{,}500$ clauses directly, the proof works backwards from the clause-length requirement using an inductive predicate $\mathrm{Buildable}(D)$ on finite lists $D$ of natural numbers. A witness for $\mathrm{Buildable}(D)$ is a finite list $L$ of \emph{partial clauses} (each holding at most $5$ literals on pairwise distinct variables from $[V]$) that is unsatisfiable, has maximum variable occurrence at most~$8$, and whose incomplete clauses (length $< 5$) have remaining literal deficits $5 - |c|$ given precisely by the list $D$. The base case $\mathrm{Buildable}([5])$ is witnessed by a single empty clause over zero variables. The inductive step $\mathrm{buildable\_step}$ combines two variable-disjoint partial formulas with open-demand lists $D_1$ and $D_2$ satisfying $|D_1| + |D_2| \le 8$: it introduces one fresh variable $x$, prepends $(x, \mathrm{true})$ to every open clause of the first subformula, and prepends $(x, \mathrm{false})$ to every open clause of the second. Unsatisfiability is preserved by case splitting on $\alpha(x) \in \{\mathrm{false},\mathrm{true}\}$, the occurrence count of $x$ is exactly $|D_1| + |D_2| \le 8$, and every remaining demand decreases by $1$ (closing clauses of demand~$1$). Executing a $43$-step directed acyclic derivation reaches $\mathrm{Buildable}([])$, in which every clause has length exactly~$5$, yielding an unsatisfiable $(5,8)$-CNF formula.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{Partial Formulas and Demand Lists}\label{subsec:partial}
+
+\begin{definition}[Partial Clauses and $\mathrm{Buildable}$]\label{def:partial}
+Fix $V \in \N$. A \emph{partial $5$-clause} over $[V]$ is a finite list $c = [(v_1,b_1),\dots,(v_\ell,b_\ell)]$ of pairs in $[V] \times \{\mathrm{false},\mathrm{true}\}$ such that $\ell \le 5$ and the variable indices $v_1,\dots,v_\ell$ are pairwise distinct. We write $v \in_{\mathrm{var}} c$ if there exists $(v',b) \in c$ with $v' = v$, and $|c| = \ell$ for the number of literals in $c$. Call $c$ \emph{open} if $|c| < 5$ and \emph{closed} if $|c| = 5$.
+
+For a finite list $L$ of partial $5$-clauses over $[V]$:
+\begin{itemize}[leftmargin=2em]
+\item $\mathrm{PMaxOcc}(L)$ holds if for every $v \in [V]$, the number of entries $c$ of $L$ (counted with multiplicity) satisfying $v \in_{\mathrm{var}} c$ is at most~$8$.
+\item $\mathrm{PUnsat}(L)$ holds if for every truth assignment $\alpha : [V] \to \{\mathrm{false},\mathrm{true}\}$, there exists $c \in L$ such that $\alpha(v) \ne b$ for every $(v,b) \in c$.
+\item $\mathrm{OpenDemands}(L)$ is the list obtained from $L$ by retaining the value $5 - |c|$ for each open clause $c$ in order, and dropping all closed clauses.
+\end{itemize}
+Given two lists $D_1, D_2$ of natural numbers, define the merged demand list
+\[
+\mathrm{stepDemands}(D_1, D_2) := \mathrm{filterMap}\bigl(\lambda k.\;\text{if } k \le 1 \text{ then } \bot \text{ else } (k-1),\; D_1 \mathbin{\Vert} D_2\bigr),
+\]
+which concatenates $D_1$ and $D_2$, drops every entry $\le 1$, and decrements every remaining entry by~$1$. Finally, for a list $D$ of natural numbers, we say $\mathrm{Buildable}(D)$ holds if there exist $V \in \N$ and a list $L$ of partial $5$-clauses over $[V]$ such that $\mathrm{PMaxOcc}(L)$, $\mathrm{PUnsat}(L)$, and $\mathrm{OpenDemands}(L) = D$.
+\end{definition}
+
+Note immediately from the definition of $\mathrm{OpenDemands}(L)$ that an element is emitted precisely for each open clause of $L$. By a straightforward structural induction on $L$, we have:
+
+\begin{lemma}[Open-clause count]\label{lem:openlen}
+For every $V \in \N$ and every list $L$ of partial $5$-clauses over $[V]$,
+\[
+|\mathrm{OpenDemands}(L)| = \bigl|\{c \in L : |c| < 5\}\bigr|
+\]
+(where list entries are counted with multiplicity).
+\end{lemma}
+
+\subsection{Base Case, Merging Step, and Soundness}\label{subsec:rules}
+
+\begin{lemma}[Base case]\label{lem:leaf}
+$\mathrm{Buildable}([5])$ holds.
+\end{lemma}
+\begin{proof}
+Take $V = 0$ and $L = [\,[]\,]$, the singleton list containing the empty partial clause. The variable-list distinctness condition and length bound $0 \le 5$ hold vacuously. The bound $\mathrm{PMaxOcc}(L)$ holds vacuously because $[0] = \emptyset$. For any $\alpha : [0] \to \{\mathrm{false},\mathrm{true}\}$, the empty clause is falsified because it contains no literals, so $\mathrm{PUnsat}(L)$ holds. Finally, $5 - 0 = 5$, giving $\mathrm{OpenDemands}(L) = [5]$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!6, minimum width=3.1cm, minimum height=1.3cm, align=center, font=\small},
+  root/.style={draw=linkblue, thick, rounded corners=3pt, fill=linkblue!12, minimum width=4.6cm, minimum height=1.05cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=linkblue}
+]
+  \node[box] (L1) at (-3.1, 0) {Subformula $L_1$ on $[V_1]$\\open demands $D_1$};
+  \node[box] (L2) at (3.1, 0) {Subformula $L_2$ on $[V_2]$\\open demands $D_2$};
+  \node[root] (R) at (0, 2.05) {Fresh variable $x = V_1 + V_2$\\occurrence count $|D_1| + |D_2| \le 8$};
+  \draw[arr] (R.south west) -- node[above left, font=\footnotesize, pos=0.52] {add $(x,\mathrm{true})$ to open $c \in L_1$} (L1.north);
+  \draw[arr] (R.south east) -- node[above right, font=\footnotesize, pos=0.52] {add $(x,\mathrm{false})$ to open $c \in L_2$} (L2.north);
+  \node[font=\footnotesize, align=center] at (0, -1.15) {Disjoint embeddings $\mathrm{emb}_1 : [V_1] \hookrightarrow [V]$ and $\mathrm{emb}_2 : [V_2] \hookrightarrow [V]$,\quad $V = V_1 + V_2 + 1$.\\
+  New demands: $\mathrm{stepDemands}(D_1, D_2)$ (decrement entries $>1$; close entries $=1$).};
+\end{tikzpicture}
+\caption{Geometric illustration of the merging rule \cref{lem:step} (\texttt{buildable\_step}). Closed clauses ($|c|=5$) pass through unchanged under variable relabeling; open clauses ($|c|<5$) receive opposite literals of the fresh variable $x$.}
+\label{fig:step}
+\end{figure}
+
+\begin{lemma}[Merging step]\label{lem:step}
+Suppose $\mathrm{Buildable}(D_1)$ and $\mathrm{Buildable}(D_2)$ hold, and assume $|D_1| + |D_2| \le 8$. Then $\mathrm{Buildable}(\mathrm{stepDemands}(D_1, D_2))$ holds.
+\end{lemma}
+\begin{proof}
+Let $(V_1, L_1)$ and $(V_2, L_2)$ witness $\mathrm{Buildable}(D_1)$ and $\mathrm{Buildable}(D_2)$, respectively. Set $V := V_1 + V_2 + 1$, and define disjoint embeddings and a fresh variable $x \in [V]$ by
+\[
+\mathrm{emb}_1(v) := v \quad (v \in [V_1]), \qquad
+\mathrm{emb}_2(v) := V_1 + v \quad (v \in [V_2]), \qquad
+x := V_1 + V_2.
+\]
+Clearly $\mathrm{emb}_1$ and $\mathrm{emb}_2$ are injective, their images are pairwise disjoint, and neither image contains $x$. For partial clauses $c_1$ over $[V_1]$ and $c_2$ over $[V_2]$, define extended partial clauses over $[V]$ (depicted in \cref{fig:step}) by
+\[
+\mathrm{ext}_1(c_1) := \begin{cases}
+(x, \mathrm{true}) \mathbin{::} \mathrm{map}_1(c_1) & \text{if } |c_1| < 5,\\
+\mathrm{map}_1(c_1) & \text{if } |c_1| = 5,
+\end{cases}
+\qquad
+\mathrm{ext}_2(c_2) := \begin{cases}
+(x, \mathrm{false}) \mathbin{::} \mathrm{map}_2(c_2) & \text{if } |c_2| < 5,\\
+\mathrm{map}_2(c_2) & \text{if } |c_2| = 5,
+\end{cases}
+\]
+where $\mathrm{map}_r(c)$ replaces each literal $(v,b) \in c$ by $(\mathrm{emb}_r(v), b)$ for $r \in \{1,2\}$. Because $\mathrm{emb}_r$ is injective and $x \notin \mathrm{im}(\mathrm{emb}_r)$, each $\mathrm{ext}_r(c_r)$ has pairwise distinct variables. Moreover, if $|c_r| < 5$ then $|\mathrm{ext}_r(c_r)| = |c_r| + 1 \le 5$, while if $|c_r| = 5$ then $|\mathrm{ext}_r(c_r)| = 5$. Thus $L := \mathrm{ext}_1(L_1) \mathbin{\Vert} \mathrm{ext}_2(L_2)$ is a valid list of partial $5$-clauses over $[V]$. We verify the three required invariants.
+
+\smallskip
+\noindent\emph{1. Occurrence bound $\mathrm{PMaxOcc}(L)$.} Fix $v \in [V]$. The number of entries of $L$ containing $v$ equals the sum of the counts in $\mathrm{ext}_1(L_1)$ and $\mathrm{ext}_2(L_2)$.
+\begin{itemize}[leftmargin=2em]
+\item If $v < V_1$, then $v = \mathrm{emb}_1(v_1)$ for a unique $v_1 \in [V_1]$. By disjointness, $v$ never appears in $\mathrm{ext}_2(L_2)$, and $v \in_{\mathrm{var}} \mathrm{ext}_1(c)$ if and only if $v_1 \in_{\mathrm{var}} c$. Hence the occurrence count of $v$ in $L$ equals that of $v_1$ in $L_1$, which is at most~$8$ by $\mathrm{PMaxOcc}(L_1)$.
+\item If $V_1 \le v < V_1 + V_2$, then $v = \mathrm{emb}_2(v_2)$ for $v_2 = v - V_1 \in [V_2]$. Symmetrically, $v$ never appears in $\mathrm{ext}_1(L_1)$, and its count in $L$ equals that of $v_2$ in $L_2$, which is at most~$8$ by $\mathrm{PMaxOcc}(L_2)$.
+\item If $v = x = V_1 + V_2$, then $x \in_{\mathrm{var}} \mathrm{ext}_r(c)$ if and only if $|c| < 5$, for each $r \in \{1,2\}$. By \cref{lem:openlen}, the occurrence count of $x$ in $L$ equals
+\begin{align*}
+\bigl|\{c \in L_1 : |c| < 5\}\bigr| + \bigl|\{c \in L_2 : |c| < 5\}\bigr|
+&= |\mathrm{OpenDemands}(L_1)| + |\mathrm{OpenDemands}(L_2)| \\
+&= |D_1| + |D_2| \le 8.
+\end{align*}
+\end{itemize}
+
+\smallskip
+\noindent\emph{2. Unsatisfiability $\mathrm{PUnsat}(L)$.} Let $\alpha : [V] \to \{\mathrm{false},\mathrm{true}\}$ be any assignment.
+\begin{itemize}[leftmargin=2em]
+\item If $\alpha(x) = \mathrm{false}$, apply $\mathrm{PUnsat}(L_1)$ to the restricted assignment $v_1 \mapsto \alpha(\mathrm{emb}_1(v_1))$ to obtain $c \in L_1$ with $\alpha(\mathrm{emb}_1(v)) \ne b$ for every $(v,b) \in c$. Then $\mathrm{ext}_1(c) \in L$. If $|c| < 5$, the added literal $(x, \mathrm{true})$ also satisfies $\alpha(x) = \mathrm{false} \ne \mathrm{true}$, so every literal of $\mathrm{ext}_1(c)$ is falsified by $\alpha$.
+\item If $\alpha(x) = \mathrm{true}$, apply $\mathrm{PUnsat}(L_2)$ to $v_2 \mapsto \alpha(\mathrm{emb}_2(v_2))$ to obtain $c \in L_2$ falsified by that restriction. Then $\mathrm{ext}_2(c) \in L$; if $|c| < 5$, the added literal $(x, \mathrm{false})$ satisfies $\alpha(x) = \mathrm{true} \ne \mathrm{false}$, so every literal of $\mathrm{ext}_2(c)$ is falsified by $\alpha$.
+\end{itemize}
+
+\smallskip
+\noindent\emph{3. Open demands.} Since $\mathrm{OpenDemands}$ and $\mathrm{stepDemands}$ are both implemented by $\mathrm{filterMap}$ over list concatenation, it suffices to check pointwise that for every partial $5$-clause $c$ and each $r \in \{1,2\}$, the demand contribution of $\mathrm{ext}_r(c)$ equals the decremented demand of $c$:
+\begin{itemize}[leftmargin=2em]
+\item If $|c| < 4$, then $5 - |c| \ge 2$ (not $\le 1$) and $|\mathrm{ext}_r(c)| = |c| + 1 < 5$, so both sides emit $5 - (|c| + 1) = (5 - |c|) - 1$.
+\item If $|c| = 4$, then $5 - |c| = 1 \le 1$ and $|\mathrm{ext}_r(c)| = 5$, so both sides emit nothing ($\bot$).
+\item If $|c| = 5$, then $c$ is closed and $|\mathrm{ext}_r(c)| = 5$, so both sides emit nothing ($\bot$).
+\end{itemize}
+Therefore
+\begin{align*}
+\mathrm{OpenDemands}(L)
+&= \mathrm{stepDemands}\bigl(\mathrm{OpenDemands}(L_1), \mathrm{OpenDemands}(L_2)\bigr) \\
+&= \mathrm{stepDemands}(D_1, D_2).\qedhere
+\end{align*}
+\end{proof}
+
+\begin{lemma}[Closure soundness]\label{lem:sound}
+If $\mathrm{Buildable}([])$ holds, then $\neg \mathrm{AllSat}(8)$, i.e., \cref{thm:main} holds.
+\end{lemma}
+\begin{proof}
+Let $(V, L)$ witness $\mathrm{Buildable}([])$. For every $c \in L$, we must have $|c| = 5$: otherwise $|c| < 5$ would place $5 - |c|$ into $\mathrm{OpenDemands}(L) = []$, a contradiction. Writing $m := |L|$ and indexing $L = [c_0,\dots,c_{m-1}]$, define a $5$-CNF formula $F = (C_j)_{j=0}^{m-1}$ over $[V]$ by letting $C_j.\mathrm{var}(i)$ and $C_j.\mathrm{sign}(i)$ be the variable and Boolean polarity of the $i$-th entry of $c_j$ (for $i \in \{0,1,2,3,4\}$). Injectivity of $C_j.\mathrm{var}$ follows immediately from pairwise distinctness of variable indices in $c_j$.
+
+For each $v \in [V]$, a clause $C_j$ contains $v$ if and only if $v \in_{\mathrm{var}} c_j$; counting matching indices $j \in [m]$ agrees with counting matching entries of $L$ (proved by induction on $L$ in \texttt{countP\_\allowbreak eq\_\allowbreak card\_\allowbreak filter\_\allowbreak fin}), so $\mathrm{MaxOcc}(F, 8)$ follows directly from $\mathrm{PMaxOcc}(L)$. Suppose for contradiction that $\mathrm{AllSat}(8)$ held. Then $F$ would admit a satisfying assignment $\alpha : [V] \to \{\mathrm{false},\mathrm{true}\}$. On the other hand, $\mathrm{PUnsat}(L)$ supplies some $c_j \in L$ with $\alpha(v) \ne b$ for all $(v,b) \in c_j$, contradicting the existence of $i \in \{0,1,2,3,4\}$ with $\alpha(C_j.\mathrm{var}(i)) = C_j.\mathrm{sign}(i)$.
+\end{proof}
+
+\subsection{The Forty-Three-Step Derivation}\label{subsec:dag}
+
+Starting from $h_0$ given by \cref{lem:leaf}, \cref{tbl:dag} lists the complete $43$-step directed acyclic derivation $h_1, \dots, h_{43}$ obtained by repeated applications of \cref{lem:step}. Every row records the two input nodes $(a,b)$, verifies $|D_a| + |D_b| \le 8$, displays the exact resulting demand list $D_i = \mathrm{stepDemands}(D_a, D_b)$ (in the exact list order produced by the Lean definition), and tracks the cumulative variable count $V_i = V_a + V_b + 1$ and clause count $M_i = M_a + M_b$ of the unfolded binary-tree formula.
+
+\begin{table}[!htbp]
+\centering
+\caption{Complete $43$-step derivation of $\mathrm{Buildable}([])$ from $h_0 : \mathrm{Buildable}([5])$. Every internal step $h_i = \mathrm{step}(h_a, h_b)$ introduces one fresh variable of occurrence degree $d_i = |D_a| + |D_b| \le 8$. All $44$ nodes are reachable from $h_{43}$.}
+\label{tbl:dag}
+\footnotesize
+\renewcommand{\arraystretch}{0.88}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrcrrc@{\hspace{12pt}}rrcrrc@{}}
+\toprule
+$i$ & $(a,b)$ & $d_i$ & $V_i$ & $M_i$ & $D_i$ & $i$ & $(a,b)$ & $d_i$ & $V_i$ & $M_i$ & $D_i$ \\
+\midrule
+$0$ & leaf & --- & $0$ & $1$ & $[5]$ & $22$ & $(21,0)$ & $8$ & $7$ & $8$ & $[1,1,3,4]$ \\
+$1$ & $(0,0)$ & $2$ & $1$ & $2$ & $[4,4]$ & $23$ & $(22,22)$ & $8$ & $15$ & $16$ & $[2,3,2,3]$ \\
+$2$ & $(1,0)$ & $3$ & $2$ & $3$ & $[3,3,4]$ & $24$ & $(13,1)$ & $6$ & $5$ & $6$ & $[1,1,2,3,3,3]$ \\
+$3$ & $(2,1)$ & $5$ & $4$ & $5$ & $[2,2,3,3,3]$ & $25$ & $(24,0)$ & $7$ & $6$ & $7$ & $[1,2,2,2,4]$ \\
+$4$ & $(3,0)$ & $6$ & $5$ & $6$ & $[1,1,2,2,2,4]$ & $26$ & $(25,9)$ & $8$ & $13$ & $14$ & $[1,1,1,3,1,2,3]$ \\
+$5$ & $(4,0)$ & $7$ & $6$ & $7$ & $[1,1,1,3,4]$ & $27$ & $(26,0)$ & $8$ & $14$ & $15$ & $[2,1,2,4]$ \\
+$6$ & $(1,1)$ & $4$ & $3$ & $4$ & $[3,3,3,3]$ & $28$ & $(23,27)$ & $8$ & $30$ & $31$ & $[1,2,1,2,1,1,3]$ \\
+$7$ & $(6,0)$ & $5$ & $4$ & $5$ & $[2,2,2,2,4]$ & $29$ & $(28,0)$ & $8$ & $31$ & $32$ & $[1,1,2,4]$ \\
+$8$ & $(7,0)$ & $6$ & $5$ & $6$ & $[1,1,1,1,3,4]$ & $30$ & $(19,29)$ & $8$ & $65$ & $66$ & $[2,1,2,1,3]$ \\
+$9$ & $(8,0)$ & $7$ & $6$ & $7$ & $[2,3,4]$ & $31$ & $(27,22)$ & $8$ & $22$ & $23$ & $[1,1,3,2,3]$ \\
+$10$ & $(5,9)$ & $8$ & $13$ & $14$ & $[2,3,1,2,3]$ & $32$ & $(31,18)$ & $8$ & $34$ & $35$ & $[2,1,2,2,3]$ \\
+$11$ & $(10,9)$ & $8$ & $20$ & $21$ & $[1,2,1,2,1,2,3]$ & $33$ & $(7,1)$ & $7$ & $6$ & $7$ & $[1,1,1,1,3,3,3]$ \\
+$12$ & $(11,0)$ & $8$ & $21$ & $22$ & $[1,1,1,2,4]$ & $34$ & $(33,0)$ & $8$ & $7$ & $8$ & $[2,2,2,4]$ \\
+$13$ & $(2,0)$ & $4$ & $3$ & $4$ & $[2,2,3,4]$ & $35$ & $(27,34)$ & $8$ & $22$ & $23$ & $[1,1,3,1,1,1,3]$ \\
+$14$ & $(13,0)$ & $5$ & $4$ & $5$ & $[1,1,2,3,4]$ & $36$ & $(35,0)$ & $8$ & $23$ & $24$ & $[2,2,4]$ \\
+$15$ & $(14,0)$ & $6$ & $5$ & $6$ & $[1,2,3,4]$ & $37$ & $(32,36)$ & $8$ & $58$ & $59$ & $[1,1,1,2,1,1,3]$ \\
+$16$ & $(6,15)$ & $8$ & $9$ & $10$ & $[2,2,2,2,1,2,3]$ & $38$ & $(37,0)$ & $8$ & $59$ & $60$ & $[1,2,4]$ \\
+$17$ & $(16,0)$ & $8$ & $10$ & $11$ & $[1,1,1,1,1,2,4]$ & $39$ & $(30,38)$ & $8$ & $125$ & $126$ & $[1,1,2,1,3]$ \\
+$18$ & $(17,0)$ & $8$ & $11$ & $12$ & $[1,3,4]$ & $40$ & $(39,38)$ & $8$ & $185$ & $186$ & $[1,2,1,3]$ \\
+$19$ & $(12,18)$ & $8$ & $33$ & $34$ & $[1,3,2,3]$ & $41$ & $(40,40)$ & $8$ & $371$ & $372$ & $[1,2,1,2]$ \\
+$20$ & $(2,2)$ & $6$ & $5$ & $6$ & $[2,2,3,2,2,3]$ & $42$ & $(41,41)$ & $8$ & $743$ & $744$ & $[1,1,1,1]$ \\
+$21$ & $(20,0)$ & $7$ & $6$ & $7$ & $[1,1,2,1,1,2,4]$ & $43$ & $(42,42)$ & $8$ & $1{,}487$ & $1{,}488$ & $[]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Completion of the proof of \cref{thm:main}]
+Direct inspection of \cref{tbl:dag} confirms that every step $h_i = \mathrm{step}(h_a, h_b)$ obeys $d_i = |D_a| + |D_b| \le 8$ with demand list $D_i = \mathrm{stepDemands}(D_a, D_b)$. Starting from $h_0 : \mathrm{Buildable}([5])$ (\cref{lem:leaf}) and applying \cref{lem:step} successively for $i = 1, \dots, 43$ culminates in $h_{43} : \mathrm{Buildable}([])$. (In particular, the final three doublings $h_{40} \to h_{41} \to h_{42} \to h_{43}$ reduce $[1,2,1,3] \to [1,2,1,2] \to [1,1,1,1] \to []$.) Applying \cref{lem:sound} to $h_{43}$ yields $\neg \mathrm{AllSat}(8)$.
+
+To verify $f(5) \le 7$, note that by definition $f(5)$ is the largest $s$ for which $\mathrm{AllSat}(s)$ holds; since $\mathrm{AllSat}(8)$ fails, we must have $f(5) \le 7$. (Monotonicity holds trivially: if $\mathrm{AllSat}(s)$ held for any $s \ge 8$, every $(5,8)$-CNF formula would also satisfy $\mathrm{MaxOcc}(F,s)$ and hence be satisfiable.)
+\end{proof}
+
+\subsection{Structural Properties of the Resulting Formula}\label{subsec:properties}
+
+Although not required for the Lean proof of $\neg \mathrm{AllSat}(8)$, it is illuminating to inspect the concrete $(5,8)$-CNF formula $F_{43}$ obtained by unfolding the DAG in \cref{tbl:dag} into a binary tree. Its parameters satisfy the following exact invariants, cross-checked computationally against the tree recurrence:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+\item \textbf{Size and deficiency:} $F_{43}$ has $V = 1{,}487$ Boolean variables and $M = 1{,}488$ pairwise distinct $5$-clauses, hence deficiency $M - V = 1$, and $5M = 7{,}440$ total literal occurrences (average variable occurrence $7{,}440 / 1{,}487 \approx 5.0034$).
+\item \textbf{Tree depth:} Every leaf in the unfolded binary tree lies at depth between $5$ and $16$ from the root, and each clause consists of the literals along the first $5$ edges ascending from its leaf toward the root.
+\item \textbf{Occurrence distribution:} Every variable appears between $2$ and $8$ times, with at least one positive and one negative occurrence (no pure literals). Positive literal multiplicities range from $1$ to $7$ and negative literal multiplicities range from $1$ to $4$, with the exact variable-occurrence histogram given in \cref{tbl:hist}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Exact variable-occurrence multiplicity histogram of the unfolded formula $F_{43}$ ($V = 1{,}487$ variables, $M = 1{,}488$ clauses, $\sum_d d \cdot n_d = 7{,}440 = 5M$).}
+\label{tbl:hist}
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Occurrence degree $d$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & Total \\
+\midrule
+Variables $n_d$ & $392$ & $136$ & $160$ & $104$ & $160$ & $152$ & $383$ & $1{,}487$ \\
+Literal count $d \cdot n_d$ & $784$ & $408$ & $640$ & $520$ & $960$ & $1{,}064$ & $3{,}064$ & $7{,}440$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Membership in $\mathrm{MU}(1)$]\label{rem:mu1}
+Because every intermediate node $h_0, \dots, h_{42}$ in \cref{tbl:dag} has non-empty open demands ($|D_i| \ge 1$), the formula $F_{43}$ is in fact \emph{minimally unsatisfiable} and therefore belongs to Hoory and Szeider's class $\mathrm{MU}(1)$~\cite{HoorySzeider2005}, directly witnessing $f_1(5) \le 7$. Indeed, by structural induction on the derivation tree, deleting any single clause $c \in L_i$ renders $L_i \setminus \{c\}$ satisfiable: the base case $L_0 = \{\emptyset\}$ leaves the empty formula, and at any step merging $(V_1,L_1)$ and $(V_2,L_2)$ with a deleted clause $\mathrm{ext}_1(c)$ from $L_1$, one takes a satisfying assignment $\alpha_1$ for $L_1 \setminus \{c\}$, chooses an open clause $c_2 \in L_2$ (which exists since $D_2 \ne []$), takes a satisfying assignment $\alpha_2$ for $L_2 \setminus \{c_2\}$, and sets $\alpha(x) = \mathrm{false}$ so that $(x,\mathrm{false})$ satisfies $\mathrm{ext}_2(c_2)$ while all other clauses remain satisfied by $\alpha_1$ or $\alpha_2$. (The case of deleting a clause from $L_2$ is symmetric with $\alpha(x) = \mathrm{true}$.) Note that the Lean~4 proof does not formalize this minimality remark, as $\mathrm{Upper}$ requires only unsatisfiability.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+The proof documented in this report is formalized in Lean~4 at \texttt{proofs/CS-H-AI-0006.upper.lean} ($439$ lines) inside the \texttt{BoundlessResearch/OpenProblems} repository~\cite{OpenProblems2026}. It imports only \KsMod{} and \texttt{Mathlib}, and defines the required entrypoint
+\begin{quote}\small\ttfamily
+theorem BR.solution : Boundless.Problems.Curated.KsSatFive.Upper\\
+\hspace*{2em}:= KsSatFiveUpper.upper\_proof
+\end{quote}
+The key declarations correspond directly to \cref{sec:proof}: \texttt{PClause}, \texttt{PMaxOcc}, \texttt{PUnsat}, \texttt{OpenDemands}, \texttt{stepDemands}, and \texttt{Buildable} (\cref{def:partial}); \texttt{openDemands\_\allowbreak length\_\allowbreak eq\_\allowbreak countP} (\cref{lem:openlen}); \texttt{buildable\_leaf} (\cref{lem:leaf}); \texttt{buildable\_step} (\cref{lem:step}); \texttt{countP\_\allowbreak eq\_\allowbreak card\_\allowbreak filter\_\allowbreak fin} and \texttt{buildable\_\allowbreak nil\_\allowbreak imp\_\allowbreak upper} (\cref{lem:sound}); and \texttt{upper\_proof} (\cref{tbl:dag}), where each of the $43$ degree conditions $|D_a| + |D_b| \le 8$ is discharged by kernel-checked \texttt{decide}.
+
+\paragraph{Authoritative Cloud Verification.}
+\href{https://github.com/BoundlessResearch/OpenProblems/pull/941}{PR~\#941} (merged December~27, 2026 at \texttt{02:40:37\,UTC}) was verified in cloud CI on commit {\small\texttt{48f7d512be667c739ff9d5822010c703a9fc42bc}} by GitHub Actions workflow run~\href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712066089}{\texttt{51712066089}}, executing Lean FRO's sandboxed \texttt{lake comparator --paranoid} harness against \KsMod. The verification returned verdict \textbf{PASS} with zero forbidden tokens and only the three standard Lean axioms permitted:
+\begin{quote}\centering
+\texttt{propext},\qquad \texttt{Quot.sound},\qquad \texttt{Classical.choice}.
+\end{quote}
+The solution passed all independent kernels invoked by the comparator pipeline: the Lean paranoid kernel, \texttt{lean4lean} ($4{,}000$ declarations checked), \texttt{nanoda}, \texttt{con-leche} ($3{,}999$ declarations accepted with \texttt{--verified}), \texttt{con-ron} ($3{,}999$ declarations accepted with \texttt{--verified}), and the default Lean kernel.
+
+\paragraph{Attribution, AI Disclosure, and Licensing.}
+Under \texttt{AGENTS.txt}~\S8, the human primary solver is Shaowei Wang (\texttt{@ShaoweiWangGZHU}), who disclosed assistance from Google Gemini for proof construction and Lean~4 formalization in Pull Request~\#941. The trusted Lean~4 statement module \KsMod{} is a pre-existing Boundless Research platform formalization (\texttt{AGENTS.txt}~\S8.2; contact email: \texttt{boundlessresearchteam@gmail.com}). No registered problem sponsors or bounties are attached to \texttt{CS-H-AI-0006}. This report compiles the verified mathematical and formal record under the \emph{Boundless Research Team} imprint without superseding or diminishing contributor primary standing.
+
+\paragraph{Scope and Remaining Open Question.}
+This report resolves only the \texttt{upper} track ($f(5) \le 7$) of \texttt{CS-H-AI-0006}. Together with the companion \texttt{lower} track ($f(5) \ge 5$), the exact value of $f(5) \in \{5,6,7\}$---and specifically the \texttt{whole} target \KsMod\texttt{.Goal} ($\mathrm{AllSat}(7)$, i.e., whether $f(5) = 7$)---remains open.
+
+\begingroup\small\setlength{\parskip}{0pt}
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\endgroup
+\end{document}
