@@ -3,6 +3,8 @@
 Boundless Research Team  
 2026-12-26
 
+**DOI:** [10.5281/zenodo.25671553](https://doi.org/10.5281/zenodo.25671553)
+
 > Automated verification preprint for `CS-F-GRPH-0518` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
 ## Citation
@@ -13,6 +15,8 @@ Boundless Research Team
   title = {{Refuting Non-Embeddability of Cube-Connected Cycles Graphs into Half-Cubes via an Explicit Four-Truncated Embedding}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-GRPH-0518-Refuting-Non-Embeddability-Cube-Connected-Cycles-Half-Cubes-December-26-2026/article.pdf}{BR:CS-F-GRPH-0518-Refuting-Non-Embeddability-Cube-Connected-Cycles-Half-Cubes-December-26-2026}},
-  year = {2026}
+  year = {2026},
+  doi = {10.5281/zenodo.25671553},
+  url = {https://doi.org/10.5281/zenodo.25671553}
 }
 ```
