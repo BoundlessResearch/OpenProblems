@@ -1,0 +1,18 @@
+# [Nonexistence of a Turing-Type Fixed-Point Combinator in the BWI Fragment of Combinatory Logic](article.pdf)
+
+Boundless Research Team  
+December 27, 2026
+
+> Automated verification preprint for `CS-D-LANG-0088` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
+
+## Citation
+
+```bibtex
+@misc{BR:CS-D-LANG-0088-Nonexistence-Turing-Fixed-Point-Combinator-BWI-December-27-2026,
+  author = {{Boundless Research Team}},
+  title = {{Nonexistence of a Turing-Type Fixed-Point Combinator in the BWI Fragment of Combinatory Logic}},
+  howpublished = {Boundless Research OpenProblems Technical Report
+                  \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-D-LANG-0088-Nonexistence-Turing-Fixed-Point-Combinator-BWI-December-27-2026/article.pdf}{BR:CS-D-LANG-0088-Nonexistence-Turing-Fixed-Point-Combinator-BWI-December-27-2026}},
+  year = {2026}
+}
+```
