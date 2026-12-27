@@ -23,9 +23,12 @@ Related claim (not of this statement): OpenAI's October 2026 release (result fam
 "Boundedness and persistence of weakly reversible mass-action systems", 25 Sep 2026, and "Uniform
 Permanence in Weakly Reversible Mass-Action Systems", 5 Oct 2026) claims the boundedness,
 persistence and permanence conjectures for weakly reversible networks with FIXED rate constants.
-That claimed case is strictly smaller than the statement here: endotactic networks strictly contain
-weakly reversible ones, and `κ`-variable kinetics allows time-dependent rates. The endotactic,
-`κ`-variable statement is not claimed there.
+That claimed case is strictly smaller than the statement here (and arXiv:2610.11679v1 notes family
+149 still awaits community validation). For the full endotactic `κ`-variable statement, Michael
+Mislan posted an unrefereed, primarily AI-generated claimed Lean 4 / Comparator-verified proof in
+October 2026 (PALOMAR-2026-10-09-000015 v1; companion hexagon:2610.00321v1) for finite endotactic
+networks with real complexes and measurable rates. Consistent with CS-J-CB-0025, this entry remains
+`open` pending independent human peer review and semantic audit of the Palomar `Challenge.lean`.
 
 What `Goal` states: for every endotactic network with `n ≥ 1` species and `m ≥ 1` reactions,
 every `0 < κ_min ≤ κ_max` and every positive `x₀`, there are `0 < δ ≤ M` such that every positive
