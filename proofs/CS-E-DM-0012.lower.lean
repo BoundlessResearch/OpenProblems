@@ -1,7 +1,6 @@
 import Boundless.Problems.Curated.CorrelationClusteringSdpGap
 import Mathlib.Tactic
 
-namespace BR
 
 open Boundless.Problems.Curated.CorrelationClusteringSdpGap
 
@@ -71,11 +70,9 @@ private lemma cost_star_ge_three (f : Fin 5 → Fin 5) : 3 ≤ cost starGraph f 
     neg_term_ge f 1 2, neg_term_ge f 1 3, neg_term_ge f 1 4,
     neg_term_ge f 2 3, neg_term_ge f 2 4, neg_term_ge f 3 4]
 
-theorem solution : Lower := by
+theorem BR.solution : Lower := by
   intro c hc
   obtain ⟨f, hf⟩ := hc 5 starGraph starVec starVec_feasible
   rw [sdpObj_star] at hf
   have h3 : (3 : ℝ) ≤ cost starGraph f := cost_star_ge_three f
   linarith
-
-end BR
