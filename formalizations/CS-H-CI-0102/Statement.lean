@@ -37,11 +37,26 @@ def restricted (n d : Nat) (s : Bits n → Bool) (t : Test n) (b : Nat) :=
 
 def count (n : Nat) (s : Bits n → Bool) := sum n (fun z => if s z then 1 else 0)
 
+-- A known random orientation independent of assignment, with integer weights.
+def overlap (n : Nat) (w : Bits n → Nat) :=
+  sum n (fun z => min (sum n w) (2^n * w z))
+
+def miss (n d : Nat) (w : Bits n → Nat) (t : Test n) :=
+  sum n (fun x => sum n (fun z => w z * (d - t x (xorBits n x z))))
+
+def randomRisk (n d : Nat) : Prop :=
+  ∀ w : Bits n → Nat, 0 < sum n w →
+    (∀ a t, legal n d t → sizeBound n t a →
+      d * overlap n w ≤ sum n w * a + miss n d w t) ∧
+    (∃ t a, legal n d t ∧ sizeBound n t a ∧
+      d * overlap n w = sum n w * a + miss n d w t)
+
 def OpenProblem : Prop :=
   ∀ n d : Nat, 0 < n → 0 < d →
     (∀ a b t, legal n d t → sizeBound n t a → missBound n d t b →
       d * 2^n ≤ a+b) ∧
     (∃ t, legal n d t ∧ sizeBound n t 0 ∧ missBound n d t (d * 2^n)) ∧
+    randomRisk n d ∧
     ∀ s : Bits n → Bool,
       (∀ a b t, legal n d t → sizeBound n t a → restricted n d s t b →
         d * count n s ≤ a+b) ∧
