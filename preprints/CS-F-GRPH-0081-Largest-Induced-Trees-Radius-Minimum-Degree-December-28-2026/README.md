@@ -1,5 +1,7 @@
 # CS-F-GRPH-0081: A Machine-Verified Proof of the Induced-Tree Lower Bound in Terms of Radius and Minimum Degree for Connected Graphs
 
+**DOI:** [10.5281/zenodo.25718565](https://doi.org/10.5281/zenodo.25718565)
+
 - **Problem ID:** `CS-F-GRPH-0081` (Track: `whole`, Status: `solved`)
 - **Upstream Source:** Written on the Wall II, Conjecture 84 (Graffiti.pc) / Google DeepMind Formal Conjectures (`FormalConjectures/WrittenOnTheWallII/GraphConjecture84.lean`)
 - **Lean 4 Proof Artifact:** `proofs/CS-F-GRPH-0081/Proof.lean` (2,685 lines, commit `607a826667002b668cd59e8fca1a45ce89e3da65`)
@@ -21,6 +23,8 @@ This technical report presents a complete, machine-verified proof that every fin
   year        = {2026},
   month       = dec,
   number      = {CS-F-GRPH-0081},
-  note        = {Cloud-verified Lean 4 proof (\texttt{proofs/CS-F-GRPH-0081/Proof.lean}); Formal Conjectures / Written on the Wall II, Conjecture 84}
+  note        = {Cloud-verified Lean 4 proof (\texttt{proofs/CS-F-GRPH-0081/Proof.lean}); Formal Conjectures / Written on the Wall II, Conjecture 84},
+  doi = {10.5281/zenodo.25718565},
+  url = {https://doi.org/10.5281/zenodo.25718565}
 }
 ```
