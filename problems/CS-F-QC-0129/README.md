@@ -10,7 +10,7 @@ Can an arbitrary single-qubit unitary $U \in U(2)$ be approximated to Euclidean 
 
 With unbounded quantum Fanout and arbitrary single-qubit rotations, the constant-depth quantum circuit hierarchy collapses: $\mathsf{QNC}_f^0 = \mathsf{QAC}_f^0 = \mathsf{QTC}_f^0$ (Høyer–Špalek 2005; Takahashi–Tani 2016). Restricting to the fixed discrete gate set $\{H, T, \mathrm{CNOT}, \mathrm{Fanout}\}$:
 
-- Kim (2024) achieved constant-depth single-qubit synthesis using Clifford+$T$ and Fanout with pre-supplied catalytic resource states.
+- Kim (2025, arXiv:2506.15147) achieved constant-depth single-qubit synthesis using Clifford+$T$ and Fanout with pre-supplied catalytic resource states.
 - Vasconcelos (2026) achieved clean, unitary constant-depth synthesis in $\mathsf{QAC}_f^0$ (with generalized Toffoli gates) using $O(\log^{1+\delta}(1/\varepsilon))$ clean ancillae.
 - Folkertsma and Speelman (2026) proved qualitative gate-set robustness for $\mathsf{QNC}_f^0$ over $\{H, T, \mathrm{CNOT}, \mathrm{Fanout}\}$, obtaining a clean synthesis protocol with $2^{O((\log\log(1/\varepsilon))^2)}$ ancillae.
 
@@ -18,7 +18,7 @@ In *How OpenAI Proved Parity $\notin \mathsf{QAC}^0$ and the State of Quantum Ci
 
 ## Lean statement
 
-Formalized constructively in `AS1574.lean` as `AI4S_AS1574.QNCf0PolylogAncillaSingleQubitSynthesis`, defining computational basis states `Basis n`, elementary gates `QNCfGate n` (`H`, `T`, `CNOT`, `Fanout`), pairwise-disjoint parallel layers `LayerValid`, circuit evaluation `applyCircuit`, clean ancilla embedding `embedClean`, and global-phase-invariant operator-norm approximation `ApproximatesClean`, together with five proved sanity theorems (`l2NormSq_nonneg`, `applyGate_CNOT_involutive`, `applyGate_Fanout_involutive`, `applyGate_H_involutive`, `empty_circuit_approximates_id`).
+Formalized constructively in `Statement.lean` as `AI4S_AS1574.QNCf0PolylogAncillaSingleQubitSynthesis`, defining computational basis states `Basis n`, elementary gates `QNCfGate n` (`H`, `T`, `CNOT`, `Fanout`), pairwise-disjoint parallel layers `LayerValid`, circuit evaluation `applyCircuit`, clean ancilla embedding `embedClean`, and global-phase-invariant operator-norm approximation `ApproximatesClean`, together with five proved sanity theorems (`l2NormSq_nonneg`, `applyGate_CNOT_involutive`, `applyGate_Fanout_involutive`, `applyGate_H_involutive`, `empty_circuit_approximates_id`).
 
 ## Sources
 

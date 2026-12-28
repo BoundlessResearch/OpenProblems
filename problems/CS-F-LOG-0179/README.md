@@ -14,11 +14,11 @@ Kuusisto and Lutz (*Where Modal Logic Meets Machine Learning: Graph Neural Netwo
 
 In Section 6.1 they state: *"We are not aware that the succinctness has been analyzed in the literature, but we conjecture that a translation with a single exponential blowup is possible based on Lemma 39, and that such a blowup cannot be avoided even when the size of a formula is taken to mean the number of its subformulas."*
 
-Deduplication against the 5,535-problem catalogue and December 2026 arXiv (`ti:"Graph Neural Networks" AND ti:"Modal Logic"`, `all:"max-AC-GNN"`) and web searches found no duplicate and no resolution of this succinctness conjecture (whereas for sum-AC-GNNs, Nunn et al. arXiv:2405.00205 obtain polynomial translations into the counting linear-inequality logic $\mathcal{K}^\#$).
+Deduplication against the existing catalogue and December 2026 arXiv (`ti:"Graph Neural Networks" AND ti:"Modal Logic"`, `all:"max-AC-GNN"`) and web searches found no duplicate and no resolution of this succinctness conjecture (whereas for sum-AC-GNNs, Nunn et al. arXiv:2405.00205 obtain polynomial translations into the counting linear-inequality logic $\mathcal{K}^\#$).
 
 ## Lean statement
 
-Formalized in `AS1573.lean` as `AS1573.MaxACGNNToMLSingleExponentialSuccinctness`, defining finite $\Pi$-labeled directed graphs (`LabeledGraph`), basic modal logic syntax/semantics and distinct subformula DAG count (`MLFormula`, `evalML`, `subformulaCount`), rational-weight ReLU `MaxACGNN` forward evaluation and binary encoding size `gnnBitSize`, and five proved sanity lemmas (`mem_subformulas_self`, `subformulaCount_pos`, `gnnBitSize_pos`, `reluQ_nonneg`, `maxAgg_empty`). Compiles cleanly under Lean 4 / Mathlib `v4.36.0`.
+Formalized in `Statement.lean` as `AS1573.MaxACGNNToMLSingleExponentialSuccinctness`, defining finite $\Pi$-labeled directed graphs (`LabeledGraph`), basic modal logic syntax/semantics and distinct subformula DAG count (`MLFormula`, `evalML`, `subformulaCount`), rational-weight ReLU `MaxACGNN` forward evaluation and binary encoding size `gnnBitSize`, and five proved sanity lemmas (`mem_subformulas_self`, `subformulaCount_pos`, `gnnBitSize_pos`, `reluQ_nonneg`, `maxAgg_empty`). Compiles cleanly under Lean 4 / Mathlib `v4.36.0`.
 
 ## Sources
 

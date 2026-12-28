@@ -15,7 +15,7 @@ In *On De Giorgi's conjecture about the fourth order regularization of the Peron
 
 ## Lean statement
 
-Formalized in `AS1571.lean` as `AI4S.Batch207.AS1571.DeGiorgiPeronaMalikConjecture`, defining the regularized Perona-Malik PDE `IsRegPeronaMalikSolution` via smooth derivatives (`ContDiff ℝ ⊤`, `iteratedDeriv 4`, `deriv`, `peronaMalikFlux`) and Lebesgue product measure `MeasureTheory.volume.restrict`, with three proved sanity lemmas (`peronaMalikFlux_sign`, `peronaMalikFlux_abs_le_half`, `zero_isRegPeronaMalikSolution`). Compiles cleanly under Lean 4 / Mathlib `v4.36.0`.
+Formalized in `Statement.lean` as `AI4S.Batch207.AS1571.DeGiorgiPeronaMalikConjecture`, defining the regularized Perona-Malik PDE `IsRegPeronaMalikSolution` via smooth derivatives (`ContDiff ℝ ⊤`, `iteratedDeriv 4`, `deriv`, `peronaMalikFlux`) and Lebesgue product measure `MeasureTheory.volume.restrict`, with three proved sanity lemmas (`peronaMalikFlux_sign`, `peronaMalikFlux_abs_le_half`, `zero_isRegPeronaMalikSolution`). Compiles cleanly under Lean 4 / Mathlib `v4.36.0`.
 
 ## Sources
 

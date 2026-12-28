@@ -14,7 +14,7 @@ In *Delineating Half-Integrality of the Erdős-Pósa Property for Minors: the Ca
 
 ## Lean statement
 
-Re-formalized faithfully from the primary source in `FM559.lean` as `DriveCurated.Batch181.FM559.ErdosPosaCanonicalParameterConjecture` (replacing the free-field structure in the batch submission). Defines finite graphs `FinGraph`, connected induced vertex subsets `IsConnectedSubgraph`, minor models `HasMinorModelIn`, `IsMinor`, `HasMinorPacking`, `HasMinorCover`, `HasErdosPosaIn`, `IsMinorClosed`, `IsMinorMonotone`, and parameter equivalence `ParamEquiv`, together with five proved sanity theorems (`isMinor_refl`, `hasMinorPacking_zero`, `hasMinorCover_all`, `hasMinorPacking_le_cover`, and `ep_param_unique_up_to_equiv` proving uniqueness up to `ParamEquiv`). Formalized for Lean 4 / Mathlib `v4.36.0`.
+Re-formalized faithfully from the primary source in `Statement.lean` as `DriveCurated.Batch181.FM559.ErdosPosaCanonicalParameterConjecture`. Defines finite graphs `FinGraph`, connected induced vertex subsets `IsConnectedSubgraph`, minor models `HasMinorModelIn`, `IsMinor`, `HasMinorPacking`, `HasMinorCover`, `HasErdosPosaIn`, `IsMinorClosed`, `IsMinorMonotone`, and parameter equivalence `ParamEquiv`, together with five proved sanity theorems (`isMinor_refl`, `hasMinorPacking_zero`, `hasMinorCover_all`, `hasMinorPacking_le_cover`, and `ep_param_unique_up_to_equiv` proving uniqueness up to `ParamEquiv`). Formalized for Lean 4 / Mathlib `v4.36.0`.
 
 ## Sources
 
