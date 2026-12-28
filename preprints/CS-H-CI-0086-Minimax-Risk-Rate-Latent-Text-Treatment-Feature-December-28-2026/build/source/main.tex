@@ -1,0 +1,380 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Minimax Risk Rate for Estimating the Causal Effect of a Latent Textual Treatment Feature},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\err}{\mathcal{R}}
+\newcommand{\gap}{\operatorname{gap}}
+\newcommand{\mean}{\operatorname{mean}}
+\newcommand{\arm}{\operatorname{arm}}
+\newcommand{\orient}{\operatorname{orient}}
+\newcommand{\sgn}{\operatorname{sign}}
+\newcommand{\rate}{\operatorname{rate}}
+
+\title{Minimax Risk Rate for Estimating the Causal Effect of a Latent Textual Treatment Feature}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}; PR~\#1544).
+Formalization Author(s): Bin Huang (\texttt{@benny108}; community formalization PR~\#1442; underlying open problem question from the Boundless Research Open Problems Catalogue, contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: OpenAI Codex assisted with derivation, Lean~4 implementation, verification, and submission (Lean~4 \texttt{v4.36.0}; no AI authorship).
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 28, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We determine the exact minimax mean squared error rate for estimating the average treatment effect of a latent binary treatment feature embedded in paired text interventions, resolving whether representation error enters additively or multiplicatively. In the formal two-panel dictionary model of \texttt{CS-H-CI-0086} (Catalogue~A28), $n \ge 1$ contexts each display a public pair of text strings whose latent binary treatment labels are revealed independently with probability $p \in [0,1]$, while outcomes rendered at imperfect learned coordinates $(g, h)$ (with average per-arm $\ell_1$ errors bounded by $G, H \in [0,1]$) are revealed independently with probability $q \in [0,1]$. We prove that for all $n \ge 1$ and all $p, q, G, H \in [0,1]$---uniformly covering zero overlap ($pq = 0$) and full coverage ($pq = 1$)---the minimax mean squared error satisfies
+\[
+\frac{1}{32}\left((G+H)^2 + \frac{1-pq}{1+npq}\right)
+\;\le\;
+\inf_{e} \sup_{w \in \mathcal{W}_n(G,H)} \err_{p,q}(e, w)
+\;\le\;
+4\left((G+H)^2 + \frac{1-pq}{1+npq}\right).
+\]
+Thus the representation error enters the mean squared error \emph{additively} as $(G+H)^2$ (linearly as $G+H$ on the root-mean-squared-error scale), decoupled from the panel-overlap sampling term $(1-pq)/(1+npq)$. The upper bound is achieved by a thresholded inverse-probability-weighted oriented-contrast estimator evaluated on overlapping contexts. The lower bound combines a two-world indistinguishable rendering-error construction with a block-correlated uniform-prior Assouad-style argument exploiting a simultaneous label-and-response flip symmetry across unobserved blocks. All theorems are checked over exact rational arithmetic ($\Q$) in Lean~4 (\texttt{v4.36.0}) across six independent kernels using only standard axioms.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+Estimating the causal effect of a latent semantic feature inside text requires separating the target treatment feature from confounding textual attributes while coping with measurement error in the learned representation. Under separability of treatment and confounding representations, Imai and Nakamura~\cite{imai2024causal} obtain nonparametric identification and asymptotic normality via double machine learning on the internal representation of a generative model. Feldman, Venugopal, Spiess, and Feder~\cite{feldman2026latent} investigate latent textual interventions constructed by sparse-autoencoder steering and show empirically that covariate residualization reduces bias from text conflating treatment and covariates, while Modarressi, Spiess, and Venugopal~\cite{modarressi2025outcomes} emphasize sample splitting and human validation for valid inference on outcomes learned from text.
+
+The Boundless Research Open Problems Catalogue (entry~\texttt{A28}, \texttt{CS-H-CI-0086}) asks for the minimax rate of estimating the effect of a latent text treatment feature, and specifically whether representation error enters the rate additively or multiplicatively. This technical report presents the complete mathematical proof and formal verification audit resolving \texttt{CS-H-CI-0086} in the two-panel dictionary model formalized by Bin Huang (\texttt{@benny108}, PR~\#1442) and solved in PR~\#1544.
+
+\subsection{Formal Model and Main Result}\label{sec:model}
+
+All definitions follow \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0086} verbatim over exact rationals $\Q$. For $x, y \in \Q$, write $\mathrm{unit}(x)$ for $0 \le x \le 1$ and $\gap(x, y) \coloneqq |x - y|$. For $f : \operatorname{Fin} n \to \Q$, write $\mean(f) \coloneqq \frac{1}{n}\sum_{i=0}^{n-1} f(i)$. Define the binary encoding $\arm(\mathrm{true}) \coloneqq 1$ and $\arm(\mathrm{false}) \coloneqq 0$.
+
+\begin{definition}[World and Validity]\label{def:world}
+A \emph{world} $w$ of size $n \ge 1$ consists of public text pairs $t_{i,b} = w.\mathrm{text}(i, b) \in \mathrm{String}$ ($i \in \operatorname{Fin} n$, $b \in \{\mathrm{false}, \mathrm{true}\}$), a latent binary dictionary $\lambda : \mathrm{String} \to \{\mathrm{false}, \mathrm{true}\}$, learned coordinate maps $g, h : \mathrm{String} \to \Q$, latent contexts $c_i \in \Q$, and response surfaces $f_i : \Q^2 \to \Q$.
+
+Given $G, H \in \Q$, we say $w$ is \emph{$(G,H)$-valid}, written $w \in \mathcal{W}_n(G,H)$, if:
+\begin{enumerate}
+  \item \emph{Distinct arm labels:} $\lambda(t_{i,\mathrm{false}}) \neq \lambda(t_{i,\mathrm{true}})$ for every $i \in \operatorname{Fin} n$;
+  \item \emph{Unit range:} $c_i, g(t_{i,b}), h(t_{i,b}) \in [0,1]$ for all $i, b$, and $f_i(x,y) \in [0,1]$ for all $i$ and $x, y \in [0,1]$;
+  \item \emph{$\ell_1$-Lipschitz response:} $|f_i(x,y) - f_i(u,v)| \le |x-u| + |y-v|$ for all $i$ and $x,y,u,v \in [0,1]$;
+  \item \emph{Average per-arm representation budgets:} for each $b \in \{\mathrm{false}, \mathrm{true}\}$,
+  \[
+  \frac{1}{n}\sum_{i=0}^{n-1} |g(t_{i,b}) - \arm(\lambda(t_{i,b}))| \le G,
+  \qquad
+  \frac{1}{n}\sum_{i=0}^{n-1} |h(t_{i,b}) - c_i| \le H.
+  \]
+\end{enumerate}
+The target average treatment effect is
+\[
+\tau(w) \coloneqq \frac{1}{n}\sum_{i=0}^{n-1} \bigl(f_i(1, c_i) - f_i(0, c_i)\bigr).
+\]
+\end{definition}
+
+\begin{definition}[Two-Panel Observation Model and Minimax Risk]\label{def:observe}
+For masks $a, b : \operatorname{Fin} n \to \{\mathrm{false}, \mathrm{true}\}$, the observed dataset $D = \mathrm{observe}(w, a, b)$ always contains the public texts $t_{i,b}$, reveals the pair of latent treatment labels $\bigl(\lambda(t_{i,\mathrm{false}}), \lambda(t_{i,\mathrm{true}})\bigr)$ for context $i$ iff $a_i = \mathrm{true}$ (the \emph{training panel}), and reveals the pair of rendered outcomes $\bigl(\widetilde{Y}_{i,\mathrm{false}}, \widetilde{Y}_{i,\mathrm{true}}\bigr)$ where $\widetilde{Y}_{i,j} \coloneqq f_i(g(t_{i,j}), h(t_{i,j}))$ iff $b_i = \mathrm{true}$ (the \emph{outcome panel}); see Figure~\ref{fig:panels}.
+
+For inclusion probabilities $p, q \in [0,1]$, let $\E_p$ denote exact expectation over independent $\mathrm{Bernoulli}(p)$ masks on $\operatorname{Fin} n$ (defined recursively by \texttt{integrate}). The mean squared error risk of any estimator $e : \mathrm{Data}(n) \to \Q$ is
+\[
+\err_{p,q}(e, w) \coloneqq \E_{a \sim \mathrm{Bern}(p)^n}\, \E_{b \sim \mathrm{Bern}(q)^n}\bigl[\bigl(e(\mathrm{observe}(w, a, b)) - \tau(w)\bigr)^2\bigr].
+\]
+Define the target rate
+\[
+\rate(n, p, q, G, H) \coloneqq (G + H)^2 + \frac{1 - pq}{1 + npq}.
+\]
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!6, minimum width=2.8cm, minimum height=0.82cm, align=center, font=\small},
+  pbox/.style={draw=black!65, rounded corners=2pt, fill=black!3, minimum width=3.1cm, minimum height=0.72cm, align=center, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=black!75}
+]
+  \node[box] (text) {Public texts\\$t_{i,0}, t_{i,1}$};
+  \node[pbox, right=1.35cm of text, yshift=0.7cm] (train) {Training panel ($a_i \sim \mathrm{Bern}(p)$)\\$\lambda(t_{i,0}), \lambda(t_{i,1})$};
+  \node[pbox, right=1.35cm of text, yshift=-0.7cm] (out) {Outcome panel ($b_i \sim \mathrm{Bern}(q)$)\\$f_i(g(t_{i,0}), h(t_{i,0})),\, f_i(g(t_{i,1}), h(t_{i,1}))$};
+  \node[box, right=1.35cm of train, yshift=-0.7cm] (est) {Overlap ($a_i \land b_i$)\\probability $s = pq$};
+
+  \draw[arr] (text) -- (train);
+  \draw[arr] (text) -- (out);
+  \draw[arr] (train) -- (est);
+  \draw[arr] (out) -- (est);
+\end{tikzpicture}
+\caption{Two independent Bernoulli panels linked by the shared public text dictionary $\lambda$. The minimax sampling error is controlled solely by the overlap probability $s = pq$, while the rendering errors $(G, H)$ contribute an additive squared-bias term $(G+H)^2$.}\label{fig:panels}
+\end{figure}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-CI-0086}]\label{thm:main}
+With universal constants $c = 1/32$ and $C = 4$, for every integer $n \ge 1$ and all rational numbers $p, q, G, H \in [0,1]$:
+\begin{enumerate}
+  \item \emph{Upper bound:} There exists an estimator $e : \mathrm{Data}(n) \to \Q$ such that for all $w \in \mathcal{W}_n(G,H)$,
+  \[
+  \err_{p,q}(e, w) \le 4\left((G+H)^2 + \frac{1-pq}{1+npq}\right).
+  \]
+  \item \emph{Lower bound:} For every estimator $e : \mathrm{Data}(n) \to \Q$, there exists $w \in \mathcal{W}_n(G,H)$ such that
+  \[
+  \err_{p,q}(e, w) \ge \frac{1}{32}\left((G+H)^2 + \frac{1-pq}{1+npq}\right).
+  \]
+\end{enumerate}
+In particular, the representation error enters the minimax mean squared error \emph{additively}, and the bound holds uniformly at both degenerate endpoints $pq = 0$ (no overlap) and $pq = 1$ (full coverage).
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The upper bound evaluates the oriented rendered outcome contrast on every overlapping context ($a_i = b_i = \mathrm{true}$), multiplies by the inverse overlap count $1/(npq)$ when $2npq \ge 1$, and shrinks to $0$ otherwise; an exact Bernoulli product-moment identity separates bias (bounded by $2(G+H)$ via $\ell_1$-Lipschitzness) from variance (bounded by $3(1-pq)/(1+npq)$). For the lower bound, we prove two independent floors and take the worse world: (i) a two-world rendering-error pair with identical observations gives $\err \ge (G+H)^2/16$; and (ii) a block-correlated uniform-prior model over random label flips $u$ and block response signs $v$ exploits an exact joint-flip invariance on blocks missing from the overlap panel, choosing block size $d$ maximally subject to $2d \le n+1$ and $2dpq \le 1$ (or $d=1$ when $2pq > 1$) to obtain $\err \ge \frac{1}{16}\frac{1-pq}{1+npq}$.
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Throughout, let $s \coloneqq pq \in [0,1]$ denote the per-context overlap probability.
+
+\subsection{Upper Bound via Thresholded Overlap Estimation (\texorpdfstring{$C = 4$}{C = 4})}\label{sec:upper}
+
+For a binary bit $u \in \{\mathrm{false}, \mathrm{true}\}$ and outcome pair $y : \{\mathrm{false}, \mathrm{true}\} \to \Q$, define the oriented contrast $\orient(u, y) \coloneqq y(\mathrm{true}) - y(\mathrm{false})$ if $u = \mathrm{true}$, and $y(\mathrm{false}) - y(\mathrm{true})$ if $u = \mathrm{false}$. Given a world $w$, define the latent oriented contrast
+\[
+S_i(w) \coloneqq \orient\bigl(\lambda(t_{i,\mathrm{true}}),\, \widetilde{Y}_i(w)\bigr).
+\]
+Notice that on any overlapping context ($a_i = b_i = \mathrm{true}$), the estimator observes both $\lambda(t_{i,\mathrm{true}})$ and $\widetilde{Y}_i(w)$, and hence computes $S_i(w)$ exactly. Define the thresholded weight
+\[
+\omega_{n,s} \coloneqq \begin{cases}
+\dfrac{1}{ns}, & \text{if } 2ns \ge 1, \\
+0, & \text{otherwise},
+\end{cases}
+\]
+and the estimator $\hat{\tau}(D) \coloneqq \omega_{n,s} \sum_{i : a_i \land b_i} S_i(D)$, where $S_i(D)$ is the observed oriented contrast on overlapping contexts and $0$ otherwise.
+
+\begin{lemma}[Exact Bernoulli Overlap Moment Identity]\label{lem:moments}
+For any $p, q, A, z \in \Q$, any list $xs$ of distinct indices in $\operatorname{Fin} n$, and any $x : \operatorname{Fin} n \to \Q$,
+\[
+\E_p\,\E_q\left[\left(A \sum_{i \in xs} \mathbf{1}_{a_i \land b_i} x_i - z\right)^2\right]
+= \left(A pq \sum_{i \in xs} x_i - z\right)^2 + A^2 pq(1-pq) \sum_{i \in xs} x_i^2.
+\]
+In particular, $\err_{p,q}(\hat{\tau}, w) = \bigl(\omega_{n,s} s \sum_{i=0}^{n-1} S_i(w) - \tau(w)\bigr)^2 + \omega_{n,s}^2 s(1-s) \sum_{i=0}^{n-1} S_i(w)^2$.
+\end{lemma}
+
+\begin{proof}
+We first prove the single-mask identity, for any $p, A, B, z \in \Q$ and nodup list $xs$:
+\[
+\E_p\left[\left(A \sum_{i \in xs} \mathbf{1}_{a_i} x_i - z\right)^2 + B \sum_{i \in xs} \mathbf{1}_{a_i} x_i^2\right]
+= \left(Ap \sum_{i \in xs} x_i - z\right)^2 + \bigl(A^2 p(1-p) + Bp\bigr) \sum_{i \in xs} x_i^2.
+\]
+This holds trivially for $xs = []$. For $i :: xs$ with $i \notin xs$, conditioning on $a_i \in \{\mathrm{true}, \mathrm{false}\}$ shifts $z$ to $z - A x_i$ (with probability $p$, adding $B x_i^2$) or leaves $z$ unchanged (with probability $1-p$); applying the induction hypothesis on $xs$ and averaging yields exact algebraic cancellation because $p(z - Ax_i - \mu)^2 + (1-p)(z - \mu)^2 = (z - \mu - pAx_i)^2 + p(1-p)A^2 x_i^2$. Applying this inner identity to $\E_q$ (with $B = 0$ and vector $i \mapsto \mathbf{1}_{a_i} x_i$), and then applying it a second time to $\E_p$ (with $A' = Aq$ and $B' = A^2 q(1-q)$), yields the coefficient $(Aq)^2 p(1-p) + A^2 q(1-q)p = A^2 pq(1-pq)$, completing the proof.
+\end{proof}
+
+\begin{lemma}[Geometric Bias and Second-Moment Bounds]\label{lem:geometry}
+For every $w \in \mathcal{W}_n(G,H)$ with $n \ge 1$:
+\[
+\left|\frac{1}{n}\sum_{i=0}^{n-1} S_i(w) - \tau(w)\right| \le 2(G+H),
+\qquad
+-1 \le \tau(w) \le 1,
+\qquad
+\sum_{i=0}^{n-1} S_i(w)^2 \le n.
+\]
+\end{lemma}
+
+\begin{proof}
+Fix $i \in \operatorname{Fin} n$. Let $e^g_{i,b} \coloneqq |g(t_{i,b}) - \arm(\lambda(t_{i,b}))|$ and $e^h_{i,b} \coloneqq |h(t_{i,b}) - c_i|$. Because $\lambda(t_{i,\mathrm{false}}) \neq \lambda(t_{i,\mathrm{true}})$, the oriented contrast $S_i(w)$ pairs the rendered outcome at the label-$1$ text minus the rendered outcome at the label-$0$ text. Applying $\ell_1$-Lipschitzness to each arm and the triangle inequality yields
+\[
+\bigl|S_i(w) - \bigl(f_i(1, c_i) - f_i(0, c_i)\bigr)\bigr|
+\le e^g_{i,\mathrm{false}} + e^g_{i,\mathrm{true}} + e^h_{i,\mathrm{false}} + e^h_{i,\mathrm{true}}.
+\]
+Moreover, both $\widetilde{Y}_{i,b}(w)$ and $f_i(\arm, c_i)$ lie in $[0,1]$, so $|S_i(w)| \le 1$ (hence $S_i(w)^2 \le 1$) and $|f_i(1, c_i) - f_i(0, c_i)| \le 1$. Averaging over $i = 0, \dots, n-1$ and applying the budget bounds $\mean(e^g_{\cdot, b}) \le G$ and $\mean(e^h_{\cdot, b}) \le H$ yields all three inequalities.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(1)]
+Combine Lemmas~\ref{lem:moments} and~\ref{lem:geometry} with $s = pq \in [0,1]$, writing $X = \sum_i S_i(w)$, $y = \tau(w)$, $Q = \sum_i S_i(w)^2 \le n$, and $D = G + H$:
+\begin{itemize}
+  \item If $2ns \ge 1$, then $\omega_{n,s} = 1/(ns)$, so $\omega_{n,s} s X = X/n$. By Lemma~\ref{lem:geometry}, $(X/n - y)^2 \le 4D^2$. For the variance term, since $1 \le 2ns$ gives $1 + ns \le 3ns$ and $Q \le n$,
+  \[
+  \frac{s(1-s)Q}{(ns)^2} \le \frac{1-s}{ns} \le \frac{3(1-s)}{1+ns} \le \frac{4(1-s)}{1+ns}.
+  \]
+  Hence $\err_{p,q}(\hat{\tau}, w) \le 4\bigl(D^2 + (1-s)/(1+ns)\bigr)$.
+  \item If $2ns < 1$, then $\omega_{n,s} = 0$, so $\err_{p,q}(\hat{\tau}, w) = y^2 \le 1$. Since $n \ge 1$, we have $2s \le 2ns < 1$, so $1 + ns < 3/2 < 3(1-s)$, implying $1 \le 3(1-s)/(1+ns) \le 4\bigl(D^2 + (1-s)/(1+ns)\bigr)$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Representation-Error Lower Bound}\label{sec:bias-lower}
+
+\begin{proposition}[Additive Rendering-Bias Floor]\label{prop:bias-floor}
+For every $n \ge 1$, $p, q, G, H \in [0,1]$, and estimator $e : \mathrm{Data}(n) \to \Q$, there exists $w \in \mathcal{W}_n(G,H)$ such that
+\[
+\err_{p,q}(e, w) \ge \frac{(G+H)^2}{16}.
+\]
+\end{proposition}
+
+\begin{proof}
+Let $d \coloneqq \max(G, H) \in [0,1]$, and set $\mathrm{bg} = \mathrm{true}$ if $G \le H$ (so $d = H$) and $\mathrm{bg} = \mathrm{false}$ otherwise (so $d = G$). Define the $\ell_1$-Lipschitz response function $\alpha_{d,\mathrm{bg}} : [0,1]^2 \to [0,1]$ by
+\[
+\alpha_{d,\mathrm{bg}}(x, y) \coloneqq \begin{cases}
+\min\bigl(x,\, \max(0, d - y)\bigr), & \text{if } \mathrm{bg} = \mathrm{true}, \\
+\max\bigl(0,\, x - (1-d)\bigr), & \text{if } \mathrm{bg} = \mathrm{false}.
+\end{cases}
+\]
+For $u \in \{\mathrm{false}, \mathrm{true}\}$, define a world $w_u$ with constant texts $t_{i,\mathrm{false}} = \text{``A''}$, $t_{i,\mathrm{true}} = \text{``B''}$, label $\lambda(t) = \mathbf{1}_{t = \text{``B''}}$, context $c_i = 0$, learned coordinates
+\[
+g(\text{``A''}) = 0,\quad h(\text{``A''}) = 0,\qquad
+g(\text{``B''}) = \begin{cases} 1, & \mathrm{bg}, \\ 1-d, & \neg\mathrm{bg}, \end{cases}\quad
+h(\text{``B''}) = \begin{cases} d, & \mathrm{bg}, \\ 0, & \neg\mathrm{bg}, \end{cases}
+\]
+and response surface $f_i = 0$ if $u = \mathrm{false}$, or $f_i = \alpha_{d,\mathrm{bg}}$ if $u = \mathrm{true}$.
+
+Both worlds lie in $\mathcal{W}_n(G,H)$: the average per-arm error of $g$ is $0 \le G$ (if $\mathrm{bg}$) or $d = G$ on arm $\mathrm{true}$ (if $\neg\mathrm{bg}$); the average per-arm error of $h$ is $d = H$ on arm $\mathrm{true}$ (if $\mathrm{bg}$) or $0 \le H$ (if $\neg\mathrm{bg}$); and $\alpha_{d,\mathrm{bg}}$ is $1$-Lipschitz in $\ell_1$ with values in $[0,1]$. At the rendered coordinates $(g(t), h(t))$, direct evaluation gives $\alpha_{d,\mathrm{bg}}(g(t), h(t)) = 0$ for both $t = \text{``A''}$ and $t = \text{``B''}$. Hence $\mathrm{observe}(w_{\mathrm{false}}, a, b) = \mathrm{observe}(w_{\mathrm{true}}, a, b)$ for all masks $(a, b)$!
+
+On the other hand, $\tau(w_{\mathrm{false}}) = 0$, while $\tau(w_{\mathrm{true}}) = \alpha_{d,\mathrm{bg}}(1, 0) - \alpha_{d,\mathrm{bg}}(0, 0) = d$. Since $(2\hat{y} - d)^2 \ge 0$ implies $\hat{y}^2 + (\hat{y} - d)^2 \ge d^2/2$ for every $\hat{y} \in \Q$, averaging over $(a, b)$ yields
+\[
+\err_{p,q}(e, w_{\mathrm{false}}) + \err_{p,q}(e, w_{\mathrm{true}}) \ge \frac{d^2}{2}.
+\]
+Thus $\max_u \err_{p,q}(e, w_u) \ge d^2/4$. Because $G + H \le 2d$, we have $(G+H)^2 \le 4d^2 \le 16 \max_u \err_{p,q}(e, w_u)$.
+\end{proof}
+
+\subsection{Sampling Lower Bound via Block-Correlated Flip Symmetry}\label{sec:sampling-lower}
+
+Fix a bucket assignment $\gamma : \operatorname{Fin} n \to \operatorname{Fin} k$. Define distinct token strings $\mathrm{token}(i, b)$ consisting of the character \texttt{b} (if $b$) or \texttt{a} (if $\neg b$) followed by $i$ copies of \texttt{x}. For any label-flip mask $u \in \{0,1\}^n$ and response-sign mask $v \in \{0,1\}^n$, define a world $M(u, v)$ by:
+\[
+t_{i,b} = \mathrm{token}(i, b),\quad \lambda(\mathrm{token}(i, b)) = b \oplus u_i,\quad
+g(t) = \arm(\lambda(t)),\quad h \equiv 0,\quad c \equiv 0,
+\]
+and $f_i(x, y) = x$ if $v_i = \mathrm{true}$ or $1 - x$ if $v_i = \mathrm{false}$. Since $g$ and $h$ match the true coordinates identically, $M(u, v) \in \mathcal{W}_n(G, H)$ for every $G, H \in [0,1]$! Moreover, writing $\sgn(\mathrm{true}) = 1$ and $\sgn(\mathrm{false}) = -1$, the target effect is $\tau(M(u, v)) = \frac{1}{n}\sum_{i=0}^{n-1} \sgn(v_i)$.
+
+\begin{lemma}[Joint Flip Invariance and Block Lower Bound]\label{lem:block-lower}
+Let $\gamma : \operatorname{Fin} n \to \operatorname{Fin} k$ and suppose $s : \{0,1\}^n \times \{0,1\}^n \to \{0,1\}^k$ satisfies: whenever $a_i = b_i = \mathrm{true}$, we have $s(a, b)_{\gamma(i)} = \mathrm{false}$. Define
+\[
+\mathrm{pairs}(\gamma, \sigma) \coloneqq \sum_{i=0}^{n-1} \sum_{j=0}^{n-1} \mathbf{1}\bigl[\gamma(j) = \gamma(i) \land \sigma(\gamma(i))\bigr]
+= \sum_{r : \sigma(r) = \mathrm{true}} |\gamma^{-1}(r)|^2.
+\]
+Then for every estimator $e : \mathrm{Data}(n) \to \Q$, there exists $w \in \mathcal{W}_n(G, H)$ with
+\[
+\E_{a,b}\bigl[\mathrm{pairs}(\gamma, s(a, b))\bigr] \le n^2\,\err_{p,q}(e, w).
+\]
+\end{lemma}
+
+\begin{proof}
+Fix masks $(a, b)$ and write $\sigma = s(a, b)$. Let $\tilde{\sigma}_i \coloneqq \sigma(\gamma(i))$, and define the masked flip $\mathrm{adj}(b, \tilde{\sigma})_i \coloneqq b_i \land \tilde{\sigma}_i$. We claim the exact observation invariance
+\begin{equation}\label{eq:invisible}
+\mathrm{observe}\bigl(M(u \oplus \mathrm{adj}(b, \tilde{\sigma}),\, v \oplus \tilde{\sigma}),\, a,\, b\bigr)
+= \mathrm{observe}\bigl(M(u, v),\, a,\, b\bigr).
+\end{equation}
+Indeed, if $a_i = \mathrm{true}$, then by hypothesis $b_i = \mathrm{true}$ implies $\tilde{\sigma}_i = \mathrm{false}$, so $\mathrm{adj}(b, \tilde{\sigma})_i = \mathrm{false}$ and the observed training labels are unchanged. If $b_i = \mathrm{true}$, then $\mathrm{adj}(b, \tilde{\sigma})_i = \tilde{\sigma}_i$, so both the label bit $u_i$ and the response-orientation bit $v_i$ flip simultaneously whenever $\tilde{\sigma}_i = \mathrm{true}$; since replacing $x$ by $1-x$ and $v_i$ by $\neg v_i$ leaves $f_i(x, y)$ invariant, the observed outcomes are unchanged.
+
+Define the hidden signed sum $H(\sigma, v) \coloneqq \sum_{i=0}^{n-1} \mathbf{1}_{\sigma(\gamma(i))}\,\sgn(v_{\gamma(i)})$ (for $v \in \{0,1\}^k$, lifting $v$ to $\operatorname{Fin} n$ via $v \circ \gamma$). Then
+\[
+\sum_{i=0}^{n-1} \sgn(v_{\gamma(i)}) - \sum_{i=0}^{n-1} \sgn\bigl((v \oplus \sigma)_{\gamma(i)}\bigr) = 2\,H(\sigma, v).
+\]
+Writing $L(v, u) \coloneqq \bigl(e(\mathrm{observe}(M(u, v\circ\gamma), a, b)) - \tau(M(u, v\circ\gamma))\bigr)^2$ and applying the identity $2n^2\bigl((x-y)^2 + (x-z)^2\bigr) = (ny-nz)^2 + (n(2x-y-z))^2 \ge (ny-nz)^2$ together with \eqref{eq:invisible} yields
+\[
+2\,H(\sigma, v)^2 \le n^2\bigl(L(v, u) + L(v \oplus \sigma,\, u \oplus \mathrm{adj}(b, \tilde{\sigma}))\bigr).
+\]
+Now take uniform expectation $\E_u$ over $u \in \{0,1\}^n$ and then uniform expectation $\E_v$ over $v \in \{0,1\}^k$. Since XOR with any fixed mask preserves the uniform distribution, both terms on the right average to $\E_{v,u}[L(v, u)]$, giving
+\[
+\E_v\bigl[H(\sigma, v)^2\bigr] \le n^2\,\E_{v,u}[L(v, u)].
+\]
+Expanding the square, the cross terms $\E_v\bigl[\mathbf{1}_{\sigma(i)}\sgn(v_i)\,\mathbf{1}_{\sigma(j)}\sgn(v_j)\bigr]$ equal $\mathbf{1}_{\sigma(i)}$ for $i = j$ and vanish for $i \neq j$ (by flipping coordinate $i$ alone), so $\E_v[H(\sigma, v)^2] = \mathrm{pairs}(\gamma, \sigma)$. Taking $\E_{a,b}$ and commuting finite expectations yields
+\[
+\E_{a,b}\bigl[\mathrm{pairs}(\gamma, s(a, b))\bigr]
+\le n^2\,\E_{v,u}\bigl[\err_{p,q}(e, M(u, v\circ\gamma))\bigr].
+\]
+Finally, since a finite uniform average never exceeds its maximum (\texttt{attain}), there exist deterministic masks $v^*, u^*$ achieving at least the average risk, and $w = M(u^*, v^*\circ\gamma) \in \mathcal{W}_n(G,H)$.
+\end{proof}
+
+\begin{proposition}[Sampling-Rate Lower Bound]\label{prop:sampling-lower}
+For every $n \ge 1$, $p, q, G, H \in [0,1]$, and estimator $e : \mathrm{Data}(n) \to \Q$, there exists $w \in \mathcal{W}_n(G,H)$ such that
+\[
+\err_{p,q}(e, w) \ge \frac{1}{16}\,\frac{1-pq}{1+npq}.
+\]
+\end{proposition}
+
+\begin{proof}
+For any block size $d$ with $1 \le d \le n$, partition $\operatorname{Fin} n$ into consecutive buckets via $\gamma_d(i) \coloneqq \lfloor i / d \rfloor$, and set $\sigma_d(a, b)_r = \mathrm{true}$ iff no element $i \in \gamma_d^{-1}(r)$ has $a_i = b_i = \mathrm{true}$. This satisfies the hypothesis of Lemma~\ref{lem:block-lower}. Every index $i$ satisfying $i + d \le n$ lies in a complete bucket of size $d$; by the union bound, the probability that this bucket contains no overlapping index is at least $1 - d pq = 1 - ds$. There are exactly $n + 1 - d$ such indices, each contributing $d$ to the inner sum of $\mathrm{pairs}(\gamma_d, \sigma_d)$. Thus Lemma~\ref{lem:block-lower} produces $w \in \mathcal{W}_n(G,H)$ with
+\begin{equation}\label{eq:raw-block}
+(n + 1 - d)\, d\, (1 - ds) \le n^2\,\err_{p,q}(e, w).
+\end{equation}
+We split into two cases depending on $s = pq$:
+
+\emph{Sparse case ($2s \le 1$).} Consider the property $P(j) \equiv (2j \le n+1 \land 2js \le 1)$. Since $n \ge 1$ and $2s \le 1$, $P(1)$ holds. Let $d \in \{1, \dots, n\}$ be maximal such that $P(d)$ holds. Then:
+\begin{itemize}
+  \item $2d \le n+1$ implies $n \le 2(n + 1 - d)$;
+  \item $2ds \le 1$ implies $1 - ds \ge 1/2$;
+  \item we claim $n \le 4d(1 + ns)$: if $n \le 4d$ this is immediate; otherwise $n \ge 4d+1$, so $2(d+1) = 2d+2 \le 4d+2 \le n+1$, and maximality of $d$ forces $2(d+1)s > 1$, which implies $4ds \ge 2(d+1)s > 1$ (since $d \ge 1$) and hence $n \le 4dns \le 4d(1+ns)$.
+\end{itemize}
+Substituting into \eqref{eq:raw-block} yields
+\[
+n^2\,\err_{p,q}(e, w) \ge \frac{n}{2} \cdot d \cdot \frac{1}{2} = \frac{nd}{4} \ge \frac{n^2}{16(1+ns)} \ge \frac{n^2(1-s)}{16(1+ns)}.
+\]
+
+\emph{Dense case ($2s > 1$).} Choose $d = 1$ in \eqref{eq:raw-block}, giving $n(1 - s) \le n^2\,\err_{p,q}(e, w)$, i.e.\ $1 - s \le n\,\err_{p,q}(e, w)$. Because $2s > 1$, we have $n \le 2ns \le 16(1 + ns)$, and multiplying by $\err_{p,q}(e, w) \ge 0$ gives $(1-s)/(1+ns) \le 16\,\err_{p,q}(e, w)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2)]
+Given any estimator $e$, Propositions~\ref{prop:bias-floor} and~\ref{prop:sampling-lower} furnish worlds $w_1, w_2 \in \mathcal{W}_n(G,H)$ with $(G+H)^2 \le 16\,\err_{p,q}(e, w_1)$ and $(1-pq)/(1+npq) \le 16\,\err_{p,q}(e, w_2)$. Choosing $w \in \{w_1, w_2\}$ maximizing $\err_{p,q}(e, w)$ yields
+\[
+\rate(n, p, q, G, H) = (G+H)^2 + \frac{1-pq}{1+npq} \le 32\,\err_{p,q}(e, w),
+\]
+so $\frac{1}{32}\,\rate(n, p, q, G, H) \le \err_{p,q}(e, w)$.
+\end{proof}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+The statement module \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0086} (contributed by Bin Huang, \texttt{@benny108}, in PR~\#1442) and complete proof \texttt{proofs/CS-H-CI-0086.whole.lean} (1{,}040 lines, PR~\#1544, squash-merged in commit \texttt{3da2904f3765c2411b8c2d81dc5d807c22ee87ab}) were checked under Lean~4 \texttt{v4.36.0} using Lean~FRO's authoritative multi-kernel comparator pipeline (\texttt{lake comparator --paranoid}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID / Catalogue Key & \texttt{CS-H-CI-0086} / \texttt{A28} (Causal Inference) \\
+Track / Status & \texttt{whole} / \texttt{solved} \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0086.OpenProblem} \\
+Proof File & \texttt{proofs/CS-H-CI-0086.whole.lean} (1{,}040 lines) \\
+Formalization Module & \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0086} (PR~\#1442) \\
+Solution PR / Merge Commit & PR~\#1544 / \texttt{3da2904f3765c2411b8c2d81dc5d807c22ee87ab} \\
+Verified PR Head Commit & \texttt{a444dc8d743fdcfdbfb21d1bdd854a5e06d86d10} \\
+Lean Toolchain & \texttt{leanprover/lean4:v4.36.0} \\
+Permitted Axioms Reported & \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} \\
+Actions Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207952108}{\texttt{runs/52207952108}} (comparator verdict: \texttt{PASS}) \\
+Problem Sponsor(s) & None registered \\
+\bottomrule
+\end{tabular}
+\caption{Authoritative verification record for \texttt{CS-H-CI-0086} (\texttt{whole}). Note that while the workflow run concluded with \texttt{cancelled} after post-merge concurrency cancellation, the posted \texttt{BR\_CLOUD\_CHECK} report on PR~\#1544 records full 6-kernel \texttt{PASS} and triggered automated squash-merge.}\label{tab:audit}
+\end{table}
+
+\paragraph{Multi-Kernel Acceptance.}
+In the \texttt{BR\_CLOUD\_CHECK} comparator report posted on PR~\#1544 (run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207952108}{\texttt{52207952108}}), \texttt{ComparatorChallenge} and \texttt{ComparatorSolution} exported identical constant sets, \texttt{BR.solution} depended solely on \texttt{[propext, Classical.choice, Quot.sound]}, and all six independent kernels accepted the solution with zero errors:
+\begin{itemize}
+  \item \texttt{Lean paranoid kernel}: accepted;
+  \item \texttt{lean4lean}: accepted (6{,}510 declarations checked);
+  \item \texttt{nanoda}: accepted;
+  \item \texttt{con-leche}: accepted (6{,}509 declarations, \texttt{--verified});
+  \item \texttt{con-ron}: accepted (6{,}509 declarations, \texttt{--verified});
+  \item \texttt{Lean default kernel}: accepted (\emph{``Your solution is okay!''}).
+\end{itemize}
+
+\paragraph{Provenance and Attribution.}
+Proof, solution, and Lean~4 problem formalization were authored by Bin Huang (\texttt{@benny108}; PR~\#1544 and PR~\#1442), with OpenAI Codex disclosed as an assisting tool (no AI authorship). The underlying open problem originated in the Boundless Research Open Problems Catalogue (contact email: \texttt{boundlessresearchteam@gmail.com}). No external sponsor or bounty is registered for \texttt{CS-H-CI-0086}. Under \texttt{AGENTS.txt}~\S8, publication of this technical report does not supersede or diminish the contributor's primary author, inventor, or creator standing.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
