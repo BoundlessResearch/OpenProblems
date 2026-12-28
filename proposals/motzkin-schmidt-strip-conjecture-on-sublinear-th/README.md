@@ -12,7 +12,7 @@ A trivial vertical-strip pigeonhole argument yields $\Phi(n) \le 2/(n-1)$. In *O
 
 ## Lean statement
 
-Formalized in `AS1570.lean` as `AI4S.Batch206.AS1570.MotzkinSchmidtStripConjecture`, defining `InUnitSquare`, `IsUnitVector`, `InStrip`, and `HasThreePointsInStrip`, with three proved sanity lemmas (`hasThreePointsInStrip_mono`, `unitSquare_three_points_strip_width_one`, `three_horizontal_points_zero_width`). Compiles cleanly under Lean 4 / Mathlib `v4.36.0`.
+Formalized in `Statement.lean` as `AI4S.Batch206.AS1570.MotzkinSchmidtStripConjecture`, defining `InUnitSquare`, `IsUnitVector`, `InStrip`, and `HasThreePointsInStrip`, with three proved sanity lemmas (`hasThreePointsInStrip_mono`, `unitSquare_three_points_strip_width_one`, `three_horizontal_points_zero_width`). Compiles cleanly under Lean 4 / Mathlib `v4.36.0`.
 
 ## Sources
 
