@@ -2836,45 +2836,45 @@ theorem fV_of {f : Failure 6} (hf : FailureValid G f) (u v : Fin 6) :
   | 0, _, 3, _ => rfl
   | 0, _, 4, _ => rfl
   | 0, _, 5, _ => rfl
-  | 1, _, 0, _ => exact (hsym 0 1).symm
+  | 1, _, 0, _ => exact hsym 0 1
   | 1, _, 1, _ => exact (hfalse 1 1 rfl).symm
   | 1, _, 2, _ => rfl
   | 1, _, 3, _ => rfl
   | 1, _, 4, _ => rfl
   | 1, _, 5, _ => rfl
-  | 2, _, 0, _ => exact (hsym 0 2).symm
-  | 2, _, 1, _ => exact (hsym 1 2).symm
+  | 2, _, 0, _ => exact hsym 0 2
+  | 2, _, 1, _ => exact hsym 1 2
   | 2, _, 2, _ => exact (hfalse 2 2 rfl).symm
   | 2, _, 3, _ => rfl
   | 2, _, 4, _ => rfl
   | 2, _, 5, _ => exact (hfalse 2 5 rfl).symm
-  | 3, _, 0, _ => exact (hsym 0 3).symm
-  | 3, _, 1, _ => exact (hsym 1 3).symm
-  | 3, _, 2, _ => exact (hsym 2 3).symm
+  | 3, _, 0, _ => exact hsym 0 3
+  | 3, _, 1, _ => exact hsym 1 3
+  | 3, _, 2, _ => exact hsym 2 3
   | 3, _, 3, _ => exact (hfalse 3 3 rfl).symm
   | 3, _, 4, _ => rfl
   | 3, _, 5, _ => exact (hfalse 3 5 rfl).symm
-  | 4, _, 0, _ => exact (hsym 0 4).symm
-  | 4, _, 1, _ => exact (hsym 1 4).symm
-  | 4, _, 2, _ => exact (hsym 2 4).symm
-  | 4, _, 3, _ => exact (hsym 3 4).symm
+  | 4, _, 0, _ => exact hsym 0 4
+  | 4, _, 1, _ => exact hsym 1 4
+  | 4, _, 2, _ => exact hsym 2 4
+  | 4, _, 3, _ => exact hsym 3 4
   | 4, _, 4, _ => exact (hfalse 4 4 rfl).symm
   | 4, _, 5, _ => rfl
-  | 5, _, 0, _ => exact (hsym 0 5).symm
-  | 5, _, 1, _ => exact (hsym 1 5).symm
+  | 5, _, 0, _ => exact hsym 0 5
+  | 5, _, 1, _ => exact hsym 1 5
   | 5, _, 2, _ => exact (hfalse 5 2 rfl).symm
   | 5, _, 3, _ => exact (hfalse 5 3 rfl).symm
-  | 5, _, 4, _ => exact (hsym 4 5).symm
+  | 5, _, 4, _ => exact hsym 4 5
   | 5, _, 5, _ => exact (hfalse 5 5 rfl).symm
-  | _ + 6, hu, _, _ => absurd hu (by omega)
-  | _, _, _ + 6, hv => absurd hv (by omega)
+  | _ + 6, hu, _, _ => exact absurd hu (by omega)
+  | _, _, _ + 6, hv => exact absurd hv (by omega)
 
 theorem localMask_fV {f : Failure 6} (hf : FailureValid G f) :
-    ∀ v, localMask G (fV (fvecOf f)) v = localMask G f v := by
-  intro v; funext w; simp only [localMask, fV_of hf]
+    localMask G f = localMask G (fV (fvecOf f)) := by
+  funext v w; simp only [localMask, fV_of hf]
 
 theorem live_fV {f : Failure 6} (hf : FailureValid G f) (u v : Fin 6) :
-    live G (fV (fvecOf f)) u v = live G f u v := by
+    live G f u v = live G (fV (fvecOf f)) u v := by
   simp only [live, fV_of hf]
 
 def delivOf : Option (Packet 6) → Bool
@@ -2904,7 +2904,7 @@ theorem delivLoopV_sound (m : FVec) (s : Fin 6) :
       rw [hr] at h
       simp only [delivLoopV] at h
       by_cases hv : v == 5
-      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; rw [← hv]; exact hr⟩
+      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; subst hv; exact hr⟩
       · simp only [hv, Bool.false_eq_true, ↓reduceIte] at h
         have hstep : advance G 5 s rA (fV m) (some (prev, v)) = run G 5 s rA (fV m) (k + 1) := by
           simp [run, hr]
