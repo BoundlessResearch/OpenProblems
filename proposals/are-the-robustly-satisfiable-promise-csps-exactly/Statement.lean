@@ -155,26 +155,36 @@ def wordBitsForList (inp : List Nat) : Nat :=
 /-- Pairing of instance `x` and certificate `w` for the NP verifier. -/
 def encodePair (x w : List Nat) : List Nat := [x.length, w.length] ++ x ++ w
 
-/-- `L` is in `P` (Word-RAM deterministic polynomial time). -/
+/-- Standard length-only logarithmic word-width schedule for binary languages in `P` and `NP`:
+`Theta(log (word count))`, at least 64. Prevents unbounded witness magnitudes from inflating the
+word width in `WordRAMInNP`. -/
+def stdWordWidth (len : Nat) : Nat :=
+  max 64 (2 * (Nat.log2 (len + 1) + 1))
+
+/-- Predicate that every word in a list is a bit (`0` or `1`). -/
+def IsBinaryList (l : List Nat) : Prop := ∀ b ∈ l, b ≤ 1
+
+/-- `L` is in `P` (Word-RAM deterministic polynomial time with length-only word width on binary inputs). -/
 def WordRAMInP (L : List Nat → Prop) : Prop :=
   ∃ (prog : WordRAMProg) (c d : Nat), c ≥ 1 ∧ d ≥ 1 ∧
-    ∀ x : List Nat,
-      let st := runWordRAM (wordBitsForList x) prog (c * (x.length + 1) ^ d) x
+    ∀ x : List Nat, IsBinaryList x →
+      let st := runWordRAM (stdWordWidth x.length) prog (c * (x.length + 1) ^ d) x
       st.halted = true ∧ (L x ↔ st.output = 1)
 
-/-- `L` is in `NP` (Word-RAM polynomial-time verifier form). -/
+/-- `L` is in `NP` (Word-RAM polynomial-time verifier with length-only word width and binary witnesses). -/
 def WordRAMInNP (L : List Nat → Prop) : Prop :=
   ∃ (ver : WordRAMProg) (c d cw dw : Nat), c ≥ 1 ∧ d ≥ 1 ∧ cw ≥ 1 ∧ dw ≥ 1 ∧
     (∀ inp : List Nat,
-      (runWordRAM (wordBitsForList inp) ver (c * (inp.length + 1) ^ d) inp).halted = true) ∧
-    (∀ x : List Nat,
-      L x ↔ ∃ w : List Nat, w.length ≤ cw * (x.length + 1) ^ dw ∧
+      (runWordRAM (stdWordWidth inp.length) ver (c * (inp.length + 1) ^ d) inp).halted = true) ∧
+    (∀ x : List Nat, IsBinaryList x →
+      L x ↔ ∃ w : List Nat, IsBinaryList w ∧ w.length ≤ cw * (x.length + 1) ^ dw ∧
         let inp := encodePair x w
-        let st := runWordRAM (wordBitsForList inp) ver (c * (inp.length + 1) ^ d) inp
+        let st := runWordRAM (stdWordWidth inp.length) ver (c * (inp.length + 1) ^ d) inp
         st.halted = true ∧ st.output = 1)
 
-/-- Complexity-theoretic hypothesis `P ≠ NP` in the Word-RAM model. -/
-def PNeNP : Prop := ¬ (∀ L : List Nat → Prop, WordRAMInNP L → WordRAMInP L)
+/-- Complexity-theoretic hypothesis `P ≠ NP` for binary languages in the Word-RAM model. -/
+def PNeNP : Prop :=
+  ¬ (∀ L : List Nat → Prop, (∀ x, L x → IsBinaryList x) → WordRAMInNP L → WordRAMInP L)
 
 /-! ### Promise CSP templates, instances and the canonical real SDP. -/
 

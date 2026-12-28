@@ -13,3 +13,5 @@ The SODA 2026 follow-up by Brakensiek, Ciardo, Guruswami, Potechin, and Živný 
 ## Sources
 
 - [SDPs and Robust Satisfiability of Promise CSP](https://arxiv.org/abs/2211.08373)
+- [Brakensiek, Ciardo, Guruswami, Potechin, and Živný (SODA 2026 / arXiv:2602.10368)](https://arxiv.org/abs/2602.10368)
+- Sepehr Elahi, *Exact Solvability Does Not Imply Robustness for Promise CSPs* (`hexagon:2612.02839v1`, Dec 16, 2026, unrefereed AI-generated preprint)
