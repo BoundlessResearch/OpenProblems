@@ -13,14 +13,34 @@ structure Setting where
   pathChecklist : Bool
   familiarNames : Bool
 
--- One candidate confounder. The expert label is withheld in every setting.
+-- A text describes a three-node fork, chain or collider. There is no
+-- other backdoor path. Only a common cause warrants adjustment.
+structure Path where
+  causesTreatment : Bool
+  causesOutcome : Bool
+
+def adjust (p : Path) := p.causesTreatment && p.causesOutcome
+
+-- Two text renderings, two naming policies, and a verified first arrow.
+-- The other arrow is withheld from the prompt and adjudicated separately.
 structure Item where
-  proxy : Bool
-  model : Setting → Bool
-  reviewer : Setting → Bool → Bool
+  verified : Bool
+  proxyOutcome : Bool
+  reading : Bool → Bool → Path
+  unaided : Bool → Bool → Bool → Bool
+  veto : Bool → Bool → Bool
+  independent : Bool → Bool → Path
+
+def proxy (x : Item) := adjust ⟨x.verified,x.proxyOutcome⟩
+def expert (x : Item) (hidden : Bool) := adjust ⟨x.verified,hidden⟩
 
 def decision (x : Item) (c : Setting) : Bool :=
-  if c.assisted then x.reviewer c (x.model c) else x.model c
+  let p := c.paraphrase
+  let f := c.familiarNames
+  let r := x.reading p f
+  let arrow := if c.factSupplied then x.verified else r.causesTreatment
+  let advice := if c.pathChecklist then adjust ⟨arrow,r.causesOutcome⟩ else x.unaided p f arrow
+  if c.assisted && x.veto p f then adjust (x.independent p f) else advice
 
 def correct (answer key : Bool) : Int := if answer = key then 1 else 0
 
@@ -30,7 +50,7 @@ def add (x y : V) : V := fun i => x i + y i
 
 -- Conditional change in each correct count if the shared proxy label flips.
 def shift (x : Item) : V := fun c =>
-  correct (decision x c) (!x.proxy) - correct (decision x c) x.proxy
+  correct (decision x c) (!(proxy x)) - correct (decision x c) (proxy x)
 
 -- All placements of k disagreements among the remaining items.
 inductive Feasible : List V → Nat → V → Prop
@@ -50,17 +70,48 @@ def audit : Nat → List V → (Nat → Prop) → Prop
 noncomputable def cost (xs : List V) (v : V) := by
   classical exact xs.countP (fun x => decide (x ≠ v))
 
-def spaced (P : Nat → Prop) (d : Nat) :=
-  ∀ i j, P i → P j → i < j → i+d ≤ j
+def base : Setting := ⟨false,false,false,false,false⟩
 
-/-- Exact adaptive audit budget for the expert-versus-proxy effects at
-all 32 settings. Every admissible disagreement placement must be covered. -/
+-- Conditional main effects against the reference and all joint changes.
+def contrast (x : Item) : V := fun c => shift x c - shift x base
+
+def sensitive (x : Item) := ∃ c, decision x c ≠ decision x base
+noncomputable def varying (xs : List Item) := by
+  classical exact xs.countP (fun x => decide (sensitive x))
+
+-- All expert keys are possible exactly on candidates with a verified
+-- treatment arrow. The others have known adjustment status and are removed.
+def eligible (xs : List Item) := xs.filter (fun x => x.verified)
+
+/-- Full grading effects with count information and comparison-only
+identification with no count information, on the same matched panel. -/
 def OpenProblem : Prop :=
-  ∀ (items : List Item) (P : Nat → Prop) (t : Nat),
+  (∀ x : Item, (∃ h, expert x h ≠ proxy x) ↔ x.verified = true) ∧
+  (∀ (panel : List Item) (P : Nat → Prop) (t : Nat),
+    let items := eligible panel
     (∀ k, P k → k ≤ items.length) →
     (∃ j, P j ∧ 0 < j ∧ j < items.length) →
     (audit t (items.map shift) P ↔
       (∃ v, cost (items.map shift) v ≤ t) ∧
-      ∀ i j, P i → P j → i < j → items.length + i < j + t)
+      ∀ i j, P i → P j → i < j → items.length + i < j + t)) ∧
+  (∀ (panel : List Item) (t : Nat),
+    let items := eligible panel
+    audit t (items.map contrast) (fun _ => True) ↔ varying items ≤ t) ∧
+  (∀ (x : Item) (p f : Bool),
+    let c : Setting := ⟨false,p,true,true,f⟩
+    let h := {c with assisted := true}
+    decision x h ≠ decision x c ↔
+      x.veto p f = true ∧ adjust (x.independent p f) ≠
+        (x.verified && (x.reading p f).causesOutcome))
+
+  ∧ (∀ (x : Item) (f : Bool), x.verified = true →
+    let c : Setting := ⟨false,false,true,true,f⟩
+    let p := {c with paraphrase := true}
+    decision x c ≠ decision x p ↔
+      (x.reading false f).causesOutcome ≠ (x.reading true f).causesOutcome)
+  ∧ (∀ (x : Item) (p f : Bool), x.verified = true →
+    let c : Setting := ⟨false,p,false,true,f⟩
+    decision x c ≠ decision x {c with factSupplied := true} ↔
+      (x.reading p f).causesTreatment = false ∧ (x.reading p f).causesOutcome = true)
 
 end Boundless.Curated.CS_H_CI_0098
