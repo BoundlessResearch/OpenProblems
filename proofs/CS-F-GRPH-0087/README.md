@@ -1,4 +1,4 @@
-# Three ranges of Written on the Wall II, Conjecture 40
+# Induced forests, path covers and simple 2-matchings in Written on the Wall II, Conjecture 40
 
 **CS-F-GRPH-0087 · Partial result · AI-assisted / unverified**
 
@@ -8,7 +8,7 @@ For a finite connected simple graph $G$ with at least two vertices, write $p$ fo
 
 $$2f \ge p+b+1. \tag{1}$$
 
-**What is checked.** The accompanying [Lean file](Proof.lean) proves (1) if $b\le f+1$, and also if $G$ has no induced four-cycle and either $p\le3$ or $f\le p+2$. These are independent of the longer argument below. The appendix explains the checked statements and the limits of the formalization. Sections 1–4 give a prose proof of three further ranges. They remain AI-assisted and unverified. The general conjecture is open in this submission.
+**What is checked.** The accompanying [Lean file](Proof.lean) proves (1) if $b\le f+1$, and also if $G$ has no induced four-cycle and either $p\le3$ or $f\le p+2$. These are independent of the longer argument below. The appendix explains the checked statements and the limits of the formalization. Sections 1–4 give a prose proof of three further ranges. They remain AI-assisted and unverified. Section 5 gives a Lean-checked reduction to two kinds of obstruction, and Section 6 proves a bound for covers that may use cycles. Only the cut estimate in that argument is formalized, under the hypotheses given there. The general conjecture remains open in this submission.
 
 **Partial theorem in prose.** Equation (1) holds whenever $f\le 7$, $b\le 12$, or $f-p\le 4$, with no bound on the order of the graph. A counterexample of least order would have no cut vertex and would satisfy $f\ge 2p+2$.
 
@@ -124,13 +124,74 @@ These four labels have a common pair or their union has size at most four. This 
 
 **Six paths.** Neither side has a low column. A column of size two would force its two indices into every column on that side. The corresponding two representatives on the opposite side see at least three vertices in union by the bound for $h=2$. All six incident edges would overlap. Thus every count is at least three. Each side has at least two columns of size at least four. Otherwise the pair count is at most $15+5\cdot3=30$, requiring equality. One column then contains every index and five contain triples. Any two triples share a pair, making that pair occur at least three times and contradicting equality. The budget of four overlapping edges now forces exactly two columns of size at least four on each side, with all four edges running between them. These four vertices are separated from the rest of the cycle, again impossible. This completes the spanning-path lemma.
 
-## 4. Conclusion and scope
+## 4. Conclusion for the three ranges
 
 The reduced counterexample satisfies $p\ge2$, $f\ge2p+2$, and $2f-p\le b\le2f-2$. If $f\le7$, it follows that $p=2$ and $b=2f-2$, so the spanning-path lemma gives $p=1$, a contradiction. Therefore $f\ge8$, $f-p\ge(f+2)/2\ge5$, and $b\ge(3f+2)/2\ge13$. By the bounds used to choose the reduced graph, all three inequalities transfer to the original counterexample. This proves the partial theorem. For $f=8$ the possible pairs $(p,b)$ for a counterexample reduce to $(2,14),(3,13),(3,14)$. The proof does not establish existence for any of them.
 
+## 5. A reduction by deleting paths
+
+This section concerns all orders and all cover numbers. Call a vertex **attainable** if some minimum cover has a path starting there. A singleton counts. Write $n=|V(G)|$.
+
+**Dichotomy.** If the conjecture fails, there is a finite simple graph $J$, possibly disconnected, with $b(J)\ge f(J)+2$ satisfying one of the following conditions.
+
+* $J$ is bipartite and $2f(J)\le p(J)+|V(J)|$.
+* $2f(J)=p(J)+b(J)+1$ and at least two distinct vertices of $J$ are unattainable.
+
+To prove this, minimize the order of a graph $G$ with $2f\le p+b$ and $b\ge f+2$, allowing disconnected graphs at this step. There is a candidate because the original connected counterexample has $b\ge f+2$ by `of_bipartite_gap`. Let $W$ be a maximum induced bipartite vertex set. If $W=V(G)$ we have the first alternative.
+
+Otherwise let $P$ be **any** nonempty path disjoint from $W$, possibly a singleton. Write $H=G-V(P)$. Then $f(H)\le f$, $b(H)=b$ and $p\le p(H)+1$. Minimality applies to $H$ since $b(H)\ge f(H)+2$. Thus
+
+$2f\le p+b \le p(H)+1+b(H)\le 2f(H)\le 2f.$
+
+Equality holds throughout. In particular $p(H)=p-1$, so adding $P$ to **any** minimum cover of $H$ gives a minimum cover of $G$. No neighbor in $H$ of either endpoint of $P$ is attainable in $H$, since the two paths could then be joined. Fix a proper two-coloring of $G[W]$. Each endpoint of $P$ has a neighbor of each color in $W$, since a missing color could be assigned to the endpoint, enlarging $W$. This gives two distinct unattainable vertices of $H$, as claimed.
+
+The Lean theorem `failure_dichotomy` starts with the negation of the curated `Goal`. Its proof uses a singleton as $P$. The general path argument is in `deletion_equalities`, `inaccessible_after_drop` and `missed_pair`. The reduction is one-way. An equality example with unattainable vertices would not on its own refute the conjecture.
+
+## 6. A bound allowing cycle components
+
+A **simple 2-matching** is a spanning subgraph of maximum degree at most two, with no repeated edges. Its components are paths and cycles. Let $m$ be the maximum number of edges of such a subgraph and put $r=n-m$. Every maximizing subgraph has exactly $r$ path components, including singletons. The maximum number of edges obtainable using paths alone is $n-p$.
+
+**Theorem.** For a connected simple graph of order $n\ge3$,
+
+$r+b+2\le 2f. \tag{3}$
+
+Consequently (1) holds if a maximum simple 2-matching can be chosen with at most one cycle. More generally, any failure of (1) requires $p-r\ge2$. The case $n=2$ of (1) is immediate, while (3) would fail there.
+
+**Proof.** Use the simple 2-matching formula stated as [Theorem 6 of Bohman and Frieze, *Hamilton cycles in 3-out*, p. 9](https://arxiv.org/pdf/0904.0431#page=9). In our notation this gives
+
+$m=\min_{U,T}\left(n+|U|-|T|+q\right), \qquad q=\sum_C \left\lfloor\frac{k_C}{2}\right\rfloor.$
+
+Here $U,T$ are disjoint vertex sets, $T$ is independent, $C$ runs over the components of $G-(U\cup T)$, and $k_C$ counts edges from $C$ to $T$. Fix any such cut and put $t=|T|$. It suffices to prove
+
+$b+t+2\le 2f+|U|+q. \tag{4}$
+
+Take a maximum induced bipartite vertex set $W$. Let $H$ consist of the vertices of $W\setminus(U\cup T)$ with at least two neighbors in $T$. Set $D=W\setminus(U\cup T\cup H)$ and write $L,R$ for the two color classes of $G[D]$, ordered so $\ell=|L|\ge |R|=j$. Put $d=q-|H|$ and $e=|(U\cup T)\setminus W|$. Every vertex counted in $H$ consumes at least two of the edges counted by its own $k_C$, so $d\ge0$. The identity $b+e=|U|+t+|H|+\ell+j$ changes (4) into
+
+$2t+\ell+j+2\le 2f+d+e. \tag{5}$
+
+For $z\in D$ let $K(z)$ be the set of vertices of $D$ in the same component $C$ as $z$ that have a neighbor in $T$. Such a vertex contributes one edge to $k_C$. Thus
+
+$|K(z)|\le k_C-2|H\cap C|\le 2d+1.$
+
+We have $f\ge t+1$ since $T$ is independent and the graph has an edge. Also $f\ge t+\ell$ since $T\cup L$ induces a star forest. If (5) fails then $f=t+\ell$ and
+
+$\ell-j+d+e\le1. \tag{6}$
+
+No triangle can use a vertex of $T$ and two vertices of $D$. For $e=0$ it would lie inside $W$. For $e>0$, (6) forces $d=0$, and the two vertices of $D$ would lie in the same component and both meet $T$, contradicting $|K(z)|\le1$.
+
+Suppose $R$ is nonempty. Pick $z\in R$. Adding $z$ to the maximum forest $T\cup L$ creates a cycle. In this star forest two neighbors of $z$ must lie in a common component. They cannot be a center and a leaf, by the triangle exclusion. They are therefore distinct leaves $a,b\in L$ attached to the same vertex of $T$. Both are in $K(z)$. Hence $d\ge1$, so (6) gives $d=1$ and $j=\ell$. Now $T\cup R$ is also a maximum forest. Apply the same argument with $a$ in place of $z$ to obtain two distinct leaves in $R$ belonging to $K(a)=K(z)$. This gives four members of $K(z)$, exceeding $2d+1=3$.
+
+If $R$ is empty, then $f\ge t+1$ and (6) force $\ell=1$, $d=e=0$ and $f=t+1$. Write $L=\{z\}$. If some $w\in W\setminus(T\cup\{z\})$ exists, add $w$ to $T\cup\{z\}$. That forest has at most one edge. The only possible cycle is a triangle in $W$, impossible. Such a $w$ certainly exists if $b\ge f+2$.
+
+For completeness, if there is no $w$, then $W=T\cup\{z\}$ and $U=H=\varnothing$ because $e=0$. Thus $q=0$, and every component of $G-T$ has at most one edge to $T$. Adding any vertex outside $W$ to $W$ still leaves a forest, since each of these components contributes at most two vertices and attaches at most once. This is impossible by $f=t+1$. With $V(G)=W$ there would be at most one edge in a connected graph on at least three vertices. This completes (5), hence (3).
+
+Removing one edge per cycle from a maximum simple 2-matching yields a path cover. Thus, when there is at most one cycle, $p\le r+1$ as required. The difference $p-r$ can be large in general. For example, take $k\ge4$ disjoint four-cycles and add two adjacent vertices, each joined to every vertex of the cycles. Inserting the two new vertices consecutively into one cycle gives a spanning union of cycles, so $r=0$. Deleting the two added vertices from any path cover leaves at least $k$ paths and raises the path count by at most two. Conversely the two added vertices can join three broken cycles, giving $p=k-2$. Here $b=4k$ and $f=3k$, since using one of the added vertices in either kind of induced subgraph allows at most two vertices per four-cycle, and using both allows none. The conjecture holds in this family. What remains is to bound the cost of removing cycles relative to the slack $2f-b-r-2$ in (3).
+
+**Formal scope of (3).** For the outstanding range $b\ge f+2$, `cut_estimate` checks (4) from the displayed cut data, including the bound on $K$. The key local results are `add_to_stars`, `forced_square` and `attachment_bound`. The application of the simple 2-matching formula, the component incidence count establishing the bound on $K$, and the last case $W=T\cup\{z\}$ above are prose arguments. The file does not formalize the full 2-matching theorem or conclude the unrestricted conjecture.
+
 ## Appendix. Results checked in Lean
 
-[Proof.lean](Proof.lean) imports the original Boundless module for Conjecture 40 and uses its definitions of the parameters. All declarations below are in the namespace `Wowii40`. The file uses Lean 4.36.0 and Mathlib v4.36.0. The local audit of all 29 declarations reports only `propext`, `Classical.choice` and `Quot.sound`. There is no proof of the unrestricted `Goal` here.
+[Proof.lean](Proof.lean) imports the original Boundless module for Conjecture 40 and uses its definitions of the parameters. All declarations below are in the namespace `Wowii40`. The file uses Lean 4.36.0 and Mathlib v4.36.0. The local audit of all 46 theorems reports only `propext`, `Classical.choice` and `Quot.sound`. There is no proof of the unrestricted `Goal` here.
 
 ### Minimum covers and the bound on $f$
 
@@ -154,6 +215,6 @@ For $p=2$, failure forces $b=2f-2$. The lemmas `balanced_of_equality` and `two_p
 
 [Chen's Lean development](https://github.com/yingchen066/lhd-extremal-graphs-lean/blob/main/README.md) already covers $b+2\le 2f$, traceable graphs, trees and other cases. [Ozols's computational work](https://github.com/cozuya/wowii-conjecture-40/blob/main/paper/paper.tex) reports verification up to eleven vertices. [Fang and AI Assistant](https://www.alphaxiv.org/abs/2612.induced-forests-path-covers-conjecture-40) report, among other results, the ranges $f\le5$ and $f-p\le2$. The argument here draws on the idea of inserting paths into a bipartite core. It does not require those partial results, and no priority claim is made.
 
-The human operator is @EME010. OpenAI Codex (GPT-6) developed the arguments, wrote the text and Lean code, and ran the checks. A separate Python program cross-checked small incidence configurations and bipartite cores. The deductions above do not depend on that computation. This work has not been peer-reviewed.
+The human operator is @EME010. OpenAI Codex (GPT-6) developed the arguments, wrote the text and Lean code, and ran the checks. Python cross-checked small incidence configurations and bipartite cores. A separate C program used subset dynamic programming to check the numerical bound (3) for all labeled connected simple graphs on three through seven vertices. The deductions above do not depend on that computation. This work has not been peer-reviewed.
 
 We acknowledge Boundless Research (contact email: boundlessresearchteam@gmail.com) and the [Formal Conjectures authors](https://github.com/google-deepmind/formal-conjectures). The upstream formal statement is copyright 2026 The Formal Conjectures Authors, licensed under Apache 2.0. Its [license](../../licenses/formal-conjectures/LICENSE) and [attribution notice](../../licenses/formal-conjectures/NOTICE) remain in the repository. The Lean file imports the curated statement unchanged.

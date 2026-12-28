@@ -728,4 +728,592 @@ theorem of_no_induced_square (hg : G.Connected)
   exact hfree x y u v hxy huv h₁ h₂ hxu hxv hyu hyv
 
 end Squares
+
+section Induced
+variable [Fintype α] [DecidableEq α]
+
+omit [DecidableEq α] in
+theorem bip_lower {s : Finset α} (hs : (G.induce (s : Set α)).IsBipartite) :
+    s.card ≤ largestInducedBipartiteSubgraphSize G := by
+  unfold largestInducedBipartiteSubgraphSize
+  apply le_csSup
+  · refine ⟨Fintype.card α, ?_⟩
+    rintro n ⟨t, _, rfl⟩
+    exact Finset.card_le_univ t
+  exact ⟨s, hs, rfl⟩
+
+theorem induce_forest_le (G : SimpleGraph α) (U : Finset α) :
+    largestInducedForestSize (G.induce (U : Set α)) ≤ largestInducedForestSize G := by
+  unfold largestInducedForestSize
+  apply csSup_le'
+  rintro n ⟨S, hs, rfl⟩
+  let T := S.image (fun x => x.val)
+  have mem : ∀ x ∈ T, x ∈ U := by
+    intro x hx
+    obtain ⟨y, _, rfl⟩ := Finset.mem_image.mp hx
+    exact y.property
+  let φ : G.induce (T : Set α) →g (G.induce (U : Set α)).induce (S : Set ↥(U : Set α)) :=
+    { toFun := fun x => ⟨⟨x.val, mem x.val x.property⟩, by
+        obtain ⟨y, hy, he⟩ := Finset.mem_image.mp x.property
+        exact (show y = (⟨x.val, mem x.val x.property⟩ : ↥(U : Set α)) from
+          Subtype.ext he) ▸ hy⟩
+      map_rel' := fun {_ _} h => h }
+  have hinj : Function.Injective φ := fun _ _ h =>
+    Subtype.ext (congrArg (fun z => z.val.val) h)
+  have h := forest_lower (s := T) (SimpleGraph.IsAcyclic.comap φ hinj hs)
+  rw [show T.card = S.card from Finset.card_image_of_injective _ Subtype.val_injective] at h
+  exact h
+
+omit [Fintype α] in
+theorem induce_bip_lower {U s : Finset α}
+    (hs : (G.induce (s : Set α)).IsBipartite) (hsub : s ⊆ U) :
+    s.card ≤ largestInducedBipartiteSubgraphSize (G.induce (U : Set α)) := by
+  let j : ↥(s : Set α) → ↥(U : Set α) := fun x => ⟨x.val, hsub x.property⟩
+  let S := s.attach.image j
+  have hj : Function.Injective j := fun _ _ h => Subtype.ext (congrArg (fun z : ↥(U : Set α) => z.val) h)
+  have hc : S.card = s.card := (Finset.card_image_of_injective _ hj).trans Finset.card_attach
+  have mem : ∀ x ∈ S, x.val ∈ s := by
+    intro x hx
+    obtain ⟨y, _, rfl⟩ := Finset.mem_image.mp hx
+    exact y.property
+  obtain ⟨c⟩ := hs
+  rw [← hc]
+  apply bip_lower (s := S)
+  refine ⟨Coloring.mk (fun x => c ⟨x.val.val, mem x.val x.property⟩) ?_⟩
+  intro x y h
+  exact c.valid (v := ⟨x.val.val, mem x.val x.property⟩)
+    (w := ⟨y.val.val, mem y.val y.property⟩) h
+
+omit [Fintype α] in
+/-- The vertex set of a path in an induced graph can also be used in the ambient graph. -/
+theorem lifted_path {U : Finset α} {x y : ↥(U : Set α)}
+    (q : (G.induce (U : Set α)).Walk x y) (hq : q.IsPath) :
+    ∃ p : G.Walk x.val y.val, p.IsPath ∧
+      q.support.toFinset.image Subtype.val = p.support.toFinset := by
+  let φ : G.induce (U : Set α) →g G := (SimpleGraph.Embedding.induce _).toHom
+  refine ⟨q.map φ, hq.map (show Function.Injective φ from Subtype.val_injective), ?_⟩
+  have he : (q.map φ).support = q.support.map Subtype.val := Walk.support_map φ q
+  refine Eq.trans ?_ (congrArg List.toFinset he.symm)
+  ext z
+  simp only [Finset.mem_image, List.mem_toFinset, List.mem_map]
+
+/-- Adjoin a path on the complementary vertices to a cover in an induced graph. -/
+theorem cover_plus_path {U : Finset α} {x y : α} {w : G.Walk x y} (hw : w.IsPath)
+    (hU : ∀ z, z ∈ U ↔ z ∉ w.support)
+    {P : Finset (Finset ↥(U : Set α))} (hc : IsPathCover (G.induce (U : Set α)) P) :
+    IsPathCover G (insert w.support.toFinset (P.image fun s => s.image Subtype.val)) := by
+  let lift := fun s : Finset ↥(U : Set α) => s.image Subtype.val
+  have outside : ∀ s : Finset ↥(U : Set α), Disjoint w.support.toFinset (lift s) := by
+    intro s
+    apply Finset.disjoint_left.mpr
+    intro z hz hs
+    obtain ⟨v, _, rfl⟩ := Finset.mem_image.mp hs
+    exact (hU v.val).mp v.property (List.mem_toFinset.mp hz)
+  refine ⟨?_, ?_, ?_⟩
+  · intro a ha b hb hne
+    rcases Finset.mem_insert.mp ha with rfl | ha <;>
+      rcases Finset.mem_insert.mp hb with rfl | hb
+    · exact False.elim (hne rfl)
+    · obtain ⟨s, _, rfl⟩ := Finset.mem_image.mp hb
+      exact outside s
+    · obtain ⟨s, _, rfl⟩ := Finset.mem_image.mp ha
+      exact (outside s).symm
+    obtain ⟨s, hs, rfl⟩ := Finset.mem_image.mp ha
+    obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hb
+    have hd := hc.1 s hs t ht (fun h => hne (congrArg lift h))
+    apply Finset.disjoint_left.mpr
+    intro z hz hz'
+    obtain ⟨u, hu, rfl⟩ := Finset.mem_image.mp hz
+    obtain ⟨v, hv, h⟩ := Finset.mem_image.mp hz'
+    exact Finset.disjoint_left.mp hd hu (show u ∈ t from (Subtype.ext h : v = u) ▸ hv)
+  · intro z _
+    apply Finset.mem_biUnion.mpr
+    by_cases hz : z ∈ w.support
+    · exact ⟨_, Finset.mem_insert_self _ _, List.mem_toFinset.mpr hz⟩
+    let u : ↥(U : Set α) := ⟨z, (hU _).mpr hz⟩
+    obtain ⟨s, hs, hus⟩ := Finset.mem_biUnion.mp (hc.2.1 (Finset.mem_univ u))
+    exact ⟨lift s, Finset.mem_insert_of_mem (Finset.mem_image_of_mem lift hs),
+      Finset.mem_image.mpr ⟨u, hus, rfl⟩⟩
+  · intro s hs
+    rcases Finset.mem_insert.mp hs with rfl | hs
+    · exact ⟨_, _, w, hw, rfl⟩
+    obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+    obtain ⟨u, v, q, hq, rfl⟩ := hc.2.2 t ht
+    obtain ⟨p, hp, he⟩ := lifted_path q hq
+    exact ⟨u.val, v.val, p, hp, he⟩
+
+theorem cover_number_plus_path {U : Finset α} {x y : α} {w : G.Walk x y} (hw : w.IsPath)
+    (hU : ∀ z, z ∈ U ↔ z ∉ w.support) :
+    pathCoverNumber G ≤ pathCoverNumber (G.induce (U : Set α)) + 1 := by
+  obtain ⟨P, hm, hc⟩ := minimum_cover (G.induce (U : Set α))
+  have h := cover_plus_path hw hU hc
+  have hle : pathCoverNumber G ≤
+      (insert w.support.toFinset (P.image fun s => s.image Subtype.val)).card :=
+    Nat.sInf_le ⟨_, rfl, h⟩
+  rw [← hm]
+  exact hle.trans ((Finset.card_insert_le _ _).trans (Nat.add_le_add_right Finset.card_image_le 1))
+
+/-- If deleting a path saves a whole member of a minimum cover, an end of
+the deleted path cannot meet any attainable end in the remainder. -/
+theorem inaccessible_after_drop {U : Finset α} {x y : α} {w : G.Walk x y} (hw : w.IsPath)
+    (hU : ∀ z, z ∈ U ↔ z ∉ w.support)
+    (hdrop : pathCoverNumber G = pathCoverNumber (G.induce (U : Set α)) + 1)
+    {P : Finset (Finset ↥(U : Set α))} (hc : IsPathCover (G.induce (U : Set α)) P)
+    (hm : P.card = pathCoverNumber (G.induce (U : Set α)))
+    {u v : ↥(U : Set α)} {q : (G.induce (U : Set α)).Walk u v} (hq : q.IsPath)
+    (hmem : q.support.toFinset ∈ P) : ¬G.Adj x u.val := by
+  let lift := fun s : Finset ↥(U : Set α) => s.image Subtype.val
+  let Q := insert w.support.toFinset (P.image lift)
+  have hcover : IsPathCover G Q := cover_plus_path hw hU hc
+  have hmin : Q.card = pathCoverNumber G := by
+    apply Nat.le_antisymm
+    · rw [hdrop, ← hm]
+      exact (Finset.card_insert_le _ _).trans (Nat.add_le_add_right Finset.card_image_le 1)
+    exact Nat.sInf_le ⟨Q, rfl, hcover⟩
+  have hqQ : lift q.support.toFinset ∈ Q :=
+    Finset.mem_insert_of_mem (Finset.mem_image_of_mem lift hmem)
+  have hne : w.support.toFinset ≠ lift q.support.toFinset := by
+    intro he
+    have hx : x ∈ lift q.support.toFinset := he ▸ List.mem_toFinset.mpr w.start_mem_support
+    obtain ⟨a, _, hax⟩ := Finset.mem_image.mp hx
+    have hxU : x ∈ U := hax ▸ (show a.val ∈ U from a.property)
+    exact (hU x).mp hxU w.start_mem_support
+  obtain ⟨p, hp, he⟩ := lifted_path q hq
+  exact separate_ends hcover hmin (Finset.mem_insert_self _ _) hqQ hne hw hp rfl he
+
+/-- When the deleted path avoids a maximum induced bipartite subgraph,
+any valid bound on the remainder becomes an equality in a counterexample. -/
+theorem deletion_equalities {U s : Finset α} {x y : α} {w : G.Walk x y} (hw : w.IsPath)
+    (hU : ∀ z, z ∈ U ↔ z ∉ w.support)
+    (hs : (G.induce (s : Set α)).IsBipartite)
+    (hsize : s.card = largestInducedBipartiteSubgraphSize G) (hsub : s ⊆ U)
+    (hbad : 2 * largestInducedForestSize G ≤
+      pathCoverNumber G + largestInducedBipartiteSubgraphSize G)
+    (hgood : pathCoverNumber (G.induce (U : Set α)) +
+      largestInducedBipartiteSubgraphSize (G.induce (U : Set α)) + 1 ≤
+        2 * largestInducedForestSize (G.induce (U : Set α))) :
+    2 * largestInducedForestSize G = pathCoverNumber G + largestInducedBipartiteSubgraphSize G ∧
+    largestInducedForestSize (G.induce (U : Set α)) = largestInducedForestSize G ∧
+    largestInducedBipartiteSubgraphSize (G.induce (U : Set α)) =
+      largestInducedBipartiteSubgraphSize G ∧
+    pathCoverNumber G = pathCoverNumber (G.induce (U : Set α)) + 1 ∧
+    2 * largestInducedForestSize (G.induce (U : Set α)) =
+      pathCoverNumber (G.induce (U : Set α)) +
+      largestInducedBipartiteSubgraphSize (G.induce (U : Set α)) + 1 := by
+  have hf := induce_forest_le G U
+  have hb := induce_bip_lower hs hsub
+  have hp := cover_number_plus_path hw hU
+  omega
+
+end Induced
+
+/-- Minimize among finite graphs violating the inequality and having a gap of
+at least two between the bipartite and forest parameters. The gap condition
+is hereditary under deletion away from a maximum bipartite vertex set. -/
+theorem minimal_failure (h : ¬Goal) :
+    ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V) (G : SimpleGraph V),
+      largestInducedForestSize G + 2 ≤ largestInducedBipartiteSubgraphSize G ∧
+      2 * largestInducedForestSize G ≤ pathCoverNumber G + largestInducedBipartiteSubgraphSize G ∧
+      ∀ U : Finset V, U.card < Fintype.card V →
+        largestInducedForestSize (G.induce (U : Set V)) + 2 ≤
+          largestInducedBipartiteSubgraphSize (G.induce (U : Set V)) →
+        pathCoverNumber (G.induce (U : Set V)) +
+          largestInducedBipartiteSubgraphSize (G.induce (U : Set V)) + 1 ≤
+            2 * largestInducedForestSize (G.induce (U : Set V)) := by
+  classical
+  let bad := fun n : ℕ => ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V) (G : SimpleGraph V),
+    Fintype.card V = n ∧
+    largestInducedForestSize G + 2 ≤ largestInducedBipartiteSubgraphSize G ∧
+    2 * largestInducedForestSize G ≤ pathCoverNumber G + largestInducedBipartiteSubgraphSize G
+  have hex : ∃ n, bad n := by
+    by_contra hnone
+    apply h
+    intro α instF instD instN G hg _
+    by_cases hb : largestInducedBipartiteSubgraphSize G ≤ largestInducedForestSize G + 1
+    · exact of_bipartite_gap hg hb
+    rw [ceiling_iff]
+    by_contra hh
+    exact hnone ⟨Fintype.card α, α, instF, instD, G, rfl, by omega, by omega⟩
+  obtain ⟨V, instF, instD, G, hcard, hgap, hf⟩ := Nat.find_spec hex
+  refine ⟨V, instF, instD, G, hgap, hf, ?_⟩
+  intro U hu hh
+  by_contra hbad
+  have hsm : bad U.card :=
+    ⟨↥(U : Set V), inferInstance, inferInstance, G.induce (U : Set V),
+      Fintype.card_coe U, hh, by omega⟩
+  exact Nat.find_min hex (hcard ▸ hu) hsm
+
+section Critical
+variable [Fintype α] [DecidableEq α]
+
+/-- Each color must occur on neighbors of an omitted vertex. Otherwise that
+vertex could be assigned the missing color, enlarging the bipartite subgraph. -/
+theorem neighbor_of_each_color {s : Finset α} {x : α}
+    (hx : x ∉ s) (hmax : s.card = largestInducedBipartiteSubgraphSize G)
+    (c : (G.induce (s : Set α)).Coloring (Fin 2)) (i : Fin 2) :
+    ∃ u : ↥(s : Set α), c u = i ∧ G.Adj x u.val := by
+  by_contra hn
+  let col := fun z : α => if h : z ∈ s then c ⟨z, h⟩ else i
+  have hcol : ∀ z ∈ s, G.Adj x z → i ≠ col z := by
+    intro z hz ha he
+    refine hn ⟨⟨z, hz⟩, ?_, ha⟩
+    simpa only [col, dite_eq_left hz] using he.symm
+  have hxi : col x = i := dite_eq_right hx
+  have hi : (G.induce (↑(insert x s) : Set α)).IsBipartite := by
+    refine ⟨Coloring.mk (fun a => col a.val) ?_⟩
+    intro u v huv
+    have hadj : G.Adj u.val v.val := huv
+    rcases Finset.mem_insert.mp u.property with hu | hu <;>
+      rcases Finset.mem_insert.mp v.property with hv | hv
+    · exact False.elim (hadj.ne (hu.trans hv.symm))
+    · rw [hu, hxi]
+      exact hcol _ hv (Eq.mp (congrArg (fun z => G.Adj z v.val) hu) hadj)
+    · rw [hv, hxi]
+      exact Ne.symm (hcol _ hu (Eq.mp (congrArg (fun z => G.Adj z u.val) hv) hadj.symm))
+    · simpa only [col, dite_eq_left hu, dite_eq_left hv] using
+        c.valid (v := ⟨u.val, hu⟩) (w := ⟨v.val, hv⟩) hadj
+  have := bip_lower (s := insert x s) hi
+  rw [Finset.card_insert_of_notMem hx] at this
+  omega
+
+/-- A vertex that can start some path in a minimum cover. -/
+def Attainable (H : SimpleGraph α) (x : α) : Prop :=
+  ∃ P : Finset (Finset α), IsPathCover H P ∧ P.card = pathCoverNumber H ∧
+    ∃ (y : α) (q : H.Walk x y), q.IsPath ∧ q.support.toFinset ∈ P
+
+/-- If the complement of a deleted path retains a maximum bipartite vertex set,
+then deleting the path exposes two distinct vertices that cannot start any
+member of any minimum cover of the remainder, provided the cover number drops. -/
+theorem missed_pair {U s : Finset α} {x y : α} {w : G.Walk x y} (hw : w.IsPath)
+    (hU : ∀ z, z ∈ U ↔ z ∉ w.support)
+    (hs : (G.induce (s : Set α)).IsBipartite)
+    (hmax : s.card = largestInducedBipartiteSubgraphSize G) (hsub : s ⊆ U)
+    (hdrop : pathCoverNumber G = pathCoverNumber (G.induce (U : Set α)) + 1) :
+    ∃ a b : ↥(U : Set α), a ≠ b ∧ a.val ∈ s ∧ b.val ∈ s ∧
+      ¬Attainable (G.induce (U : Set α)) a ∧ ¬Attainable (G.induce (U : Set α)) b := by
+  have hx : x ∉ s := fun h => (hU x).mp (hsub h) w.start_mem_support
+  have hmiss : ∀ a : ↥(U : Set α), G.Adj x a.val → ¬Attainable (G.induce (U : Set α)) a := by
+    rintro a hax ⟨P, hc, hm, v, q, hq, hmem⟩
+    exact inaccessible_after_drop hw hU hdrop hc hm hq hmem hax
+  obtain ⟨c⟩ := hs
+  obtain ⟨a, hae, hax⟩ := neighbor_of_each_color hx hmax c 0
+  obtain ⟨b, hbe, hbx⟩ := neighbor_of_each_color hx hmax c 1
+  let u : ↥(U : Set α) := ⟨a.val, hsub a.property⟩
+  let v : ↥(U : Set α) := ⟨b.val, hsub b.property⟩
+  refine ⟨u, v, ?_, a.property, b.property, hmiss u hax, hmiss v hbx⟩
+  intro he
+  have hab : a = b := Subtype.ext (congrArg (fun z : ↥(U : Set α) => z.val) he)
+  have hn : (0 : Fin 2) ≠ 1 := by decide
+  exact hn (hae.symm.trans ((congrArg c hab).trans hbe))
+
+end Critical
+
+/-- A failure of the unrestricted statement forces one of two obstructions.
+The second is an equality case with two unattainable vertices. Neither
+alternative imposes an upper bound on the order or on the cover number. -/
+theorem failure_dichotomy (h : ¬Goal) :
+    ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V) (G : SimpleGraph V),
+      largestInducedForestSize G + 2 ≤ largestInducedBipartiteSubgraphSize G ∧
+      ((G.IsBipartite ∧ 2 * largestInducedForestSize G ≤ pathCoverNumber G + Fintype.card V) ∨
+       (2 * largestInducedForestSize G =
+          pathCoverNumber G + largestInducedBipartiteSubgraphSize G + 1 ∧
+        ∃ a b : V, a ≠ b ∧ ¬Attainable G a ∧ ¬Attainable G b)) := by
+  obtain ⟨V, instF, instD, G, hgap, hbad, hmin⟩ := minimal_failure h
+  obtain ⟨s, hs, hmax⟩ := max_bipartite G
+  by_cases he : s = Finset.univ
+  · have hg : G.IsBipartite := by
+      subst s
+      obtain ⟨c⟩ := hs
+      refine ⟨Coloring.mk (fun x => c ⟨x, Finset.mem_univ x⟩) ?_⟩
+      intro u v huv
+      exact c.valid (v := ⟨u, Finset.mem_univ u⟩) (w := ⟨v, Finset.mem_univ v⟩) huv
+    have := bipartite_upper G
+    exact ⟨V, instF, instD, G, hgap, Or.inl ⟨hg, by omega⟩⟩
+  have hout : ∃ x, x ∉ s := by
+    by_contra hn
+    exact he (Finset.eq_univ_of_forall (fun x => of_not_not fun hx => hn ⟨x, hx⟩))
+  obtain ⟨x, hx⟩ := hout
+  let U := Finset.univ.erase x
+  let w : G.Walk x x := .nil
+  have hU : ∀ z, z ∈ U ↔ z ∉ w.support := by simp [U, w]
+  have hsub : s ⊆ U := by
+    intro z hz
+    exact Finset.mem_erase.mpr ⟨fun e => hx (e ▸ hz), Finset.mem_univ z⟩
+  have hu : U.card < Fintype.card V := Finset.card_lt_univ_of_notMem (Finset.notMem_erase x _)
+  have hh := induce_forest_le G U
+  have hb := induce_bip_lower hs hsub
+  have hgap' : largestInducedForestSize (G.induce (U : Set V)) + 2 ≤
+      largestInducedBipartiteSubgraphSize (G.induce (U : Set V)) := by omega
+  have hw : w.IsPath := Walk.IsPath.nil
+  obtain ⟨_, _, _, hdrop, heq⟩ := deletion_equalities hw hU hs hmax hsub hbad (hmin U hu hgap')
+  obtain ⟨a, b, hne, _, _, ha, hb'⟩ := missed_pair hw hU hs hmax hsub hdrop
+  exact ⟨↥(U : Set V), inferInstance, inferInstance, G.induce (U : Set V), hgap',
+    Or.inr ⟨heq, a, b, hne, ha, hb'⟩⟩
+
+
+section Attachments
+
+variable [DecidableEq α]
+
+/-- Start with two independent sets T,L, with at most one T-neighbor per vertex
+of L. After inserting c, the only possible cycles are triangles or squares
+through c and a vertex of T. -/
+theorem add_to_stars {T L : Finset α} {c : α}
+    (ht : ∀ u ∈ T, ∀ v ∈ T, ¬G.Adj u v)
+    (hl : ∀ u ∈ L, ∀ v ∈ L, ¬G.Adj u v)
+    (hd : Disjoint T L) (hct : c ∉ T) (hcl : c ∉ L)
+    (hone : ∀ z ∈ L, ∀ x ∈ T, ∀ y ∈ T, G.Adj z x → G.Adj z y → x = y)
+    (htri : ∀ t ∈ T, ∀ a ∈ L, G.Adj t a → G.Adj c a → ¬G.Adj c t)
+    (hsq : ∀ t ∈ T, ∀ a ∈ L, ∀ b ∈ L, G.Adj t a → G.Adj t b →
+      G.Adj c a → G.Adj c b → a = b) :
+    (G.induce (↑(insert c (T ∪ L)) : Set α)).IsAcyclic := by
+  classical
+  let V : Set α := ↑(insert c (T ∪ L))
+  let r : α → ℕ := fun a =>
+    if a = c then 3 else if a ∈ T then 1 else if G.Adj c a then 2 else 0
+  have rc : r c = 3 := by simp [r]
+  have rt : ∀ x ∈ T, r x = 1 := by
+    intro x hx
+    have hn : x ≠ c := fun e => hct (e ▸ hx)
+    simp [r, hn, hx]
+  have rl : ∀ x ∈ L, r x = if G.Adj c x then 2 else 0 := by
+    intro x hx
+    have hn : x ≠ c := fun e => hcl (e ▸ hx)
+    simp [r, hn, Finset.disjoint_left.mp hd.symm hx]
+  have top : ∀ z : V, 2 < r z.val → z.val = c := by
+    intro z hz
+    rcases Finset.mem_insert.mp z.property with h | h
+    · exact h
+    rcases Finset.mem_union.mp h with ht | hl
+    · rw [rt _ ht] at hz
+      omega
+    · rw [rl _ hl] at hz
+      split at hz <;> omega
+  apply acyclic_by_rank (G := G.induce V) (fun x => r x.val)
+  intro v x y hvx hvy hx hy
+  change G.Adj v.val x.val at hvx
+  change G.Adj v.val y.val at hvy
+  change r v.val ≤ r x.val at hx
+  change r v.val ≤ r y.val at hy
+  apply Subtype.ext
+  rcases Finset.mem_insert.mp v.property with hvc | hv
+  · rw [hvc, rc] at hx hy
+    exact (top x hx).trans (top y hy).symm
+  rcases Finset.mem_union.mp hv with hvt | hvl
+  · have classify : ∀ z : V, G.Adj v.val z.val → r v.val ≤ r z.val →
+        z.val = c ∨ (z.val ∈ L ∧ G.Adj c z.val) := by
+      intro z hz hr
+      rcases Finset.mem_insert.mp z.property with he | hm
+      · exact Or.inl he
+      have hzl := (Finset.mem_union.mp hm).resolve_left (fun h => ht _ hvt _ h hz)
+      refine Or.inr ⟨hzl, ?_⟩
+      by_contra hn
+      rw [rt _ hvt, rl _ hzl, ite_eq_right hn] at hr
+      omega
+    rcases classify x hvx hx with ex | ⟨hlx, hcx⟩ <;>
+      rcases classify y hvy hy with ey | ⟨hly, hcy⟩
+    · exact ex.trans ey.symm
+    · exact False.elim (htri _ hvt _ hly hvy hcy (ex ▸ hvx.symm))
+    · exact False.elim (htri _ hvt _ hlx hvx hcx (ey ▸ hvy.symm))
+    exact hsq _ hvt _ hlx _ hly hvx hvy hcx hcy
+  · have classify : ∀ z : V, G.Adj v.val z.val → z.val = c ∨ z.val ∈ T := by
+      intro z hz
+      rcases Finset.mem_insert.mp z.property with he | hm
+      · exact Or.inl he
+      exact Or.inr ((Finset.mem_union.mp hm).resolve_right (fun h => hl _ hvl _ h hz))
+    rw [rl _ hvl] at hx hy
+    by_cases hadj : G.Adj c v.val
+    · rw [ite_eq_left hadj] at hx hy
+      have hh : ∀ z : V, G.Adj v.val z.val → 2 ≤ r z.val → z.val = c := by
+        intro z hz hr
+        rcases classify z hz with he | hm
+        · exact he
+        rw [rt _ hm] at hr
+        omega
+      exact (hh _ hvx hx).trans (hh _ hvy hy).symm
+    have hh : ∀ z : V, G.Adj v.val z.val → z.val ∈ T := fun z hz =>
+      (classify z hz).resolve_left (fun he => hadj (he ▸ hz.symm))
+    exact hone _ hvl _ (hh _ hvx) _ (hh _ hvy) hvx hvy
+
+variable [Fintype α]
+
+/-- If the star forest is maximum and triangles through c are impossible,
+two of its leaves sharing a center must be neighbors of c. -/
+theorem forced_square {T L : Finset α} {c : α}
+    (ht : ∀ u ∈ T, ∀ v ∈ T, ¬G.Adj u v)
+    (hl : ∀ u ∈ L, ∀ v ∈ L, ¬G.Adj u v)
+    (hd : Disjoint T L) (hct : c ∉ T) (hcl : c ∉ L)
+    (hone : ∀ z ∈ L, ∀ x ∈ T, ∀ y ∈ T, G.Adj z x → G.Adj z y → x = y)
+    (htri : ∀ t ∈ T, ∀ a ∈ L, G.Adj t a → G.Adj c a → ¬G.Adj c t)
+    (hf : largestInducedForestSize G ≤ T.card + L.card) :
+    ∃ a ∈ L, ∃ b ∈ L, a ≠ b ∧ G.Adj c a ∧ G.Adj c b ∧
+      ∃ t ∈ T, G.Adj t a ∧ G.Adj t b := by
+  by_contra hn
+  have h := add_to_stars ht hl hd hct hcl hone htri (by
+    intro t ht a ha b hb hta htb hca hcb
+    by_contra hne
+    exact hn ⟨a, ha, b, hb, hne, hca, hcb, t, ht, hta, htb⟩)
+  have hsize := forest_lower (s := insert c (T ∪ L)) h
+  rw [Finset.card_insert_of_notMem (by simp [hct, hcl]), Finset.card_union_of_disjoint hd] at hsize
+  omega
+
+omit [Fintype α] [DecidableEq α] in
+/-- A bipartite induced graph excludes a triangle on any three of its vertices. -/
+theorem no_triangle_inside {W : Finset α} (hw : (G.induce (W : Set α)).IsBipartite)
+    {x y z : α} (hx : x ∈ W) (hy : y ∈ W) (hz : z ∈ W)
+    (hxy : G.Adj x y) (hzy : G.Adj z y) (hzx : G.Adj z x) : False := by
+  obtain ⟨c⟩ := hw
+  have h₁ := c.valid (v := ⟨x, hx⟩) (w := ⟨y, hy⟩) hxy
+  have h₂ := c.valid (v := ⟨z, hz⟩) (w := ⟨y, hy⟩) hzy
+  have h₃ := c.valid (v := ⟨z, hz⟩) (w := ⟨x, hx⟩) hzx
+  have h : ∀ a b d : Fin 2, a ≠ b → d ≠ b → d ≠ a → False := by decide
+  exact h _ _ _ h₁ h₂ h₃
+
+/-- The forest estimate used with the simple 2-matching formula. L and R are the
+two color classes left after removing the cut and the vertices with two or more
+neighbors in T. K records which remaining vertices meet T in each component.
+Here d counts unused pairs of incidences, e counts omitted cut vertices. -/
+theorem attachment_bound [Nontrivial α] (hg : G.Connected)
+    {W T L R : Finset α} (K : α → Finset α) (d e : ℕ)
+    (hw : (G.induce (W : Set α)).IsBipartite)
+    (hbig : largestInducedForestSize G + 2 ≤ W.card)
+    (hsub : L ∪ R ⊆ W) (hfull : e = 0 → T ⊆ W)
+    (ht : ∀ u ∈ T, ∀ v ∈ T, ¬G.Adj u v)
+    (hl : ∀ u ∈ L, ∀ v ∈ L, ¬G.Adj u v)
+    (hr : ∀ u ∈ R, ∀ v ∈ R, ¬G.Adj u v)
+    (hdt : Disjoint T (L ∪ R)) (hdr : Disjoint L R) (hord : R.card ≤ L.card)
+    (hone : ∀ z ∈ L ∪ R, ∀ x ∈ T, ∀ y ∈ T, G.Adj z x → G.Adj z y → x = y)
+    (hatt : ∀ z ∈ L ∪ R, ∀ x ∈ T, G.Adj x z → z ∈ K z)
+    (hcomp : ∀ a ∈ L ∪ R, ∀ b ∈ L ∪ R, G.Adj a b → K a = K b)
+    (hcap : ∀ z ∈ L ∪ R, (K z).card ≤ 2 * d + 1) :
+    2 * T.card + L.card + R.card + 2 ≤ 2 * largestInducedForestSize G + d + e := by
+  have hT := add_vertex_to_independent hg T ht
+  have hL : L ⊆ L ∪ R := Finset.subset_union_left
+  have hR : R ⊆ L ∪ R := Finset.subset_union_right
+  have htl := Disjoint.mono_right hL hdt
+  have htr := Disjoint.mono_right hR hdt
+  have hleaf := fun z hz => hone z (hL hz)
+  have hleaf' := fun z hz => hone z (hR hz)
+  obtain ⟨c⟩ := (inferInstance : Nonempty α)
+  have hforest := one_center L T c hl ht (fun z hz _ => hleaf z hz)
+  have hsize := forest_lower (s := L ∪ T) hforest
+  rw [Finset.card_union_of_disjoint htl.symm] at hsize
+  by_contra hbad
+  have htri : ∀ t ∈ T, ∀ a ∈ L ∪ R, ∀ b ∈ L ∪ R,
+      G.Adj t a → G.Adj b a → ¬G.Adj b t := by
+    intro t ht a ha b hb hta hba hbt
+    by_cases he : e = 0
+    · exact no_triangle_inside hw (hfull he ht) (hsub ha) (hsub hb) hta hba hbt
+    have hsmall : (K b).card ≤ 1 := by have := hcap b hb; omega
+    have haK := hatt a ha t ht hta
+    rw [← hcomp _ hb _ ha hba] at haK
+    exact hba.ne (Finset.card_le_one.mp hsmall b (hatt b hb t ht hbt.symm) a haK)
+  have hnon : R.Nonempty := by
+    by_contra hn
+    have hr0 : R.card = 0 := Finset.card_eq_zero.mpr (Finset.not_nonempty_iff_eq_empty.mp hn)
+    have hl1 : L.card = 1 := by omega
+    have htw : T ⊆ W := hfull (by omega)
+    obtain ⟨z, hz, hnot⟩ := Finset.exists_mem_notMem_of_card_lt_card
+      (show (T ∪ L).card < W.card by rw [Finset.card_union_of_disjoint htl]; omega)
+    have hct : z ∉ T := fun h => hnot (Finset.mem_union_left _ h)
+    have hcl : z ∉ L := fun h => hnot (Finset.mem_union_right _ h)
+    have hh : ∀ t ∈ T, ∀ b ∈ L, G.Adj t b → G.Adj z b → ¬G.Adj z t :=
+      fun _ ht _ hb htb hzb hzt => no_triangle_inside hw (htw ht) (hsub (hL hb)) hz htb hzb hzt
+    obtain ⟨u, hu, v, hv, hne, _⟩ := forced_square ht hl htl hct hcl hleaf hh (by omega)
+    exact hne (Finset.card_le_one.mp hl1.le u hu v hv)
+  obtain ⟨z, hz⟩ := hnon
+  have hzT := Finset.disjoint_left.mp htr.symm hz
+  have hzL := Finset.disjoint_left.mp hdr.symm hz
+  obtain ⟨a, ha, b, hb, hab, hza, hzb, x, hx, hxa, hxb⟩ :=
+    forced_square ht hl htl hzT hzL hleaf
+      (fun t ht u hu => htri t ht u (hL hu) z (hR hz)) (by omega)
+  have haK := hatt _ (hL ha) _ hx hxa
+  have hbK := hatt _ (hL hb) _ hx hxb
+  rw [← hcomp _ (hR hz) _ (hL ha) hza] at haK
+  rw [← hcomp _ (hR hz) _ (hL hb) hzb] at hbK
+  have hge : 1 < (K z).card := Finset.one_lt_card.mpr ⟨a, haK, b, hbK, hab⟩
+  have hle := hcap z (hR hz)
+  have haT := Finset.disjoint_left.mp htl.symm ha
+  have haR := Finset.disjoint_left.mp hdr ha
+  obtain ⟨u, hu, v, hv, huv, hau, hav, y, hy, hyu, hyv⟩ :=
+    forced_square ht hr htr haT haR hleaf'
+      (fun t ht r hr => htri t ht r (hR hr) a (hL ha)) (by omega)
+  have huK := hatt _ (hR hu) _ hy hyu
+  have hvK := hatt _ (hR hv) _ hy hyv
+  rw [← hcomp _ (hL ha) _ (hR hu) hau, ← hcomp _ (hR hz) _ (hL ha) hza] at huK
+  rw [← hcomp _ (hL ha) _ (hR hv) hav, ← hcomp _ (hR hz) _ (hL ha) hza] at hvK
+  have hp : ({a,b} : Finset α) ⊆ L := by simp [Finset.insert_subset_iff, ha, hb]
+  have hq : ({u,v} : Finset α) ⊆ R := by simp [Finset.insert_subset_iff, hu, hv]
+  have hs : ({a,b} : Finset α) ∪ {u,v} ⊆ K z := by
+    apply Finset.union_subset <;> simp [Finset.insert_subset_iff, haK, hbK, huK, hvK]
+  have hc := Finset.card_le_card hs
+  rw [Finset.card_union_of_disjoint (Disjoint.mono hp hq hdr), Finset.card_pair hab,
+    Finset.card_pair huv] at hc
+  omega
+
+end Attachments
+
+section Cuts
+variable [Fintype α] [DecidableEq α]
+
+/-- Cut estimate for the minimum formula for a simple 2-matching.
+U and T are the cut sets, H contains the vertices of W outside them with
+at least two neighbors in T, and D contains the remaining vertices of W.
+The bound on K accounts for the pairs of incidences already used by H. -/
+theorem cut_estimate [Nontrivial α] (hg : G.Connected)
+    {W T U H D : Finset α} (K : α → Finset α) (q : ℕ)
+    (hw : (G.induce (W : Set α)).IsBipartite)
+    (hbig : largestInducedForestSize G + 2 ≤ W.card)
+    (hut : Disjoint U T) (ht : ∀ u ∈ T, ∀ v ∈ T, ¬G.Adj u v)
+    (hh : H ⊆ W \ (U ∪ T)) (hd : D = (W \ (U ∪ T)) \ H)
+    (hone : ∀ z ∈ D, ∀ x ∈ T, ∀ y ∈ T, G.Adj z x → G.Adj z y → x = y)
+    (hatt : ∀ z ∈ D, ∀ x ∈ T, G.Adj x z → z ∈ K z)
+    (hcomp : ∀ a ∈ D, ∀ b ∈ D, G.Adj a b → K a = K b)
+    (hcharge : H.card ≤ q) (hcap : ∀ z ∈ D, (K z).card + 2 * H.card ≤ 2 * q + 1) :
+    W.card + T.card + 2 ≤ 2 * largestInducedForestSize G + U.card + q := by
+  let S := U ∪ T
+  let e := (S \ W).card
+  have hs : S.card = U.card + T.card := Finset.card_union_of_disjoint hut
+  have hsub : D ⊆ W := by
+    intro z hz
+    rw [hd] at hz
+    exact (Finset.mem_sdiff.mp (Finset.mem_sdiff.mp hz).1).1
+  have hfull : e = 0 → T ⊆ W := by
+    intro he z hz
+    by_contra hn
+    have hm : z ∈ S \ W := Finset.mem_sdiff.mpr ⟨Finset.mem_union_right _ hz, hn⟩
+    exact (Nat.ne_of_gt (Finset.card_pos.mpr ⟨z, hm⟩)) he
+  have hdt : Disjoint T D := by
+    apply Finset.disjoint_left.mpr
+    intro z hz hzd
+    rw [hd] at hzd
+    exact (Finset.mem_sdiff.mp (Finset.mem_sdiff.mp hzd).1).2 (Finset.mem_union_right _ hz)
+  have hD : (G.induce (D : Set α)).IsBipartite := by
+    obtain ⟨c⟩ := hw
+    refine ⟨Coloring.mk (fun v => c ⟨v.val, hsub v.property⟩) ?_⟩
+    intro x y hxy
+    exact c.valid (v := ⟨x.val, hsub x.property⟩) (w := ⟨y.val, hsub y.property⟩) hxy
+  have splitD : ∃ L R : Finset α, Disjoint L R ∧ L ∪ R = D ∧ R.card ≤ L.card ∧
+      (∀ x ∈ L, ∀ y ∈ L, ¬G.Adj x y) ∧ (∀ x ∈ R, ∀ y ∈ R, ¬G.Adj x y) := by
+    obtain ⟨L, R, hlr, he, hl, hr⟩ := partition_of_bipartite hD
+    rcases le_total R.card L.card with h | h
+    · exact ⟨L, R, hlr, he, h, hl, hr⟩
+    exact ⟨R, L, hlr.symm, (Finset.union_comm _ _).trans he, h, hr, hl⟩
+  have hcount : D.card + H.card + S.card = W.card + e := by
+    have hcut := Finset.card_sdiff_add_card_inter W S
+    have hrev := Finset.card_sdiff_add_card_inter S W
+    rw [Finset.inter_comm S W] at hrev
+    have heq : D.card = (W \ S).card - H.card := by
+      rw [hd]
+      exact Finset.card_sdiff_of_subset hh
+    have hle : H.card ≤ (W \ S).card := Finset.card_le_card hh
+    change D.card + H.card + S.card = W.card + (S \ W).card
+    omega
+  obtain ⟨L, R, hlr, rfl, hord, hl, hr⟩ := splitD
+  rw [Finset.card_union_of_disjoint hlr] at hcount
+  have h := attachment_bound hg K (q - H.card) e hw hbig hsub hfull ht hl hr hdt hlr hord
+    hone hatt hcomp (by intro z hz; have := hcap z hz; omega)
+  omega
+
+end Cuts
 end Wowii40
