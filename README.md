@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 289"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 290"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 303"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,337 problems · 2,848 Lean 4 stated (53.4%) · 289 merged proofs · 303 preprints · 337 curated bundles · 238 `.lean` modules
+**Overall:** 5,337 problems · 2,848 Lean 4 stated (53.4%) · 290 merged proofs · 303 preprints · 337 curated bundles · 238 `.lean` modules
 
-**Status breakdown:** 4,851 open · 112 partial · 153 claimed · 46 known · 87 solved · 85 refuted · 3 retired
+**Status breakdown:** 4,850 open · 112 partial · 153 claimed · 46 known · 87 solved · 86 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -62,7 +62,7 @@
 | `math.CO` Combinatorics | Mathematics | 2 | 226 | 202 | 146 | `██████░░░░` 64.6% |
 | `math.GE` Geometry | Mathematics | 1 | 126 | 114 | 98 | `████████░░` 77.8% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 168 | 141 | 128 | `████████░░` 76.2% |
-| `math.AL` Algebra | Mathematics | 1 | 111 | 97 | 92 | `████████░░` 82.9% |
+| `math.AL` Algebra | Mathematics | 1 | 111 | 96 | 92 | `████████░░` 82.9% |
 
 </details>
 <!-- STATS:END -->
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**289 community-verified proof(s) merged** · **87** solved · **112** partial · **85** refuted · **303** PDF preprint(s)
+**290 community-verified proof(s) merged** · **87** solved · **112** partial · **86** refuted · **303** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-AL-ALGB-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0090) | Do multiranks determine the linearization of a persistence set over a finite poset (Thomas's m… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0090/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203879710) |
 | [`MATH-AN-AN-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0083) | For $r>2$, do the Grafakos–Park Sobolev conditions suffice for multilinear Hörmander multiplie… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0083/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203898639) |
 | [`CS-H-CI-0099`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0099) | Quantifying LLM causal capability: knowledge, reasoning and prior | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0099.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52200439017) · [PDF](preprints/CS-H-CI-0099-Separating-Knowledge-Reasoning-Prior-Causal-Question-Answering-December-28-2026/article.pdf) |
 | [`CS-A-DIST-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0020) | Constant-round short ID generation by anonymous broadcast near the threshold, unknown p | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0020/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52198003934) · [PDF](preprints/CS-A-DIST-0020-Impossibility-Constant-Round-Short-Anonymous-Identifiers-Unknown-Density-December-28-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-GRPH-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0074) | Bollobás–Erdős: must a graph with more than $n^2/4$ edges have a triangle of degree sum $(2(\s… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52193279733) · [PDF](preprints/CS-F-GRPH-0074-Refutation-Bollobas-Erdos-Heavy-Triangles-Erdos-1033-December-28-2026/article.pdf) |
 | [`CS-D-LANG-0088`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0088) | Is there a Turing-type fixed-point combinator in the $\mathbf{BWI}$-fragment of combinatory lo… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0088/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180309759) · [PDF](preprints/CS-D-LANG-0088-Nonexistence-Turing-Fixed-Point-Combinator-BWI-December-27-2026/article.pdf) |
 | [`CS-F-CG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0057) | Does every exact semi-discrete flow-matching cell contain its inverse-flow centre? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0057/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113911053) · [PDF](preprints/CS-F-CG-0057-Exact-Semi-Discrete-Flow-Matching-Cell-Centres-December-27-2026/article.pdf) |
-| [`CS-A-SYS-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0013) | Kurz–Yaakobi conjecture: does $P(s,2^{s-2})-2^{s-1}$ tend to infinity? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113937332) · [PDF](preprints/CS-A-SYS-0013-Unbounded-Redundancy-Gap-Binary-Private-Information-Retrieval-Codes-December-27-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
