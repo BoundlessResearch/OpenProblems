@@ -14,7 +14,7 @@ For the stronger requirement of equal-length *envy-freeness*, identical valuatio
 
 ## Lean statement
 
-Re-formalized faithfully in `TC1093.lean` as `DriveCurated.Batch209.TC1093.EqualLengthEnvyFreeCakeCutBound` (replacing the discrete integer-cut model in the batch submission, which was provably false already at $n = 2$ when valuations concentrate on a unit interval). Models continuous real cut points `cuts : List ℝ` (`IsValidCutList`), interval pieces `cakePiece`, geometric lengths `pieceLen` and `agentLength`, and atomless probability measures `μ i` supported on `Set.Icc (0 : ℝ) 1`, together with four proved sanity theorems (`isValidCutList_nil`, `pieceLen_nil`, `cakePiece_nil_zero`, and `equalLengthEF_one` establishing the `n = 1` case). Formalized for Lean 4 / Mathlib `v4.36.0`.
+Re-formalized faithfully in `Statement.lean` as `DriveCurated.Batch209.TC1093.EqualLengthEnvyFreeCakeCutBound` (replacing the discrete integer-cut model in the batch submission, which was provably false already at $n = 2$ when valuations concentrate on a unit interval). Models continuous real cut points `cuts : List ℝ` (`IsValidCutList`), interval pieces `cakePiece`, geometric lengths `pieceLen` and `agentLength`, and atomless probability measures `μ i` supported on `Set.Icc (0 : ℝ) 1`, together with four proved sanity theorems (`isValidCutList_nil`, `pieceLen_nil`, `cakePiece_nil_zero`, and `equalLengthEF_one` establishing the `n = 1` case). Formalized for Lean 4 / Mathlib `v4.36.0`.
 
 ## Sources
 

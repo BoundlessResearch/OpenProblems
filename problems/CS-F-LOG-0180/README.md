@@ -20,7 +20,7 @@ A size-13 counterexample (`0001110101001`) to the original radius-$4$ `BFO` rule
 
 ## Lean statement
 
-Formalized cleanly in [`TC1103.lean`](../../Boundless/Problems/Curated/TC1103.lean) as [`DriveCurated.Batch211.TC1103.Radius3CAParityProblem`](../../Boundless/Problems/Curated/TC1103.lean), ported from `Batch211/Domain6_TheoryCS.lean`. Uses `Radius3CARule`, periodic wrap-around `stepCA3`, iteration `iterCA3`, global parity `configParity`, and `convergesToUniform` over odd rings $n = 2m + 3$. Two proved sanity theorems (`tc1103_sample_parity` via `decide`, and `uniform_three_forces_homogeneous_fixed` together with `homogeneous_fixed_solves_one`) verify sample parity and show that uniform convergence for $n = 3$ forces $f(0^7) = 0$ and $f(1^7) = 1$, whence the $n = 1$ case follows automatically.
+Formalized cleanly in `Statement.lean` as `DriveCurated.Batch211.TC1103.Radius3CAParityProblem`. Uses `Radius3CARule`, periodic wrap-around `stepCA3`, iteration `iterCA3`, global parity `configParity`, and `convergesToUniform` over odd rings $n = 2m + 3$. Three proved sanity theorems (`tc1103_sample_parity` via `decide`, `uniform_three_forces_homogeneous_fixed`, and `homogeneous_fixed_solves_one`) verify sample parity and show that uniform convergence for $n = 3$ forces $f(0^7) = 0$ and $f(1^7) = 1$, whence the $n = 1$ case follows automatically.
 
 ## Sources
 

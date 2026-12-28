@@ -50,10 +50,10 @@
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 251 | 227 | 140 | `██████░░░░` 55.8% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 461 | 438 | 215 | `█████░░░░░` 46.6% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 462 | 439 | 216 | `█████░░░░░` 46.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 378 | 355 | 223 | `██████░░░░` 59.0% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 325 | 294 | 126 | `████░░░░░░` 38.8% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,797 | 1,668 | 985 | `█████░░░░░` 54.8% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,796 | 1,667 | 984 | `█████░░░░░` 54.8% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 50 | `█████░░░░░` 50.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 622 | 556 | 187 | `███░░░░░░░` 30.1% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |

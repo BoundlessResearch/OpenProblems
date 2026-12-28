@@ -6,7 +6,7 @@
 
 Does XTT enjoy normalization for open terms and decidable judgmental equality and typechecking?
 
-> "We contribute XTT, a cubical reconstruction of Observational Type Theory [7] which extends Martin-Löf's intensional type theory with a dependent equality type that enjoys function extensionality and a judgmental version of the unicity of identity proofs principle (UIP): any two elements of the same equality type are judgmentally equal. Moreover, we conjecture that the typing relation can be decided in a practical way."
+> "We contribute XTT, a cubical reconstruction of Observational Type Theory [7] which extends Martin-Löf's intensional type theory with a dependent equality type that enjoys function extensionality and a judgmental version of the unicity of identity types principle (UIP): any two elements of the same equality type are judgmentally equal. Moreover, we conjecture that the typing relation can be decided in a practical way."
 > — Jonathan Sterling, Carlo Angiuli, and Daniel Gratzer, *Cubical Syntax for Reflection-Free Extensional Equality* (FSCD 2019, LIPIcs 131:31, `arXiv:1904.08562v2`, Abstract).
 
 *(Staged prose-only: faithfully encoding the full judgmental system of XTT — including dimension contexts, boundary separation, regularity for `coe`/`hcom`, and closed universes with `tycase` — requires a multi-thousand-line dependent-type-theory mechanization well outside a self-contained single-file Mathlib statement.)*
