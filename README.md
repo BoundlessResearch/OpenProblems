@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 296"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 314"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 315"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,396 problems · 2,898 Lean 4 stated (53.7%) · 296 merged proofs · 314 preprints · 396 curated bundles · 288 `.lean` modules
+**Overall:** 5,396 problems · 2,898 Lean 4 stated (53.7%) · 296 merged proofs · 315 preprints · 396 curated bundles · 288 `.lean` modules
 
 **Status breakdown:** 4,903 open · 112 partial · 153 claimed · 46 known · 93 solved · 86 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**296 community-verified proof(s) merged** · **93** solved · **112** partial · **86** refuted · **314** PDF preprint(s)
+**296 community-verified proof(s) merged** · **93** solved · **112** partial · **86** refuted · **315** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-H-LT-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0042) | Can the compactness gap for agnostic transductive learning with improper metric losses exceed… | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-H-LT-0042.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52240691826) · [PDF](preprints/CS-H-LT-0042-Sample-Size-Compactness-Gap-Agnostic-Transductive-Learning-December-28-2026/article.pdf) |
-| [`CS-H-RL-0081`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RL-0081) | Do $s$-rectangular robust MDPs satisfy subgradient dominance, so that projected subgradient de… | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-H-RL-0081.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52239657124) |
+| [`CS-H-RL-0081`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-RL-0081) | Do $s$-rectangular robust MDPs satisfy subgradient dominance, so that projected subgradient de… | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-H-RL-0081.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52239657124) · [PDF](preprints/CS-H-RL-0081-Subgradient-Dominance-State-Rectangular-Robust-Markov-Decision-Processes-December-28-2026/article.pdf) |
 | [`CS-H-CI-0089`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0089) | Joint rate for text-based effects with error-prone treatment representation and outcome annota… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0089.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207941544) · [PDF](preprints/CS-H-CI-0089-Joint-Minimax-Rates-Text-Effects-Representation-Annotation-Errors-December-28-2026/article.pdf) |
 | [`CS-H-CI-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0086) | Minimax rate for a latent text treatment feature | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0086.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207952108) · [PDF](preprints/CS-H-CI-0086-Minimax-Risk-Rate-Latent-Text-Treatment-Feature-December-28-2026/article.pdf) |
 | [`CS-H-CI-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0100) | Transportability of causal effects estimated on synthetic data | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0100.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207924162) · [PDF](preprints/CS-H-CI-0100-Sharp-Duality-Bounds-Vertex-Attainment-Transporting-Causal-Effects-Synthetic-Data-December-28-2026/article.pdf) |
