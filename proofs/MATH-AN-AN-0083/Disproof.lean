@@ -2328,7 +2328,12 @@ lemma inner_x_blk (x : E 1) (u : ℝ) : inner ℝ x (blk u) = eE x * u := by
 lemma zz_pow (ℓ u : ℝ) (j : ℕ) :
     zz ℓ u ^ j = Complex.exp ((-(2 * Real.pi * (ℓ * j * u)) : ℝ) * Complex.I) := by
   unfold zz cc
-  rw [← Complex.exp_natCast_mul]
+  have hpow : ∀ (z : ℂ) (n : ℕ), Complex.exp z ^ n = Complex.exp ((n : ℂ) * z) := by
+    intro z n
+    induction n with
+    | zero => simp
+    | succ n ih => rw [pow_succ, ih, ← Complex.exp_add]; congr 1; push_cast; ring
+  rw [hpow]
   congr 1; push_cast; ring
 
 lemma psiF_integrable : Integrable psiF :=
