@@ -1,15 +1,17 @@
 /-
 Boundless Curated (literature; Curated Formal Open Problems (Drive), B173ai-AS1457): for
 `k ≥ 3` and `k ≤ m ≤ 2k - 2`, does every `n = k·m`-vertex graph with no `K_k`-factor have
-adjacency spectral radius at most that of `H_{n,k} = K_{k-2} ∨ (K_{n-k+1} ∪ K_1)`?
+adjacency spectral radius at most that of `H_{n,k} = K_{k-2} ∨ (K_{n-k+1} ∪ K_1)`, with equality
+only for `G ≅ H_{n,k}`?
 
-Source: H. Duan, J. Han and X. Zhang, "Spectral Extremal Graphs without a K_k-Factor"
-(arXiv:2609.21529, 2026-09-18), Problem 1.2. Theorem 1.1 proves `ρ(G) ≤ ρ(H_{n,k})` (with equality
-iff `G ≅ H_{n,k}`) for all `k ≥ 3` and `m ≥ 2k - 1`; Problem 1.2 leaves the smaller-order regime
-`k ≤ m ≤ 2k - 2` open.
+Source: C. Duan, T. Han and L.-P. Zhang, "Spectral Extremal Graphs without a K_k-Factor"
+(arXiv:2609.21529v1, 2026-09-18), Problem 1.2. Theorem 1.1 proves `ρ(G) ≤ ρ(H_{n,k})` (with
+equality iff `G ≅ H_{n,k}`) for all `k ≥ 3` and `m ≥ 2k - 1`; Problem 1.2 leaves the smaller-order
+regime `k ≤ m ≤ 2k - 2` open.
 
 What `Goal` states: for all `k ≥ 3` and all `m` with `k ≤ m ≤ 2k - 2`, every simple graph `G` on
-`Fin (k * m)` with no `K_k`-factor satisfies `spectralRadius G ≤ spectralRadius (extremalH (k*m) k)`.
+`Fin (k * m)` with no `K_k`-factor satisfies `spectralRadius G ≤ spectralRadius (extremalH (k*m) k)`
+and attains equality only when `G` is isomorphic to `extremalH (k * m) k`.
 
 Formalisation choices:
 * `spectralRadius G` is the adjacency spectral radius `ρ(G) = sup { ⟨v, A(G) v⟩ : ‖v‖₂ = 1 }`
@@ -19,13 +21,14 @@ Formalisation choices:
   symmetric matrix `A(G)` by the spectral theorem — not a junk default value.
 * `HasKkFactor k m G` holds iff the `k*m` vertices split into `m` disjoint `K_k`'s: there is an
   equivalence `Fin m × Fin k ≃ Fin (k*m)` making every block `{(b, ·)}` a clique.
-* `extremalH n k = K_{k-2} ∨ (K_{n-1} ∪ K_1)`: vertices `0, …, n-2` form a clique and vertex `n-1`
+* `extremalH n k = K_{k-2} ∨ (K_{n-k+1} ∪ K_1)`: vertices `0, …, n-2` form a clique and vertex `n-1`
   is joined only to `0, …, k-3`; this is the conjectured extremal graph (vertex `n-1` has degree
   `k-2 < k-1`, so it lies in no `K_k` and `H_{n,k}` has no `K_k`-factor).
 * Regime fix: the open regime of Problem 1.2 is `k ≤ m ≤ 2k - 2` (the lower bound is `m ≥ k`, not
   `m ≥ 2`); the range `2 ≤ m < k` lies outside the conjecture and is not asserted here.
 -/
 import Mathlib.Combinatorics.SimpleGraph.Basic
+import Mathlib.Combinatorics.SimpleGraph.Maps
 import Mathlib.Data.Matrix.Basic
 import Mathlib.Data.Fintype.Basic
 import Mathlib.Algebra.Order.Archimedean.Real.Basic
@@ -68,11 +71,13 @@ def extremalH (n k : ℕ) : SimpleGraph (Fin n) where
 
 /-- **Spectral Extremal `K_k`-Factor Conjecture, open regime `k ≤ m ≤ 2k - 2` (Problem 1.2)**:
     for all `k ≥ 3` and `k ≤ m ≤ 2k - 2`, every simple graph `G` on `n = k·m` vertices with no
-    `K_k`-factor satisfies `ρ(G) ≤ ρ(H_{k·m, k})`. -/
+    `K_k`-factor satisfies `ρ(G) ≤ ρ(H_{k·m, k})`, with equality only for `G ≅ H_{k·m, k}`. -/
 def Goal : Prop :=
   ∀ (k m : ℕ), 3 ≤ k → k ≤ m → m ≤ 2 * k - 2 →
   ∀ (G : SimpleGraph (Fin (k * m))),
     ¬ HasKkFactor k m G →
-    spectralRadius G ≤ spectralRadius (extremalH (k * m) k)
+    spectralRadius G ≤ spectralRadius (extremalH (k * m) k) ∧
+    (spectralRadius G = spectralRadius (extremalH (k * m) k) →
+      Nonempty (G ≃g extremalH (k * m) k))
 
 end Boundless.Problems.Curated.SpectralExtremalNoKkFactor
