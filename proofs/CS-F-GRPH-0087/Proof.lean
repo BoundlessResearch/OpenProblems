@@ -1316,4 +1316,126 @@ theorem cut_estimate [Nontrivial α] (hg : G.Connected)
   omega
 
 end Cuts
+
+section Extension
+
+/-- In a forest the neighbors of a vertex are independent. -/
+theorem forest_no_triangle (hf : G.IsAcyclic) {x u v : α}
+    (hu : G.Adj x u) (hv : G.Adj x v) : ¬G.Adj u v := by
+  intro h
+  have hp : (SimpleGraph.Walk.cons hu h.toWalk).IsPath := by
+    rw [Walk.cons_isPath_iff]
+    exact ⟨h.isPath_toWalk, by simp [h.support_toWalk, hu.ne, hv.ne]⟩
+  have he := hf.eq_snd_of_adj_start hp hv (by simp [h.support_toWalk])
+  exact h.ne he.symm
+
+/-- Two distinct vertices in a forest have at most one common neighbor. -/
+theorem forest_shared (hf : G.IsAcyclic) {x z u v : α} (hx : x ≠ z)
+    (hxu : G.Adj x u) (hxv : G.Adj x v) (hzu : G.Adj z u) (hzv : G.Adj z v) : u = v := by
+  have hp : (SimpleGraph.Walk.cons hxu hzu.symm.toWalk).IsPath := by
+    rw [Walk.cons_isPath_iff]
+    exact ⟨hzu.symm.isPath_toWalk, by simp [hzu.symm.support_toWalk, hxu.ne, hx]⟩
+  have hq : (SimpleGraph.Walk.cons hxv hzv.symm.toWalk).IsPath := by
+    rw [Walk.cons_isPath_iff]
+    exact ⟨hzv.symm.isPath_toWalk, by simp [hzv.symm.support_toWalk, hxv.ne, hx]⟩
+  have he := (hf.subsingleton_path x z).elim ⟨_, hp⟩ ⟨_, hq⟩
+  exact congrArg (fun w : G.Path x z => w.val.snd) he
+
+variable [DecidableEq α]
+
+/-- F is a largest induced forest in U. If adding x outside U preserves
+acyclicity and x sees all of U except possibly the independent set A, then
+F contains A and has independent centers with disjoint neighborhoods in A. -/
+theorem extension_forces_stars {U A F : Finset α} {x : α}
+    (ha : A ⊆ U) (hi : ∀ u ∈ A, ∀ v ∈ A, ¬G.Adj u v)
+    (hsub : F ⊆ U) (hx : x ∉ U)
+    (hmax : ∀ S : Finset α, S ⊆ U → (G.induce (S : Set α)).IsAcyclic → S.card ≤ F.card)
+    (hadj : ∀ u ∈ U, u ∉ A → G.Adj x u)
+    (hf : (G.induce (↑(insert x F) : Set α)).IsAcyclic) :
+    A ⊆ F ∧ (∀ u ∈ F \ A, ∀ v ∈ F \ A, ¬G.Adj u v) ∧
+      (∀ z ∈ A, ∀ u ∈ F \ A, ∀ v ∈ F \ A, G.Adj z u → G.Adj z v → u = v) := by
+  let V : Set α := ↑(insert x F)
+  let X : V := ⟨x, Finset.mem_insert_self _ _⟩
+  let j : ∀ u ∈ F, V := fun u hu => ⟨u, Finset.mem_insert_of_mem hu⟩
+  have link : ∀ u ∈ F \ A, G.Adj x u := fun u hu =>
+    hadj _ (hsub (Finset.mem_sdiff.mp hu).1) (Finset.mem_sdiff.mp hu).2
+  have hc : ∀ u ∈ F \ A, ∀ v ∈ F \ A, ¬G.Adj u v := by
+    intro u hu v hv
+    exact forest_no_triangle hf (x := X) (u := j u (Finset.mem_sdiff.mp hu).1)
+      (v := j v (Finset.mem_sdiff.mp hv).1) (link _ hu) (link _ hv)
+  have hleaf : ∀ z ∈ F, ∀ u ∈ F \ A, ∀ v ∈ F \ A, G.Adj z u → G.Adj z v → u = v := by
+    intro z hz u hu v hv hzu hzv
+    have hne : X ≠ j z hz := by
+      intro he
+      exact hx ((show x = z from congrArg Subtype.val he).symm ▸ hsub hz)
+    have he := forest_shared hf hne (u := j u (Finset.mem_sdiff.mp hu).1)
+      (v := j v (Finset.mem_sdiff.mp hv).1) (link _ hu) (link _ hv) hzu hzv
+    exact congrArg Subtype.val he
+  have hall : A ⊆ F := by
+    intro z hz
+    by_contra hm
+    let L := insert z (F ∩ A)
+    have hl : L ⊆ A := Finset.insert_subset hz Finset.inter_subset_right
+    have hfore := one_center L (F \ A) z
+      (fun u hu v hv => hi _ (hl hu) _ (hl hv)) hc (by
+        intro u hu hne
+        exact hleaf u (Finset.mem_inter.mp ((Finset.mem_insert.mp hu).resolve_left hne)).1)
+    have heq : L ∪ (F \ A) = insert z F := by
+      ext y
+      simp only [L, Finset.mem_union, Finset.mem_insert, Finset.mem_inter, Finset.mem_sdiff]
+      tauto
+    rw [heq] at hfore
+    have h := hmax _ (Finset.insert_subset (ha hz) hsub) hfore
+    rw [Finset.card_insert_of_notMem hm] at h
+    omega
+  exact ⟨hall, hc, fun z hz => hleaf z (hall hz)⟩
+
+/-- Two new vertices of the same color leave at most one forest vertex
+outside that color class. -/
+theorem same_side_bound {S L : Finset α} {x y : α} (hne : x ≠ y) (hx : x ∈ S)
+    (hy : y ∈ S) (hf : (G.induce (S : Set α)).IsAcyclic)
+    (hadj : ∀ z ∈ S, z ∉ L → G.Adj x z ∧ G.Adj y z) :
+    S.card ≤ L.card + 1 := by
+  let j : ∀ u ∈ S, ↥(S : Set α) := fun u hu => ⟨u, hu⟩
+  have hn : j x hx ≠ j y hy := fun h => hne (congrArg Subtype.val h)
+  have hcap : (S \ L).card ≤ 1 := by
+    apply Finset.card_le_one.mpr
+    intro u hu v hv
+    obtain ⟨huS, huL⟩ := Finset.mem_sdiff.mp hu
+    obtain ⟨hvS, hvL⟩ := Finset.mem_sdiff.mp hv
+    obtain ⟨hxu, hyu⟩ := hadj u huS huL
+    obtain ⟨hxv, hyv⟩ := hadj v hvS hvL
+    have he := forest_shared hf hn (u := j u huS) (v := j v hvS) hxu hxv hyu hyv
+    exact congrArg Subtype.val he
+  have hi : (S ∩ L).card ≤ L.card := Finset.card_le_card Finset.inter_subset_right
+  have he := Finset.card_sdiff_add_card_inter S L
+  omega
+
+omit [DecidableEq α] in
+/-- If a forest contains an edge xy and all remaining vertices see x or y,
+the remaining vertices are independent. -/
+theorem opposite_sides {S U : Finset α} {x y : α} (hx : x ∈ S) (hy : y ∈ S)
+    (hxy : G.Adj x y) (hf : (G.induce (S : Set α)).IsAcyclic)
+    (hs : U ⊆ S) (hxU : x ∉ U) (hyU : y ∉ U)
+    (hadj : ∀ z ∈ U, G.Adj x z ∨ G.Adj y z) :
+    ∀ u ∈ U, ∀ v ∈ U, ¬G.Adj u v := by
+  let j : ∀ u ∈ S, ↥(S : Set α) := fun u hu => ⟨u, hu⟩
+  have neX : ∀ v ∈ U, x ≠ v := fun v hv h => hxU (h.symm ▸ hv)
+  have neY : ∀ u ∈ U, y ≠ u := fun u hu h => hyU (h.symm ▸ hu)
+  have cross : ∀ u ∈ U, ∀ v ∈ U, G.Adj x u → G.Adj y v → ¬G.Adj u v := by
+    intro u hu v hv hxu hyv huv
+    have hn : j x hx ≠ j v (hs hv) := fun h => neX v hv (congrArg Subtype.val h)
+    have he := forest_shared hf hn (u := j y hy) (v := j u (hs hu)) hxy hxu hyv.symm huv.symm
+    exact neY u hu (congrArg Subtype.val he)
+  intro u hu v hv huv
+  rcases hadj u hu with hxu | hyu <;> rcases hadj v hv with hxv | hyv
+  · exact forest_no_triangle hf (x := j x hx) (u := j u (hs hu))
+      (v := j v (hs hv)) hxu hxv huv
+  · exact cross u hu v hv hxu hyv huv
+  · exact cross v hv u hu hxv hyu huv.symm
+  · exact forest_no_triangle hf (x := j y hy) (u := j u (hs hu))
+      (v := j v (hs hv)) hyu hyv huv
+
+end Extension
+
 end Wowii40

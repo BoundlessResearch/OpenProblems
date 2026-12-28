@@ -8,7 +8,7 @@ For a finite connected simple graph $G$ with at least two vertices, write $p$ fo
 
 $$2f \ge p+b+1. \tag{1}$$
 
-**What is checked.** The accompanying [Lean file](Proof.lean) proves (1) if $b\le f+1$, and also if $G$ has no induced four-cycle and either $p\le3$ or $f\le p+2$. These are independent of the longer argument below. The appendix explains the checked statements and the limits of the formalization. Sections 1–4 give a prose proof of three further ranges. They remain AI-assisted and unverified. Section 5 gives a Lean-checked reduction to two kinds of obstruction, and Section 6 proves a bound for covers that may use cycles. Only the cut estimate in that argument is formalized, under the hypotheses given there. The general conjecture remains open in this submission.
+**What is checked.** The accompanying [Lean file](Proof.lean) proves (1) if $b\le f+1$, and also if $G$ has no induced four-cycle and either $p\le3$ or $f\le p+2$. These are independent of the longer argument below. The appendix explains the checked statements and the limits of the formalization. Sections 1–4 give a prose proof of three further ranges. They remain AI-assisted and unverified. Section 5 gives a Lean-checked reduction to two kinds of obstruction, and Section 6 proves a bound for covers that may use cycles. Only the cut estimate in that argument is formalized, under the hypotheses given there. Section 7 reduces any violation of the weaker bound $2f\ge p+b$ to a counterexample with exactly two paths and identifies the exception for the sharp bound. The general conjecture remains open in this submission.
 
 **Partial theorem in prose.** Equation (1) holds whenever $f\le 7$, $b\le 12$, or $f-p\le 4$, with no bound on the order of the graph. A counterexample of least order would have no cut vertex and would satisfy $f\ge 2p+2$.
 
@@ -188,6 +188,37 @@ For completeness, if there is no $w$, then $W=T\cup\{z\}$ and $U=H=\varnothing$ 
 Removing one edge per cycle from a maximum simple 2-matching yields a path cover. Thus, when there is at most one cycle, $p\le r+1$ as required. The difference $p-r$ can be large in general. For example, take $k\ge4$ disjoint four-cycles and add two adjacent vertices, each joined to every vertex of the cycles. Inserting the two new vertices consecutively into one cycle gives a spanning union of cycles, so $r=0$. Deleting the two added vertices from any path cover leaves at least $k$ paths and raises the path count by at most two. Conversely the two added vertices can join three broken cycles, giving $p=k-2$. Here $b=4k$ and $f=3k$, since using one of the added vertices in either kind of induced subgraph allows at most two vertices per four-cycle, and using both allows none. The conjecture holds in this family. What remains is to bound the cost of removing cycles relative to the slack $2f-b-r-2$ in (3).
 
 **Formal scope of (3).** For the outstanding range $b\ge f+2$, `cut_estimate` checks (4) from the displayed cut data, including the bound on $K$. The key local results are `add_to_stars`, `forced_square` and `attachment_bound`. The application of the simple 2-matching formula, the component incidence count establishing the bound on $K$, and the last case $W=T\cup\{z\}$ above are prose arguments. The file does not formalize the full 2-matching theorem or conclude the unrestricted conjecture.
+
+## 7. Reduction to two paths and an exceptional equality case
+
+Here is a different reduction, independent of Sections 1–6. For an independent set $A$, consider the following condition.
+
+> There is an independent set $S$ disjoint from $A$ with $|A|+|S|=f$ such that no vertex of $A$ has two neighbors in $S$.
+
+Thus $A\cup S$ induces a maximum forest whose components are stars or isolated vertices. The centers in $S$ need not belong to any prescribed bipartite subgraph.
+
+**Proposition.** If there is no counterexample with $p=2$, then $2f\ge p+b$ for every connected graph on at least two vertices. Moreover, every graph violating (1) would have to satisfy $2f=p+b$, and the condition above would have to hold for **both** color classes of **every** two-coloring of **every** maximum induced bipartite subgraph. The sets $S$ for different classes may differ.
+
+**Construction.** Fix a graph $G$ violating (1), choose a maximum induced bipartite subgraph with classes $A,B$, and write $p,b,f$ for the parameters of $G$. The inequality $b\le 2f-2$ follows from the independent set bound. We treat two cases.
+
+* If $p+b\ge 2f+1$, put $k=2f$.
+* If $p+b=2f$ and the stated condition fails for some class, name that class $A$ and put $k=2f-1$.
+
+Take two disjoint copies of $G$ with no edges between them. Subscripts denote copies. Put $L=A_1\cup B_2$ and $R=B_1\cup A_2$, so $|L|=|R|=b$. Add two independent sets $X,Y$ of size $k-b\ge1$ each, with all edges between $X$ and $Y$. Each vertex of $X$ sees precisely the old vertices outside $L$ among the old vertices. For $Y$ use the complement of $R$ in the old vertex set. Denote the resulting graph by $H$. It is connected because every old vertex sees $X$ or $Y$. The sets $L\cup X$ and $R\cup Y$ are disjoint independent sets of size $k$.
+
+Deleting one vertex splits a path into at most two paths. Deleting $X\cup Y$ from a minimum cover therefore gives
+
+$$p(H)\ge 2p-2(k-b)\ge2.$$
+
+**Forest bound.** We claim that $f(H)\le k+1$. Consider an induced forest $F$ in $H$. If $F$ contains two vertices of $X$, it contains at most one vertex outside $L\cup X$, since two such vertices give a four-cycle. This proves the bound, and the argument for two vertices of $Y$ is symmetric. If $F$ contains exactly one vertex of each of $X,Y$, these two vertices are adjacent. Every old vertex in $F$ must see exactly one of them to avoid a triangle. An edge between two old vertices would now give a triangle or a four-cycle. The old vertices thus form an independent set, with at most $f-1$ in each copy. In this case $|F|\le 2f$.
+
+With at most one new vertex we always have $|F|\le 2f+1$, since each old copy contributes at most $f$. This finishes the first case and leaves only $|F|=2f+1$ in the second case. Then both old copies contribute maximum forests. If the new vertex lies in $X$, look at the first copy. If it lies in $Y$, look at the second. In the selected copy the new vertex sees all vertices outside the copy of $A$ and none in it.
+
+Let $D$ be the old maximum forest in that copy. The set $S=D\setminus A$ must be independent to avoid a triangle through the new vertex. Each vertex of $D\cap A$ has at most one neighbor in $S$ to avoid a four-cycle through the new vertex. If $a\in A\setminus D$, adding $a$ to $D$ preserves acyclicity. Indeed, its neighbors in $D$ lie in $S$ and belong to distinct components of $D$. This contradicts maximality. Thus $A\subseteq D$ and $S$ witnesses the excluded condition. This proves the claimed bound.
+
+**Obtaining exactly two paths.** In $H$ add missing edges one at a time, except within $L\cup X$ or within $R\cup Y$. Throughout this process the two classes give $b(H)\ge2k$ and edge addition cannot increase $f(H)$. Since $b(H)\le2f(H)-2$, we have $f(H)=k+1$ and $b(H)=2k$ at every step. At the end a spanning path can alternate through the two classes and then list all remaining vertices. A single added edge can reduce the minimum path count by at most one, by cutting that edge in a cover that uses it. Thus some stage has exactly two paths and violates (1). This finishes the proposition.
+
+**Formal scope.** The Lean lemmas `same_side_bound`, `opposite_sides` and `extension_forces_stars` prove the three local forest arguments, including the containment $A\subseteq D$. The construction of $H$, its path counts and the final edge additions are prose arguments. Neither the two-path case in full generality nor the exceptional equality case is settled here.
 
 ## Appendix. Results checked in Lean
 
