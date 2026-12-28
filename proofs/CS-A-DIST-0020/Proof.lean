@@ -1,18 +1,5 @@
 import Boundless.Problems.ReserveLean.W19ArchAnonymousIds
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Ring
-import Mathlib.Data.Finset.Powerset
-import Mathlib.Data.Fintype.EquivFin
-import Mathlib.Data.List.Sort
-import Mathlib.Data.List.FinRange
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Algebra.Order.Field.Rat
-import Mathlib.Algebra.BigOperators.Ring.Finset
-import Mathlib.Data.Nat.Choose.Basic
-import Mathlib.Algebra.Order.Field.Basic
+import ComparatorSolution.Support
 
 /-
 CS-A-DIST-0020, whole track. See Rybicki, Verbitsky and Zhukovskii,
@@ -810,5 +797,9 @@ theorem coverProof : Cover := by
 
 end AnonymousIdBoundCover
 
-theorem BR.solution : ¬ Reserve.W19.AnonymousIDs.ShortUnknownDensityIDsProtocolModel := by
+theorem BR.disproof : ¬ Reserve.W19.AnonymousIDs.ShortUnknownDensityIDsProtocolModel := by
   exact AnonymousIdBoundStars.reduceToCover AnonymousIdBoundCover.coverProof
+
+-- Export the refutation under the comparator entry point.
+theorem BR.solution : ¬ Reserve.W19.AnonymousIDs.ShortUnknownDensityIDsProtocolModel := by
+  exact BR.disproof
