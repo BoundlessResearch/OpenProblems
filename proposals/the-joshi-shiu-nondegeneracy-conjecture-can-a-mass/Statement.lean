@@ -6,10 +6,12 @@ Joshi and Shiu (2017, Conjecture 2.3) conjectured that if a mass-action chemical
 network has finitely many positive steady states for every rate vector `κ > 0` and conservation
 total `b`, and attains `p` positive steady states for some `(κ, b)`, then there is a parameter
 choice `(κ', b')` yielding at least `p` *nondegenerate* positive steady states. Feliu, Henriksson
-and Pascual-Escudero (The generic geometry of steady state varieties, arXiv:2412.17798v3, 2026)
+and Pascual-Escudero ("The generic geometry of steady state varieties", arXiv:2412.17798v3, 2026)
 restate it as open: "It has been proven for small networks ... and for rk(N)=1 ..., but the
-general case remains open." They prove the `ℓ = 2` (two-steady-state) case; the general case
-`p ≥ 3` is open.
+general case remains open." They prove the `ℓ = 2` case under additional assumptions (e.g., that
+the network is nondegenerate, Theorem C / Corollary 5.3); a Dec 9, 2026 preprint by Tomás Correia
+(Zenodo 10.5281/zenodo.24991191) settles rank-(n-1) networks with at most n+1 distinct reactants,
+leaving the general case open.
 
 This is distinct from the Global Attractor Conjecture on the site (`CS-J-CB-0025`), which
 concerns convergence of complex-balanced systems.
@@ -18,34 +20,41 @@ concerns convergence of complex-balanced systems.
 
 Modelling choices:
 * `MassActionNetwork n r d`: `n` species, `r` reactions, with nonnegative integer reactant
-  matrix `Y`, integer stoichiometric matrix `N`, and a conservation-law matrix `W` (`d × n`)
-  with `W·N = 0`.
+  matrix `Y`, integer stoichiometric matrix `N` satisfying product-complex nonnegativity
+  (`0 ≤ Y_{sj} + N_{sj}`), and a conservation-law matrix `W` (`d × n`) whose rows are linearly
+  independent and span `ker(Nᵀ)` (so `d = n - rk(N)` matches the literature definition).
 * `massActionFlux` is the polynomial flux `f_κ(x)_s = Σ_j N_{sj} κ_j Π_t x_t^{Y_{tj}}`.
 * A positive steady state lies in `{x > 0 : f_κ(x) = 0, W·x = b}`.
-* Nondegeneracy (minor caveat): there is a selection of `n - d` species rows making the
-  augmented square Jacobian (those rows of the reaction Jacobian stacked on the `d` conservation
-  rows `W`) have nonzero determinant — a proxy for nondegeneracy inside the stoichiometric
-  compatibility class.
-* The full conjecture is stated for all `p ≥ 1`; the proved cases (small networks, rank-1,
-  `p = 2`) are included and the open content is `p ≥ 3`.
+* Nondegeneracy: there is a selection of `n - d` species rows making the augmented square Jacobian
+  (those rows of the reaction Jacobian stacked on the `d` conservation rows `W`) have nonzero
+  determinant.
+* The full conjecture is stated for all `p ≥ 1`.
 -/
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Set.Finite.Basic
 import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
+import Mathlib.LinearAlgebra.LinearIndependent.Defs
+import Mathlib.LinearAlgebra.Span.Basic
 import Mathlib.Basic.Real.Basic
 
 namespace Boundless.Problems.Curated.JoshiShiuNondegeneracy
 
 /-- A mass-action network: `n` species, `r` reactions, nonnegative integer reactant-complex
-matrix `Y`, integer stoichiometric matrix `N`, and a conservation-law matrix `W` (`d × n`) with
-`W·N = 0`. -/
+matrix `Y`, integer stoichiometric matrix `N` with nonnegative product complexes `Y + N ≥ 0`,
+and a conservation-law matrix `W` (`d × n`) whose rows form a basis of `ker(Nᵀ)`
+(so `d = n - rk(N)`). -/
 structure MassActionNetwork (n r d : ℕ) where
   reactant : Fin n → Fin r → ℕ
   stoich : Matrix (Fin n) (Fin r) ℤ
+  prod_nonneg : ∀ (s : Fin n) (j : Fin r), 0 ≤ (reactant s j : ℤ) + stoich s j
   consLaw : Matrix (Fin d) (Fin n) ℝ
   cons_orth : ∀ (i : Fin d) (j : Fin r), ∑ s : Fin n, consLaw i s * (stoich s j : ℝ) = 0
+  cons_linind : LinearIndependent ℝ (fun i : Fin d => (consLaw i : Fin n → ℝ))
+  cons_span : ∀ v : Fin n → ℝ,
+    (∀ j : Fin r, ∑ s : Fin n, v s * (stoich s j : ℝ) = 0) →
+    v ∈ Submodule.span ℝ (Set.range (fun i : Fin d => (consLaw i : Fin n → ℝ)))
 
 /-- Mass-action flux `f_κ(x)_s = Σ_j N_{sj} κ_j Π_t x_t^{Y_{tj}}`. -/
 noncomputable def massActionFlux {n r d : ℕ} (net : MassActionNetwork n r d)
