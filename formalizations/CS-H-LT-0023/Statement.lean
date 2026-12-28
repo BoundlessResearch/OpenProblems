@@ -2,7 +2,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Base
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Fintype.Pi
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 
 /-!
 # CS-H-LT-0023: Can polynomial-size DNF formulas be PAC learned in time 2^(o(n^(1/3)))?
