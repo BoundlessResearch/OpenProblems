@@ -1,5 +1,7 @@
 # Exact Audit Complexity and Factor Decomposition for Deciding Confounder Judgments in Large Language Model Causal Evaluations
 
+**DOI:** [10.5281/zenodo.25704003](https://doi.org/10.5281/zenodo.25704003)
+
 - **Problem ID**: `CS-H-CI-0098` (`whole`, `solved`)
 - **Date**: December 28, 2026
 - **Proof & Formalization Author**: Bin Huang (`@benny108`)
@@ -17,6 +19,8 @@
   institution  = {Boundless Research},
   year         = {2026},
   month        = dec,
-  note         = {OpenProblems Technical Report CS-H-CI-0098 (whole, solved); verified in Lean 4}
+  note         = {OpenProblems Technical Report CS-H-CI-0098 (whole, solved); verified in Lean 4},
+  doi = {10.5281/zenodo.25704003},
+  url = {https://doi.org/10.5281/zenodo.25704003}
 }
 ```

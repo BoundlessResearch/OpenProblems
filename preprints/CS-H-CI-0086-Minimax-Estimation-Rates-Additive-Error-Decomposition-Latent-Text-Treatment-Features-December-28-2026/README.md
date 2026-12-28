@@ -1,5 +1,7 @@
 # Minimax Estimation Rates and Additive Error Decomposition for Latent Text-Based Treatment Features
 
+**DOI:** [10.5281/zenodo.25703995](https://doi.org/10.5281/zenodo.25703995)
+
 - **Problem ID**: `CS-H-CI-0086` (`whole`, `solved`)
 - **Date**: December 28, 2026
 - **Proof & Formalization Author**: Bin Huang (`@benny108`)
@@ -17,6 +19,8 @@
   institution  = {Boundless Research},
   year         = {2026},
   month        = dec,
-  note         = {OpenProblems Technical Report CS-H-CI-0086 (whole, solved); verified in Lean 4}
+  note         = {OpenProblems Technical Report CS-H-CI-0086 (whole, solved); verified in Lean 4},
+  doi = {10.5281/zenodo.25703995},
+  url = {https://doi.org/10.5281/zenodo.25703995}
 }
 ```
