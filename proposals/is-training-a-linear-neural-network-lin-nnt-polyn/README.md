@@ -1,0 +1,13 @@
+# Is training a linear neural network (Lin-NNT) polynomial-time solvable for general architectures with a bounded number of non-input neurons?
+
+## Question
+
+A linear-network architecture is a directed acyclic graph with $n$ input sources, $d$ output sinks and some hidden nodes; the number of non-input nodes (hidden plus output) is $w$. Each non-input neuron outputs an affine combination of its in-neighbours' values plus a bias (linear activation). Given training data $D=\{(x,y)\}$ with $x\in\mathbb{R}^{n}$, $y\in\mathbb{R}^{d}$, the loss is $L_{D}(a,b)=\sum_{(x,y)\in D}\lVert y-f_{a,b}(x)\rVert_{2}^{2}$, where $a$ holds the edge weights, $b$ the biases and $f_{a,b}$ the network map. The decision version of Lin-NNT asks, given also a threshold $\theta$, whether some choice of weights and biases achieves $L_{D}(a,b)\le\theta$. Question: for every constant bound $w$, is the decision problem restricted to architectures with at most $w$ non-input neurons (arbitrary topology, $n$ and $|D|$ unbounded) solvable in polynomial time?
+
+## Known
+
+Lin-NNT is polynomial-time solvable for any constant-size network and is $\exists\mathbb{R}$-complete for general networks (Abrahamsen et al., 2021, as cited by the source). The source paper (Brand, Ganian and Rocton, New Complexity-Theoretic Frontiers of Tractability for Neural Network Training, arXiv:2607.20811v1, 23 July 2026) records in its introduction that "the complexity of Lin-NNT for general networks with bounded $w$ - i.e. with constantly many hidden and output neurons - remains open". This quote describes the pre-contribution state. The paper then shows that the fully-connected layered case is NOT the open one: a single fully-connected layer is multidimensional linear regression and several layers give reduced-rank regression, both solved in polynomial time (its Section 3.1.3). It proves that Lin-NNT is solvable in time polynomial in $|D|+|V|$ when an "untangling" of the architecture is supplied (Theorem 12), shows that deciding whether an untangling exists is NP-hard in general (Theorem 13) but fixed-parameter tractable in the number of hidden neurons (Theorem 14) and in the treewidth (Theorem 15), and closes with the open question of whether Lin-NNT is polynomial-time tractable for constant-treewidth architectures. The genuinely open residual recorded here is therefore the general, arbitrary-topology bounded-$w$ case, not the solved fully-connected case. No other 2025-2026 resolution was found in arXiv or web searches in December 2026.
+
+## Sources
+
+- [New Complexity-Theoretic Frontiers of Tractability for Neural Network Training](https://arxiv.org/abs/2607.20811)
