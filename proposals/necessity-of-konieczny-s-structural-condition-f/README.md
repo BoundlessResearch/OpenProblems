@@ -17,7 +17,7 @@ In the dilation-invariant case where every pattern in $A$ starts and ends with $
 
 ## Lean statement
 
-Re-formalized faithfully from the primary source in `FM556.lean` as `DriveCurated.Batch180.FM556.KoniecznyNoncorrelatedPatternConjecture` (replacing the free-field structure in the batch submission). Defines big-endian `binaryDigits`, zero-padded `paddedBinary`, overlapping factor count `countFactor`, `patternParity`, `patternSeq`, `IsCoreBinaryWord`, `maxPatternLen`, and exact $2$-point self-correlation `IsNoncorrelated` matching Eq. (2) of `arXiv:1905.03283v3`, together with five proved sanity theorems (`binaryDigits_three`, `countFactor_overlap_example` verifying `#(010, 01010) = 2`, `patternSeq_abs_one`, `coreWord_len2`, `patternSeq_rudinShapiro_three`). Formalized for Lean 4 / Mathlib `v4.36.0`.
+Re-formalized faithfully from the primary source in `Statement.lean` as `DriveCurated.Batch180.FM556.KoniecznyNoncorrelatedPatternConjecture` (replacing the free-field structure in the batch submission). Defines big-endian `binaryDigits`, zero-padded `paddedBinary`, overlapping factor count `countFactor`, `patternParity`, `patternSeq`, `IsCoreBinaryWord`, `maxPatternLen`, and exact $2$-point self-correlation `IsNoncorrelated` matching Eq. (2) of `arXiv:1905.03283v3`, together with five proved sanity theorems (`binaryDigits_three`, `countFactor_overlap_example` verifying `#(010, 01010) = 2`, `patternSeq_abs_one`, `coreWord_len2`, `patternSeq_rudinShapiro_three`). Formalized for Lean 4 / Mathlib `v4.36.0`.
 
 ## Sources
 

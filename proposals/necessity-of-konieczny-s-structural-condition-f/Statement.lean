@@ -48,20 +48,21 @@ namespace DriveCurated.Batch180.FM556
 
 /-- Big-endian binary expansion of `n : ℕ` without leading zeros (`0 ↦ []`, `false = 0`,
     `true = 1`). -/
-def binaryDigits (n : ℕ) : List Bool :=
-  if h : n = 0 then []
-  else binaryDigits (n / 2) ++ [decide (n % 2 = 1)]
-termination_by n
+def binaryDigits : ℕ → List Bool
+  | 0 => []
+  | n + 1 => binaryDigits ((n + 1) / 2) ++ [decide ((n + 1) % 2 = 1)]
+termination_by n => n
 decreasing_by
-  exact Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
+  exact Nat.div_lt_self (Nat.succ_pos n) (by decide)
 
 @[simp]
-theorem binaryDigits_zero : binaryDigits 0 = [] := by
-  rw [binaryDigits, dif_pos rfl]
+theorem binaryDigits_zero : binaryDigits 0 = [] := rfl
 
 theorem binaryDigits_of_ne_zero {n : ℕ} (hn : n ≠ 0) :
     binaryDigits n = binaryDigits (n / 2) ++ [decide (n % 2 = 1)] := by
-  rw [binaryDigits, dif_neg hn]
+  rcases n with _ | k
+  · exact (hn rfl).elim
+  · rfl
 
 /-- Big-endian binary expansion of `n` padded on the left with `pad` zeros (`false`). -/
 def paddedBinary (pad n : ℕ) : List Bool :=
