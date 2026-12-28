@@ -2724,7 +2724,7 @@ theorem delivLoop_sound (l : List Bool) (s : Fin 6) :
       rw [hr] at h
       simp only [delivLoop] at h
       by_cases hv : v == 5
-      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; rw [← hv]; exact hr⟩
+      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; rw [hv] at hr; exact hr⟩
       · simp only [hv, Bool.false_eq_true, ↓reduceIte] at h
         have hstep : advance G 5 s rA (fL l) (some (prev, v)) = run G 5 s rA (fL l) (k + 1) := by
           simp [run, hr]
