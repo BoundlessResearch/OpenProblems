@@ -11,7 +11,7 @@ import Mathlib.Logic.Function.Basic
 Primary source:
   Michael P. Frank and M. Josephine Ammer,
   "Relativized Separation of Reversible and Irreversible Space-Time Complexity Classes",
-  arXiv:1708.08480v1 [cs.CC] (MIT Reversible Computing Memo #M06, August 28, 2017).
+  arXiv:1708.08480v1 [cs.ET] (MIT Reversible Computing Memo #M06, August 28, 2017).
   URL: https://arxiv.org/abs/1708.08480
 
 Verbatim open quote:
@@ -136,16 +136,30 @@ def InRTISP (T S : ℕ → ℕ) (L : List Bool → Prop) : Prop :=
       (L x → runSpaceTime M x (S x.length) (T x.length) (initCore k q) initVis = some true) ∧
       (¬ L x → runSpaceTime M x (S x.length) (T x.length) (initCore k q) initVis = some false)
 
+/-- A bound `f : ℕ → ℕ` is Turing-computable if its unary graph
+`{ 1^n 0 1^{f(n)} : n ∈ ℕ }` is decided by some halting multi-tape Turing machine. -/
+def IsComputableBound (f : ℕ → ℕ) : Prop :=
+  ∃ (k q : ℕ) (M : MultiTM k q), 1 ≤ k ∧
+    ∀ x : List Bool,
+      let inGraph : Prop :=
+        ∃ n : ℕ, x = List.replicate n true ++ [false] ++ List.replicate (f n) true
+      ∃ (fuel spaceLim : ℕ),
+        let initVis : Fin k → Finset ℤ := fun _ => {0}
+        (inGraph → runSpaceTime M x spaceLim fuel (initCore k q) initVis = some true) ∧
+        (¬ inGraph → runSpaceTime M x spaceLim fuel (initCore k q) initVis = some false)
+
 /--
 **Frank–Ammer Reversible Space-Time Separation Conjecture** (arXiv:1708.08480v1):
-There exist computable time and space bounds `T, S` (`T n ≥ n + 1`, `S n ≥ 1`) and a language
-`L` decidable by a conventional multi-tape Turing machine in `TISP(T, S)` that cannot be
-decided by any reversible multi-tape Turing machine within `RTISP(C * T + C, C * S + C)` for
-any constant factor `C ≥ 1`.
+There exist Turing-computable time and space bounds `T, S` (`T n ≥ n + 1`, `S n ≥ max n 1`, so
+space accounts for at least the input length and excludes the sublinear read-only-input regime
+solved in §6) and a language `L` decidable by a conventional multi-tape Turing machine in
+`TISP(T, S)` that cannot be decided by any reversible multi-tape Turing machine within
+`RTISP(C * T + C, C * S + C)` for any constant factor `C ≥ 1`.
 -/
 def ReversibleSpaceTimeSeparationConjecture : Prop :=
   ∃ (T S : ℕ → ℕ) (L : List Bool → Prop),
-    (∀ n, n + 1 ≤ T n ∧ 1 ≤ S n) ∧
+    IsComputableBound T ∧ IsComputableBound S ∧
+    (∀ n, n + 1 ≤ T n ∧ n ≤ S n ∧ 1 ≤ S n) ∧
     InTISP T S L ∧
     ∀ C : ℕ, 1 ≤ C → ¬ InRTISP (fun n => C * T n + C) (fun n => C * S n + C) L
 
