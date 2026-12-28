@@ -1,0 +1,520 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Minimax Rates for Paired Text-Based Causal Effect Estimation Under Joint Representation and Annotation Errors},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\MSE}{\operatorname{MSE}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\avg}{\operatorname{avg}}
+\newcommand{\err}{\mathcal{R}}
+\newcommand{\rAudit}{r_{n,m}}
+
+\title{Minimax Rates for Paired Text-Based Causal Effect Estimation Under Joint Representation and Annotation Errors}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}; PR~\#1545).
+Formalization Author(s): Bin Huang (\texttt{@benny108}; community formalization PR~\#1441; underlying open problem question from the Boundless Research Open Problems Catalogue, contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: OpenAI Codex assisted with derivation, Lean~4 implementation, verification, and submission (Lean~4 \texttt{v4.36.0}; no AI authorship).
+%
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 28, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We determine the exact minimax mean squared error rates, up to universal constants independent of all model and budget parameters, for estimating the average treatment effect of paired textual interventions when both the learned text representations and the automated outcome annotations are subject to adversarial $\ell_1$ error. In the formal finite-population paired-text model of \texttt{CS-H-CI-0089} (Catalogue~C11), $n \ge 2$ contexts each expose a pair of distinct texts whose true treatment feature and shared background feature are approximated within total absolute budgets $G$ and $H$, while rendered outcomes are annotated within total absolute budget $A$ (with $G+H+A \le n$ and no independence imposed across error sources). An adaptive randomized estimator observes the public panel and may query up to $m \le n$ contexts under one of two validation designs: \emph{joint validation}, which reveals true coordinates and gold outcomes, or \emph{annotation-only validation}, which reveals only outcomes evaluated at the learned coordinates. Defining the finite-population audit rate
+\[
+\rAudit(b) \coloneqq \left(\frac{b}{n}\right)^2 \frac{1 - m/n}{1 + mb/n},
+\]
+we prove that for every $n \ge 2$, $m \le n$, and $G+H+A \le n$---uniformly covering zero error, zero auditing ($m=0$), and full census auditing ($m=n$)---the minimax risk satisfies $\frac{1}{108}\,\rAudit(G+H+A) \le \inf_e \sup_w \err_{\mathrm{joint}}(e,w) \le 24\,\rAudit(G+H+A)$ under joint validation, and
+\[
+\frac{1}{108}\!\left(\left(\frac{G+H}{n}\right)^2 + \rAudit(A)\right) \;\le\; \inf_e \sup_w \err_{\mathrm{annotation}}(e,w) \;\le\; 24\!\left(\left(\frac{G+H}{n}\right)^2 + \rAudit(A)\right)
+\]
+under annotation-only validation. The upper bounds are achieved by switching cleanly between the un-audited annotation plug-in estimator and uniform finite-population residual correction without replacement. The lower bounds combine an annotation-invisible representation-bias construction with a single-source reduction to sparse hidden-bit mean estimation, analyzed against an exact exchangeable Beta--Bernoulli (P\'olya urn) prior via a martingale tangent potential. The entire proof is verified over exact rational arithmetic ($\Q$) in Lean~4 (\texttt{v4.36.0}) under all six comparator kernels with only standard axioms.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+When large language models and representation learners enter empirical causal pipelines for text, estimation error arises at two distinct stages. On the \emph{treatment side}, researchers attempt to isolate a target textual treatment feature $\phi(t)$ from confounding background attributes $\beta(t)$ using imperfect learned representations $(g, h)$; prior methodologies rely on separability and double machine learning~\cite{imai2024causal} or empirical covariate residualization~\cite{feldman2026latent}. On the \emph{outcome side}, researchers substitute automated text annotations $\ell$ for costly expert outcomes and restore inferential validity via doubly robust design-based supervised learning~\cite{egami2023dsl} or sample-split human validation~\cite{modarressi2025outcomes}. As noted in the Boundless Research Open Problems Catalogue (entry~\texttt{C11}, \texttt{CS-H-CI-0089}), these two error channels have been analyzed separately on each side, leaving open the joint minimax rate when both treatment representation and outcome annotation are simultaneously error-prone.
+
+This report presents the complete mathematical proof and formal verification audit resolving \texttt{CS-H-CI-0089} in the paired-text validation model formalized by Bin Huang (\texttt{@benny108}, PR~\#1441) and proved in PR~\#1545. The model captures the core operational distinction between auditing \emph{only} outcome annotations (holding the learned text representation fixed) versus auditing \emph{jointly} both the latent text coordinates and the resulting gold-standard outcome. Importantly, no stochastic independence or mean-zero assumption is placed on either error source: only total per-arm $\ell_1$ budgets $G$ (treatment feature), $H$ (background feature), and $A$ (outcome annotation) are bounded, allowing representation and annotation errors to align adversarially.
+
+\subsection{Formal Model and Validation Designs}\label{sec:model}
+
+We transcribe the exact definitions from \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0089}, stated over the rationals $\Q$ and natural numbers $\N$. For $x, y \in \Q$, define the distance $\dist(x,y) \coloneqq |x-y|$ and write $\mathrm{unitRange}(x)$ for $0 \le x \le 1$. For any integer $n \ge 1$ and $f : \operatorname{Fin} n \to \Q$, let $\operatorname{total}(f) \coloneqq \sum_{i=0}^{n-1} f(i)$.
+
+\begin{definition}[Public Panel and Latent World]\label{def:world}
+A \emph{panel} $P = (\mathrm{text}, g, h, \mathrm{label})$ of size $n$ assigns to each context $i \in \{0,\dots,n-1\}$ two strings $t_{i,\mathrm{false}}, t_{i,\mathrm{true}}$ (representing the control and treated texts), learned treatment and background maps $g, h : \mathrm{String} \to \Q$, and automated annotations $\ell(i, b) = \mathrm{label}(i, b) \in \Q$ for $b \in \{\mathrm{false}, \mathrm{true}\}$. A \emph{world} $w$ extends $P$ with latent true feature and background maps $\phi = \mathrm{feature} : \mathrm{String} \to \Q$, $\beta = \mathrm{background} : \mathrm{String} \to \Q$, and context-specific response surfaces $f_i = \mathrm{response}(i) : \Q^2 \to \Q$.
+
+For each context $i$ and arm $b \in \{\mathrm{false}, \mathrm{true}\}$, define the \emph{gold} and \emph{rendered} potential outcomes by
+\[
+Y^*_{i,b}(w) \coloneqq f_i\bigl(\phi(t_{i,b}),\, \beta(t_{i,\mathrm{false}})\bigr),
+\qquad
+\widetilde{Y}_{i,b}(w) \coloneqq f_i\bigl(g(t_{i,b}),\, h(t_{i,\mathrm{false}})\bigr).
+\]
+The target finite-population average treatment effect is
+\[
+\tau(w) \coloneqq \frac{1}{n} \sum_{i=0}^{n-1} \bigl(Y^*_{i,\mathrm{true}}(w) - Y^*_{i,\mathrm{false}}(w)\bigr).
+\]
+\end{definition}
+
+Note that both arms share the background value of the baseline text $t_{i,\mathrm{false}}$, isolating a paired text intervention that changes the target feature while holding context background fixed.
+
+\begin{definition}[Admissibility]\label{def:admissible}
+Given integer budgets $G, H, A \in \N$, a world $w$ is \emph{$(G,H,A)$-admissible}, written $w \in \mathcal{W}_n(G,H,A)$, if:
+\begin{enumerate}
+  \item \emph{Bounded range:} for every $i$ and $x,y \in [0,1]$, $f_i(x,y) \in [0,1]$; and for every $i, b$, all five values $\phi(t_{i,b}), g(t_{i,b}), \beta(t_{i,b}), h(t_{i,b}), \ell(i,b)$ lie in $[0,1]$.
+  \item \emph{$\ell_1$-Lipschitz response:} for every $i$ and $x,y,u,v \in [0,1]$, $|f_i(x,y) - f_i(u,v)| \le |x-u| + |y-v|$.
+  \item \emph{Paired text invariance:} for every $i$, $t_{i,\mathrm{false}} \neq t_{i,\mathrm{true}}$, $\beta(t_{i,\mathrm{false}}) = \beta(t_{i,\mathrm{true}})$, and $h(t_{i,\mathrm{false}}) = h(t_{i,\mathrm{true}})$.
+  \item \emph{Total $\ell_1$ error budgets:}
+  \begin{align*}
+  \sum_{i=0}^{n-1} |\phi(t_{i,b}) - g(t_{i,b})| &\le G \quad (b \in \{\mathrm{false}, \mathrm{true}\}), \\
+  \sum_{i=0}^{n-1} |\beta(t_{i,\mathrm{false}}) - h(t_{i,\mathrm{false}})| &\le H, \\
+  \sum_{i=0}^{n-1} |\widetilde{Y}_{i,b}(w) - \ell(i,b)| &\le A \quad (b \in \{\mathrm{false}, \mathrm{true}\}).
+  \end{align*}
+\end{enumerate}
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!6, minimum width=2.9cm, minimum height=0.85cm, align=center, font=\small},
+  smallbox/.style={draw=black!65, rounded corners=2pt, fill=black!3, minimum width=2.4cm, minimum height=0.7cm, align=center, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=black!75},
+  darr/.style={-{Stealth[length=2.2mm]}, thick, dashed, color=linkblue}
+]
+  \node[box] (text) {Paired texts\\$t_{i,0}, t_{i,1}$};
+  \node[smallbox, right=1.3cm of text, yshift=0.75cm] (true) {True coords\\$(\phi, \beta)$};
+  \node[smallbox, right=1.3cm of text, yshift=-0.75cm] (learned) {Learned coords\\$(g, h)$};
+  \node[box, right=1.3cm of true] (gold) {Gold outcome\\$Y^*_{i,b}$};
+  \node[box, right=1.3cm of learned] (rend) {Rendered outcome\\$\widetilde{Y}_{i,b}$};
+  \node[box, right=1.2cm of rend] (label) {Annotation\\$\ell(i,b)$};
+
+  \draw[arr] (text) -- (true);
+  \draw[arr] (text) -- (learned);
+  \draw[arr] (true) -- node[above, font=\scriptsize] {$f_i$} (gold);
+  \draw[arr] (learned) -- node[below, font=\scriptsize] {$f_i$} (rend);
+  \draw[arr] (rend) -- node[below, font=\scriptsize] {budget $A$} (label);
+  \draw[darr] (true) -- node[left, font=\scriptsize] {$G, H$} (learned);
+  \draw[darr] (gold) -- node[right, font=\scriptsize] {$\le G+H$} (rend);
+\end{tikzpicture}
+\caption{Information flow and $\ell_1$ error budgets for context $i$. \emph{Annotation-only validation} queries reveal $\widetilde{Y}_{i,\cdot}$ (correcting budget $A$ while leaving the representation gap $G+H$ unidentifiable). \emph{Joint validation} queries additionally reveal $(\phi, \beta, Y^*_{i,\cdot})$, allowing correction of the combined budget $G+H+A$.}\label{fig:model}
+\end{figure}
+
+\begin{definition}[Validation Designs, Adaptive Policies, and Minimax Risk]\label{def:designs}
+There are two validation designs $d \in \{\mathrm{annotation}, \mathrm{joint}\}$ (illustrated in Figure~\ref{fig:model}). Querying context $i$ under design $d$ returns a reply $\mathrm{answer}(w, d, i)$ consisting of:
+\begin{itemize}
+  \item under $d = \mathrm{annotation}$: the rendered outcome pair $\widetilde{Y}_i(w)$ and no validation tuple (\texttt{none});
+  \item under $d = \mathrm{joint}$: the rendered outcome pair $\widetilde{Y}_i(w)$ together with the full validation tuple $\bigl(b \mapsto \phi(t_{i,b}),\, \beta(t_{i,\mathrm{false}}),\, Y^*_i(w)\bigr)$.
+\end{itemize}
+An \emph{adaptive query plan} $p \in \mathrm{Plan}(n, m)$ of depth at most $m$ is a decision tree whose internal nodes query a context $i \in \operatorname{Fin} n$ and branch on the reply, and whose leaves output a rational estimate $\mathrm{run}(w, d, p) \in \Q$. A \emph{randomized estimator} $e \in \mathrm{Estimator}(n, m)$ consists of a positive finite seed count $S = e.\mathrm{seeds} > 0$ and a rule mapping the public panel $P$ and a uniform seed $j \in \operatorname{Fin} S$ to a plan $e.\mathrm{choose}(P, j) \in \mathrm{Plan}(n, m)$. Its mean squared error risk in world $w$ is
+\[
+\err_d(e, w) \coloneqq \frac{1}{S} \sum_{j=0}^{S-1} \bigl(\mathrm{run}(w, d, e.\mathrm{choose}(w.\mathrm{toPanel}, j)) - \tau(w)\bigr)^2.
+\]
+\end{definition}
+
+Define the finite-population audit rate for budget $b \ge 0$ and sample size $m \in [0,n]$ by
+\begin{equation}\label{eq:audit-rate}
+\rAudit(b) \coloneqq \left(\frac{b}{n}\right)^2 \frac{1 - m/n}{1 + mb/n}.
+\end{equation}
+Notice the clean algebraic identity $n^2(n + mb)\,\rAudit(b) = b^2(n - m)$ (valid for $n > 0$ and $m, b \ge 0$), as well as the two asymptotic regimes hidden inside \eqref{eq:audit-rate}: when $mb \ll n$ (sparse discrepancies or little auditing), $\rAudit(b) \asymp (b/n)^2 (1 - m/n)$, matching the squared $\ell_1$ bias; when $mb \gg n$ (frequent discrepancies), $\rAudit(b) \asymp \frac{b}{nm}(1 - m/n)$, matching the finite-population-corrected variance of auditing a bounded-$\ell_1$ residual vector.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-CI-0089}]\label{thm:main}
+With universal constants $c = 1/108$ and $C = 24$, for all integers $n, m, G, H, A \in \N$ satisfying $n \ge 2$, $m \le n$, and $G + H + A \le n$:
+\begin{enumerate}
+  \item \textbf{Joint validation:} There exists $e \in \mathrm{Estimator}(n, m)$ such that for every $w \in \mathcal{W}_n(G,H,A)$,
+  \[
+  \err_{\mathrm{joint}}(e, w) \;\le\; 24\,\rAudit(G+H+A),
+  \]
+  and conversely, for every $e \in \mathrm{Estimator}(n, m)$, there exists $w \in \mathcal{W}_n(G,H,A)$ with
+  \[
+  \err_{\mathrm{joint}}(e, w) \;\ge\; \frac{1}{108}\,\rAudit(G+H+A).
+  \]
+  \item \textbf{Annotation-only validation:} There exists $e \in \mathrm{Estimator}(n, m)$ such that for every $w \in \mathcal{W}_n(G,H,A)$,
+  \[
+  \err_{\mathrm{annotation}}(e, w) \;\le\; 24\!\left(\left(\frac{G+H}{n}\right)^2 + \rAudit(A)\right),
+  \]
+  and conversely, for every $e \in \mathrm{Estimator}(n, m)$, there exists $w \in \mathcal{W}_n(G,H,A)$ with
+  \[
+  \err_{\mathrm{annotation}}(e, w) \;\ge\; \frac{1}{108}\!\left(\left(\frac{G+H}{n}\right)^2 + \rAudit(A)\right).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The proof operates completely in exact rational arithmetic and splits cleanly into four modular parts:
+\begin{enumerate}
+  \item \emph{Error propagation and exact SRSWOR variance:} Using $\ell_1$-Lipschitzness, the checked outcomes accessed under design $d$ satisfy a single effective $\ell_1$ budget $b_d$ relative to $\ell$ (with $b_{\mathrm{joint}} = G+H+A$ and $b_{\mathrm{annotation}} = A$), while leaving bias at most $2(G+H)/n$ under annotation-only validation and $0$ under joint validation. An exact inductive variance identity for uniform sampling without replacement (SRSWOR) yields the finite-population upper bound with $C = 24$ across both regimes $n + mb_d \le 5(n-m)$ (where the plain plug-in estimator suffices) and $n + mb_d > 5(n-m)$ (where residual correction suffices).
+  \item \emph{Representation-bias floor:} Under annotation-only validation, an explicit pair of worlds with identical rendered outcomes $\widetilde{Y} \equiv 0$ and effects $0$ versus $(G+H)/n$ forces worst-case risk at least $\frac{1}{4}\bigl((G+H)/n\bigr)^2$.
+  \item \emph{Reduction to sparse hidden-bit mean estimation:} Three single-source embeddings hide a binary vector $v \in \{0,1\}^n$ of Hamming weight at most $b$ inside the feature, background, or annotation budget, respectively. Selecting the largest of $G, H, A$ loses at most a factor $3$ in budget (hence a factor $9$ in $\rAudit$), reducing both designs to proving minimax lower bound $\rAudit(b)/12$ for estimating $\frac{1}{n}\sum_i v_i$ with $m$ adaptive bit queries.
+  \item \emph{Exchangeable P\'olya urn Bayes bound:} An unnormalized finite prior placing $n-b$ inert zeros and $b$ Beta--Bernoulli(1,1) eligible bits always stays within Hamming weight $b$, evaluates terminal Bayes risk in closed form, and yields $\rAudit(b)/12$ through a martingale tangent linear lower bound and exact backward induction over adaptive query trees.
+\end{enumerate}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Throughout, we write $a(w,d)$ for the checked outcome pair accessible from a query under design $d$: $a(w,\mathrm{joint}) \coloneqq Y^*(w)$ and $a(w,\mathrm{annotation}) \coloneqq \widetilde{Y}(w)$. Define the corresponding effective budget $b_d \coloneqq G+H+A$ for $d = \mathrm{joint}$ and $b_d \coloneqq A$ for $d = \mathrm{annotation}$. For any arm map $a : \operatorname{Fin} n \to \{\mathrm{false}, \mathrm{true}\} \to \Q$, write
+\[
+\avg(a) \coloneqq \frac{1}{n}\sum_{i=0}^{n-1} \bigl(a_{i,\mathrm{true}} - a_{i,\mathrm{false}}\bigr),
+\qquad
+\delta_i(a, a') \coloneqq (a_{i,\mathrm{true}} - a_{i,\mathrm{false}}) - (a'_{i,\mathrm{true}} - a'_{i,\mathrm{false}}).
+\]
+Call two arm maps \emph{$r$-controlled} if $\sum_{i=0}^{n-1} |a_{i,t} - a'_{i,t}| \le r$ for each $t \in \{\mathrm{false}, \mathrm{true}\}$, and \emph{bounded} if $a_{i,t} \in [0,1]$ for all $i, t$.
+
+\subsection{Exact Sampling Without Replacement and Upper Bounds}\label{sec:upper}
+
+We first record the exact mean squared error identity for sampling $m$ entries without replacement from an arbitrary rational list $x = (x_1, \dots, x_n)$ with $n \ge 2$. Define recursively
+\[
+L([], m, z) \coloneqq z^2, \qquad
+L(x_1 :: xs,\, m, z) \coloneqq \frac{m\,L(xs, m-1, z+x_1) + (n-m)\,L(xs, m, z)}{n},
+\]
+where $n = |xs| + 1$. Write $s(x) \coloneqq \sum_{i=1}^n x_i$ and $q(x) \coloneqq \sum_{i=1}^n x_i^2$.
+
+\begin{lemma}[Exact Quadratic Form and SRSWOR MSE Identity]\label{lem:srswor}
+For every list $x$ of length $n \ge 2$ and all $m, z, d \in \Q$:
+\begin{equation}\label{eq:exact-form}
+n(n-1) L(x, m, z) = n(n-1) z^2 + m(n-1)\bigl(2zs(x) + q(x)\bigr) + m(m-1)\bigl(s(x)^2 - q(x)\bigr).
+\end{equation}
+Consequently, for $m > 0$, setting $\MSE(x, m, d) \coloneqq L\bigl(x, m, md - ms(x)/n\bigr)/m^2$, we have
+\begin{equation}\label{eq:mse-identity}
+n^2(n-1)m\bigl(\MSE(x, m, d) - d^2\bigr) = (n-m)\bigl(n\,q(x) - s(x)^2\bigr).
+\end{equation}
+In particular, if $0 < m \le n$ and $q(x) \le 4b$, then
+\begin{equation}\label{eq:mse-upper}
+n^2(n-1)m\bigl(\MSE(x, m, d) - d^2\bigr) \le 4b\,n(n-m),
+\end{equation}
+and for $m = n$ we have $\MSE(x, n, d) = d^2$ identically.
+\end{lemma}
+
+\begin{proof}
+We prove \eqref{eq:exact-form} by induction on $x$. For the base case $n = 2$, $x = (x_1, x_2)$, $L(x, m, z) = \frac{m(m-1)}{2}(z+x_1+x_2)^2 + \frac{m(2-m)}{2}\bigl((z+x_1)^2 + (z+x_2)^2\bigr) + \frac{(2-m)(1-m)}{2}z^2$, and expanding yields $2z^2 + m(2z(x_1+x_2) + x_1^2 + x_2^2) + m(m-1)(2x_1x_2)$, matching the right-hand side since $s^2 - q = 2x_1x_2$.
+
+For the inductive step from length $n \ge 2$ to $n+1$ with head $x_0$ and tail $xs$ (letting $s = s(xs)$, $q = q(xs)$), denote the right-hand side of \eqref{eq:exact-form} by $F(n,m,z,s,q)$. By the induction hypothesis,
+\begin{align*}
+(n-1) n(n+1) L(x_0 :: xs, m, z)
+&= (n-1) n \bigl(m L(xs, m-1, z+x_0) + (n+1-m) L(xs, m, z)\bigr) \\
+&= m\, F(n, m-1, z+x_0, s, q) + (n+1-m)\, F(n, m, z, s, q).
+\end{align*}
+Collecting coefficients of $z^2, z, x_0^2, x_0 s, q, s^2$ directly verifies that this polynomial equals $(n-1)\, F(n+1, m, z, x_0+s, x_0^2+q)$; canceling $n-1 > 0$ completes the induction.
+
+Next, substitute $z = md - ms/n$ into $n\, F(n, m, z, s, q)$ and simplify $nz = nmd - ms$:
+\begin{align*}
+n\, F(n, m, z, s, q)
+&= (n-1)(nmd - ms)^2 + m(n-1)\bigl(2(nmd - ms)s + nq\bigr) + nm(m-1)(s^2 - q) \\
+&= n^2(n-1)m^2 d^2 + m(n-m)(nq - s^2).
+\end{align*}
+(Indeed, the cross term in $d s$ is $2m^2(n-1)n(-1+1) = 0$; the $s^2$ coefficient is $m^2(n-1) - 2m^2(n-1) + nm(m-1) = m(m-n)$; and the $q$ coefficient is $mn(n-1) - nm(m-1) = nm(n-m)$.) Dividing by $m > 0$ and using \eqref{eq:exact-form} yields \eqref{eq:mse-identity}. Finally, since $s(x)^2 \ge 0$ and $n-m \ge 0$, $q(x) \le 4b$ gives $nq(x) - s(x)^2 \le 4bn$ and hence \eqref{eq:mse-upper}; setting $m=n$ forces the right-hand side to $0$, and since $n \ge 2$, $\MSE(x,n,d) = d^2$.
+\end{proof}
+
+\begin{lemma}[$\ell_1$ Propagation and Quadratic Mass Bound]\label{lem:propagation}
+For any $w \in \mathcal{W}_n(G,H,A)$ and design $d \in \{\mathrm{annotation}, \mathrm{joint}\}$:
+\begin{enumerate}
+  \item $\mathrm{gold}(w)$ and $\mathrm{rendered}(w)$ are $(G+H)$-controlled; hence $|\avg(\widetilde{Y}(w)) - \tau(w)| \le 2(G+H)/n$.
+  \item Both $a(w,d)$ and $\ell$ are bounded in $[0,1]$ and are $b_d$-controlled.
+  \item Writing $\delta = (\delta_i(a(w,d), \ell))_{i=0}^{n-1}$, we have $|\sum_{i=0}^{n-1} \delta_i| \le 2b_d$ and $\sum_{i=0}^{n-1} \delta_i^2 \le 4b_d$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For each $i$ and $t \in \{\mathrm{false}, \mathrm{true}\}$, $\ell_1$-Lipschitzness gives
+\[
+|Y^*_{i,t}(w) - \widetilde{Y}_{i,t}(w)| \le |\phi(t_{i,t}) - g(t_{i,t})| + |\beta(t_{i,\mathrm{false}}) - h(t_{i,\mathrm{false}})|.
+\]
+Summing over $i$ yields $\sum_i |Y^*_{i,t} - \widetilde{Y}_{i,t}| \le G + H$. By admissibility, $\widetilde{Y}$ and $\ell$ are $A$-controlled; by the triangle inequality, $Y^*$ and $\ell$ are $(G+H+A)$-controlled. Thus $a(w,d)$ and $\ell$ are $b_d$-controlled.
+
+Whenever bounded $a, a'$ are $r$-controlled, $|\delta_i(a, a')| \le |a_{i,\mathrm{true}} - a'_{i,\mathrm{true}}| + |a_{i,\mathrm{false}} - a'_{i,\mathrm{false}}|$, so summing gives $\sum_i |\delta_i| \le 2r$, hence $|\sum_i \delta_i| \le 2r$ (and $|\avg(a') - \avg(a)| = \frac{1}{n}|\sum_i \delta_i| \le 2r/n$, proving~(1) for $r = G+H$). Moreover, since $a_{i,t}, a'_{i,t} \in [0,1]$, we have $|\delta_i| \le 2$, so $\delta_i^2 \le 2|\delta_i|$, and summing gives $\sum_i \delta_i^2 \le 4r$.
+\end{proof}
+
+To implement exact uniform sampling without replacement via a finite seed space, the Lean proof defines a recursive multiset-like list \texttt{draws xs m} of length $(|xs|)!$ (replicating the branch that includes the head $m$ times and the branch that excludes the head $|xs|+1-m$ times). Every sequence in \texttt{draws (List.finRange n) m} has length at most $m$ and induces a query plan \texttt{collect} that asks those contexts, accumulates $\delta_i(a(w,d), \ell)$, adds $m\,\avg(\ell)$, and divides by $m$ (for $m \ge 1$). By induction, the average squared error across all $n!$ seeds equals exactly $\MSE\bigl(\delta,\, m,\, \avg(a(w,d)) - \tau(w)\bigr)$, because
+\[
+m\,\avg(\ell) + \sum_{i \in S} \delta_i(a(w,d), \ell) - m\,\tau(w)
+= \Bigl(m\bigl(\avg(a(w,d)) - \tau(w)\bigr) - \frac{m}{n}\sum_{i=0}^{n-1} \delta_i\Bigr) + \sum_{i \in S} \delta_i.
+\]
+(Note that $\avg(\ell) = \avg(a(w,d)) - \frac{1}{n}\sum_i \delta_i$.)
+
+\begin{proposition}[Unified Upper Bound, $C = 24$]\label{prop:upper}
+Let $n \ge 2$, $m \le n$, $d \in \{\mathrm{annotation}, \mathrm{joint}\}$, and let $b = b_d$. Set $y = 0$ if $d = \mathrm{joint}$ and $y = ((G+H)/n)^2$ if $d = \mathrm{annotation}$. Then there exists $e \in \mathrm{Estimator}(n, m)$ such that for all $w \in \mathcal{W}_n(G,H,A)$,
+\[
+\err_d(e, w) \le 24\bigl(y + \rAudit(b)\bigr).
+\]
+\end{proposition}
+
+\begin{proof}
+Let $\beta_w \coloneqq \avg(a(w,d)) - \tau(w)$. By Lemma~\ref{lem:propagation}, $\beta_w^2 \le 4y$ in both designs (trivially $\beta_w = 0$ for $d = \mathrm{joint}$). Recall the identity $n^2(n+mb)\rAudit(b) = b^2(n-m)$. We consider two regimes.
+
+\emph{Case 1: $b = 0$ or $n + mb \le 5(n-m)$.} Use the un-audited plug-in estimator $e_{\mathrm{plain}}$ that outputs $\avg(\ell)$ without querying. Its risk is $(\avg(\ell) - \tau(w))^2 = (\beta_w + x_w)^2$, where $x_w = \avg(\ell) - \avg(a(w,d))$. By Lemma~\ref{lem:propagation}, $n^2 x_w^2 \le 4b^2$. We claim $x_w^2 \le 20\,\rAudit(b)$: if $b = 0$ then $x_w = 0$ and $\rAudit(0) = 0$; otherwise $n + mb \le 5(n-m)$ implies
+\[
+n^2(n+mb)\,x_w^2 \le 4b^2(n+mb) \le 20 b^2(n-m) = 20\, n^2(n+mb)\,\rAudit(b).
+\]
+Since $(5\beta_w - x_w)^2 \ge 0$, we have $(\beta_w + x_w)^2 \le 6\beta_w^2 + \frac{6}{5} x_w^2 \le 24y + 24\,\rAudit(b)$.
+
+\emph{Case 2: $b \ge 1$ and $n + mb > 5(n-m)$.} Necessarily $m \ge 1$ (since $m=0$ gives $n > 5n$, impossible). Run the SRSWOR residual-correction policy $\mathrm{policy}(n,m,d)$, whose risk is $z_w = \MSE(\delta, m, \beta_w)$. By \eqref{eq:mse-upper} and Lemma~\ref{lem:propagation}, $n^2(n-1)m(z_w - \beta_w^2) \le 4bn(n-m)$. Moreover, $5(n-m) < n + mb$ rearranges to $4n < m(b+5) \le 6mb$ (since $b \ge 1$), so $2n < 3mb$ and hence $2(n+mb) \le 5mb$. Because $n \ge 2$, we have $n \le 2(n-1)$, and multiplying these two inequalities gives $n(n+mb) \le 5(n-1)mb$. Therefore,
+\begin{align*}
+n^2(n-1)m(n+mb)(z_w - \beta_w^2)
+&\le 4b(n-m)\cdot n(n+mb) \\
+&\le 20(n-1)m\cdot b^2(n-m) \\
+&= 20\, n^2(n-1)m(n+mb)\,\rAudit(b).
+\end{align*}
+Canceling the strictly positive factor $n^2(n-1)m(n+mb)$ yields $z_w - \beta_w^2 \le 20\,\rAudit(b)$. Finally, since $\beta_w^2 \le 4y$ and $\rAudit(b) \ge 0$, we obtain $z_w \le 4y + 20\,\rAudit(b) \le 24\bigl(y + \rAudit(b)\bigr)$.
+\end{proof}
+
+Setting $d = \mathrm{joint}$ ($b = G+H+A$, $y = 0$) and $d = \mathrm{annotation}$ ($b = A$, $y = ((G+H)/n)^2$) in Proposition~\ref{prop:upper} immediately establishes both upper bounds of Theorem~\ref{thm:main}.
+
+\subsection{Representation-Bias Lower Bound (Annotation-Only)}\label{sec:bias-floor}
+
+\begin{lemma}[Representation-Bias Floor]\label{lem:bias-floor}
+For any $n \ge 2$, $m \le n$, $G+H+A \le n$, and any $e \in \mathrm{Estimator}(n, m)$, there exists $w \in \mathcal{W}_n(G,H,A)$ such that
+\[
+\err_{\mathrm{annotation}}(e, w) \ge \frac{1}{4}\left(\frac{G+H}{n}\right)^2.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $g = G/n \ge 0$ and $h = H/n \ge 0$, so $g + h \le 1$. Define the hinge response surface $\sigma(x,y) \coloneqq \max(0, x + y - 1)$, which maps $[0,1]^2 \to [0,1]$ and is $1$-Lipschitz in $\ell_1$. For $u \in \{\mathrm{false}, \mathrm{true}\}$, define a world $w_u$ with identical panel:
+\[
+t_{i,\mathrm{false}} = \text{``base''},\quad t_{i,\mathrm{true}} = \text{``edit''},\quad
+g(\text{``base''}) = 0,\quad g(\text{``edit''}) = 1 - g,\quad h(\cdot) = g,\quad \ell \equiv 0.
+\]
+Set the latent maps to $\phi_u(\text{``base''}) = 0$, $\phi_{\mathrm{false}}(\text{``edit''}) = 1-g$, $\phi_{\mathrm{true}}(\text{``edit''}) = 1$, $\beta_{\mathrm{false}} \equiv g$, $\beta_{\mathrm{true}} \equiv g+h$, and $f_i = \sigma$. Both $w_{\mathrm{false}}$ and $w_{\mathrm{true}}$ lie in $\mathcal{W}_n(G,H,A)$: feature errors total $0$ (for $u = \mathrm{false}$) or $ng = G$ (for $u = \mathrm{true}$), background errors total $0$ or $nh = H$, and rendered outcomes satisfy
+\[
+\widetilde{Y}_{i,\mathrm{false}}(w_u) = \sigma(0, g) = 0, \qquad \widetilde{Y}_{i,\mathrm{true}}(w_u) = \sigma(1-g, g) = 0,
+\]
+so annotation error is identically $0 \le A$. Thus both worlds share the same panel and produce identical annotation-only query replies, forcing $\mathrm{run}(w_{\mathrm{true}}, \mathrm{annotation}, p) = \mathrm{run}(w_{\mathrm{false}}, \mathrm{annotation}, p)$ for every plan $p$. Yet $\tau(w_{\mathrm{false}}) = 0$ whereas $\tau(w_{\mathrm{true}}) = \sigma(1, g+h) - \sigma(0, g+h) = g + h$. Letting $f_j$ denote the output of seed $j \in \operatorname{Fin} S$, the elementary inequality $(f_j - d)^2 + f_j^2 = \frac{1}{2}d^2 + \frac{1}{2}(2f_j - d)^2 \ge \frac{1}{2}d^2$ summed over $j$ gives
+\[
+\err_{\mathrm{annotation}}(e, w_{\mathrm{true}}) + \err_{\mathrm{annotation}}(e, w_{\mathrm{false}}) \ge \frac{(g+h)^2}{2}.
+\]
+Hence at least one of $w_{\mathrm{false}}, w_{\mathrm{true}}$ achieves risk at least $(g+h)^2/4 = \frac{1}{4}\bigl((G+H)/n\bigr)^2$.
+\end{proof}
+
+\subsection{Reduction to Sparse Hidden-Bit Mean Estimation}\label{sec:reduction}
+
+Consider the following abstract estimation task. An adversary selects a hidden bit vector $v \in \{0,1\}^n$ with Hamming weight $\sum_{i=0}^{n-1} v_i \le b$ (where $b \le n$). A randomized reader consists of $k > 0$ adaptive binary decision trees $f_0, \dots, f_{k-1}$ (\texttt{Reader n m}), each querying at most $m$ coordinates $i \mapsto v_i$ and outputting a rational number. Define $\operatorname{Hard}(n, m, b, R)$ to mean that for every $k > 0$ and every family $(f_j)_{j=0}^{k-1}$ of depth-$m$ readers, there exists $v \in \{0,1\}^n$ with $\sum_i v_i \le b$ such that
+\[
+\frac{1}{k}\sum_{j=0}^{k-1} \left(\mathrm{read}(v, f_j) - \frac{1}{n}\sum_{i=0}^{n-1} v_i\right)^2 \ge R.
+\]
+
+\begin{lemma}[Single-Source Embeddings]\label{lem:embedding}
+Let $s \in \{\mathrm{feat}, \mathrm{back}, \mathrm{ann}\}$ with corresponding budget $b_s = G, H, A$. For any design $d \in \{\mathrm{annotation}, \mathrm{joint}\}$ and any $R \in \Q$, if $\operatorname{Hard}(n, m, b_s, R)$ holds, then for every $e \in \mathrm{Estimator}(n, m)$ there exists $w \in \mathcal{W}_n(G,H,A)$ with $\err_d(e, w) \ge R$.
+\end{lemma}
+
+\begin{proof}
+Encode each pair $(i, t)$ by the distinct string $c(i, t)$ consisting of $2i + \mathbf{1}_t$ copies of \text{``a''}, allowing exact decoding of index $i$ and arm $t$. Fix a public panel $P_s$ with $\ell \equiv 0$, $h \equiv 0$, and $g(c(i,t)) = 0$ if $s = \mathrm{feat}$ or $\mathbf{1}_t$ otherwise. For any $v \in \{0,1\}^n$, define world $w_s(v)$ extending $P_s$ by:
+\begin{itemize}
+  \item $s = \mathrm{feat}$: $\phi(c(i,t)) = v_i \cdot \mathbf{1}_t$, $\beta \equiv 0$, $f_i(x,y) = x$;
+  \item $s = \mathrm{back}$: $\phi(c(i,t)) = \mathbf{1}_t$, $\beta(c(i,t)) = v_i$, $f_i(x,y) = \max(0, x+y-1)$;
+  \item $s = \mathrm{ann}$: $\phi(c(i,t)) = \mathbf{1}_t$, $\beta \equiv 0$, $f_i(x,y) = v_i \cdot x$.
+\end{itemize}
+In all three cases, $Y^*_{i,t}(w_s(v)) = v_i \cdot \mathbf{1}_t$, so $\tau(w_s(v)) = \frac{1}{n}\sum_i v_i$. Moreover, each $f_i$ maps $[0,1]^2 \to [0,1]$ and is $1$-Lipschitz in $\ell_1$. The rendered outcomes equal $v_i \cdot \mathbf{1}_t$ if $s = \mathrm{ann}$ and $0$ otherwise. Only the single budget $b_s$ incurs nonzero error, equal to $\sum_i v_i$ on the treated arm (or on background for $s = \mathrm{back}$), so $\sum_i v_i \le b_s$ implies $w_s(v) \in \mathcal{W}_n(G,H,A)$.
+
+Finally, $\mathrm{answer}(w_s(v), d, i)$ depends on $v$ exclusively through the single bit $v_i$ (\texttt{localReply}). Thus every plan $e.\mathrm{choose}(P_s, j)$ compiles to a depth-$m$ reader $f_j$ satisfying $\mathrm{run}(w_s(v), d, e.\mathrm{choose}(P_s, j)) = \mathrm{read}(v, f_j)$. Applying $\operatorname{Hard}(n, m, b_s, R)$ produces $v$ with $\sum_i v_i \le b_s$ and $\err_d(e, w_s(v)) \ge R$.
+\end{proof}
+
+Notice that for $d = \mathrm{joint}$, letting $B = G+H+A$, at least one source $s \in \{\mathrm{feat}, \mathrm{back}, \mathrm{ann}\}$ satisfies $b_s \le B \le 3b_s$. Whenever $0 \le b \le B \le 3b$ and $0 \le m \le n$, we have $B^2 \le 9b^2$ and $n + mb \le n + mB$, so
+\[
+\rAudit(B) = \frac{B^2(n-m)}{n^2(n+mB)} \le \frac{9b^2(n-m)}{n^2(n+mb)} = 9\,\rAudit(b).
+\]
+Consequently, once we prove $\operatorname{Hard}\bigl(n, m, b, \rAudit(b)/12\bigr)$ for all $n \ge 2$ and $m, b \le n$ (Section~\ref{sec:urn}), we obtain:
+\begin{itemize}
+  \item For $d = \mathrm{joint}$: $\sup_w \err_{\mathrm{joint}}(e, w) \ge \rAudit(b_s)/12 \ge \rAudit(G+H+A)/108$.
+  \item For $d = \mathrm{annotation}$: combining Lemma~\ref{lem:bias-floor} ($\ge \frac{1}{4}((G+H)/n)^2$) with Lemma~\ref{lem:embedding} at $s = \mathrm{ann}$ ($\ge \frac{1}{12}\rAudit(A)$) yields
+  \[
+  \sup_w \err_{\mathrm{annotation}}(e, w) \ge \max\!\left(\frac{1}{4}\left(\frac{G+H}{n}\right)^2,\; \frac{1}{12}\rAudit(A)\right) \ge \frac{1}{108}\!\left(\left(\frac{G+H}{n}\right)^2 + \rAudit(A)\right).
+  \]
+\end{itemize}
+(In fact the constant is at least $1/24$ for annotation-only, and $1/108$ serves as a uniform constant for both designs simultaneously.)
+
+\subsection{Exchangeable P\'olya Urn Lower Bound for Adaptive Bit Auditing}\label{sec:urn}
+
+It remains to establish $\operatorname{Hard}\bigl(n, m, b, \rAudit(b)/12\bigr)$ for all $n \ge 2$, $m \le n$, and $b \le n$.
+
+Define an unnormalized exchangeable finite functional $\mathcal{U}(F; xs, v, l, r, a, b)$ over a list $xs$ of distinct remaining coordinates with $|xs| = l + r$, where $l$ coordinates are \emph{inert} (forced to $0$), $r$ coordinates are \emph{eligible} (drawn from a Beta--Bernoulli / P\'olya urn with pseudo-counts $a, b > 0$), and $v$ records already assigned coordinates outside $xs$:
+\begin{align*}
+\mathcal{U}(F; [], v, l, r, a, b) &\coloneqq F(v), \\
+\mathcal{U}(F; i::xs, v, l, r, a, b) &\coloneqq l\,\mathcal{U}(F; xs, v[i\mapsto 0], l-1, r, a, b) \\
+&\quad + ra\,\mathcal{U}(F; xs, v[i\mapsto 1], l, r-1, a+1, b) \\
+&\quad + rb\,\mathcal{U}(F; xs, v[i\mapsto 0], l, r-1, a, b+1).
+\end{align*}
+Here the unnormalized weights are all nonnegative and sum to $(l+r)! \cdot (a+b)^{\overline{r}}$, where $s^{\overline{r}} \coloneqq s(s+1)\cdots(s+r-1)$ is the rising factorial (\texttt{rise}). Importantly, when initialized at $(l, r, a, b) = (n-b, b, 1, 1)$ with $v \equiv 0$, every bit vector $u$ receiving positive weight has at most $b$ ones (since at most $r = b$ eligible positions can be set to $1$).
+
+\begin{lemma}[Exchangeability, Adaptive Reduction, and Minimax Transfer]\label{lem:urn-adaptive}
+Let $xs$ be nodup with $|xs| = l + r$ and $a, b > 0$.
+\begin{enumerate}
+  \item \emph{Exchangeability:} $\mathcal{U}(F; xs, v, l, r, a, b)$ is invariant under permutations of $xs$.
+  \item \emph{Single-reader reduction:} Let $E_R(u, z) \coloneqq \bigl(z - \frac{1}{n}\sum_i u_i\bigr)^2 - R$. Suppose a leaf lower bound $\psi(l, r, a, b) \le \mathcal{U}(E_R(\cdot, z); xs, v, l, r, a, b)$ holds for all $z \in \Q$, nodup $xs$ with $|xs| = l+r$, and $a, b > 0$. Define the backward-induction operator
+  \begin{align*}
+  \mathcal{C}_0(\psi; l, r, a, b) &\coloneqq \psi(l, r, a, b), \\
+  \mathcal{C}_{k+1}(\psi; l, r, a, b) &\coloneqq l\,\mathcal{C}_k(\psi; l-1, r, a, b) \\
+  &\quad + ra\,\mathcal{C}_k(\psi; l, r-1, a+1, b) + rb\,\mathcal{C}_k(\psi; l, r-1, a, b+1).
+  \end{align*}
+  Then for every depth-$m$ reader $p$ with $m \le |xs|$,
+  \[
+  \mathcal{C}_m(\psi; l, r, a, b) \le \mathcal{U}\bigl(E_R(\cdot, \mathrm{read}(\cdot, p)); xs, v, l, r, a, b\bigr).
+  \]
+  \item \emph{Hardness criterion:} If $0 \le \mathcal{C}_m(\psi; n-b, b, 1, 1)$ for $m, b \le n$, then $\operatorname{Hard}(n, m, b, R)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Adjacent swaps commute because coordinate updates at distinct $i \neq j$ commute and the transition weights factor multiplicatively across the two steps.
+
+(2) Proceed by induction on $m$. At $m = 0$, $p = \mathrm{stop}(z)$, which is the leaf hypothesis. For $p$ of depth $m+1$, if $p$ stops early or queries an already fixed coordinate $j \notin xs$ (whose value agrees with $v_j$ on all supported assignments), pad $p$ to query an arbitrary fresh coordinate $i \in xs$ and ignore the answer; otherwise take $i \in xs$ to be the queried coordinate. By exchangeability, permute $i$ to the front of $xs$, branch on the three urn cases (inert $0$, eligible $1$, eligible $0$), and apply the induction hypothesis to the remaining list $xs \setminus \{i\}$ of length $l+r-1$.
+
+(3) Given any finite family $(f_j)_{j=0}^{k-1}$ of depth-$m$ readers ($k > 0$), part~(2) and linearity of $\mathcal{U}$ give
+\begin{align*}
+0 &\le \sum_{j=0}^{k-1} \mathcal{U}\bigl(E_R(\cdot, \mathrm{read}(\cdot, f_j)); [0,\dots,n-1], 0, n-b, b, 1, 1\bigr) \\
+  &= \mathcal{U}\bigl(k(\mathrm{meanLoss}(f, \cdot) - R); [0,\dots,n-1], 0, n-b, b, 1, 1\bigr).
+\end{align*}
+If $\mathrm{meanLoss}(f, v) < R$ held for every $v$ with $\sum_i v_i \le b$, then since $\mathcal{U}$ puts strictly positive weight on every supported path and every supported $v$ satisfies $\sum_i v_i \le b$, the right-hand side would be strictly negative---a contradiction.
+\end{proof}
+
+Next we compute the exact terminal Bayes risk at a leaf with $r$ unseen eligible positions and Beta--Bernoulli parameters $(a, b)$. Let $\mathrm{risk}(a, b, r, z)$ denote the expected squared prediction error $(z - K)^2$ where $K \mid \theta \sim \mathrm{Binomial}(r, \theta)$ and $\theta \sim \mathrm{Beta}(a, b)$ (defined recursively by $\mathrm{risk}(a,b,0,z) = z^2$ and $\mathrm{risk}(a,b,r+1,z) = \frac{a\,\mathrm{risk}(a+1,b,r,z-1) + b\,\mathrm{risk}(a,b+1,r,z)}{a+b}$).
+
+\begin{lemma}[Exact Terminal Beta--Bernoulli Risk]\label{lem:terminal}
+For all $r \in \N$, $a, b > 0$, and $z \in \Q$, letting $s = a + b$,
+\[
+\mathrm{risk}(a, b, r, z) = \frac{(sz - ra)^2(s+1) + rab(s+r)}{s^2(s+1)} \ge V(r, a, b) \coloneqq \frac{rab(a+b+r)}{(a+b)^2(a+b+1)}.
+\]
+Hence for any nodup $xs$ of length $l + r$ and any $z \in \Q$,
+\[
+\psi(l, r, a, b) \coloneqq (l+r)!\,(a+b)^{\overline{r}} \left(\frac{V(r, a, b)}{n^2} - R\right) \le \mathcal{U}(E_R(\cdot, z); xs, v, l, r, a, b).
+\]
+\end{lemma}
+
+\begin{proof}
+The closed-form formula follows by induction on $r$: at $r = 0$ it equals $z^2$, and the inductive step checks the exact rational identity
+\[
+\frac{a\,F(a+1,b,r,z-1) + b\,F(a,b+1,r,z)}{a+b} = F(a,b,r+1,z),
+\]
+where $F(a,b,r,z) = \frac{(sz-ra)^2(s+1) + rab(s+r)}{s^2(s+1)}$. Dropping the nonnegative term $(sz-ra)^2(s+1)$ yields the variance floor $V(r,a,b)$. Finally, an induction on $xs$ shows that $\mathcal{U}(E_R(\cdot, z); xs, v, l, r, a, b) = (l+r)!\,(a+b)^{\overline{r}}\bigl(\mathrm{risk}(a,b,r, zn - \mathrm{outside}(xs,v))/n^2 - R\bigr)$, where $\mathrm{outside}(xs, v)$ counts the ones of $v$ outside $xs$. Applying $\mathrm{risk} \ge V$ yields the leaf bound.
+\end{proof}
+
+\begin{proposition}[Martingale Tangent Potential and Proof of $\operatorname{Hard}$]\label{prop:hard}
+For all $n \ge 2$ and $m, b \le n$, $\operatorname{Hard}\bigl(n, m, b, \rAudit(b)/12\bigr)$ holds.
+\end{proposition}
+
+\begin{proof}
+Define the Beta--Bernoulli variance coefficient $\phi(a,b) \coloneqq \frac{ab}{(a+b)(a+b+1)}$. Direct algebra verifies the exact martingale identity:
+\begin{equation}\label{eq:martingale}
+a\,\phi(a+1, b) + b\,\phi(a, b+1) = (a+b)\,\phi(a, b) \qquad (a+b > 0).
+\end{equation}
+For any slope parameter $w \in \Q$, define the linear tangent $\mathrm{line}_w(D, x) \coloneqq (1+w)^2 x - w^2 D$. Notice that for $a, b > 0$ and any $r \in \Q$,
+\[
+V(r, a, b) - \phi(a, b)\,\mathrm{line}_w(a+b+r, r)
+= \frac{ab\bigl(r - w(a+b)\bigr)^2}{(a+b)^2(a+b+1)} \ge 0.
+\]
+Hence $\phi(a,b)\,\mathrm{line}_w(a+b+r, r) \le V(r, a, b)$ (\texttt{tangent}).
+
+Now define the expected remaining eligible count after $k$ random positions from $t = l + r$ remaining positions by $\mathrm{rem}(t, k, r) \coloneqq r - rk/t$, which satisfies the exact one-step recurrence (for $t > 0$, $0 \le k$, $k+1 \le t$):
+\[
+(t-r)\,\mathrm{rem}(t-1, k, r) + r\,\mathrm{rem}(t-1, k, r-1) = t\,\mathrm{rem}(t, k+1, r).
+\]
+Set $R = \rAudit(b)/12$, and define the value function and potential:
+\begin{align*}
+\mathrm{val}(k, t, r, a, b) &\coloneqq \frac{\phi(a,b)\,\mathrm{line}_w\bigl(a+b+r,\, \mathrm{rem}(t,k,r)\bigr)}{n^2} - R, \\
+\Phi(k, l, r, a, b) &\coloneqq (l+r)!\,(a+b)^{\overline{r}}\,\mathrm{val}(k, l+r, r, a, b).
+\end{align*}
+Crucially, along both eligible transitions $(r, a, b) \mapsto (r-1, a+1, b)$ and $(r-1, a, b+1)$, the invariant $D = a + b + r$ is \emph{preserved}! Because $\mathrm{line}_w(D, x)$ is affine in $x$ and $\phi(a,b)$ is a martingale \eqref{eq:martingale}, we obtain the exact backward identity for every $k + 1 \le l + r$:
+\begin{align*}
+\Phi(k+1, l, r, a, b)
+&= l\,\Phi(k, l-1, r, a, b) + ra\,\Phi(k, l, r-1, a+1, b) + rb\,\Phi(k, l, r-1, a, b+1).
+\end{align*}
+At the base case $k = 0$, $\mathrm{rem}(t, 0, r) = r$, so the tangent bound gives $\Phi(0, l, r, a, b) \le \psi(l, r, a, b)$. By induction on $k$, $\Phi(k, l, r, a, b) \le \mathcal{C}_k(\psi; l, r, a, b)$ for all $k \le l + r$.
+
+It remains only to choose $w$ so that $\mathrm{val}(m, n, b, 1, 1) \ge 0$. Set $y = mb/n \ge 0$ and $x = \mathrm{rem}(n, m, b) = b(1 - m/n) \ge 0$, so $x + y = b$. Choose $w = x / (2 + y)$. Direct expansion gives
+\[
+(2+y)\,\mathrm{line}_w(2+b, x) = x(2 + x + y),
+\]
+and therefore
+\[
+(2+y)\bigl[2(1+y)\,\mathrm{line}_w(2+b, x) - x(x+y)\bigr]
+= x\bigl[4 + 4y + y(x+y)\bigr] \ge 0.
+\]
+Hence $\mathrm{line}_w(2+b, x) \ge \frac{xb}{2(1+y)}$. Since $\phi(1,1) = \frac{1}{6}$ and $a+b = 2$, we conclude
+\[
+\frac{\phi(1,1)\,\mathrm{line}_w(2+b, x)}{n^2}
+\ge \frac{xb}{12 n^2 (1+y)}
+= \frac{1}{12}\left(\frac{b}{n}\right)^2 \frac{1 - m/n}{1 + mb/n}
+= \frac{\rAudit(b)}{12} = R.
+\]
+Thus $\Phi(m, n-b, b, 1, 1) \ge 0$, implying $\mathcal{C}_m(\psi; n-b, b, 1, 1) \ge 0$, and Lemma~\ref{lem:urn-adaptive}(3) completes the proof.
+\end{proof}
+
+Combining Propositions~\ref{prop:upper} and~\ref{prop:hard} with Lemmas~\ref{lem:bias-floor} and~\ref{lem:embedding} proves Theorem~\ref{thm:main}.
+
+\begin{remark}[Auxiliary Identities in the Proof File]
+The file \texttt{proofs/CS-H-CI-0089.whole.lean} also contains three standalone algebraic lemmas in the \texttt{Audit} namespace---\texttt{diag}, \texttt{products}, and \texttt{gap}---reflecting intermediate exploratory analysis alongside the \texttt{Audit.exactRisk} theorem used in Lemma~\ref{lem:terminal}. They do not affect the theorem statement or main dependency chain.
+\end{remark}
+
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+
+The statement module \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0089} (contributed by Bin Huang, \texttt{@benny108}, in PR~\#1441) and solution \texttt{proofs/CS-H-CI-0089.whole.lean} (1{,}788 lines, PR~\#1545, squash-merged in commit \texttt{da58b50af13e5c107e64f39c2a9ff704fc5f44b6}) were checked under Lean~4 \texttt{v4.36.0} using Lean~FRO's authoritative multi-kernel comparator pipeline (\texttt{lake comparator --paranoid}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID / Catalogue Key & \texttt{CS-H-CI-0089} / \texttt{C11} (Causal Inference) \\
+Track / Status & \texttt{whole} / \texttt{solved} \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0089.OpenProblem} \\
+Proof File & \texttt{proofs/CS-H-CI-0089.whole.lean} (1{,}788 lines) \\
+Formalization Module & \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0089} (PR~\#1441) \\
+Solution PR / Merge Commit & PR~\#1545 / \texttt{da58b50af13e5c107e64f39c2a9ff704fc5f44b6} \\
+Verified PR Head Commit & \texttt{1f726eb17d7422f42bdfa334e1208953ff3a17dd} \\
+Lean Toolchain & \texttt{leanprover/lean4:v4.36.0} \\
+Permitted Axioms Reported & \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound} \\
+Actions Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207941544}{\texttt{runs/52207941544}} (status: \texttt{success}) \\
+Problem Sponsor(s) & None registered \\
+\bottomrule
+\end{tabular}
+\caption{Authoritative verification record for \texttt{CS-H-CI-0089} (\texttt{whole}).}\label{tab:audit}
+\end{table}
+
+\paragraph{Multi-Kernel Acceptance.}
+In GitHub Actions run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207941544}{\texttt{52207941544}}, the comparator built both \texttt{ComparatorChallenge} and \texttt{ComparatorSolution} with matching exported constant sets, confirmed that \texttt{BR.solution} depends solely on \texttt{[propext, Classical.choice, Quot.sound]}, and verified the solution with zero errors across all six independent kernels:
+\begin{itemize}
+  \item \texttt{Lean paranoid kernel}: accepted;
+  \item \texttt{lean4lean}: accepted (6{,}338 declarations checked);
+  \item \texttt{nanoda}: accepted;
+  \item \texttt{con-leche}: accepted (6{,}337 declarations, \texttt{--verified});
+  \item \texttt{con-ron}: accepted (6{,}337 declarations, \texttt{--verified});
+  \item \texttt{Lean default kernel}: accepted (\emph{``Your solution is okay!''}).
+\end{itemize}
+
+\paragraph{Provenance and Attribution.}
+Proof, solution, and Lean~4 problem formalization were authored by Bin Huang (\texttt{@benny108}; PR~\#1545 and PR~\#1441), with OpenAI Codex disclosed as an assisting tool (no AI authorship). The underlying open problem originated in the Boundless Research Open Problems Catalogue (contact email: \texttt{boundlessresearchteam@gmail.com}). No external sponsor or bounty is registered for \texttt{CS-H-CI-0089}. Under \texttt{AGENTS.txt}~\S8, publication of this technical report does not supersede or diminish the contributor's primary author, inventor, or creator standing.
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}

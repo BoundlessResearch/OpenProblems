@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 294"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 303"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 304"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,370 problems · 2,879 Lean 4 stated (53.6%) · 294 merged proofs · 303 preprints · 370 curated bundles · 269 `.lean` modules
+**Overall:** 5,370 problems · 2,879 Lean 4 stated (53.6%) · 294 merged proofs · 304 preprints · 370 curated bundles · 269 `.lean` modules
 
 **Status breakdown:** 4,879 open · 112 partial · 153 claimed · 46 known · 91 solved · 86 refuted · 3 retired
 
@@ -110,11 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**294 community-verified proof(s) merged** · **91** solved · **112** partial · **86** refuted · **303** PDF preprint(s)
+**294 community-verified proof(s) merged** · **91** solved · **112** partial · **86** refuted · **304** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-CI-0089`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0089) | Joint rate for text-based effects with error-prone treatment representation and outcome annota… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0089.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207941544) |
+| [`CS-H-CI-0089`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0089) | Joint rate for text-based effects with error-prone treatment representation and outcome annota… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0089.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207941544) · [PDF](preprints/CS-H-CI-0089-Joint-Minimax-Rates-Text-Effects-Representation-Annotation-Errors-December-28-2026/article.pdf) |
 | [`CS-H-CI-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0086) | Minimax rate for a latent text treatment feature | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0086.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207952108) |
 | [`CS-H-CI-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0100) | Transportability of causal effects estimated on synthetic data | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0100.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207924162) |
 | [`CS-H-CI-0098`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0098) | Deciding the knowledge / reasoning / prior decomposition of LLM causal ability | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0098.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207899639) |
