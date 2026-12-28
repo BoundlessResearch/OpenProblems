@@ -52,7 +52,7 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 461 | 438 | 213 | `█████░░░░░` 46.2% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 374 | 351 | 220 | `██████░░░░` 58.8% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 326 | 295 | 125 | `████░░░░░░` 38.3% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 325 | 294 | 125 | `████░░░░░░` 38.5% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,776 | 1,647 | 966 | `█████░░░░░` 54.4% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 620 | 558 | 184 | `███░░░░░░░` 29.7% |
@@ -60,7 +60,7 @@
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 235 | 184 | 127 | `█████░░░░░` 54.0% |
 | `math.NT` Number theory | Mathematics | 2 | 200 | 175 | 183 | `█████████░` 91.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 226 | 202 | 146 | `██████░░░░` 64.6% |
-| `math.GE` Geometry | Mathematics | 1 | 125 | 113 | 98 | `████████░░` 78.4% |
+| `math.GE` Geometry | Mathematics | 1 | 126 | 114 | 98 | `████████░░` 77.8% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 168 | 142 | 128 | `████████░░` 76.2% |
 | `math.AL` Algebra | Mathematics | 1 | 111 | 97 | 92 | `████████░░` 82.9% |
 
