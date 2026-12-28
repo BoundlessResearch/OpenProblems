@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 294"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 309"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 313"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,373 problems · 2,884 Lean 4 stated (53.7%) · 294 merged proofs · 309 preprints · 373 curated bundles · 274 `.lean` modules
+**Overall:** 5,373 problems · 2,884 Lean 4 stated (53.7%) · 294 merged proofs · 313 preprints · 373 curated bundles · 274 `.lean` modules
 
 **Status breakdown:** 4,882 open · 112 partial · 153 claimed · 46 known · 91 solved · 86 refuted · 3 retired
 
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**294 community-verified proof(s) merged** · **91** solved · **112** partial · **86** refuted · **309** PDF preprint(s)
+**294 community-verified proof(s) merged** · **91** solved · **112** partial · **86** refuted · **313** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -118,8 +118,8 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-CI-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0086) | Minimax rate for a latent text treatment feature | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0086.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207952108) · [PDF](preprints/CS-H-CI-0086-Minimax-Risk-Rate-Latent-Text-Treatment-Feature-December-28-2026/article.pdf) |
 | [`CS-H-CI-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0100) | Transportability of causal effects estimated on synthetic data | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0100.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207924162) · [PDF](preprints/CS-H-CI-0100-Sharp-Duality-Bounds-Vertex-Attainment-Transporting-Causal-Effects-Synthetic-Data-December-28-2026/article.pdf) |
 | [`CS-H-CI-0098`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0098) | Deciding the knowledge / reasoning / prior decomposition of LLM causal ability | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0098.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207899639) · [PDF](preprints/CS-H-CI-0098-Exact-Audit-Complexity-Factor-Decomposition-Confounder-Judgments-Causal-Evaluations-December-28-2026/article.pdf) |
-| [`MATH-AL-ALGB-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0090) | Do multiranks determine the linearization of a persistence set over a finite poset (Thomas's m… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0090/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203879710) |
-| [`MATH-AN-AN-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0083) | For $r>2$, do the Grafakos–Park Sobolev conditions suffice for multilinear Hörmander multiplie… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0083/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203898639) |
+| [`MATH-AL-ALGB-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0090) | Do multiranks determine the linearization of a persistence set over a finite poset (Thomas's m… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0090/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203879710) · [PDF](preprints/MATH-AL-ALGB-0090-Refutation-Thomas-Multirank-Conjecture-Star-Poset-December-28-2026/article.pdf) |
+| [`MATH-AN-AN-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0083) | For $r>2$, do the Grafakos–Park Sobolev conditions suffice for multilinear Hörmander multiplie… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0083/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203898639) · [PDF](preprints/MATH-AN-AN-0083-Refutation-Grafakos-Park-Sobolev-Conditions-Large-R-December-28-2026/article.pdf) |
 | [`CS-H-CI-0099`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0099) | Quantifying LLM causal capability: knowledge, reasoning and prior | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0099.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52200439017) · [PDF](preprints/CS-H-CI-0099-Separating-Knowledge-Reasoning-Prior-Causal-Question-Answering-December-28-2026/article.pdf) |
 | [`CS-A-DIST-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0020) | Constant-round short ID generation by anonymous broadcast near the threshold, unknown p | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0020/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52198003934) · [PDF](preprints/CS-A-DIST-0020-Impossibility-Constant-Round-Short-Anonymous-Identifiers-Unknown-Density-December-28-2026/article.pdf) |
 | [`CS-J-CB-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0033) | Is the singular locus of the $n$-compartment catenary model given by $a_{12}^{n-1}\prod_{j=2}^… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0033/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52193909092) · [PDF](preprints/CS-J-CB-0033-Exact-Monomial-Formula-Singular-Locus-Catenary-Model-December-28-2026/article.pdf) |

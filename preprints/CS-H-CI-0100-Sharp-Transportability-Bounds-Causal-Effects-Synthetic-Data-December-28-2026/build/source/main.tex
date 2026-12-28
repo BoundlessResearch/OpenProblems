@@ -1,0 +1,382 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,enumitem}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\B}{\mathbb{B}}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\newcommand{\pos}[1]{\bigl(#1\bigr)_+}
+\DeclareMathOperator{\total}{total}
+\DeclareMathOperator{\law}{law}
+\DeclareMathOperator{\inGroup}{inGroup}
+\DeclareMathOperator{\valid}{valid}
+\DeclareMathOperator{\calibrated}{calibrated}
+\DeclareMathOperator{\mix}{mix}
+\DeclareMathOperator{\atom}{atom}
+\DeclareMathOperator{\contrast}{contrast}
+\DeclareMathOperator{\bias}{bias}
+\DeclareMathOperator{\price}{price}
+\DeclareMathOperator{\penaltyop}{penalty}
+\DeclareMathOperator{\cert}{certificate}
+\DeclareMathOperator{\spend}{spend}
+
+\title{Sharp Dual-Certificate Transportability Bounds for Causal Treatment Effects Estimated from Synthetic Data under Distribution Shift}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution \& Provenance.}
+Proof author: Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex.
+Formalization author: Community formalization by Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex (\texttt{Boundless.Problems.Curated.CS\_H\_CI\_0100}).
+Problem sponsor: none registered for \texttt{CS-H-CI-0100}.
+Verification and report compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}), verified by the cloud Lean~4 Comparator (\url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207924162}).
+This technical report is a platform archival summary of a machine-verified resolution and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the contributing author(s) in any subsequent publication, patent, or derivative work.}}
+\date{December 28, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large Language Models (LLMs) are increasingly used to synthesize counterfactual outcomes and augment observational datasets for estimating Average Treatment Effects (ATE) and Conditional Average Treatment Effects (CATE). Yet existing literature offers mostly qualitative checklists of synthetic-data pitfalls without a sharp transportability theorem quantifying how synthetic estimation error propagates to a real target population under simultaneous outcome-calibration error and target covariate shift. We present a complete, Lean~4--verified solution to problem \texttt{CS-H-CI-0100} establishing exact, attainable, minimax dual-certificate transportability bounds over finite pre-treatment text-profile strata. Given a source calibration law $s$, a target subpopulation mask $G$, a nominal target law $q$ subject to $\alpha$-contamination $w(v) = (1-\alpha)q + \alpha v$ ($v \in \Delta(G)$), a synthetic outcome surface $m \in [0,1]^{\B \times [n]}$, and arm-wise $L^1(s)$ calibration budgets $\varepsilon_b$, we prove that the exact worst-case signed transport bias $B^*$ is attained at an in-group vertex $j^* \in G$ and an explicit calibrated surface $y^*$, and equals the finite minimax dual value $\max_{j \in G} \min_{r, t \in \mathcal{R}(w^{(j)})} \cert(d, \hat\tau, b, j, r, t)$, where $\mathcal{R}(w) = \{0\} \cup \{w_i / s_i : s_i > 0\}$ is the finite set of density-ratio shadow prices. The proof reduces strong duality to a constructive fractional-knapsack threshold theorem over $\Q$, yielding exact rational certificates with zero duality gap and zero division by zero on zero-source strata.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+\subsection{Causal Effect Estimation on Synthetic Data and the Transportability Gap}
+Recent applied causal inference workflows increasingly rely on Large Language Models to generate synthetic survey respondents, simulated counterfactual outcomes, or text-conditioned potential outcome tables~\cite{Argyle2023,Long2023}. While synthetic augmentation reduces data-collection cost, two distinct error mechanisms threaten the validity of any resulting treatment-effect estimate $\hat\tau$ when transported to a real target population (or subpopulation $G$):
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Outcome-surface miscalibration}: Even when an LLM's synthetic potential outcomes $m(b, i) \in [0,1]$ (for treatment arm $b \in \{\mathrm{false}, \mathrm{true}\}$ and pre-treatment text profile $i \in \{1,\dots,n\}$) are audited on a source calibration sample with law $s$, calibration only constrains the source-weighted $L^1$ discrepancy $\sum_{i=1}^n s_i \abs{y(b, i) - m(b, i)} \le \varepsilon_b$, leaving pointwise errors unconstrained on strata with small or zero source mass $s_i$.
+  \item \textbf{Target covariate shift and text--data contamination}: The real target population law $w$ over text profiles within subpopulation $G$ may differ from the source law $s$ (requiring importance reweighting $w_i / s_i$) and may itself be misspecified relative to a nominal target law $q$, modeled as an $\alpha$-contaminated mixture $w(v) = (1-\alpha)q + \alpha v$ for an arbitrary distribution $v$ supported on $G$ (Huber contamination~\cite{Huber1964}).
+\end{enumerate}
+
+Prior studies (such as Sprague et al.~\cite{Sprague2024} and Long et al.~\cite{Long2023}) documented empirical failure modes of LLM-synthesized reasoning and data, but did not establish a sharp transportability theorem bounding the worst-case bias of ATE/CATE estimates under simultaneous outcome miscalibration and target distribution misspecification.
+
+\subsection{Summary of Main Contribution}
+Problem \texttt{CS-H-CI-0100} asks for sharp bias bounds transporting causal treatment effects estimated on synthetic data to the real target population under text--data distribution misspecification. We present the complete, machine-verified resolution (authored by Bin Huang, \texttt{@benny108}, assisted by OpenAI Codex), which proves that the worst-case signed transport bias $B^*$ admits an \emph{exact}, \emph{attainable}, \emph{finitely computable} minimax dual characterization:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Exact primal attainment}: Both upper ($b = \mathrm{true}$) and lower ($b = \mathrm{false}$) worst-case biases are attained simultaneously by an extreme point $v^* = e_{j^*}$ ($j^* \in G$) of the contamination simplex and an explicit calibrated true outcome surface $y^*$ constructed via fractional-knapsack thresholding.
+  \item \textbf{Exact finite-price dual certificate}: For every in-group vertex $j \in G$, the dual minimum is attained at a pair of shadow prices $(r, t)$ drawn from the finite candidate set $\mathcal{R}(w^{(j)}) = \{0\} \cup \{w^{(j)}_i / s_i : s_i > 0\}$ of cardinality at most $n + 1$.
+  \item \textbf{Graceful handling of positivity violations}: Strata with $s_i = 0$ (complete lack of source overlap) require no division and automatically contribute their full uncalibrated capacity $(1 - m(b,i)) w_i$ or $m(\neg b,i) w_i$ to the penalty term.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Comparison between classical causal transportability and the sharp dual-certificate framework of \texttt{CS-H-CI-0100}.}
+\label{tab:transport-compare}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Framework & Source--Target Overlap & Outcome Error Model & Guarantee Type \\
+\midrule
+Bareinboim--Pearl~\cite{BareinboimPearl2016} & Exact positivity & Exact identification & Point identification \\
+Classical IPW / sensitivity & Bounded density ratio & Uniform $L^\infty$ error & Conservative upper bound \\
+\texttt{CS-H-CI-0100} (This work) & Allows $s_i = 0$ strata & $L^1(s)$ calibration + $\alpha$-shift & \textbf{Sharp attainable minimax} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+
+We work in the exact rational-arithmetic formalization \texttt{Boundless.Curated.CS\_H\_CI\_0100} over $n \in \N$ discrete pre-treatment text-profile strata $\mathrm{Fin}\,n$. For $f : \mathrm{Fin}\,n \to \Q$, write $\total(f) = \sum_{i \in \mathrm{Fin}\,n} f_i$. Call $x \in \Q$ \emph{unit} if $0 \le x \le 1$, and call $w : \mathrm{Fin}\,n \to \Q$ a \emph{probability law} ($\law(w)$) if $w_i \ge 0$ for all $i$ and $\total(w) = 1$.
+
+\begin{definition}[Synthetic Transportability Study]
+A \emph{study} $d \in \texttt{Study}\,n$ consists of:
+\begin{itemize}[leftmargin=2em]
+  \item a source calibration law $s = d.\mathrm{source} : \mathrm{Fin}\,n \to \Q$;
+  \item a target subpopulation indicator $G = d.\mathrm{group} : \mathrm{Fin}\,n \to \B$ (where $G \equiv \mathrm{true}$ yields ATE and a proper subset yields CATE);
+  \item a nominal target law $q = d.\mathrm{nominal} : \mathrm{Fin}\,n \to \Q$ supported on $G$ ($\inGroup(d, q)$: $\law(q)$ and $G(i) = \mathrm{false} \implies q_i = 0$);
+  \item a synthetic outcome surface $m = d.\mathrm{generated} : \B \to \mathrm{Fin}\,n \to \Q$ with $m(b, i) \in [0,1]$;
+  \item arm-wise calibration budgets $\varepsilon_b = d.\mathrm{budget}(b) \in [0,1]$ for $b \in \B$;
+  \item a target contamination level $\alpha = d.\mathrm{contamination} \in [0,1]$.
+\end{itemize}
+A study is \emph{valid} ($\valid(d)$) if $\law(s)$, $\inGroup(d, q)$, and all $m(b,i), \varepsilon_b, \alpha \in [0,1]$.
+\end{definition}
+
+\begin{definition}[Calibrated Surfaces, Contaminated Target Laws, and Signed Bias]
+A true outcome surface $y : \B \to \mathrm{Fin}\,n \to \Q$ is \emph{calibrated} ($\calibrated(d, y)$) if $y(b, i) \in [0,1]$ for all $b, i$ and
+\[
+\sum_{i=1}^n s_i \abs{y(b, i) - m(b, i)} \le \varepsilon_b \qquad \forall\, b \in \B.
+\]
+For any perturbation law $v$ with $\inGroup(d, v)$, define the $\alpha$-contaminated target law
+\[
+w(v)_i = \mix(d, v)_i = (1 - \alpha) q_i + \alpha v_i.
+\]
+Let $e_j = \atom(j)$ denote the point mass at stratum $j \in \mathrm{Fin}\,n$, and write $w^{(j)} = \mix(d, e_j)$. For a sign $b \in \B$ and an estimate $\hat\tau \in \Q$, the signed contrast and signed transport bias are
+\[
+\contrast(w, y, b) = \sum_{i=1}^n w_i \bigl(y(b, i) - y(\neg b, i)\bigr),
+\qquad
+\bias(d, \hat\tau, b, v, y) = \contrast(w(v), y, b) - \begin{cases} \hat\tau & \text{if } b = \mathrm{true}, \\ -\hat\tau & \text{if } b = \mathrm{false}. \end{cases}
+\]
+Note that $b = \mathrm{true}$ measures $\mathrm{CATE}_{\mathrm{real}} - \hat\tau$ (upper bias), while $b = \mathrm{false}$ measures $\hat\tau - \mathrm{CATE}_{\mathrm{real}}$ (lower bias).
+\end{definition}
+
+\begin{definition}[Candidate Shadow Prices, Penalty, and Dual Certificate]
+For any weight vector $w : \mathrm{Fin}\,n \to \Q$, a rational $r \in \Q$ is a \emph{candidate price} ($\price(d, w, r)$) if
+\[
+r = 0 \quad\lor\quad \exists\, i \in \mathrm{Fin}\,n,\; s_i > 0 \land r = \frac{w_i}{s_i}.
+\]
+Given a capacity vector $c : \mathrm{Fin}\,n \to \Q$ and price $r \in \Q$, define the excess-weight \emph{penalty}
+\[
+\penaltyop(d, w, c, r) = \sum_{i=1}^n c_i \max(0,\, w_i - r s_i).
+\]
+For an in-group vertex $j \in \mathrm{Fin}\,n$ with $w = w^{(j)} = \mix(d, e_j)$ and prices $r, t \in \Q$, the \emph{dual certificate} is
+\begin{align}\label{eq:certificate}
+\cert(d, \hat\tau, b, j, r, t)
+&= \bias(d, \hat\tau, b, e_j, m)
+ + r \varepsilon_b + \penaltyop\bigl(d, w, 1 - m(b, \cdot), r\bigr) \nonumber \\
+&\quad + t \varepsilon_{\neg b} + \penaltyop\bigl(d, w, m(\neg b, \cdot), t\bigr).
+\end{align}
+\end{definition}
+
+\begin{theorem}[Sharp Minimax Transportability Theorem; \texttt{OpenProblem} / \texttt{BR.solution}]\label{thm:ci100-main}
+For every $n \in \N$, every valid study $d \in \texttt{Study}\,n$, every estimate $\hat\tau \in \Q$, and every sign $b \in \B$, there exist an in-group stratum $j^* \in \mathrm{Fin}\,n$, a calibrated outcome surface $y^*$, and an exact rational bound $B^* \in \Q$ such that:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Attainment}: $G(j^*) = \mathrm{true}$, $\calibrated(d, y^*)$, and $\bias(d, \hat\tau, b, e_{j^*}, y^*) = B^*$.
+  \item \textbf{Global Optimality}: For all $v$ with $\inGroup(d, v)$ and all $z$ with $\calibrated(d, z)$, $\bias(d, \hat\tau, b, v, z) \le B^*$.
+  \item \textbf{Vertex Dual Upper Certificates}: For every $i \in \mathrm{Fin}\,n$ with $G(i) = \mathrm{true}$, there exist candidate prices $r, t$ for $w^{(i)}$ such that $\cert(d, \hat\tau, b, i, r, t) \le B^*$.
+  \item \textbf{Exact Minimax Tightness}: For all candidate prices $r, t$ for $w^{(j^*)}$, $B^* \le \cert(d, \hat\tau, b, j^*, r, t)$.
+\end{enumerate}
+In particular, $B^* = \max_{j \in G} \min_{r, t \in \mathcal{R}(w^{(j)})} \cert(d, \hat\tau, b, j, r, t)$.
+\end{theorem}
+
+\section{Proof Strategy and Optimization Geometry}
+
+\subsection{Decoupling into Vertex Linearization and Two Fractional Knapsacks}
+The worst-case signed bias is a bilinear optimization problem over $(v, y) \in \Delta(G) \times \mathcal{Y}_{\mathrm{cal}}$:
+\[
+B^* = \max_{v \in \Delta(G)} \max_{y \in \mathcal{Y}_{\mathrm{cal}}} \bias(d, \hat\tau, b, v, y).
+\]
+Two structural properties collapse this bilinear problem into an exact finite minimax over $\Q$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Affinity in the contamination law $v$}: For any fixed surface $y$, the map $v \mapsto \bias(d, \hat\tau, b, v, y)$ is affine on the simplex $\Delta(G)$, i.e., $\bias(d, \hat\tau, b, v, y) = \sum_{i=1}^n v_i \bias(d, \hat\tau, b, e_i, y)$ (\texttt{affine}). Therefore, the outer maximum over $v \in \Delta(G)$ is always attained at an extreme point $e_j$ ($j \in G$).
+  \item \textbf{Arm-wise fractional knapsack decoupling}: Fixing a vertex $j \in G$ (so $w = w^{(j)}$ is fixed), maximizing $\sum_i w_i (y(b, i) - y(\neg b, i))$ over calibrated $y \in [0,1]^{\B \times [n]}$ decouples cleanly into two independent 1-dimensional fractional knapsack problems:
+  \begin{itemize}
+    \item On arm $b$, we push $y(b, i)$ \emph{upward} by $x_i = y(b, i) - m(b, i) \in [0, 1 - m(b, i)]$ subject to $\sum_i s_i x_i \le \varepsilon_b$, maximizing $\sum_i w_i x_i$.
+    \item On arm $\neg b$, we push $y(\neg b, i)$ \emph{downward} by $z_i = m(\neg b, i) - y(\neg b, i) \in [0, m(\neg b, i)]$ subject to $\sum_i s_i z_i \le \varepsilon_{\neg b}$, maximizing $\sum_i w_i z_i$.
+  \end{itemize}
+\end{enumerate}
+
+\subsection{Fractional-Knapsack Strong Duality Over $\Q$}
+For a single arm with target weights $w_i \ge 0$, source costs $s_i \ge 0$, capacities $c_i \ge 0$, and budget $E \ge 0$, the fractional knapsack problem
+\[
+\max \left\{ \sum_{i=1}^n w_i x_i : 0 \le x_i \le c_i,\; \sum_{i=1}^n s_i x_i \le E \right\}
+\]
+assigns each stratum $i$ with $s_i > 0$ a bang-per-buck density ratio $w_i / s_i$ (and treats $s_i = 0$ strata as having infinite ratio, so they are always filled to capacity $x_i = c_i$ at zero cost). Introducing a single Lagrange multiplier $r \ge 0$ for the budget constraint yields the dual objective
+\[
+D(r) = r E + \sum_{i=1}^n c_i \max(0,\, w_i - r s_i).
+\]
+Because $D(r)$ is piecewise linear and convex in $r \ge 0$ with breakpoints lying strictly inside the finite set $\mathcal{R}(w) = \{0\} \cup \{w_i / s_i : s_i > 0\}$, its global minimum is attained at the threshold price $r^* \in \mathcal{R}(w)$ where the cumulative cost of strictly higher-ratio strata first fits inside $E$. Filling all strata with $w_i > r^* s_i$ to capacity $c_i$ and filling tied strata ($w_i = r^* s_i$) uniformly by the rational fraction $u = (E - A)/B \in [0,1]$ saturates the complementary slackness conditions identically over $\Q$!
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Pointwise Inequality and Weak Duality}
+\begin{lemma}[Pointwise Lagrangian Inequality; \texttt{pointBound}]\label{lem:pointBound}
+Let $w, s, r, c, D \ge 0$ in $\Q$ and let $x \in \Q$ satisfy $x \le c$ and $x \le D$. Then
+\[
+w x \le r (s D) + c \max(0,\, w - r s).
+\]
+\end{lemma}
+\begin{proof}
+If $w - r s \ge 0$, then $\max(0, w - r s) = w - r s$, so using $x \le D$ and $x \le c$,
+\[
+w x = r s x + (w - r s) x \le r s D + (w - r s) c = r (s D) + c \max(0, w - r s).
+\]
+If $w - r s < 0$, then $w < r s$ and $\max(0, w - r s) = 0$; since $w \ge 0$ and $D \ge 0$,
+\[
+w x \le w D \le r s D = r (s D) + c \cdot 0. \qedhere
+\]
+\end{proof}
+
+\begin{proposition}[Vertex Weak Duality; \texttt{weakDual}]\label{prop:weakDual}
+Let $d$ be valid, $j \in \mathrm{Fin}\,n$, $y$ be calibrated, and $r, t$ be candidate prices for $w = w^{(j)}$. Then
+\[
+\bias(d, \hat\tau, b, e_j, y) \le \cert(d, \hat\tau, b, j, r, t).
+\]
+\end{proposition}
+\begin{proof}
+Every candidate price satisfies $r, t \ge 0$ (\texttt{pricePos}) because $w_i \ge 0$ (\texttt{weights}) and $s_i > 0$ whenever $r = w_i / s_i$. For each stratum $i$, apply Lemma~\ref{lem:pointBound} twice:
+\begin{itemize}[leftmargin=2em]
+  \item With $x = y(b, i) - m(b, i)$, $c = 1 - m(b, i) \ge 0$, and $D = \abs{y(b, i) - m(b, i)}$, obtaining $w_i (y(b, i) - m(b, i)) \le r s_i \abs{y(b,i) - m(b,i)} + (1 - m(b,i)) \max(0, w_i - r s_i)$.
+  \item With $x = m(\neg b, i) - y(\neg b, i)$, $c = m(\neg b, i) \ge 0$, and $D = \abs{y(\neg b, i) - m(\neg b, i)}$, obtaining $w_i (m(\neg b, i) - y(\neg b, i)) \le t s_i \abs{y(\neg b,i) - m(\neg b,i)} + m(\neg b,i) \max(0, w_i - t s_i)$.
+\end{itemize}
+Adding the two inequalities and adding $w_i (m(b,i) - m(\neg b,i))$ to both sides, summing over $i \in \mathrm{Fin}\,n$ (\texttt{mono}, \texttt{plus}, \texttt{mult}), and applying the calibration bounds $\sum_i s_i \abs{y(b,i) - m(b,i)} \le \varepsilon_b$ and $\sum_i s_i \abs{y(\neg b,i) - m(\neg b,i)} \le \varepsilon_{\neg b}$ (scaled by $r, t \ge 0$) yields $\bias(d, \hat\tau, b, e_j, y) \le \cert(d, \hat\tau, b, j, r, t)$.
+\end{proof}
+
+\subsection{Affinity in $v$ and Global Robust Upper Bound}
+\begin{lemma}[Simplex Affinity and Robust Bound; \texttt{affine}, \texttt{robustBound}]\label{lem:robust}
+For any valid study $d$, any $v$ with $\inGroup(d, v)$, and any calibrated $y$:
+\begin{enumerate}[leftmargin=2em]
+  \item $\bias(d, \hat\tau, b, v, y) = \sum_{i=1}^n v_i\, \bias(d, \hat\tau, b, e_i, y)$.
+  \item If for every $i \in G$ there exist candidate prices $r, t$ for $w^{(i)}$ with $\cert(d, \hat\tau, b, i, r, t) \le B$, then $\bias(d, \hat\tau, b, v, y) \le B$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Setting $F_i = y(b,i) - y(\neg b,i)$ and $c_0 = (1-\alpha)\sum_i q_i F_i - \sigma(b)\hat\tau$, we have $\bias(d, \hat\tau, b, u, y) = c_0 + \alpha \sum_i u_i F_i$. In particular, $\bias(d, \hat\tau, b, e_i, y) = c_0 + \alpha F_i$ (\texttt{single}). Multiplying by $v_i$ and summing using $\sum_i v_i = 1$ gives Part~(1). For Part~(2), every $i \notin G$ has $v_i = 0$, while every $i \in G$ has $v_i \ge 0$ and $\bias(d, \hat\tau, b, e_i, y) \le \cert(d, \hat\tau, b, i, r, t) \le B$ by Proposition~\ref{prop:weakDual}; summing yields $\bias(d, \hat\tau, b, v, y) \le B \sum_i v_i = B$.
+\end{proof}
+
+\subsection{Constructive Fractional-Knapsack Strong Duality}
+For fixed $w, c \ge 0$ and price $r \in \Q$, define the strictly profitable allocation $\mathrm{full}(r)_i = c_i \cdot \mathbf{1}[r s_i < w_i]$ and the tied allocation $\mathrm{ties}(r)_i = c_i \cdot \mathbf{1}[r s_i = w_i]$, with total calibration cost $\spend(d, x) = \sum_{i=1}^n s_i x_i$.
+
+\begin{lemma}[Optimal Threshold Price; \texttt{threshold}]\label{lem:threshold}
+Let $d$ be valid, $w_i, c_i \ge 0$, and $E \ge 0$. There exists a candidate price $r \in \mathcal{R}(w)$ such that
+\[
+\spend(d, \mathrm{full}(r)) \le E
+\qquad\text{and}\qquad
+\Bigl(r = 0 \;\lor\; E \le \spend(d, \mathrm{full}(r)) + \spend(d, \mathrm{ties}(r))\Bigr).
+\]
+\end{lemma}
+\begin{proof}
+Since $\mathcal{R}(w)$ is finite (at most $n+1$ elements), let $m = \max \mathcal{R}(w)$ (\texttt{bestPrice}). At price $m$, every stratum $i$ with $s_i > 0$ satisfies $w_i / s_i \le m$, so $m s_i \ge w_i$, hence $\mathrm{full}(m)_i = 0$ on all $s_i > 0$ strata; thus $\spend(d, \mathrm{full}(m)) = 0 \le E$. Therefore the feasible price set $\{r \in \mathcal{R}(w) : \spend(d, \mathrm{full}(r)) \le E\}$ is nonempty.
+
+Let $r^*$ be the \emph{smallest} feasible price in $\mathcal{R}(w)$ (maximizing $-r$ via \texttt{bestPrice}). If $r^* = 0$, we are done. If $r^* > 0$, let $s^* = \max \{p \in \mathcal{R}(w) : p < r^*\}$ be the immediately preceding candidate price (nonempty since $0 \in \mathcal{R}(w)$ and $0 < r^*$). By minimality of $r^*$, $\spend(d, \mathrm{full}(s^*)) > E$. On the other hand, for every stratum $i$ with $s_i > 0$, if $s^* s_i < w_i$, then $w_i / s_i > s^*$, which by maximality of $s^*$ forces $w_i / s_i \ge r^*$, i.e., $r^* s_i \le w_i$. Thus $\mathrm{full}(s^*)_i \le \mathrm{full}(r^*)_i + \mathrm{ties}(r^*)_i$ for all $s_i > 0$, yielding
+\[
+E < \spend(d, \mathrm{full}(s^*)) \le \spend(d, \mathrm{full}(r^*)) + \spend(d, \mathrm{ties}(r^*)). \qedhere
+\]
+\end{proof}
+
+\begin{proposition}[Tight Knapsack Allocation; \texttt{fraction}, \texttt{tight}]\label{prop:tight}
+Under the hypotheses of Lemma~\ref{lem:threshold}, there exist a candidate price $r \in \mathcal{R}(w)$ and an allocation $x : \mathrm{Fin}\,n \to \Q$ satisfying $0 \le x_i \le c_i$, $\spend(d, x) \le E$, and exact strong duality:
+\[
+\sum_{i=1}^n w_i x_i = r E + \penaltyop(d, w, c, r).
+\]
+\end{proposition}
+\begin{proof}
+Let $r \in \mathcal{R}(w)$ be the threshold price from Lemma~\ref{lem:threshold}, and set $A = \spend(d, \mathrm{full}(r)) \le E$ and $B = \spend(d, \mathrm{ties}(r))$. By \texttt{fraction}, choose $u \in [0, 1]$ by setting $u = 0$ if $r = 0 \lor A = E$, and $u = (E - A)/B$ otherwise (well-defined since $A < E \le A + B \implies B > 0$). Then $A + u B \le E$ and $r(A + u B) = r E$.
+
+Define $x_i = \mathrm{full}(r)_i + u \cdot \mathrm{ties}(r)_i$. Because the strict ($r s_i < w_i$) and tied ($r s_i = w_i$) indicators are disjoint and $u \in [0,1]$, we have $0 \le x_i \le c_i$ and $\spend(d, x) = A + u B \le E$. Finally, check each stratum $i$ verbatim:
+\begin{itemize}[leftmargin=2em]
+  \item If $r s_i < w_i$: $x_i = c_i$, so $w_i x_i = r s_i c_i + c_i (w_i - r s_i) = r s_i x_i + c_i \max(0, w_i - r s_i)$.
+  \item If $r s_i = w_i$: $x_i = u c_i$, so $w_i x_i = r s_i x_i + 0 = r s_i x_i + c_i \max(0, w_i - r s_i)$.
+  \item If $r s_i > w_i$: $x_i = 0$, so $w_i x_i = 0 = r s_i x_i + c_i \max(0, w_i - r s_i)$.
+\end{itemize}
+Summing over $i$ and using $r \cdot \spend(d, x) = r(A + u B) = r E$ gives $\sum_i w_i x_i = r E + \penaltyop(d, w, c, r)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:ci100-main} (\texttt{vertex}, \texttt{occupied}, \texttt{solved})]
+For every $j \in \mathrm{Fin}\,n$, apply Proposition~\ref{prop:tight} to arm $b$ with capacities $c_i = 1 - m(b,i)$ and budget $\varepsilon_b$ (producing $(r_j, x^{(j)})$), and to arm $\neg b$ with capacities $c_i = m(\neg b, i)$ and budget $\varepsilon_{\neg b}$ (producing $(t_j, z^{(j)})$). Define $y^{(j)}(b, i) = m(b,i) + x^{(j)}_i$ and $y^{(j)}(\neg b, i) = m(\neg b, i) - z^{(j)}_i$. Then $y^{(j)} \in [0,1]^{\B \times [n]}$ is calibrated and attains exact equality $\bias(d, \hat\tau, b, e_j, y^{(j)}) = \cert(d, \hat\tau, b, j, r_j, t_j)$ (\texttt{vertex}).
+
+Since $\inGroup(d, q)$ and $\total(q) = 1$, $G$ must be nonempty (\texttt{occupied}). Choose $j^* \in G$ maximizing $\mathrm{value}(i) = \bias(d, \hat\tau, b, e_i, y^{(i)})$ over the finite set $\{i : G(i) = \mathrm{true}\}$ (\texttt{best}), and set $B^* = \mathrm{value}(j^*)$ and $y^* = y^{(j^*)}$. Then:
+\begin{itemize}[leftmargin=2em]
+  \item Attainment holds by construction: $G(j^*) = \mathrm{true}$, $\calibrated(d, y^*)$, and $\bias(d, \hat\tau, b, e_{j^*}, y^*) = B^*$.
+  \item For every $i \in G$, $\cert(d, \hat\tau, b, i, r_i, t_i) = \mathrm{value}(i) \le B^*$, giving the vertex dual upper certificates.
+  \item By Lemma~\ref{lem:robust}(2), $\bias(d, \hat\tau, b, v, z) \le B^*$ for all in-group $v$ and calibrated $z$.
+  \item By Proposition~\ref{prop:weakDual}, $B^* = \bias(d, \hat\tau, b, e_{j^*}, y^*) \le \cert(d, \hat\tau, b, j^*, r, t)$ for all candidate prices $r, t$ of $w^{(j^*)}$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Worked Numerical Example: Three-Stratum Synthetic Transport}
+Consider $n = 3$ text-profile strata with source calibration law $s = (0.5, 0.5, 0)$ (stratum $3$ has zero source overlap!), target group $G = \{1, 2, 3\}$, nominal target law $q = (0.2, 0.6, 0.2)$, contamination $\alpha = 0.25$, synthetic outcomes $m(\mathrm{true}, \cdot) = (0.6, 0.4, 0.5)$ and $m(\mathrm{false}, \cdot) = (0.2, 0.3, 0.5)$, calibration budgets $\varepsilon_{\mathrm{true}} = \varepsilon_{\mathrm{false}} = 0.1$, and synthetic estimate $\hat\tau = 0.14$. Table~\ref{tab:ci100-worked} evaluates the exact vertex certificates for upper bias ($b = \mathrm{true}$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact vertex minimax computation for upper bias ($b = \mathrm{true}$) on a 3-stratum study with a zero-overlap stratum ($s_3 = 0$).}
+\label{tab:ci100-worked}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Vertex $j$ & Target law $w^{(j)}$ & Candidate prices $\mathcal{R}(w^{(j)})$ & Optimal $(r^*, t^*)$ & Nominal bias & Exact $\cert = B_j$ \\
+\midrule
+$1$ & $(0.40, 0.45, 0.15)$ & $\{0, 0.8, 0.9\}$ & $(0.9, 0.8)$ & $+0.065$ & $0.065 + 0.165 + 0.155 = 0.385$ \\
+$2$ & $(0.15, 0.70, 0.15)$ & $\{0, 0.3, 1.4\}$ & $(1.4, 1.4)$ & $-0.010$ & $-0.010 + 0.215 + 0.215 = 0.420$ \\
+$3$ & $(0.15, 0.45, 0.40)$ & $\{0, 0.3, 0.9\}$ & $(0.9, 0.9)$ & $-0.035$ & $-0.035 + 0.290 + 0.290 = \mathbf{0.545}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the maximizing vertex $j^* = 3$, the zero-overlap stratum ($s_3 = 0$) carries weight $w^{(3)}_3 = 0.40$ and contributes $0.40 \times 0.5 = 0.20$ uncalibrated bias on each arm, plus $0.9 \times 0.1 = 0.09$ calibrated transport error from stratum $2$ ($w_2/s_2 = 0.9$), yielding $B^* = 0.545$, which is simultaneously attained by $y^*(\mathrm{true}) = (0.6, 0.6, 1.0)$ and $y^*(\mathrm{false}) = (0.2, 0.1, 0.0)$!
+
+
+\subsection{Two-Sided Interval Construction and Contamination Sensitivity Analysis}
+Applying Theorem~\ref{thm:ci100-main} twice---once with $b = \mathrm{true}$ to obtain the sharp upper bias $B^*_{\mathrm{up}} = \max_{v, y} (\mathrm{CATE}_{\mathrm{real}}(v, y) - \hat\tau)$ and once with $b = \mathrm{false}$ to obtain the sharp lower bias $B^*_{\mathrm{lo}} = \max_{v, y} (\hat\tau - \mathrm{CATE}_{\mathrm{real}}(v, y))$---yields the exact sharp partial-identification interval for the real target population treatment effect:
+\[
+\mathrm{CATE}_{\mathrm{real}} \in \bigl[\hat\tau - B^*_{\mathrm{lo}},\; \hat\tau + B^*_{\mathrm{up}}\bigr].
+\]
+Crucially, both endpoints are independently attained by calibrated surfaces and in-group contamination vertices, so no narrower interval can be valid without additional structural assumptions.
+
+In our three-stratum worked example ($s = (0.5, 0.5, 0)$, $q = (0.2, 0.6, 0.2)$, $m(\mathrm{true}) = (0.6, 0.4, 0.5)$, $m(\mathrm{false}) = (0.2, 0.3, 0.5)$, $\varepsilon_{\mathrm{true}} = \varepsilon_{\mathrm{false}} = 0.1$, $\hat\tau = 0.14$), let us also compute the exact lower-bias bound ($b = \mathrm{false}$) at $\alpha = 0.25$ and trace how the sharp interval widens as target contamination $\alpha$ increases from $0$ (no covariate shift beyond nominal $q$) to $1$ (completely unknown target law in $G$).
+
+At $b = \mathrm{false}$, the capacities swap roles: on arm $\mathrm{false}$ we push $y(\mathrm{false}, i)$ \emph{upward} with capacity $1 - m(\mathrm{false}, i) = (0.8, 0.7, 0.5)$, while on arm $\mathrm{true}$ we push $y(\mathrm{true}, i)$ \emph{downward} with capacity $m(\mathrm{true}, i) = (0.6, 0.4, 0.5)$. At the maximizing vertex $j^* = 3$ ($w^{(3)} = (0.15, 0.45, 0.40)$), the nominal lower bias is $\hat\tau - \sum_i w^{(3)}_i(m(\mathrm{true},i) - m(\mathrm{false},i)) = 0.14 - 0.105 = +0.035$. With optimal prices $(r^*, t^*) = (0.9, 0.9)$, stratum $3$ ($s_3 = 0$) contributes $0.40 \times 0.5 = 0.20$ on each arm and stratum $2$ contributes $0.9 \times 0.1 = 0.09$ on each arm, yielding
+\[
+B^*_{\mathrm{lo}} = 0.035 + 0.290 + 0.290 = 0.615,
+\]
+attained by $y^*_{\mathrm{lo}}(\mathrm{true}) = (0.6, 0.2, 0.0)$ and $y^*_{\mathrm{lo}}(\mathrm{false}) = (0.2, 0.5, 1.0)$. Thus the exact sharp identification interval at $\alpha = 0.25$ is $[-0.475,\; +0.685]$. Table~\ref{tab:ci100-alpha} tracks both bounds across $\alpha \in \{0, 0.25, 0.5, 1.0\}$.
+
+\begin{table}[ht]
+\centering
+\caption{Sensitivity of the exact sharp identification interval $[\hat\tau - B^*_{\mathrm{lo}}, \hat\tau + B^*_{\mathrm{up}}]$ to target contamination $\alpha$ in the three-stratum example ($\hat\tau = 0.14$, $\varepsilon_{\mathrm{true}} = \varepsilon_{\mathrm{false}} = 0.1$).}
+\label{tab:ci100-alpha}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Contamination $\alpha$ & Worst vertex $j^*$ & Zero-overlap mass $w^{(j^*)}_3$ & $B^*_{\mathrm{up}}$ & $B^*_{\mathrm{lo}}$ & Sharp $\mathrm{CATE}_{\mathrm{real}}$ Interval \\
+\midrule
+$0.00$ & (nominal $q$) & $0.20$ & $0.440$ & $0.440$ & $[-0.300,\; +0.580]$ \\
+$0.25$ & $3$ & $0.40$ & $0.545$ & $0.615$ & $[-0.475,\; +0.685]$ \\
+$0.50$ & $3$ & $0.60$ & $0.650$ & $0.790$ & $[-0.650,\; +0.790]$ \\
+$1.00$ & $3$ & $1.00$ & $0.860$ & $1.140$ & $[-1.000,\; +1.000]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice how at $\alpha = 1.00$, the adversary places $100\%$ of target mass on the uncalibrated stratum $3$ ($s_3 = 0$), recovering the exact Manski no-assumption bounds $[-1, +1]$ without any division by zero. Conversely, if stratum $3$ is audited even modestly so that $s_3 > 0$, the zero-overlap penalty immediately collapses to a finite density-ratio term governed by $\varepsilon_b$.
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Operational Takeaways for Synthetic-Data Causal Pipelines}
+Theorem~\ref{thm:ci100-main} transforms synthetic-data transportability from qualitative caution into an exact, auditable linear-programming diagnostic:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Exact $O(n^2 \log n)$ computability}: Because the optimal shadow prices lie in the finite ratio set $\mathcal{R}(w^{(j)})$, computing the exact worst-case bias requires only sorting $n$ density ratios per vertex $j \in G$---no numerical LP solver or floating-point rounding is needed.
+  \item \textbf{Diagnosing positivity vs.\ calibration bottlenecks}: Decomposing $\cert$ into $r^* \varepsilon_b$ (calibration-budget sensitivity) versus $\penaltyop$ (density-ratio tail and zero-overlap mass) tells practitioners immediately whether to collect more calibration labels on existing strata (lowering $\varepsilon_b$) or expand calibration coverage to unrepresented strata (eliminating $s_i = 0$ penalties).
+\end{enumerate}
+
+\subsection{Open Directions}
+Natural extensions include: (i) replacing the $L^1(s)$ calibration constraint with $L^2(s)$ or Wasserstein-$p$ calibration balls (where the optimal dual threshold becomes a smooth water-filling map); (ii) incorporating finite-sample estimation uncertainty in the source calibration budget $\varepsilon_b$ and nominal target law $q$; and (iii) extending discrete pre-treatment text profiles to continuous embedding spaces via reproducing kernel Hilbert space (RKHS) dual certificates.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof was formalized in Lean~4 in \texttt{proofs/CS-H-CI-0100.whole.lean} (375 lines) against \texttt{Boundless.Curated.CS\_H\_CI\_0100.OpenProblem} using pure \texttt{Init} + exact rational arithmetic ($\Q$) with zero \texttt{sorry}s and zero non-standard axioms (checked by \texttt{\#print axioms BR.solution}).
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results and verified Lean~4 declarations in \texttt{proofs/CS-H-CI-0100.whole.lean}.}
+\label{tab:ci100-lean-audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Component & Lean~4 Declaration & Role in Proof \\
+\midrule
+Pointwise Lagrangian bound & \texttt{pointBound}, \texttt{pricePos} & Core inequality for weak duality \\
+Vertex weak duality & \texttt{weakDual} & $\bias(e_j, y) \le \cert(j, r, t)$ \\
+Simplex affinity \& global bound & \texttt{single}, \texttt{affine}, \texttt{robustBound} & Extends vertex bounds to all $v \in \Delta(G)$ \\
+Finite-set optimum selection & \texttt{best}, \texttt{bestPrice} & Exact extrema over $\mathcal{R}(w)$ and $G$ \\
+Threshold shadow price & \texttt{threshold} & Finds optimal breakpoint $r^* \in \mathcal{R}(w)$ \\
+Fractional-knapsack equality & \texttt{fraction}, \texttt{tight} & Exact strong duality $\sum w_i x_i = rE + \penaltyop$ \\
+Vertex surface attainment & \texttt{vertex}, \texttt{occupied} & Builds calibrated $y^{(j)}$ and witnesses $G \ne \emptyset$ \\
+Main minimax theorem & \texttt{solved}, \texttt{BR.solution} & Proves all clauses of \texttt{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Target module}: \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0100}
+  \item \textbf{Verified theorem}: \texttt{BR.solution : Boundless.Curated.CS\_H\_CI\_0100.OpenProblem}
+  \item \textbf{Cloud Comparator run}: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52207924162}
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
