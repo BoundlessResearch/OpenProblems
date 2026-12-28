@@ -222,6 +222,8 @@ def isDlogtimeUniform (depth : Nat) (width : Nat -> Nat)
     ∀ (N : Nat), 1 ≤ N ->
       let budget := cu * (Nat.log2 (N + 1) + 1)
       let inputLen := 2 * N ^ 3
+      (∀ (l : Fin (depth + 1)) (i : Fin (width N)),
+        (gateKindCode ((C N).gateKind l i)).2 < inputLen) ∧
       (∀ (l : Fin (depth + 1)) (i : Fin (width N)) (tag arg : Nat),
         tag < 6 -> arg < inputLen ->
         let q := encodeNatList [0, N, inputLen, l.val, i.val, tag, arg]
@@ -245,3 +247,4 @@ def OpenProblem : Prop :=
       evalCircuit (C N) (encodePair G1 G2) = true ↔ areIso G1 G2
 
 end Boundless.Curated.CS_F_CPLX_0374
+
