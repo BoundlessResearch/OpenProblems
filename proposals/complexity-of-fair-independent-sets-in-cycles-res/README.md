@@ -1,0 +1,20 @@
+# Complexity of Fair Independent Sets in Cycles Restricted to Partitions of Size 3
+
+## Question
+
+In the $\mathrm{Fair\text{-}IS\text{-}Cycle}$ problem, the input consists of a cycle $C_n$ on $n$ vertices together with a partition $V_1, \dots, V_m$ of its vertex set, and the task is to find an independent set $S$ of $C_n$ satisfying $|S \cap V_i| \ge \frac{1}{2}|V_i| - 1$ for all $i \in [m]$. Consider the restricted problem in which every part of the partition has size exactly $3$ (so $n = 3m$, $|V_i| = 3$, and fairness requires $|S \cap V_i| \ge 1$ for every $i \in [m]$).
+
+What is the exact computational complexity of $\mathrm{Fair\text{-}IS\text{-}Cycle}$ restricted to partitions into sets of size $3$? In particular, while this restricted problem lies in $\mathrm{PPA}$, is it $\mathrm{PPA}$-complete, solvable in polynomial time ($\mathrm{FP}$), or of intermediate complexity inside $\mathrm{TFNP}$ (such as $\mathrm{PPAD}$ or $\mathrm{PPP}$)?
+
+## Known
+
+- **Combinatorial totality and Cycle-Plus-Triangles motivation:** Solving the Du–Hsu–Hwang (1986) "cycle plus triangles" conjecture, Fleischner and Stiebitz (1992) proved using the Alon–Tarsi theorem that the disjoint union of a $3m$-cycle and $m$ vertex-disjoint triangles has independence number $m$ (indeed is $3$-choosable). Aharoni, Alon, Berger, Chudnovsky, Kotlar, Loebl, and Ziv (2017, Theorem 1.8) proved that for *arbitrary* partitions $V_1, \dots, V_m$ of a cycle (without triangle edges), an independent set $S$ satisfying $|S \cap V_i| \ge \frac{1}{2}|V_i| - 1$ for every $i$ always exists—even when the parts $V_i$ are arbitrary $3$-subsets rather than cliques—guaranteeing totality in $\mathrm{TFNP}$.
+- **Complexity of the general problem (Haviv, ITCS 2021 / *Comput. Complex.* 2022, Theorem 3 / Theorem 1.3):** Haviv proved that unrestricted $\mathrm{Fair\text{-}IS\text{-}Cycle}$ (and the related $\mathrm{Fair\text{-}Split\text{-}Cycle}$ and $\mathrm{Schrijver}$ problems) is $\mathrm{PPA}$-complete, immediately placing the size-$3$-partition restriction inside $\mathrm{PPA}$. However, the consensus-halving reduction used for $\mathrm{PPA}$-hardness produces unboundedly large parts $V_i$ and does not apply when $|V_i| = 3$ for all $i$.
+- **Related developments (2022–2025):** Deligkas, Fearnley, Hollender, and Melissourgos (*STOC 2022* / *SIAM J. Comput.* 2025) proved constant $\mathrm{PPA}$-inapproximability for $\varepsilon$-$\mathrm{Consensus\text{-}Halving}$ and implied hardness for general fair independent sets in cycles; Haviv (*ICALP 2023*, arXiv:2307.00317) analyzed the complementary $\mathrm{Unfair\text{-}IS\text{-}Cycle}$ problem (showing $\mathrm{PPA}$-completeness in general, hardness at least that of Cycle-Plus-Triangles at $n = 3k$, and polytime solvability for $n \ge c k$). None of these works determine whether size-$3$ $\mathrm{Fair\text{-}IS\text{-}Cycle}$ is $\mathrm{PPA}$-complete or in $\mathrm{FP}$.
+- **Lean 4 formalization note:** Staged prose-only; Batch `Domain6_TheoryCS.lean` omitted the $|V_i| = 3$ partition restriction (asking whether general $\mathrm{Fair\text{-}IS\text{-}Cycle}$ is in $\mathrm{FP}$, even though Theorem 3 already established general $\mathrm{PPA}$-completeness) and formalized only $\mathrm{FP}$ containment rather than determining exact complexity within $\mathrm{PPA}$ ($\mathrm{PPA}$-completeness vs. $\mathrm{FP}$ / $\mathrm{PPAD}$).
+
+## Sources
+
+- Ishay Haviv, *The Complexity of Finding Fair Independent Sets in Cycles*, 12th Innovations in Theoretical Computer Science Conference (ITCS 2021), LIPIcs Vol. 185, Article 4, pp. 4:1–4:14, Theorem 3 & Section 1: https://drops.dagstuhl.de/storage/00lipics/lipics-vol185-itcs2021/LIPIcs.ITCS.2021.4/LIPIcs.ITCS.2021.4.pdf
+- Ishay Haviv, *The Complexity of Finding Fair Independent Sets in Cycles*, *Computational Complexity* 31 (2022), Article 14: https://arxiv.org/abs/2011.01770
+- Ron Aharoni, Noga Alon, Eli Berger, Maria Chudnovsky, Dani Kotlar, Martin Loebl, and Ran Ziv, *Fair representation by independent sets*, in *A Journey Through Discrete Mathematics: A Tribute to Jiří Matoušek* (Springer, 2017), pp. 31–58.
