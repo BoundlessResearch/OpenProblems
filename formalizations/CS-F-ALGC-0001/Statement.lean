@@ -18,8 +18,10 @@ Primary sources:
 
 Problem statement:
 Is there an explicit family of polynomials `f_n` in `n` variables over `ℚ` of degree
-`poly(n)` (with coefficients computable in deterministic polynomial time) such that every
+at most `n` (with coefficients computable in deterministic polynomial time) such that every
 unlayered algebraic branching program computing `f_n` has `ω(n^2)` vertices?
+(Bounding degree by `n` matches the degree-`n` formulation in arXiv:1911.11793 and rules out
+the trivial `x_0^{n^3}` degree-counting lower bound.)
 -/
 
 namespace Boundless.Curated.CS_F_ALGC_0001
@@ -109,10 +111,10 @@ def encodeMonomialQuery (n : Nat) (e : Fin n → Nat) : List Bool :=
 degree `poly(n)` and a deterministic polynomial-time Turing machine computes the exact
 rational coefficient of every monomial of degree up to that bound. -/
 def IsPolyTimeExplicit (f : (n : Nat) → MvPolynomial (Fin n) ℚ) : Prop :=
-  ∃ (cDeg kDeg : Nat) (M : DetTM) (cTime kTime : Nat),
-    (∀ n : Nat, (f n).totalDegree ≤ cDeg * (n + 1) ^ kDeg) ∧
+  ∃ (M : DetTM) (cTime kTime : Nat),
+    (∀ n : Nat, (f n).totalDegree ≤ n) ∧
     (∀ (n : Nat) (e : Fin n →₀ Nat),
-      (e.sum fun _ d => d) ≤ cDeg * (n + 1) ^ kDeg →
+      (e.sum fun _ d => d) ≤ n →
         let T := cTime * (n + 1) ^ kTime
         let cfg := runSteps M (encodeMonomialQuery n (fun i => e i)) T
         cfg.state = M.accept ∧
@@ -153,7 +155,7 @@ noncomputable def ABP.eval {n : Nat} (P : ABP n) : MvPolynomial (Fin n) ℚ :=
   P.evalAt P.sink
 
 /-- **CS-F-ALGC-0001**: There exists a polynomial-time explicit family of `n`-variate
-polynomials `f n` over `ℚ` of degree `poly(n)` such that every unlayered algebraic
+polynomials `f n` over `ℚ` of degree at most `n` such that every unlayered algebraic
 branching program computing `f n` has `ω(n^2)` vertices. -/
 def OpenProblem : Prop :=
   ∃ f : (n : Nat) → MvPolynomial (Fin n) ℚ,
@@ -162,3 +164,4 @@ def OpenProblem : Prop :=
       ∀ P : ABP n, P.eval = f n → C * n ^ 2 < P.size
 
 end Boundless.Curated.CS_F_ALGC_0001
+
