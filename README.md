@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 285"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 286"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 297"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,313 problems · 2,834 Lean 4 stated (53.3%) · 285 merged proofs · 297 preprints · 313 curated bundles · 223 `.lean` modules
+**Overall:** 5,313 problems · 2,834 Lean 4 stated (53.3%) · 286 merged proofs · 297 preprints · 313 curated bundles · 223 `.lean` modules
 
-**Status breakdown:** 4,831 open · 112 partial · 153 claimed · 46 known · 85 solved · 83 refuted · 3 retired
+**Status breakdown:** 4,830 open · 112 partial · 153 claimed · 46 known · 86 solved · 83 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 98 | 87 | 48 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 620 | 559 | 179 | `███░░░░░░░` 28.9% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 235 | 185 | 127 | `█████░░░░░` 54.0% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 235 | 184 | 127 | `█████░░░░░` 54.0% |
 | `math.NT` Number theory | Mathematics | 2 | 200 | 175 | 183 | `█████████░` 91.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 199 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**285 community-verified proof(s) merged** · **85** solved · **112** partial · **83** refuted · **297** PDF preprint(s)
+**286 community-verified proof(s) merged** · **86** solved · **112** partial · **83** refuted · **297** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-CB-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0033) | Is the singular locus of the $n$-compartment catenary model given by $a_{12}^{n-1}\prod_{j=2}^… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0033/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52193909092) |
 | [`MATH-AL-ALGB-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0025) | Kourovka 21.31: are regular subgroups of the holomorph of a finite soluble group soluble? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0025/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180346372) |
 | [`MATH-CO-COMB-0138`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0138) | Is $\iota(G,C_k)\le(m+1)/(k+2)$ for every connected graph $G\not\cong C_k$ with $m$ edges? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0138/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180343774) |
 | [`CS-F-GRPH-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0074) | Bollobás–Erdős: must a graph with more than $n^2/4$ edges have a triangle of degree sum $(2(\s… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52193279733) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-SCI-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0044) | Schur ordering problem: does a $1/\mathrm{poly}(n)$ perturbation keep the Schur-form loss orde… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-SCI-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113898191) · [PDF](preprints/CS-F-SCI-0044-Polynomial-Perturbation-Threshold-Schur-Ordering-Problem-December-27-2026/article.pdf) |
 | [`CS-F-INFO-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0022) | Does linear multicast solvability over GF(3) imply solvability over all larger fields? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52048495834) · [PDF](preprints/CS-F-INFO-0022-Refutation-Finite-Field-Monotonicity-Scalar-Linear-Multicast-Network-Coding-Ternary-Field-December-27-2026/article.pdf) |
 | [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712066089) · [PDF](preprints/CS-H-AI-0006-Upper-Bound-Seven-Five-Variable-Clause-Occurrence-Threshold-December-27-2026/article.pdf) |
-| [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712051569) · [PDF](preprints/CS-H-AI-0006-Lower-Bound-Five-Five-Variable-Clause-Occurrence-Threshold-December-27-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
