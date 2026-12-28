@@ -28,7 +28,7 @@ import Mathlib.LinearAlgebra.Matrix.ConjTranspose
   single-qubit Hadamards). The generalized Toffoli count `G` is computed constructively as
   `toffoliCount C`.
 - For `n ≥ 1` input qubits and `a` ancilla qubits (`N = n + a`), qubit `0` is the designated output
-  qubit, qubits `0 .. n-1` are the input qubits, and qubits `n .. n+a-1` are initialized to $|0^a\rangle$.
+  qubit, qubits `0 .. n-1` are the input qubits, and qubits `n .. n+a-1` are prepared in $|0^a\rangle$.
 - The unnormalized Choi representation $\Phi_{\mathcal{E}}$ on $n + 1$ qubits (reference register $R$
   of $n$ qubits plus output qubit $O$), its Pauli coefficients
   $\widehat{\Phi_{\mathcal{E}}}(P \otimes Q) = 2^{-(n+1)} \operatorname{Tr}[(P \otimes Q)\Phi_{\mathcal{E}}]$,
@@ -63,51 +63,50 @@ def generalizedCZ {N : ℕ} (S : Finset (Fin N)) :
     Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ :=
   Matrix.diagonal fun x => if ∀ q ∈ S, bitAt x q = true then (-1 : ℂ) else 1
 
-/-- A single gate in a $\mathsf{QAC}^0$ circuit on `N` qubits: either a single-qubit unitary
-or a multi-qubit generalized `CZ` gate on at least 2 qubits. -/
-inductive QACGate (N : ℕ) where
-  | single (q : Fin N) (U : Matrix (Fin 2) (Fin 2) ℂ) (hU : U * U.conjTranspose = 1)
-  | multiCZ (S : Finset (Fin N)) (hS : 2 ≤ S.card)
+/-- A parallel layer of arbitrary single-qubit unitaries, one on each qubit. -/
+structure SingleQubitLayer (N : ℕ) where
+  gate : Fin N → Matrix (Fin 2) (Fin 2) ℂ
+  unitary : ∀ q : Fin N, gate q * (gate q).conjTranspose = 1
 
-/-- The set of qubits acted on by a `QACGate`. -/
-def QACGate.support {N : ℕ} : QACGate N → Finset (Fin N)
-  | .single q _ _ => {q}
-  | .multiCZ S _ => S
+/-- The $2^N \times 2^N$ unitary matrix of a `SingleQubitLayer`. -/
+noncomputable def SingleQubitLayer.toMatrix {N : ℕ} (L : SingleQubitLayer N) :
+    Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ :=
+  (List.finRange N).foldl (fun acc q => embedSingleQubit q (L.gate q) * acc) 1
 
-/-- The $2^N \times 2^N$ unitary matrix realized by a `QACGate`. -/
-def QACGate.toMatrix {N : ℕ} : QACGate N → Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ
-  | .single q U _ => embedSingleQubit q U
-  | .multiCZ S _ => generalizedCZ S
+/-- A parallel layer of pairwise-disjoint multi-qubit generalized `CZ` gates (each on ≥ 2 qubits). -/
+structure MultiCZLayer (N : ℕ) where
+  supports : List (Finset (Fin N))
+  card_ge_two : ∀ S ∈ supports, 2 ≤ S.card
+  disjoint_supports : supports.Pairwise Disjoint
 
-/-- Indicator counting whether a gate is a generalized Toffoli / `CZ` gate. -/
-def QACGate.isToffoli {N : ℕ} : QACGate N → ℕ
-  | .single _ _ _ => 0
-  | .multiCZ _ _ => 1
+/-- The $2^N \times 2^N$ unitary matrix of a `MultiCZLayer`. -/
+noncomputable def MultiCZLayer.toMatrix {N : ℕ} (L : MultiCZLayer N) :
+    Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ :=
+  L.supports.foldl (fun acc S => generalizedCZ S * acc) 1
 
-/-- A single parallel layer of a $\mathsf{QAC}^0$ circuit: a list of gates acting on pairwise
-disjoint sets of qubits. -/
-structure QACLayer (N : ℕ) where
-  gates : List (QACGate N)
-  disjoint_supports : gates.Pairwise (fun g₁ g₂ => Disjoint g₁.support g₂.support)
+/-- Number of generalized Toffoli / `CZ` gates in a `MultiCZLayer`. -/
+def MultiCZLayer.toffoliCount {N : ℕ} (L : MultiCZLayer N) : ℕ :=
+  L.supports.length
 
-/-- The unitary matrix of a `QACLayer`, obtained by multiplying its disjoint gates. -/
-noncomputable def QACLayer.toMatrix {N : ℕ} (L : QACLayer N) : Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ :=
-  L.gates.foldl (fun acc g => g.toMatrix * acc) 1
-
-/-- Number of generalized Toffoli / `CZ` gates in a `QACLayer`. -/
-def QACLayer.toffoliCount {N : ℕ} (L : QACLayer N) : ℕ :=
-  (L.gates.map QACGate.isToffoli).sum
-
-/-- A depth-`d` $\mathsf{QAC}^0$ circuit on `N` qubits. -/
-abbrev QACCircuit (N d : ℕ) := Fin d → QACLayer N
+/-- A depth-`d` $\mathsf{QAC}^0$ circuit on `N` qubits (Grier–Morris–Vasconcelos 2026, §2.2):
+`d` multi-qubit `CZ` layers interleaved with arbitrary single-qubit unitary layers (including a
+final single-qubit layer), so single-qubit gates are free and only multi-qubit layers count toward
+depth `d`. -/
+structure QACCircuit (N d : ℕ) where
+  preSingle : Fin d → SingleQubitLayer N
+  multiCZ : Fin d → MultiCZLayer N
+  finalSingle : SingleQubitLayer N
 
 /-- Total unitary matrix of a depth-`d` $\mathsf{QAC}^0$ circuit. -/
-noncomputable def circuitUnitary {N d : ℕ} (C : QACCircuit N d) : Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ :=
-  (List.ofFn (fun i => (C i).toMatrix)).foldl (fun acc M => M * acc) 1
+noncomputable def circuitUnitary {N d : ℕ} (C : QACCircuit N d) :
+    Matrix (Fin (2 ^ N)) (Fin (2 ^ N)) ℂ :=
+  C.finalSingle.toMatrix *
+    (List.ofFn (fun i : Fin d => (C.multiCZ i).toMatrix * (C.preSingle i).toMatrix)).foldl
+      (fun acc M => M * acc) 1
 
 /-- Total number `G` of generalized Toffoli / `CZ` gates in a depth-`d` $\mathsf{QAC}^0$ circuit. -/
 def toffoliCount {N d : ℕ} (C : QACCircuit N d) : ℕ :=
-  ∑ i : Fin d, (C i).toffoliCount
+  ∑ i : Fin d, (C.multiCZ i).toffoliCount
 
 /-- Embed an `n`-qubit input basis state `x : Fin (2 ^ n)` with `a` ancillae set to $|0^a\rangle$
 into `Fin (2 ^ (n + a))`. -/
