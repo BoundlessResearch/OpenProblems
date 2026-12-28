@@ -1,6 +1,6 @@
 import Boundless.Problems.Curated.CondorcetDomainNine
 
-namespace BR
+namespace BR_CSJMECH0019
 
 open Boundless.Problems.Curated.CondorcetDomainNine
 
@@ -1062,7 +1062,7 @@ private lemma never_of_checkRule {a b c : Fin 9} (hab : a < b) (hbc : b < c) (rc
     simp only [checkRule, Bool.or_eq_true, Nat.blt_eq] at hr
     exact triplePos_c_ne_zero hr
 
-theorem solution : Lower := by
+private theorem solution_aux : Lower := by
   refine ⟨dom492, ?_, dom492_card⟩
   intro a b c hab hbc
   apply never_of_checkRule hab hbc (ruleTable a.val b.val c.val)
@@ -1072,4 +1072,7 @@ theorem solution : Lower := by
   exact List.all_eq_true.mp hok.2 (a.val, b.val, c.val, ruleTable a.val b.val c.val)
     (mem_allTriples a b c hab hbc)
 
-end BR
+end BR_CSJMECH0019
+
+theorem BR.solution : Boundless.Problems.Curated.CondorcetDomainNine.Lower :=
+  BR_CSJMECH0019.solution_aux
