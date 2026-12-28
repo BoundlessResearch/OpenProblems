@@ -4,30 +4,33 @@ Sobolev-index conjecture for the EPDiff (Euler-Arnold geodesic) equation on the 
 group.
 
 Source: Martin Bauer, Stephen C. Preston and Justin Valletta, "Breakdown of smooth solutions to
-the Euler-Arnold equation" (arXiv:2503.19780, March 2025), Conjecture 1. For the inertia operator
-`A = (σ - Δ)^k` (an integer-order inhomogeneous Sobolev metric `H^k` on the diffeomorphism group of
-`ℝ^n`), the EPDiff geodesic flow has global classical solutions for all smooth compactly supported
-initial velocity fields if and only if `k ≥ n/2 + 1`, i.e. `2k ≥ n + 2`. The authors prove
-finite-time breakdown for the homogeneous operators `(-Δ)^k` with radial data; the paper states that
-the particular subcritical case `A = (σ-Δ)^k` with `k < n/2 + 1` "remains open in most cases". There
-is no 2025-2026 resolution.
+the subcritical EPDiff equation" (arXiv:2503.19780, March 2025), Conjecture 1. For the inertia
+operator `A = (σ - Δ)^k` (an integer-order inhomogeneous Sobolev metric `H^k` on the diffeomorphism
+group of `ℝ^n`), the EPDiff geodesic flow has global smooth solutions for all smooth compactly
+supported initial velocity fields if and only if `k ≥ n/2 + 1`, i.e. `2k ≥ n + 2`. The authors
+prove finite-time breakdown for the homogeneous operators `(-Δ)^k` with radial data; the paper
+states that the particular subcritical case `A = (σ-Δ)^k` with `k < n/2 + 1` "remains open in most
+cases". There is no 2025-2026 resolution.
 
-What `Goal` states: for every dimension `n ≥ 1`, order `k`, and `σ ≥ 0`, global classical
-solvability of EPDiff for all smooth compactly supported initial data holds if and only if
+What `Goal` states: for every dimension `n ≥ 1`, order `k`, and `σ ≥ 0`, global smooth solvability
+of EPDiff for all smooth (`C^∞`) compactly supported initial data holds if and only if
 `n + 2 ≤ 2k`. This is the full iff of Conjecture 1, specialised to the integer-order subcase that
 the open quote singles out.
 
 Modelling choices and caveats:
-* "Smooth" is modelled by `Differentiable ℝ` (i.e. `C^1`), the Mathlib differentiability class used
-  throughout; the conjecture is about classical (continuously differentiable) solutions, so this is
-  the faithful constructive reading at this regularity.
+* Initial data `u0` are `C^∞` (`ContDiff ℝ (⊤ : ℕ∞) u0`), compactly supported, and nonzero.
+* Solutions `u : ℝ → ℝ^n → ℝ^n` on `[0, T) × ℝ^n` are required to be jointly continuous on
+  `[0, T) × ℝ^n`, jointly `C^∞` (`ContDiffOn ℝ (⊤ : ℕ∞)`) on `(0, T) × ℝ^n`, and `C^∞` in space at
+  every `t ∈ [0, T)`, with `m(s, x) = (A u(s))(x)` continuous in `s ∈ [0, T)` and satisfying the
+  EPDiff PDE via explicit `HasDerivAt` in `t ∈ (0, T)`. This eliminates both the jump-to-zero
+  truncation loophole and any junk `0` values from iterated `fderiv` on non-smooth fields.
 * The inertia operator is the integer-order iterate `A = (σ + (-Δ))^k`, built from the trace-form
   Laplacian `negLaplacianStep`. This encodes exactly the `A = (σ-Δ)^k` subcase named in the open
   quote; the general fractional/inhomogeneous conjecture is not formalised here.
 * `0 ≤ σ` keeps `A` nonnegative/elliptic; `n + 2 ≤ 2 * k` is pure integer arithmetic and avoids any
   floor/division in `n/2 + 1`.
-* `IsSmoothCompactInit` requires a nonzero field, excluding the trivial zero solution.
 -/
+import Mathlib.Analysis.Calculus.ContDiff.Basic
 import Mathlib.Analysis.Calculus.FDeriv.Basic
 import Mathlib.Analysis.Calculus.Deriv.Basic
 import Mathlib.Analysis.InnerProductSpace.PiL2
@@ -59,24 +62,30 @@ noncomputable def gradTransposeMul {n : ℕ} (u m : Euc n → Euc n) (x : Euc n)
   WithLp.equiv 2 (Fin n → ℝ) |>.symm fun i =>
     ∑ j : Fin n, (fderiv ℝ u x (EuclideanSpace.single i 1)) j * (m x) j
 
-/-- Classical solution to the EPDiff equation with inertia operator `A = (σ - Δ)^k`
-on `[0, T) × ℝ^n`: `m_t + (u · ∇) m + (∇u)^T m + (div u) m = 0`, `m = A u`. -/
+/-- Smooth classical solution to the EPDiff equation with inertia operator `A = (σ - Δ)^k`
+on `[0, T) × ℝ^n`: `m_t + (u · ∇) m + (∇u)^T m + (div u) m = 0`, `m = A u`, with full space-time
+`C^∞` regularity on `(0, T) × ℝ^n`, continuity up to `t = 0`, and explicit `HasDerivAt` in time. -/
 structure EPDiffClassicalSol (n k : ℕ) (sigma T : ℝ) (u0 : Euc n → Euc n) where
   u : ℝ → Euc n → Euc n
   hT : 0 < T
   init_eq : ∀ x : Euc n, u 0 x = u0 x
-  smooth_in_space : ∀ t : ℝ, 0 ≤ t → t < T → Differentiable ℝ (u t)
+  u_cont : ContinuousOn (fun p : ℝ × Euc n => u p.1 p.2) {p : ℝ × Euc n | 0 ≤ p.1 ∧ p.1 < T}
+  u_smooth_open : ContDiffOn ℝ (⊤ : ℕ∞) (fun p : ℝ × Euc n => u p.1 p.2)
+    {p : ℝ × Euc n | 0 < p.1 ∧ p.1 < T}
+  smooth_in_space : ∀ t : ℝ, 0 ≤ t → t < T → ContDiff ℝ (⊤ : ℕ∞) (u t)
+  m_cont : ∀ x : Euc n, ContinuousOn (fun s => sobolevInertiaOp sigma k (u s) x)
+    {s : ℝ | 0 ≤ s ∧ s < T}
   epdiff_eq :
-    ∀ t : ℝ, 0 ≤ t → t < T → ∀ x : Euc n,
+    ∀ t : ℝ, 0 < t → t < T → ∀ x : Euc n,
       let m : ℝ → Euc n → Euc n := fun s => sobolevInertiaOp sigma k (u s)
-      deriv (fun s => m s x) t +
-        fderiv ℝ (m t) x (u t x) +
-        gradTransposeMul (u t) (m t) x +
-        (vecDiv (u t) x) • m t x = 0
+      HasDerivAt (fun s => m s x)
+        (-(fderiv ℝ (m t) x (u t x) +
+           gradTransposeMul (u t) (m t) x +
+           (vecDiv (u t) x) • m t x)) t
 
-/-- Smooth (`C^1`) compactly supported nonzero initial velocity field on `ℝ^n`. -/
+/-- Smooth (`C^∞`) compactly supported nonzero initial velocity field on `ℝ^n`. -/
 def IsSmoothCompactInit {n : ℕ} (u0 : Euc n → Euc n) : Prop :=
-  Differentiable ℝ u0 ∧
+  ContDiff ℝ (⊤ : ℕ∞) u0 ∧
   (∃ R : ℝ, 0 < R ∧ ∀ x : Euc n, R < ‖x‖ → u0 x = 0) ∧
   (∃ x : Euc n, u0 x ≠ 0)
 
