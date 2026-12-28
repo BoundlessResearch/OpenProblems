@@ -1,17 +1,30 @@
-# CS-H-CI-0107 · Computational and sample complexity of LLM causal ability
+# CS-H-CI-0107 · How many prompt calls identify a causal root?
 
-Bin Huang (@benny108). OpenAI Codex assisted with the design, text and Lean code.
+Bin Huang (@benny108). OpenAI Codex assisted with formulation, analysis, writing and Lean verification.
 
-[Catalog question](https://boundlessresearch.github.io/OpenProblems/brief/CS-H-CI-0107.txt) · [Repository brief](https://github.com/BoundlessResearch/OpenProblems/blob/main/site/brief/CS-H-CI-0107.txt)
+[Catalogue LLM-3](https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0107.json) asks for a complexity account of language-model causal discovery. We propose a minimax problem with limited feedback. The sample and decision-tree complexity conjectures below are specific to this protocol.
 
-This is a candidate formal statement. No solution or empirical performance claim is made.
+## Causal model and query semantics
 
-The catalog asks how prompt choice, question count and causal hypotheses affect graph discovery. The proposed model treats the language model as a history-dependent experiment. Even a deterministic model, a completely uninformative model and repeated correlated errors fit the protocol. The likelihood table is available to the planner. A query has no direct access to the hidden graph.
+The known undirected skeleton has n edges. The causal DAG is obtained by orienting all edges away from one unknown root. There are n+1 distinguishable graphs. The path and star have the same hypothesis count but very different edge partitions. A path query tests a threshold on the root index. A star query tests whether a particular leaf is the root. Reporting the root recovers every edge.
 
-The three claims describe the same fixed-budget task. First, a recursion on unnormalized posterior weights gives an exact feasibility test for every rational success threshold. Second, it tracks terminal hypothesis evaluations in the full computation tree. Third, the transcript capacity gives a necessary condition independent of planner speed. The least feasible budget is the sample complexity. If none exists, it is infinite.
+One call asks which endpoint is the direct cause, using one of the two presentation orders. Recode both wordings to the same binary edge direction. The planner knows a lower bound γ on the conditional accuracy averaged over a fresh fair choice of order. It receives no likelihood table, prior or oracle for calibration. Conditional on any previous calls and replies, the two probabilities can vary arbitrarily subject to that bound. The channel sees the current wording and past transcript, but cannot see private future choices or the rest of a committed batch. Reusing a deterministic order can be completely uninformative. The assumption is a model of directional competence and must be justified separately in any empirical application.
 
-For H equiprobable graphs and A possible replies per call, success at least α requires A^t ≥ αH. For the 2^m orientations of m disjoint edges, binary answers and perfect recovery require at least m calls on 2m vertices. The catalog mentions log n / log log n without specifying its observation model. That rate cannot be universal for binary replies on this family. One intervention can reveal several edges, so its cost requires explicit conversion before comparison.
+Strategies are rational mixtures of contingent plans. The seed can pre-sample fresh independent order coins for every possible decision node. A batch fixes every edge and wording before seeing replies. The channel may react within a batch. A history is stored newest first. The call cap applies on every branch, and success must be at least 3/4 for every root and admissible channel. Fixed order disables the reversed wording. The paired regime permits either order without requiring two calls per edge.
 
-The decision model draws on [controlled sensing](https://arxiv.org/abs/1205.0858). For a different cost unit see [Learning Causal Graphs with Small Interventions](https://arxiv.org/abs/1511.00041). The quantization, prior and exact recovery criterion are modeling choices. The result would not estimate the price of calibrating an unknown language model.
+## Conjectured minimum worst-case calls
 
-For a fixed horizon, finitely many histories are reachable. Rational reply laws on these histories admit a common denominator by taking their least common multiple. Unreachable histories can use a constant reply. With P prompts, Q questions and H hypotheses, each live policy makes t calls. The exhaustive planner branches over PQH actions and A replies per step, giving H(PQHA)^t terminal graph evaluations. This operation count is specific to the planner and does not assert computational optimality.
+Each entry gives the scale after multiplying calls by γ². All six comparisons require universal positive constants, simultaneously for n ≥ 4 and 0 < γ ≤ 1/4.
+
+| Skeleton | One batch | Two batches | Sequential |
+| --- | --- | --- | --- |
+| Path | n | floor(√n) | log n |
+| Star | n log n | n(1+log log n) | n |
+
+These are information-theoretic bounds over all legal randomized decision trees. They quantify the effect of parallel feedback on sample complexity. They do not count the runtime of a particular planner or claim a Turing-machine runtime bound. A useful test for the two-batch star conjecture is whether a first round can screen the null leaves sufficiently to pay for high-confidence confirmation of the survivors under adaptive noise. The path instead permits ordered localization. [Agarwal et al., COLT 2017](https://proceedings.mlr.press/v65/agarwal17c.html) study limited adaptivity in related coin and bandit experiments. The paired history-dependent channel and the joint target here are proposed for this catalogue question.
+
+## Intervention benchmark and scope
+
+A perfect intervention reveals all incident edge orientations. The formal comparison fixes the intervention set before observing outcomes. Adjacent roots differ on their connecting edge alone. Thus one hub intervention suffices on the star and the path needs floor((n+1)/2) interventions. An intervention can provide multiple bits. The catalogue's general DAG comparison has different information and graph assumptions, so its asymptotic order is not imposed on this restricted family.
+
+The single-order impossibility and the intervention benchmarks have local supporting proofs. The six noisy minimax rates remain conjectural. This submission requests statement review.
