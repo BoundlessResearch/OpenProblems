@@ -1,0 +1,14 @@
+# Is the TFNP class $\mathrm{SFTA}$ contained in $\mathrm{MHS}$ in the low-error setting?
+
+## Question
+
+Work in the theory of total NP search problems ($\mathrm{TFNP}$): search problems whose every instance provably has a solution and whose solutions are polynomial-time verifiable. Aldi, Gharibian and Rudolph define two subclasses from complex polynomial systems. $\mathrm{SFTA}$ (Sparse Fundamental Theorem of Algebra) is the class of total search problems reducible to finding an approximate complex root of a sparse high-degree univariate polynomial. $\mathrm{MHS}$ (Multi-Homogeneous Systems) is the class reducible to finding an approximate nonzero solution of a multi-homogeneous system of complex polynomial equations whose shape forces a solution by Bezout's theorem. They establish that the quantum satisfiability problem $\mathrm{QSAT}$ with a system of distinct representatives is complete for $\mathrm{MHS}$, and that $\mathrm{SFTA}$ embeds into a zero-error variant of $\mathrm{MHS}$ (exact algebraic solutions). The embedding is conjectured to survive when solutions are required only up to bounded (inverse-polynomial) error. Does the low-error containment $\mathrm{SFTA}\subseteq\mathrm{MHS}$ hold, i.e. does the sparse-polynomial-root embedding into $\mathrm{QSAT}$ with a system of distinct representatives also work in the low-error setting?
+
+## Known
+
+Aldi, Gharibian and Rudolph ("An unholy trinity: TFNP, polynomial systems, and the quantum satisfiability problem", arXiv:2412.19623; ECCC TR25-009; ITCS 2026) introduce $\mathrm{MHS}$ as, in their description, the first $\mathrm{TFNP}$ subclass grounded in a principle of algebraic geometry (Bezout's theorem), show that $\mathrm{QSAT}$ with a system of distinct representatives is $\mathrm{MHS}$-complete, and exhibit a $\mathrm{TFNP}$ problem whose classical version is easy while its quantum version is hard. They prove $\mathrm{SFTA}$ is contained in a zero-error version of $\mathrm{MHS}$ via an embedding of polynomial roots into $\mathrm{QSAT}$ with a system of distinct representatives, and state the open case verbatim: "We conjecture this construction also works in the low-error setting, which would imply SFTA is contained in MHS." Only the zero-error containment is proved; the low-error (and hence the unqualified $\mathrm{SFTA}\subseteq\mathrm{MHS}$) statement remains a conjecture. An arXiv search (abstracts mentioning both $\mathrm{SFTA}$ and $\mathrm{MHS}$) and a web search in December 2026 found no follow-up resolving it; the only paper on these classes is the original.
+
+## Sources
+
+- [An unholy trinity: TFNP, polynomial systems, and the quantum satisfiability problem](https://arxiv.org/abs/2412.19623)
+- [An unholy trinity: TFNP, polynomial systems, and the quantum satisfiability problem (ECCC TR25-009)](https://eccc.weizmann.ac.il/report/2025/009)
