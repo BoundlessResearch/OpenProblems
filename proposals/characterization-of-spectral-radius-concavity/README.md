@@ -1,0 +1,23 @@
+# Characterization of Spectral Radius Concavity in Levinger's Matrix Homotopy
+
+## Question
+
+Let $A \in \mathbb{R}_{\ge 0}^{n \times n}$ be a nonnegative square matrix and let $r(A)$ denote its spectral radius (the Perron--Frobenius eigenvalue when $A$ is irreducible). Define Levinger's homotopy
+$$B(t) := (1 - t)A + t A^\top, \qquad t \in [0, 1],$$
+and Levinger's function $r(t) := r(B(t))$.
+
+What is a general characterization of (i) the class of nonnegative matrices $A \in \mathbb{R}_{\ge 0}^{n \times n}$ for which $r(t)$ is concave on all of $(0, 1)$, and (ii) for a general nonnegative irreducible matrix $A$, the range of $t \in [0, 1]$ on which $r(t)$ is concave?
+
+## Known
+
+- **Monotonicity, constancy, and local concavity (Levinger 1970; Marek 1974--1984; Bapat 1987; Fiedler 1995):** For every nonnegative irreducible $A \in \mathbb{R}_{\ge 0}^{n \times n}$, $r(t)$ is nondecreasing on $[0, 1/2]$ and nonincreasing on $[1/2, 1]$. It is constant on $[0, 1]$ if and only if the left and right Perron eigenvectors of $A$ are colinear (Bapat 1987), or equivalently if and only if the Perron vector of $A + A^\top$ lies in $\ker(A - A^\top)$ (Altenberg & Cohen, `arXiv:2007.02618v4`, Theorem 11). Fiedler (1995) proved that $r(t)$ is concave on some open neighborhood of $t = 1/2$ (strictly concave when the left and right Perron vectors are non-colinear), leaving the extent of that neighborhood unspecified.
+- **Disproof of global concavity (Altenberg & Cohen, `arXiv:2007.02618v4`, Section 2 & Proposition 1):** Contrary to earlier textbook claims (Bapat--Raghavan 1997; Stanczak--Wiczanowski--Boche 2009), $r(t)$ is not concave on $(0, 1)$ in general, even among strictly positive irreducible matrices. Counterexamples include direct sums such as $\begin{pmatrix} 0 & 1 \\ 0 & 0 \end{pmatrix} \oplus (2/5)$ (Eq. (1)), the $4 \times 4$ two-parameter direct sum $A(h)$ (Eq. (3)), and their strictly positive irreducible perturbations via Proposition 1; the $4 \times 4$ four-parameter Toeplitz matrix (Eq. (4)), which has $r''(B(t)) > 0$ near $t = 0$ and $t = 1$; and the $16 \times 16$ positive cyclic weighted shift matrix with weights $c_j = 16 + \sin(2\pi j / 16)$ (Eq. (6)), which exhibits nonuniform convergence of $r''(t)$ near the boundaries $t \to 0, 1$ as $c_{12} \to 0$. In addition, no uniform half-width $\delta > 0$ independent of $A$ guarantees concavity on $[1/2 - \delta, 1/2 + \delta]$, since for any $\delta \in (0, 1/2]$ a sufficiently small positive irreducible perturbation of $\begin{pmatrix} 0 & 1 \\ 0 & 0 \end{pmatrix} \oplus (\sqrt{t^*(1 - t^*)})$ with $t^* = 1/2 - \delta/2$ creates an upward kink inside $(1/2 - \delta, 1/2 + \delta)$.
+- **Matrix classes with globally concave Levinger function (Altenberg & Cohen, `arXiv:2007.02618v4`, Section 3):** Concavity over $t \in (0, 1)$ is established for: (i) all nonnegative irreducible $2 \times 2$ matrices (Theorem 2); (ii) nonnegative tridiagonal Toeplitz matrices of order $n \ge 2$ with diagonal $b \ge 0$, subdiagonal $a \ge 0$, superdiagonal $c \ge 0$, and $\max(a, c) > 0$ (Theorem 3); (iii) Fiedler's 3-parameter Toeplitz matrices of order $n \ge 3$ with $u, v, w > 0$ (Theorem 5); and (iv) nonnegative non-cyclic weighted shift matrices with at least one positive weight (Theorem 8), hollow tridiagonal matrices satisfying $A_{i,i+1}A_{i+1,i} = 0$ (Corollary 9), and weighted circuit matrices with at least one zero weight (Corollary 10).
+- **Subsequent literature:** Nowak and Stachowiak (Oct 2026) cite Altenberg and Cohen (2020) for the symmetric/skew-symmetric decomposition $A = S(A) + K(A)$ in nonreversible Markov/transfer analysis, leaving the general characterization of concavity in Levinger's homotopy open.
+- **Lean 4 formalization note:** Staged prose-only; the open question seeks a structural characterization of both matrix classes and $t$-intervals rather than a fixed Boolean quantifier (and the supplied Batch 244 `FoundationalMathematics.lean` altered the question into a false uniform $\exists \delta > 0,\,\forall n\,A$ claim while misattributing `arXiv:2007.02618` to "Maroulas et al.").
+
+## Sources
+
+- Lee Altenberg and Joel E. Cohen, *Nonconcavity of the Spectral Radius in Levinger's Theorem*, *Linear Algebra and its Applications* 606 (2020), 201--218, [`arXiv:2007.02618v4`](https://arxiv.org/abs/2007.02618), DOI [`10.1016/j.laa.2020.07.028`](https://doi.org/10.1016/j.laa.2020.07.028).
+- Miroslav Fiedler, *Numerical range of matrices and Levinger's theorem*, *Linear Algebra and its Applications* 220 (1995), 171--180.
+- Ravindra B. Bapat, *Two inequalities for the Perron root*, *Linear Algebra and its Applications* 85 (1987), 241--248.
