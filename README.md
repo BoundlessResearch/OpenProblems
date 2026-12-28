@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 288"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 302"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 289"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 303"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,337 problems · 2,848 Lean 4 stated (53.4%) · 288 merged proofs · 302 preprints · 337 curated bundles · 238 `.lean` modules
+**Overall:** 5,337 problems · 2,848 Lean 4 stated (53.4%) · 289 merged proofs · 303 preprints · 337 curated bundles · 238 `.lean` modules
 
-**Status breakdown:** 4,852 open · 112 partial · 153 claimed · 46 known · 87 solved · 84 refuted · 3 retired
+**Status breakdown:** 4,851 open · 112 partial · 153 claimed · 46 known · 87 solved · 85 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -61,7 +61,7 @@
 | `math.NT` Number theory | Mathematics | 2 | 200 | 175 | 183 | `█████████░` 91.5% |
 | `math.CO` Combinatorics | Mathematics | 2 | 226 | 202 | 146 | `██████░░░░` 64.6% |
 | `math.GE` Geometry | Mathematics | 1 | 126 | 114 | 98 | `████████░░` 77.8% |
-| `math.AN` Analysis & probability | Mathematics | 2 | 168 | 142 | 128 | `████████░░` 76.2% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 168 | 141 | 128 | `████████░░` 76.2% |
 | `math.AL` Algebra | Mathematics | 1 | 111 | 97 | 92 | `████████░░` 82.9% |
 
 </details>
@@ -110,11 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**288 community-verified proof(s) merged** · **87** solved · **112** partial · **84** refuted · **302** PDF preprint(s)
+**289 community-verified proof(s) merged** · **87** solved · **112** partial · **85** refuted · **303** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-CI-0099`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0099) | Quantifying LLM causal capability: knowledge, reasoning and prior | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0099.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52200439017) |
+| [`MATH-AN-AN-0083`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0083) | For $r>2$, do the Grafakos–Park Sobolev conditions suffice for multilinear Hörmander multiplie… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0083/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52203898639) |
+| [`CS-H-CI-0099`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0099) | Quantifying LLM causal capability: knowledge, reasoning and prior | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0099.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52200439017) · [PDF](preprints/CS-H-CI-0099-Separating-Knowledge-Reasoning-Prior-Causal-Question-Answering-December-28-2026/article.pdf) |
 | [`CS-A-DIST-0020`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0020) | Constant-round short ID generation by anonymous broadcast near the threshold, unknown p | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0020/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52198003934) · [PDF](preprints/CS-A-DIST-0020-Impossibility-Constant-Round-Short-Anonymous-Identifiers-Unknown-Density-December-28-2026/article.pdf) |
 | [`CS-J-CB-0033`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0033) | Is the singular locus of the $n$-compartment catenary model given by $a_{12}^{n-1}\prod_{j=2}^… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0033/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52193909092) · [PDF](preprints/CS-J-CB-0033-Exact-Monomial-Formula-Singular-Locus-Catenary-Model-December-28-2026/article.pdf) |
 | [`MATH-AL-ALGB-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0025) | Kourovka 21.31: are regular subgroups of the holomorph of a finite soluble group soluble? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0025/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180346372) · [PDF](preprints/MATH-AL-ALGB-0025-Refutation-Byott-Conjecture-Holomorph-Regular-Subgroups-December-28-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-D-LANG-0088`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0088) | Is there a Turing-type fixed-point combinator in the $\mathbf{BWI}$-fragment of combinatory lo… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0088/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180309759) · [PDF](preprints/CS-D-LANG-0088-Nonexistence-Turing-Fixed-Point-Combinator-BWI-December-27-2026/article.pdf) |
 | [`CS-F-CG-0057`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0057) | Does every exact semi-discrete flow-matching cell contain its inverse-flow centre? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0057/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113911053) · [PDF](preprints/CS-F-CG-0057-Exact-Semi-Discrete-Flow-Matching-Cell-Centres-December-27-2026/article.pdf) |
 | [`CS-A-SYS-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0013) | Kurz–Yaakobi conjecture: does $P(s,2^{s-2})-2^{s-1}$ tend to infinity? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-SYS-0013/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113937332) · [PDF](preprints/CS-A-SYS-0013-Unbounded-Redundancy-Gap-Binary-Private-Information-Retrieval-Codes-December-27-2026/article.pdf) |
-| [`CS-F-SCI-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-SCI-0044) | Schur ordering problem: does a $1/\mathrm{poly}(n)$ perturbation keep the Schur-form loss orde… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-SCI-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52113898191) · [PDF](preprints/CS-F-SCI-0044-Polynomial-Perturbation-Threshold-Schur-Ordering-Problem-December-27-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
