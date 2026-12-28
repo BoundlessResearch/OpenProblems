@@ -1,0 +1,334 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Polynomial-Time Decidability of Set Resilience for the Fixed Regular Path Query abc or bcd},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\canon}{canon}
+\DeclareMathOperator{\cost}{cost}
+\DeclareMathOperator{\capf}{cap}
+\DeclareMathOperator{\val}{val}
+
+\title{Polynomial-Time Decidability of Set Resilience for the Fixed Regular Path Query $abc$ or $bcd$}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}; pull request~\#1631).
+Formalization Author(s): Shaowei Wang (\texttt{@ShaoweiWangGZHU}; faithful replacement formalization in pull request~\#1538, following errata reset~\#1534), building on the pre-existing Boundless Research reserve model \texttt{W22DbRpqResilience} (Boundless Research, contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: OpenAI ChatGPT / Codex (GPT-6 family) assisted with mathematical argument, Lean~4 statement design and implementation, cross-checking, and pull request preparation; tools included Lean~4 (\texttt{v4.36.0}), Lake, \texttt{leanchecker}, Python, JavaScript, shell scripts, literature search, repository checks, and the GitHub connector. No AI system is an author or inventor.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 28, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish that the budgeted set-resilience decision problem for the fixed Boolean regular path query $L = \{abc, bcd\}$ over four pairwise distinct edge labels $a, b, c, d$ is decidable in deterministic polynomial time. Given a finite directed edge-labeled graph database $D$ over vertex set $\{0,\dots,n-1\}$ (with duplicate facts deduplicated so that deleting a triple removes all copies at unit cost) and a nonnegative integer budget $k$, we construct a directed unit-capacity $s$-$t$ multigraph $N(D)$ containing at most $2|D|$ arcs and prove that $D$ admits a deletion set of at most $k$ distinct facts eliminating all walks labeled $abc$ or $bcd$---including walks with repeated vertices or shared facts---if and only if the minimum $s$-$t$ cut capacity of $N(D)$ is at most $k$. We further exhibit a uniform, deterministic finite-control two-stack machine that deduplicates the encoded input, builds $N(D)$, computes its exact minimum cut via augmenting-path searches that reverse predecessor chains without backtracking, and compares the resulting unary flow value against the binary budget $k$ within a single explicit polynomial time bound $O((L_{\mathrm{in}}+1)^{24})$ in the encoded input length $L_{\mathrm{in}}$. The entire reduction, flow algorithm, virtual-machine compilation, and polynomial runtime bound are machine-checked in Lean~4 (\texttt{v4.36.0}) against \texttt{Boundless.Curated.CS\_E\_DB\_0052.OpenProblem} using only the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+Resilience in graph databases asks for the minimum number of database facts whose deletion eliminates every witness to a fixed Boolean query~\cite{amarilli2025pods,amarilli2026resilience}. For a finite alphabet $\Sigma = \{a, b, c, d\}$ of four pairwise distinct edge labels and the fixed Boolean regular path query (RPQ) $L = \{abc, bcd\}$ (written $abc \mid bcd$), a finite graph database $D$ on $n$ vertices is a list of directed labeled triples $(u, \ell, v) \in [n] \times \Sigma \times [n]$, where $[n] = \{0,\dots,n-1\}$. Under \emph{set semantics}, membership and deletion are defined by triple identity: removing a fact $(u, \ell, v)$ removes all copies of it at total cost~$1$. A walk labeled $\ell_1 \ell_2 \ell_3$ survives deletion of a duplicate-free subset $R \subseteq D$ if there exist (not necessarily distinct) vertices $u, v, w, x \in [n]$ such that $(u, \ell_1, v), (v, \ell_2, w), (w, \ell_3, x) \in D \setminus R$. Notice that both endpoints are existentially quantified and a single deleted fact simultaneously destroys every $abc$-walk and $bcd$-walk in which it participates.
+
+In the complexity classification of RPQ resilience by Amarilli, Gatterbauer, Makhija, Monet, and Mu\~noz~\cite{amarilli2026resilience}, local languages admit polynomial-time resilience algorithms via minimum cuts, whereas several non-local languages (such as four-legged languages and finite infix-free languages containing a repeated letter) are NP-complete in data complexity. The case $abc \mid bcd$ is neither local nor covered by those hardness criteria, and remains explicitly listed as unclassified on page~26 of arXiv:2412.09411v4~\cite{amarilli2026resilience}. It corresponds to open problem \texttt{CS-E-DB-0052} in the Boundless Research OpenProblems catalogue~\cite{boundless2026repo}.
+
+To state tractability in a completely self-contained, axiom-minimal model, the curated Lean~4 formalization \texttt{Boundless.Problems.Curated.CS\_E\_DB\_0052} encodes an instance $(n, D, k)$ over the finite stack alphabet $\Gamma = \{\mathtt{0}, \mathtt{1}, \mathtt{\#}, a, b, c, d\}$ as
+\begin{equation}\label{eq:encoding}
+  \mathrm{encode}(D, k) \;=\; \mathrm{field}(n) \mathbin{\Vert} \mathrm{field}(k) \mathbin{\Vert} \big\|_{e=(u,\ell,v) \in D} \bigl(\mathrm{field}(u) \mathbin{\Vert} [\ell] \mathbin{\Vert} \mathrm{field}(v)\bigr),
+\end{equation}
+where $\mathrm{field}(x)$ writes $x \in \N$ in most-significant-bit-first binary (with a single digit $\mathtt{0}$ for $x=0$) terminated by the separator $\mathtt{\#}$. A deterministic finite-control two-stack machine $M = (Q, q_0, \delta)$ operates on a pair of stacks (initially $(\varepsilon, \mathrm{encode}(D, k))$); each step inspects the current control state in $Q = [q]$ and the top symbol (or emptiness) of each stack, and either halts with a Boolean answer or moves to a next state while applying one elementary edit (stay, pop, or push a symbol) to each stack. A timeout yields no answer, and every transition---including halting---costs one step.
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-E-DB-0052}]\label{thm:main}
+Let $\mathrm{withinBudget}(D, k)$ denote the proposition that there exists a duplicate-free list $R$ of facts from $D$ with $|R| \le k$ such that $D \setminus R$ contains neither an $abc$-walk nor a $bcd$-walk (allowing repeated vertices and shared facts). There exist $q, c, d \in \N$ and a deterministic finite-control two-stack machine $M$ with $q$ states such that for every $n \in \N$, every finite database $D$ over $[n]$, and every budget $k \in \N$, letting $L_{\mathrm{in}} = |\mathrm{encode}(D, k)|$, the machine $M$ started on $(q_0, \varepsilon, \mathrm{encode}(D, k))$ halts within at most $c (L_{\mathrm{in}} + 1)^d$ steps with an answer $b \in \{\mathrm{false}, \mathrm{true}\}$ satisfying
+\[
+  b = \mathrm{true} \iff \mathrm{withinBudget}(D, k).
+\]
+In particular, set resilience for $abc \mid bcd$ is in $\mathrm{P}$, with an explicit certified bound $c = 419{,}700{,}554{,}207{,}301$ and $d = 24$.
+\end{theorem}
+
+\paragraph{Proof strategy.}
+The proof proceeds in three modular layers:
+\begin{enumerate}
+  \item \emph{Exact minimum-cut reduction.} After deduplicating $D$ into a duplicate-free list $\widetilde{D}$, we build a directed unit-capacity multigraph $N(\widetilde{D})$ on disjoint vertex layers $X, Y, H, Z$ plus source $s$ and sink $t$. Every fact in $\widetilde{D}$ contributes at most two arcs. A simple local normalization---pushing $H(y)$ to the source side whenever $Y(y)$ lies on the source side---never increases cut capacity and forces each fact to contribute at most $1$ to the cut. This yields an exact bijection between optimal normalized cuts and optimal safe deletions, handling repeated vertices, self-loops, and shared witnesses automatically.
+  \item \emph{Non-backtracking augmenting-path flow algorithm.} Rather than assuming max-flow/min-cut as an external theorem, we prove correctness directly for an iterative reachability procedure \texttt{grow} that searches for an $s$-$t$ path in the current residual arc list while preserving parallel-arc multiplicity via single-occurrence erasure. On success, reversing the arcs along the predecessor chain reduces every $s$-$t$ cut's crossing count by exactly~$1$ via telescoping; on failure, the visited set defines a zero-capacity $s$-$t$ cut.
+  \item \emph{Uniform two-stack compilation and polynomial bounds.} We implement the entire algorithm---header parsing, triple deduplication, multigraph emission, repeated \texttt{grow} augmentations with an explicit frame stack, and binary-versus-unary budget comparison---as a structured imperative program over $20$ virtual stacks (indices $0$ through $19$). We then compile this $20$-stack program to a deterministic finite-control two-stack machine with quadratic step overhead, obtaining an explicit global polynomial bound of degree~$24$.
+\end{enumerate}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+\subsection{Exact Reduction to Minimum Cut}\label{sec:reduction}
+Given an input database $D$ over $[n]$, let $\widetilde{D} = \mathrm{normalize}(D)$ be the duplicate-free list retaining exactly the distinct triples of $D$ (in Lean, \texttt{eraseDups}). Because set semantics removes all copies of a deleted triple at cost~$1$, $\mathrm{withinBudget}(D, k)$ is equivalent to asking whether $\widetilde{D}$ has a subset of at most $k$ facts whose removal eliminates all $abc$- and $bcd$-walks.
+
+We define a predicate characterization of safety. For any database $R$ over $[n]$, write $E_R(\ell, x, y)$ for $(x, \ell, y) \in R$, and call a vertex $y \in [n]$ \emph{live} in $R$ if it has both an incoming $b$-edge and an outgoing $c$-edge:
+\[
+  \mathrm{Live}_R(y) \;\Longleftrightarrow\; \bigl(\exists x \in [n],\, E_R(b, x, y)\bigr) \;\wedge\; \bigl(\exists z \in [n],\, E_R(c, y, z)\bigr).
+\]
+Since every $abc$-walk and every $bcd$-walk contains a middle $bc$-segment $(x, b, y), (y, c, z)$, we immediately obtain the following lemma (formalized as \texttt{Even104DB.safe\_iff}).
+
+\begin{lemma}[Safety characterization]\label{lem:safe}
+A database $R$ over $[n]$ contains neither an $abc$-walk nor a $bcd$-walk if and only if for every live vertex $y \in [n]$:
+\begin{enumerate}
+  \item for every $x \in [n]$ with $E_R(b, x, y)$, there is no $u \in [n]$ with $E_R(a, u, x)$; and
+  \item for every $z \in [n]$ with $E_R(c, y, z)$, there is no $v \in [n]$ with $E_R(d, z, v)$.
+\end{enumerate}
+\end{lemma}
+
+We now construct the directed unit-capacity multigraph $N(\widetilde{D})$ on the disjoint vertex set
+\[
+  V_n \;=\; \{s, t\} \;\sqcup\; \{X(x) : x \in [n]\} \;\sqcup\; \{Y(y) : y \in [n]\} \;\sqcup\; \{H(y) : y \in [n]\} \;\sqcup\; \{Z(z) : z \in [n]\}.
+\]
+The arc list (multiset, preserving multiplicity across distinct facts) is formed by concatenating the following gadget arcs $\mathrm{arcs}(e)$ for each $e \in \widetilde{D}$:
+\begin{align*}
+  \mathrm{arcs}(u, a, x) &= \bigl[\,(X(x), t)\,\bigr], \\
+  \mathrm{arcs}(x, b, y) &= \bigl[\,(s, H(y)),\; (Y(y), X(x))\,\bigr], \\
+  \mathrm{arcs}(y, c, z) &= \bigl[\,(H(y), Y(y)),\; (Y(y), Z(z))\,\bigr], \\
+  \mathrm{arcs}(z, d, v) &= \bigl[\,(Z(z), t)\,\bigr].
+\end{align*}
+Notice that the vertex copies $X, Y, H, Z$ are pairwise disjoint, so repeated vertices in the input database (such as self-loops or $x=y$ or $u=z$) cause no node collisions. Meanwhile, distinct facts sharing an endpoint---for example $(u_1, a, x)$ and $(u_2, a, x)$, or $(x_1, b, y)$ and $(x_2, b, y)$---emit separate parallel copies of $(X(x), t)$ or $(s, H(y))$, respectively, so that cutting that arc pays once per distinct fact. Clearly $|\mathrm{arcs}(e)| \le 2$ for every $e$, so the total arc count satisfies $|A(\widetilde{D})| \le 2|\widetilde{D}| \le 2|D|$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  >=Latex,
+  node distance=1.6cm and 1.9cm,
+  vnode/.style={draw, rounded corners=3pt, minimum width=1.15cm, minimum height=0.62cm, inner sep=2pt, font=\small},
+  term/.style={draw, circle, minimum size=0.68cm, inner sep=1pt, font=\small, fill=linkblue!10}
+]
+  \node[term] (s) {$s$};
+  \node[vnode, right=of s] (H) {$H(y)$};
+  \node[vnode, right=of H] (Y) {$Y(y)$};
+  \node[vnode, above right=0.55cm and 1.9cm of Y] (X) {$X(x)$};
+  \node[vnode, below right=0.55cm and 1.9cm of Y] (Z) {$Z(z)$};
+  \node[term, below right=0.55cm and 1.9cm of X] (t) {$t$};
+
+  \draw[->, thick] (s) -- node[above, font=\scriptsize] {$b(x,y)$} (H);
+  \draw[->, thick] (H) -- node[above, font=\scriptsize] {$c(y,z)$} (Y);
+  \draw[->, thick] (Y) -- node[above left, font=\scriptsize] {$b(x,y)$} (X);
+  \draw[->, thick] (Y) -- node[below left, font=\scriptsize] {$c(y,z)$} (Z);
+  \draw[->, thick] (X) -- node[above right, font=\scriptsize] {$a(u,x)$} (t);
+  \draw[->, thick] (Z) -- node[below right, font=\scriptsize] {$d(z,v)$} (t);
+\end{tikzpicture}
+\caption{Unit-capacity arc gadgets generated for facts $a(u,x)$, $b(x,y)$, $c(y,z)$, and $d(z,v)$ in $\widetilde{D}$. Every arc has unit capacity and retains multiplicity across distinct facts sharing the same endpoints.}\label{fig:gadget}
+\end{figure}
+
+Identify an $s$-$t$ cut $S \subseteq V_n$ (with $s \in S$ and $t \notin S$) with four Boolean indicator functions $X, Z, Y, H : [n] \to \{0, 1\}$, where $1$ denotes membership on the source side $S$ and $0$ on the sink side $T = V_n \setminus S$. The \emph{capacity} of $S$ on $\widetilde{D}$ is
+\[
+  \capf(S, \widetilde{D}) \;=\; \sum_{e \in \widetilde{D}} c_S(e),
+  \qquad\text{where } c_S(e) = \bigl|\{(p, q) \in \mathrm{arcs}(e) : p \in S \text{ and } q \notin S\}\bigr|.
+\]
+Define the \emph{canonicalization} $\canon(S)$ by keeping $X, Z, Y$ unchanged and setting
+\[
+  H'(y) \;=\; Y(y) \lor H(y) \qquad\text{for all } y \in [n],
+\]
+and define the Boolean fact-retention predicate $\mathrm{keep}_S(e)$ by
+\[
+  \mathrm{keep}_S(e) =
+  \begin{cases}
+    \neg X(x) & \text{if } e = (u, a, x), \\
+    \text{if } Y(y) \text{ then } X(x) \text{ else } H(y) & \text{if } e = (x, b, y), \\
+    \text{if } Y(y) \text{ then } Z(z) \text{ else } \neg H(y) & \text{if } e = (y, c, z), \\
+    \neg Z(z) & \text{if } e = (z, d, v).
+  \end{cases}
+\]
+
+\begin{lemma}[Per-fact normalization and exact charging]\label{lem:arc-cost}
+For every cut $S$ and every fact $e \in \widetilde{D}$,
+\[
+  c_{\canon(S)}(e) = \mathbf{1}_{\neg \mathrm{keep}_S(e)} \;\le\; c_S(e).
+\]
+Consequently, $\capf(\canon(S), \widetilde{D}) + |\{e \in \widetilde{D} : \mathrm{keep}_S(e)\}| = |\widetilde{D}|$ and $\capf(\canon(S), \widetilde{D}) \le \capf(S, \widetilde{D})$.
+\end{lemma}
+
+\begin{proof}
+We check each label directly (formalized as \texttt{Even104DB.arc\_cost}):
+\begin{itemize}
+  \item For $e = (u, a, x)$, $\mathrm{arcs}(e) = [(X(x), t)]$. This arc is unaffected by $\canon$ and crosses iff $X(x) = 1$, i.e., iff $\mathrm{keep}_S(e) = 0$. Similarly, $e = (z, d, v)$ contributes $[(Z(z), t)]$ and crosses iff $Z(z) = 1$.
+  \item For $e = (x, b, y)$, $\mathrm{arcs}(e) = [(s, H(y)), (Y(y), X(x))]$. If $Y(y) = 0$, then $H'(y) = H(y)$, the second arc does not cross, and the first crosses iff $H(y) = 0$, matching $\neg \mathrm{keep}_S(e)$ with equality $c_{\canon(S)}(e) = c_S(e)$. If $Y(y) = 1$, then $H'(y) = 1$, so $(s, H(y))$ does not cross in $\canon(S)$ and only $(Y(y), X(x))$ can cross, precisely when $X(x) = 0$. Thus $c_{\canon(S)}(e) = \mathbf{1}_{X(x)=0} \le \mathbf{1}_{H(y)=0} + \mathbf{1}_{X(x)=0} = c_S(e)$.
+  \item For $e = (y, c, z)$, $\mathrm{arcs}(e) = [(H(y), Y(y)), (Y(y), Z(z))]$. If $Y(y) = 0$, then $H'(y) = H(y)$, the second arc does not cross, and the first crosses iff $H(y) = 1$, matching $\neg \mathrm{keep}_S(e)$ with equality. If $Y(y) = 1$, then $H'(y) = 1$, so $(H(y), Y(y))$ does not cross in $\canon(S)$ and only $(Y(y), Z(z))$ can cross, precisely when $Z(z) = 0$. Thus $c_{\canon(S)}(e) = \mathbf{1}_{Z(z)=0} \le \mathbf{1}_{H(y)=1, Y(y)=0} + \mathbf{1}_{Z(z)=0} = c_S(e)$.
+\end{itemize}
+Summing over $e \in \widetilde{D}$ yields both global identities (\texttt{Even104DB.capacity\_spec}).
+\end{proof}
+
+\begin{proposition}[Exact equivalence of set resilience and minimum cut]\label{prop:mincut}
+For every database $D$ over $[n]$ and every $k \in \N$,
+\[
+  \mathrm{withinBudget}(D, k) \;\Longleftrightarrow\; \exists S \subseteq V_n \text{ ($s \in S, t \notin S$)}:\; \capf(S, \widetilde{D}) \le k.
+\]
+\end{proposition}
+
+\begin{proof}
+($\Leftarrow$) Suppose $\capf(S, \widetilde{D}) \le k$. Let $R = \{e \in \widetilde{D} : \mathrm{keep}_S(e)\}$ and let $F = \widetilde{D} \setminus R$. Then $F$ is duplicate-free, consists of facts from $D$, and by \cref{lem:arc-cost} satisfies $|F| = \capf(\canon(S), \widetilde{D}) \le \capf(S, \widetilde{D}) \le k$. To verify that $R$ is safe, we apply \cref{lem:safe}. Let $y \in [n]$ be live in $R$, with $(x, b, y), (y, c, z) \in R$. If $Y(y) = 0$, then $\mathrm{keep}_S(x, b, y) = H(y) = 1$ while $\mathrm{keep}_S(y, c, z) = \neg H(y) = 1$, a contradiction. Hence $Y(y) = 1$. Now for any $(x', b, y) \in R$, $\mathrm{keep}_S(x', b, y) = X(x') = 1$, which forces $\mathrm{keep}_S(u, a, x') = \neg X(x') = 0$, so no $a$-edge enters $x'$ in $R$. Symmetrically, for any $(y, c, z') \in R$, $Z(z') = 1$, so no $d$-edge leaves $z'$ in $R$. Thus $R$ is safe and $\mathrm{withinBudget}(D, k)$ holds (\texttt{Even104DB.cut\_safe}).
+
+($\Rightarrow$) Conversely, suppose $F \subseteq D$ is a duplicate-free deletion set with $|F| \le k$ such that $R = \widetilde{D} \setminus F$ contains neither an $abc$-walk nor a $bcd$-walk. Define a cut $S_R$ by
+\begin{align*}
+  X(x) &= \mathbf{1}_{\neg \exists u,\, E_R(a, u, x)}, &
+  Z(z) &= \mathbf{1}_{\neg \exists v,\, E_R(d, z, v)}, \\
+  Y(y) &= \mathbf{1}_{\mathrm{Live}_R(y)}, &
+  H(y) &= \mathbf{1}_{\exists x,\, E_R(b, x, y)}.
+\end{align*}
+We check that $\mathrm{keep}_{S_R}(e) = 1$ for every $e \in R$ (\texttt{Even104DB.retain}):
+\begin{itemize}
+  \item If $e = (u, a, x) \in R$, then $\exists u'\, E_R(a, u', x)$ is true, so $X(x) = 0$ and $\mathrm{keep}_{S_R}(e) = 1$.
+  \item If $e = (z, d, v) \in R$, then $\exists v'\, E_R(d, z, v')$ is true, so $Z(z) = 0$ and $\mathrm{keep}_{S_R}(e) = 1$.
+  \item If $e = (x, b, y) \in R$: when $\mathrm{Live}_R(y)$ holds, \cref{lem:safe} ensures no $a$-edge enters $x$ in $R$, so $X(x) = 1$; when $\mathrm{Live}_R(y)$ fails, $e$ itself witnesses $H(y) = 1$. In both cases $\mathrm{keep}_{S_R}(e) = 1$.
+  \item If $e = (y, c, z) \in R$: when $\mathrm{Live}_R(y)$ holds, \cref{lem:safe} ensures no $d$-edge leaves $z$ in $R$, so $Z(z) = 1$; when $\mathrm{Live}_R(y)$ fails, since $e$ witnesses an outgoing $c$-edge from $y$, there is no incoming $b$-edge to $y$, so $H(y) = 0$. In both cases $\mathrm{keep}_{S_R}(e) = 1$.
+\end{itemize}
+Hence $R \subseteq \{e \in \widetilde{D} : \mathrm{keep}_{S_R}(e)\}$, and \cref{lem:arc-cost} gives
+\[
+  \capf(\canon(S_R), \widetilde{D}) = |\widetilde{D}| - |\{e \in \widetilde{D} : \mathrm{keep}_{S_R}(e)\}| \le |\widetilde{D}| - |R| \le |F| \le k.
+\]
+Here $|\widetilde{D}| - |R| = |\widetilde{D} \cap F| \le |F|$ holds because $\widetilde{D}$ is duplicate-free (\texttt{DBSpecAudit.sameDecision} and \texttt{DBInputAudit.allInputs}).
+\end{proof}
+
+\begin{remark}
+In addition to proving the decision equivalence for \texttt{CS-E-DB-0052}, the Lean development also proves \texttt{DBFlow.value\_exact}: the exact minimum cut capacity equals the numeric value \texttt{Reserve.W22DB.RPQResilience.resilience} of the pre-existing reserve model.
+\end{remark}
+
+\subsection{Exact Minimum Cut via Non-Backtracking Reachability Augmentation}\label{sec:flow}
+Let $A$ be a finite list (multiset) of directed arcs over $V_n$. For any $s$-$t$ cut $S$ with indicator function $\sigma_S : V_n \to \{0, 1\}$ (so $\sigma_S(s) = 1$ and $\sigma_S(t) = 0$), let
+\[
+  \cost_S(A) \;=\; \sum_{(u, v) \in A} \mathbf{1}_{\sigma_S(u) = 1 \text{ and } \sigma_S(v) = 0}.
+\]
+Define the recursive procedure $\mathrm{grow}(f, W, A)$ taking a fuel counter $f \in \N$, a list of reached vertices $W \subseteq V_n$, and a remaining arc list $A$:
+\begin{itemize}
+  \item If $f = 0$, return $\bot$.
+  \item If $t \in W$, return $(t, A)$.
+  \item Otherwise, search $A$ for the first frontier arc $(u, v)$ with $u \in W$ and $v \notin W$. If none exists, return $\bot$.
+  \item If such $(u, v)$ is found, let $A' = A \setminus_1 \{(u, v)\}$ (erasing only the \emph{first} occurrence of $(u, v)$ to preserve parallel-arc multiplicity) and call $\mathrm{grow}(f-1, v :: W, A')$:
+  \begin{itemize}
+    \item If the recursive call returns $\bot$, return $\bot$ immediately (no backtracking).
+    \item If it returns $(x, B)$ with $x = v$, reverse the arc and return $(u, (v, u) :: B)$.
+    \item If it returns $(x, B)$ with $x \neq v$, keep the arc and return $(x, (u, v) :: B)$.
+  \end{itemize}
+\end{itemize}
+
+\begin{lemma}[Reachability augmentation invariant]\label{lem:grow}
+Whenever $s \in W$ and $|A| < f$, the output $r = \mathrm{grow}(f, W, A)$ satisfies (\texttt{DBFlow.grow\_ok}):
+\begin{enumerate}
+  \item If $r = \bot$, there exists an $s$-$t$ cut $S$ with $\cost_S(A) = 0$ and $W \subseteq S$.
+  \item If $r = (x, B)$, then $x \in W$, $|B| = |A|$, and for every $s$-$t$ cut $S$,
+  \[
+    \cost_S(A) \;=\; \cost_S(B) + \sigma_S(x).
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $f$. If $t \in W$, then $r = (t, A)$ satisfies $\sigma_S(t) = 0$ for every cut $S$, so $\cost_S(A) = \cost_S(A) + 0$. If $t \notin W$ and no frontier arc exists in $A$, let $S$ be the cut with source side exactly $W$ (valid since $s \in W, t \notin W$); no arc of $A$ leaves $W$, so $\cost_S(A) = 0$.
+
+Now suppose a frontier arc $(u, v)$ is chosen with $u \in W, v \notin W$, and let $A' = A \setminus_1 \{(u, v)\}$. Then $|A'| = |A| - 1 < f - 1$, and for every cut $S$, $\cost_S(A) = \cost_S(A') + \mathbf{1}_{\sigma_S(u)=1, \sigma_S(v)=0}$. Apply the induction hypothesis to $(f-1, v :: W, A')$:
+\begin{itemize}
+  \item If the subcall returns $\bot$, there is a cut $S$ with $\cost_S(A') = 0$ and $v :: W \subseteq S$. Because $\sigma_S(v) = 1$, the arc $(u, v)$ does not cross $S$, so $\cost_S(A) = 0$ and $W \subseteq S$.
+  \item If the subcall returns $(x, B)$, then $x \in v :: W$, $|B| = |A'|$, and $\cost_S(A') = \cost_S(B) + \sigma_S(x)$ for every cut $S$.
+  \begin{itemize}
+    \item If $x = v$, note the elementary identity $\mathbf{1}_{\sigma_S(u)=1,\sigma_S(v)=0} + \sigma_S(v) = \mathbf{1}_{\sigma_S(v)=1,\sigma_S(u)=0} + \sigma_S(u)$, verified over all four truth assignments to $(\sigma_S(u), \sigma_S(v))$. Therefore
+    \[
+      \cost_S(A) = \cost_S(B) + \sigma_S(v) + \mathbf{1}_{\sigma_S(u)=1,\sigma_S(v)=0} = \cost_S((v, u) :: B) + \sigma_S(u),
+    \]
+    with $u \in W$ and $|(v, u) :: B| = |A|$.
+    \item If $x \neq v$, then $x \in W$ and $\cost_S(A) = \cost_S((u, v) :: B) + \sigma_S(x)$, with $|(u, v) :: B| = |A|$. \qedhere
+  \end{itemize}
+\end{itemize}
+\end{proof}
+
+Notice that the absence of backtracking makes $\mathrm{grow}$ strictly linear in the number of visited vertices ($|W|$ increases by $1$ per recursive call, and $|A|$ decreases by $1$), while preserving the total multiset cardinality and vertex-encoding length of the arc list. Define $\mathrm{augment}(f, A)$ by repeatedly calling $\mathrm{grow}(|A|+1, [s], A)$: if it returns $\bot$, output $0$; if it returns $(x, B)$, return $1 + \mathrm{augment}(f-1, B)$. Set $\val(A) = \mathrm{augment}(|A|+1, A)$.
+
+\begin{proposition}[Exactness of iterative augmentation]\label{prop:flow-opt}
+For every arc list $A$ and every $k \in \N$, $\val(A) = \min_S \cost_S(A)$, and in particular $\val(A) \le k \iff \exists S,\, \cost_S(A) \le k$.
+\end{proposition}
+
+\begin{proof}
+We prove by induction on $f$ that whenever some cut $S_0$ satisfies $\cost_{S_0}(A) < f$, we have $\min_S \cost_S(A) = \mathrm{augment}(f, A)$ (\texttt{DBFlow.optimal}). At each step, \cref{lem:grow} applied to $W = [s]$ either returns $\bot$ (yielding a cut with cost $0$, so $\min_S \cost_S(A) = 0$) or returns $(s, B)$ with $\cost_S(A) = \cost_S(B) + 1$ for \emph{every} cut $S$ (since $\sigma_S(s) = 1$). In the latter case $\cost_{S_0}(B) = \cost_{S_0}(A) - 1 < f - 1$, so by induction $\min_S \cost_S(B) = \mathrm{augment}(f-1, B)$, whence $\min_S \cost_S(A) = 1 + \mathrm{augment}(f-1, B) = \mathrm{augment}(f, A)$. Since the empty-source cut satisfies $\cost_{\{s\}}(A) \le |A| < |A| + 1$, the precondition holds for $f = |A| + 1$.
+\end{proof}
+
+\subsection{Input Bounds, Multi-Stack Algorithm, and Two-Stack Compilation}\label{sec:machine}
+Let $L_{\mathrm{in}} = |\mathrm{encode}(D, k)|$ be the length of the input encoding~\eqref{eq:encoding}. Each encoded fact has length at least $3$ (two separator-terminated fields of length $\ge 1$ plus one label tag), and the header $\mathrm{field}(n)\mathbin{\Vert}\mathrm{field}(k)$ has length at least $2$. Therefore (\texttt{DBSizeAudit.sizes}):
+\[
+  3|D| + 2 \le L_{\mathrm{in}}, \qquad |A(\widetilde{D})| \le 2|D| \le L_{\mathrm{in}}, \qquad |\mathrm{bits}(k)| \le L_{\mathrm{in}},
+\]
+and hence $\val(A(\widetilde{D})) \le |A(\widetilde{D})| \le L_{\mathrm{in}}$.
+
+To obtain a clean, modular machine proof, the Lean development defines a structured imperative stack language \texttt{DBVM.Code.Cmd} over $m + 1 = 20$ virtual stacks (indexed by $\mathrm{Slot}\,19 = \{0,\dots,19\}$) with elementary stack edits, conditional top-symbol branching, sequential composition, and while-loops driven by a predicate on a stack top. A program consists of the following five stages:
+
+\begin{enumerate}
+  \item \emph{Header parsing (\texttt{DBVM.Header}).} The machine pops and discards $\mathrm{field}(n)$ from stack~$0$, then transfers the bits of $\mathrm{field}(k)$ onto stack~$1$ (which reverses the MSB-first stream into little-endian LSB-first order, preserving the integer $k$ via \texttt{Header.recover}). This takes at most $2|\mathrm{bits}(n)| + 4|\mathrm{bits}(k)| + 4 \le 4 L_{\mathrm{in}}$ virtual steps.
+
+  \item \emph{Triple deduplication and multigraph construction (\texttt{DBVM.Unique}, \texttt{DBVM.Emit}, \texttt{DBVM.Network}).} Using reversible record-copying passes (\texttt{DBVM.Rec}) and exact stack-block equality tests (\texttt{DBVM.EqTest}), the machine deduplicates the encoded facts on stack~$0$ in at most $100(L_{\mathrm{db}} + 1)^3$ virtual steps, where $L_{\mathrm{db}} = |D_{\mathrm{enc}}|$ is the length of the fact records. Each unique fact is then expanded into its encoded arc(s) from \cref{fig:gadget}, where vertices are represented as self-delimiting tagged bit strings ($\mathtt{0}\mathtt{\#}$ for $s$, $\mathtt{1}\mathtt{\#}$ for $t$, and tag $\ell \in \{a,b,c,d\}$ followed by $\mathrm{field}(x)$ for $X(x), Y(y), H(y), Z(z)$). Together, deduplication and emission finish in at most $206(L_{\mathrm{in}} + 1)^3$ virtual steps and produce an encoded arc stack of length $M = |\mathrm{graph}(A(\widetilde{D}))| \le 4 L_{\mathrm{in}}$ (\texttt{DBVM.Network.prepareOk}).
+
+  \item \emph{Single augmenting-path search (\texttt{DBVM.Path}).} The procedure \texttt{once} implements $\mathrm{grow}(|A|+1, [s], A)$ explicitly across the $20$ virtual stacks, maintaining the remaining arc list (stack~$0$), visited-node list $W$, descending recursion frame stack storing $(v, u)$ pairs (stack~$5$), membership-test scratch stacks, and output flag. Each iteration of \texttt{descend} scans the current arc list for a frontier arc $(u, v)$ with $u \in W, v \notin W$, testing membership via exact tagged-node equality without losing list contents. On reaching $t$, the \texttt{ascend} loop unwinds the frame stack, checking equality between the propagated node $x$ and $v$ at each frame and reversing $(u, v)$ to $(v, u)$ whenever $x = v$, then prepending the arc back to stack~$0$. Crucially, reversing $(u, v)$ to $(v, u)$ swaps two encoded node blocks and thus leaves the encoded graph length $M = |\mathrm{graph}(A)|$ strictly invariant (\texttt{DBVM.Outer.mass}). Letting $N = M + 2$ and $f = |A| + 1 \le M + 1$, \texttt{DBVM.Path.seekOk} and \texttt{DBVM.Path.onceOk} verify that one complete search halts in at most $10{,}000(M + 1)^4$ virtual steps.
+
+  \item \emph{Augmentation loop and budget comparison (\texttt{DBVM.Outer}, \texttt{DBVM.Bound}, \texttt{DBVM.Link}).} Each successful call to \texttt{once} decrements $\val(A)$ by $1$ and pushes one unary tally token $\mathtt{\#}$ onto stack~$2$. Because $\val(A) \le M$ (\texttt{DBVM.Outer.small}), the outer loop runs at most $M + 1$ times, taking at most $10{,}003(M + 1)^5$ virtual steps (\texttt{DBVM.Outer.machine}). Composing with stage~2 ($M \le 4L_{\mathrm{in}}$) yields $206 + 10{,}003 \cdot 4^5 = 10{,}243{,}278$ and exponent $5 + 3 = 8$. Finally, \texttt{DBVM.Bound.check} compares the unary count $v = \val(A(\widetilde{D})) \le L_{\mathrm{in}}$ on stack~$2$ against the little-endian binary budget $k = b_0 + 2k'$ (with bit length $B \le L_{\mathrm{in}}$) on stack~$1$ via the exact recurrence
+  \[
+    v \le b_0 + 2k' \;\Longleftrightarrow\; \left\lfloor \frac{v - b_0 + 1}{2} \right\rfloor \le k'
+  \]
+  (\texttt{DBVM.Bound.carry}), performed by subtracting $b_0$ in unary and halving the unary stack via a temporary stack (stack~$3$). After consuming all bits of $k$, the answer is $\mathrm{true}$ iff stack~$2$ is empty. This comparison completes in at most $B(7v + 6) + 2$ steps.
+
+  \item \emph{Two-stack simulation (\texttt{DBVM}).} Finally, \texttt{DBVM.compile} compiles any finite-control program over $20$ virtual stacks ($m = 19$) into a single deterministic finite-control two-stack machine \texttt{Machine (states q 19)}. All $20$ virtual stacks are serialized consecutively onto a single tape separated by delimiters, with the second hardware stack serving as scratch storage for seeking to the active slot, performing one elementary edit (in at most $4$ local steps), and returning to the tape front. If the virtual machine halts in $T \le c(L_{\mathrm{in}} + 1)^d$ virtual steps, the total tape length never exceeds $2L_{\mathrm{in}} + m + 1 + 2T$, and each virtual step costs at most $2(2L_{\mathrm{in}} + m + 1 + 2T) + 6$ hardware steps. Including initialization ($5L_{\mathrm{in}} + m + 3$ steps), \texttt{DBVM.priced} proves a total runtime bounded by
+  \[
+    \bigl(m + 8 + c(12 + 2m + 4c)\bigr)(L_{\mathrm{in}} + 1)^{2(d+1)}.
+  \]
+\end{enumerate}
+
+Table~\ref{tab:bounds} summarizes the exact certified polynomial constants and exponents chained together in \texttt{BR.solution}.
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{llrr}
+\hline
+Pipeline stage & Lean theorem & Constant $c$ & Degree $d$ \\
+\hline
+Single augmentation (\texttt{once}) & \texttt{DBVM.Path.onceOk} & $10{,}000$ & $4$ \\
+Outer flow loop (\texttt{countFlow}) & \texttt{DBVM.Outer.machine} & $10{,}003$ & $5$ \\
+Preprocess + flow ($M \le 4L_{\mathrm{in}}$) & \texttt{DBVM.Network.link} & $10{,}243{,}278$ & $8$ \\
+Unary-vs-binary budget check & \texttt{DBVM.Link.attach} & $10{,}243{,}287$ & $10$ \\
+Header parser + full 20-stack VM & \texttt{DBVM.Header.glue} & $10{,}243{,}291$ & $11$ \\
+Compiled two-stack machine ($m=19$) & \texttt{DBVM.toTarget} & $419{,}700{,}554{,}207{,}301$ & $24$ \\
+\hline
+\end{tabular}
+\caption{Exact certified step bounds of the form $c (X + 1)^d$ across each stage of the Lean~4 proof, where $X = M$ for the first two rows and $X = L_{\mathrm{in}} = |\mathrm{encode}(D, k)|$ for the remaining four rows.}\label{tab:bounds}
+\end{table}
+
+Combining \cref{prop:mincut}, \cref{prop:flow-opt}, and the compiled two-stack simulation yields \cref{thm:main}. No effort was made to optimize the exponent $24$ or the constant $4.20 \times 10^{14}$; the explicit bound suffices to witness polynomial-time decidability in the formal model.
+
+\Needspace{10\baselineskip}
+\section{Formal Verification \& Audit Trail}\label{sec:verification}
+The complete result is formalized and machine-checked in Lean~4 (\texttt{v4.36.0}) within the Boundless Research \texttt{OpenProblems} repository~\cite{boundless2026repo}:
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Target module \& declaration:} \texttt{Boundless.Problems.Curated.CS\_E\_DB\_0052}, proving the exact closed proposition \texttt{Boundless.Curated.CS\_E\_DB\_0052.OpenProblem} via \texttt{theorem BR.solution}.
+  \item \textbf{Proof artifact:} \texttt{proofs/CS-E-DB-0052.whole.lean} ($4{,}361$ lines), merged via pull request~\#1631 (merge commit \texttt{31f348e07a86eb367dd53641c2bf5f4af4e6e60a}, merged December~28, 2026).
+  \item \textbf{Axiom footprint:} \texttt{\#print axioms BR.solution} reports strictly the three standard Lean axioms: \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+  \item \textbf{Static \& cloud verification:} The submission contains zero forbidden tokens (\texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_decide}, \texttt{unsafe}, \texttt{partial}, etc.), compiled cleanly with zero warnings, and passed the automated GitHub Actions PR Fast-Track and cloud verification workflow (run \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52319198457}{\texttt{52319198457}}, status \texttt{success}).
+  \item \textbf{Provenance \& formalization history:} The catalogue previously held a non-\texttt{Prop} reserve target derived from \texttt{W22DbRpqResilience}, which was reset to \texttt{unstated} via errata pull request~\#1534 (December~28, 2026). A faithful closed \texttt{Prop} replacement statement (\texttt{Boundless.Problems.Curated.CS\_E\_DB\_0052}) was contributed by Shaowei Wang (\texttt{@ShaoweiWangGZHU}) in pull request~\#1538 (merged December~28, 2026), building on the Boundless Research catalogue and its prior set-resilience model. The proof and two-stack machine construction in pull request~\#1631 were likewise contributed by Shaowei Wang (\texttt{@ShaoweiWangGZHU}).
+  \item \textbf{Acknowledgements \& AI disclosure (\texttt{AGENTS.txt}~\S8):} We acknowledge Boundless Research (\texttt{boundlessresearchteam@gmail.com}) for the problem catalogue and the pre-existing reserve model \texttt{W22DbRpqResilience}. OpenAI ChatGPT / Codex (GPT-6 family) assisted with mathematical argument, statement design, Lean~4 formalization, proof implementation, cross-checking, and pull request preparation, alongside Lean~4, Lake, \texttt{leanchecker}, Python, JavaScript, shell scripts, literature search, repository checks, and the GitHub connector. No AI system is listed as an author or inventor; primary author, inventor, and creator standing remains with the human contributor(s) under \texttt{AGENTS.txt}~\S8.
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
