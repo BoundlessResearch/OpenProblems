@@ -1,0 +1,16 @@
+# Non-MC-Finite Hereditary or Monotone Graph Classes
+
+## Question
+
+Are there hereditary or monotone classes $\mathcal{C}$ of finite labeled simple graphs whose counting function $\mathrm{Sp}_{\mathcal{C}}(n)$ (the number of graphs in $\mathcal{C}$ on vertex set $[n] = \{1, \dots, n\}$) is **not** modularly C-finite ($\mathrm{MC}$-finite)? Equivalently, does there exist a hereditary (closed under induced subgraphs) or monotone (closed under vertex and edge deletions) graph class $\mathcal{C}$ such that for some integer modulus $m \ge 1$, the sequence $(\mathrm{Sp}_{\mathcal{C}}(n) \bmod m)_{n \ge 0}$ fails to be ultimately periodic (does not satisfy any constant-coefficient linear recurrence modulo $m$)?
+
+## Known
+
+- **Specker–Blatter Theorem and extensions:** An integer sequence $s(n)$ is $\mathrm{MC}$-finite if for every $m \ge 1$ there exist $p_m \ge 1$, $q_m \ge 0$, and $c_{0,m}, \dots, c_{p_m-1,m} \in \mathbb{Z}$ such that $s(n + p_m) \equiv \sum_{i=0}^{p_m-1} c_{i,m} s(n + i) \pmod{m}$ for all $n \ge q_m$ (equivalently, $s(n) \bmod m$ is ultimately periodic for every $m \ge 1$). The classical Specker–Blatter Theorem (1981/1984) shows that for every class $\mathcal{C}$ of binary relational structures definable in Monadic Second-Order Logic ($\mathrm{MSOL}$), the counting function is $\mathrm{MC}$-finite; Fischer and Makowsky extended this to $\mathrm{CMSOL}$ (including with hard-wired constants in CSL 2024).
+- **Definable hereditary, monotone, and minor-closed classes:** Any hereditary or monotone graph class defined by a **finite** set of forbidden induced subgraphs or forbidden subgraphs is first-order ($\mathrm{FOL}$) definable, and by the Robertson–Seymour theorem every minor-closed graph class is definable by finitely many forbidden minors (hence $\mathrm{MSOL}$-definable by Courcelle's theorem), so all such classes have $\mathrm{MC}$-finite counting functions.
+- **Unrestricted classes:** When infinitely many forbidden (induced) subgraphs are allowed, $\mathcal{C}$ need not be $\mathrm{FOL}$- or $\mathrm{MSOL}$-definable. Whether any such hereditary or monotone graph class fails to be $\mathrm{MC}$-finite is posed verbatim by Fischer and Makowsky as **Problem 34** (CSL 2024, p. 26:18): *"Are there hereditary or monotone classes of graphs $\mathcal{C}$ such that $\mathrm{Sp}_{\mathcal{C}}(n)$ is not MC-finite?"* For ternary or quaternary relational structures, Specker–Blatter already fails even for $\mathrm{FOL}$-definable classes (Fischer 2003; Fischer–Makowsky CSL 2024).
+- **Recent follow-ups (2025–2026):** Filmus, Fischer, and Makowsky (*"Effective MC-finiteness"*, arXiv:2502.10212, Feb 2025) studied computability of $(m, n) \mapsto a_n \bmod m$ and effective Specker–Blatter bounds, and Fischer, Makowsky, and collaborators (*arXiv:2608.21081*, Aug 2026) generalized Courcelle's theorem via connection matrices without logic; neither resolves Problem 34 for hereditary or monotone graph classes.
+
+## Sources
+
+- Eldar Fischer and Johann A. Makowsky, *"Extensions and Limits of the Specker–Blatter Theorem"*, 32nd EACSL Annual Conference on Computer Science Logic (CSL 2024), LIPIcs Vol. 288, pp. 26:1–26:20 (`10.4230/LIPIcs.CSL.2024.26`), Section 6 and Section 10 (Problem 34). Full version: `arXiv:2206.12135v2` (and *J. Symbolic Logic*, 2024).
