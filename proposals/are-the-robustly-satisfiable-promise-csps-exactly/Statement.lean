@@ -38,7 +38,7 @@ Modelling choices:
   `n`, is truncated by `maskWord`), halting on every variable query in time polynomial in the
   number of input words.
 -/
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Nat.Log
