@@ -14,7 +14,7 @@ For the Reachability player, winning in the interior $\langle \mathsf{r\text{-}v
 
 ## Lean statement
 
-Re-formalized faithfully in [`TC1109.lean`](../../Boundless/Problems/Curated/TC1109.lean) as [`DriveCurated.Batch213.TC1109.SafetyWinningPolicyConstruction`](../../Boundless/Problems/Curated/TC1109.lean) (replacing the batch submission's discrete integer-budget Word-RAM model, which suffered from $2^w$ word truncation, reversed tie-breaking, and single-action output). Models continuous real-valued budgets $B' \in [0, 1]$, rational MDP transitions `transProb`, general history-dependent policies `Policy M`, exact finite-horizon reachability probabilities `reachProb` (`sup_h P_h ≤ p`) with ties awarded to Reachability, exact 2D safety value iteration `sVal` and its limit interior `InSafetyInterior`, and TM-computable adaptive-precision safety policies `IsValidPolicyTM` compiled into `Policy M` (`toPolicy`), with proved sanity theorems on a sink-safe MDP (`safeSinkInst_valid_and_interior`, `constZeroPolicyTM_valid`, and `constZeroPolicyTM_winning`).
+Formalized in `Statement.lean` as `DriveCurated.Batch213.TC1109.SafetyWinningPolicyConstruction`. Models continuous real-valued budgets $B' \in [0, 1]$, rational MDP transitions `transProb`, general history-dependent policies `Policy M`, exact finite-horizon reachability probabilities `reachProb` (`sup_h P_h ≤ p`) with ties awarded to Reachability, exact 2D safety value iteration `sVal` and its limit interior `InSafetyInterior`, and TM-computable adaptive-precision safety policies `IsValidPolicyTM` compiled into `Policy M` (`toPolicy`), with proved sanity theorems on a sink-safe MDP (`safeSinkInst_valid_and_interior`, `constZeroPolicyTM_valid`, and `constZeroPolicyTM_winning`).
 
 ## Sources
 

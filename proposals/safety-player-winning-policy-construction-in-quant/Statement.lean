@@ -224,7 +224,9 @@ def sVal (M : BiddingMDP) (T : Fin M.V → Bool) : ℕ → Fin M.V → ℝ → �
   | 0, v, B, p => sValZero M T v B p
   | i + 1, v, B, p =>
       0 ≤ B ∧ B ≤ 1 ∧ 0 ≤ p ∧ p ≤ 1 ∧
-      if M.isControl v then
+      if T v then
+        B = 0 ∨ p = 1
+      else if M.isControl v then
         ∃ (Bminus Bplus : ℝ) (w : Fin M.V),
           M.edge v w = true ∧
           sVal M T i w Bminus p ∧
@@ -402,8 +404,9 @@ private theorem safeSinkMDP_sVal_zero (i : ℕ) :
   | succ i ih =>
       intro B' p' hB0 hB1 hp0 hp1
       refine ⟨hB0, hB1, hp0, hp1, ?_⟩
+      have hT0 : safeSinkT vZero = false := rfl
       have hctrl : safeSinkMDP.isControl vZero = true := rfl
-      simp only [hctrl, ↓reduceIte]
+      simp only [hT0, Bool.false_eq_true, ↓reduceIte, hctrl]
       refine ⟨B', B', vZero, rfl, ih B' p' hB0 hB1 hp0 hp1, fun u hu => ?_, by ring⟩
       have hu0 : u = vZero := Fin.ext (by
         simp only [safeSinkMDP, decide_eq_true_eq] at hu
