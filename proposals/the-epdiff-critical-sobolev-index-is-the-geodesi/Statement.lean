@@ -27,13 +27,14 @@ Modelling choices and caveats:
 * The inertia operator is the integer-order iterate `A = (σ + (-Δ))^k`, built from the trace-form
   Laplacian `negLaplacianStep`. This encodes exactly the `A = (σ-Δ)^k` subcase named in the open
   quote; the general fractional/inhomogeneous conjecture is not formalised here.
-* `0 ≤ σ` keeps `A` nonnegative/elliptic; `n + 2 ≤ 2 * k` is pure integer arithmetic and avoids any
+* `0 < σ` keeps `A = (σ - Δ)^k` strictly coercive/inhomogeneous and `u_decay` enforces `u(t, x) → 0` as `‖x‖ → ∞`, ruling out affine-dilation solutions in the homogeneous `σ = 0` case; `n + 2 ≤ 2 * k` is pure integer arithmetic and avoids any
   floor/division in `n/2 + 1`.
 -/
 import Mathlib.Analysis.Calculus.ContDiff.Basic
 import Mathlib.Analysis.Calculus.FDeriv.Basic
 import Mathlib.Analysis.Calculus.Deriv.Basic
 import Mathlib.Analysis.InnerProductSpace.PiL2
+import Mathlib.Topology.Compactness.Compact
 
 namespace Boundless.Problems.Curated.EPDiffCriticalSobolevIndex
 
@@ -73,6 +74,7 @@ structure EPDiffClassicalSol (n k : ℕ) (sigma T : ℝ) (u0 : Euc n → Euc n) 
   u_smooth_open : ContDiffOn ℝ (⊤ : ℕ∞) (fun p : ℝ × Euc n => u p.1 p.2)
     {p : ℝ × Euc n | 0 < p.1 ∧ p.1 < T}
   smooth_in_space : ∀ t : ℝ, 0 ≤ t → t < T → ContDiff ℝ (⊤ : ℕ∞) (u t)
+  u_decay : ∀ t : ℝ, 0 ≤ t → t < T → Filter.Tendsto (u t) (Filter.cocompact (Euc n)) (nhds 0)
   m_cont : ∀ x : Euc n, ContinuousOn (fun s => sobolevInertiaOp sigma k (u s) x)
     {s : ℝ | 0 ≤ s ∧ s < T}
   epdiff_eq :
@@ -92,7 +94,7 @@ def IsSmoothCompactInit {n : ℕ} (u0 : Euc n → Euc n) : Prop :=
 /-- The EPDiff critical Sobolev-index conjecture (Bauer-Preston-Valletta, Conjecture 1), integer
 order `A = (σ-Δ)^k` subcase. -/
 def Goal : Prop :=
-  ∀ (n k : ℕ) (sigma : ℝ), 1 ≤ n → 0 ≤ sigma →
+  ∀ (n k : ℕ) (sigma : ℝ), 1 ≤ n → 0 < sigma →
     ((∀ u0 : Euc n → Euc n, IsSmoothCompactInit u0 →
         ∀ T : ℝ, 0 < T → Nonempty (EPDiffClassicalSol n k sigma T u0)) ↔
      n + 2 ≤ 2 * k)
