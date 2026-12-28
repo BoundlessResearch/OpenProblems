@@ -9,7 +9,7 @@ Primary sources:
 - Benny Applebaum and Oded Nir,
   *Upslices, Downslices, and Secret-Sharing with Complexity of 1.5^n*,
   IACR ePrint 2021/470 (CRYPTO 2021).
-- Daniel Williamson,
+- Christopher Williamson,
   *Secret Sharing at the Shannon Ceiling*,
   arXiv:2608.17047 (2026).
 
@@ -87,3 +87,4 @@ def OpenProblem : Prop :=
             shannonEntropy S.pmf (S.share i)
 
 end Boundless.Curated.CS_C_SEC_0003
+
