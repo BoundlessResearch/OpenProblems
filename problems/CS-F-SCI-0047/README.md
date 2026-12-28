@@ -2,10 +2,10 @@
 
 ## Question
 
-Let $\varphi \in S^4\mathbb{C}^{n+1}$ be a generic symmetric order-$4$ tensor (equivalently, after dehomogenizing at $x_0 = 1$, an inhomogeneous polynomial of degree at most $4$ in $n$ variables $x_1,\dots,x_n$) of symmetric rank $r = \sum_{j=0}^{c}(n - j + 1)$ for an integer $c \ge 1$. In the moment-matrix-extension algorithm of Shi, Lindberg, and Kileel (`arXiv:2506.22564v1`), one fixes the monomial basis
+Let $\varphi \in S^4\mathbb{C}^{n+1}$ be a generic symmetric order-$4$ tensor (equivalently, after dehomogenizing at $x_0 = 1$, an inhomogeneous polynomial of degree at most $4$ in $n$ variables $x_1,\dots,x_n$) of symmetric rank $r = \sum_{j=0}^{c}(n - j + 1)$ for an integer $1 \le c < n$ (note $E_1 = \emptyset$ when $c = n$). In the moment-matrix-extension algorithm of Shi, Lindberg, and Kileel (`arXiv:2506.22564v1`), one fixes the monomial basis
 $$B = \{1, x_1,\dots,x_n, x_1^2,\dots,x_1 x_n,\dots, x_c^2,\dots,x_c x_n\}$$
-of size $r$ and solves a linear system $\mathbf{A}Y = b$ for the degree-$5$ moment variables indexed by
-$$Y = \{x^\gamma : |\gamma|=5,\; \gamma_{\mathcal{C}} \ge 2\}, \qquad \gamma_{\mathcal{C}} := \sum_{j=1}^c \gamma_j,$$
+of size $r$ and solves a linear system $\mathbf{A}Y = b$ arising from the Hankel/commutation (determinantal) relations on the moment matrix $\mathcal{H}_\varphi$ (Definitions 3.3–3.5 and Lemma 3.6 of `arXiv:2506.22564v1`, where $\mathcal{H}_{B,B}$ is already fully specified by $\varphi$ since $\deg(B) = 2$) for the degree-$5$ moment variables indexed by
+$$Y = \{x^\gamma : |\gamma|=5,\; \gamma_{\mathcal{C}} \ge 2\}, \qquad \mathcal{C} := \{1,\dots,c\}, \quad \gamma_{\mathcal{C}} := \sum_{j=1}^c \gamma_j,$$
 whose cardinality is
 $$|Y| = \binom{c+4}{5} + (n-c)\binom{c+3}{4} + \binom{n-c+1}{2}\binom{c+2}{3} + \binom{n-c+2}{3}\binom{c+1}{2}.$$
 The submatrix $\mathbf{A}^1 \in \mathbb{C}^{|E_1|\times|Y|}$ of $\mathbf{A}$ is formed from the subset of linear commutation/Hankel equations indexed by
