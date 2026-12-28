@@ -1,53 +1,44 @@
 /-
 Boundless Curated (literature; Curated Formal Open Problems (Drive), B174ccf-SE814):
 Are the Promise CSP templates admitting a polynomial-time robust satisfaction algorithm exactly
-those for which feasibility of the canonical SDP relaxation implies exact satisfiability?
+those for which feasibility of the canonical SDP relaxation implies exact satisfiability (assuming
+P ≠ NP)?
 
 Source: Joshua Brakensiek, Venkatesan Guruswami and Sai Sandeep, "SDPs and Robust Satisfiability of
-Promise CSP" (arXiv:2211.08373, v1 Nov 2022, v5 Sep 2025; STOC 2023 / Discrete Analysis 2025). A
-robust satisfaction algorithm for a PCSP template `(A, B)` outputs, on every `(1 - eps)`-A-satisfiable
-instance, a `(1 - delta(eps))`-B-satisfying assignment in polynomial time, with `delta(eps) -> 0` as
-`eps -> 0`. For ordinary CSPs the templates with such algorithms are exactly the bounded-width ones,
-via rounding the canonical (basic) SDP relaxation. The paper poses the promise analogue as a
-conjecture, stated verbatim: "We conjecture that PCSPs with robust satisfaction algorithms are
-precisely those for which the feasibility of the canonical SDP implies (exact) satisfiability."
-Open as of December 2026: the Feb 2026 follow-up (arXiv:2602.10368) and the SODA 2026 continuation
-give further algorithms and (UGC-conditional) hardness, but neither resolves the characterisation.
+Promise CSP" (arXiv:2211.08373, v1 Nov 2022, v5 Sep 2025; STOC 2023 / Discrete Analysis 2025),
+Conjecture 1.5. A robust satisfaction algorithm for a PCSP template `(A, B)` outputs, on every
+`(1 - eps)`-A-satisfiable instance, a `(1 - delta(eps))`-B-satisfying assignment in polynomial time,
+with `delta(eps) -> 0` as `eps -> 0`. For ordinary CSPs the templates with such algorithms are
+exactly the bounded-width ones, via rounding the canonical (basic) SDP relaxation. The paper poses
+the promise analogue as Conjecture 1.5 (with hardness unless P = NP), stated verbatim: "We
+conjecture that PCSPs with robust satisfaction algorithms are precisely those for which the
+feasibility of the canonical SDP implies (exact) satisfiability." The SODA 2026 follow-up by
+Brakensiek, Ciardo, Guruswami, Potechin and Živný (full version arXiv:2602.10368, Feb 2026) gives
+further algorithms and UGC-conditional hardness; a Dec 16, 2026 unrefereed AI-generated preprint
+(hexagon:2612.02839v1) claims a conditional counterexample pending independent verification.
 
-What `Goal` states: for every finite-domain PCSP template `T = (A, B)`, `T` has a (uniform,
-polynomial-time, total) Word-RAM robust satisfaction algorithm iff `T` has the property that
-feasibility of the canonical SDP relaxation implies exact B-satisfiability (`SDPImpliesExactSat`).
+What `Goal` states: assuming `PNeNP` (`P ≠ NP` in the Word-RAM model), for every finite-domain
+single-predicate-pair PCSP template `T = (A, B)`, `T` has a (uniform, polynomial-time, total)
+Word-RAM robust satisfaction algorithm iff `T` has the property that feasibility of the real
+canonical SDP relaxation implies exact B-satisfiability (`SDPImpliesExactSat`).
 
-Modelling choices and the repair of the supplied statement:
-* Canonical SDP feasibility (`CanonicalSDPFeasible`): a rational Gram matrix `G` on `Fin n x Fin d`
-  that is symmetric, positive semidefinite (`vᵀ G v ≥ 0`), with each variable's diagonal block a
-  probability vector (`unit_sum`, `orthog`), together with per-constraint local distributions
-  supported on A-satisfying tuples whose pairwise marginals match `G` (`dist_consistent`). This is
-  the standard basic-SDP relaxation; it carries no answer.
-* `SDPImpliesExactSat T`: whenever the canonical SDP is feasible for an instance, that instance is
-  exactly B-satisfiable. This is the property the conjecture characterises.
-* `HasRobustSatAlg T`: a single Word-RAM program `prog` (fixed before the instance) and polynomial
-  time parameters such that for every tolerance `delta = 1/dDenom` there is `eps = 1/eDenom` with:
-  on every `(1 - eps)`-A-satisfiable instance the program halts on every variable query and the
-  decoded assignment is `(1 - delta)`-B-satisfying. The program is uniform and required to halt on
-  every input (total decider).
-* REPAIR OF THE DEFECT. The supplied statement ran the Word-RAM at width `stdWordWidth(word count)`,
-  which derives the word width from the NUMBER of input words, not from their bit-length. The number
-  of variables `n` is a single input word, so on instances with large `n` and few constraints the
-  width stayed at the floor of 64 and `maskWord` truncated `n` modulo `2^64`: the algorithm could
-  not read its own instance, making the biconditional unfaithful. The fix follows the repository's
-  faithful cost-based Word-RAM entries (Boundless.Problems.Curated.MinCostKNodeConnectedSubgraphApprox):
-  `wordBitsFor inst` is `Theta(log(maxEntry + length))` where `maxEntry` is the largest word of the
-  encoded instance (which includes `n`), so `2^w` exceeds every input word and length and nothing is
-  truncated — `n`, `k`, the constraint count and every scope index are read faithfully. The time
-  bound stays polynomial in the number of input words (standard Word-RAM polynomial time).
-* The Word-RAM machine is copied from the shared Boundless reserve machine model, inlined here per
-  the repository's curated convention (cf. MinCostKNodeConnectedSubgraphApprox).
-* Not on the site: nearest entries CS-F-CPLX-0168 (finite-template PCSP dichotomy) and CS-F-CPLX-0213
-  (search-vs-decision for PCSP) are related but distinct; neither is this SDP characterisation.
+Modelling choices:
+* `PNeNP`: explicit `P ≠ NP` hypothesis in the same Word-RAM model (`WordRAMInP`, `WordRAMInNP`),
+  matching BGS Conjecture 1.5 ("unless P = NP") so `Goal` does not unconditionally imply `P ≠ NP`.
+* Canonical SDP feasibility (`CanonicalSDPFeasible`): formulated over the reals `ℝ` (rather than
+  `Rat`, since rational spectrahedra can have only irrational feasible points) — a real symmetric
+  positive-semidefinite Gram matrix `G` on `Fin n × Fin d` with per-variable probability-vector
+  blocks (`unit_sum`, `orthog`), together with real per-constraint local distributions supported on
+  A-satisfying tuples whose pairwise marginals match `G` (`dist_consistent`).
+* Template scope caveat: `PCSPTemplate` restricts to a single `k`-ary predicate pair over a common
+  finite domain (`predA ⊆ predB ⊆ (Fin k → Fin d)`) rather than general multi-relation two-domain
+  PCSP templates.
+* `HasRobustSatAlg T`: a single uniform Word-RAM program `prog` with faithful word width
+  `wordBitsFor inst = max 64 (2 * (log2(maxEntry + length + 1) + 1))` (so no input word, including
+  `n`, is truncated by `maskWord`), halting on every variable query in time polynomial in the
+  number of input words.
 -/
-import Mathlib.Data.Rat.Defs
-import Mathlib.Algebra.Order.Field.Rat
+import Mathlib.Data.Real.Basic
 import Mathlib.Data.Finset.Basic
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Nat.Log
@@ -154,10 +145,41 @@ def runWordRAMSteps (w : Nat) (prog : WordRAMProg) : Nat → WordRAMState → Wo
 def runWordRAM (w : Nat) (prog : WordRAMProg) (steps : Nat) (inputWords : List Nat) : WordRAMState :=
   runWordRAMSteps w prog steps (initWordRAM w inputWords)
 
-/-! ### Promise CSP templates, instances and the canonical SDP. -/
+/-- Largest word of a word-array (0 for the empty list). -/
+def inputMax (l : List Nat) : Nat := l.foldr Nat.max 0
 
-/-- A finite-domain Promise CSP template `(A, B)` of arity `k ≥ 2`:
-`A ⊆ B ⊆ (Fin k → Fin d)` (strict predicate `A`, relaxed predicate `B`). -/
+/-- Faithful Word-RAM word width for a word-array `inp`: `Theta(log(maxEntry + length))`, at least 64. -/
+def wordBitsForList (inp : List Nat) : Nat :=
+  max 64 (2 * (Nat.log2 (inputMax inp + inp.length + 1) + 1))
+
+/-- Pairing of instance `x` and certificate `w` for the NP verifier. -/
+def encodePair (x w : List Nat) : List Nat := [x.length, w.length] ++ x ++ w
+
+/-- `L` is in `P` (Word-RAM deterministic polynomial time). -/
+def WordRAMInP (L : List Nat → Prop) : Prop :=
+  ∃ (prog : WordRAMProg) (c d : Nat), c ≥ 1 ∧ d ≥ 1 ∧
+    ∀ x : List Nat,
+      let st := runWordRAM (wordBitsForList x) prog (c * (x.length + 1) ^ d) x
+      st.halted = true ∧ (L x ↔ st.output = 1)
+
+/-- `L` is in `NP` (Word-RAM polynomial-time verifier form). -/
+def WordRAMInNP (L : List Nat → Prop) : Prop :=
+  ∃ (ver : WordRAMProg) (c d cw dw : Nat), c ≥ 1 ∧ d ≥ 1 ∧ cw ≥ 1 ∧ dw ≥ 1 ∧
+    (∀ inp : List Nat,
+      (runWordRAM (wordBitsForList inp) ver (c * (inp.length + 1) ^ d) inp).halted = true) ∧
+    (∀ x : List Nat,
+      L x ↔ ∃ w : List Nat, w.length ≤ cw * (x.length + 1) ^ dw ∧
+        let inp := encodePair x w
+        let st := runWordRAM (wordBitsForList inp) ver (c * (inp.length + 1) ^ d) inp
+        st.halted = true ∧ st.output = 1)
+
+/-- Complexity-theoretic hypothesis `P ≠ NP` in the Word-RAM model. -/
+def PNeNP : Prop := ¬ (∀ L : List Nat → Prop, WordRAMInNP L → WordRAMInP L)
+
+/-! ### Promise CSP templates, instances and the canonical real SDP. -/
+
+/-- A finite-domain single-predicate-pair Promise CSP template `(A, B)` of arity `k ≥ 2` over a
+common domain `Fin d`: `A ⊆ B ⊆ (Fin k → Fin d)` (strict predicate `A`, relaxed predicate `B`). -/
 structure PCSPTemplate (d k : Nat) where
   d_ge_2 : d ≥ 2
   k_ge_2 : k ≥ 2
@@ -176,14 +198,14 @@ def numSatisfied {n d k : Nat} (P : (Fin k → Fin d) → Bool) (inst : PCSPInst
     (f : Fin n → Fin d) : Nat :=
   (inst.constraints.filter (fun scope => P (fun i => f (scope i)))).length
 
-/-- Exact canonical SDP relaxation feasibility for a PCSP instance `(A, B)`:
-rational Gram inner products `G` with per-variable probability-vector blocks, positive
-semidefiniteness, and per-constraint local distributions over A-satisfying tuples matching the
+/-- Exact canonical SDP relaxation feasibility over `ℝ` for a PCSP instance `(A, B)`:
+real Gram inner products `G` with per-variable probability-vector blocks, positive
+semidefiniteness, and per-constraint real local distributions over A-satisfying tuples matching the
 pairwise marginals of `G`. -/
 structure CanonicalSDPFeasible {n d k : Nat} (T : PCSPTemplate d k) (inst : PCSPInstance n k) where
-  gram : (Fin n × Fin d) → (Fin n × Fin d) → Rat
+  gram : (Fin n × Fin d) → (Fin n × Fin d) → ℝ
   symm : ∀ p q, gram p q = gram q p
-  psd : ∀ v : (Fin n × Fin d) → Rat,
+  psd : ∀ v : (Fin n × Fin d) → ℝ,
     (List.finRange n).foldl (fun acc x =>
       (List.finRange d).foldl (fun acc2 a =>
         (List.finRange n).foldl (fun acc3 y =>
@@ -192,7 +214,7 @@ structure CanonicalSDPFeasible {n d k : Nat} (T : PCSPTemplate d k) (inst : PCSP
   unit_sum : ∀ x : Fin n,
     (List.finRange d).foldl (fun acc a => acc + gram (x, a) (x, a)) 0 = 1
   orthog : ∀ (x : Fin n) (a b : Fin d), a ≠ b → gram (x, a) (x, b) = 0
-  local_dist : (c : Fin inst.constraints.length) → (Fin k → Fin d) → Rat
+  local_dist : (c : Fin inst.constraints.length) → (Fin k → Fin d) → ℝ
   dist_nonneg : ∀ c t, 0 ≤ local_dist c t
   dist_support_A : ∀ c t, T.predA t = false → local_dist c t = 0
   dist_consistent : ∀ (c : Fin inst.constraints.length) (i j : Fin k) (a b : Fin d),
@@ -202,7 +224,7 @@ structure CanonicalSDPFeasible {n d k : Nat} (T : PCSPTemplate d k) (inst : PCSP
         let t : Fin k → Fin d := fun r => ⟨(idx / (d ^ r.val)) % d, Nat.mod_lt _ (Nat.lt_of_lt_of_le (by omega) T.d_ge_2)⟩
         if t i = a ∧ t j = b then acc + local_dist c t else acc) 0
 
-/-- Property: canonical SDP feasibility implies exact `B`-satisfiability. -/
+/-- Property: canonical real SDP feasibility implies exact `B`-satisfiability. -/
 def SDPImpliesExactSat {d k : Nat} (T : PCSPTemplate d k) : Prop :=
   ∀ (n : Nat) (inst : PCSPInstance n k),
     Nonempty (CanonicalSDPFeasible T inst) →
@@ -215,15 +237,9 @@ def encodePCSPInst {n k : Nat} (inst : PCSPInstance n k) : List Nat :=
   n :: k :: inst.constraints.length ::
     inst.constraints.flatMap (fun sc => (List.finRange k).map (fun i => (sc i).val))
 
-/-- Largest word of a word-array (0 for the empty list). -/
-def inputMax (l : List Nat) : Nat := l.foldr Nat.max 0
-
-/-- Word-RAM word width for a PCSP instance: `Theta(log(maxEntry + length))`, at least 64.
-Because the encoding's largest word (`n` among them) is below `2^w`, no input word — including the
-number of variables `n` — is truncated by `maskWord`; this repairs the word-count-width defect. -/
+/-- Word-RAM word width for a PCSP instance: `Theta(log(maxEntry + length))`, at least 64. -/
 def wordBitsFor {n k : Nat} (inst : PCSPInstance n k) : Nat :=
-  let inp := encodePCSPInst inst
-  max 64 (2 * (Nat.log2 (inputMax inp + inp.length + 1) + 1))
+  wordBitsForList (encodePCSPInst inst)
 
 /-- `T` admits a polynomial-time Word-RAM robust satisfaction algorithm: one uniform program `prog`
 such that for every tolerance `delta = 1/dDenom` there is `eps = 1/eDenom` with, on every
@@ -246,10 +262,11 @@ def HasRobustSatAlg {d k : Nat} (T : PCSPTemplate d k) : Prop :=
             ⟨out % d, Nat.mod_lt _ (Nat.lt_of_lt_of_le (by omega) T.d_ge_2)⟩
           numSatisfied T.predB inst fOut * dDenom ≥ inst.constraints.length * (dDenom - 1)
 
-/-- **Goal** (Brakensiek, Guruswami & Sandeep, arXiv:2211.08373): the PCSP templates with a
-polynomial-time robust satisfaction algorithm are exactly those for which feasibility of the
-canonical SDP implies exact B-satisfiability. -/
+/-- **Goal** (Brakensiek, Guruswami & Sandeep, arXiv:2211.08373, Conjecture 1.5): assuming `P ≠ NP`,
+the single-predicate-pair PCSP templates with a polynomial-time robust satisfaction algorithm are
+exactly those for which feasibility of the canonical real SDP implies exact B-satisfiability. -/
 def Goal : Prop :=
+  PNeNP →
   ∀ (d k : Nat) (T : PCSPTemplate d k),
     HasRobustSatAlg T ↔ SDPImpliesExactSat T
 
