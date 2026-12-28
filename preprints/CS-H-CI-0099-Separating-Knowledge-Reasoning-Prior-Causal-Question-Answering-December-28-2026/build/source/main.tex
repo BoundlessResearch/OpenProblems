@@ -1,0 +1,540 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\numberwithin{equation}{section}
+\setlist[itemize]{itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{itemsep=3pt,topsep=4pt}
+
+\title{Identifiability, Quantitative Stability, and Probe Necessity for Separating Knowledge, Reasoning, and Prior Contributions in Large Language Model Causal Question Answering}
+\author{Boundless Research Team\thanks{%
+\textbf{Attribution and Provenance.}
+Problem ID: \texttt{CS-H-CI-0099} (Track: \texttt{whole}; Status: \texttt{solved}).
+Proof and Lean~4 solution (\texttt{proofs/CS-H-CI-0099.whole.lean}) authored by Bin Huang (\texttt{@benny108}).
+Problem formalization (\texttt{Boundless.Problems.Curated.CS\_H\_CI\_0099}) authored by Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex (disclosed in submission metadata; no AI authorship).
+Problem sponsor: no external sponsor registered.
+Cloud verification and technical report compilation by Boundless Research (\href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}); Comparator run: \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52200439017}.
+\textbf{Intellectual Property Notice.} This technical report documents and communicates a machine-checked solution and does not supersede or diminish the primary authorship, inventorship, or intellectual property rights of the solution author.}}
+\date{December 28, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked Lean~4 proof of \texttt{CS-H-CI-0099} (\texttt{CS\_H\_CI\_0099.OpenProblem}), resolving a formal identifiability and quantitative stability problem motivated by the benchmark question of K{\i}c{\i}man, Ness, Sharma, and Tan~\cite{kiciman2023causal} on separating memorized causal knowledge, structural causal reasoning, and parametric priors in large language model question answering. In the formalized finite-rational latent-skill model, each evaluation instance carries an unobserved binary skill triple $s = (k, r, p) \in \{0,1\}^3$ with prior mass bounded below by $a > 0$, each skill $c \in \{k, r, p\}$ is observed through a conditionally independent pair of binary diagnostic probes with separation gap at least $g > 0$, and the response surface $m.\mathrm{correct}(s) \in [0,1]$ governs answer accuracy. We prove two complementary theorems: (i)~\textbf{Quantitative Stability}, showing that if two valid $(a, g)$-models agree within tolerance $d \ge 0$ on all observable mixed probe-and-answer moments, then their latent response surfaces agree pointwise within $16d / (a^4 g^6)$ across all $8$ skill states and their $12$ conditional skill contributions agree within $32d / (a^4 g^6)$; and (ii)~\textbf{Probe Necessity}, demonstrating by an explicit family of valid $(1/8, 1/2)$-models that omitting the second probe for any single skill $c$ collapses identifiability, yielding identical single-probe observable distributions alongside distinct conditional contributions ($1$ versus $1/2$). The proof constructs an explicit state-isolating affine moment functional whose normalization mass is bounded below by $a^4 g^6 / 8$ via marginal separation inequalities, avoiding matrix inversion or transcendental arithmetic entirely.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Evaluating whether large language models genuinely perform causal reasoning—rather than retrieving memorized causal graphs from pretraining corpora or relying on shallow statistical priors—has become a central methodological challenge in empirical artificial intelligence and causal inference~\cite{kiciman2023causal,pearl2009causality,pearl2018book}. When a model correctly answers a causal query such as ``Does $X$ cause $Y$?'' or ``What happens to $Y$ under $\operatorname{do}(X=x)$?'', observed accuracy conflates at least three distinct latent capabilities:
+\begin{enumerate}
+\item \textbf{Domain Knowledge ($k$)}: whether the model possesses relevant memorized domain facts or factual associations linking the variables in question;
+\item \textbf{Causal Reasoning ($r$)}: whether the model can execute structural, counterfactual, or graphical inference steps~\cite{pearl2009causality}; and
+\item \textbf{Prior / Heuristic Alignment ($p$)}: whether the model's default linguistic or distributional prior already favors the target answer independently of deep reasoning.
+\end{enumerate}
+
+In their foundational survey and open-problems agenda, K{\i}c{\i}man et al.~\cite{kiciman2023causal} (Catalog Problem \texttt{LLM-1}) ask how to rigorously quantify and disentangle the contributions of knowledge, reasoning, and priors from black-box behavioral evaluations. Because the latent skill state $s = (k, r, p) \in \{0,1\}^3$ is unobserved on any individual prompt, an evaluator can only administer auxiliary diagnostic probes (for example, counterfactual rephrasings, entity-anonymized templates, or knowledge-recall subqueries) and observe empirical joint frequencies between probe outcomes and final answer correctness.
+
+From the perspective of mathematical statistics and latent-structure analysis~\cite{kruskal1977three,allman2009identifiability,anandkumar2014tensor}, this problem raises two sharp structural questions:
+\begin{itemize}
+\item \textbf{Sufficiency and Quantitative Stability:} Under minimal non-degeneracy assumptions on the latent prior mass ($a > 0$) and diagnostic probe separation ($g > 0$), does having \emph{two} conditionally independent binary probes per skill suffice not only for exact point identifiability of the $8$-state response surface $m.\mathrm{correct}(s)$ and its $12$ conditional marginal contributions, but also for an explicit, non-asymptotic Lipschitz stability bound under finite-sample moment perturbation $d$?
+\item \textbf{Necessity of Paired Probes:} Is the second probe genuinely indispensable, or could a single informative probe per skill (with strong separation $g = 1/2$ and uniform latent mass $a = 1/8$) already identify each skill's conditional contribution?
+\end{itemize}
+
+The Boundless Research OpenProblems entry \texttt{CS-H-CI-0099} formalizes both questions simultaneously over exact rational arithmetic ($\mathbb{Q}$) in Lean~4. This technical report presents the complete mathematical exposition and audit of the machine-checked proof authored by Bin Huang (\texttt{@benny108}), which establishes the stability constants $16d / (a^4 g^6)$ (for state accuracy) and $32d / (a^4 g^6)$ (for conditional contributions) together with an explicit counterexample family proving second-probe necessity for every skill $c \in \{k, r, p\}$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+All definitions below follow the authoritative Lean~4 specification in \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0099} verbatim.
+
+\subsection{Latent Skills, States, and Models}
+
+Let $\mathcal{S} = \{\mathrm{knowledge}, \mathrm{reasoning}, \mathrm{prior}\}$ denote the three-element set of skills, and let
+\[
+\Omega = \{(k, r, p) : k, r, p \in \{\mathrm{false}, \mathrm{true}\}\} \cong \{0,1\}^3
+\]
+be the $8$-element space of latent binary skill states. For any state $s = (k, r, p) \in \Omega$ and skill $c \in \mathcal{S}$, write $\mathrm{read}(s, c) \in \{\mathrm{false}, \mathrm{true}\}$ for the $c$-coordinate of $s$, and write $\mathrm{setBit}(s, c, b) \in \Omega$ for the state obtained by replacing coordinate $c$ of $s$ with $b \in \{\mathrm{false}, \mathrm{true}\}$ while leaving the other two coordinates unchanged. For any function $f : \Omega \to \mathbb{Q}$, denote its finite sum over all eight states by
+\[
+\operatorname{sum}_8(f) \coloneqq \sum_{s \in \Omega} f(s).
+\]
+
+\begin{definition}[Unit Interval and Closeness]
+For rational numbers $x, y, d \in \mathbb{Q}$, write $\mathrm{unit}(x)$ for $0 \le x \le 1$, and write $\mathrm{close}(d, x, y)$ for the symmetric perturbation inequality
+\[
+x - y \le d \quad \text{and} \quad y - x \le d \qquad (\text{equivalently, } |x - y| \le d).
+\]
+\end{definition}
+
+\begin{definition}[Latent-Skill Causal Evaluation Model — \texttt{Model} and \texttt{valid}]
+A \emph{model} $m$ consists of three rational-valued components:
+\begin{itemize}
+\item a prior distribution $m.\mathrm{mass} : \Omega \to \mathbb{Q}$ over the eight latent skill states;
+\item a response surface $m.\mathrm{correct} : \Omega \to \mathbb{Q}$ giving the conditional probability of answering the target causal query correctly in state $s$; and
+\item a paired probe family $m.\mathrm{probe} : \mathcal{S} \times \{\mathrm{false}, \mathrm{true}\} \times \{\mathrm{false}, \mathrm{true}\} \to \mathbb{Q}$, where $m.\mathrm{probe}(c, j, b)$ is the probability that probe $j \in \{\mathrm{false}, \mathrm{true}\}$ for skill $c$ fires (returns $1$) given that the latent skill bit is $\mathrm{read}(s, c) = b$.
+\end{itemize}
+Given rational parameters $a, g \in \mathbb{Q}$, we say that $m$ is \emph{$(a, g)$-valid}, written $\mathrm{valid}(a, g, m)$, if:
+\begin{enumerate}
+\item $\operatorname{sum}_8(m.\mathrm{mass}) = 1$;
+\item $a \le m.\mathrm{mass}(s)$ for every $s \in \Omega$ (uniform prior support floor);
+\item $\mathrm{unit}(m.\mathrm{correct}(s))$ for every $s \in \Omega$;
+\item $\mathrm{unit}(m.\mathrm{probe}(c, j, b))$ for all $c \in \mathcal{S}$ and $j, b \in \{\mathrm{false}, \mathrm{true}\}$; and
+\item $m.\mathrm{probe}(c, j, \mathrm{false}) + g \le m.\mathrm{probe}(c, j, \mathrm{true})$ for all $c \in \mathcal{S}$ and $j \in \{\mathrm{false}, \mathrm{true}\}$ (uniform probe separation gap).
+\end{enumerate}
+\end{definition}
+
+\begin{remark}[Structural Meaning of $(a, g)$-Validity]
+Condition~(2) ensures every combination of knowledge, reasoning, and prior occurs with probability at least $a > 0$ in the evaluation benchmark; since $|\Omega| = 8$, any valid model automatically satisfies $a \le 1/8$. Condition~(5) ensures each of the six binary probes (two per skill) is strictly more likely to fire when its target skill is present than when it is absent, by an additive margin of at least $g > 0$. Notice that no assumption is made that the probes are identical across $j \in \{\mathrm{false}, \mathrm{true}\}$ or that the three latent skills are marginally independent under $m.\mathrm{mass}$—arbitrary joint correlations among $(k, r, p)$ are permitted!
+\end{remark}
+
+\subsection{Observable Affine Moment Algebra and Conditional Contributions}
+
+To avoid restricting to raw binary indicators, the specification allows arbitrary \emph{affine probe tests} with thresholds in $[0,1]$. A \emph{test profile} is a map
+\[
+T : \mathcal{S} \times \{\mathrm{false}, \mathrm{true}\} \to \mathrm{Option}(\mathbb{Q}).
+\]
+A test profile $T$ is \emph{allowed}, written $\mathrm{allowed}(T)$, if whenever $T(c, j) = \mathrm{some}(t)$ we have $0 \le t \le 1$. Given a model $m$, a state $s \in \Omega$, a skill $c \in \mathcal{S}$, and probe index $j \in \{\mathrm{false}, \mathrm{true}\}$, the single-probe factor is
+\[
+\mathrm{factor}(m, s, T, c, j) \coloneqq \begin{cases}
+1, & \text{if } T(c, j) = \mathrm{none}, \\
+m.\mathrm{probe}(c, j, \mathrm{read}(s, c)) - t, & \text{if } T(c, j) = \mathrm{some}(t).
+\end{cases}
+\]
+The pair factor for skill $c$ is $\mathrm{pair}(m, s, T, c) \coloneqq \mathrm{factor}(m, s, T, c, \mathrm{false}) \cdot \mathrm{factor}(m, s, T, c, \mathrm{true})$, and the full six-probe weight for state $s$ is
+\[
+\mathrm{weight}(m, s, T) \coloneqq \mathrm{pair}(m, s, T, \mathrm{knowledge}) \cdot \mathrm{pair}(m, s, T, \mathrm{reasoning}) \cdot \mathrm{pair}(m, s, T, \mathrm{prior}).
+\]
+Because each probe factor $(m.\mathrm{probe}(c, j, \mathrm{read}(s, c)) - t)$ is affine in the probe outcome, the \emph{observable mixed moment} with optional answer indicator $\mathrm{withAnswer} \in \{\mathrm{false}, \mathrm{true}\}$,
+\begin{equation}\label{eq:moment-def}
+\mathrm{moment}(m, T, \mathrm{withAnswer}) \coloneqq \sum_{s \in \Omega} m.\mathrm{mass}(s) \cdot \mathrm{weight}(m, s, T) \cdot \begin{cases} m.\mathrm{correct}(s), & \text{if } \mathrm{withAnswer} = \mathrm{true}, \\ 1, & \text{if } \mathrm{withAnswer} = \mathrm{false}, \end{cases}
+\end{equation}
+is a fixed multilinear combination of observable joint probabilities of the six probes and the final answer indicator. Two models $m, l$ \emph{$d$-agree}, written $\mathrm{agree}(d, m, l)$, if for every allowed test $T$ and every $\mathrm{withAnswer} \in \{\mathrm{false}, \mathrm{true}\}$,
+\[
+\mathrm{close}\bigl(d,\; \mathrm{moment}(m, T, \mathrm{withAnswer}),\; \mathrm{moment}(l, T, \mathrm{withAnswer})\bigr).
+\]
+Finally, the \emph{conditional contribution} of skill $c \in \mathcal{S}$ at background state $s \in \Omega$ is the finite difference
+\begin{equation}\label{eq:contrib-def}
+\mathrm{contribution}(m, c, s) \coloneqq m.\mathrm{correct}(\mathrm{setBit}(s, c, \mathrm{true})) - m.\mathrm{correct}(\mathrm{setBit}(s, c, \mathrm{false})).
+\end{equation}
+Since $\mathrm{setBit}(s, c, \cdot)$ ignores the $c$-bit of $s$, there are $4$ distinct background contexts per skill and $12$ distinct conditional contributions in total.
+
+\subsection{Main Theorem}
+
+\begin{theorem}[Main Result — \texttt{Boundless.Curated.CS\_H\_CI\_0099.OpenProblem}]\label{thm:main}
+Both of the following statements hold:
+\begin{enumerate}
+\item \textbf{(Quantitative Stability)} For all rational numbers $a, g, d \in \mathbb{Q}$ with $0 < a \le 1$, $0 < g \le 1$, and $0 \le d$, and for all $(a, g)$-valid models $m$ and $l$ satisfying $\mathrm{agree}(d, m, l)$:
+\begin{align}
+\forall s \in \Omega, \qquad & \left| m.\mathrm{correct}(s) - l.\mathrm{correct}(s) \right| \le \frac{16 d}{a^4 g^6}, \label{eq:stab-state} \\
+\forall c \in \mathcal{S},\; \forall s \in \Omega, \qquad & \left| \mathrm{contribution}(m, c, s) - \mathrm{contribution}(l, c, s) \right| \le \frac{32 d}{a^4 g^6}. \label{eq:stab-contrib}
+\end{align}
+In particular, when $d = 0$, exact equality of all observable mixed moments implies exact equality $m.\mathrm{correct}(s) = l.\mathrm{correct}(s)$ and $\mathrm{contribution}(m, c, s) = \mathrm{contribution}(l, c, s)$ for every $s \in \Omega$ and $c \in \mathcal{S}$.
+\item \textbf{(Necessity of Paired Probes)} For every skill $c \in \mathcal{S}$, there exist $(1/8, 1/2)$-valid models $m$ and $l$ such that:
+\begin{itemize}
+\item for every allowed test profile $T$ that never queries the second probe of skill $c$ (i.e., $T(c, \mathrm{true}) = \mathrm{none}$) and every $\mathrm{withAnswer} \in \{\mathrm{false}, \mathrm{true}\}$,
+\[
+\mathrm{moment}(m, T, \mathrm{withAnswer}) = \mathrm{moment}(l, T, \mathrm{withAnswer});
+\]
+\item yet there exists a state $s \in \Omega$ with $\mathrm{contribution}(m, c, s) \ne \mathrm{contribution}(l, c, s)$.
+\end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Classical identifiability theorems for discrete latent-variable models (such as Kruskal's uniqueness theorem for three-way tensor decompositions~\cite{kruskal1977three} and Allman--Matias--Rhodes~\cite{allman2009identifiability}) typically rely on algebraic geometry, matrix rank conditions, or singular-value perturbation bounds over $\mathbb{R}$. While conceptually illuminating, those tools introduce spectral condition numbers and non-rational algebraic operations that are unnecessary here.
+
+The Lean~4 proof of \Cref{thm:main} introduces a remarkably clean, purely elementary \textbf{cross-model state-isolation technique} over $\mathbb{Q}$:
+\begin{enumerate}
+\item \textbf{Cross-Model Annihilating Test Profile (\texttt{isolate}).} Fix two $(a, g)$-valid models $m, l$ and a target state $s \in \Omega$. Rather than trying to invert an $8 \times 8$ probe matrix, construct a \emph{single} allowed test profile $T = \mathrm{isolate}(m, l, s)$ whose thresholds are chosen directly from the probe parameters of \emph{both} $m$ and $l$:
+\begin{itemize}
+\item Probe~0 (index $\mathrm{false}$) of skill $c$ is centered at $m.\mathrm{probe}(c, \mathrm{false}, \neg \mathrm{read}(s, c))$, which \emph{annihilates} every state $u \in \Omega$ whose $c$-bit differs from $s$ under model $m$.
+\item Probe~1 (index $\mathrm{true}$) of skill $c$ is centered at $l.\mathrm{probe}(c, \mathrm{true}, \neg \mathrm{read}(s, c))$, which \emph{annihilates} every state $u \in \Omega$ whose $c$-bit differs from $s$ under model $l$.
+\end{itemize}
+Because $\mathrm{weight}(\cdot, u, T)$ multiplies all three skills' pair factors together, \emph{every state $u \ne s$ contributes strictly zero} to both $\mathrm{moment}(m, T, \cdot)$ and $\mathrm{moment}(l, T, \cdot)$!
+\item \textbf{Simultaneous Collapse to a Single State (\texttt{isolateMoment}).} Evaluating the observable moments at $T = \mathrm{isolate}(m, l, s)$ yields
+\[
+\mathrm{moment}(m, T, \mathrm{false}) = A, \quad \mathrm{moment}(m, T, \mathrm{true}) = A \cdot m.\mathrm{correct}(s),
+\]
+\[
+\mathrm{moment}(l, T, \mathrm{false}) = B, \quad \mathrm{moment}(l, T, \mathrm{true}) = B \cdot l.\mathrm{correct}(s),
+\]
+where $A = \mathrm{load}(m, T, s)$ and $B = \mathrm{load}(l, T, s)$ are the isolated single-state weights.
+\item \textbf{Cross-Model Lower Bound on the Isolated Weight (\texttt{margins}, \texttt{pairLower}, \texttt{loadLower}).} The subtle catch in using $l$'s probe threshold inside $m$'s pair factor is that $m.\mathrm{probe}(c, \mathrm{true}, \mathrm{read}(s, c)) - l.\mathrm{probe}(c, \mathrm{true}, \neg \mathrm{read}(s, c))$ compares parameters from two \emph{different} models. To bound this cross-model difference from below, the proof observes that the single-probe marginal $\mathrm{marginal}(m, c) = \sum_u m.\mathrm{mass}(u) \, m.\mathrm{probe}(c, \mathrm{true}, \mathrm{read}(u, c))$ is itself an observable moment! Since both $\mathrm{top} = (1,1,1)$ and $\mathrm{bot} = (0,0,0)$ have mass at least $a$, the marginal sits strictly inside the probe interval with margin at least $ag$ from both endpoints. Under the small-perturbation regime $2d \le ag$, the closeness $|\mathrm{marginal}(m, c) - \mathrm{marginal}(l, c)| \le d$ forces the cross-model gap to be at least $ag / 2$. Multiplying by the same-model gap $g$ gives $\mathrm{pair}(m, s, T, c) \ge a g^2 / 2$ per skill, and cubing across all three skills plus multiplying by $m.\mathrm{mass}(s) \ge a$ yields
+\[
+A = \mathrm{load}(m, T, s) \ge a \cdot \left(\frac{a g^2}{2}\right)^3 = \frac{a^4 g^6}{8}.
+\]
+\item \textbf{Ratio Perturbation and Regime Split (\texttt{compare}, \texttt{stable}).} Whenever $2d \le ag$, the elementary ratio perturbation lemma translates $|A - B| \le d$ and $|Ax - By| \le d$ (with $y \in [0,1]$ and $A \ge D/8$) into $|x - y| \le 16d / D$ where $D = a^4 g^6$. Conversely, whenever $2d > ag$, because $a, g \in (0, 1]$ imply $a^4 g^6 \le ag$, we automatically have $16d / (a^4 g^6) \ge 16d / (ag) > 8 > 1$, so the bound holds trivially from $m.\mathrm{correct}(s), l.\mathrm{correct}(s) \in [0,1]$!
+\item \textbf{Explicit Counterexample for Single-Probe Necessity (\texttt{firstWorld}, \texttt{secondWorld}).} To prove that dropping probe~1 for skill $c$ breaks identifiability, the proof constructs two $(1/8, 1/2)$-valid models that share identical uniform prior mass ($1/8$ on all $8$ states) and identical probe probabilities on all non-$c$ skills, while pairing a sharp response surface ($1$ vs $0$) and moderate probe~0 ($1/4, 3/4$) in \texttt{firstWorld} against a compressed response surface ($3/4$ vs $1/4$) and extreme probe~0 ($0, 1$) in \texttt{secondWorld}. The product of probe~0 deviation and response-surface deviation matches identically on every state pair, making all single-probe moments coincide while the conditional contribution drops from $1$ to $1/2$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+We now present the complete, self-contained mathematical proof following the exact lemma dependency graph of \texttt{proofs/CS-H-CI-0099.whole.lean}.
+
+\subsection{Cross-Model State Isolation}
+
+\begin{definition}[State-Isolating Test Profile — \texttt{isolate}]
+For any two models $m, l$ and any target state $s \in \Omega$, define the test profile $T = \mathrm{isolate}(m, l, s)$ by
+\[
+T(c, j) \coloneqq \begin{cases}
+\mathrm{some}\bigl(m.\mathrm{probe}(c, \mathrm{false}, \neg \mathrm{read}(s, c))\bigr), & \text{if } j = \mathrm{false}, \\
+\mathrm{some}\bigl(l.\mathrm{probe}(c, \mathrm{true}, \neg \mathrm{read}(s, c))\bigr), & \text{if } j = \mathrm{true},
+\end{cases}
+\]
+for every skill $c \in \mathcal{S}$.
+\end{definition}
+
+\begin{lemma}[Admissibility — \texttt{admissible}]\label{lem:admissible}
+If $\mathrm{valid}(a, g, m)$ and $\mathrm{valid}(a, g, l)$, then $\mathrm{allowed}(\mathrm{isolate}(m, l, s))$ for every $s \in \Omega$.
+\end{lemma}
+\begin{proof}
+For $j = \mathrm{false}$, the threshold is $m.\mathrm{probe}(c, \mathrm{false}, \neg \mathrm{read}(s, c))$, which lies in $[0,1]$ by validity condition~(4) for $m$. For $j = \mathrm{true}$, the threshold is $l.\mathrm{probe}(c, \mathrm{true}, \neg \mathrm{read}(s, c))$, which lies in $[0,1]$ by validity condition~(4) for $l$.
+\end{proof}
+
+\begin{lemma}[Single-Support Summation — \texttt{uniqueSum}]\label{lem:uniqueSum}
+Let $f : \Omega \to \mathbb{Q}$ and $s \in \Omega$. If $f(u) = 0$ for all $u \in \Omega$ with $u \ne s$, then $\operatorname{sum}_8(f) = f(s)$.
+\end{lemma}
+\begin{proof}
+Unfolding $\operatorname{sum}_8(f)$ as the explicit sum over the eight Boolean triples $(k, r, p) \in \{0,1\}^3$ and performing case analysis on the three Boolean components of $s$, every summand with $u \ne s$ vanishes by hypothesis, leaving $f(s)$.
+\end{proof}
+
+Define the \emph{isolated state load} of model $w$ at state $s$ under test profile $T$ by
+\[
+\mathrm{load}(w, T, s) \coloneqq w.\mathrm{mass}(s) \cdot \mathrm{weight}(w, s, T).
+\]
+
+\begin{lemma}[Simultaneous Moment Collapse — \texttt{isolateMoment}]\label{lem:isolateMoment}
+For any models $m, l$, any $w \in \{m, l\}$, any target state $s \in \Omega$, and any $\mathrm{withAnswer} \in \{\mathrm{false}, \mathrm{true}\}$, writing $T = \mathrm{isolate}(m, l, s)$ we have
+\begin{equation}\label{eq:isolate-moment}
+\mathrm{moment}(w, T, \mathrm{withAnswer}) = \mathrm{load}(w, T, s) \cdot \begin{cases} w.\mathrm{correct}(s), & \text{if } \mathrm{withAnswer} = \mathrm{true}, \\ 1, & \text{if } \mathrm{withAnswer} = \mathrm{false}. \end{cases}
+\end{equation}
+\end{lemma}
+\begin{proof}
+By \Cref{lem:uniqueSum}, it suffices to show that for every state $u \ne s$, the $u$-summand of $\mathrm{moment}(w, T, \mathrm{withAnswer})$ is zero, which follows if $\mathrm{weight}(w, u, T) = 0$. Since $u \ne s$ in $\{0,1\}^3$, there exists at least one skill $c \in \mathcal{S}$ such that $\mathrm{read}(u, c) \ne \mathrm{read}(s, c)$, i.e., $\mathrm{read}(u, c) = \neg \mathrm{read}(s, c)$.
+\begin{itemize}
+\item If $w = m$, then the probe-$0$ factor of skill $c$ at state $u$ is
+\[
+\mathrm{factor}(m, u, T, c, \mathrm{false}) = m.\mathrm{probe}(c, \mathrm{false}, \mathrm{read}(u, c)) - m.\mathrm{probe}(c, \mathrm{false}, \neg \mathrm{read}(s, c)) = 0,
+\]
+whence $\mathrm{pair}(m, u, T, c) = 0$ and $\mathrm{weight}(m, u, T) = 0$.
+\item If $w = l$, then the probe-$1$ factor of skill $c$ at state $u$ is
+\[
+\mathrm{factor}(l, u, T, c, \mathrm{true}) = l.\mathrm{probe}(c, \mathrm{true}, \mathrm{read}(u, c)) - l.\mathrm{probe}(c, \mathrm{true}, \neg \mathrm{read}(s, c)) = 0,
+\]
+whence $\mathrm{pair}(l, u, T, c) = 0$ and $\mathrm{weight}(l, u, T) = 0$.
+\end{itemize}
+Applying \Cref{lem:uniqueSum} gives~\eqref{eq:isolate-moment}.
+\end{proof}
+
+\subsection{Marginal Separation and Lower Bounds on the Isolated Load}
+
+We first record three elementary order-theoretic helper lemmas over $\mathbb{Q}$ (formalized as \texttt{scale}, \texttt{product}, and \texttt{sumLower}):
+\begin{itemize}
+\item If $0 \le x$ and $y \le z$, then $xy \le xz$.
+\item If $0 \le x_1$, $0 \le y_1$, $x_1 \le x_2$, and $y_1 \le y_2$, then $x_1 y_1 \le x_2 y_2$.
+\item If $f : \Omega \to \mathbb{Q}$ satisfies $0 \le f(u)$ for all $u \in \Omega$, then $f(s) \le \operatorname{sum}_8(f)$ for every $s \in \Omega$.
+\end{itemize}
+
+For any model $m$ and skill $c \in \mathcal{S}$, define the \emph{probe-$1$ marginal expectation}
+\[
+\mathrm{marginal}(m, c) \coloneqq \sum_{u \in \Omega} m.\mathrm{mass}(u) \cdot m.\mathrm{probe}(c, \mathrm{true}, \mathrm{read}(u, c)).
+\]
+Let $\mathrm{single}(c)$ be the test profile that assigns $\mathrm{some}(0)$ to $(c, \mathrm{true})$ and $\mathrm{none}$ to all other five skill--probe pairs. Clearly $\mathrm{allowed}(\mathrm{single}(c))$ holds because $0 \in [0,1]$, and directly from~\eqref{eq:moment-def} we have the identity (\texttt{observable}):
+\begin{equation}\label{eq:observable-marginal}
+\mathrm{moment}(m, \mathrm{single}(c), \mathrm{false}) = \mathrm{marginal}(m, c).
+\end{equation}
+
+\begin{lemma}[Marginal Endpoint Separation — \texttt{margins}]\label{lem:margins}
+Suppose $a > 0$, $g > 0$, and $\mathrm{valid}(a, g, m)$. Then for every skill $c \in \mathcal{S}$,
+\begin{equation}\label{eq:margins}
+m.\mathrm{probe}(c, \mathrm{true}, \mathrm{false}) + ag \le \mathrm{marginal}(m, c) \le m.\mathrm{probe}(c, \mathrm{true}, \mathrm{true}) - ag.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Set $\mathrm{lo} \coloneqq m.\mathrm{probe}(c, \mathrm{true}, \mathrm{false})$ and $\mathrm{hi} \coloneqq m.\mathrm{probe}(c, \mathrm{true}, \mathrm{true})$. By validity condition~(5), $\mathrm{hi} - \mathrm{lo} \ge g > 0$. Define two non-negative functions $F, G : \Omega \to \mathbb{Q}$ by
+\[
+F(u) \coloneqq m.\mathrm{mass}(u)\bigl(m.\mathrm{probe}(c, \mathrm{true}, \mathrm{read}(u, c)) - \mathrm{lo}\bigr), \qquad G(u) \coloneqq m.\mathrm{mass}(u)\bigl(\mathrm{hi} - m.\mathrm{probe}(c, \mathrm{true}, \mathrm{read}(u, c))\bigr).
+\]
+For every $u \in \Omega$, $m.\mathrm{mass}(u) \ge a > 0$, and the bracketed factor is either $0$ or $\mathrm{hi} - \mathrm{lo} \ge g > 0$, so $F(u) \ge 0$ and $G(u) \ge 0$. Using $\operatorname{sum}_8(m.\mathrm{mass}) = 1$, we obtain
+\[
+\operatorname{sum}_8(F) = \mathrm{marginal}(m, c) - \mathrm{lo}, \qquad \operatorname{sum}_8(G) = \mathrm{hi} - \mathrm{marginal}(m, c).
+\]
+Evaluating at the all-true state $\mathrm{top} = (\mathrm{true}, \mathrm{true}, \mathrm{true})$ and the all-false state $\mathrm{bot} = (\mathrm{false}, \mathrm{false}, \mathrm{false})$, where $\mathrm{read}(\mathrm{top}, c) = \mathrm{true}$ and $\mathrm{read}(\mathrm{bot}, c) = \mathrm{false}$ for every $c \in \mathcal{S}$, non-negativity of $F$ and $G$ yields
+\[
+\mathrm{marginal}(m, c) - \mathrm{lo} = \operatorname{sum}_8(F) \ge F(\mathrm{top}) = m.\mathrm{mass}(\mathrm{top})(\mathrm{hi} - \mathrm{lo}) \ge ag,
+\]
+\[
+\mathrm{hi} - \mathrm{marginal}(m, c) = \operatorname{sum}_8(G) \ge G(\mathrm{bot}) = m.\mathrm{mass}(\mathrm{bot})(\mathrm{hi} - \mathrm{lo}) \ge ag.
+\]
+Rearranging gives~\eqref{eq:margins}.
+\end{proof}
+
+\begin{lemma}[Cross-Model Pair Factor Lower Bound — \texttt{pairLower}]\label{lem:pairLower}
+Suppose $a > 0$, $g > 0$, $\mathrm{valid}(a, g, m)$, $\mathrm{valid}(a, g, l)$, $\mathrm{agree}(d, m, l)$, and $2d \le ag$. Then for every state $s \in \Omega$ and skill $c \in \mathcal{S}$,
+\begin{equation}\label{eq:pair-lower}
+a g^2 \le 2 \cdot \mathrm{pair}(m, s, \mathrm{isolate}(m, l, s), c).
+\end{equation}
+\end{lemma}
+\begin{proof}
+By \eqref{eq:observable-marginal} and $\mathrm{agree}(d, m, l)$ applied to the allowed test $\mathrm{single}(c)$ with $\mathrm{withAnswer} = \mathrm{false}$, we have
+\[
+|\mathrm{marginal}(m, c) - \mathrm{marginal}(l, c)| \le d.
+\]
+Write $T = \mathrm{isolate}(m, l, s)$. By definition,
+\[
+\mathrm{pair}(m, s, T, c) = \underbrace{\bigl(m.\mathrm{probe}(c, \mathrm{false}, b) - m.\mathrm{probe}(c, \mathrm{false}, \neg b)\bigr)}_{\Delta_0} \cdot \underbrace{\bigl(m.\mathrm{probe}(c, \mathrm{true}, b) - l.\mathrm{probe}(c, \mathrm{true}, \neg b)\bigr)}_{\Delta_1},
+\]
+where $b = \mathrm{read}(s, c)$. We examine the two values of $b$:
+\begin{itemize}
+\item \textbf{Case $b = \mathrm{false}$:} Here $-\Delta_0 = m.\mathrm{probe}(c, \mathrm{false}, \mathrm{true}) - m.\mathrm{probe}(c, \mathrm{false}, \mathrm{false}) \ge g > 0$ by validity of $m$. For the second factor, applying \Cref{lem:margins} to both $m$ and $l$ gives
+\begin{align*}
+-\Delta_1 &= l.\mathrm{probe}(c, \mathrm{true}, \mathrm{true}) - m.\mathrm{probe}(c, \mathrm{true}, \mathrm{false}) \\
+&\ge (\mathrm{marginal}(l, c) + ag) - (\mathrm{marginal}(m, c) - ag) \\
+&= 2ag + (\mathrm{marginal}(l, c) - \mathrm{marginal}(m, c)) \ge 2ag - d.
+\end{align*}
+Since $2d \le ag$, we have $2(-\Delta_1) \ge 4ag - 2d \ge 3ag \ge ag > 0$. Multiplying $2(-\Delta_1) \ge ag$ by $-\Delta_0 \ge g$ gives $2 \cdot \mathrm{pair}(m, s, T, c) = 2(-\Delta_0)(-\Delta_1) \ge ag^2$.
+\item \textbf{Case $b = \mathrm{true}$:} Here $\Delta_0 = m.\mathrm{probe}(c, \mathrm{false}, \mathrm{true}) - m.\mathrm{probe}(c, \mathrm{false}, \mathrm{false}) \ge g > 0$. Similarly, by \Cref{lem:margins},
+\begin{align*}
+\Delta_1 &= m.\mathrm{probe}(c, \mathrm{true}, \mathrm{true}) - l.\mathrm{probe}(c, \mathrm{true}, \mathrm{false}) \\
+&\ge (\mathrm{marginal}(m, c) + ag) - (\mathrm{marginal}(l, c) - ag) \ge 2ag - d,
+\end{align*}
+so $2\Delta_1 \ge 4ag - 2d \ge ag > 0$, and multiplying by $\Delta_0 \ge g$ yields $2 \cdot \mathrm{pair}(m, s, T, c) = 2\Delta_0 \Delta_1 \ge ag^2$.
+\end{itemize}
+Notice the algebraic sign harmony: when $b = \mathrm{false}$, \emph{both} factors $\Delta_0, \Delta_1$ are strictly negative, so their product is strictly positive!
+\end{proof}
+
+\begin{lemma}[Isolated Load Lower Bound — \texttt{loadLower}]\label{lem:loadLower}
+Under the hypotheses of \Cref{lem:pairLower}, for every state $s \in \Omega$,
+\begin{equation}\label{eq:load-lower}
+a^4 g^6 \le 8 \cdot \mathrm{load}(m, \mathrm{isolate}(m, l, s), s).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Multiplying the four non-negative inequalities $a \le m.\mathrm{mass}(s)$ and $ag^2 \le 2 \cdot \mathrm{pair}(m, s, T, c)$ for $c \in \{\mathrm{knowledge}, \mathrm{reasoning}, \mathrm{prior}\}$ gives
+\[
+a \cdot (ag^2)^3 = a^4 g^6 \le m.\mathrm{mass}(s) \cdot 8 \prod_{c \in \mathcal{S}} \mathrm{pair}(m, s, T, c) = 8 \cdot \mathrm{load}(m, T, s). \qedhere
+\]
+\end{proof}
+
+\subsection{Ratio Perturbation and Quantitative Stability Proof}
+
+\begin{lemma}[Denominator Comparison — \texttt{denominator}]\label{lem:denominator}
+If $0 < a \le 1$ and $0 < g \le 1$, then $0 < a^4 g^6 \le ag$.
+\end{lemma}
+\begin{proof}
+By induction on $n \in \mathbb{N}$, any $x \in (0, 1]$ satisfies $0 < x^n$ and $x^{n+1} \le x$. Applying this to $(a, 3)$ and $(g, 5)$ gives $0 < a^4 \le a$ and $0 < g^6 \le g$, whence $0 < a^4 g^6 \le ag$.
+\end{proof}
+
+\begin{lemma}[Elementary Ratio Perturbation — \texttt{compare}]\label{lem:compare}
+Let $D, A, B, x, y, d \in \mathbb{Q}$ satisfy $D > 0$, $D \le 8A$, $0 \le y \le 1$, $|A - B| \le d$, and $|Ax - By| \le d$. Then
+\[
+|x - y| \le \frac{16 d}{D}.
+\]
+\end{lemma}
+\begin{proof}
+First observe that $d \ge 0$ follows from $|A - B| \le d$. By the triangle inequality,
+\[
+A(x - y) = (Ax - By) + (B - A)y \le d + d \cdot y \le 2d,
+\]
+since $0 \le y \le 1$ and $d \ge 0$. Symmetrically,
+\[
+A(y - x) = (By - Ax) + (A - B)y \le d + d \cdot y \le 2d.
+\]
+Hence $A|x - y| \le 2d$. Multiplying by $8$ and using $D \le 8A$ together with $|x - y| \ge 0$, we obtain
+\[
+D \cdot |x - y| \le 8A \cdot |x - y| \le 16d.
+\]
+Since $D > 0$, dividing both sides by $D$ yields $|x - y| \le 16d / D$.
+\end{proof}
+
+\begin{proof}[Proof of Part~(1) of \Cref{thm:main} (\texttt{stable} and \texttt{solved})]
+Fix $s \in \Omega$ and set $D \coloneqq a^4 g^6$. By \Cref{lem:denominator}, $0 < D \le ag$. We split on whether $2d \le ag$:
+\begin{itemize}
+\item \textbf{Small-perturbation regime ($2d \le ag$):} Let $T = \mathrm{isolate}(m, l, s)$. By \Cref{lem:admissible}, $T$ is allowed. Applying $\mathrm{agree}(d, m, l)$ to $T$ for $\mathrm{withAnswer} \in \{\mathrm{false}, \mathrm{true}\}$ and simplifying via \Cref{lem:isolateMoment} yields
+\[
+|A - B| \le d \qquad \text{and} \qquad |A \cdot m.\mathrm{correct}(s) - B \cdot l.\mathrm{correct}(s)| \le d,
+\]
+where $A = \mathrm{load}(m, T, s)$ and $B = \mathrm{load}(l, T, s)$. By \Cref{lem:loadLower}, $D \le 8A$, and by validity of $l$, $l.\mathrm{correct}(s) \in [0,1]$. Therefore \Cref{lem:compare} gives
+\[
+|m.\mathrm{correct}(s) - l.\mathrm{correct}(s)| \le \frac{16 d}{a^4 g^6}.
+\]
+\item \textbf{Large-perturbation regime ($2d > ag$):} Because $D \le ag < 2d$, we have $D < 16d$, so $1 < 16d / D$. Since both $m.\mathrm{correct}(s)$ and $l.\mathrm{correct}(s)$ lie in $[0,1]$, their difference satisfies $|m.\mathrm{correct}(s) - l.\mathrm{correct}(s)| \le 1 < 16d / D$.
+\end{itemize}
+This establishes~\eqref{eq:stab-state} for all $s \in \Omega$. For any skill $c \in \mathcal{S}$ and state $s \in \Omega$, applying~\eqref{eq:stab-state} to both $s^+ = \mathrm{setBit}(s, c, \mathrm{true})$ and $s^- = \mathrm{setBit}(s, c, \mathrm{false})$ and invoking the triangle inequality gives
+\begin{align*}
+|\mathrm{contribution}(m, c, s) - \mathrm{contribution}(l, c, s)|
+&\le |m.\mathrm{correct}(s^+) - l.\mathrm{correct}(s^+)| + |m.\mathrm{correct}(s^-) - l.\mathrm{correct}(s^-)| \\
+&\le \frac{16d}{a^4 g^6} + \frac{16d}{a^4 g^6} = \frac{32d}{a^4 g^6},
+\end{align*}
+completing the proof of Part~(1).
+\end{proof}
+
+\subsection{Necessity of the Second Probe}
+
+\begin{definition}[Single-Probe Counterexample Worlds — \texttt{firstWorld} and \texttt{secondWorld}]
+Fix a target skill $c \in \mathcal{S}$. Define two models $m = \mathrm{firstWorld}(c)$ and $l = \mathrm{secondWorld}(c)$ with uniform prior mass $m.\mathrm{mass}(s) = l.\mathrm{mass}(s) = 1/8$ for all $s \in \Omega$, and with response surfaces and probe parameters specified in \Cref{tab:counterexample}.
+\end{definition}
+
+\begin{table}[htbp]
+\centering
+\caption{Parameters of the $(1/8, 1/2)$-valid models $\mathrm{firstWorld}(c)$ and $\mathrm{secondWorld}(c)$ proving necessity of the second probe for skill $c \in \mathcal{S}$.}
+\label{tab:counterexample}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model component & $\mathrm{read}(s, c) = \mathrm{false}$ & $\mathrm{read}(s, c) = \mathrm{true}$ & Contribution / Gap \\
+\midrule
+$\mathrm{firstWorld}(c).\mathrm{correct}(s)$ & $0$ & $1$ & $\mathrm{contribution} = 1$ \\
+$\mathrm{secondWorld}(c).\mathrm{correct}(s)$ & $1/4$ & $3/4$ & $\mathrm{contribution} = 1/2$ \\
+\midrule
+$\mathrm{firstWorld}(c).\mathrm{probe}(c, \mathrm{false}, b)$ & $1/4$ & $3/4$ & $g = 1/2$ \\
+$\mathrm{secondWorld}(c).\mathrm{probe}(c, \mathrm{false}, b)$ & $0$ & $1$ & $g = 1 \ge 1/2$ \\
+\midrule
+Both models: $\mathrm{probe}(i, j, b)$ for $(i, j) \ne (c, \mathrm{false})$ & $1/4$ & $3/4$ & $g = 1/2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Part~(2) of \Cref{thm:main} (\texttt{legalPair}, \texttt{singleMatch}, \texttt{necessity})]
+Fix $c \in \mathcal{S}$ and set $m = \mathrm{firstWorld}(c)$, $l = \mathrm{secondWorld}(c)$.
+\begin{enumerate}
+\item \textbf{Validity:} Both models have uniform prior mass $1/8$ summing to $8 \cdot (1/8) = 1$, all response values lie in $[0,1]$, all probe values lie in $[0,1]$, and every probe separation is either $3/4 - 1/4 = 1/2$ or $1 - 0 = 1 \ge 1/2$. Hence $\mathrm{valid}(1/8, 1/2, m)$ and $\mathrm{valid}(1/8, 1/2, l)$.
+\item \textbf{Exact single-probe observational equivalence:} Let $T$ be any allowed test profile with $T(c, \mathrm{true}) = \mathrm{none}$. Because the two models share identical prior mass $1/8$ and identical probe probabilities on all skills $i \ne c$, we can group the $8$-state sum in $\mathrm{moment}(\cdot, T, \mathrm{withAnswer})$ into four conjugate pairs $\{s^-, s^+\} = \{\mathrm{setBit}(s, c, \mathrm{false}), \mathrm{setBit}(s, c, \mathrm{true})\}$, where all non-$c$ pair factors are identical between $s^-$ and $s^+$ and between $m$ and $l$. It therefore suffices to verify that the skill-$c$ pair sum agrees for each $\mathrm{withAnswer} \in \{\mathrm{false}, \mathrm{true}\}$ and both cases of $T(c, \mathrm{false})$:
+\begin{itemize}
+\item If $T(c, \mathrm{false}) = \mathrm{none}$: the sum of weights is $1 + 1 = 2$ in both models (for $\mathrm{withAnswer} = \mathrm{false}$), and the sum of answer probabilities is $0 + 1 = 1 = 1/4 + 3/4$ (for $\mathrm{withAnswer} = \mathrm{true}$).
+\item If $T(c, \mathrm{false}) = \mathrm{some}(t)$: for $\mathrm{withAnswer} = \mathrm{false}$,
+\[
+\left(\tfrac{1}{4} - t\right) + \left(\tfrac{3}{4} - t\right) = 1 - 2t = (0 - t) + (1 - t).
+\]
+For $\mathrm{withAnswer} = \mathrm{true}$,
+\[
+\left(\tfrac{1}{4} - t\right)\cdot 0 + \left(\tfrac{3}{4} - t\right)\cdot 1 = \tfrac{3}{4} - t = (0 - t)\cdot \tfrac{1}{4} + (1 - t)\cdot \tfrac{3}{4}.
+\]
+\end{itemize}
+In all cases, the conjugate pair sums match identically as polynomials in $t$, so $\mathrm{moment}(m, T, \mathrm{withAnswer}) = \mathrm{moment}(l, T, \mathrm{withAnswer})$.
+\item \textbf{Distinct conditional contributions:} At $s_0 = (\mathrm{false}, \mathrm{false}, \mathrm{false})$,
+\[
+\mathrm{contribution}(m, c, s_0) = 1 - 0 = 1 \ne \tfrac{1}{2} = \tfrac{3}{4} - \tfrac{1}{4} = \mathrm{contribution}(l, c, s_0). \qedhere
+\]
+\end{enumerate}
+\end{proof}
+
+\section{Quantitative Sensitivity Analysis and Regime Comparisons}
+
+The explicit stability constants in \Cref{thm:main}—namely $16 d / (a^4 g^6)$ for latent response-surface values and $32 d / (a^4 g^6)$ for conditional contributions—reveal the exact sample-complexity and probe-quality scaling required to reliably disentangle knowledge, reasoning, and priors in empirical large language model evaluations.
+
+\subsection{Exponent Structure and Tightness of the Bound}
+
+The denominator $a^4 g^6$ decomposes cleanly into two multiplicative sources:
+\begin{itemize}
+\item \textbf{Prior support exponent ($a^4$):} One factor of $a$ arises directly from the target state's own prior mass $m.\mathrm{mass}(s) \ge a$, while the remaining $a^3$ arises from the three cross-model marginal gap bounds (\Cref{lem:margins}), one for each skill $c \in \{k, r, p\}$. If the evaluator knows the probe parameters of the model directly (i.e., $m.\mathrm{probe} = l.\mathrm{probe}$), the cross-model marginal step disappears and the denominator improves from $a^4 g^6$ to $a g^6$. In the fully agnostic setting where probe parameters are themselves unknown nuisance variables, the $a^4$ dependence captures the cost of anchoring the nuisance parameters through observable marginals.
+\item \textbf{Probe separation exponent ($g^6$):} Each of the three skills requires two probes to annihilate mismatched states in both $m$ and $l$, contributing $g^2$ per skill and $(g^2)^3 = g^6$ across the three-dimensional skill cube $\{0,1\}^3$. More generally, for $K$ binary latent skills with paired probes, the same cross-model isolation construction yields a denominator of $a^{K+1} g^{2K}$ and numerator constant $2^{K+1}$ (for state accuracy) and $2^{K+2}$ (for conditional contributions), specializing to $16 / (a^4 g^6)$ and $32 / (a^4 g^6)$ at $K = 3$.
+\end{itemize}
+
+\subsection{Concrete Numerical Instantiations}
+
+To illustrate the practical meaning of \Cref{thm:main} for benchmark design, \Cref{tab:sensitivity} evaluates the stability threshold $ag / 2$ (the boundary between the small-perturbation and trivial regimes) and the required moment-estimation accuracy $d$ to guarantee $\varepsilon$-accurate recovery of all $12$ conditional contributions ($32 d / (a^4 g^6) \le \varepsilon = 0.05$). By Hoeffding's inequality, estimating each bounded observable moment within $d$ with high probability requires $N = \Theta(d^{-2})$ independent evaluation prompts.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative stability scaling of \Cref{thm:main} across representative prior-mass floors $a$ and probe-separation gaps $g$, showing the amplification factor $32 / (a^4 g^6)$, the small-perturbation cutoff $ag/2$, and the moment tolerance $d_{0.05}$ needed for $|\Delta \mathrm{contribution}| \le 0.05$.}
+\label{tab:sensitivity}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Regime & Prior floor $a$ & Probe gap $g$ & Cutoff $ag/2$ & Amplification $32/(a^4 g^6)$ & Required $d_{0.05}$ \\
+\midrule
+Balanced, sharp probes & $1/8 = 0.125$ & $0.80$ & $0.0500$ & $5.00 \times 10^{5}$ & $1.00 \times 10^{-7}$ \\
+Balanced, moderate probes & $1/8 = 0.125$ & $0.50$ & $0.0313$ & $8.39 \times 10^{6}$ & $5.96 \times 10^{-9}$ \\
+Balanced, weak probes & $1/8 = 0.125$ & $0.25$ & $0.0156$ & $5.37 \times 10^{8}$ & $9.31 \times 10^{-11}$ \\
+Skewed, sharp probes & $1/16 = 0.0625$ & $0.80$ & $0.0250$ & $8.00 \times 10^{6}$ & $6.25 \times 10^{-9}$ \\
+Skewed, moderate probes & $1/16 = 0.0625$ & $0.50$ & $0.0156$ & $1.34 \times 10^{8}$ & $3.73 \times 10^{-10}$ \\
+Heavily skewed, moderate & $1/32 = 0.03125$ & $0.50$ & $0.0078$ & $2.15 \times 10^{9}$ & $2.33 \times 10^{-11}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:sensitivity} highlights a sharp practical lesson for causal evaluation benchmarks:
+\begin{enumerate}
+\item \textbf{Dominance of probe separation ($g^6$):} Halving probe separation from $g = 0.50$ to $g = 0.25$ worsens the worst-case amplification factor by $2^6 = 64\times$ (requiring $4096\times$ more samples under naive moment matching). Investing in high-contrast diagnostic probes—such as cleanly separated counterfactual and entity-swapped subqueries—yields dramatic statistical gains.
+\item \textbf{Value of balanced benchmark stratification ($a^4$):} Allowing rare latent skill combinations (e.g., high reasoning with low memorized knowledge, or vice versa) to drop from uniform frequency $a = 1/8$ to $a = 1/32$ inflates the bound by $4^4 = 256\times$. Deliberate benchmark construction covering all $8$ corners of the $(k, r, p)$ cube is therefore essential for stable decomposition.
+\end{enumerate}
+
+\subsection{Geometric Interpretation of the Single-Probe Non-Identifiability Family}
+
+The counterexample in \Cref{tab:counterexample} is not an isolated pathology; it belongs to a continuous one-parameter family of observationally equivalent single-probe models. Fix any skill $c$, uniform prior $1/8$, and let probe~$0$ have firing probabilities $(p_0, p_1) = (\tfrac{1}{2} - \tfrac{\delta}{2}, \tfrac{1}{2} + \tfrac{\delta}{2})$ with gap $\delta \in [1/2, 1]$, while the response surface takes values $(\tfrac{1}{2} - \tfrac{\gamma}{2}, \tfrac{1}{2} + \tfrac{\gamma}{2})$ with conditional contribution $\gamma \in [0, 1]$. For every allowed single-probe test with threshold $t$, the conjugate pair sum for $\mathrm{withAnswer} = \mathrm{false}$ is
+\[
+(p_0 - t) + (p_1 - t) = 1 - 2t,
+\]
+which is completely independent of $\delta$, while the conjugate pair sum for $\mathrm{withAnswer} = \mathrm{true}$ is
+\[
+(p_0 - t)\left(\tfrac{1}{2} - \tfrac{\gamma}{2}\right) + (p_1 - t)\left(\tfrac{1}{2} + \tfrac{\gamma}{2}\right) = \tfrac{1}{2} - t + \tfrac{\delta \gamma}{2}.
+\]
+Thus, with only one probe on skill $c$, the observable moments determine only the \emph{product} $\delta \gamma$, never $\delta$ and $\gamma$ individually! Holding $\delta \gamma = 1/2$ constant traces a hyperbola of valid $(1/8, 1/2)$-models ranging from $(\delta, \gamma) = (1/2, 1)$ (\texttt{firstWorld}) to $(\delta, \gamma) = (1, 1/2)$ (\texttt{secondWorld}). Introducing the second probe on skill $c$ adds the quadratic moment $\mathbb{E}[\mathrm{probe}_0 \cdot \mathrm{probe}_1]$, which is proportional to $\delta_0 \delta_1$, breaking the scale invariance and pinning down both the probe gaps and the conditional contribution $\gamma$.
+
+\section{Discussion, Implications, and Open Directions}
+
+The machine-checked resolution of \texttt{CS-H-CI-0099} establishes a rigorous mathematical foundation for causal capability attribution in large language models:
+\begin{itemize}
+\item \textbf{Design principle for empirical evaluations:} Any black-box benchmark that attempts to separate memorized knowledge, causal reasoning, and parametric priors using only a single auxiliary probe per capability is provably non-identifiable—even with infinite samples, uniform latent coverage, and arbitrarily sharp response contrasts. Conversely, pairing two conditionally independent probes per skill yields full identifiability and explicit finite-sample stability without assuming independence among the latent skills themselves.
+\item \textbf{Tightness of the stability exponent:} An open theoretical question is whether the worst-case stability rate $O(d / (a^4 g^6))$ can be tightened to $O(d / (a g^6))$ or $O(d / (a^2 g^4))$ using global simultaneous tensor-decomposition estimators~\cite{anandkumar2014tensor} rather than pairwise cross-model annihilation. While the cross-model annihilator \texttt{isolate} is remarkably simple and fully constructive over $\mathbb{Q}$, its $a^4$ dependence comes from bounding each skill's cross-model probe gap independently through one-dimensional marginals.
+\item \textbf{Relaxing conditional independence of probes:} In real-world language model evaluations, two probes designed to test the same skill (e.g., two paraphrased knowledge questions) may share prompt-level confounders. Extending the formal model to accommodate bounded intra-pair probe correlation $\rho > 0$ and characterizing the resulting partial-identification intervals (rather than point identification) is a natural next frontier.
+\item \textbf{Continuous or multi-level skill states:} Generalizing the binary cube $\{0,1\}^3$ to $L$-level ordinal skills $\{0, 1, \dots, L-1\}^3$ would require $L$ probes per skill (or $(L-1)$-degree polynomial annihilators) and connects directly to Vandermonde conditioning bounds in latent-class analysis~\cite{allman2009identifiability}.
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is formalized in Lean~4 in \texttt{proofs/CS-H-CI-0099.whole.lean} (288 lines) and verified against the problem statement \texttt{Boundless.Problems.Curated.CS\_H\_CI\_0099.OpenProblem} via the Boundless Research cloud comparator.
+
+\begin{table}[htbp]
+\centering
+\caption{Key definitions and machine-checked theorems in \texttt{proofs/CS-H-CI-0099.whole.lean}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 declaration & Role in proof & Corresponding result \\
+\midrule
+\texttt{firstWorld}, \texttt{secondWorld} & Explicit $(1/8, 1/2)$ counterexample models & \Cref{tab:counterexample} \\
+\texttt{legalPair}, \texttt{singleMatch}, \texttt{necessity} & Single-probe observational equivalence & \Cref{thm:main}, Part~(2) \\
+\texttt{isolate}, \texttt{admissible} & Cross-model annihilating test profile & \Cref{lem:admissible} \\
+\texttt{uniqueSum}, \texttt{load}, \texttt{isolateMoment} & Collapse of 8-state moment to single state & \Cref{lem:uniqueSum,lem:isolateMoment} \\
+\texttt{single}, \texttt{marginal}, \texttt{observable}, \texttt{margins} & Observable marginal endpoint separation & \Cref{lem:margins} \\
+\texttt{pairLower}, \texttt{loadLower} & Lower bound $a^4 g^6 \le 8\,\mathrm{load}(m, T, s)$ & \Cref{lem:pairLower,lem:loadLower} \\
+\texttt{denominator}, \texttt{cancel}, \texttt{compare} & Elementary rational ratio perturbation & \Cref{lem:denominator,lem:compare} \\
+\texttt{stable}, \texttt{solved}, \texttt{BR.solution} & State \& contribution stability + necessity & \Cref{thm:main} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Repository commit:} \texttt{d8baf6cdb043b24c425d1228ffa386fc4f60674b} (\texttt{2026-12-28}).
+\item \textbf{Comparator verification run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52200439017}.
+\item \textbf{Axiom audit:} Verified via \texttt{\#print axioms BR.solution} using only standard Lean~4 kernel axioms (no \texttt{sorry}, no custom axioms).
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
