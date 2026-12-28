@@ -225,9 +225,21 @@ def adjB (u v : Fin 6) : Bool := (adjMaskN u.val).testBit v.val
 def G : Graph 6 := ⟨adjB, by decide, by decide⟩
 
 /-- link codes `6u+v` with `u<v`, in the fixed link order. -/
-def edgeCodes : List Nat := [1, 2, 3, 4, 5, 8, 9, 10, 11, 15, 16, 22, 29]
-
-def eidxN (u v : Nat) : Nat := edgeCodes.idxOf (min u v * 6 + max u v)
+def eidxN : Nat → Nat → Nat
+  | 0, 1 | 1, 0 => 0
+  | 0, 2 | 2, 0 => 1
+  | 0, 3 | 3, 0 => 2
+  | 0, 4 | 4, 0 => 3
+  | 0, 5 | 5, 0 => 4
+  | 1, 2 | 2, 1 => 5
+  | 1, 3 | 3, 1 => 6
+  | 1, 4 | 4, 1 => 7
+  | 1, 5 | 5, 1 => 8
+  | 2, 3 | 3, 2 => 9
+  | 2, 4 | 4, 2 => 10
+  | 3, 4 | 4, 3 => 11
+  | 4, 5 | 5, 4 => 12
+  | _, _ => 13
 
 def edgeList : List (Fin 6 × Fin 6) :=
   [(0,1), (0,2), (0,3), (0,4), (0,5), (1,2), (1,3), (1,4), (1,5), (2,3), (2,4), (3,4), (4,5)]
@@ -236,7 +248,7 @@ def edgeList : List (Fin 6 × Fin 6) :=
 def fL (l : List Bool) : Failure 6 := fun u v => adjB u v && l.getD (eidxN u.val v.val) false
 
 theorem eidxN_comm (u v : Nat) : eidxN u v = eidxN v u := by
-  simp only [eidxN, Nat.min_comm, Nat.max_comm]
+  rcases u with _|_|_|_|_|_|u <;> rcases v with _|_|_|_|_|_|v <;> rfl
 
 theorem fL_valid (l : List Bool) : FailureValid G (fL l) := by
   refine ⟨fun u v => ?_, fun u v h => ?_⟩
@@ -2606,54 +2618,118 @@ theorem noSkip (p : Priorities 6) (hp : PriorityValid G p) : ¬ Perfect G 5 (ski
       exact block_sat hp hperf c (List.all_eq_true.mp certs_ok c hc)
   exact checkLemmas_sound hdb hintsLit 0 proof_ok (fun j hj => absurd hj (Nat.not_lt_zero j))
 
-def tblA : List (List (List (List (Fin 6)))) := [
-  [[[1, 2, 3, 4, 5], [5, 4, 2, 1, 3], [5, 1, 4, 2, 3], [5, 4, 1, 2, 3], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [5, 3, 4, 1, 2]],
-   [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [5, 4, 1, 3, 2], [5, 4, 2, 1, 3], [5, 2, 1, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]],
-   [[1, 2, 3, 4, 5], [5, 4, 3, 1, 2], [5, 1, 3, 4, 2], [5, 4, 1, 3, 2], [5, 1, 3, 2, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]],
-   [[1, 2, 3, 4, 5], [5, 4, 2, 3, 1], [5, 4, 1, 3, 2], [5, 1, 2, 4, 3], [5, 1, 3, 2, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]],
-   [[1, 2, 3, 4, 5], [5, 4, 3, 1, 2], [5, 1, 3, 2, 4], [5, 1, 2, 4, 3], [5, 1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]],
-   [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]],
-  [[[5, 4, 2, 3, 0], [0, 2, 3, 4, 5], [5, 4, 3, 2, 0], [5, 4, 2, 0, 3], [5, 0, 3, 2, 4], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5]],
-   [[5, 4, 0, 2, 3], [0, 2, 3, 4, 5], [5, 0, 2, 3, 4], [5, 2, 0, 3, 4], [5, 0, 3, 2, 4], [0, 2, 3, 4, 5], [5, 4, 3, 2, 0]],
-   [[5, 4, 2, 3, 0], [0, 2, 3, 4, 5], [5, 4, 3, 0, 2], [5, 0, 2, 4, 3], [5, 0, 3, 2, 4], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5]],
-   [[5, 4, 2, 0, 3], [0, 2, 3, 4, 5], [5, 0, 3, 4, 2], [5, 4, 2, 0, 3], [5, 0, 2, 3, 4], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5]],
-   [[5, 3, 4, 2, 0], [0, 2, 3, 4, 5], [5, 0, 4, 3, 2], [5, 0, 2, 4, 3], [5, 0, 3, 2, 4], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5]],
-   [[0, 2, 3, 4, 5], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5], [0, 2, 3, 4, 5]]],
-  [[[4, 1, 3, 0], [4, 3, 1, 0], [0, 1, 3, 4], [1, 4, 0, 3], [1, 3, 4, 0], [0, 1, 3, 4], [0, 1, 3, 4]],
-   [[4, 3, 1, 0], [0, 3, 4, 1], [0, 1, 3, 4], [4, 0, 1, 3], [0, 1, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4]],
-   [[3, 1, 0, 4], [3, 0, 4, 1], [0, 1, 3, 4], [0, 3, 1, 4], [1, 3, 0, 4], [0, 1, 3, 4], [4, 1, 3, 0]],
-   [[1, 3, 4, 0], [4, 3, 0, 1], [0, 1, 3, 4], [0, 1, 4, 3], [0, 3, 1, 4], [0, 1, 3, 4], [0, 1, 3, 4]],
-   [[1, 3, 0, 4], [0, 3, 4, 1], [0, 1, 3, 4], [0, 4, 1, 3], [1, 0, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4]],
-   [[0, 1, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4], [0, 1, 3, 4]]],
-  [[[1, 2, 4, 0], [4, 2, 0, 1], [4, 0, 1, 2], [0, 1, 2, 4], [1, 0, 2, 4], [0, 1, 2, 4], [0, 1, 2, 4]],
-   [[4, 1, 2, 0], [4, 2, 0, 1], [0, 1, 4, 2], [0, 1, 2, 4], [0, 2, 1, 4], [0, 1, 2, 4], [0, 1, 2, 4]],
-   [[1, 4, 0, 2], [4, 2, 0, 1], [0, 1, 4, 2], [0, 1, 2, 4], [2, 0, 1, 4], [0, 1, 2, 4], [0, 1, 2, 4]],
-   [[1, 0, 4, 2], [0, 4, 1, 2], [4, 0, 1, 2], [0, 1, 2, 4], [0, 1, 4, 2], [0, 1, 2, 4], [2, 4, 1, 0]],
-   [[1, 2, 4, 0], [0, 4, 2, 1], [1, 4, 0, 2], [0, 1, 2, 4], [0, 2, 1, 4], [0, 1, 2, 4], [0, 1, 2, 4]],
-   [[0, 1, 2, 4], [0, 1, 2, 4], [0, 1, 2, 4], [0, 1, 2, 4], [0, 1, 2, 4], [0, 1, 2, 4], [0, 1, 2, 4]]],
-  [[[5, 1, 3, 2, 0], [5, 3, 1, 2, 0], [5, 1, 0, 3, 2], [5, 1, 2, 0, 3], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5]],
-   [[5, 1, 0, 3, 2], [5, 0, 2, 3, 1], [5, 0, 3, 1, 2], [5, 0, 1, 2, 3], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5]],
-   [[5, 1, 3, 2, 0], [5, 0, 2, 3, 1], [5, 0, 3, 1, 2], [5, 1, 2, 0, 3], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5]],
-   [[5, 1, 2, 3, 0], [5, 0, 3, 2, 1], [5, 1, 3, 0, 2], [5, 0, 2, 1, 3], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5]],
-   [[1, 5, 2, 0, 3], [5, 0, 3, 2, 1], [5, 0, 2, 1, 3], [5, 2, 0, 3, 1], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [5, 1, 3, 2, 0]],
-   [[0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5], [0, 1, 2, 3, 5]]],
-  [[[0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4]],
-   [[0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4]],
-   [[0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4]],
-   [[0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4]],
-   [[0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4]],
-   [[0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4], [0, 1, 4]]]]
-
-def exA : List (Fin 6 × Fin 6 × Option (Fin 6) × List (Fin 6) × Fin 6) :=
-  [(3, 2, (some 4), [], 1),
-   (3, 2, (some 4), [1], 4),
-   (2, 3, (some 3), [1], 4),
-   (2, 3, (some 4), [], 4)]
-
-/-! Part A: a perfectly resilient source-matching rule. -/
-
 def P0 : Priorities 6 := fun v s prev =>
-  ((tblA.getD v.val []).getD s.val []).getD (pcode prev) []
+  match v.val, s.val, pcode prev with
+  | 0, 0, 1 => [5, 4, 2, 1, 3]
+  | 0, 0, 2 => [5, 1, 4, 2, 3]
+  | 0, 0, 3 => [5, 4, 1, 2, 3]
+  | 0, 0, 6 => [5, 3, 4, 1, 2]
+  | 0, 1, 1 => [5, 4, 3, 2, 1]
+  | 0, 1, 2 => [5, 4, 1, 3, 2]
+  | 0, 1, 3 => [5, 4, 2, 1, 3]
+  | 0, 1, 4 => [5, 2, 1, 3, 4]
+  | 0, 2, 1 => [5, 4, 3, 1, 2]
+  | 0, 2, 2 => [5, 1, 3, 4, 2]
+  | 0, 2, 3 => [5, 4, 1, 3, 2]
+  | 0, 2, 4 => [5, 1, 3, 2, 4]
+  | 0, 3, 1 => [5, 4, 2, 3, 1]
+  | 0, 3, 2 => [5, 4, 1, 3, 2]
+  | 0, 3, 3 => [5, 1, 2, 4, 3]
+  | 0, 3, 4 => [5, 1, 3, 2, 4]
+  | 0, 4, 1 => [5, 4, 3, 1, 2]
+  | 0, 4, 2 => [5, 1, 3, 2, 4]
+  | 0, 4, 3 => [5, 1, 2, 4, 3]
+  | 0, 4, 4 => [5, 1, 2, 3, 4]
+  | 0, _, _ => [1, 2, 3, 4, 5]
+  | 1, 0, 0 => [5, 4, 2, 3, 0]
+  | 1, 0, 2 => [5, 4, 3, 2, 0]
+  | 1, 0, 3 => [5, 4, 2, 0, 3]
+  | 1, 0, 4 => [5, 0, 3, 2, 4]
+  | 1, 1, 0 => [5, 4, 0, 2, 3]
+  | 1, 1, 2 => [5, 0, 2, 3, 4]
+  | 1, 1, 3 => [5, 2, 0, 3, 4]
+  | 1, 1, 4 => [5, 0, 3, 2, 4]
+  | 1, 1, 6 => [5, 4, 3, 2, 0]
+  | 1, 2, 0 => [5, 4, 2, 3, 0]
+  | 1, 2, 2 => [5, 4, 3, 0, 2]
+  | 1, 2, 3 => [5, 0, 2, 4, 3]
+  | 1, 2, 4 => [5, 0, 3, 2, 4]
+  | 1, 3, 0 => [5, 4, 2, 0, 3]
+  | 1, 3, 2 => [5, 0, 3, 4, 2]
+  | 1, 3, 3 => [5, 4, 2, 0, 3]
+  | 1, 3, 4 => [5, 0, 2, 3, 4]
+  | 1, 4, 0 => [5, 3, 4, 2, 0]
+  | 1, 4, 2 => [5, 0, 4, 3, 2]
+  | 1, 4, 3 => [5, 0, 2, 4, 3]
+  | 1, 4, 4 => [5, 0, 3, 2, 4]
+  | 1, _, _ => [0, 2, 3, 4, 5]
+  | 2, 0, 0 => [4, 1, 3, 0]
+  | 2, 0, 1 => [4, 3, 1, 0]
+  | 2, 0, 3 => [1, 4, 0, 3]
+  | 2, 0, 4 => [1, 3, 4, 0]
+  | 2, 1, 0 => [4, 3, 1, 0]
+  | 2, 1, 1 => [0, 3, 4, 1]
+  | 2, 1, 3 => [4, 0, 1, 3]
+  | 2, 2, 0 => [3, 1, 0, 4]
+  | 2, 2, 1 => [3, 0, 4, 1]
+  | 2, 2, 3 => [0, 3, 1, 4]
+  | 2, 2, 4 => [1, 3, 0, 4]
+  | 2, 2, 6 => [4, 1, 3, 0]
+  | 2, 3, 0 => [1, 3, 4, 0]
+  | 2, 3, 1 => [4, 3, 0, 1]
+  | 2, 3, 3 => [0, 1, 4, 3]
+  | 2, 3, 4 => [0, 3, 1, 4]
+  | 2, 4, 0 => [1, 3, 0, 4]
+  | 2, 4, 1 => [0, 3, 4, 1]
+  | 2, 4, 3 => [0, 4, 1, 3]
+  | 2, 4, 4 => [1, 0, 3, 4]
+  | 2, _, _ => [0, 1, 3, 4]
+  | 3, 0, 0 => [1, 2, 4, 0]
+  | 3, 0, 1 => [4, 2, 0, 1]
+  | 3, 0, 2 => [4, 0, 1, 2]
+  | 3, 0, 4 => [1, 0, 2, 4]
+  | 3, 1, 0 => [4, 1, 2, 0]
+  | 3, 1, 1 => [4, 2, 0, 1]
+  | 3, 1, 2 => [0, 1, 4, 2]
+  | 3, 1, 4 => [0, 2, 1, 4]
+  | 3, 2, 0 => [1, 4, 0, 2]
+  | 3, 2, 1 => [4, 2, 0, 1]
+  | 3, 2, 2 => [0, 1, 4, 2]
+  | 3, 2, 4 => [2, 0, 1, 4]
+  | 3, 3, 0 => [1, 0, 4, 2]
+  | 3, 3, 1 => [0, 4, 1, 2]
+  | 3, 3, 2 => [4, 0, 1, 2]
+  | 3, 3, 4 => [0, 1, 4, 2]
+  | 3, 3, 6 => [2, 4, 1, 0]
+  | 3, 4, 0 => [1, 2, 4, 0]
+  | 3, 4, 1 => [0, 4, 2, 1]
+  | 3, 4, 2 => [1, 4, 0, 2]
+  | 3, 4, 4 => [0, 2, 1, 4]
+  | 3, _, _ => [0, 1, 2, 4]
+  | 4, 0, 0 => [5, 1, 3, 2, 0]
+  | 4, 0, 1 => [5, 3, 1, 2, 0]
+  | 4, 0, 2 => [5, 1, 0, 3, 2]
+  | 4, 0, 3 => [5, 1, 2, 0, 3]
+  | 4, 1, 0 => [5, 1, 0, 3, 2]
+  | 4, 1, 1 => [5, 0, 2, 3, 1]
+  | 4, 1, 2 => [5, 0, 3, 1, 2]
+  | 4, 1, 3 => [5, 0, 1, 2, 3]
+  | 4, 2, 0 => [5, 1, 3, 2, 0]
+  | 4, 2, 1 => [5, 0, 2, 3, 1]
+  | 4, 2, 2 => [5, 0, 3, 1, 2]
+  | 4, 2, 3 => [5, 1, 2, 0, 3]
+  | 4, 3, 0 => [5, 1, 2, 3, 0]
+  | 4, 3, 1 => [5, 0, 3, 2, 1]
+  | 4, 3, 2 => [5, 1, 3, 0, 2]
+  | 4, 3, 3 => [5, 0, 2, 1, 3]
+  | 4, 4, 0 => [1, 5, 2, 0, 3]
+  | 4, 4, 1 => [5, 0, 3, 2, 1]
+  | 4, 4, 2 => [5, 0, 2, 1, 3]
+  | 4, 4, 3 => [5, 2, 0, 3, 1]
+  | 4, 4, 6 => [5, 1, 3, 2, 0]
+  | 4, _, _ => [0, 1, 2, 3, 5]
+  | 5, _, _ => [0, 1, 4]
+  | _, _, _ => []
 
 theorem P0_valid_none : ∀ v s : Fin 6,
     (P0 v s none).Nodup ∧ ∀ w, w ∈ P0 v s none ↔ G.adj v w = true := by decide +kernel
@@ -2668,8 +2744,16 @@ theorem P0_valid : PriorityValid G P0 := by
   | some x => exact P0_valid_some v s x
 
 def exLookup (v s : Fin 6) (prev : Option (Fin 6)) (mask : Fin 6 → Bool) : Option (Fin 6) :=
-  (exA.find? (fun e => e.1 == v && e.2.1 == s && e.2.2.1 == prev &&
-    allF.filter (fun u => G.adj v u && mask u) == e.2.2.2.1)).map (fun e => e.2.2.2.2)
+  match v.val, s.val, prev with
+  | 3, 2, some ⟨4, _⟩ =>
+    if !mask 0 && !mask 2 && !mask 4 then
+      if !mask 1 then some 1 else some 4
+    else none
+  | 2, 3, some ⟨3, _⟩ =>
+    if !mask 0 && mask 1 && !mask 3 && !mask 4 then some 4 else none
+  | 2, 3, some ⟨4, _⟩ =>
+    if !mask 0 && !mask 1 && !mask 3 && !mask 4 then some 4 else none
+  | _, _, _ => none
 
 def rA : Rule 6 := fun v s prev mask =>
   match exLookup v s prev mask with
@@ -2697,6 +2781,102 @@ theorem rA_legal : Legal G rA := by
     rw [h]; exact hs
   · rw [h]; exact ⟨h1, h2⟩
 
+structure FVec where
+  b0 : Bool
+  b1 : Bool
+  b2 : Bool
+  b3 : Bool
+  b4 : Bool
+  b5 : Bool
+  b6 : Bool
+  b7 : Bool
+  b8 : Bool
+  b9 : Bool
+  b10 : Bool
+  b11 : Bool
+  b12 : Bool
+
+def fV (m : FVec) : Failure 6 := fun u v =>
+  match u.val, v.val with
+  | 0, 1 | 1, 0 => m.b0
+  | 0, 2 | 2, 0 => m.b1
+  | 0, 3 | 3, 0 => m.b2
+  | 0, 4 | 4, 0 => m.b3
+  | 0, 5 | 5, 0 => m.b4
+  | 1, 2 | 2, 1 => m.b5
+  | 1, 3 | 3, 1 => m.b6
+  | 1, 4 | 4, 1 => m.b7
+  | 1, 5 | 5, 1 => m.b8
+  | 2, 3 | 3, 2 => m.b9
+  | 2, 4 | 4, 2 => m.b10
+  | 3, 4 | 4, 3 => m.b11
+  | 4, 5 | 5, 4 => m.b12
+  | _, _ => false
+
+def fvecOf (f : Failure 6) : FVec :=
+  ⟨f 0 1, f 0 2, f 0 3, f 0 4, f 0 5, f 1 2, f 1 3, f 1 4, f 1 5, f 2 3, f 2 4, f 3 4, f 4 5⟩
+
+theorem fV_of {f : Failure 6} (hf : FailureValid G f) (u v : Fin 6) :
+    fV (fvecOf f) u v = f u v := by
+  rcases u with ⟨u, hu⟩
+  rcases v with ⟨v, hv⟩
+  have hsym := hf.1
+  have hadj := hf.2
+  have hfalse : ∀ a b : Fin 6, adjB a b = false → f a b = false := by
+    intro a b hab
+    cases h : f a b with
+    | false => rfl
+    | true =>
+      have := hadj a b h
+      simp [G, hab] at this
+  match u, hu, v, hv with
+  | 0, _, 0, _ => exact (hfalse 0 0 rfl).symm
+  | 0, _, 1, _ => rfl
+  | 0, _, 2, _ => rfl
+  | 0, _, 3, _ => rfl
+  | 0, _, 4, _ => rfl
+  | 0, _, 5, _ => rfl
+  | 1, _, 0, _ => exact (hsym 0 1).symm
+  | 1, _, 1, _ => exact (hfalse 1 1 rfl).symm
+  | 1, _, 2, _ => rfl
+  | 1, _, 3, _ => rfl
+  | 1, _, 4, _ => rfl
+  | 1, _, 5, _ => rfl
+  | 2, _, 0, _ => exact (hsym 0 2).symm
+  | 2, _, 1, _ => exact (hsym 1 2).symm
+  | 2, _, 2, _ => exact (hfalse 2 2 rfl).symm
+  | 2, _, 3, _ => rfl
+  | 2, _, 4, _ => rfl
+  | 2, _, 5, _ => exact (hfalse 2 5 rfl).symm
+  | 3, _, 0, _ => exact (hsym 0 3).symm
+  | 3, _, 1, _ => exact (hsym 1 3).symm
+  | 3, _, 2, _ => exact (hsym 2 3).symm
+  | 3, _, 3, _ => exact (hfalse 3 3 rfl).symm
+  | 3, _, 4, _ => rfl
+  | 3, _, 5, _ => exact (hfalse 3 5 rfl).symm
+  | 4, _, 0, _ => exact (hsym 0 4).symm
+  | 4, _, 1, _ => exact (hsym 1 4).symm
+  | 4, _, 2, _ => exact (hsym 2 4).symm
+  | 4, _, 3, _ => exact (hsym 3 4).symm
+  | 4, _, 4, _ => exact (hfalse 4 4 rfl).symm
+  | 4, _, 5, _ => rfl
+  | 5, _, 0, _ => exact (hsym 0 5).symm
+  | 5, _, 1, _ => exact (hsym 1 5).symm
+  | 5, _, 2, _ => exact (hfalse 5 2 rfl).symm
+  | 5, _, 3, _ => exact (hfalse 5 3 rfl).symm
+  | 5, _, 4, _ => exact (hsym 4 5).symm
+  | 5, _, 5, _ => exact (hfalse 5 5 rfl).symm
+  | _ + 6, hu, _, _ => absurd hu (by omega)
+  | _, _, _ + 6, hv => absurd hv (by omega)
+
+theorem localMask_fV {f : Failure 6} (hf : FailureValid G f) :
+    ∀ v, localMask G (fV (fvecOf f)) v = localMask G f v := by
+  intro v; funext w; simp only [localMask, fV_of hf]
+
+theorem live_fV {f : Failure 6} (hf : FailureValid G f) (u v : Fin 6) :
+    live G (fV (fvecOf f)) u v = live G f u v := by
+  simp only [live, fV_of hf]
+
 def delivOf : Option (Packet 6) → Bool
   | some (_, v) => v == 5
   | none => false
@@ -2705,261 +2885,254 @@ theorem delivOf_sound : ∀ o : Option (Packet 6), delivOf o = true → ∃ prev
   | some (prev, v), h => ⟨prev, by simp only [delivOf, beq_iff_eq] at h; rw [h]⟩
   | none, h => by simp [delivOf] at h
 
-def delivLoop (l : List Bool) (s : Fin 6) : Nat → Option (Packet 6) → Bool
+def delivLoopV (m : FVec) (s : Fin 6) : Nat → Option (Packet 6) → Bool
   | 0, o => delivOf o
   | _ + 1, none => false
   | k + 1, some (prev, v) =>
     if v == 5 then true
-    else delivLoop l s k (advance G 5 s rA (fL l) (some (prev, v)))
+    else delivLoopV m s k (advance G 5 s rA (fV m) (some (prev, v)))
 
-theorem delivLoop_sound (l : List Bool) (s : Fin 6) :
-    ∀ (m k : Nat), delivLoop l s m (run G 5 s rA (fL l) k) = true →
-      ∃ k' prev, run G 5 s rA (fL l) k' = some (prev, 5)
+theorem delivLoopV_sound (m : FVec) (s : Fin 6) :
+    ∀ (msteps k : Nat), delivLoopV m s msteps (run G 5 s rA (fV m) k) = true →
+      ∃ k' prev, run G 5 s rA (fV m) k' = some (prev, 5)
   | 0, k, h => let ⟨prev, hp⟩ := delivOf_sound _ h; ⟨k, prev, hp⟩
-  | m + 1, k, h => by
-    cases hr : run G 5 s rA (fL l) k with
-    | none => rw [hr] at h; simp [delivLoop] at h
+  | msteps + 1, k, h => by
+    cases hr : run G 5 s rA (fV m) k with
+    | none => rw [hr] at h; simp [delivLoopV] at h
     | some pv =>
       rcases pv with ⟨prev, v⟩
       rw [hr] at h
-      simp only [delivLoop] at h
+      simp only [delivLoopV] at h
       by_cases hv : v == 5
-      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; rw [hv] at hr; exact hr⟩
+      · exact ⟨k, prev, by simp only [beq_iff_eq] at hv; rw [← hv]; exact hr⟩
       · simp only [hv, Bool.false_eq_true, ↓reduceIte] at h
-        have hstep : advance G 5 s rA (fL l) (some (prev, v)) = run G 5 s rA (fL l) (k + 1) := by
+        have hstep : advance G 5 s rA (fV m) (some (prev, v)) = run G 5 s rA (fV m) (k + 1) := by
           simp [run, hr]
         rw [hstep] at h
-        exact delivLoop_sound l s m (k + 1) h
+        exact delivLoopV_sound m s msteps (k + 1) h
 
-def deliv (l : List Bool) (s : Fin 6) : Bool := delivLoop l s 12 (some (none, s))
+def delivV (m : FVec) (s : Fin 6) : Bool := delivLoopV m s 12 (some (none, s))
 
-def reachStep (l : List Bool) (R : List (Fin 6)) : List (Fin 6) :=
-  allF.filter (fun w => R.contains w || R.any (fun v => live G (fL l) v w))
+def reachStepV (m : FVec) (R : List (Fin 6)) : List (Fin 6) :=
+  allF.filter (fun w => R.contains w || R.any (fun v => live G (fV m) v w))
 
-def reachSet (l : List Bool) (s : Fin 6) : List (Fin 6) :=
-  reachStep l (reachStep l (reachStep l (reachStep l (reachStep l [s]))))
+def reachSetV (m : FVec) (s : Fin 6) : List (Fin 6) :=
+  reachStepV m (reachStepV m (reachStepV m (reachStepV m (reachStepV m [s]))))
 
-def closedB (l : List Bool) (R : List (Fin 6)) : Bool :=
-  R.all (fun v => allF.all (fun w => !(live G (fL l) v w) || R.contains w))
+def closedBV (m : FVec) (R : List (Fin 6)) : Bool :=
+  R.all (fun v => allF.all (fun w => !(live G (fV m) v w) || R.contains w))
 
-def okA (l : List Bool) (s : Fin 6) : Bool :=
-  s == 5 || deliv l s ||
-    ((reachSet l s).contains s && !((reachSet l s).contains 5) && closedB l (reachSet l s))
+def okV (m : FVec) (s : Fin 6) : Bool :=
+  s == 5 || delivV m s ||
+    (let R := reachSetV m s
+     R.contains s && !(R.contains 5) && closedBV m R)
 
-def vecs : Nat → List (List Bool)
-  | 0 => [[]]
-  | n + 1 => (vecs n).flatMap (fun l => [false :: l, true :: l])
+def allBool (p : Bool → Bool) : Bool := p false && p true
 
+theorem allBool_sound {p : Bool → Bool} (h : allBool p = true) (b : Bool) : p b = true := by
+  cases b
+  · exact (Bool.and_eq_true _ _ |>.mp h).1
+  · exact (Bool.and_eq_true _ _ |>.mp h).2
 
-def chunkOK (pre : List Bool) (s : Fin 6) : Bool := (vecs 9).all (fun l => okA (pre ++ l) s)
+def chunkV (b0 b1 b2 b3 : Bool) (s : Fin 6) : Bool :=
+  allBool fun b4 => allBool fun b5 => allBool fun b6 =>
+  allBool fun b7 => allBool fun b8 => allBool fun b9 =>
+  allBool fun b10 => allBool fun b11 => allBool fun b12 =>
+    okV ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩ s
 
-theorem chunk_0000_0 : chunkOK [false, false, false, false] 0 = true := by decide +kernel
-theorem chunk_0000_1 : chunkOK [false, false, false, false] 1 = true := by decide +kernel
-theorem chunk_0000_2 : chunkOK [false, false, false, false] 2 = true := by decide +kernel
-theorem chunk_0000_3 : chunkOK [false, false, false, false] 3 = true := by decide +kernel
-theorem chunk_0000_4 : chunkOK [false, false, false, false] 4 = true := by decide +kernel
-theorem chunk_0001_0 : chunkOK [false, false, false, true] 0 = true := by decide +kernel
-theorem chunk_0001_1 : chunkOK [false, false, false, true] 1 = true := by decide +kernel
-theorem chunk_0001_2 : chunkOK [false, false, false, true] 2 = true := by decide +kernel
-theorem chunk_0001_3 : chunkOK [false, false, false, true] 3 = true := by decide +kernel
-theorem chunk_0001_4 : chunkOK [false, false, false, true] 4 = true := by decide +kernel
-theorem chunk_0010_0 : chunkOK [false, false, true, false] 0 = true := by decide +kernel
-theorem chunk_0010_1 : chunkOK [false, false, true, false] 1 = true := by decide +kernel
-theorem chunk_0010_2 : chunkOK [false, false, true, false] 2 = true := by decide +kernel
-theorem chunk_0010_3 : chunkOK [false, false, true, false] 3 = true := by decide +kernel
-theorem chunk_0010_4 : chunkOK [false, false, true, false] 4 = true := by decide +kernel
-theorem chunk_0011_0 : chunkOK [false, false, true, true] 0 = true := by decide +kernel
-theorem chunk_0011_1 : chunkOK [false, false, true, true] 1 = true := by decide +kernel
-theorem chunk_0011_2 : chunkOK [false, false, true, true] 2 = true := by decide +kernel
-theorem chunk_0011_3 : chunkOK [false, false, true, true] 3 = true := by decide +kernel
-theorem chunk_0011_4 : chunkOK [false, false, true, true] 4 = true := by decide +kernel
-theorem chunk_0100_0 : chunkOK [false, true, false, false] 0 = true := by decide +kernel
-theorem chunk_0100_1 : chunkOK [false, true, false, false] 1 = true := by decide +kernel
-theorem chunk_0100_2 : chunkOK [false, true, false, false] 2 = true := by decide +kernel
-theorem chunk_0100_3 : chunkOK [false, true, false, false] 3 = true := by decide +kernel
-theorem chunk_0100_4 : chunkOK [false, true, false, false] 4 = true := by decide +kernel
-theorem chunk_0101_0 : chunkOK [false, true, false, true] 0 = true := by decide +kernel
-theorem chunk_0101_1 : chunkOK [false, true, false, true] 1 = true := by decide +kernel
-theorem chunk_0101_2 : chunkOK [false, true, false, true] 2 = true := by decide +kernel
-theorem chunk_0101_3 : chunkOK [false, true, false, true] 3 = true := by decide +kernel
-theorem chunk_0101_4 : chunkOK [false, true, false, true] 4 = true := by decide +kernel
-theorem chunk_0110_0 : chunkOK [false, true, true, false] 0 = true := by decide +kernel
-theorem chunk_0110_1 : chunkOK [false, true, true, false] 1 = true := by decide +kernel
-theorem chunk_0110_2 : chunkOK [false, true, true, false] 2 = true := by decide +kernel
-theorem chunk_0110_3 : chunkOK [false, true, true, false] 3 = true := by decide +kernel
-theorem chunk_0110_4 : chunkOK [false, true, true, false] 4 = true := by decide +kernel
-theorem chunk_0111_0 : chunkOK [false, true, true, true] 0 = true := by decide +kernel
-theorem chunk_0111_1 : chunkOK [false, true, true, true] 1 = true := by decide +kernel
-theorem chunk_0111_2 : chunkOK [false, true, true, true] 2 = true := by decide +kernel
-theorem chunk_0111_3 : chunkOK [false, true, true, true] 3 = true := by decide +kernel
-theorem chunk_0111_4 : chunkOK [false, true, true, true] 4 = true := by decide +kernel
-theorem chunk_1000_0 : chunkOK [true, false, false, false] 0 = true := by decide +kernel
-theorem chunk_1000_1 : chunkOK [true, false, false, false] 1 = true := by decide +kernel
-theorem chunk_1000_2 : chunkOK [true, false, false, false] 2 = true := by decide +kernel
-theorem chunk_1000_3 : chunkOK [true, false, false, false] 3 = true := by decide +kernel
-theorem chunk_1000_4 : chunkOK [true, false, false, false] 4 = true := by decide +kernel
-theorem chunk_1001_0 : chunkOK [true, false, false, true] 0 = true := by decide +kernel
-theorem chunk_1001_1 : chunkOK [true, false, false, true] 1 = true := by decide +kernel
-theorem chunk_1001_2 : chunkOK [true, false, false, true] 2 = true := by decide +kernel
-theorem chunk_1001_3 : chunkOK [true, false, false, true] 3 = true := by decide +kernel
-theorem chunk_1001_4 : chunkOK [true, false, false, true] 4 = true := by decide +kernel
-theorem chunk_1010_0 : chunkOK [true, false, true, false] 0 = true := by decide +kernel
-theorem chunk_1010_1 : chunkOK [true, false, true, false] 1 = true := by decide +kernel
-theorem chunk_1010_2 : chunkOK [true, false, true, false] 2 = true := by decide +kernel
-theorem chunk_1010_3 : chunkOK [true, false, true, false] 3 = true := by decide +kernel
-theorem chunk_1010_4 : chunkOK [true, false, true, false] 4 = true := by decide +kernel
-theorem chunk_1011_0 : chunkOK [true, false, true, true] 0 = true := by decide +kernel
-theorem chunk_1011_1 : chunkOK [true, false, true, true] 1 = true := by decide +kernel
-theorem chunk_1011_2 : chunkOK [true, false, true, true] 2 = true := by decide +kernel
-theorem chunk_1011_3 : chunkOK [true, false, true, true] 3 = true := by decide +kernel
-theorem chunk_1011_4 : chunkOK [true, false, true, true] 4 = true := by decide +kernel
-theorem chunk_1100_0 : chunkOK [true, true, false, false] 0 = true := by decide +kernel
-theorem chunk_1100_1 : chunkOK [true, true, false, false] 1 = true := by decide +kernel
-theorem chunk_1100_2 : chunkOK [true, true, false, false] 2 = true := by decide +kernel
-theorem chunk_1100_3 : chunkOK [true, true, false, false] 3 = true := by decide +kernel
-theorem chunk_1100_4 : chunkOK [true, true, false, false] 4 = true := by decide +kernel
-theorem chunk_1101_0 : chunkOK [true, true, false, true] 0 = true := by decide +kernel
-theorem chunk_1101_1 : chunkOK [true, true, false, true] 1 = true := by decide +kernel
-theorem chunk_1101_2 : chunkOK [true, true, false, true] 2 = true := by decide +kernel
-theorem chunk_1101_3 : chunkOK [true, true, false, true] 3 = true := by decide +kernel
-theorem chunk_1101_4 : chunkOK [true, true, false, true] 4 = true := by decide +kernel
-theorem chunk_1110_0 : chunkOK [true, true, true, false] 0 = true := by decide +kernel
-theorem chunk_1110_1 : chunkOK [true, true, true, false] 1 = true := by decide +kernel
-theorem chunk_1110_2 : chunkOK [true, true, true, false] 2 = true := by decide +kernel
-theorem chunk_1110_3 : chunkOK [true, true, true, false] 3 = true := by decide +kernel
-theorem chunk_1110_4 : chunkOK [true, true, true, false] 4 = true := by decide +kernel
-theorem chunk_1111_0 : chunkOK [true, true, true, true] 0 = true := by decide +kernel
-theorem chunk_1111_1 : chunkOK [true, true, true, true] 1 = true := by decide +kernel
-theorem chunk_1111_2 : chunkOK [true, true, true, true] 2 = true := by decide +kernel
-theorem chunk_1111_3 : chunkOK [true, true, true, true] 3 = true := by decide +kernel
-theorem chunk_1111_4 : chunkOK [true, true, true, true] 4 = true := by decide +kernel
+theorem chunk_0000_0 : chunkV false false false false 0 = true := by decide +kernel
+theorem chunk_0000_1 : chunkV false false false false 1 = true := by decide +kernel
+theorem chunk_0000_2 : chunkV false false false false 2 = true := by decide +kernel
+theorem chunk_0000_3 : chunkV false false false false 3 = true := by decide +kernel
+theorem chunk_0000_4 : chunkV false false false false 4 = true := by decide +kernel
+theorem chunk_0001_0 : chunkV false false false true 0 = true := by decide +kernel
+theorem chunk_0001_1 : chunkV false false false true 1 = true := by decide +kernel
+theorem chunk_0001_2 : chunkV false false false true 2 = true := by decide +kernel
+theorem chunk_0001_3 : chunkV false false false true 3 = true := by decide +kernel
+theorem chunk_0001_4 : chunkV false false false true 4 = true := by decide +kernel
+theorem chunk_0010_0 : chunkV false false true false 0 = true := by decide +kernel
+theorem chunk_0010_1 : chunkV false false true false 1 = true := by decide +kernel
+theorem chunk_0010_2 : chunkV false false true false 2 = true := by decide +kernel
+theorem chunk_0010_3 : chunkV false false true false 3 = true := by decide +kernel
+theorem chunk_0010_4 : chunkV false false true false 4 = true := by decide +kernel
+theorem chunk_0011_0 : chunkV false false true true 0 = true := by decide +kernel
+theorem chunk_0011_1 : chunkV false false true true 1 = true := by decide +kernel
+theorem chunk_0011_2 : chunkV false false true true 2 = true := by decide +kernel
+theorem chunk_0011_3 : chunkV false false true true 3 = true := by decide +kernel
+theorem chunk_0011_4 : chunkV false false true true 4 = true := by decide +kernel
+theorem chunk_0100_0 : chunkV false true false false 0 = true := by decide +kernel
+theorem chunk_0100_1 : chunkV false true false false 1 = true := by decide +kernel
+theorem chunk_0100_2 : chunkV false true false false 2 = true := by decide +kernel
+theorem chunk_0100_3 : chunkV false true false false 3 = true := by decide +kernel
+theorem chunk_0100_4 : chunkV false true false false 4 = true := by decide +kernel
+theorem chunk_0101_0 : chunkV false true false true 0 = true := by decide +kernel
+theorem chunk_0101_1 : chunkV false true false true 1 = true := by decide +kernel
+theorem chunk_0101_2 : chunkV false true false true 2 = true := by decide +kernel
+theorem chunk_0101_3 : chunkV false true false true 3 = true := by decide +kernel
+theorem chunk_0101_4 : chunkV false true false true 4 = true := by decide +kernel
+theorem chunk_0110_0 : chunkV false true true false 0 = true := by decide +kernel
+theorem chunk_0110_1 : chunkV false true true false 1 = true := by decide +kernel
+theorem chunk_0110_2 : chunkV false true true false 2 = true := by decide +kernel
+theorem chunk_0110_3 : chunkV false true true false 3 = true := by decide +kernel
+theorem chunk_0110_4 : chunkV false true true false 4 = true := by decide +kernel
+theorem chunk_0111_0 : chunkV false true true true 0 = true := by decide +kernel
+theorem chunk_0111_1 : chunkV false true true true 1 = true := by decide +kernel
+theorem chunk_0111_2 : chunkV false true true true 2 = true := by decide +kernel
+theorem chunk_0111_3 : chunkV false true true true 3 = true := by decide +kernel
+theorem chunk_0111_4 : chunkV false true true true 4 = true := by decide +kernel
+theorem chunk_1000_0 : chunkV true false false false 0 = true := by decide +kernel
+theorem chunk_1000_1 : chunkV true false false false 1 = true := by decide +kernel
+theorem chunk_1000_2 : chunkV true false false false 2 = true := by decide +kernel
+theorem chunk_1000_3 : chunkV true false false false 3 = true := by decide +kernel
+theorem chunk_1000_4 : chunkV true false false false 4 = true := by decide +kernel
+theorem chunk_1001_0 : chunkV true false false true 0 = true := by decide +kernel
+theorem chunk_1001_1 : chunkV true false false true 1 = true := by decide +kernel
+theorem chunk_1001_2 : chunkV true false false true 2 = true := by decide +kernel
+theorem chunk_1001_3 : chunkV true false false true 3 = true := by decide +kernel
+theorem chunk_1001_4 : chunkV true false false true 4 = true := by decide +kernel
+theorem chunk_1010_0 : chunkV true false true false 0 = true := by decide +kernel
+theorem chunk_1010_1 : chunkV true false true false 1 = true := by decide +kernel
+theorem chunk_1010_2 : chunkV true false true false 2 = true := by decide +kernel
+theorem chunk_1010_3 : chunkV true false true false 3 = true := by decide +kernel
+theorem chunk_1010_4 : chunkV true false true false 4 = true := by decide +kernel
+theorem chunk_1011_0 : chunkV true false true true 0 = true := by decide +kernel
+theorem chunk_1011_1 : chunkV true false true true 1 = true := by decide +kernel
+theorem chunk_1011_2 : chunkV true false true true 2 = true := by decide +kernel
+theorem chunk_1011_3 : chunkV true false true true 3 = true := by decide +kernel
+theorem chunk_1011_4 : chunkV true false true true 4 = true := by decide +kernel
+theorem chunk_1100_0 : chunkV true true false false 0 = true := by decide +kernel
+theorem chunk_1100_1 : chunkV true true false false 1 = true := by decide +kernel
+theorem chunk_1100_2 : chunkV true true false false 2 = true := by decide +kernel
+theorem chunk_1100_3 : chunkV true true false false 3 = true := by decide +kernel
+theorem chunk_1100_4 : chunkV true true false false 4 = true := by decide +kernel
+theorem chunk_1101_0 : chunkV true true false true 0 = true := by decide +kernel
+theorem chunk_1101_1 : chunkV true true false true 1 = true := by decide +kernel
+theorem chunk_1101_2 : chunkV true true false true 2 = true := by decide +kernel
+theorem chunk_1101_3 : chunkV true true false true 3 = true := by decide +kernel
+theorem chunk_1101_4 : chunkV true true false true 4 = true := by decide +kernel
+theorem chunk_1110_0 : chunkV true true true false 0 = true := by decide +kernel
+theorem chunk_1110_1 : chunkV true true true false 1 = true := by decide +kernel
+theorem chunk_1110_2 : chunkV true true true false 2 = true := by decide +kernel
+theorem chunk_1110_3 : chunkV true true true false 3 = true := by decide +kernel
+theorem chunk_1110_4 : chunkV true true true false 4 = true := by decide +kernel
+theorem chunk_1111_0 : chunkV true true true true 0 = true := by decide +kernel
+theorem chunk_1111_1 : chunkV true true true true 1 = true := by decide +kernel
+theorem chunk_1111_2 : chunkV true true true true 2 = true := by decide +kernel
+theorem chunk_1111_3 : chunkV true true true true 3 = true := by decide +kernel
+theorem chunk_1111_4 : chunkV true true true true 4 = true := by decide +kernel
 
-theorem chunk_all : ∀ (b1 b2 b3 b4 : Bool) (s : Fin 6), s ≠ 5 → chunkOK [b1, b2, b3, b4] s = true := by
-  intro b1 b2 b3 b4 s hs
-  match b1, b2, b3, b4, s with
-    | false, false, false, false, ⟨0, _⟩ => exact chunk_0000_0
-    | false, false, false, false, ⟨1, _⟩ => exact chunk_0000_1
-    | false, false, false, false, ⟨2, _⟩ => exact chunk_0000_2
-    | false, false, false, false, ⟨3, _⟩ => exact chunk_0000_3
-    | false, false, false, false, ⟨4, _⟩ => exact chunk_0000_4
-    | false, false, false, true, ⟨0, _⟩ => exact chunk_0001_0
-    | false, false, false, true, ⟨1, _⟩ => exact chunk_0001_1
-    | false, false, false, true, ⟨2, _⟩ => exact chunk_0001_2
-    | false, false, false, true, ⟨3, _⟩ => exact chunk_0001_3
-    | false, false, false, true, ⟨4, _⟩ => exact chunk_0001_4
-    | false, false, true, false, ⟨0, _⟩ => exact chunk_0010_0
-    | false, false, true, false, ⟨1, _⟩ => exact chunk_0010_1
-    | false, false, true, false, ⟨2, _⟩ => exact chunk_0010_2
-    | false, false, true, false, ⟨3, _⟩ => exact chunk_0010_3
-    | false, false, true, false, ⟨4, _⟩ => exact chunk_0010_4
-    | false, false, true, true, ⟨0, _⟩ => exact chunk_0011_0
-    | false, false, true, true, ⟨1, _⟩ => exact chunk_0011_1
-    | false, false, true, true, ⟨2, _⟩ => exact chunk_0011_2
-    | false, false, true, true, ⟨3, _⟩ => exact chunk_0011_3
-    | false, false, true, true, ⟨4, _⟩ => exact chunk_0011_4
-    | false, true, false, false, ⟨0, _⟩ => exact chunk_0100_0
-    | false, true, false, false, ⟨1, _⟩ => exact chunk_0100_1
-    | false, true, false, false, ⟨2, _⟩ => exact chunk_0100_2
-    | false, true, false, false, ⟨3, _⟩ => exact chunk_0100_3
-    | false, true, false, false, ⟨4, _⟩ => exact chunk_0100_4
-    | false, true, false, true, ⟨0, _⟩ => exact chunk_0101_0
-    | false, true, false, true, ⟨1, _⟩ => exact chunk_0101_1
-    | false, true, false, true, ⟨2, _⟩ => exact chunk_0101_2
-    | false, true, false, true, ⟨3, _⟩ => exact chunk_0101_3
-    | false, true, false, true, ⟨4, _⟩ => exact chunk_0101_4
-    | false, true, true, false, ⟨0, _⟩ => exact chunk_0110_0
-    | false, true, true, false, ⟨1, _⟩ => exact chunk_0110_1
-    | false, true, true, false, ⟨2, _⟩ => exact chunk_0110_2
-    | false, true, true, false, ⟨3, _⟩ => exact chunk_0110_3
-    | false, true, true, false, ⟨4, _⟩ => exact chunk_0110_4
-    | false, true, true, true, ⟨0, _⟩ => exact chunk_0111_0
-    | false, true, true, true, ⟨1, _⟩ => exact chunk_0111_1
-    | false, true, true, true, ⟨2, _⟩ => exact chunk_0111_2
-    | false, true, true, true, ⟨3, _⟩ => exact chunk_0111_3
-    | false, true, true, true, ⟨4, _⟩ => exact chunk_0111_4
-    | true, false, false, false, ⟨0, _⟩ => exact chunk_1000_0
-    | true, false, false, false, ⟨1, _⟩ => exact chunk_1000_1
-    | true, false, false, false, ⟨2, _⟩ => exact chunk_1000_2
-    | true, false, false, false, ⟨3, _⟩ => exact chunk_1000_3
-    | true, false, false, false, ⟨4, _⟩ => exact chunk_1000_4
-    | true, false, false, true, ⟨0, _⟩ => exact chunk_1001_0
-    | true, false, false, true, ⟨1, _⟩ => exact chunk_1001_1
-    | true, false, false, true, ⟨2, _⟩ => exact chunk_1001_2
-    | true, false, false, true, ⟨3, _⟩ => exact chunk_1001_3
-    | true, false, false, true, ⟨4, _⟩ => exact chunk_1001_4
-    | true, false, true, false, ⟨0, _⟩ => exact chunk_1010_0
-    | true, false, true, false, ⟨1, _⟩ => exact chunk_1010_1
-    | true, false, true, false, ⟨2, _⟩ => exact chunk_1010_2
-    | true, false, true, false, ⟨3, _⟩ => exact chunk_1010_3
-    | true, false, true, false, ⟨4, _⟩ => exact chunk_1010_4
-    | true, false, true, true, ⟨0, _⟩ => exact chunk_1011_0
-    | true, false, true, true, ⟨1, _⟩ => exact chunk_1011_1
-    | true, false, true, true, ⟨2, _⟩ => exact chunk_1011_2
-    | true, false, true, true, ⟨3, _⟩ => exact chunk_1011_3
-    | true, false, true, true, ⟨4, _⟩ => exact chunk_1011_4
-    | true, true, false, false, ⟨0, _⟩ => exact chunk_1100_0
-    | true, true, false, false, ⟨1, _⟩ => exact chunk_1100_1
-    | true, true, false, false, ⟨2, _⟩ => exact chunk_1100_2
-    | true, true, false, false, ⟨3, _⟩ => exact chunk_1100_3
-    | true, true, false, false, ⟨4, _⟩ => exact chunk_1100_4
-    | true, true, false, true, ⟨0, _⟩ => exact chunk_1101_0
-    | true, true, false, true, ⟨1, _⟩ => exact chunk_1101_1
-    | true, true, false, true, ⟨2, _⟩ => exact chunk_1101_2
-    | true, true, false, true, ⟨3, _⟩ => exact chunk_1101_3
-    | true, true, false, true, ⟨4, _⟩ => exact chunk_1101_4
-    | true, true, true, false, ⟨0, _⟩ => exact chunk_1110_0
-    | true, true, true, false, ⟨1, _⟩ => exact chunk_1110_1
-    | true, true, true, false, ⟨2, _⟩ => exact chunk_1110_2
-    | true, true, true, false, ⟨3, _⟩ => exact chunk_1110_3
-    | true, true, true, false, ⟨4, _⟩ => exact chunk_1110_4
-    | true, true, true, true, ⟨0, _⟩ => exact chunk_1111_0
-    | true, true, true, true, ⟨1, _⟩ => exact chunk_1111_1
-    | true, true, true, true, ⟨2, _⟩ => exact chunk_1111_2
-    | true, true, true, true, ⟨3, _⟩ => exact chunk_1111_3
-    | true, true, true, true, ⟨4, _⟩ => exact chunk_1111_4
-    | _, _, _, _, ⟨5, _⟩ => exact (hs (Fin.ext rfl)).elim
+theorem chunk_all (b0 b1 b2 b3 : Bool) (s : Fin 6) (hs : s ≠ 5) : chunkV b0 b1 b2 b3 s = true := by
+  rcases s with ⟨sv, hlt⟩
+  match b0, b1, b2, b3, sv, hlt with
+  | false, false, false, false, 0, _ => exact chunk_0000_0
+  | false, false, false, false, 1, _ => exact chunk_0000_1
+  | false, false, false, false, 2, _ => exact chunk_0000_2
+  | false, false, false, false, 3, _ => exact chunk_0000_3
+  | false, false, false, false, 4, _ => exact chunk_0000_4
+  | false, false, false, true, 0, _ => exact chunk_0001_0
+  | false, false, false, true, 1, _ => exact chunk_0001_1
+  | false, false, false, true, 2, _ => exact chunk_0001_2
+  | false, false, false, true, 3, _ => exact chunk_0001_3
+  | false, false, false, true, 4, _ => exact chunk_0001_4
+  | false, false, true, false, 0, _ => exact chunk_0010_0
+  | false, false, true, false, 1, _ => exact chunk_0010_1
+  | false, false, true, false, 2, _ => exact chunk_0010_2
+  | false, false, true, false, 3, _ => exact chunk_0010_3
+  | false, false, true, false, 4, _ => exact chunk_0010_4
+  | false, false, true, true, 0, _ => exact chunk_0011_0
+  | false, false, true, true, 1, _ => exact chunk_0011_1
+  | false, false, true, true, 2, _ => exact chunk_0011_2
+  | false, false, true, true, 3, _ => exact chunk_0011_3
+  | false, false, true, true, 4, _ => exact chunk_0011_4
+  | false, true, false, false, 0, _ => exact chunk_0100_0
+  | false, true, false, false, 1, _ => exact chunk_0100_1
+  | false, true, false, false, 2, _ => exact chunk_0100_2
+  | false, true, false, false, 3, _ => exact chunk_0100_3
+  | false, true, false, false, 4, _ => exact chunk_0100_4
+  | false, true, false, true, 0, _ => exact chunk_0101_0
+  | false, true, false, true, 1, _ => exact chunk_0101_1
+  | false, true, false, true, 2, _ => exact chunk_0101_2
+  | false, true, false, true, 3, _ => exact chunk_0101_3
+  | false, true, false, true, 4, _ => exact chunk_0101_4
+  | false, true, true, false, 0, _ => exact chunk_0110_0
+  | false, true, true, false, 1, _ => exact chunk_0110_1
+  | false, true, true, false, 2, _ => exact chunk_0110_2
+  | false, true, true, false, 3, _ => exact chunk_0110_3
+  | false, true, true, false, 4, _ => exact chunk_0110_4
+  | false, true, true, true, 0, _ => exact chunk_0111_0
+  | false, true, true, true, 1, _ => exact chunk_0111_1
+  | false, true, true, true, 2, _ => exact chunk_0111_2
+  | false, true, true, true, 3, _ => exact chunk_0111_3
+  | false, true, true, true, 4, _ => exact chunk_0111_4
+  | true, false, false, false, 0, _ => exact chunk_1000_0
+  | true, false, false, false, 1, _ => exact chunk_1000_1
+  | true, false, false, false, 2, _ => exact chunk_1000_2
+  | true, false, false, false, 3, _ => exact chunk_1000_3
+  | true, false, false, false, 4, _ => exact chunk_1000_4
+  | true, false, false, true, 0, _ => exact chunk_1001_0
+  | true, false, false, true, 1, _ => exact chunk_1001_1
+  | true, false, false, true, 2, _ => exact chunk_1001_2
+  | true, false, false, true, 3, _ => exact chunk_1001_3
+  | true, false, false, true, 4, _ => exact chunk_1001_4
+  | true, false, true, false, 0, _ => exact chunk_1010_0
+  | true, false, true, false, 1, _ => exact chunk_1010_1
+  | true, false, true, false, 2, _ => exact chunk_1010_2
+  | true, false, true, false, 3, _ => exact chunk_1010_3
+  | true, false, true, false, 4, _ => exact chunk_1010_4
+  | true, false, true, true, 0, _ => exact chunk_1011_0
+  | true, false, true, true, 1, _ => exact chunk_1011_1
+  | true, false, true, true, 2, _ => exact chunk_1011_2
+  | true, false, true, true, 3, _ => exact chunk_1011_3
+  | true, false, true, true, 4, _ => exact chunk_1011_4
+  | true, true, false, false, 0, _ => exact chunk_1100_0
+  | true, true, false, false, 1, _ => exact chunk_1100_1
+  | true, true, false, false, 2, _ => exact chunk_1100_2
+  | true, true, false, false, 3, _ => exact chunk_1100_3
+  | true, true, false, false, 4, _ => exact chunk_1100_4
+  | true, true, false, true, 0, _ => exact chunk_1101_0
+  | true, true, false, true, 1, _ => exact chunk_1101_1
+  | true, true, false, true, 2, _ => exact chunk_1101_2
+  | true, true, false, true, 3, _ => exact chunk_1101_3
+  | true, true, false, true, 4, _ => exact chunk_1101_4
+  | true, true, true, false, 0, _ => exact chunk_1110_0
+  | true, true, true, false, 1, _ => exact chunk_1110_1
+  | true, true, true, false, 2, _ => exact chunk_1110_2
+  | true, true, true, false, 3, _ => exact chunk_1110_3
+  | true, true, true, false, 4, _ => exact chunk_1110_4
+  | true, true, true, true, 0, _ => exact chunk_1111_0
+  | true, true, true, true, 1, _ => exact chunk_1111_1
+  | true, true, true, true, 2, _ => exact chunk_1111_2
+  | true, true, true, true, 3, _ => exact chunk_1111_3
+  | true, true, true, true, 4, _ => exact chunk_1111_4
+  | _, _, _, _, 5, _ => exact absurd rfl hs
+  | _, _, _, _, _ + 6, hlt => exact absurd hlt (by omega)
 
-theorem mem_vecs : ∀ (n : Nat) (l : List Bool), l.length = n → l ∈ vecs n := by
-  intro n
-  induction n with
-  | zero => intro l h; rw [List.length_eq_zero_iff] at h; subst h; simp [vecs]
-  | succ n ih =>
-    intro l h
-    cases l with
-    | nil => simp at h
-    | cons b t =>
-      simp only [List.length_cons, Nat.add_right_cancel_iff] at h
-      simp only [vecs, List.mem_flatMap]
-      refine ⟨t, ih t h, ?_⟩
-      cases b <;> simp
-
-theorem okA_all (l : List Bool) (hl : l.length = 13) (s : Fin 6) : okA l s = true := by
+theorem okV_all (m : FVec) (s : Fin 6) : okV m s = true := by
   by_cases hs : s = 5
-  · subst hs; simp [okA]
-  match l, hl with
-  | b1 :: b2 :: b3 :: b4 :: rest, hl =>
-    have hr : rest.length = 9 := by simp at hl; omega
-    have h := chunk_all b1 b2 b3 b4 s hs
-    simp only [chunkOK, List.all_eq_true] at h
-    exact h rest (mem_vecs 9 rest hr)
+  · subst hs; simp [okV]
+  rcases m with ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12⟩
+  have h := chunk_all b0 b1 b2 b3 s hs
+  unfold chunkV at h
+  exact allBool_sound (allBool_sound (allBool_sound (allBool_sound (allBool_sound
+    (allBool_sound (allBool_sound (allBool_sound (allBool_sound h b4) b5) b6)
+    b7) b8) b9) b10) b11) b12
 
 theorem rA_perfect : Perfect G 5 rA := by
   refine ⟨rA_legal, ?_⟩
   intro f hf source hreach
-  have hm := localMask_bits hf
-  have hr : Reaches G (fL (bitsL f)) source 5 := reaches_congr (live_bits hf) hreach
-  have hlen : (bitsL f).length = 13 := by simp [bitsL, edgeList]
-  have hok := okA_all (bitsL f) hlen source
-  simp only [okA, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hok
+  have hm := localMask_fV hf
+  have hr : Reaches G (fV (fvecOf f)) source 5 := reaches_congr (live_fV hf) hreach
+  have hok := okV_all (fvecOf f) source
+  simp only [okV, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hok
   rcases hok with (h5 | hd) | ⟨⟨hs, h5n⟩, hc⟩
   · subst h5; exact ⟨0, none, rfl⟩
-  · obtain ⟨k', prev, hrun⟩ := delivLoop_sound (bitsL f) source 12 0 hd
+  · obtain ⟨k', prev, hrun⟩ := delivLoopV_sound (fvecOf f) source 12 0 hd
     exact ⟨k', prev, by rw [run_congr hm]; exact hrun⟩
   · exfalso
-    have hclosed : ∀ v ∈ reachSet (bitsL f) source, ∀ w,
-        live G (fL (bitsL f)) v w = true → w ∈ reachSet (bitsL f) source := by
+    have hclosed : ∀ v ∈ reachSetV (fvecOf f) source, ∀ w,
+        live G (fV (fvecOf f)) v w = true → w ∈ reachSetV (fvecOf f) source := by
       intro v hv w hw
-      simp only [closedB, List.all_eq_true] at hc
+      simp only [closedBV, List.all_eq_true] at hc
       have h1 := hc v hv w (mem_allF w)
       simp only [hw, Bool.not_true, Bool.false_or] at h1
       exact List.contains_iff_mem.mp h1
