@@ -1,35 +1,29 @@
-# CS-H-CI-0102 · Testing representation sufficiency under randomized text assignment
+# CS-H-CI-0102 · When can a held-out audit detect a missing text feature?
 
-Bin Huang (@benny108). OpenAI Codex assisted with design, drafting and Lean verification.
+Bin Huang (@benny108). OpenAI Codex assisted with design, analysis, writing and Lean verification.
 
-[Catalog TST-4](https://boundlessresearch.github.io/OpenProblems/brief/CS-H-CI-0102.txt) · [Text outcomes](https://arxiv.org/abs/2503.00725) · [Latent textual treatments](https://arxiv.org/abs/2602.15730) · [Gao et al. on exposure mappings](https://arxiv.org/abs/2605.09726)
+[Catalogue TST-4](https://boundlessresearch.github.io/OpenProblems/data/p/CS-H-CI-0102.json) asks whether representation sufficiency is testable and what restrictions on residual effects make testing possible. This proposal studies a randomized audit motivated by [text outcomes](https://arxiv.org/abs/2503.00725), [latent textual treatments](https://arxiv.org/abs/2602.15730) and [exposure-mapping specification tests](https://arxiv.org/abs/2605.09726). The observation model, exact risk identity and proposed separation bounds below are specific to this panel design.
 
-## Observation model
+## Experiment and null
 
-Freeze a text representation before evaluation. Form n distinct representation strata, each containing two texts with the same representation. One fair independent coin per stratum selects a version for binary human adjudication. Potential labels are fixed. A test knows the panel and sees all selection bits and the selected labels. Within this panel a function of the representation alone reproduces every potential label exactly when both versions agree in every stratum.
+Train or select the representation on a separate split. Freeze it, the audit texts, their orientation, blocks and gap thresholds before collecting any audit labels. Condition on this design. Each of n distinct representation values has two distinct texts. For example, versions may differ in a predeclared semantic edit that the representation discards. Blocks group edit families across representation values. A block can contain one pair.
 
-This models a finite randomized audit with one label per stratum. Observing both labels, reusing strata for independent draws or allowing annotation noise changes the experiment. Exact collisions must be meaningful for the chosen features. A coarsened representation changes the null.
+For each pair independently, a fair coin X selects one text. Observe the selection and a binary human label Y, with success probability p(text). Labels are conditionally independent across pairs. The function p is unknown and may have a different baseline in every pair. Both texts are known but only one is labelled. Sufficiency means that the conditional law of the binary label factors through the representation on the entire held-out panel. This is not a claim about unobserved texts or the validity of the human labels themselves.
 
-## Proposed target
+## Testing guarantees requested
 
-The risk is worst-case rejection under sufficiency plus worst-case acceptance under violations. The two maxima are separate. For every positive randomization denominator d, a test entry is a rejection probability in units of 1/d. The bounds in Lean sum over all equally likely assignments and therefore scale probabilities by d times 2^n.
+A randomized test can use every selection and label and the frozen panel, without access to p. Its risk is worst null rejection plus worst alternative acceptance. The two worst cases may use different worlds. The proposed target asks for all of the following.
 
-The unrestricted alternative allows any distinct potential label vectors. The proposed minimax risk is one. The restricted alternative requires disagreement in every stratum and allows any prespecified family S of orientation vectors. An orientation gives the labels under version zero. The proposed exact risk is |S|/2^n. For example, if all strata must change in a common unknown direction, the two allowed orientations give risk 2^(1−n). If every direction pattern is possible, maximal disagreement alone gives no improvement.
+* With unrestricted failure of factorization, minimax risk equals one. Even large violations are undetectable when directions vary freely by pair.
+* Under an exact residual magnitude δᵢ in each pair and an unknown common direction per block, determine the exact minimax risk. The overlap expression uses a uniform mixture over block signs as a candidate least-favorable distribution. The test must work for **every** sign assignment and every admissible baseline. No prior is assumed in the definition of risk.
+* When the residual magnitude is at least δᵢ with a common direction per block, establish two finite-sample guarantees. Write I for the sum of δᵢ²δⱼ² over unordered distinct pairs in the same block. At I ≤ 1/16 every test has risk at least 3/4. At I ≥ 4096 the specified weighted quadratic test must have risk at most 1/4. The numerical thresholds are conservative proof targets.
 
-The assignment and observed label differ exactly at the orientation's one bits under the restricted model. Under each null the same comparison yields a uniform vector. The lower bound must also cover tests using the full assignment and label vectors. The statement includes both a universal lower bound and attainment.
+For equal gaps δ and block sizes b₁,…,bᵣ, the information is δ⁴ times the sum of bⱼ(bⱼ−1)/2. A single shared direction gives separation of order n^(−1/2). Bounded block sizes with linearly many within-block pairs give n^(−1/4). Singleton blocks contribute nothing, even for deterministic opposite labels. Unequal gaps and unbalanced blocks are included in the Lean target.
 
-This proposal addresses the catalog's restricted-alternative question through a finite orientation class. A separate stochastic restriction below connects to the catalog’s parametric rate. No population inference or experimental result is claimed.
+## Why the rate is plausible
 
-## Random orientations and the parametric scale
+Encode X=Y as +1 and X≠Y as −1. Randomization gives this sign mean p(text₁)−p(text₀), cancelling the baseline. Under the null the signs are independent fair coins. A centered family with complementary label probabilities gives a candidate hard subexperiment in which the assignment adds no information about the signs. A proof of the exact risk must also show that a test attaining the overlap has constant error over the block-sign orbit.
 
-A further target addresses a stochastic restriction. Before assigning versions, draw the orientation vector Z independently of assignment from a known law Q with nonnegative integer weights w and positive total W. Coordinates may be dependent. The null still permits any fixed label vector. The error criterion adds worst null rejection to alternative acceptance averaged over Q. The earlier set restriction instead takes the worst orientation in S.
+For the separation lower bound, a possible route is to expand the second moment of the mixture likelihood ratio. Within a block only even subsets survive sign averaging. Pairing their indices suggests an exponential bound in I. For the upper bound, write aᵢ for δᵢ times the absolute true gap. The quadratic statistic has alternative mean μ equal to the within-block sum of aᵢaⱼ, at least I. The sum of aᵢ in any block is at most 1+√(2μ), since each aᵢ is at most one. Controlling covariance from pairs sharing an index is essential with unequal signals.
 
-Write N = 2^n. The proposed optimum is the overlap
-
-    sum_z min(1/N, Q(z)).
-
-Lean uses the common denominator d N W. The candidate test rejects when the observed orientation has weight at least W/N. The lower bound averages null rejection over every constant-across-versions panel, making the observed orientation uniform conditional on assignment. This step accounts for tests that also use assignment directly.
-
-For illustration take independent coordinates with probability p = 1/2 + δ of a one, with rational p and δ positive. Then Q(z) = p^k (1-p)^(n-k) for k ones. Grouping the overlap by k gives an exact binomial expression. For n = 2 and p = 3/4 the four masses in sixteenths are 1, 3, 3 and 9. Their overlap with uniform is 11/16.
-
-The following rate argument is an analytic consequence outside the Lean target. Under uniform U, the second moment of Q/U is (1+4δ²)^n by independence. Cauchy–Schwarz bounds total variation by 0.5 √((1+4δ²)^n − 1). Thus risk tends to one when nδ² tends to zero. Conversely thresholding the observed fraction of ones at 1/2 + δ/2 gives each error at most 1/(nδ²) by Chebyshev's inequality. Risk tends to zero when nδ² diverges. This recovers the inverse square root scale in this explicit model only.
+Local supporting lemmas verify factorization, separation from the null, the single-pair sign law and realizability of centered alternatives. The minimax and separation claims remain proof obligations.
