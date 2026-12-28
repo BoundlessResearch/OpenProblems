@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 284"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 285"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 297"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,304 problems · 2,829 Lean 4 stated (53.3%) · 284 merged proofs · 297 preprints · 304 curated bundles · 218 `.lean` modules
+**Overall:** 5,304 problems · 2,829 Lean 4 stated (53.3%) · 285 merged proofs · 297 preprints · 304 curated bundles · 218 `.lean` modules
 
-**Status breakdown:** 4,823 open · 112 partial · 153 claimed · 46 known · 85 solved · 82 refuted · 3 retired
+**Status breakdown:** 4,822 open · 112 partial · 153 claimed · 46 known · 85 solved · 83 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -62,7 +62,7 @@
 | `math.CO` Combinatorics | Mathematics | 2 | 223 | 199 | 143 | `██████░░░░` 64.1% |
 | `math.GE` Geometry | Mathematics | 1 | 123 | 111 | 97 | `████████░░` 78.9% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 164 | 138 | 127 | `████████░░` 77.4% |
-| `math.AL` Algebra | Mathematics | 1 | 109 | 96 | 90 | `████████░░` 82.6% |
+| `math.AL` Algebra | Mathematics | 1 | 109 | 95 | 90 | `████████░░` 82.6% |
 
 </details>
 <!-- STATS:END -->
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**284 community-verified proof(s) merged** · **85** solved · **112** partial · **82** refuted · **297** PDF preprint(s)
+**285 community-verified proof(s) merged** · **85** solved · **112** partial · **83** refuted · **297** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-AL-ALGB-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0025) | Kourovka 21.31: are regular subgroups of the holomorph of a finite soluble group soluble? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0025/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180346372) |
 | [`MATH-CO-COMB-0138`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0138) | Is $\iota(G,C_k)\le(m+1)/(k+2)$ for every connected graph $G\not\cong C_k$ with $m$ edges? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0138/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180343774) |
 | [`CS-F-GRPH-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0074) | Bollobás–Erdős: must a graph with more than $n^2/4$ edges have a triangle of degree sum $(2(\s… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52193279733) |
 | [`CS-D-LANG-0088`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0088) | Is there a Turing-type fixed-point combinator in the $\mathbf{BWI}$-fragment of combinatory lo… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0088/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52180309759) · [PDF](preprints/CS-D-LANG-0088-Nonexistence-Turing-Fixed-Point-Combinator-BWI-December-27-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-INFO-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0022) | Does linear multicast solvability over GF(3) imply solvability over all larger fields? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52048495834) · [PDF](preprints/CS-F-INFO-0022-Refutation-Finite-Field-Monotonicity-Scalar-Linear-Multicast-Network-Coding-Ternary-Field-December-27-2026/article.pdf) |
 | [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `upper` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.upper.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712066089) · [PDF](preprints/CS-H-AI-0006-Upper-Bound-Seven-Five-Variable-Clause-Occurrence-Threshold-December-27-2026/article.pdf) |
 | [`CS-H-AI-0006`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0006) | The $(k,s)$-SAT threshold for $k=5$: is $f(5)=7$? | `lower` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0006.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/51712051569) · [PDF](preprints/CS-H-AI-0006-Lower-Bound-Five-Five-Variable-Clause-Occurrence-Threshold-December-27-2026/article.pdf) |
-| [`CS-H-AI-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0050) | Does Gaussian-initialized gated linear attention learn drifting tasks globally? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52032918875) · [PDF](preprints/CS-H-AI-0050-Refuting-Global-Convergence-Gated-Linear-Attention-December-27-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
