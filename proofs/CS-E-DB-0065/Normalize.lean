@@ -6029,17 +6029,44 @@ theorem result (x : ℕ) (k : fast x = true) : safe x = true ∧ Ordered16.guard
     · exact .inr (by simpa [h.1,h.2.1,h.2.2.1,h.2.2.2] using k)
     exact .inl h
 
+def short (x : ℕ) :=
+  bif Nat.beq x 0 then 0 else
+  let y := trim x
+  bif Nat.beq y 0 then 1 else
+  bif Nat.beq (trim y) 0 then 2 else 3
+theorem short_eq (x : ℕ) : short x = tally 3 x := by
+  simp only [short,tally,Bool.cond_eq_ite,Nat.beq_eq]
+  split_ifs <;> rfl
+
+def pulse (x : ℕ) :=
+  bif Nat.beq (Nat.land (Nat.land a b) x) 0 then
+    let i := short (Nat.land a x)
+    let j := short (Nat.land b x)
+    bif Nat.ble 1 j && Nat.ble j 2 then
+      bif Nat.beq i 1 then Nat.ble (lookup x) 1775 && Nat.beq (column (lookup x)) x
+      else bif Nat.beq i 2 then (!decide (Row16.ordered x) || Transfer.verify Route.L Route.R Route.reps.contains x (Route.find x))
+      else true
+    else true
+  else true
+theorem pulse_eq (x : ℕ) : pulse x = fast x := by
+  have eq (t : ℕ) : Nat.ble t 1775 = decide (t < 1776) := by
+    apply Bool.eq_iff_iff.mpr
+    rw [Nat.ble_eq,decide_eq_true_eq]
+    omega
+  simp only [pulse,fast,short_eq,Bool.cond_eq_ite,Bool.and_eq_true,Nat.beq_eq,Nat.ble_eq,eq]
+  rfl
+
 def last (z i j k l m : Index) (x : ℕ) :=
-  fast ((x ||| triple z i j) ||| triple k l m) &&
-  fast ((x ||| triple z i k) ||| triple j l m) &&
-  fast ((x ||| triple z i l) ||| triple j k m) &&
-  fast ((x ||| triple z i m) ||| triple j k l) &&
-  fast ((x ||| triple z j k) ||| triple i l m) &&
-  fast ((x ||| triple z j l) ||| triple i k m) &&
-  fast ((x ||| triple z j m) ||| triple i k l) &&
-  fast ((x ||| triple z k l) ||| triple i j m) &&
-  fast ((x ||| triple z k m) ||| triple i j l) &&
-  fast ((x ||| triple z l m) ||| triple i j k)
+  pulse ((x ||| triple z i j) ||| triple k l m) &&
+  pulse ((x ||| triple z i k) ||| triple j l m) &&
+  pulse ((x ||| triple z i l) ||| triple j k m) &&
+  pulse ((x ||| triple z i m) ||| triple j k l) &&
+  pulse ((x ||| triple z j k) ||| triple i l m) &&
+  pulse ((x ||| triple z j l) ||| triple i k m) &&
+  pulse ((x ||| triple z j m) ||| triple i k l) &&
+  pulse ((x ||| triple z k l) ||| triple i j m) &&
+  pulse ((x ||| triple z k m) ||| triple i j l) &&
+  pulse ((x ||| triple z l m) ||| triple i j k)
 
 set_option maxHeartbeats 1500000
 theorem finish (p : ℕ → Bool) (g : ∀ x, fast x = true → p x = true)
@@ -6048,7 +6075,7 @@ theorem finish (p : ℕ → Bool) (g : ∀ x, fast x = true → p x = true)
   simp only [List.pairwise_cons,List.mem_cons,List.not_mem_nil,or_false,
     forall_eq_or_imp,forall_eq] at d
   obtain ⟨⟨a1,a2,a3,a4⟩,⟨a5,a6,a7⟩,⟨a8,a9⟩,a10,_⟩ := d
-  simp only [last,Bool.and_eq_true] at h
+  simp only [last,pulse_eq,Bool.and_eq_true] at h
   simp [walk,Grid.rest,a1,a1.ne,a1.ne',not_lt.mpr a1.le,a2,a2.ne,a2.ne',not_lt.mpr a2.le,a3,a3.ne,a3.ne',not_lt.mpr a3.le,a4,a4.ne,a4.ne',not_lt.mpr a4.le,a5,a5.ne,a5.ne',not_lt.mpr a5.le,a6,a6.ne,a6.ne',not_lt.mpr a6.le,a7,a7.ne,a7.ne',not_lt.mpr a7.le,a8,a8.ne,a8.ne',not_lt.mpr a8.le,a9,a9.ne,a9.ne',not_lt.mpr a9.le,a10,a10.ne,a10.ne',not_lt.mpr a10.le]
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1,h2⟩,h3⟩,h4⟩,h5⟩,h6⟩,h7⟩,h8⟩,h9⟩,h10⟩ := h
   repeat' first | apply And.intro | apply g; assumption

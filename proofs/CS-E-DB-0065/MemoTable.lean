@@ -13,16 +13,20 @@ section
 -- MemoTable
 open Bank Packed Plane Rows SIMD Missing Transfer
 namespace Swift
-def page (i : ℕ) : ℕ := (if i < 888 then (if i < 444 then (if i < 222 then page0 i else page1 i) else (if i < 666 then page2 i else page3 i)) else (if i < 1332 then (if i < 1110 then page4 i else page5 i) else (if i < 1554 then page6 i else page7 i)))
-def cached (i : ℕ) :=
+def page (i : ℕ) : ℕ := (bif Nat.ble i 887 then (bif Nat.ble i 443 then (bif Nat.ble i 221 then page0 i else page1 i) else (bif Nat.ble i 665 then page2 i else page3 i)) else (bif Nat.ble i 1331 then (bif Nat.ble i 1109 then page4 i else page5 i) else (bif Nat.ble i 1553 then page6 i else page7 i)))
+def raw (i : ℕ) :=
   let t := page i >>> ((i%2)*5328)
   let mask := (1 <<< 1776)-1
   Load.mk (t &&& mask) ((t >>> 1776) &&& mask) ((t >>> 3552) &&& mask)
 
+def keep (i : ℕ) := Nat.beq (Nat.land 1 (Nat.shiftRight 0xfecfffefd0eba8fc01ff77fffffffffffffffdffffffff2b2ca08c000b02fff2feffdffffffffffffffffffffa7af7c2aa8b3ac36f8ff7837affdfffffbfffffef7ffff3dffcec17fbdf5d1f1fdf9b70cefbfffffffffffffffffcffffa733f7bfffbbaffa8eb682fffffffffffffff7efffffe00b7ecb6d4fff20a1082fffffffefffffffffcffe76223ffff8c300fdf900020ffffffffffffffffffbffc0bfff7ff0c436764001f7fffffffffffffffffffff040fbfbe307fb0381c64afffffffffffffffffffffc183fe7f0d3ffc040c035ffffffffffffffffffffff i)) 1
+def cached (i : ℕ) := bif keep i then raw i else Sparse.classify (column i)
 def agrees (i : ℕ) :=
-  let v := Sparse.classify (column i)
-  let u := cached i
-  (u.lo == v.lo) && (u.mid == v.mid) && (u.hi == v.hi)
+  bif keep i then
+    let v := Sparse.classify (column i)
+    let u := raw i
+    (u.lo == v.lo) && (u.mid == v.mid) && (u.hi == v.hi)
+  else true
 def portion (k : ℕ) := (List.range 111).all fun j => agrees (k*111+j)
 theorem block0 : portion 0 = true := by decide +kernel
 theorem block1 : portion 1 = true := by decide +kernel
@@ -66,8 +70,11 @@ theorem full (i : ℕ) (h : i < 1776) : cached i = Sparse.classify (column i) :=
 
   have u := List.all_eq_true.mp p (i%111) (List.mem_range.mpr (by omega))
   rw [show i/111 * 111 + i%111 = i by omega] at u
-  simp only [agrees, Bool.and_eq_true, beq_iff_eq] at u
-  generalize cached i = x at *
+  unfold cached
+  cases g : keep i
+  · rfl
+  simp only [agrees,g,Bool.cond_true, Bool.and_eq_true, beq_iff_eq] at u
+  generalize raw i = x at *
   generalize Sparse.classify (column i) = y at *
   cases x; cases y
   rw [Load.mk.injEq]

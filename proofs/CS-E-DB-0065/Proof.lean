@@ -82,7 +82,7 @@ theorem fixedData {z : ℕ} (kz : z ∈ Route.reps) (f : Col → Label)
 
 theorem fixedFail {m z q : ℕ} (F : Col → Label)
     (ok : goodTable F) (fa : hits F a) (fb : hits F b) (fz : hits F z)
-    (ex : ∀ i, m.testBit i = true → ¬ hits F (column i)) (k : z ∈ Route.reps) (e : Travel42.root m z q = 1) : False := by
+    (ex : ∀ i, m.testBit i = true → ¬ hits F (column i)) (k : z ∈ Route.reps) (e : TravelLP44.root m z q = 1) : False := by
   let P := fun i => eqPairs (F i)
   obtain ⟨ph,g,w,y,c,l⟩ := fixedData k F ok fa fb fz
   have v : within (univ.image P) [b,z] := fun x hx => w x (List.mem_cons_of_mem _ hx)
@@ -97,7 +97,7 @@ theorem fixedFail {m z q : ℕ} (F : Col → Label)
     obtain ⟨X,hX,eq⟩ := mem_image.mp t.2.1
     obtain ⟨d,_,rfl⟩ := mem_image.mp hX
     exact ex i j ⟨d,eq⟩
-  have f : Travel42.root m z q = 0 := Travel42.fails book k ph g w y c (n:=8) (K:=[b,z])
+  have f : TravelLP44.root m z q = 0 := TravelLP44.fails book k ph g w y c (n:=8) (K:=[b,z])
     (by simp) (by simp) v ls nd rfl q
   exact Nat.zero_ne_one (f.symm.trans e)
 end Deferred
@@ -150,12 +150,12 @@ set_option maxRecDepth 8192
 set_option maxHeartbeats 4000000
 def Trees : List (Nat × Nat) → Prop
   | [] => True
-  | (z,m)::l => (∃ q, Travel42.root m z q = 1) ∧ Trees l
+  | (z,m)::l => (∃ q, TravelLP44.root m z q = 1) ∧ Trees l
 
 theorem forest : Trees catalog :=
   ⟨finish0,finish1,finish2,finish3,finish4,finish5,finish6,finish7,finish8,finish9,finish10,finish11,finish12,finish13,finish14,finish15,finish16,finish17,finish18,finish19,finish20,finish21,finish22,finish23,finish24,finish25,finish26,finish27,finish28,finish29,finish30,finish31,finish32,finish33,finish34,finish35,finish36,finish37,finish38,finish39,finish40,finish41,finish42,finish43,finish44,finish45,finish46,finish47,finish48,finish49,finish50,finish51,finish52,finish53,finish54,finish55,finish56,finish57,finish58,finish59,finish60,finish61,finish62,finish63,finish64,finish65,finish66,finish67,finish68,finish69,finish70,finish71,finish72,finish73,finish74,finish75,finish76,finish77,finish78,finish79,True.intro⟩
 theorem resolve (l : List (Nat × Nat)) (h : Trees l) (p : Nat × Nat)
-    (e : p ∈ l) : ∃ q, Travel42.root p.2 p.1 q = 1 := by
+    (e : p ∈ l) : ∃ q, TravelLP44.root p.2 p.1 q = 1 := by
   induction l with
   | nil => simp at e
   | cons x l ih =>
