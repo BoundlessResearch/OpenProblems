@@ -1,0 +1,27 @@
+# Capacity-Achieving Polynomial-Time Decoding of Reed-Muller Codes Over Binary Symmetric Channels
+
+## Question
+
+For integers $0 \le r \le m$, the binary **Reed–Muller code** $\mathrm{RM}(r, m) \subseteq \mathbb{F}_2^{n}$ of block length $n = 2^m$, order $r$, and dimension $k = \sum_{i=0}^{r} \binom{m}{i}$ consists of the evaluation vectors over $\mathbb{F}_2^m$ of all $m$-variate multilinear polynomials over $\mathbb{F}_2$ of total degree at most $r$. Fix a crossover probability $p \in (0, 1/2)$ for the binary symmetric channel $\mathrm{BSC}(p)$, whose Shannon capacity is
+$$C(\mathrm{BSC}(p)) = 1 - h_2(p) = 1 + p \log_2 p + (1-p)\log_2(1-p).$$
+For any constant rate $R \in (0, 1 - h_2(p))$, let $\{ \mathrm{RM}(r_m, m) \}_{m \ge 1}$ be a sequence of Reed–Muller codes with rate $k_m / 2^m \to R$ as $m \to \infty$.
+
+**Open Problem:** Does there exist a deterministic or randomized **polynomial-time** (in the block length $n = 2^m$) decoding algorithm $\mathcal{D}_m : \mathbb{F}_2^{n} \to \mathrm{RM}(r_m, m)$ that achieves Shannon capacity on $\mathrm{BSC}(p)$—meaning that for every $p \in (0, 1/2)$ and every constant rate $R < 1 - h_2(p)$, the block error probability satisfies
+$$\Pr_{Z \sim \mathrm{Bern}(p)^{\otimes n}}\!\left[\mathcal{D}_m(c + Z) \neq c\right] \xrightarrow[m \to \infty]{} 0$$
+uniformly over $c \in \mathrm{RM}(r_m, m)$?
+
+In *On the Worst-Case Complexity of Gibbs Decoding for Reed–Muller Codes* (`arXiv:2505.00974v1` / ISIT 2025, Abstract), Xuzhe Xia, Nicholas Kwan, and Lele Wang state: *"Reed--Muller (RM) codes are known to achieve capacity on binary symmetric channels (BSC) under the Maximum a Posteriori (MAP) decoder. However, it remains an open problem to design a capacity achieving polynomial-time RM decoder."*
+## Known
+
+- **Capacity achievement under MAP decoding (2016–2023):** Kudekar, Kumar, Mondelli, Pfister, Şaşoğlu, and Urbanke (STOC 2016; *IEEE Trans. Inform. Theory* 63(7):4298–4316, 2017) proved that Reed–Muller codes achieve capacity on the binary erasure channel (BEC) under MAP decoding. Reeves and Pfister (`arXiv:2110.14631`; *IEEE Trans. Inform. Theory* 70(2):920–949, 2024) extended this to prove vanishing **bit-error** probability for all rates below capacity on any binary-input memoryless symmetric (BMS) channel. Abbe and Sandon (FOCS 2023, `arXiv:2304.02509`) proved vanishing **block-error** probability on all BMS channels (including $\mathrm{BSC}(p)$) under block-MAP decoding.
+- **Classical and modern polynomial-time RM decoders fall short of capacity in the constant-rate regime:** Reed's majority-logic decoder (1954) corrects up to half the minimum distance $2^{m-r-1}$ in polynomial time, which vanishes as a fraction of $n$ at constant rate $R \in (0, 1)$. Recursive Plotkin / Dumer–Shabunov list decoders, recursive projection-aggregation (RPA) decoders, and related message-passing/automorphism-ensemble decoders perform strongly at finite block lengths, but none is proved to achieve Shannon capacity on $\mathrm{BSC}(p)$ in polynomial time for constant rates.
+- **Obstructions for posterior-sampling / MCMC decoders (2025):** By a lemma of Liu, Cuff, and Verdú, sampling from the exact posterior $p(m \mid y)$ is also capacity-achieving whenever MAP decoding is. Xia, Kwan, and Wang (`arXiv:2505.00974v1` / ISIT 2025, Theorem 3) proved that the natural Gibbs MCMC decoder on $\mathrm{RM}(r, m)$ over $\mathrm{BSC}(p)$ exhibits super-polynomial worst-case mixing time $T = \Omega\!\left(\exp(\sqrt{n}\exp(-\sqrt{\log n}))\right)$ on constructed typical channel outputs, leaving open whether average-case mixing or an alternative polynomial-time decoder succeeds.
+- **Efficiently decodable variants (2026):** Abbe, Sandon, and Sprumont (`arXiv:2601.16164` / ISIT 2026) introduced **Tensor Reed–Muller (TRM)** codes (tensor products of component RM codes) and proved they achieve $\mathrm{BSC}(p)$ capacity with quasilinear $O(n \log n)$ decoding time, explicitly noting in Section 1 that their decoder does not require the component RM codes themselves to be efficiently decodable and that *"we do not know of any polynomial-time algorithm for decoding [standard Reed–Muller codes] in the constant-rate regime."*
+
+## Sources
+
+- Xuzhe Xia, Nicholas Kwan, and Lele Wang, "On the Worst-Case Complexity of Gibbs Decoding for Reed–Muller Codes", *Proc. IEEE International Symposium on Information Theory (ISIT 2025)*, pp. 1347–1352 ([arXiv:2505.00974](https://arxiv.org/abs/2505.00974)).
+- Emmanuel Abbe and Colin Sandon, "A Proof That Reed–Muller Codes Achieve Shannon Capacity on Symmetric Channels", *Proc. 64th IEEE Symposium on Foundations of Computer Science (FOCS 2023)*, pp. 177–193 ([arXiv:2304.02509](https://arxiv.org/abs/2304.02509)).
+- Galen Reeves and Henry D. Pfister, "Reed–Muller Codes on BMS Channels Achieve Vanishing Bit-Error Probability for All Rates Below Capacity", *IEEE Transactions on Information Theory* 70(2):920–949, 2024 ([arXiv:2110.14631](https://arxiv.org/abs/2110.14631)).
+- Emmanuel Abbe, Colin Sandon, and Oscar Sprumont, "Tensor Reed–Muller Codes: Achieving Capacity with Quasilinear Decoding Time", *Proc. IEEE International Symposium on Information Theory (ISIT 2026)* ([arXiv:2601.16164](https://arxiv.org/abs/2601.16164)).
+- Shrinivas Kudekar, Santhosh Kumar, Marco Mondelli, Henry D. Pfister, Eren Şaşoğlu, and Rüdiger L. Urbanke, "Reed–Muller Codes Achieve Capacity on Erasure Channels", *IEEE Transactions on Information Theory* 63(7):4298–4316, 2017 ([arXiv:1601.04689](https://arxiv.org/abs/1601.04689)).
