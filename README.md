@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 314"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 328"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 329"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,396 problems · 2,897 Lean 4 stated (53.7%) · 314 merged proofs · 328 preprints · 396 curated bundles · 288 `.lean` modules
+**Overall:** 5,396 problems · 2,897 Lean 4 stated (53.7%) · 314 merged proofs · 329 preprints · 396 curated bundles · 288 `.lean` modules
 
 **Status breakdown:** 4,886 open · 112 partial · 153 claimed · 46 known · 100 solved · 96 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**314 community-verified proof(s) merged** · **100** solved · **112** partial · **96** refuted · **328** PDF preprint(s)
+**314 community-verified proof(s) merged** · **100** solved · **112** partial · **96** refuted · **329** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-F-GRPH-0072`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0072) | The ACK conjecture: is there always a new $(0,1)$-vector in the row space of an adjacency matr… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0072/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430862457) · [PDF](preprints/CS-F-GRPH-0072-Counterexample-Akbari-Cameron-Khosrovshahi-Boolean-Row-Space-Conjecture-December-29-2026/article.pdf) |
-| [`MATH-CO-RAM-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0050) | Owings' problem: does every 2-colouring of $\mathbb N$ have an infinite $A$ with $A+A$ monochr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430696893) |
+| [`MATH-CO-RAM-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0050) | Owings' problem: does every 2-colouring of $\mathbb N$ have an infinite $A$ with $A+A$ monochr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430696893) · [PDF](preprints/MATH-CO-RAM-0050-Affirmative-Answer-Owings-Sumset-Coloring-Problem-Erdos-1199-December-29-2026/article.pdf) |
 | [`MATH-AL-ALGB-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0084) | Multiplier conjecture: can the hypothesis $n_1>\lambda$ be dropped from Menon's multiplier the… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52427856677) · [PDF](preprints/MATH-AL-ALGB-0084-Counterexample-Multiplier-Conjecture-Abelian-Difference-Sets-December-29-2026/article.pdf) |
 | [`MATH-CO-RAM-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0010) | Do Schur numbers grow at most exponentially? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52424759119) · [PDF](preprints/MATH-CO-RAM-0010-Refutation-Exponential-Upper-Bounds-Schur-Numbers-December-29-2026/article.pdf) |
 | [`CS-F-QC-0105`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0105) | Is there an odd-dimensional linear constraint system with a finite-dimensional quantum but no… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-QC-0105/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52424632978) |
