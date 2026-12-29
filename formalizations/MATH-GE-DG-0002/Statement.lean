@@ -1,6 +1,6 @@
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Combinatorics.SimpleGraph.Finite
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Order.Interval.Set.Basic
 import Mathlib.Topology.Homeomorph.Defs
 import Mathlib.Topology.Instances.Real.Lemmas
