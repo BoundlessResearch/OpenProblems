@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 317"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 339"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 320"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 340"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,20 +42,20 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,444 problems · 2,922 Lean 4 stated (53.7%) · 317 merged proofs · 339 preprints · 444 curated bundles · 313 `.lean` modules
+**Overall:** 5,444 problems · 2,922 Lean 4 stated (53.7%) · 320 merged proofs · 340 preprints · 444 curated bundles · 313 `.lean` modules
 
-**Status breakdown:** 4,932 open · 112 partial · 153 claimed · 46 known · 100 solved · 98 refuted · 3 retired
+**Status breakdown:** 4,929 open · 112 partial · 153 claimed · 46 known · 102 solved · 99 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 253 | 228 | 142 | `██████░░░░` 56.1% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 467 | 444 | 216 | `█████░░░░░` 46.3% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 386 | 363 | 228 | `██████░░░░` 59.1% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 386 | 362 | 228 | `██████░░░░` 59.1% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 329 | 296 | 126 | `████░░░░░░` 38.3% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,820 | 1,683 | 995 | `█████░░░░░` 54.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,820 | 1,682 | 995 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 554 | 189 | `███░░░░░░░` 30.3% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 553 | 189 | `███░░░░░░░` 30.3% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 238 | 186 | 132 | `██████░░░░` 55.5% |
 | `math.NT` Number theory | Mathematics | 2 | 203 | 178 | 184 | `█████████░` 90.6% |
@@ -110,10 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**317 community-verified proof(s) merged** · **100** solved · **112** partial · **98** refuted · **339** PDF preprint(s)
+**320 community-verified proof(s) merged** · **102** solved · **112** partial · **99** refuted · **340** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-CPLX-0285`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0285) | Does some total Boolean function have malicious-adversary half-duplex communication complexity… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0285/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52525253602) · [PDF](preprints/CS-F-CPLX-0285-Total-Boolean-Function-Malicious-Half-Duplex-Separation-December-29-2026/article.pdf) |
+| [`CS-H-NLP-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0004) | Schützenberger's factorization conjecture: does every finite maximal code satisfy $X-1=P(A-1)Q… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0004/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52524559679) |
+| [`CS-D-LANG-0108`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0108) | In every group, is every subset with a visibly pushdown full preimage recognisable ($\mathbf{V… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0108/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52525136177) |
 | [`CS-E-DB-0065`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0065) | Minimal keys in bounded domains: is $f(4,3)=11$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0065/ADisproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52511812639) · [PDF](preprints/CS-E-DB-0065-Nonexistence-Armstrong-Code-Four-Three-Eleven-December-29-2026/article.pdf) |
 | [`MATH-GE-DG-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0023) | The Mondrian puzzle: can an integer square be cut into noncongruent integer rectangles of equa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-GE-DG-0023/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52494967383) · [PDF](preprints/MATH-GE-DG-0023-Perfect-Mondrian-Partition-24-Rectangles-December-29-2026/article.pdf) |
 | [`CS-J-FAIR-0034`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0034) | The optimal core approximation in proportionally fair clustering | `lower` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-J-FAIR-0034.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52447746844) · [PDF](preprints/CS-J-FAIR-0034-Empty-Core-Lower-Bound-Proportionally-Fair-Clustering-December-29-2026/article.pdf) |
@@ -121,9 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`MATH-CO-RAM-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0050) | Owings' problem: does every 2-colouring of $\mathbb N$ have an infinite $A$ with $A+A$ monochr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430696893) · [PDF](preprints/MATH-CO-RAM-0050-Affirmative-Answer-Owings-Sumset-Coloring-Problem-Erdos-1199-December-29-2026/article.pdf) |
 | [`MATH-AL-ALGB-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0084) | Multiplier conjecture: can the hypothesis $n_1>\lambda$ be dropped from Menon's multiplier the… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52427856677) · [PDF](preprints/MATH-AL-ALGB-0084-Counterexample-Multiplier-Conjecture-Abelian-Difference-Sets-December-29-2026/article.pdf) |
 | [`MATH-CO-RAM-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0010) | Do Schur numbers grow at most exponentially? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52424759119) · [PDF](preprints/MATH-CO-RAM-0010-Refutation-Exponential-Upper-Bounds-Schur-Numbers-December-29-2026/article.pdf) |
-| [`CS-F-QC-0105`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0105) | Is there an odd-dimensional linear constraint system with a finite-dimensional quantum but no… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-QC-0105/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52424632978) · [PDF](preprints/CS-F-QC-0105-Odd-Dimensional-Linear-Constraint-System-Quantum-Advantage-December-29-2026/article.pdf) |
-| [`MATH-GE-DG-0015`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0015) | The first unknown Hadwiger–Debrunner number: can planar convex families with the $(4,3)$-prope… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-GE-DG-0015/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52423177553) · [PDF](preprints/MATH-GE-DG-0015-Eleven-Polygon-Counterexample-Planar-Hadwiger-Debrunner-Four-Three-December-29-2026/article.pdf) |
-| [`CS-F-GRPH-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0050) | Erdős Problem 573: the extremal number of $\{C_3, C_4\}$ | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52419901222) · [PDF](preprints/CS-F-GRPH-0050-Refutation-Erdos-Simonovits-Triangle-Four-Cycle-Asymptotic-December-29-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
