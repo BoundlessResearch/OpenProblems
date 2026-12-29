@@ -11,40 +11,49 @@ import Mathlib.Tactic.Linarith
 Bin Huang (@benny108), assisted by OpenAI Codex. -/
 noncomputable section
 namespace Boundless.Curated.CS_H_CI_0110
-open MeasureTheory ProbabilityTheory Set Real
-variable {I : Type} [Fintype I] [DecidableEq I]
+open MeasureTheory
 
-def joint (I : Type) [Fintype I] (μ : Measure ℝ) : Measure (I → ℝ) :=
-  Measure.pi (fun _ : I => μ)
+abbrev Vec (d : ℕ) := Fin d → ℝ
 
-def shift (i : I) (t : ℝ) (x : I → ℝ) (j : I) := x j + if j = i then t else 0
+structure SCM (d m : ℕ) where
+  A : Fin d → Fin d → ℝ
+  noise : Fin d → Measure ℝ
+  target : Equiv.Perm (Fin d)
+  scale : Fin d → ℝ
+  offset : Fin d → ℝ
+  mix : Vec d → Vec m
+  base : Vec d → Vec d
+  post : Fin d → Vec d → Vec d
 
-def visible (I : Type) [Fintype I] (μ : Measure ℝ) (f : (I → ℝ) → I → ℝ) :=
-  (joint I μ).map f
+variable {d m : ℕ}
 
-def after (μ : Measure ℝ) (f : (I → ℝ) → I → ℝ) (i : I) (t : ℝ) :=
-  (joint I μ).map (f ∘ shift i t)
+def admissible (M : SCM d m) : Prop :=
+  (∃ rank : Fin d → ℕ, ∀ i j, M.A i j ≠ 0 → rank j < rank i) ∧
+  (∀ i, IsProbabilityMeasure (M.noise i) ∧ (M.noise i).IsOpenPosMeasure) ∧
+  Topology.IsEmbedding M.mix ∧ Differentiable ℝ M.mix ∧
+  Measurable M.base ∧
+  (∀ e i, M.base e i = (∑ j, M.A i j * M.base e j) + e i) ∧
+  ∀ k, 0 < M.scale k ∧ Measurable (M.post k) ∧
+    (∀ e i, M.post k e i = if i = M.target k then M.scale k * e i + M.offset k
+      else (∑ j, M.A i j * M.post k e j) + e i) ∧
+    (Measure.pi M.noise).map (M.post k) ≠ (Measure.pi M.noise).map M.base
 
-def examplePair (I : Type) [Fintype I] [DecidableEq I] (μ ν : Measure ℝ)
-    (f : (I → ℝ) ≃ₜ (I → ℝ)) (t : ℝ) :=
-  IsProbabilityMeasure μ ∧ IsProbabilityMeasure ν ∧
-  μ.IsOpenPosMeasure ∧ ν.IsOpenPosMeasure ∧ 0 < t ∧ Differentiable ℝ f ∧ Differentiable ℝ f.symm ∧
-  visible I μ f = visible I ν id ∧
-  (∀ i, after μ f i t = after ν id i t ∧ after μ f i t ≠ visible I μ f ∧
-    after μ id i t ≠ visible I μ id ∧ after ν id i t ≠ visible I ν id) ∧
-  ¬ ∃ (σ : Equiv.Perm I) (c b : I → ℝ), ∀ x i, f x i = c i * x (σ i) + b i
+def sameLaws (M N : SCM d m) : Prop :=
+  (Measure.pi M.noise).map (M.mix ∘ M.base) = (Measure.pi N.noise).map (N.mix ∘ N.base) ∧
+  ∀ k, (Measure.pi M.noise).map (M.mix ∘ M.post k) =
+    (Measure.pi N.noise).map (N.mix ∘ N.post k)
 
-def translation (t : ℝ) (x : ℝ) := x + t
+def aligned (M N : SCM d m) : Prop :=
+  ∃ (σ : Equiv.Perm (Fin d)) (c : Vec d), (∀ i, c i ≠ 0) ∧
+    (∀ k, N.target k = σ (M.target k)) ∧
+    (∀ x, N.mix (fun j => c j * x (σ.symm j)) = M.mix x) ∧
+    ∀ i j, N.A i j * c j = c i * M.A (σ.symm i) (σ.symm j)
 
-/-- In every positive finite dimension there are two independent-noise
-linear SCMs on the empty graph with full support. Model one uses f and
-model two the identity. The intervention indexed by i shifts only noise i,
-with unit scale. The laws agree in every environment but the embeddings
-are unrelated even by coordinatewise affine maps and permutations.
-The second clause characterizes invisible shifts for scalar order isomorphisms. -/
+/-- Two linear DAGs with independent full-support noises and one nontrivial
+perfect intervention per node have identical visible laws but have no
+simultaneous alignment of the targets, mixing maps and structural matrices. -/
 def OpenProblem : Prop :=
-  (∀ (I : Type) [Fintype I] [DecidableEq I] [Nonempty I], ∃ μ ν f t, examplePair I μ ν f t) ∧
-  (∀ (μ : Measure ℝ) [IsProbabilityMeasure μ] [μ.IsOpenPosMeasure] (h : ℝ ≃o ℝ) (t : ℝ),
-    μ.map (h ∘ translation t) = (μ.map h).map (translation t) ↔ ∀ x, h (x+t) = h x + t)
+  ∃ d m : ℕ, 0 < d ∧ 0 < m ∧ ∃ M N : SCM d m,
+    admissible M ∧ admissible N ∧ sameLaws M N ∧ ¬ aligned M N
 
 end Boundless.Curated.CS_H_CI_0110

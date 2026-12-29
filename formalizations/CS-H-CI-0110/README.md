@@ -4,33 +4,37 @@
 based on [Buchholz et al., NeurIPS 2023](https://arxiv.org/abs/2306.02235),
 Definition 1, Theorem 1 and the discussion following Lemma 9.
 
-## Why these witnesses answer the question
+## Catalogue statement
 
-The question asks for existence. In every nonempty finite coordinate set I
-we take the latent and observed spaces both equal to I → ℝ. Both structural
-matrices are zero, hence acyclic, so the structural equations reduce to
-Z = ε. The target bijection is the identity in both models. Zeroing a
-target row leaves it zero. The noise scale is 1 and the shift is positive.
-Definition 1 permits a pure mean change on a root.
+OpenProblem asks only for existence of two admissible models. The latent
+and observed dimensions may differ. Each model has a structural matrix
+with a topological ranking, a product of full-support noise laws, a
+bijection from environments to targets and a differentiable embedding.
+The maps base and post are measurable solutions of the structural
+equations for every input noise vector. Acyclicity makes those solutions
+unique by induction on rank. Each targeted equation replaces the whole
+row by a positive noise scale and a shift, leaving the other equations
+unchanged. Each intervention must change the latent law.
 
-- joint constructs independent product noises. IsOpenPosMeasure gives
-  positive probability to every nonempty open interval.
-- visible uses the observation map on the product law. after uses that
-  same map following the single-coordinate shift. The inequalities with
-  identity readout explicitly require both latent laws to change.
-- The first observation map is a homeomorphism with differentiable forward
-  and inverse maps. The other is the identity. The alignment equation
-  f' ∘ T = f therefore forces T = f. The final condition excludes even
-  permutations with coordinatewise affine changes, including all permitted
-  nonzero scalings. The targets can be revealed without repairing this failure.
+sameLaws compares the induced observation measures in all environments.
+aligned uses a permuted diagonal change T with nonzero scales indexed
+by output coordinate. The final equation expresses N.A T = T M.A.
+The negation excludes any T also matching the targets and the two
+observation maps.
 
-## Construction
+## Supporting construction
+
+The separate proof instantiates the existence statement in dimension two.
+Both graphs are empty and both target permutations are the identity.
+Definition 1 permits a pure mean change on a root. The second mixing
+map is the identity, so alignment would force the first map to be a
+permuted scaling.
 
 Apply h(x) = x + sin(x)/2 independently to standard Gaussian coordinates.
 In the first model h is part of the mixing map. In the second its image
 law is the noise law. The transformation commutes with translation by 2π.
-This proves equality of all corresponding observed laws. The second
-clause characterizes exactly which shifts commute in distribution with
+This proves equality of all corresponding observed laws. A separate auxiliary
+result characterizes exactly which shifts commute in distribution with
 an increasing scalar bijection under a full-support law.
 
 This addresses joint identification of the representation. It leaves
