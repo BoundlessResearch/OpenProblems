@@ -290,39 +290,67 @@ theorem closer (α : ℝ) (ha : α ≤ 2150832 / 1000000) (x y : ℕ)
   have hx : 0 ≤ (x : ℝ) := Nat.cast_nonneg _
   linarith only [h', mul_le_mul_of_nonneg_right ha hx]
 
+/- Keep the counting argument independent of the number of districts.
+   At most one selected site is in some district. If it is empty, any
+   candidate can stand in for j in the local comparison. -/
+theorem sparse_district {b m : ℕ} (e : (Fin b × Kind) ≃ Fin m)
+    (X : Finset (Fin m)) (h : X.card < b * 2) :
+    ∃ (r : Fin b) (j : Kind), ∀ c ∈ X, (e.symm c).1 = r → (e.symm c).2 = j := by
+  classical
+  let f := fun c => (e.symm c).1
+  have hcount : X.card < (univ : Finset (Fin b)).card * 2 := by
+    rw [card_univ, Fintype.card_fin]
+    exact h
+  obtain ⟨r, _, hr⟩ := exists_card_fiber_lt_of_card_lt_mul (f := f) hcount
+  by_cases hn : (X.filter fun c => f c = r).Nonempty
+  · obtain ⟨c₀, hc₀⟩ := hn
+    refine ⟨r, (e.symm c₀).2, ?_⟩
+    intro c hc he
+    have heq : c = c₀ := card_le_one.mp (Nat.le_of_lt_succ hr)
+      c (mem_filter.mpr ⟨hc,he⟩) c₀ hc₀
+    rw [heq]
+  · refine ⟨r, 0, ?_⟩
+    intro c hc he
+    exact (hn ⟨c, mem_filter.mpr ⟨hc,he⟩⟩).elim
+
+theorem district_gain (r : Region) (j : Kind) (a : Local) (ha : a ∈ supporters j)
+    (c : Sites) (hc : c.1 = r → c.2 = j) :
+    2150832 * miles (home (r,a)) (site (r,replaceSite j)) <
+    1000000 * miles (home (r,a)) (site c) := by
+  by_cases h : c.1 = r
+  · have hpair : c = (r,j) := Prod.ext h (hc h)
+    rw [hpair]
+    simpa [miles, home, site] using strict_gain a j ha
+  · simp [miles, home, site, Ne.symm h]
+    have H := cap a.1.val (33 + (replaceSite j).val)
+    omega
+
+theorem local_cost (r : Region) (a : Local) (c : Sites) :
+    costs (.inl (includeResidents r a)) (.inr (Fintype.equivFin Sites c)) =
+      (miles (home (r,a)) (site c) : ℝ) := by
+  change (miles (home ((Fintype.equivFin People).symm
+    (Fintype.equivFin People (r,a)))) (site ((Fintype.equivFin Sites).symm
+      (Fintype.equivFin Sites c))) : ℝ) = _
+  rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply]
+
 theorem blocked_here {α : ℝ} (ha : α ≤ 2150832 / 1000000)
     (X : Finset (Fin M)) (hx : X.card = 193429) :
     Blocked costs 193429 α X := by
-  classical
-  let identifier := Fintype.equivFin Sites
-  let regionOf := fun c : Fin M => (identifier.symm c).1
-  have hcount : X.card < (univ : Finset Region).card * 2 := by
-    rw [hx, card_univ, Fintype.card_fin]
-    decide
-  obtain ⟨r, _, hr⟩ := exists_card_fiber_lt_of_card_lt_mul (f := regionOf) hcount
-  obtain ⟨c₀, hc₀⟩ := card_le_one_iff_subset_singleton.mp (Nat.le_of_lt_succ hr)
-  let j := (identifier.symm c₀).2
-  refine ⟨identifier (r, replaceSite j), (supporters j).map (includeResidents r), ?_, ?_⟩
+  let e := Fintype.equivFin Sites
+  have hcount : X.card < 96715 * 2 := by rw [hx]; decide
+  obtain ⟨r, j, hr⟩ := sparse_district e X hcount
+  refine ⟨e (r,replaceSite j), (supporters j).map (includeResidents r), ?_, ?_⟩
   · rw [card_map, numResidents, Nat.mul_comm 96715]
     exact Nat.mul_le_mul_left _ (support_count j)
   · intro i hi c hc
     obtain ⟨a, ha', rfl⟩ := mem_map.mp hi
-    change α * (miles (home ((Fintype.equivFin People).symm
-      (Fintype.equivFin People (r,a)))) (site (identifier.symm (identifier (r,replaceSite j)))) : ℝ)
-      < (miles (home ((Fintype.equivFin People).symm
-        (Fintype.equivFin People (r,a)))) (site (identifier.symm c)) : ℝ)
-    rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply]
-    apply closer α ha
-    by_cases hcr : regionOf c = r
-    · have eq : c = c₀ := mem_singleton.mp (hc₀ (mem_filter.mpr ⟨hc,hcr⟩))
-      have hpair : identifier.symm c = (r,j) := Prod.ext hcr (congrArg (fun q =>
-        (identifier.symm q).2) eq)
-      rw [hpair]
-      simpa [miles, home, site] using strict_gain a j ha'
-    · have hn : r ≠ (identifier.symm c).1 := Ne.symm hcr
-      simp [miles, home, site, hn]
-      have H := cap a.1.val (33 + (replaceSite j).val)
-      omega
+    have eq : costs (.inl (includeResidents r a)) (.inr c) =
+        (miles (home (r,a)) (site (e.symm c)) : ℝ) := by
+      have h := local_cost r a (e.symm c)
+      rw [show Fintype.equivFin Sites (e.symm c) = c from e.apply_symm_apply c] at h
+      exact h
+    rw [eq, local_cost]
+    exact closer α ha _ _ (district_gain r j a ha' (e.symm c) (hr c hc))
 
 theorem obstruction (α : ℝ) (ha : α ≤ 2150832 / 1000000) : ¬ CoreExists α := by
   intro he
