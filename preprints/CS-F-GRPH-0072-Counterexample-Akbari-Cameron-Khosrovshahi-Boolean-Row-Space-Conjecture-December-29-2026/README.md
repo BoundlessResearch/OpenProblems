@@ -3,7 +3,7 @@
 Boundless Research Team  
 December 29, 2026
 
-**DOI:** [10.5281/zenodo.25737153](https://doi.org/10.5281/zenodo.25737153)
+**DOI:** [10.5281/zenodo.25737131](https://doi.org/10.5281/zenodo.25737131)
 
 > Automated verification preprint for `CS-F-GRPH-0072` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
@@ -16,7 +16,7 @@ December 29, 2026
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-GRPH-0072-Counterexample-Akbari-Cameron-Khosrovshahi-Boolean-Row-Space-Conjecture-December-29-2026/article.pdf}{BR:CS-F-GRPH-0072-Counterexample-Akbari-Cameron-Khosrovshahi-Boolean-Row-Space-Conjecture-December-29-2026}},
   year = {2026},
-  doi = {10.5281/zenodo.25737153},
-  url = {https://doi.org/10.5281/zenodo.25737153}
+  doi = {10.5281/zenodo.25737131},
+  url = {https://doi.org/10.5281/zenodo.25737131},
 }
 ```
