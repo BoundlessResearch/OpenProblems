@@ -3,6 +3,8 @@
 Boundless Research Team  
 December 29, 2026
 
+**DOI:** [10.5281/zenodo.25757638](https://doi.org/10.5281/zenodo.25757638)
+
 > Automated verification preprint for `CS-D-LANG-0108` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
 ## Citation
@@ -13,6 +15,8 @@ December 29, 2026
   title = {{Every Group Subset with a Visibly Pushdown Full Preimage Is Recognisable}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-D-LANG-0108-Visibly-Pushdown-Group-Subsets-Recognisable-December-29-2026/article.pdf}{BR:CS-D-LANG-0108-Visibly-Pushdown-Group-Subsets-Recognisable-December-29-2026}},
-  year = {2026}
+  year = {2026},
+  doi = {10.5281/zenodo.25757638},
+  url = {https://doi.org/10.5281/zenodo.25757638}
 }
 ```
