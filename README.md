@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 317"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 338"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 339"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,421 problems · 2,915 Lean 4 stated (53.8%) · 317 merged proofs · 338 preprints · 421 curated bundles · 306 `.lean` modules
+**Overall:** 5,421 problems · 2,915 Lean 4 stated (53.8%) · 317 merged proofs · 339 preprints · 421 curated bundles · 306 `.lean` modules
 
 **Status breakdown:** 4,909 open · 112 partial · 153 claimed · 46 known · 100 solved · 98 refuted · 3 retired
 
@@ -110,11 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**317 community-verified proof(s) merged** · **100** solved · **112** partial · **98** refuted · **338** PDF preprint(s)
+**317 community-verified proof(s) merged** · **100** solved · **112** partial · **98** refuted · **339** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-E-DB-0065`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0065) | Minimal keys in bounded domains: is $f(4,3)=11$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0065/ADisproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52511812639) |
+| [`CS-E-DB-0065`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0065) | Minimal keys in bounded domains: is $f(4,3)=11$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0065/ADisproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52511812639) · [PDF](preprints/CS-E-DB-0065-Nonexistence-Armstrong-Code-Four-Three-Eleven-December-29-2026/article.pdf) |
 | [`MATH-GE-DG-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0023) | The Mondrian puzzle: can an integer square be cut into noncongruent integer rectangles of equa… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-GE-DG-0023/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52494967383) · [PDF](preprints/MATH-GE-DG-0023-Perfect-Mondrian-Partition-24-Rectangles-December-29-2026/article.pdf) |
 | [`CS-J-FAIR-0034`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0034) | The optimal core approximation in proportionally fair clustering | `lower` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-J-FAIR-0034.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52447746844) · [PDF](preprints/CS-J-FAIR-0034-Empty-Core-Lower-Bound-Proportionally-Fair-Clustering-December-29-2026/article.pdf) |
 | [`CS-F-GRPH-0072`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0072) | The ACK conjecture: is there always a new $(0,1)$-vector in the row space of an adjacency matr… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0072/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430862457) · [PDF](preprints/CS-F-GRPH-0072-Counterexample-Akbari-Cameron-Khosrovshahi-Boolean-Row-Space-Conjecture-December-29-2026/article.pdf) |
