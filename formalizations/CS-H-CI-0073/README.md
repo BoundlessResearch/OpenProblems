@@ -26,6 +26,29 @@ identifies exactly which tables admit a completion and every possible
 risk difference. The estimator sees only iid observed pairs. Its
 guarantee holds for both endpoints, uniformly over compatible laws.
 
+## Inverting the interval for sensitivity analysis
+
+Write a and b for the reported treated masses among positive and
+negative outcomes respectively (joint masses, not conditional rates).
+For a proposed effect θ with |θ| ≤ cap(p), the smallest error budget
+compatible with that effect is
+
+    max(|a + b − 1/2|, |θ − agree(p)| / 2).
+
+This follows by solving the two endpoint inequalities together with
+the design constraint. Outside the cap no budget suffices. At θ = 0,
+this gives the error threshold at which a null effect first becomes
+possible. The imbalance term matters even when the reported agreement
+score is zero. For example, if both outcomes have mass 1/2 and each
+row has reported treated mass 0.4, the agreement score vanishes but
+the minimum compatible error is 0.3.
+
+The same cellwise squared error bound in the supporting proof (step)
+holds for both endpoints at every compatible budget on the same
+sample. Thus the empirical curve can be inspected across budgets
+without changing the deterministic error envelope. The theorem states
+the minimax conclusion separately for each fixed budget.
+
 ## Sources
 
 [Wei et al.](https://doi.org/10.1177/09622802251338364) treat validation
