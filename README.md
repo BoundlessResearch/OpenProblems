@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 314"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 334"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 315"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 335"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,396 problems · 2,897 Lean 4 stated (53.7%) · 314 merged proofs · 334 preprints · 396 curated bundles · 288 `.lean` modules
+**Overall:** 5,396 problems · 2,897 Lean 4 stated (53.7%) · 315 merged proofs · 335 preprints · 396 curated bundles · 288 `.lean` modules
 
 **Status breakdown:** 4,886 open · 112 partial · 153 claimed · 46 known · 100 solved · 96 refuted · 3 retired
 
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**314 community-verified proof(s) merged** · **100** solved · **112** partial · **96** refuted · **334** PDF preprint(s)
+**315 community-verified proof(s) merged** · **100** solved · **112** partial · **96** refuted · **335** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-FAIR-0034`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0034) | The optimal core approximation in proportionally fair clustering | `lower` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-J-FAIR-0034.lower.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52447746844) · [PDF](preprints/CS-J-FAIR-0034-Empty-Core-Lower-Bound-Proportionally-Fair-Clustering-December-29-2026/article.pdf) |
 | [`CS-F-GRPH-0072`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0072) | The ACK conjecture: is there always a new $(0,1)$-vector in the row space of an adjacency matr… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0072/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430862457) · [PDF](preprints/CS-F-GRPH-0072-Counterexample-Akbari-Cameron-Khosrovshahi-Boolean-Row-Space-Conjecture-December-29-2026/article.pdf) |
 | [`MATH-CO-RAM-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0050) | Owings' problem: does every 2-colouring of $\mathbb N$ have an infinite $A$ with $A+A$ monochr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52430696893) · [PDF](preprints/MATH-CO-RAM-0050-Affirmative-Answer-Owings-Sumset-Coloring-Problem-Erdos-1199-December-29-2026/article.pdf) |
 | [`MATH-AL-ALGB-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0084) | Multiplier conjecture: can the hypothesis $n_1>\lambda$ be dropped from Menon's multiplier the… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52427856677) · [PDF](preprints/MATH-AL-ALGB-0084-Counterexample-Multiplier-Conjecture-Abelian-Difference-Sets-December-29-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-GRPH-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0050) | Erdős Problem 573: the extremal number of $\{C_3, C_4\}$ | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52419901222) · [PDF](preprints/CS-F-GRPH-0050-Refutation-Erdos-Simonovits-Triangle-Four-Cycle-Asymptotic-December-29-2026/article.pdf) |
 | [`CS-F-CG-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0011) | Carbery's rectangle problem (Green's problem 85) | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0011/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418596390) · [PDF](preprints/CS-F-CG-0011-Refutation-Carbery-Rectangle-Problem-Quadratic-Field-Towers-December-29-2026/article.pdf) |
 | [`CS-A-ARCH-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0002) | Is the maximum coil-in-the-box length at most $\lambda2^{n-1}$ for a constant $\lambda<1$? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-ARCH-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418681107) · [PDF](preprints/CS-A-ARCH-0002-Constant-Density-Gap-Coil-in-the-Box-December-29-2026/article.pdf) |
-| [`CS-F-GRPH-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0044) | Erdős Problem 1032: 4-critical graphs with linear minimum degree | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0044/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418550825) · [PDF](preprints/CS-F-GRPH-0044-Refutation-Erdos-Problem-1032-4-Critical-Graphs-December-29-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
