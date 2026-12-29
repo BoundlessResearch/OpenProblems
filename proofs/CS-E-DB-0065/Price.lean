@@ -1,5 +1,562 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import ComparatorSolution.FanCut
+import ComparatorSolution.MemoTable
+import ComparatorSolution.Pool
+
+section
+-- AnchorRoom
+open Bank Packed Plane Rows SIMD Missing Transfer
+namespace Room
+variable {F : Family} {i j z c : ℕ} {K : List ℕ} {s : Load}
+def limit (c i : ℕ) (s : Load) :=
+  if (tags c).lo.testBit i then s else allow s (tags c).lo
+
+theorem anchorCost : ∀ z ∈ Route.reps,
+    1 ≤ cost [a,b,z] b ∧ 1 ≤ cost [a,b,z] z := by decide +kernel
+
+theorem first (h : actual F z i) (e : c = b ∨ c = z) (d : c < 2^66) (k : fee c (column i) = 0) :
+    (tags c).lo.testBit i = true := by
+  have p : 1 ≤ tally 4 (c &&& column i) := by
+    obtain ⟨_,_,_,_,_,t⟩ := h
+    obtain ⟨_,_,u,v,_⟩ := of_decide_eq_true t
+    rcases e with rfl|rfl
+    · exact u
+    · exact v
+  have n : c ≠ column i := by
+    rcases e with rfl|rfl
+    · exact (SIMD.different h).2.1.symm
+    · exact (SIMD.different h).2.2.symm
+  simp only [fee,n,zero p,ite_false] at k
+  have l := SIMD.tag h.1 d p (by omega)
+  rw [k] at l
+  exact slotZero l
+
+theorem separate (k : z ∈ Route.reps) (g : good F) (w : within F [a,b,z])
+    (h : actual F z i) (t : actual F z j) (n : column i ≠ column j)
+    (e : c = b ∨ c = z) :
+    (tags c).lo.testBit i = true ∨ (tags c).lo.testBit j = true := by
+  have out (v : ℕ) (r : actual F z v) : column v ∉ [a,b,z] := by
+    obtain ⟨j1,j2,j3⟩ := SIMD.different r
+    simp [j1,j2,j3]
+  have m := capacity g w h.2.1 t.2.1 (out i h) (out j t) n c
+    (by rcases e with rfl|rfl <;> simp)
+  have ad : 1 ≤ cost [a,b,z] c ∧ c < 2^66 := by
+    rcases e with rfl|rfl
+    · exact ⟨(anchorCost z k).1,by decide⟩
+    · exact ⟨(anchorCost _ k).2,(width _ k).1⟩
+  by_cases u : fee c (column i) = 0
+  · exact Or.inl (first h e ad.2 u)
+  · exact Or.inr (first t e ad.2 (by omega))
+
+theorem closing {r : ℕ} (h : SIMD.slot s j r)
+    (e : (tags c).lo.testBit i = true ∨ (tags c).lo.testBit j = true) :
+    SIMD.slot (limit c i s) j r := by
+  unfold limit
+  split
+  · exact h
+  next l => exact keep h (e.resolve_left l)
+
+def move (z U : ℕ) (s : Load) (i : ℕ) :=
+  limit z i (limit b i (Sparse.update U s i))
+theorem advance (k : z ∈ Route.reps) (g : good F) (w : within F [a,b,z]) (h : actual F z i)
+    (p : column i ∉ K) (v : within F K) (l : state F z K s) :
+    state F z (column i::K) (move z (used K) s i) := by
+  intro j t r
+  have n : column i ≠ column j := fun e => r (by simp [e])
+  exact closing (closing (Sparse.retain g w h p v l j t r)
+    (separate k g w h t n (.inl rfl))) (separate k g w h t n (.inr rfl))
+end Room
+
+end
+
+section
+-- Swift
+open Bank Packed Plane Rows SIMD Missing Transfer Room
+namespace Swift
+def low (x : ℕ) := (0x8510646c03b848b589a10d1c954a7d72b6474dbd12fda92742cb0e4d050055edd6196650f2a38f1f1114360046c609a976406032ea07824e04000 >>> (7 * ((x ^^^ (x &&& (x-1))) % 67))) &&& 127
+def block : ℕ → ℕ → ℕ
+  | 0,_ => 0
+  | k+1,x => if x = 0 then 0 else
+    let i := low x
+    if x.testBit i then row i ||| block k (x ^^^ (2^i)) else 0
+
+variable {F : Family} {i j z k x y : ℕ} {K : List ℕ} {s t : Load}
+theorem clean (m : i < 1776) (e : x < 2^66) (n : x &&& column i = 0) :
+    (block k x).testBit i = false := by
+  induction k generalizing x with
+  | zero => simp [block]
+  | succ k ih =>
+    rw [block]
+    dsimp only
+    split
+    · simp
+    split
+    next h =>
+      have v : low x < 66 := by
+        by_contra! he
+        have w := Nat.testBit_lt_two_pow (lt_of_lt_of_le e (Nat.pow_le_pow_right (by decide) he))
+        simp [w] at h
+      have u := congrArg (fun t : ℕ => t.testBit (low x)) n
+      simp only [Nat.testBit_and,h,Bool.true_and,Nat.zero_testBit] at u
+      rw [Nat.testBit_or,correct v m,u,Bool.false_or]
+      apply ih (Nat.xor_lt_two_pow e (Nat.pow_lt_pow_right (by decide) v))
+      rw [Nat.and_xor_distrib_right,n,absent u,Nat.xor_zero]
+    · simp
+
+def nextState (U : ℕ) (s : Load) (i : ℕ) :=
+  clear (SIMD.sum s (cap s i (cached i))) (block 12 ((U ||| a) &&& column i))
+theorem retain (g : good F) (w : within F [a,b,z]) (h : actual F z i)
+    (p : column i ∉ K) (v : within F K) (l : state F z K s) :
+    state F z (column i::K) (nextState (used K) s i) := by
+  intro j y r
+  have n : column i ≠ column j := fun e => r (by simp [e])
+  have q : column j ∉ K := fun e => r (List.mem_cons_of_mem _ e)
+  have e := capacity g v h.2.1 y.2.1 p q n (column i) (by simp)
+  have f := capacity g v h.2.1 y.2.1 p q n (column j) (by simp)
+  have sym : fee (column j) (column i) = fee (column i) (column j) := by
+    simp [fee,n,n.symm,Nat.and_comm]
+  rw [sym] at f
+  have nz : column i &&& column j ≠ 0 := by
+    intro eq
+    simp [fee,n,eq] at e
+  have feeEq : fee (column i) (column j) = tally 4 (column i &&& column j) - 1 := by
+    simp [fee,n,nz]
+  have min1 : 1 ≤ tally 4 (column i &&& column j) := by rw [tally,ite_eq_right nz];omega
+  have d := Sparse.slotOf y.1 (narrow i) min1 (by omega)
+  rw [← feeEq] at d
+  have addcost : cost (column i::K) (column j) = cost K (column j) + fee (column i) (column j) := by
+    rw [cost,List.dedup_cons_of_notMem p,List.map_cons,List.sum_cons,sym,Nat.add_comm]
+    rfl
+  have u1 : column i ∉ a::K := by simp [SIMD.different h,p]
+  have u2 : column j ∉ a::K := by simp [SIMD.different y,q]
+  have t0 := noneShared g (extend (w a (by simp)) v) h.2.1 u1 y.2.1 u2 n
+  rw [nextState,full i h.1,addcost]
+  exact delete (plus (l j y q) (capOK (l i h p) d (by omega)) (by omega))
+    (clean y.1 (Nat.and_lt_two_pow _ (narrow i)) t0)
+def move (z U : ℕ) (s : Load) (i : ℕ) :=
+  limit z i (limit b i (nextState U s i))
+theorem advance (k : z ∈ Route.reps) (g : good F) (w : within F [a,b,z]) (h : actual F z i)
+    (p : column i ∉ K) (v : within F K) (l : state F z K s) :
+    state F z (column i::K) (move z (used K) s i) := by
+  intro j t r
+  have n : column i ≠ column j := fun e => r (by simp [e])
+  exact closing (closing (retain g w h p v l j t r)
+    (separate k g w h t n (.inl rfl))) (separate k g w h t n (.inr rfl))
+
+def hint (f : ℕ → ℕ → ℕ) : ℕ → ℕ → ℕ → ℕ
+  | 0,_,_ => 0
+  | k+1,m,q =>
+    if m = 0 then q else
+    let i := q%2048
+    hint f k (m ^^^ (2^i)) (f i (q/2048))
+variable {f : ℕ → ℕ → ℕ} {m i r q k z U : ℕ}
+theorem nullPlan (f : ℕ → ℕ → ℕ) (h : ∀ i, f i 0 = 0) (n t : ℕ) : hint f n t 0 = 0 := by
+  induction n generalizing t with
+  | zero => rfl
+  | succ n ih =>
+    rw [hint]
+    dsimp only
+    split
+    · rfl
+    rw [h];exact ih _
+
+theorem selected (u : ∀ i, f i 0 = 0) (a : hint f k m q ≠ 0) (h : m.testBit i = true) :
+    ∃ p, f i p ≠ 0 := by
+  induction k generalizing m q with
+  | zero => exact False.elim (a rfl)
+  | succ k ih =>
+    rw [hint] at a
+    dsimp only at a
+    split at a
+    next t => simp [t] at h
+    next =>
+      by_cases e : q%2048 = i
+      · subst i
+        refine ⟨q/2048,fun he => a ?_⟩
+        rw [he,nullPlan f u]
+      exact ih a (by rw [Nat.testBit_xor,Nat.testBit_two_pow,h,decide_eq_false e];rfl)
+end Swift
+
+end
+
+section
+-- Adaptive
+open Rows Finset Packed Grid Boundless.Problems.Curated.ArmstrongCodeFourThree
+namespace Adaptive
+open Six
+variable {P : Col → Pattern} {S : Finset Index} {X : Pattern}
+theorem leastFive (s : S.card = 5) (m : X ∈ tiles 4 univ) : 1 ≤ charge S X := by
+  obtain ⟨f,_,rfl⟩ := (tilesIff _).mp m
+  have h := sum_card_fiberwise_eq_card_filter S univ f
+  simp only [mem_univ,filter_true,s] at h
+  rw [charge,splitEdges]
+  have d : 5 ≤ ∑ i : Sym, (((univ.filter fun x => f x = i).powersetCard 2 ∩
+      S.powersetCard 2).card + 1) := by
+    rw [← h]
+    apply sum_le_sum
+    intro i _
+    rw [← powersetCard_inter,card_powersetCard]
+    have z : (univ.filter fun x => f x = i) ∩ S = S.filter fun x => f x = i := by
+      ext x
+      simp [and_comm]
+    rw [z]
+    have e := card_le_card (filter_subset (fun x => f x = i) S)
+    have u : ∀ n : Fin 7, n.val ≤ n.val.choose 2 + 1 := by decide
+    exact u ⟨(S.filter fun x => f x = i).card,by omega⟩
+  rw [sum_add_distrib] at d
+  rw [sum_const,show (univ : Finset Rows.Sym).card = 4 by decide,smul_eq_mul,mul_one] at d
+  exact Nat.le_of_add_le_add_right (show 1 + 4 ≤ _ + 4 from d)
+
+theorem totalFive (s : S.card = 5) (h : feasible P) : ∑ i, charge S (P i) = 20 := by
+  have e (i : Col) : charge S (P i) =
+      ∑ R ∈ S.powersetCard 2, if R ∈ P i then 1 else 0 := by
+    rw [charge,inter_comm,← sum_filter]
+    simp [filter_mem_eq_inter]
+  simp_rw [e]
+  rw [sum_comm]
+  have d (R : Piece) (k : R ∈ S.powersetCard 2) :
+      (∑ i : Col, if R ∈ P i then 1 else 0) = 2 := by
+    obtain ⟨r,t,n,rfl⟩ := card_eq_two.mp (mem_powersetCard.mp k).2
+    rw [← sum_filter,sum_const,h.2.1 r t n]
+    decide
+  rw [sum_congr rfl d,sum_const,card_powersetCard,s]
+  decide
+
+
+def unitCost (S : Finset Index) (x : ℕ) :=
+  tally 66 (x &&& num (S.powersetCard 2)) - (S.card-4)
+
+theorem underestimate (m : X ∈ tiles 4 univ) :
+    unitCost S (num X) ≤ charge S X - (S.card-4) := by
+  rw [unitCost,mask,Packed.size (sub (tile m)),charge]
+  omega
+
+theorem totalBound (s : S.card = 5 ∨ S.card = 6) (h : feasible P) :
+    ∑ i, unitCost S (num (P i)) ≤ 14-S.card := by
+  have v : (∑ i, unitCost S (num (P i))) + ∑ _i : Col, (S.card-4) ≤ ∑ i, charge S (P i) := by
+    rw [← sum_add_distrib]
+    apply sum_le_sum
+    intro i _
+    have t := underestimate (S:=S) (h.1 i)
+    rcases s with a|a
+    · have m := leastFive a (h.1 i)
+      omega
+    · have m := Six.least a (h.1 i)
+      omega
+  rw [sum_const,show (univ : Finset Col).card = 11 by decide,smul_eq_mul] at v
+  rcases s with a|a
+  · rw [totalFive a h] at v
+    omega
+  · rw [Six.total a h] at v
+    omega
+
+def spend (S : Finset Index) (K : List ℕ) := ∑ x ∈ K.toFinset, unitCost S x
+
+theorem partialBound (s : S.card = 5 ∨ S.card = 6) (h : feasible P)
+    {K : List ℕ} (v : within (univ.image P) K) :
+    spend S K ≤ 14-S.card := by
+  let f := fun i => num (P i)
+  have y : K.toFinset ⊆ univ.image f := by
+    intro x hx
+    obtain ⟨X,u,rfl⟩ := mem_image.mp (v x (List.mem_toFinset.mp hx))
+    obtain ⟨i,_,rfl⟩ := mem_image.mp u
+    exact mem_image.mpr ⟨i,mem_univ _,rfl⟩
+  unfold spend
+  apply le_trans (sum_le_sum_of_subset (f:=unitCost S) y)
+  apply le_trans _ (totalBound s h)
+  change (∑ x ∈ univ.image f, unitCost S x) ≤ ∑ i : Col, unitCost S (f i)
+  suffices ∀ T : Finset Col, (∑ x ∈ T.image f, unitCost S x) ≤ ∑ i ∈ T, unitCost S (f i) from this univ
+  intro T
+  induction T using Finset.induction_on with
+  | empty => simp
+  | @insert i T n ih =>
+    rw [image_insert,sum_insert n]
+    by_cases t : f i ∈ T.image f
+    · rw [insert_eq_of_mem t]
+      exact ih.trans (Nat.le_add_left _ _)
+    rw [sum_insert t]
+    exact Nat.add_le_add_left ih _
+
+theorem filterStep (s : S.card = 5 ∨ S.card = 6) (h : feasible P)
+    {K : List ℕ} (v : within (univ.image P) K) {x : ℕ} (u : x ∈ (univ.image P).image num)
+    (n : x ∉ K) : spend S K + unitCost S x ≤ 14-S.card := by
+  have p := partialBound s h (extend u v)
+  rw [spend,List.toFinset_cons,sum_insert (by simpa),Nat.add_comm] at p
+  exact p
+end Adaptive
+
+end
+
+section
+-- CutState
+open Rows Finset Packed Grid Missing Six Boundless.Problems.Curated.ArmstrongCodeFourThree
+namespace Adaptive
+variable {P : Col → Pattern} {S : Finset Index} {K : List ℕ} {x : ℕ}
+def measured (S : Finset Index) (x : ℕ) := tally 66 (x &&& num (S.powersetCard 2))
+theorem counts (s : S.card = 5 ∨ S.card = 6) {X : Pattern} (m : small X) :
+    measured S (num X) = charge S X := by
+  have e : (S.powersetCard 2).card ≤ 66 := by
+    rw [card_powersetCard]
+    rcases s with t|t <;> rw [t] <;> decide
+  rw [measured,mask,Packed.size (sub m),min_eq_right ((card_le_card inter_subset_right).trans e),charge]
+
+theorem exposure (s : S.card = 5 ∨ S.card = 6) (h : feasible P)
+    (v : within (univ.image P) K) (d : K.Nodup) :
+    ∃ U V, small U ∧ small V ∧ used K = num U ∧ both K = num V ∧
+      charge S U + charge S V ≤ spend S K + K.length * (S.card-4) := by
+  induction K with
+  | nil =>
+    refine ⟨∅,∅,empty_subset _,empty_subset _,Grid.empty.symm,Grid.empty.symm,?_⟩
+    simp [charge]
+  | cons x L ih =>
+    obtain ⟨n,nd⟩ := List.nodup_cons.mp d
+    obtain ⟨X,m,rfl⟩ := mem_image.mp (v x (by simp))
+    obtain ⟨i,_,rfl⟩ := mem_image.mp m
+    have a := tile (h.1 i)
+    obtain ⟨U,V,u,w,e,f,g⟩ := ih (fun y t => v y (List.mem_cons_of_mem _ t)) nd
+    refine ⟨U ∪ P i,V ∪ (U ∩ P i),union_subset u a,union_subset w (sub u),?_,?_,?_⟩
+    · rw [used,e,unionNum]
+    · rw [both,f,e,mask,unionNum]
+    have eq : charge S (U ∪ P i) + charge S (U ∩ P i) = charge S U + charge S (P i) := by
+      unfold charge
+      rw [union_inter_distrib_right,show U ∩ P i ∩ S.powersetCard 2 =
+          U ∩ S.powersetCard 2 ∩ (P i ∩ S.powersetCard 2) by ext; simp]
+      exact card_union_add_card_inter _ _
+    have ab : charge S (V ∪ (U ∩ P i)) ≤ charge S V + charge S (U ∩ P i) := by
+      unfold charge
+      rw [union_inter_distrib_right]
+      exact card_union_le _ _
+    have t : spend S (num (P i)::L) = unitCost S (num (P i)) + spend S L := by
+      rw [spend,List.toFinset_cons,sum_insert (by simpa),spend]
+    have b : unitCost S (num (P i)) = charge S (P i) - (S.card-4) := by
+      rw [← counts s a];rfl
+    rw [t,b,List.length_cons,Nat.add_mul,Nat.one_mul]
+    omega
+
+theorem remaining (s : S.card = 5 ∨ S.card = 6) (h : feasible P)
+    (v : within (univ.image P) K) (d : K.Nodup)
+    (u : x ∈ (univ.image P).image num) (n : x ∉ K) :
+    measured S (used K) + measured S (both K) + unitCost S x ≤
+      14-S.card + K.length * (S.card-4) := by
+  obtain ⟨U,V,a,b,e,f,g⟩ := exposure s h v d
+  rw [e,f,counts s a,counts s b]
+  have k := filterStep s h v u n
+  omega
+end Adaptive
+
+end
+
+section
+-- Quota
+open Bank Packed Plane Rows SIMD Missing Transfer Finset
+namespace Quota
+
+structure Cut where
+  key : ℕ
+  three : ℕ
+  four : ℕ
+  spec : ∃ S : Finset Index, S.card = 6 ∧ key = num (S.powersetCard 2) ∧
+    key < 2^66 ∧ three = (layers 66 0 key).three ∧ four = (layers 66 0 key).four
+
+def room (n U V : ℕ) (c : Cut) :=
+  31 - (2*n + tally 66 (U &&& c.key) + tally 66 (V &&& c.key))
+
+theorem part (T U : Pattern) : num (T \ U) + num (U ∩ T) = num T := by
+  unfold num
+  induction codes.dedup with
+  | nil => simp [enc]
+  | cons r l ih =>
+    by_cases a : r ∈ T <;> by_cases b : r ∈ U <;>
+      simp only [enc,mem_sdiff,mem_inter,a,b] <;> simp <;> omega
+
+theorem allPairs (S : Finset Index) : small (S.powersetCard 2) := by
+  intro R h
+  obtain ⟨i,j,n,rfl⟩ := card_eq_two.mp (mem_powersetCard.mp h).2
+  simp only [List.mem_toFinset,List.mem_dedup,codes,List.mem_flatMap,List.mem_finRange,
+    true_and,List.mem_map,List.mem_filter,decide_eq_true_eq]
+  rcases lt_or_gt_of_ne n with g|g
+  · exact ⟨j,i,g,rfl⟩
+  · exact ⟨i,j,g,by rw [pair_comm]⟩
+
+theorem complement (c : Cut) (U : Pattern) :
+    tally 15 (c.key - (num U &&& c.key)) + tally 66 (num U &&& c.key) = 15 := by
+  obtain ⟨S,s,w,_⟩ := c.spec
+  have h := allPairs S
+  let T := S.powersetCard 2
+  have m : T.card = 15 := by unfold T;rw [card_powersetCard,s];decide
+  have f := part T U
+  have g : (T \ U).card + (U ∩ T).card = T.card := by
+    rw [inter_comm,card_sdiff_add_card_inter]
+  rw [w,mask,show num T - num (U ∩ T) = num (T \ U) by omega,
+      Packed.size (show small (T \ U) from sdiff_subset.trans h),
+      Packed.size (show small (U ∩ T) from inter_subset_right.trans h)]
+  omega
+
+namespace Pop41
+open Packed
+
+def K : ℕ := 0x40000000000000000200000000000000001000000000000000008000000000000000040000000000000000200000000000000001
+def H : ℕ := 0x102040810204081020408102040810204081020408102040810204081020408102040810204081020408102040810204081020408102040810204081
+def D (i : ℕ) := K * 2^i
+def count (x : ℕ) := ((K * x) &&& H) % 127
+
+theorem constants : K = (∑ j ∈ Finset.range 7, 2^(69*j)) ∧
+    H = (∑ j ∈ Finset.range 69, 2^(7*j)) := by decide +kernel
+
+theorem unit : ∀ i : Fin 66, (D i.val &&& H) % 127 = 1 := by decide +kernel
+theorem shift : ∀ i : Fin 65, K &&& D (i.val+1) = 0 := by decide +kernel
+
+theorem apart {i j : ℕ} (h : j < i) (b : i < 66) : D j &&& D i = 0 := by
+  have z := congrArg (fun x : ℕ => x <<< j) (shift ⟨i-j-1,by omega⟩)
+  dsimp only at z
+  rw [Nat.shiftLeft_and_distrib,Nat.zero_shiftLeft,Nat.shiftLeft_eq,Nat.shiftLeft_eq,
+    D,mul_assoc,← pow_add,show i-j-1+1+j=i by omega] at z
+  exact z
+
+theorem disj {a b : ℕ} (e : a &&& b = 0) : a + b = a ||| b := by
+  induction a using Nat.div2Induction generalizing b with
+  | ind a ih =>
+    by_cases h : a=0
+    · simp [h]
+    have l := Nat.and_mod_two_eq_one (a:=a) (b:=b)
+    have t := Nat.or_mod_two_eq_one (a:=a) (b:=b)
+    have u := Nat.or_div_two (a:=a) (b:=b)
+    have m := ih (by omega) (b:=b/2) (by rw [← Nat.and_div_two,e])
+    omega
+
+theorem masked {a b : ℕ} (h : a &&& b = 0) :
+    (a + b) &&& H = (a &&& H) + (b &&& H) := by
+  rw [disj h,Nat.and_or_distrib_right,disj]
+  rw [Nat.and_assoc,← Nat.and_assoc H, Nat.and_comm H b, Nat.and_assoc,
+    Nat.and_self,← Nat.and_assoc,h,Nat.zero_and]
+
+
+
+theorem digits (n i x k : ℕ) (b : i+n ≤ 66) (h : x < 2^n) (p : n ≤ k) :
+    ((D i * x) &&& H) % 127 = tally k x ∧ tally k x ≤ n ∧
+    ∀ j < i, D j &&& (D i * x) = 0 := by
+  induction n generalizing i x k with
+  | zero =>
+    rw [show x = 0 by simpa using h]
+    cases k <;> simp [tally]
+  | succ n ih =>
+    rw [pow_succ] at h
+    have d : D (i+1) = D i * 2 := by rw [D,D,pow_succ,mul_assoc]
+    let a := x/2
+    have l : a < 2^n := by unfold a;omega
+    have w : D i * (2*a) = D (i+1) * a := by rw [d,mul_assoc]
+    rcases Nat.mod_two_eq_zero_or_one x with u|u
+    · obtain ⟨e,c,g⟩ := ih (i+1) a k (by omega) l (by omega)
+      rw [show x = 2*a by unfold a;omega,w,Packed.even]
+      exact ⟨e,by omega,fun j v => g j (by omega)⟩
+    · obtain ⟨e,c,g⟩ := ih (i+1) a (k-1) (by omega) l (by omega)
+      have r := g i (by omega)
+      have v : (D i &&& H) % 127 = 1 := unit ⟨i,by omega⟩
+      rw [show x = 2*a+1 by unfold a;omega,mul_add,mul_one,w,add_comm _ (D i),
+        masked r, Nat.add_mod, v, e,show k = k-1+1 by omega,Packed.odd]
+      refine ⟨?_,by omega,?_⟩
+      · rw [Nat.add_sub_cancel,Nat.mod_eq_of_lt (by omega : 1 + tally (k-1) a < 127),add_comm]
+      intro j f
+      rw [disj r,Nat.and_or_distrib_left,apart f (by omega),g j (by omega),Nat.zero_or]
+
+theorem exactCount {x : ℕ} (b : x < 2^66) : count x = tally 66 x := by
+  simpa [D,count] using (digits 66 0 x 66 (by decide) b le_rfl).1
+
+def budget (n U V : ℕ) (c : Cut) :=
+  31 - (2*n + count (U &&& c.key) + count (V &&& c.key))
+
+theorem budget_eq (n U V : ℕ) (c : Cut) : budget n U V c = room n U V c := by
+  obtain ⟨_,_,_,l,_⟩ := c.spec
+  rw [budget,exactCount (Nat.and_lt_two_pow U l),exactCount (Nat.and_lt_two_pow V l),Quota.room]
+end Pop41
+
+def spare (n U V : ℕ) (c : Cut) := Pop41.budget n U V c
+theorem spare_eq (n V : ℕ) (c : Cut) (U : Pattern) : spare n (num U) V c = Quota.room n (num U) V c :=
+  Pop41.budget_eq _ _ _ _
+
+section
+
+variable {P : Col → Pattern} {K : List ℕ} {n r z : ℕ} {s : Load}
+theorem eqUsed (n b : ℕ) (c : Cut) (ph : feasible P)
+    (va : within (univ.image P) K) (d : K.Nodup) :
+    spare n (used K) b c = Quota.room n (used K) b c := by
+  obtain ⟨S,e,_⟩ := c.spec
+  obtain ⟨U,_,_,_,k,_⟩ := Adaptive.exposure (.inr e) ph va d
+  rw [k,spare_eq]
+end
+def narrowBy (n U V m : ℕ) (c : Cut) :=
+  let r := spare n U V c
+  if r = 0 then 0 else if r > 2 then m else
+    m ^^^ (m &&& (if r = 1 then c.three else c.four))
+
+theorem mono (x k l : ℕ) (h : k ≤ l) : tally k x ≤ tally l x := by
+  induction h with
+  | refl => exact le_rfl
+  | step h ih => exact ih.trans ((clip _ x).le.trans (min_le_right _ _))
+
+variable {P : Col → Pattern} {K : List ℕ} {n m i : ℕ}
+theorem save (c : Cut) (h : feasible P) (v : within (univ.image P) K)
+    (d : K.Nodup) (t : K.length+n = 11) (j : i < 1776)
+    (u : column i ∈ (univ.image P).image num) (o : column i ∉ K)
+    (e : m.testBit i = true) :
+    (narrowBy n (used K) (both K) m c).testBit i = true := by
+  obtain ⟨S,s,a1,a2,a3,a4⟩ := c.spec
+  have r := Adaptive.remaining (.inr s) h v d u o
+  rw [Adaptive.measured,Adaptive.measured,Adaptive.unitCost,s,← a1] at r
+  have b0 := mono (column i &&& c.key) 4 66 (by decide)
+  have f := Plane.full i j a2
+  rw [Nat.and_comm c.key] at f
+  have cap : 1 ≤ room n (used K) (both K) c ∧
+      tally 4 (column i &&& c.key) < room n (used K) (both K) c + 2 := by
+    unfold room
+    omega
+  rw [narrowBy,eqUsed _ _ _ h v d]
+  split
+  · omega
+  split
+  · exact e
+  rw [Nat.testBit_xor,Nat.testBit_and,e]
+  split
+  · have w := f.2.2.1
+    rw [a3,show (layers 66 0 c.key).three.testBit i = false by
+      apply Bool.eq_false_iff.mpr;intro hh;have := w.mp hh;omega]
+    rfl
+  · have w := f.2.2.2
+    rw [a4,show (layers 66 0 c.key).four.testBit i = false by
+      apply Bool.eq_false_iff.mpr;intro hh;have := w.mp hh;omega]
+    rfl
+
+variable (table : ℕ → Cut)
+def prune (n U V : ℕ) : ℕ → ℕ → ℕ → ℕ
+  | 0,m,_ => m
+  | k+1,m,q => prune n U V k (narrowBy n U V m (table (q%512))) (q/512)
+
+theorem safe (k q : ℕ) (h : feasible P) (v : within (univ.image P) K)
+    (d : K.Nodup) (t : K.length+n = 11) (j : i < 1776)
+    (u : column i ∈ (univ.image P).image num) (o : column i ∉ K)
+    (e : m.testBit i = true) :
+    (prune table n (used K) (both K) k m q).testBit i = true := by
+  induction k generalizing m q with
+  | zero => exact e
+  | succ k ih => exact ih _ (save _ h v d t j u o e)
+end Quota
+
+end
+
+section
+-- FanCut
+open Packed Rows Plane Grid Finset
+namespace Quota
+def make (L : List Index) (w u v : ℕ) (h : L.Pairwise (· < ·) ∧ L.length = 6 ∧
+    w = keyOf L ∧ w < 2^66 ∧ u = (layers 66 0 w).three ∧ v = (layers 66 0 w).four) : Cut :=
+  ⟨w,u,v,L.toFinset,by
+    rw [List.toFinset_card_of_nodup (h.1.imp (fun t => ne_of_lt t)),h.2.1],
+    h.2.2.1.trans (key_correct L h.1),h.2.2.2⟩
+end Quota
+
+end
+
+section
+-- BookFast
 open Packed Rows Plane Finset
 namespace Quota
 set_option maxHeartbeats 2000000
@@ -467,3 +1024,5 @@ def page460 : Cut := make [0, 6, 8, 9, 10, 11] 0x3a0e8341410008000 0xfff000fffa0
 def page461 : Cut := make [0, 7, 8, 9, 10, 11] 0x3c0f0381810200000 0xffffff00053035035050a0ffff000ff05b05b00fcc3ffffff00f00c30555028fffffffff00000fff550fc0fff5ff3555af0311000fccfdefdeffffbb3f30c3000ccf24f24fffa88000ad34ccd9d1cd9d1fa2800aa8d3c4808d3c480000000000f01080000080008000000f44141400005050000000003f0003e80000000030008800101280010128005d03f5744bf36dd8b54987cfd77f2ff571daa2def71740fd5d12fcdb762d5261f3f5dfcbfd5c76a8b7bdcb2cfeb0beffa0c0c30000aaeb4343fea689a38800000000501040000000000c0000202000000000002800 0x5ff53f0000303103100000f0ff00033003003000003ff055500300410000000ffcfff3bb00000333000000fc000f31100f00000005cc49e49e3333330f0000000cc524524f7700000001040440d1440d1f00000aa0118080011808000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005902f03403a24800a00006cc54672fa57112028ce01640bc0d00e89200280001b31519cbe95c4480a3380820fc30000fa0c0c00000aae84043fea689a0000000000000000000000000000000000000000000000000 (by decide +kernel)
 def book (i : ℕ) : Cut := (if i < 231 then (if i < 115 then (if i < 57 then (if i < 28 then (if i < 14 then (if i < 7 then (if i < 3 then (if i < 1 then page0 else (if i < 2 then page1 else page2)) else (if i < 5 then (if i < 4 then page3 else page4) else (if i < 6 then page5 else page6))) else (if i < 10 then (if i < 8 then page7 else (if i < 9 then page8 else page9)) else (if i < 12 then (if i < 11 then page10 else page11) else (if i < 13 then page12 else page13)))) else (if i < 21 then (if i < 17 then (if i < 15 then page14 else (if i < 16 then page15 else page16)) else (if i < 19 then (if i < 18 then page17 else page18) else (if i < 20 then page19 else page20))) else (if i < 24 then (if i < 22 then page21 else (if i < 23 then page22 else page23)) else (if i < 26 then (if i < 25 then page24 else page25) else (if i < 27 then page26 else page27))))) else (if i < 42 then (if i < 35 then (if i < 31 then (if i < 29 then page28 else (if i < 30 then page29 else page30)) else (if i < 33 then (if i < 32 then page31 else page32) else (if i < 34 then page33 else page34))) else (if i < 38 then (if i < 36 then page35 else (if i < 37 then page36 else page37)) else (if i < 40 then (if i < 39 then page38 else page39) else (if i < 41 then page40 else page41)))) else (if i < 49 then (if i < 45 then (if i < 43 then page42 else (if i < 44 then page43 else page44)) else (if i < 47 then (if i < 46 then page45 else page46) else (if i < 48 then page47 else page48))) else (if i < 53 then (if i < 51 then (if i < 50 then page49 else page50) else (if i < 52 then page51 else page52)) else (if i < 55 then (if i < 54 then page53 else page54) else (if i < 56 then page55 else page56)))))) else (if i < 86 then (if i < 71 then (if i < 64 then (if i < 60 then (if i < 58 then page57 else (if i < 59 then page58 else page59)) else (if i < 62 then (if i < 61 then page60 else page61) else (if i < 63 then page62 else page63))) else (if i < 67 then (if i < 65 then page64 else (if i < 66 then page65 else page66)) else (if i < 69 then (if i < 68 then page67 else page68) else (if i < 70 then page69 else page70)))) else (if i < 78 then (if i < 74 then (if i < 72 then page71 else (if i < 73 then page72 else page73)) else (if i < 76 then (if i < 75 then page74 else page75) else (if i < 77 then page76 else page77))) else (if i < 82 then (if i < 80 then (if i < 79 then page78 else page79) else (if i < 81 then page80 else page81)) else (if i < 84 then (if i < 83 then page82 else page83) else (if i < 85 then page84 else page85))))) else (if i < 100 then (if i < 93 then (if i < 89 then (if i < 87 then page86 else (if i < 88 then page87 else page88)) else (if i < 91 then (if i < 90 then page89 else page90) else (if i < 92 then page91 else page92))) else (if i < 96 then (if i < 94 then page93 else (if i < 95 then page94 else page95)) else (if i < 98 then (if i < 97 then page96 else page97) else (if i < 99 then page98 else page99)))) else (if i < 107 then (if i < 103 then (if i < 101 then page100 else (if i < 102 then page101 else page102)) else (if i < 105 then (if i < 104 then page103 else page104) else (if i < 106 then page105 else page106))) else (if i < 111 then (if i < 109 then (if i < 108 then page107 else page108) else (if i < 110 then page109 else page110)) else (if i < 113 then (if i < 112 then page111 else page112) else (if i < 114 then page113 else page114))))))) else (if i < 173 then (if i < 144 then (if i < 129 then (if i < 122 then (if i < 118 then (if i < 116 then page115 else (if i < 117 then page116 else page117)) else (if i < 120 then (if i < 119 then page118 else page119) else (if i < 121 then page120 else page121))) else (if i < 125 then (if i < 123 then page122 else (if i < 124 then page123 else page124)) else (if i < 127 then (if i < 126 then page125 else page126) else (if i < 128 then page127 else page128)))) else (if i < 136 then (if i < 132 then (if i < 130 then page129 else (if i < 131 then page130 else page131)) else (if i < 134 then (if i < 133 then page132 else page133) else (if i < 135 then page134 else page135))) else (if i < 140 then (if i < 138 then (if i < 137 then page136 else page137) else (if i < 139 then page138 else page139)) else (if i < 142 then (if i < 141 then page140 else page141) else (if i < 143 then page142 else page143))))) else (if i < 158 then (if i < 151 then (if i < 147 then (if i < 145 then page144 else (if i < 146 then page145 else page146)) else (if i < 149 then (if i < 148 then page147 else page148) else (if i < 150 then page149 else page150))) else (if i < 154 then (if i < 152 then page151 else (if i < 153 then page152 else page153)) else (if i < 156 then (if i < 155 then page154 else page155) else (if i < 157 then page156 else page157)))) else (if i < 165 then (if i < 161 then (if i < 159 then page158 else (if i < 160 then page159 else page160)) else (if i < 163 then (if i < 162 then page161 else page162) else (if i < 164 then page163 else page164))) else (if i < 169 then (if i < 167 then (if i < 166 then page165 else page166) else (if i < 168 then page167 else page168)) else (if i < 171 then (if i < 170 then page169 else page170) else (if i < 172 then page171 else page172)))))) else (if i < 202 then (if i < 187 then (if i < 180 then (if i < 176 then (if i < 174 then page173 else (if i < 175 then page174 else page175)) else (if i < 178 then (if i < 177 then page176 else page177) else (if i < 179 then page178 else page179))) else (if i < 183 then (if i < 181 then page180 else (if i < 182 then page181 else page182)) else (if i < 185 then (if i < 184 then page183 else page184) else (if i < 186 then page185 else page186)))) else (if i < 194 then (if i < 190 then (if i < 188 then page187 else (if i < 189 then page188 else page189)) else (if i < 192 then (if i < 191 then page190 else page191) else (if i < 193 then page192 else page193))) else (if i < 198 then (if i < 196 then (if i < 195 then page194 else page195) else (if i < 197 then page196 else page197)) else (if i < 200 then (if i < 199 then page198 else page199) else (if i < 201 then page200 else page201))))) else (if i < 216 then (if i < 209 then (if i < 205 then (if i < 203 then page202 else (if i < 204 then page203 else page204)) else (if i < 207 then (if i < 206 then page205 else page206) else (if i < 208 then page207 else page208))) else (if i < 212 then (if i < 210 then page209 else (if i < 211 then page210 else page211)) else (if i < 214 then (if i < 213 then page212 else page213) else (if i < 215 then page214 else page215)))) else (if i < 223 then (if i < 219 then (if i < 217 then page216 else (if i < 218 then page217 else page218)) else (if i < 221 then (if i < 220 then page219 else page220) else (if i < 222 then page221 else page222))) else (if i < 227 then (if i < 225 then (if i < 224 then page223 else page224) else (if i < 226 then page225 else page226)) else (if i < 229 then (if i < 228 then page227 else page228) else (if i < 230 then page229 else page230)))))))) else (if i < 346 then (if i < 288 then (if i < 259 then (if i < 245 then (if i < 238 then (if i < 234 then (if i < 232 then page231 else (if i < 233 then page232 else page233)) else (if i < 236 then (if i < 235 then page234 else page235) else (if i < 237 then page236 else page237))) else (if i < 241 then (if i < 239 then page238 else (if i < 240 then page239 else page240)) else (if i < 243 then (if i < 242 then page241 else page242) else (if i < 244 then page243 else page244)))) else (if i < 252 then (if i < 248 then (if i < 246 then page245 else (if i < 247 then page246 else page247)) else (if i < 250 then (if i < 249 then page248 else page249) else (if i < 251 then page250 else page251))) else (if i < 255 then (if i < 253 then page252 else (if i < 254 then page253 else page254)) else (if i < 257 then (if i < 256 then page255 else page256) else (if i < 258 then page257 else page258))))) else (if i < 273 then (if i < 266 then (if i < 262 then (if i < 260 then page259 else (if i < 261 then page260 else page261)) else (if i < 264 then (if i < 263 then page262 else page263) else (if i < 265 then page264 else page265))) else (if i < 269 then (if i < 267 then page266 else (if i < 268 then page267 else page268)) else (if i < 271 then (if i < 270 then page269 else page270) else (if i < 272 then page271 else page272)))) else (if i < 280 then (if i < 276 then (if i < 274 then page273 else (if i < 275 then page274 else page275)) else (if i < 278 then (if i < 277 then page276 else page277) else (if i < 279 then page278 else page279))) else (if i < 284 then (if i < 282 then (if i < 281 then page280 else page281) else (if i < 283 then page282 else page283)) else (if i < 286 then (if i < 285 then page284 else page285) else (if i < 287 then page286 else page287)))))) else (if i < 317 then (if i < 302 then (if i < 295 then (if i < 291 then (if i < 289 then page288 else (if i < 290 then page289 else page290)) else (if i < 293 then (if i < 292 then page291 else page292) else (if i < 294 then page293 else page294))) else (if i < 298 then (if i < 296 then page295 else (if i < 297 then page296 else page297)) else (if i < 300 then (if i < 299 then page298 else page299) else (if i < 301 then page300 else page301)))) else (if i < 309 then (if i < 305 then (if i < 303 then page302 else (if i < 304 then page303 else page304)) else (if i < 307 then (if i < 306 then page305 else page306) else (if i < 308 then page307 else page308))) else (if i < 313 then (if i < 311 then (if i < 310 then page309 else page310) else (if i < 312 then page311 else page312)) else (if i < 315 then (if i < 314 then page313 else page314) else (if i < 316 then page315 else page316))))) else (if i < 331 then (if i < 324 then (if i < 320 then (if i < 318 then page317 else (if i < 319 then page318 else page319)) else (if i < 322 then (if i < 321 then page320 else page321) else (if i < 323 then page322 else page323))) else (if i < 327 then (if i < 325 then page324 else (if i < 326 then page325 else page326)) else (if i < 329 then (if i < 328 then page327 else page328) else (if i < 330 then page329 else page330)))) else (if i < 338 then (if i < 334 then (if i < 332 then page331 else (if i < 333 then page332 else page333)) else (if i < 336 then (if i < 335 then page334 else page335) else (if i < 337 then page336 else page337))) else (if i < 342 then (if i < 340 then (if i < 339 then page338 else page339) else (if i < 341 then page340 else page341)) else (if i < 344 then (if i < 343 then page342 else page343) else (if i < 345 then page344 else page345))))))) else (if i < 404 then (if i < 375 then (if i < 360 then (if i < 353 then (if i < 349 then (if i < 347 then page346 else (if i < 348 then page347 else page348)) else (if i < 351 then (if i < 350 then page349 else page350) else (if i < 352 then page351 else page352))) else (if i < 356 then (if i < 354 then page353 else (if i < 355 then page354 else page355)) else (if i < 358 then (if i < 357 then page356 else page357) else (if i < 359 then page358 else page359)))) else (if i < 367 then (if i < 363 then (if i < 361 then page360 else (if i < 362 then page361 else page362)) else (if i < 365 then (if i < 364 then page363 else page364) else (if i < 366 then page365 else page366))) else (if i < 371 then (if i < 369 then (if i < 368 then page367 else page368) else (if i < 370 then page369 else page370)) else (if i < 373 then (if i < 372 then page371 else page372) else (if i < 374 then page373 else page374))))) else (if i < 389 then (if i < 382 then (if i < 378 then (if i < 376 then page375 else (if i < 377 then page376 else page377)) else (if i < 380 then (if i < 379 then page378 else page379) else (if i < 381 then page380 else page381))) else (if i < 385 then (if i < 383 then page382 else (if i < 384 then page383 else page384)) else (if i < 387 then (if i < 386 then page385 else page386) else (if i < 388 then page387 else page388)))) else (if i < 396 then (if i < 392 then (if i < 390 then page389 else (if i < 391 then page390 else page391)) else (if i < 394 then (if i < 393 then page392 else page393) else (if i < 395 then page394 else page395))) else (if i < 400 then (if i < 398 then (if i < 397 then page396 else page397) else (if i < 399 then page398 else page399)) else (if i < 402 then (if i < 401 then page400 else page401) else (if i < 403 then page402 else page403)))))) else (if i < 433 then (if i < 418 then (if i < 411 then (if i < 407 then (if i < 405 then page404 else (if i < 406 then page405 else page406)) else (if i < 409 then (if i < 408 then page407 else page408) else (if i < 410 then page409 else page410))) else (if i < 414 then (if i < 412 then page411 else (if i < 413 then page412 else page413)) else (if i < 416 then (if i < 415 then page414 else page415) else (if i < 417 then page416 else page417)))) else (if i < 425 then (if i < 421 then (if i < 419 then page418 else (if i < 420 then page419 else page420)) else (if i < 423 then (if i < 422 then page421 else page422) else (if i < 424 then page423 else page424))) else (if i < 429 then (if i < 427 then (if i < 426 then page425 else page426) else (if i < 428 then page427 else page428)) else (if i < 431 then (if i < 430 then page429 else page430) else (if i < 432 then page431 else page432))))) else (if i < 447 then (if i < 440 then (if i < 436 then (if i < 434 then page433 else (if i < 435 then page434 else page435)) else (if i < 438 then (if i < 437 then page436 else page437) else (if i < 439 then page438 else page439))) else (if i < 443 then (if i < 441 then page440 else (if i < 442 then page441 else page442)) else (if i < 445 then (if i < 444 then page443 else page444) else (if i < 446 then page445 else page446)))) else (if i < 454 then (if i < 450 then (if i < 448 then page447 else (if i < 449 then page448 else page449)) else (if i < 452 then (if i < 451 then page450 else page451) else (if i < 453 then page452 else page453))) else (if i < 458 then (if i < 456 then (if i < 455 then page454 else page455) else (if i < 457 then page456 else page457)) else (if i < 460 then (if i < 459 then page458 else page459) else (if i < 461 then page460 else page461)))))))))
 end Quota
+
+end

@@ -1,5 +1,570 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import ComparatorSolution.Gate21
+import ComparatorSolution.Normalize
+import ComparatorSolution.Pool
+
+section
+-- OddAnchor
+open Boundless.Problems.Curated.ArmstrongCodeFourThree Finset
+namespace Rows
+variable {C : Finset Word}
+
+def link (C : Finset Word) (i j : Col) : ℕ := extra C i j % 2
+def paths (C : Finset Word) (i j : Col) : ℕ :=
+  ∑ k, link C i k * link C j k
+
+theorem twiceCount (f : Col → Col → ℕ) (sym : ∀ i j, f i j = f j i)
+    (zero : ∀ i, f i i = 0) : ∃ r, (∑ i, ∑ j, f i j) = 2*r := by
+  let g (i j : Col) := if i < j then f i j else 0
+  have e (i j) : f i j = g i j + g j i := by
+    rcases lt_trichotomy i j with h|h|h
+    · simp [g,h,not_lt.mpr h.le]
+    · subst j
+      simp [g,zero]
+    · simp [g,h,not_lt.mpr h.le,sym i j]
+  refine ⟨∑ i, ∑ j, g i j, ?_⟩
+  simp_rw [e,sum_add_distrib]
+  rw [sum_comm (f:=fun i j => g j i),two_mul]
+
+theorem pathSum (h : IsArmstrong C) (m : C.card = 12) (i : Col) :
+    ∑ j, paths C i j = 2 * ∑ j, link C i j := by
+  unfold paths
+  rw [sum_comm,mul_sum]
+  apply sum_congr rfl
+  intro k _
+  rw [← mul_sum,mul_comm (link C i k)]
+  by_cases e : link C i k = 0
+  · simp [e]
+  have d : extra C k i = 1 := by
+    have l := single_le_sum (f:=extra C k) (fun _ _ => Nat.zero_le _) (mem_univ i)
+    rw [extraSum h m] at l
+    rw [link,symmetric] at e
+    omega
+  congr 1
+  refine Eq.trans ?_ (extraSum h m k)
+  apply sum_congr rfl
+  intro j _
+  rw [link,symmetric]
+  by_cases q : j = i
+  · rw [q,d]
+  have r := extraSum h m k
+  rw [← sum_erase_add _ _ (mem_univ i),d] at r
+  have a := single_le_sum (f:=extra C k) (fun _ _ => Nat.zero_le _)
+    (mem_erase.mpr ⟨q,mem_univ j⟩)
+  omega
+
+theorem oddPath (h : IsArmstrong C) (m : C.card = 12) :
+    ∃ b z, b ≠ z ∧ paths C b z % 2 = 1 := by
+  by_contra! q
+  let g (i j : Col) := if i = j then 0 else paths C i j / 2
+  have sym (i j) : paths C i j = paths C j i := by
+    unfold paths
+    apply sum_congr rfl
+    exact fun k _ => Nat.mul_comm _ _
+  obtain ⟨a,ha⟩ := twiceCount g (by intro i j; simp only [g,sym i j,eq_comm (a:=i) (b:=j)])
+    (by intro i; simp [g])
+  obtain ⟨d,hd⟩ := twiceCount (fun i j => extra C i j / 2)
+    (by intro i j; rw [symmetric]) (by intro i; simp [extra])
+  have t (i) : (∑ j, link C i j) + 2 * (∑ j, extra C i j / 2) = 2 := by
+    refine Eq.trans ?_ (extraSum h m i)
+    rw [mul_sum,← sum_add_distrib]
+    apply sum_congr rfl
+    intro j _
+    unfold link
+    omega
+  have f (i) : (∑ j, link C i j) = 2 * ∑ j, g i j := by
+    have e (j) : paths C i j = (if j = i then paths C i i else 0) + 2 * g i j := by
+      by_cases ne : i = j
+      · subst j
+        simp [g]
+      simp only [g,ite_eq_right (Ne.symm ne),zero_add,ite_eq_right ne]
+      have := q i j ne
+      omega
+    have u := pathSum h m i
+    rw [sum_congr rfl (fun j _ => e j),sum_add_distrib,← mul_sum] at u
+    have w : paths C i i = ∑ j, link C i j := by
+      apply sum_congr rfl
+      intro j _
+      rcases (show link C i j = 0 ∨ link C i j = 1 by unfold link; omega) with p|p <;> simp [p]
+    simp only [sum_ite_eq',mem_univ,ite_true,w] at u
+    omega
+  have e := sum_congr (s₁:=univ) rfl (fun i _ => t i)
+  simp only [f,sum_add_distrib,← mul_sum,ha,hd,sum_const,card_univ,smul_eq_mul] at e
+  have c : Fintype.card Col = 11 := by simp [Col]
+  omega
+
+theorem tightAnchor (h : IsArmstrong C) (m : C.card = 12) :
+    ∃ b z a : Col, b ≠ z ∧ b ≠ a ∧ z ≠ a ∧ overlap C b a = 2 ∧ overlap C z a = 2 ∧
+      ∀ j : Col, j ≠ a → j ≠ b → j ≠ z → overlap C b j = 2 → overlap C z j ≠ 2 := by
+  obtain ⟨b,z,bz,p⟩ := oddPath h m
+  have lim : paths C b z ≤ 2 := by
+    refine le_trans ?_ (extraSum h m b).le
+    apply sum_le_sum
+    intro i _
+    refine le_trans (Nat.mul_le_mul_left (link C b i) (show link C z i ≤ 1 by unfold link;omega)) ?_
+    rw [mul_one]
+    exact Nat.mod_le _ _
+  have one : ∑ k, link C b k * link C z k = 1 := by change paths C b z = 1;omega
+  obtain ⟨a,ha,t⟩ := exists_ne_zero_of_sum_ne_zero (by rw [one];decide :
+    ∑ k, link C b k * link C z k ≠ 0)
+  have d (i : Col) (ne : link C i a ≠ 0) : i ≠ a ∧ overlap C i a = 2 := by
+    have y := single_le_sum (f:=extra C i) (fun _ _ => Nat.zero_le _) (mem_univ a)
+    rw [extraSum h m] at y
+    rw [link,extra] at ne
+    rw [extra] at y
+    by_cases r : a = i
+    · simp [r] at ne
+    rw [ite_eq_right r] at ne y
+    exact ⟨Ne.symm r,by omega⟩
+  obtain ⟨ba,x⟩ := d b (left_ne_zero_of_mul t)
+  obtain ⟨za,y⟩ := d z (right_ne_zero_of_mul t)
+  refine ⟨b,z,a,bz,ba,za,x,y,?_⟩
+  intro j ja jb jz bj zj
+  rw [← sum_erase_add _ _ ha] at one
+  have e := single_le_sum (f:=fun k => link C b k * link C z k) (fun _ _ => Nat.zero_le _)
+    (mem_erase.mpr ⟨ja,mem_univ j⟩)
+  have w : link C b j * link C z j = 1 := by simp [link,extra,jb,jz,bj,zj]
+  omega
+
+def cleanTurn (C : Finset Word) (a b z : Col) : Prop :=
+  ∀ j, j ≠ a → j ≠ b → j ≠ z → overlap C b j = 2 → overlap C z j ≠ 2
+
+theorem rotateTurn (h : IsArmstrong C) (m : C.card = 12)
+    {a b z y : Col} (ab : a ≠ b) (az : a ≠ z) (bz : b ≠ z)
+    (ya : y ≠ a) (yb : y ≠ b) (yz : y ≠ z)
+    (x : overlap C a b = 2) (w : overlap C a z = 2)
+    (good : cleanTurn C a b z) (by2 : overlap C b y = 2) :
+    cleanTurn C b a y := by
+  intro j jb ja jy aj yj
+  have e := rest h m ab x
+  have mem : z ∈ (univ.erase a).erase b := by simp [Ne.symm az,Ne.symm bz]
+  rw [← sum_erase_add _ _ mem,extra,ite_eq_right (Ne.symm az),w] at e
+  by_cases jz : j = z
+  · subst j
+    apply good y ya yb yz by2
+    rw [overlap,inter_comm,← overlap,yj]
+  have k := single_le_sum (f:=extra C a) (fun _ _ => Nat.zero_le _)
+    (show j ∈ ((univ.erase a).erase b).erase z by simp [jb,ja,jz])
+  rw [extra,ite_eq_right ja,aj] at k
+  omega
+
+end Rows
+
+end
+
+section
+-- Turn27
+open Boundless.Problems.Curated.ArmstrongCodeFourThree Finset Rows
+namespace Turn27
+variable {C : Finset Word} {a b z : Col}
+
+structure Hinge (C : Finset Word) (a b z : Col) : Prop where
+  ab : a ≠ b
+  az : a ≠ z
+  bz : b ≠ z
+  first : overlap C a b = 2
+  second : overlap C a z = 2
+  clean : cleanTurn C a b z
+
+theorem mirror (s : Hinge C a b z) : Hinge C a z b := by
+  refine ⟨s.az,s.ab,s.bz.symm,s.second,s.first,?_⟩
+  intro j ja jz jb zj bj
+  exact s.clean j ja jb jz bj zj
+
+theorem pivot (h : IsArmstrong C) (m : C.card=12) (s : Hinge C a b z)
+    {y : Col} (ya : y≠a) (yb : y≠b) (yz : y≠z)
+    (e : overlap C b y=2) : Hinge C b a y := by
+  refine ⟨s.ab.symm,yb.symm,ya.symm,?_,e,
+    rotateTurn h m s.ab s.az s.bz ya yb yz s.first s.second s.clean e⟩
+  rw [overlap,inter_comm,← overlap,s.first]
+
+theorem minimum (h : IsArmstrong C) (m : C.card=12) (score : Col → Col → Col → ℕ) :
+    ∃ a b z, Hinge C a b z ∧
+      (∀ i j k, Hinge C i j k → score a b z ≤ score i j k) ∧
+      ∀ y, y≠a → y≠b → y≠z →
+        (overlap C b y=2 → score a b z ≤ score b a y ∧ overlap C z y ≠ 2) ∧
+        (overlap C z y=2 → score a b z ≤ score z a y ∧ overlap C b y ≠ 2) := by
+  classical
+  let good (n : ℕ) := ∃ a b z, Hinge C a b z ∧ score a b z=n
+  have ex : ∃ n, good n := by
+    obtain ⟨b,z,a,bz,ba,za,x,w,c⟩ := tightAnchor h m
+    refine ⟨_,a,b,z,⟨ba.symm,za.symm,bz,?_,?_,c⟩,rfl⟩
+    · rw [overlap,inter_comm,← overlap,x]
+    · rw [overlap,inter_comm,← overlap,w]
+  obtain ⟨a,b,z,s,e⟩ := Nat.find_spec ex
+  have mn (i j k : Col) (t : Hinge C i j k) : score a b z ≤ score i j k := by
+    rw [e]
+    exact Nat.find_min' ex ⟨i,j,k,t,rfl⟩
+  refine ⟨a,b,z,s,mn,?_⟩
+  intro y ya yb yz
+  exact ⟨fun f => ⟨mn _ _ _ (pivot h m s ya yb yz f),s.clean y ya yb yz f⟩,
+      fun f => ⟨mn _ _ _ (pivot h m (mirror s) ya yz yb f),(mirror s).clean y ya yz yb f⟩⟩
+end Turn27
+
+end
+
+section
+-- Mark21
+open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer
+namespace Mark21
+variable {C : Finset Word} {i j k y : Col}
+
+structure Link (C : Finset Word) (i j : Col) : Prop where
+  ne : i ≠ j
+  two : overlap C i j = 2
+
+theorem flip (e : Link C i j) : Link C j i :=
+  ⟨e.ne.symm,by rw [overlap,inter_comm,← overlap,e.two]⟩
+
+def Mark (C : Finset Word) (i : Col) : Prop :=
+  ∀ ⦃j k y⦄, Link C i j → Link C i k → j ≠ k → y ≠ i → Link C j y → Link C k y → False
+
+theorem degree (h : IsArmstrong C) (m : C.card = 12)
+    (a : Link C i j) (b : Link C i k) (jk : j ≠ k) (c : Link C i y) : y=j ∨ y=k := by
+  by_contra! q
+  have r := Rows.rest h m a.ne a.two
+  have t : k ∈ (univ.erase i).erase j := by simp [jk.symm,b.ne.symm]
+  rw [← sum_erase_add _ _ t,extra,ite_eq_right b.ne.symm,b.two] at r
+  have v := single_le_sum (f:=extra C i) (fun _ _ => Nat.zero_le _)
+    (show y ∈ ((univ.erase i).erase j).erase k by simp [q.1,q.2,c.ne.symm])
+  rw [extra,ite_eq_right c.ne.symm,c.two] at v
+  omega
+
+theorem inheritMark (h : IsArmstrong C) (m : C.card = 12)
+    (a : Link C i j) (p : Mark C i) : Mark C j := by
+  intro u v t b c uv tj d e
+  rcases degree h m b c uv (flip a) with rfl|rfl
+  · exact p a d tj.symm uv.symm c (flip e)
+  · exact p a e tj.symm uv b (flip d)
+
+theorem marked (h : IsArmstrong C) (m : C.card = 12) :
+    ∃ i j k, Link C i j ∧ Link C i k ∧ j ≠ k ∧ Mark C i := by
+  obtain ⟨b,z,a,bz,ba,za,x,w,c⟩ := tightAnchor h m
+  have x' := flip (show Link C b a from ⟨ba,x⟩)
+  have w' := flip (show Link C z a from ⟨za,w⟩)
+  refine ⟨a,b,z,x',w',bz,?_⟩
+  intro u v t l r uv ta d e
+  rcases degree h m x' w' bz l with rfl|rfl <;>
+    rcases degree h m x' w' bz r with eq|eq
+  · exact uv eq.symm
+  · subst v
+    exact c t ta d.ne.symm e.ne.symm d.two e.two
+  · subst v
+    exact c t ta e.ne.symm d.ne.symm e.two d.two
+  · exact uv eq.symm
+
+def name (f : Col → Label) (i : Col) := num (eqPairs (f i))
+
+structure Model (C : Finset Word) (f : Col → Label) : Prop where
+  table : goodTable f
+  agree : ∀ i j, overlap C i j = meet (f i) (f j)
+
+def Hit (C : Finset Word) (f : Col → Label) (n : ℕ) :=
+  ∃ i, Mark C i ∧ name f i = n
+
+def Rep (C : Finset Word) (z : ℕ) := ∃ f, Model C f ∧ Hit C f Slice.a ∧ Hit C f Slice.b ∧ Hit C f z
+
+theorem move {f : Col → Label} (p : Equiv.Perm Index) (s : E)
+    (t : Hit C f (code p s)) : Hit C (rename p f) (code id s) := by
+  obtain ⟨i,d,e⟩ := t
+  have r := inj (labels (f i)) (tiny p s) (e.trans (Transfer.numeric p s).symm)
+  have j : send p (eqPairs (rename p f i)) = send p (patt s) :=
+    (renEdges p (Equiv.refl Sym) (f i)).trans r
+  have k : eqPairs (rename p f i) = patt s := Finset.map_injective _ j
+  exact ⟨i,d,(congrArg num k).trans (each s)⟩
+
+theorem route {L R : E} {z : ℕ} {ok : ℕ → Bool} {t : Pass}
+    (v : verify L R ok z t = true) (g : Rep C z) :
+    ∃ w, ok w = true ∧ Rep C w := by
+  simp only [verify,Bool.and_eq_true,beq_iff_eq,List.all_eq_true] at v
+  obtain ⟨⟨⟨⟨⟨⟨h,l⟩,r⟩,u⟩,x⟩,y⟩,w⟩ := v
+  have e : Function.LeftInverse (readAt t.fromRows) (readAt t.toRows) :=
+    fun i => h i (List.mem_finRange i)
+  let p := Equiv.ofBijective (readAt t.toRows) (Finite.injective_iff_bijective.mp e.injective)
+  obtain ⟨f,q,h1,h2,h3⟩ := g
+  have s (a : E) (v : among z (code p a) = true) : Hit C (rename p f) (code id a) := by
+    apply move
+    simp only [among,Bool.or_eq_true,beq_iff_eq] at v
+    rcases v with (k|k)|k
+    · rw [k];exact h1
+    · rw [k];exact h2
+    · rw [k];exact h3
+  have d : Model C (rename p f) := by
+    refine ⟨renGood p (fun _ => Equiv.refl _) _ q.table,?_⟩
+    intro i j
+    rw [rename,rename,renMeet,q.agree]
+  exact ⟨_,w,rename p f,d,l ▸ s L u,r ▸ s R x,s _ y⟩
+end Mark21
+
+end
+
+section
+-- Root21
+open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer
+open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer Mark21 Row16
+namespace Pick16
+variable {C : Finset Word} {i j : Col}
+def score (f : Label) := value 0 (num (eqPairs f)) + value 3 (num (eqPairs f))
+def Normal (C : Finset Word) (i j : Col) (t : Col → Label) :=
+  Model C t ∧ t i = first ∧ t j = second
+
+theorem keep {t : Col → Label} (g : Normal C i j t) (p : Equiv.Perm Index)
+    (d : ∀ r, first (p r) = first r ∧ second (p r) = second r) :
+    Normal C i j (rename p t) := by
+  refine ⟨⟨renGood p (fun _ => Equiv.refl _) _ g.1.table,?_⟩,?_,?_⟩
+  · intro a b
+    rw [rename,rename,renMeet,g.1.agree]
+  · unfold rename
+    rw [g.2.1]
+    exact funext fun r => (d r).1
+  · unfold rename
+    rw [g.2.2]
+    exact funext fun r => (d r).2
+
+theorem pick (k : Col) (h : ∃ t, Model C t ∧ t i = first ∧ t j = second) :
+    ∃ t, Model C t ∧ t i = first ∧ t j = second ∧ ordered (num (eqPairs (t k))) := by
+  classical
+  let Q (n : ℕ) := ∃ t, Normal C i j t ∧ score (t k) = n
+  have a : ∃ n, Q n := by
+    obtain ⟨t,u⟩ := h
+    exact ⟨_,t,u,rfl⟩
+  obtain ⟨t,u,v⟩ := Nat.find_spec a
+  have low (p : Equiv.Perm Index)
+      (d : ∀ r, first (p r) = first r ∧ second (p r) = second r)
+      (d0 : ∀ j ∈ hi, p j = j ∧ 0 < j ∧ p 0 < j)
+      (d3 : ∀ j ∈ hi, p j = j ∧ 3 < j ∧ p 3 < j) :
+      score (t k) ≤ value (p 0) (num (eqPairs (t k))) + value (p 3) (num (eqPairs (t k))) := by
+    rw [v,← action _ p 0 d0,← action _ p 3 d3]
+    exact Nat.find_min' a ⟨_,keep u p d,rfl⟩
+  refine ⟨t,u.1,u.2.1,u.2.2,?_,?_⟩
+  · have b := low (Equiv.swap 0 1) (by decide) (by decide) (by decide)
+    rw [score,Equiv.swap_apply_left,show (Equiv.swap (0 : Index) 1) 3 = 3 by decide] at b
+    exact Nat.le_of_add_le_add_right b
+  · have b := low (Equiv.swap 3 4) (by decide) (by decide) (by decide)
+    rw [score,Equiv.swap_apply_left,show (Equiv.swap (3 : Index) 4) 0 = 0 by decide] at b
+    exact Nat.le_of_add_le_add_left b
+end Pick16
+
+namespace Mark21
+variable {C : Finset Word} {f : Col → Label} {a b : Col}
+
+theorem normalize (g : Model C f) (d : Link C a b) :
+    ∃ t, Model C t ∧ t a = first ∧ t b = second := by
+  have h := g.table
+  have ab := d.ne
+  have x := (g.agree a b).symm.trans d.two
+  have r (i : Sym) := (margins (f a) (f b) i).trans (h.1 a i)
+  have s (j : Sym) : ∑ i, tab (f a) (f b) i j = 3 := by
+    rw [← h.1 b j,← margins (f b) (f a) j]
+    apply sum_congr rfl
+    intro i _
+    rw [tab,tab,inter_comm]
+  obtain ⟨u,v,t⟩ := shape _ r s ((meetFormula _ _).symm.trans x)
+  have m (i j : Sym) : tab first second i j =
+      tab (fun k => u.symm (f a k)) (fun k => v.symm (f b k)) i j := by
+    rw [← t i j]
+    simp only [tab,Equiv.symm_apply_eq]
+  obtain ⟨p,hp⟩ := pairAlign _ _ _ _ m
+  let q := fun i : Col => if i = a then u else v
+  have a0 : ren p (q a) (f a) = first := by
+    simp only [q,ite_true];exact funext fun i => (hp i).1
+  have b0 : ren p (q b) (f b) = second := by
+    simp only [q,ite_eq_right ab.symm];exact funext fun i => (hp i).2
+  exact ⟨_,⟨renGood p q f h,fun i j => (g.agree i j).trans
+    (renMeet p (q i) (q j) _ _).symm⟩,a0,b0⟩
+
+theorem start (h : IsArmstrong C) (m : C.card = 12) :
+    ∃ z ∈ Route.reps, Rep C z := by
+  obtain ⟨i,j,k,ij,ik,jk,mi⟩ := marked h m
+  obtain ⟨r,hr,_⟩ := number h m i
+  have g : Model C (fun j t => r t j) := ⟨toTable h m r hr,transportMeet r hr⟩
+  obtain ⟨t,s,x,y,ord⟩ := Pick16.pick k (normalize g ij)
+  let P := fun l => eqPairs (t l)
+  have ph : feasible P := (reprIff P).mpr ⟨t,s.table,fun _ => rfl⟩
+  have u := Rows.rest h m ij.ne.symm (flip ij).two
+  have l := single_le_sum (f:=extra C j) (fun _ _ => Nat.zero_le _)
+    (show k ∈ (univ.erase j).erase i by simp [ik.ne.symm,jk.symm])
+  rw [u,extra,ite_eq_right jk.symm,s.agree] at l
+  have dom : domainD (P k) := by
+    rw [domainD,← x,← y]
+    exact ⟨ph.1 k,(s.agree i k).symm.trans ik.two,ph.2.2 j k jk,
+      show meet (t j) (t k) ≤ 2 by omega,noThree ph i j k ij.ne ik.ne jk⟩
+  have test := (exactD (ph.1 k)).mpr dom
+  rw [Grid.anchors.1,Grid.anchors.2] at test
+  have a0 : name t i = Slice.a := by rw [name,x]; exact Grid.anchors.1
+  have b0 : name t j = Slice.b := by rw [name,y]; exact Grid.anchors.2
+  have p : Rep C (num (P k)) := ⟨t,s,⟨i,mi,a0⟩,⟨j,inheritMark h m ij mi,b0⟩,
+    k,inheritMark h m ik mi,rfl⟩
+  have v := Grid.covered Route.verified (ph.1 k)
+  rw [Ordered16.guardD,show testD Slice.a Slice.b (num (P k)) = true from test,
+    Bool.not_true,Bool.false_or,show decide (Row16.ordered (num (P k))) = true from decide_eq_true ord,
+    Bool.not_true,Bool.false_or] at v
+  obtain ⟨w,e,rw'⟩ := route v p
+  exact ⟨w,List.contains_iff_mem.mp e,rw'⟩
+
+theorem least (h : IsArmstrong C) (m : C.card = 12) (rank : ℕ → ℕ) :
+    ∃ z ∈ Route.reps, Rep C z ∧ ∀ w ∈ Route.reps, Rep C w → rank z ≤ rank w := by
+  classical
+  let Q (n : ℕ) := ∃ z ∈ Route.reps, Rep C z ∧ rank z = n
+  have e : ∃ n, Q n := by
+    obtain ⟨z,k,t⟩ := start h m
+    exact ⟨_,z,k,t,rfl⟩
+  obtain ⟨z,k,t,r⟩ := Nat.find_spec e
+  refine ⟨z,k,t,?_⟩
+  intro w i u
+  rw [r]
+  exact Nat.find_min' e ⟨w,i,u,rfl⟩
+end Mark21
+
+end
+
+section
+-- Step21
+open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer Slice
+namespace Mark21
+variable {C : Finset Word} {f : Col → Label} {z y d : ℕ}
+def adj (x y : ℕ) := x != y && tally 3 (x &&& y) == 2
+
+theorem adjacent {i j : Col} (h : Model C f) (e : adj (name f i) (name f j) = true) :
+    Link C i j := by
+  simp only [adj,Bool.and_eq_true,bne_iff_ne,beq_iff_eq] at e
+  refine ⟨fun eq => e.1 (congrArg _ eq),?_⟩
+  have u := e.2
+  rw [name,name,mask,Packed.size (sub (labels _))] at u
+  rw [h.agree,meet]
+  omega
+
+theorem pushHit (h : IsArmstrong C) (m : C.card = 12) (s : Model C f)
+    (u : Hit C f d) (v : hits f y) (e : adj d y = true) : Hit C f y := by
+  obtain ⟨i,t,rfl⟩ := u
+  obtain ⟨j,rfl⟩ := v
+  exact ⟨j,inheritMark h m (adjacent s e) t,rfl⟩
+
+theorem square (s : Model C f) (u : Hit C f a) (v : Hit C f b) (w : Hit C f z)
+    (hy : hits f y) (az : adj a z = true) (bz : b ≠ z) (ya : y ≠ a)
+    (by' : adj b y = true) (zy : adj z y = true) : False := by
+  have ab : adj a b = true := by decide
+  obtain ⟨i,t,x⟩ := u
+  obtain ⟨j,_,p⟩ := v
+  obtain ⟨k,_,rfl⟩ := w
+  obtain ⟨l,rfl⟩ := hy
+  rw [← x,← p] at ab
+  rw [← x] at az ya
+  rw [← p] at bz by'
+  exact t (adjacent s ab) (adjacent s az) (fun e => bz (congrArg _ e))
+    (fun e => ya (congrArg (name f) e)) (adjacent s by') (adjacent s zy)
+
+def via (d y : ℕ) (t : Pass) :=
+  let p := readAt t.toRows
+  let ok := fun x => x == a || x == d || x == y
+  (List.finRange 12).all (fun i => readAt t.fromRows (p i) == i) &&
+    ok (code p Route.L) && ok (code p Route.R) && ok (code p t.target)
+
+theorem shifted {t : Pass} (s : Model C f) (u : Hit C f a) (v : Hit C f d) (w : Hit C f y)
+    (e : via d y t = true) : Rep C (code id t.target) := by
+  simp only [via,Bool.and_eq_true,beq_iff_eq,List.all_eq_true] at e
+  obtain ⟨⟨⟨h,l⟩,r⟩,g⟩ := e
+  have q : Function.LeftInverse (readAt t.fromRows) (readAt t.toRows) :=
+    fun i => h i (List.mem_finRange i)
+  let p := Equiv.ofBijective (readAt t.toRows) (Finite.injective_iff_bijective.mp q.injective)
+  have take' (c : E) (k : (code p c == a || code p c == d || code p c == y) = true) :
+      Hit C (rename p f) (code id c) := by
+    apply move
+    simp only [Bool.or_eq_true,beq_iff_eq] at k
+    rcases k with (e|e)|e
+    · rw [e]; exact u
+    · rw [e]; exact v
+    · rw [e]; exact w
+  have t' : Model C (rename p f) := by
+    refine ⟨renGood p (fun _ => Equiv.refl _) _ s.table,?_⟩
+    intro i j
+    rw [rename,rename,renMeet,s.agree]
+  have hl : code id Route.L = a := by decide
+  have hr : code id Route.R = b := by decide
+  exact ⟨_,t',hl ▸ take' _ l,hr ▸ take' _ r,take' _ g⟩
+end Mark21
+
+end
+
+section
+-- Gate21
+open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer Slice
+namespace Mark21
+variable {C : Finset Word} {f : Col → Label} {z y : ℕ} {rank : ℕ → ℕ}
+
+structure Chosen (C : Finset Word) (rank : ℕ → ℕ) (f : Col → Label) (z : ℕ) : Prop where
+  arm : IsArmstrong C
+  card : C.card = 12
+  s : Model C f
+  u : Hit C f a
+  v : Hit C f b
+  w : Hit C f z
+  mem : z ∈ Route.reps
+  low : ∀ w ∈ Route.reps, Rep C w → rank z ≤ rank w
+
+theorem choose (g : Goal) (rank : ℕ → ℕ) :
+    ∃ C f z, Chosen C rank f z := by
+  obtain ⟨C,h,m⟩ := reduction.mp g
+  obtain ⟨z,r,⟨f,s,u,v,w⟩,l⟩ := least h m rank
+  exact ⟨C,f,z,h,m,s,u,v,w,r,l⟩
+
+inductive Cause where
+  | both
+  | side (right : Bool) (t : Pass)
+
+def check (rank : ℕ → ℕ) (z y : ℕ) : Cause → Bool
+  | .both => adj a z && b != z && y != a && adj b y && adj z y
+  | .side r t =>
+    let d := if r then z else b
+    let w := code id t.target
+    adj d y && via d y t && Route.reps.contains w && decide (rank w < rank z)
+
+theorem reject (c : Chosen C rank f z) (reason : Cause)
+    (e : check rank z y reason = true) : ¬ hits f y := by
+  intro h
+  cases reason with
+  | both =>
+    simp only [check,Bool.and_eq_true,bne_iff_ne] at e
+    exact square c.s c.u c.v c.w h e.1.1.1.1 e.1.1.1.2 e.1.1.2 e.1.2 e.2
+  | side r t =>
+    simp only [check,Bool.and_eq_true,List.contains_iff_mem,decide_eq_true_eq] at e
+    have u : Hit C f (if r then z else b) := by split;exact c.w;exact c.v
+    have v := pushHit c.arm c.card c.s u h e.1.1.1
+    exact (Nat.not_lt_of_ge (c.low _ e.1.2 (shifted c.s c.u u v e.1.1.2))) e.2
+
+def blocked (rank : ℕ → ℕ) (z : ℕ) : List (ℕ × Cause) → ℕ
+  | [] => 0
+  | (i,r)::l => if check rank z (Bank.column i) r then 2^i ||| blocked rank z l else 0
+
+def Absent (z : ℕ) (rank : ℕ → ℕ) (mask : ℕ) :=
+  ∀ C f, Chosen C rank f z → ∀ i, mask.testBit i = true → ¬ hits f (Bank.column i)
+
+theorem sound (l : List (ℕ × Cause)) {n : ℕ} (e : blocked rank z l = n) :
+    Absent z rank n := by
+  subst n
+  intro C f c i
+  induction l with
+  | nil => simp [blocked]
+  | cons t l ih =>
+    obtain ⟨j,r⟩ := t
+    rw [blocked]
+    split
+    next q =>
+      rw [Nat.testBit_or,Bool.or_eq_true,Nat.testBit_two_pow,decide_eq_true_eq]
+      rintro (rfl|h)
+      · exact reject c r q
+      · exact ih h
+    next => simp
+
+theorem join {m n : ℕ} (s : Absent z rank m) (t : Absent z rank n) : Absent z rank (m ||| n) := by
+  intro C f c i e
+  rw [Nat.testBit_or,Bool.or_eq_true] at e
+  exact e.elim (s C f c i) (t C f c i)
+end Mark21
+
+end
+
+section
+-- Ranks21
 namespace Mark21
 def weight (z : Nat) : Nat := (if z < 342344087695265800 then (if z < 324488975598223372 then (if z < 183522410699423762 then (if z < 181349621086816258 then (if z < 180514525010722834 then (if z < 180505750224764946 then 19 else 7) else (if z < 180515628783239186 then 35 else (if z < 181345240236689410 then 54 else 66))) else (if z < 182484297842769922 then (if z < 181358398003480578 then 60 else 38) else (if z < 182678539852841090 then 5 else (if z < 182686206306566146 then 18 else 63)))) else (if z < 189230899497811970 then (if z < 184931417653250050 then (if z < 184736097561493506 then 62 else 6) else (if z < 184946789879136258 then 59 else (if z < 185774193366269970 then 57 else 16))) else (if z < 190277780209401874 then (if z < 189433898626711682 then 36 else 46) else (if z < 324476915162284044 then 20 else (if z < 324481296061956108 then 49 else 50))))) else (if z < 329347730197452812 then (if z < 326607764367429896 then (if z < 325952593958354952 then (if z < 324490079370739724 then 9 else 13) else (if z < 325965753335562248 then 10 else (if z < 325965891307126792 then 25 else 24))) else (if z < 326678133111670920 then (if z < 326655043908550664 then 37 else 0) else (if z < 327074378271948812 then 42 else (if z < 328855148958863624 then 65 else 48)))) else (if z < 333420305261283464 then (if z < 329910680184422796 then (if z < 329889106564218892 then 68 else 43) else (if z < 331034372545184140 then 69 else (if z < 333340040384102408 then 11 else 2))) else (if z < 334405475195945356 then (if z < 334392693407350796 then 39 else 55) else (if z < 335528085057181708 then 51 else (if z < 337776603483341196 then 67 else 41)))))) else (if z < 1207035225687983360 then (if z < 434052075400282144 then (if z < 342414605593085960 then (if z < 342344103676084488 then (if z < 342344099414151176 then 77 else 75) else (if z < 342344120880726280 then 15 else (if z < 342414589080633480 then 74 else 73))) else (if z < 342837639470254088 then (if z < 342414609855021192 then 72 else 14) else (if z < 342837656047194120 then 32 else (if z < 343401675584831624 then 34 else 30)))) else (if z < 451488096298008736 then (if z < 436906355641567392 then (if z < 434658971052198048 then 27 else 56) else (if z < 441391246796210208 then 40 else (if z < 451488066369028192 then 3 else 31))) else (if z < 1193757383659095428 then (if z < 1191484027421590532 then 33 else 70) else (if z < 1198239390489904132 then 17 else (if z < 1207035209707947040 then 71 else 78))))) else (if z < 3459107595809194380 then (if z < 1443975496951406596 then (if z < 1441754722909429824 then (if z < 1207035242843079936 then 21 else 79) else (if z < 1441758966873989184 then 26 else (if z < 1441767883360247872 then 28 else 8))) else (if z < 2472484993935493256 then (if z < 2450278190074183688 then 29 else 23) else (if z < 2594251682376583170 then 52 else (if z < 2607586486350251396 then 61 else 53)))) else (if z < 6917864383116744716 then (if z < 4657006790362480644 then (if z < 4650251390384619524 then 58 else 22) else (if z < 4665799730879144192 then 1 else (if z < 4776071805297248392 then 64 else 47))) else (if z < 9516141611473977348 then (if z < 6917865486923334028 then 44 else 45) else (if z < 13835380246549370892 then 4 else (if z < 18483124826186318096 then 12 else 76)))))))
 def catalog : List (Nat × Nat) := [(2450278190074183688,0x300380030000000000430003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200010000000000000000000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000284000008100000000000000000000000000000000000000000010000000000000000000000000000000),
@@ -83,3 +648,142 @@ def catalog : List (Nat × Nat) := [(2450278190074183688,0x300380030000000000430
 (9516141611473977348,0x0),
 (13835380246549370892,0x0)]
 end Mark21
+
+end
+
+section
+-- Shared23
+open Rows Finset Boundless.Problems.Curated.ArmstrongCodeFourThree Packed Grid Transfer Slice
+namespace Mark21
+variable {z s t m n i x : ℕ}
+
+def Family (s m : ℕ) := ∀ C f, IsArmstrong C → C.card = 12 → Model C f →
+  Hit C f a → Hit C f b → (∀ w ∈ Route.reps, Rep C w → weight s ≤ weight w) →
+  ∀ i, m.testBit i = true → ¬ hits f (Bank.column i)
+
+def packB (s : ℕ) : List (ℕ × Pass) → ℕ
+  | [] => 0
+  | (i,u)::l => if check weight s (Bank.column i) (.side false u)
+    then 2^i ||| packB s l else 0
+
+theorem carry (l : List (ℕ × Pass)) (e : packB s l = m) : Family s m := by
+  subst m
+  intro C f arm card md u v low i
+  induction l with
+  | nil => simp [packB]
+  | cons x l ih =>
+    obtain ⟨j,r⟩ := x
+    rw [packB]
+    split
+    next q =>
+      rw [Nat.testBit_or,Bool.or_eq_true,Nat.testBit_two_pow,decide_eq_true_eq]
+      rintro (rfl|h)
+      · intro g
+        simp only [check,Bool.and_eq_true,List.contains_iff_mem,decide_eq_true_eq] at q
+        have w := pushHit arm card md v g q.1.1.1
+        exact Nat.not_lt_of_ge (low _ q.1.2 (shifted md u v w q.1.1.2)) q.2
+      · exact ih h
+    next => simp
+
+theorem accumulate (h : Family s m) (g : Family t n) (e : weight s ≤ weight t) :
+    Family t (m ||| n) := by
+  intro C f a' b' d u v low i hi
+  rw [Nat.testBit_or,Bool.or_eq_true] at hi
+  exact hi.elim (h C f a' b' d u v (fun w j k => le_trans e (low w j k)) i)
+    (g C f a' b' d u v low i)
+
+def back (p : Index → Index) (m : ℕ) : List (ℕ × ℕ × E) → ℕ
+  | [] => 0
+  | (i,j,e)::l => if m.testBit j && code id e == Bank.column j && code p e == Bank.column i
+    then 2^i ||| back p m l else 0
+
+theorem shuttle (h : Family s m) (le : weight s ≤ weight z) (p q : ℕ)
+    (hp : ((List.finRange 12).all (fun i => readAt q (readAt p i) == i) &&
+      code (readAt p) Route.L == a && code (readAt p) Route.R == z) = true)
+    (l : List (ℕ × ℕ × E)) (e : back (readAt p) m l = n) : Absent z weight n := by
+  subst n
+  intro C f c i
+  simp only [Bool.and_eq_true,beq_iff_eq,List.all_eq_true] at hp
+  have inv : Function.LeftInverse (readAt q) (readAt p) := fun j => hp.1.1 j (List.mem_finRange j)
+  let r := Equiv.ofBijective (readAt p) (Finite.injective_iff_bijective.mp inv.injective)
+  have md : Model C (rename r f) := by
+    refine ⟨renGood r (fun _ => Equiv.refl _) _ c.s.table,?_⟩
+    intro i j
+    rw [rename,rename,renMeet,c.s.agree]
+  have u : Hit C (rename r f) a := by
+    have u := move r Route.L (show Hit C f (code (readAt p) Route.L) from hp.1.2.symm ▸ c.u)
+    rwa [show code id Route.L = a by decide] at u
+  have v : Hit C (rename r f) b := by
+    have v := move r Route.R (show Hit C f (code (readAt p) Route.R) from hp.2.symm ▸ c.w)
+    rwa [show code id Route.R = b by decide] at v
+  have ban := h C _ c.arm c.card md u v (fun w j k => le_trans le (c.low w j k))
+  induction l with
+  | nil => simp [back]
+  | cons d l ih =>
+    obtain ⟨x,j,t⟩ := d
+    rw [back]
+    split
+    next ok =>
+      rw [Nat.testBit_or,Bool.or_eq_true,Nat.testBit_two_pow,decide_eq_true_eq]
+      rintro (rfl|g)
+      · simp only [Bool.and_eq_true,beq_iff_eq] at ok
+        intro hit
+        apply ban j ok.1.1
+        rw [← ok.1.2]
+        apply Transfer.take r
+        exact ok.2.symm ▸ hit
+      · exact ih g
+    next => simp
+
+def twice18 (x : ℕ) := let d := Plane.layers 66 0 x; d.two ^^^ (d.two &&& d.three)
+theorem count18 (hi : i < 1776) (hx : x < 2^66) (h : (twice18 x).testBit i = true) :
+    tally 4 (x &&& Bank.column i) = 2 := by
+  have d := Plane.full i hi hx
+  simp only [twice18,Nat.testBit_xor,Nat.testBit_and] at h
+  obtain ⟨_,u,v,_⟩ := d
+  generalize (Plane.layers 66 0 x).two.testBit i = l at *
+  generalize (Plane.layers 66 0 x).three.testBit i = r at *
+  cases l <;> cases r <;> simp_all; omega
+
+theorem adj18 (hi : i < 1776) (hx : x < 2^66) (hh : tally 4 x = 4)
+    (h : (twice18 x).testBit i = true) : adj x (Bank.column i) = true := by
+  have t := count18 hi hx h
+  have ne : x ≠ Bank.column i := by
+    intro e
+    rw [← e,Nat.and_self,hh] at t
+    contradiction
+  simp only [adj,Bool.and_eq_true,bne_iff_ne,beq_iff_eq]
+  exact ⟨ne,by rw [Plane.clip 3,t];decide⟩
+
+theorem bound18 {w : ℕ} (k : m < 2^w) (hi : m.testBit i = true) : i < w := by
+  by_contra! u
+  have t := Nat.testBit_lt_two_pow (lt_of_lt_of_le k (Nat.pow_le_pow_right (by decide) u))
+  simp [hi] at t
+
+theorem block18 (k : m < 2^1776) (h : z < 2^66 ∧ tally 4 z = 4 ∧ adj a z = true ∧ b ≠ z)
+    (e : m &&& twice18 b &&& twice18 z = m)
+    (d : m &&& (Plane.layers 66 0 a).two = 0) : Absent z weight m := by
+  intro C f c i hi hy
+  have l := bound18 k hi
+  have g := congrArg (fun x : ℕ => x.testBit i) e
+  simp only [Nat.testBit_and,hi,Bool.true_and,Bool.and_eq_true] at g
+  have ya : Bank.column i ≠ a := by
+    intro u
+    have y := (Plane.full i l (show a < 2^66 by decide)).2.1.mpr
+      (by rw [u,Nat.and_self];decide)
+    have j := congrArg (fun x : ℕ => x.testBit i) d
+    simp [hi,y] at j
+  exact square c.s c.u c.v c.w hy h.2.2.1 h.2.2.2 ya
+    (adj18 l (by decide) (by decide) g.1) (adj18 l h.1 h.2.1 g.2)
+
+theorem useFamily {k : ℕ} (a : Family s m) (b : Absent z weight n)
+    (h : weight s ≤ weight z) (e : k &&& (m ||| n) = k) : Absent z weight k := by
+  intro C f c i hi
+  have u : Absent z weight m := fun C f c =>
+    a C f c.arm c.card c.s c.u c.v (fun w j t => le_trans h (c.low w j t))
+  apply join u b C f c i
+  have l := congrArg (fun x : ℕ => x.testBit i) e
+  simpa [Nat.testBit_and,hi] using l
+end Mark21
+
+end

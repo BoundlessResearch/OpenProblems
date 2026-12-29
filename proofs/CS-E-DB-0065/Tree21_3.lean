@@ -1,5 +1,8 @@
 import Boundless.Problems.Curated.ArmstrongCodeFourThree
-import ComparatorSolution.Walk38
+import ComparatorSolution.Search
+
+section
+-- Tree21_3
 namespace Mark21
 set_option maxRecDepth 8192
 set_option maxHeartbeats 4000000
@@ -24,3 +27,5 @@ theorem finish66 : ∃ q, Walk38.root 0x0 324490079370739724 q = 1 :=
 theorem finish78 : ∃ q, Walk38.root 0x0 9516141611473977348 q = 1 :=
   ⟨0x20083690c40bc4a2421010db509205e1030f975810e0889a2c981626814b388a6e89a291b70088a2725936844da8124e8d278a8374c840482f10b8a272790a9c4df00421134101,by decide +kernel⟩
 end Mark21
+
+end

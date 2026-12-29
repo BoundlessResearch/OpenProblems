@@ -7,7 +7,10 @@ import ComparatorSolution.MemoData4
 import ComparatorSolution.MemoData5
 import ComparatorSolution.MemoData6
 import ComparatorSolution.MemoData7
-import ComparatorSolution.SparseLoad
+import ComparatorSolution.Pool
+
+section
+-- MemoTable
 open Bank Packed Plane Rows SIMD Missing Transfer
 namespace Swift
 def page (i : ℕ) : ℕ := (if i < 888 then (if i < 444 then (if i < 222 then page0 i else page1 i) else (if i < 666 then page2 i else page3 i)) else (if i < 1332 then (if i < 1110 then page4 i else page5 i) else (if i < 1554 then page6 i else page7 i)))
@@ -70,3 +73,5 @@ theorem full (i : ℕ) (h : i < 1776) : cached i = Sparse.classify (column i) :=
   rw [Load.mk.injEq]
   exact ⟨u.1.1,u.1.2,u.2⟩
 end Swift
+
+end
