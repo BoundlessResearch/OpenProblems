@@ -1007,3 +1007,109 @@ open Grid Boundless.Problems.Curated.ArmstrongCodeFourThree
 def root (m z q : ℕ) := walk book z 8 (used [b,z]) (both [b,z]) (clear (Six.seed z) m) q
 end Travel42
 end
+
+section
+open Bank Packed Plane Rows SIMD Missing Transfer Finset Quota Deferred Live38
+namespace Filter44
+local instance instOK (r n t : ℕ) : Decidable (Exact42.ok r n t) := by
+  unfold Exact42.ok
+  infer_instance
+variable {P : Col → Pattern} {K : List ℕ} {n r z : ℕ} {s : Load}
+variable (table : ℕ → Cut)
+
+def clean (s : Load) (D : ℕ) := let C := cover s; C ^^^ (C &&& D)
+def walk (z : ℕ) : ℕ → ℕ → ℕ → Load → ℕ → ℕ
+  | 0,_,_,_,_ => 0
+  | n+1,U,V,s,q =>
+    let r := q%128
+    let c := (q/128)%8
+    let d := (q/1024)%16
+    let p := q/16384
+    let extra := p >>> (9*c)
+    let rest := extra >>> (7*d)
+    let u := U ||| a
+    let v := V ||| (U &&& a)
+    bif Nat.beq q 0 then 0 else
+    bif Nat.beq r 66 then (if spare (n+1) u v (table (p%512)) = 0 then rest else 0) else
+    bif Nat.ble r 65 && !v.testBit r then
+      let m := prune table (n+1) u v c (row r &&& clean s (forbid v d extra)) p
+      bif !u.testBit r && Nat.beq (m &&& (m-1)) 0 then rest else
+      Swift.hint (fun i => walk z n (U ||| column i) (V ||| (U &&& column i))
+        (Deferred.move z U s i)) 200 (Walk38.screenMask table (n+1) u v r m rest) (bif u.testBit r then rest else rest/1024)
+    else if Exact42.ok r (n+1) (spare (n+1) u v (table (p%512)) - 1) then
+      let m := Exact42.screen r (clean s (forbid v d extra)) (table (p%512))
+      Swift.hint (fun i => walk z n (U ||| column i) (V ||| (U &&& column i))
+        (Deferred.move z U s i)) 200 (prune table (n+1) u v (c-1) m (p/512)) rest
+    else 0
+
+theorem merge (s : Load) (D : ℕ) : clean s D = cover (clear s D) := by
+  apply Nat.eq_of_testBit_eq
+  intro j
+  simp only [clean,cover,clear,allow,Nat.testBit_or,Nat.testBit_and,Nat.testBit_xor]
+  cases s.lo.testBit j <;> cases s.mid.testBit j <;> cases s.hi.testBit j <;>
+    cases D.testBit j <;> rfl
+theorem eqWalk (z n : ℕ) : walk table z n = Travel42.walk table z n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    funext U V s q
+    rw [walk,Travel42.walk]
+    simp only [ih,merge,avail, Bool.cond_eq_ite, Bool.and_eq_true, Bool.not_eq_true',
+      Nat.beq_eq, Nat.ble_eq]
+    have h : q%128 ≤ 65 ↔ q%128 < 66 := by omega
+    simp only [h]
+    rfl
+end Filter44
+
+end
+
+section
+open Bank Packed Plane Rows SIMD Missing Transfer Finset Quota Deferred Live38
+namespace Native44
+local instance instOK (r n t : ℕ) : Decidable (Exact42.ok r n t) := by
+  unfold Exact42.ok
+  infer_instance
+variable (table : ℕ → Cut)
+def clean (s : Load) (D : ℕ) := let C := cover s; Nat.xor C (Nat.land C D)
+def walk (z : ℕ) : ℕ → ℕ → ℕ → Load → ℕ → ℕ
+  | 0,_,_,_,_ => 0
+  | n+1,U,V,s,q =>
+    let r := Nat.mod q 128
+    let c := Nat.mod (Nat.div q 128) 8
+    let d := Nat.mod (Nat.div q 1024) 16
+    let p := Nat.div q 16384
+    let extra := Nat.shiftRight p (Nat.mul 9 c)
+    let rest := Nat.shiftRight extra (Nat.mul 7 d)
+    let u := Nat.lor U a
+    let v := Nat.lor V (Nat.land U a)
+    bif Nat.beq q 0 then 0 else
+    bif Nat.beq r 66 then (if spare (Nat.add n 1) u v (table (Nat.mod p 512)) = 0 then rest else 0) else
+    bif Nat.ble r 65 && !v.testBit r then
+      let m := prune table (Nat.add n 1) u v c (Nat.land (row r) (clean s (forbid v d extra))) p
+      bif !u.testBit r && Nat.beq (Nat.land m (Nat.sub m 1)) 0 then rest else
+      Swift.hint (fun i => walk z n (Nat.lor U (column i)) (Nat.lor V (Nat.land U (column i)))
+        (Deferred.move z U s i)) 200 (Walk38.screenMask table (Nat.add n 1) u v r m rest)
+          (bif u.testBit r then rest else Nat.div rest 1024)
+    else if Exact42.ok r (Nat.add n 1) (Nat.sub (spare (Nat.add n 1) u v (table (Nat.mod p 512))) 1) then
+      let m := Exact42.screen r (clean s (forbid v d extra)) (table (Nat.mod p 512))
+      Swift.hint (fun i => walk z n (Nat.lor U (column i)) (Nat.lor V (Nat.land U (column i)))
+        (Deferred.move z U s i)) 200 (prune table (Nat.add n 1) u v (Nat.sub c 1) m (Nat.div p 512)) rest
+    else 0
+
+theorem eqWalk (z n : ℕ) : walk table z n = Travel42.walk table z n := by
+  rw [← Filter44.eqWalk]
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    funext U V s q
+    rw [walk,Filter44.walk]
+    simp only [ih]
+    rfl
+open Grid Boundless.Problems.Curated.ArmstrongCodeFourThree
+def root (m z q : ℕ) := walk book z 8 (used [b,z]) (both [b,z]) (clear (Six.seed z) m) q
+theorem replay (m z q : ℕ) : root m z q = Travel42.root m z q := by
+  unfold root Travel42.root
+  rw [eqWalk]
+end Native44
+
+end
