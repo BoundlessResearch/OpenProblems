@@ -1137,9 +1137,9 @@ theorem no_factorization (P T : Finset (List (Fin 2)))
       intro h0
       have := congrArg List.length h0
       simp [hw] at this
-    rw [MonoidAlgebra.coeff_sub_apply, charPoly_apply, hone, sub_zero, expand,
+    rw [MonoidAlgebra.coeff_sub, Finsupp.sub_apply, charPoly_apply, hone, sub_zero, expand,
       MonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply] at hc
-    simp only [MonoidAlgebra.coeff_sub_apply, MonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply] at hc
+    simp only [MonoidAlgebra.coeff_sub, Finsupp.sub_apply, MonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply] at hc
     have hpairs : ∀ p ∈ P, ∀ t ∈ T,
         (MonoidAlgebra.single (FreeMonoid.ofList p * FreeMonoid.ofList t) (1 : ℤ)).coeff
           (FreeMonoid.ofList w) = 0 := by
