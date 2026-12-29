@@ -27,14 +27,39 @@ f in F. Let Ω be the largest absolute target over f in F satisfying
 n Eμ[f²] ≤ 1. For every honest interval, its expected width at zero
 is at least Ω/8. There exists an honest interval with width at most
 2(1+t)Ω on every sample. Choose t = 4/√α for 0 < α ≤ 1/4.
-The two clauses therefore determine the minimax worst expected width
+The two clauses in modulusBounds therefore determine the minimax worst expected width
 up to constants depending only on confidence. Lean quantifies over
 local directions directly to include Ω = 0.
 
-This formulation treats finite known designs, including grids that
-change with n. The continuous-design problem with unknown nuisance
-functions requires separate assumptions. The grid calculation in the
-paper is an application outside the Lean declaration.
+## Regional smoothness and the rate in OpenProblem
+
+The second conjunct gives a direct width rate. smooth d contains all
+effects bounded by one with pairwise differences at most d(i,j).
+For example take the distance between sites raised to a Hölder
+exponent β in (0,1]. weights μ G conditions on the positive-mass
+region G. Choose a block B containing G. Set r = 1/√(n μ(B)) ≤ 1.
+The geometry assumptions allow two regimes.
+
+* B = G. No averaging bias is introduced, regardless of diameter.
+* B is larger. Every cross distance d(i,j) for i in G and j in B
+  is at most 3r. This bounds the change in the target on enlarging G.
+
+D is nonnegative, zero on G, with pairwise differences bounded by d.
+N contains all sites with D < r/2 and has at most four times the
+mass of B. For metric d one may use distance to G. The tent
+max(0,r/2-D) gives null expected length at least r/16. A weighted
+block sum gives a uniformly honest interval of width at most 6(1+t)r.
+The lower and upper statements concern the actual regional target.
+
+For k consecutive sites on a uniform M-point grid with spacing 1/M,
+take ℓ = max(k,ceil(M n^(-1/(2β+1)))) sites in an enclosing block.
+Then r = √(M/(nℓ)). Writing b = n^(-1/(2β+1)), we have r ≤ b^β.
+The r/2 neighborhood in the Hölder metric contains at most k+2Mb
+sites. If ℓ>k, then ℓ/M ≤ 2b and (ℓ/M)^β ≤ 2√2 r.
+Thus the two regimes give the smoothing and regional averaging rates.
+Lean proves the general geometric implication. This particular grid
+calculation is on paper. Unknown designs and observational confounding
+are outside this experiment.
 
 Related work includes [Armstrong and Kolesár](https://arxiv.org/abs/1511.06028)
 and [Kennedy et al.](https://arxiv.org/abs/2203.00837).
