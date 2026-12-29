@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 308"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 312"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 325"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,396 problems · 2,898 Lean 4 stated (53.7%) · 308 merged proofs · 325 preprints · 396 curated bundles · 288 `.lean` modules
+**Overall:** 5,396 problems · 2,897 Lean 4 stated (53.7%) · 312 merged proofs · 325 preprints · 396 curated bundles · 288 `.lean` modules
 
-**Status breakdown:** 4,892 open · 112 partial · 153 claimed · 46 known · 98 solved · 92 refuted · 3 retired
+**Status breakdown:** 4,888 open · 112 partial · 153 claimed · 46 known · 99 solved · 95 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,16 +53,16 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 466 | 443 | 216 | `█████░░░░░` 46.4% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 379 | 356 | 224 | `██████░░░░` 59.1% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 326 | 294 | 126 | `████░░░░░░` 38.7% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,797 | 1,662 | 984 | `█████░░░░░` 54.8% |
-| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 50 | `█████░░░░░` 50.0% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,797 | 1,661 | 984 | `█████░░░░░` 54.8% |
+| `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 554 | 187 | `███░░░░░░░` 30.0% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 237 | 185 | 129 | `█████░░░░░` 54.4% |
 | `math.NT` Number theory | Mathematics | 2 | 201 | 176 | 184 | `█████████░` 91.5% |
-| `math.CO` Combinatorics | Mathematics | 2 | 230 | 206 | 149 | `██████░░░░` 64.8% |
-| `math.GE` Geometry | Mathematics | 1 | 128 | 116 | 100 | `████████░░` 78.1% |
+| `math.CO` Combinatorics | Mathematics | 2 | 230 | 205 | 149 | `██████░░░░` 64.8% |
+| `math.GE` Geometry | Mathematics | 1 | 128 | 115 | 100 | `████████░░` 78.1% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 174 | 147 | 133 | `████████░░` 76.4% |
-| `math.AL` Algebra | Mathematics | 1 | 116 | 100 | 96 | `████████░░` 82.8% |
+| `math.AL` Algebra | Mathematics | 1 | 116 | 99 | 96 | `████████░░` 82.8% |
 
 </details>
 <!-- STATS:END -->
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**308 community-verified proof(s) merged** · **98** solved · **112** partial · **92** refuted · **325** PDF preprint(s)
+**312 community-verified proof(s) merged** · **99** solved · **112** partial · **95** refuted · **325** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`MATH-AL-ALGB-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AL-ALGB-0084) | Multiplier conjecture: can the hypothesis $n_1>\lambda$ be dropped from Menon's multiplier the… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AL-ALGB-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52427856677) |
+| [`MATH-CO-RAM-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0010) | Do Schur numbers grow at most exponentially? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0010/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52424759119) |
+| [`CS-F-QC-0105`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-QC-0105) | Is there an odd-dimensional linear constraint system with a finite-dimensional quantum but no… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-QC-0105/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52424632978) |
+| [`MATH-GE-DG-0015`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0015) | The first unknown Hadwiger–Debrunner number: can planar convex families with the $(4,3)$-prope… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-GE-DG-0015/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52423177553) |
 | [`CS-F-GRPH-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0050) | Erdős Problem 573: the extremal number of $\{C_3, C_4\}$ | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0050/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52419901222) · [PDF](preprints/CS-F-GRPH-0050-Refutation-Erdos-Simonovits-Triangle-Four-Cycle-Asymptotic-December-29-2026/article.pdf) |
 | [`CS-F-CG-0011`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0011) | Carbery's rectangle problem (Green's problem 85) | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0011/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418596390) · [PDF](preprints/CS-F-CG-0011-Refutation-Carbery-Rectangle-Problem-Quadratic-Field-Towers-December-29-2026/article.pdf) |
 | [`CS-A-ARCH-0002`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0002) | Is the maximum coil-in-the-box length at most $\lambda2^{n-1}$ for a constant $\lambda<1$? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-ARCH-0002/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418681107) |
 | [`CS-F-GRPH-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0044) | Erdős Problem 1032: 4-critical graphs with linear minimum degree | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0044/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418550825) |
 | [`CS-F-GRPH-0041`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0041) | Does every countable graph have an unfriendly partition? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0041/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52418495061) |
 | [`CS-J-MECH-0100`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0100) | Do exact pure Nash equilibria exist in undirected greedy routing reachability games? | `whole` (disproof) | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-J-MECH-0100.disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52414695367) |
-| [`CS-E-DB-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0052) | Complexity of set resilience for the fixed path query $abc$ or $bcd$ | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0052.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52319198457) · [PDF](preprints/CS-E-DB-0052-Polynomial-Time-Set-Resilience-Regular-Path-Query-abc-or-bcd-December-28-2026/article.pdf) |
-| [`CS-F-GRPH-0081`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0081) | Written on the Wall II, Conjecture 84: largest induced trees, radius and minimum degree | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0081/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52302440803) · [PDF](preprints/CS-F-GRPH-0081-Largest-Induced-Trees-Radius-Minimum-Degree-December-28-2026/article.pdf) |
-| [`CS-F-INFO-0013`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0013) | The largest binary code of length 17 and minimum distance 6 | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0013/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52293541355) · [PDF](preprints/CS-F-INFO-0013-Refutation-Sharpness-Bound-Binary-Codes-Length-Seventeen-Distance-Six-December-28-2026/article.pdf) |
-| [`CS-H-LT-0041`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-LT-0041) | Does the O(k/n) estimation rate hold for every data-dependent k-heavy-hitter neighborhood even… | `whole` | [@mimaowang](https://boundlessresearch.github.io/OpenProblems/#/a/mimaowang) | [Lean](proofs/CS-H-LT-0041.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52260131232) · [PDF](preprints/CS-H-LT-0041-Linear-Multiplicity-Estimation-Rate-Heavy-Hitter-Neighborhood-Events-December-28-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
