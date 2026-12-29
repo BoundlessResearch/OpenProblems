@@ -1,7 +1,7 @@
 import Mathlib.Analysis.LocallyConvex.Separation
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
-/-! CS-H-CI-0044. Huber contamination with unknown cell probabilities.
+/-! CS-H-CI-0044. Binary special case only. Huber contamination with unknown cell probabilities.
 Bin Huang (@benny108), assisted by OpenAI Codex. -/
 noncomputable section
 namespace Boundless.Curated.CS_H_CI_0044
@@ -44,7 +44,8 @@ def optimal (n : ℕ) (s : Bool) (w : Weight) :=
   ∀ κ ε : ℝ, 0 < κ → κ ≤ 1/4 → 0 ≤ ε → ε ≤ 1 →
     ∀ R, uniform n κ ε s w R → rate n κ ε / 1536 ≤ R
 
-/-- Binary covariate, treatment and outcome under conditional exchangeability.
+/-- Special case of CTR-1. The general catalogue question remains open.
+Binary covariate, treatment and outcome under conditional exchangeability.
 The target is computed under the clean law. Each observed record independently
 follows an arbitrary Huber mixture. The upper estimator is independent of the
 cell-mass floor κ and the contamination probability ε. -/

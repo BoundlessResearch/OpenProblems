@@ -1,4 +1,8 @@
-# CS-H-CI-0044
+# CS-H-CI-0044 — partial result for the binary case
+
+This is a partial specialization. It leaves general covariate, treatment
+and outcome domains open. The binary model permits a finite-sample
+analysis of all three targets without smoothness or tail assumptions.
 
 Bin Huang (@benny108), assisted by OpenAI Codex.
 
