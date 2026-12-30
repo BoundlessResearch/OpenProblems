@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 333"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 344"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 346"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,504 problems · 2,970 Lean 4 stated (54.0%) · 333 merged proofs · 344 preprints · 504 curated bundles · 361 `.lean` modules
+**Overall:** 5,504 problems · 2,970 Lean 4 stated (54.0%) · 333 merged proofs · 346 preprints · 504 curated bundles · 361 `.lean` modules
 
 **Status breakdown:** 4,975 open · 112 partial · 153 claimed · 46 known · 105 solved · 109 refuted · 4 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**333 community-verified proof(s) merged** · **105** solved · **112** partial · **109** refuted · **344** PDF preprint(s)
+**333 community-verified proof(s) merged** · **105** solved · **112** partial · **109** refuted · **346** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-GRPH-0531`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0531) | Can the first player secure half the gold in the gold grabbing game on every even connected bi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0531/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660770502) |
-| [`MATH-CO-RAM-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0069) | Gyárfás–Lehel conjecture: can every $r$-edge-coloured complete bipartite graph be covered by $… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0069/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660662756) |
+| [`CS-F-GRPH-0531`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0531) | Can the first player secure half the gold in the gold grabbing game on every even connected bi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0531/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660770502) · [PDF](preprints/CS-F-GRPH-0531-Fourteen-Vertex-Weighted-Bipartite-Counterexample-Gold-Grabbing-December-30-2026/article.pdf) |
+| [`MATH-CO-RAM-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0069) | Gyárfás–Lehel conjecture: can every $r$-edge-coloured complete bipartite graph be covered by $… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0069/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660662756) · [PDF](preprints/MATH-CO-RAM-0069-Refutation-Gyarfas-Lehel-Bipartite-Component-Cover-Conjecture-December-30-2026/article.pdf) |
 | [`CS-F-GRPH-0575`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0575) | Ubiquity of the consistently oriented double ray: must a digraph with arbitrarily many disjoin… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0575/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52661009640) |
 | [`MATH-CO-COMB-0021`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0021) | Erdős–Hajnal set mappings: does $H(n)-\log_2 n\to\infty$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0021/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660447261) |
 | [`CS-F-OPT-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0046) | Can single-shuffle SGD beat reshuffling SGD and GD? Is $\/W_{SS}\/\le\/W_{RS}\/\le\/W_{GD}\/$… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0046/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660548485) |
