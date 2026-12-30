@@ -1,0 +1,698 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Viability-Kernel Characterization of Optimal Stationary Policies for Long-Run Group Fairness in Dynamical Systems},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\stepop}{step}
+\DeclareMathOperator{\nextop}{next}
+\DeclareMathOperator{\earnop}{earn}
+\DeclareMathOperator{\fair}{fair}
+\DeclareMathOperator{\viable}{viable}
+\DeclareMathOperator{\kernel}{kernel}
+\DeclareMathOperator{\run}{run}
+\DeclareMathOperator{\wins}{wins}
+\DeclareMathOperator{\rates}{rates}
+\DeclareMathOperator{\horizon}{horizon}
+
+\title{Viability-Kernel Characterization of Optimal Stationary Policies for Long-Run Group Fairness in Dynamical Systems}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked viability-theoretic characterization of optimal long-run group-fairness policies in general worst-case dynamical systems, resolving Boundless Research Open Problem \texttt{CS-J-FAIR-0033}.
+Given a state space $X$, a compact action space $A$, an arbitrary disturbance space $W$, and a demographic group index set $G$, we augment the physical state with each group's cumulative reward-minus-target credit vector $b \in \R^G$ and a common target rate $r \in \R$.
+Under mild continuity of the one-step dynamics and reward functions in $(x,a)$ for each disturbance $w \in W$, we prove six structural theorems: (i) $n$-step viability is equivalent to the existence of a history-dependent policy maintaining non-negative credits for every disturbance sequence of length at most $n$; (ii) infinite-horizon fairness is equivalent to remaining inside the viability kernel $K = \bigcap_{n \ge 0} V_n$ along every trajectory; (iii) a single stationary feedback policy $f \colon X \times \R^G \times \R \to A$ on the augmented state space simultaneously realizes every feasible guarantee across all initial states, credit vectors, and target rates; (iv) the set of feasible infinite-horizon rates equals the intersection of all finite-horizon rate sets; and (v) whenever rewards are uniformly bounded in $[L,U]$ and initial credits are non-negative, both the finite-horizon optimal rates $r_n^\star = \sup H_n(x,b)$ and the infinite-horizon optimal rate $r^\star = \inf_n r_n^\star$ are attained as exact maxima.
+Finally, we construct and analyze an explicit three-state deterministic trap system proving that maximizing the immediate worst-group reward strictly degrades long-run performance from $r^\star = 1$ to $0$, and that every policy achieving any positive long-run rate $r > 0$ must reject the myopically fair action at step zero.
+All results are formally verified in Lean~4 against the repository target \texttt{Boundless.Curated.CS\_J\_FAIR\_0033.OpenProblem} using only standard foundational axioms.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+Static fairness criteria---such as demographic parity, equalized odds, or one-step maximin welfare---evaluate a decision rule on a single snapshot of the population.
+In sequential decision-making domains including lending, hiring, recommender systems, and dynamic resource allocation, however, decisions feed back into the underlying environment: loan approvals alter future credit scores, content exposure shapes user retention, and hiring decisions reshape candidate qualification distributions.
+A seminal literature initiated by Liu et al.~\cite{Liu2018DelayedImpact} demonstrated that enforcing static one-step fairness constraints can paradoxically harm the disadvantaged group in the long run by pushing individuals into unsustainable trajectories.
+Complementarily, Hashimoto et al.~\cite{Hashimoto2018FairnessWithoutDemographics} showed that standard empirical risk minimization creates unstable fixed points under user-retention dynamics, driving minority representation to zero unless stabilized by distributionally robust optimization.
+Subsequent studies by Mouzannar et al.~\cite{Mouzannar2019FairDecisionMakingDynamics}, D'Amour et al.~\cite{DAmour2020FairnessNotStatic}, and Wen et al.~\cite{Wen2021AlgorithmsFairnessMDP} extended these insights to Markov decision processes and multi-agent simulations, establishing that long-run fairness is fundamentally a control-theoretic property of closed-loop trajectories rather than a static distributional constraint.
+
+Despite this body of empirical and model-specific findings, a general structural theory characterizing \emph{optimal} long-run fairness-aware policies in arbitrary nonlinear dynamical systems remained open.
+In particular, three foundational questions arise whenever a decision-maker seeks to guarantee a uniform long-run reward floor $r$ for every demographic group $g \in G$ against arbitrary (potentially adversarial or non-stationary) environmental disturbances $w_t \in W$:
+\begin{enumerate}
+  \item \textbf{Sufficiency of stationary augmented feedback:} Policies may in principle depend on the entire disturbance history $h \in W^*$ and full state trajectory. Under what minimal topological assumptions does a \emph{single stationary feedback rule} on a credit-augmented state space achieve every rate achievable by arbitrary history-dependent policies?
+  \item \textbf{Exact frontier characterization and attainment:} Does the maximal sustainable infinite-horizon rate coincide with the limit of finite-horizon optimal rates, and is this supremum actually attained by a winning policy rather than merely approached asymptotically?
+  \item \textbf{Quantitative separation from myopic fairness:} Can one exhibit an elementary, completely rigorous dynamical system in which the myopic maximin action is strictly incompatible with \emph{any} positive long-run rate $r > 0$, even though a farsighted policy sustains $r^\star = 1$ indefinitely?
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Comparison of dynamic fairness frameworks and the viability-kernel characterization established for \texttt{CS-J-FAIR-0033}.}
+\label{tab:framework-comparison}
+\begin{tabular}{@{}p{3.2cm}p{2.9cm}p{2.8cm}p{3.1cm}p{2.6cm}@{}}
+\toprule
+Framework & Dynamics Model & Fairness Objective & Policy Class & Exact Optimality \\
+\midrule
+Liu et al.~\cite{Liu2018DelayedImpact} & 1-step credit score transition & Expected score change $\Delta \mu_g \ge 0$ & Threshold classifiers & Counterexample to myopic parity \\
+Hashimoto et al.~\cite{Hashimoto2018FairnessWithoutDemographics} & Retention replicator dynamics & Worst-group loss via DRO & Parameterized risk minimizers & Local fixed-point stability \\
+Wen et al.~\cite{Wen2021AlgorithmsFairnessMDP} & Finite stochastic MDP & Discounted / average group reward & Stationary randomized MDP policies & Approximate / algorithmic \\
+\textbf{This work (\texttt{CS-J-FAIR-0033})} & General topological system $(X,A,W,G)$ & Cumulative floor $\sum_{t<k} (e_{t,g} - r) + b_g \ge 0$ $\forall h,g$ & All history-dependent $\Pi$ vs.\ stationary $f(x,b,r)$ & Exact viability kernel, attainment, and myopic trap \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:framework-comparison} contrasts the present formulation with prior dynamic fairness frameworks.
+Rather than restricting to finite state spaces, linear transitions, or known stochastic disturbance distributions, the formulation of \texttt{CS-J-FAIR-0033} adopts a worst-case (robust) perspective rooted in Aubin's viability theory~\cite{Aubin1991Viability} and Blackwell's approachability theory~\cite{Blackwell1956Approachability}.
+Every group $g \in G$ starts with an initial credit balance $b(g) \in \R$, and at each step $t$ receiving disturbance $w_t \in W$ and action $a_t \in A$, group $g$'s credit updates by $b_{t+1}(g) = b_t(g) + \earnop(x_t, a_t, w_t, g) - r$.
+A policy \emph{wins} at rate $r$ if $b_t(g) \ge 0$ holds for every group $g \in G$ and every finite disturbance history $h \in W^*$.
+This formulation simultaneously captures cumulative average-reward guarantees (when $b \equiv 0$, $b_k(g) \ge 0$ means $\frac{1}{k}\sum_{t=0}^{k-1} \earnop(x_t,a_t,w_t,g) \ge r$ for all $k \ge 1$) and finite-buffer fairness constraints (when $b(g) > 0$ permits bounded temporary deficits that must be repaid over time).
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We first record the mathematical objects, topologies, and definitions exactly as formalized in \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0033}.
+
+\begin{table}[t]
+\centering
+\caption{Summary of notation for the dynamic group-fairness model and viability operators.}
+\label{tab:notation}
+\begin{tabular}{@{}p{3.0cm}p{4.3cm}p{7.4cm}@{}}
+\toprule
+Symbol & Domain / Type & Mathematical Meaning \\
+\midrule
+$X, A, W, G$ & Types ($X, A$ topological) & Physical state space, action space, disturbance space, and group index set. \\
+$Y = \mathrm{State}(X,G)$ & $X \times \R^G \times \R$ & Augmented state $y = (x, b, r)$ carrying physical state $x$, group credits $b$, and target rate $r$. \\
+$m = (\nextop, \earnop)$ & $\mathrm{Model}(X,A,W,G)$ & Dynamics $\nextop \colon X \times A \times W \to X$ and group rewards $\earnop \colon X \times A \times W \times G \to \R$. \\
+$\stepop_m(y, a, w)$ & $Y \times A \times W \to Y$ & $( \nextop(x,a,w), \; g \mapsto b(g) + \earnop(x,a,w,g) - r, \; r )$. \\
+$\fair(y)$ & Predicate on $Y$ & Non-negativity of all group credits: $\forall g \in G,\; b(g) \ge 0$. \\
+$V_n = \viable_m(n)$ & Subset of $Y$ ($n \in \N$) & $n$-step viability set: $V_0 = \{y \mid \fair(y)\}$, $V_{n+1} = \{y \in V_0 \mid \exists a \in A,\; \forall w \in W,\; \stepop_m(y,a,w) \in V_n\}$. \\
+$K = \kernel_m$ & Subset of $Y$ & Infinite-horizon viability kernel $K = \bigcap_{n=0}^\infty V_n$. \\
+$\pi \in \Pi$ & $W^* \times Y \to A$ & History-dependent policy mapping disturbance history $h$ (newest first) and current augmented state $y$ to an action $a \in A$. \\
+$\run_m(\pi, y, h)$ & $Y$ & Augmented state reached from $y$ under $\pi$ along disturbance list $h \in W^*$. \\
+$\wins_m(\pi, y)$ & Predicate on $\Pi \times Y$ & Policy $\pi$ maintains $\fair(\run_m(\pi, y, h))$ for all $h \in W^*$. \\
+$R(x,b) = \rates_m(x,b)$ & Subset of $\R$ & Feasible infinite-horizon rates $\{r \in \R \mid \exists \pi,\; \wins_m(\pi, (x,b,r))\}$. \\
+$H_n(x,b) = \horizon_m(x,b,n)$ & Subset of $\R$ & $(n{+}1)$-step feasible rates $\{r \in \R \mid (x,b,r) \in V_{n+1}\}$. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Augmented Dynamics, Viability Sets, and Policies]\label{def:model}
+Let $X, A, W, G$ be arbitrary types, and let $m = (\nextop, \earnop)$ be a dynamical model with $\nextop \colon X \times A \times W \to X$ and $\earnop \colon X \times A \times W \times G \to \R$.
+Equip $Y \coloneqq X \times \R^G \times \R$ with the product topology (where $\R^G$ carries the product topology of pointwise convergence and $\R$ carries the Euclidean topology).
+For $y = (x, b, r) \in Y$, $a \in A$, and $w \in W$, define the one-step augmented transition
+\[
+  \stepop_m((x,b,r), a, w) \coloneqq \bigl(\nextop(x,a,w), \; g \mapsto b(g) + \earnop(x,a,w,g) - r, \; r\bigr).
+\]
+An augmented state $y = (x,b,r)$ is \emph{fair}, written $\fair(y)$, if $b(g) \ge 0$ for every $g \in G$.
+The $n$-step \emph{viability sets} $V_n = \viable_m(n) \subseteq Y$ are defined recursively by
+\[
+  V_0 \coloneqq \{y \in Y \mid \fair(y)\}, \qquad
+  V_{n+1} \coloneqq \bigl\{y \in Y \mid \fair(y) \;\wedge\; \exists a \in A,\; \forall w \in W,\; \stepop_m(y,a,w) \in V_n\bigr\},
+\]
+and the \emph{viability kernel} is $K = \kernel_m \coloneqq \bigcap_{n=0}^{\infty} V_n$.
+
+A \emph{history-dependent policy} is a function $\pi \colon W^* \times Y \to A$, where $W^*$ denotes finite lists of disturbances ordered newest-first.
+The trajectory operator $\run_m(\pi, y, \cdot) \colon W^* \to Y$ is defined recursively by
+\[
+  \run_m(\pi, y, []) \coloneqq y, \qquad
+  \run_m(\pi, y, w :: h) \coloneqq \stepop_m\bigl(z, \; \pi(h, z), \; w\bigr) \quad \text{where } z = \run_m(\pi, y, h).
+\]
+We say that $\pi$ \emph{wins} from $y$, written $\wins_m(\pi, y)$, if $\fair(\run_m(\pi, y, h))$ holds for every $h \in W^*$.
+For fixed $(x, b) \in X \times \R^G$, the infinite-horizon feasible rate set and finite-horizon feasible rate sets are
+\[
+  R(x,b) \coloneqq \{r \in \R \mid \exists \pi,\; \wins_m(\pi, (x,b,r))\}, \qquad
+  H_n(x,b) \coloneqq \{r \in \R \mid (x,b,r) \in V_{n+1}\}.
+\]
+\end{definition}
+
+\begin{definition}[Topological Regularity]\label{def:regular}
+When $X$ and $A$ are topological spaces, the model $m$ is \emph{regular} if for every disturbance $w \in W$:
+\begin{enumerate}
+  \item the transition map $(x,a) \mapsto \nextop(x,a,w)$ is continuous from $X \times A$ to $X$; and
+  \item for every group $g \in G$, the reward map $(x,a) \mapsto \earnop(x,a,w,g)$ is continuous from $X \times A$ to $\R$.
+\end{enumerate}
+\end{definition}
+
+Note that Definition~\ref{def:regular} imposes \emph{no} topological structure on the disturbance space $W$ or the group set $G$, and \emph{no} compactness or metrizability assumption on the physical state space $X$.
+Only compactness of the action space $A$ and separate continuity for each fixed $w \in W$ are required.
+
+\begin{definition}[The Myopic-Fairness Trap System]\label{def:trap}
+Define the deterministic model $m_{\mathrm{trap}} = (\nextop_{\mathrm{trap}}, \earnop_{\mathrm{trap}})$ with $X = \mathrm{Option}(\mathrm{Bool}) = \{\mathsf{none}, \mathsf{some}(\mathsf{false}), \mathsf{some}(\mathsf{true})\}$, $A = \mathrm{Bool}$, $W = \{\ast\}$, and $G = \mathrm{Bool}$ by
+\[
+  \nextop_{\mathrm{trap}}(x, a, \ast) \coloneqq
+  \begin{cases}
+    \mathsf{some}(a) & \text{if } x = \mathsf{none}, \\
+    \mathsf{some}(t) & \text{if } x = \mathsf{some}(t),
+  \end{cases}
+  \qquad
+  \earnop_{\mathrm{trap}}(x, a, \ast, g) \coloneqq
+  \begin{cases}
+    1 & \text{if } x = \mathsf{none} \text{ and } a = \mathsf{true} \text{ and } g = \mathsf{true}, \\
+    2 & \text{if } x = \mathsf{none} \text{ and } \neg(a = \mathsf{true} \wedge g = \mathsf{true}), \\
+    1 & \text{if } x = \mathsf{some}(\mathsf{true}), \\
+    0 & \text{if } x = \mathsf{some}(\mathsf{false}).
+  \end{cases}
+\]
+The initial augmented state at target rate $r \in \R$ is $y_0(r) \coloneqq (\mathsf{none}, \, 0, \, r)$.
+\end{definition}
+
+At the initial state $\mathsf{none}$, choosing the myopic action $a = \mathsf{false}$ yields immediate reward $2$ for \emph{both} groups ($\min_g \earnop = 2$), whereas choosing the farsighted action $a = \mathsf{true}$ yields immediate reward $2$ for group $\mathsf{false}$ and only $1$ for group $\mathsf{true}$ ($\min_g \earnop = 1$).
+However, $a = \mathsf{false}$ locks the system irreversibly into the absorbing trap state $\mathsf{some}(\mathsf{false})$ with reward $0$ forever, whereas $a = \mathsf{true}$ enters the sustainable absorbing state $\mathsf{some}(\mathsf{true})$ with reward $1$ forever.
+
+\Needspace{10\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-FAIR-0033}]\label{thm:main}
+The following statements hold:
+\begin{enumerate}
+  \item \textbf{General Viability and Optimality Characterization.} Let $X, A, W, G$ be types with topological spaces $X$ and $A$ such that $A$ is compact and $A, W, G$ are nonempty, and let $m \in \mathrm{Model}(X,A,W,G)$ be regular. Then:
+  \begin{enumerate}
+    \item \emph{(Finite-horizon equivalence)} For every $n \in \N$ and $y \in Y$,
+    \[
+      y \in V_n \iff \exists \pi \in \Pi,\; \forall h \in W^*,\; |h| \le n \implies \fair(\run_m(\pi, y, h)).
+    \]
+    \item \emph{(Kernel invariance characterization)} For every $\pi \in \Pi$ and $y \in Y$,
+    \[
+      \wins_m(\pi, y) \iff \forall h \in W^*,\; \run_m(\pi, y, h) \in K.
+    \]
+    \item \emph{(Universal stationary policy)} There exists a single stationary feedback map $f \colon Y \to A$ (independent of disturbance history) such that for every $y \in Y$,
+    \[
+      \wins_m(\text{const}(f), y) \iff y \in K.
+    \]
+    \item \emph{(Exact infinite-horizon rate set)} For every $x \in X$ and $b \in \R^G$,
+    \[
+      R(x,b) = \bigcap_{n=0}^{\infty} H_n(x,b).
+    \]
+    \item \emph{(Frontier attainment under bounded rewards)} For every $x \in X$, every $b \in \R^G$ with $b \ge 0$, and every $L, U \in \R$ satisfying $L \le \earnop(z,a,w,g) \le U$ for all $(z,a,w,g)$, the finite-horizon supremum $\sup H_n(x,b)$ is the greatest element of $H_n(x,b)$ for each $n \in \N$, and
+    \[
+      r^\star(x,b) \coloneqq \inf_{n \in \N} \sup H_n(x,b)
+    \]
+    is the greatest element of $R(x,b)$.
+  \end{enumerate}
+  \item \textbf{Trap System Optimal Rate.} For $m_{\mathrm{trap}}$ starting at $(\mathsf{none}, 0)$, $r^\star = 1$ is the greatest element of $R_{m_{\mathrm{trap}}}(\mathsf{none}, 0)$.
+  \item \textbf{Strict Separation from Myopic Fairness.} For every policy $\pi$ and every $r > 0$, if $\wins_{m_{\mathrm{trap}}}(\pi, y_0(r))$ then $\pi([], y_0(r)) = \mathsf{true}$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+The proof of Theorem~\ref{thm:main} decouples cleanly into three layers: a purely combinatorial layer (requiring no topology), a topological compactness layer (exploiting the compactness of $A$ via closed-projection and nested-compact-intersection theorems), and an order-theoretic frontier layer, followed by the concrete analysis of $m_{\mathrm{trap}}$.
+Figure~\ref{fig:dag} displays the exact logical dependency graph among the formal lemmas.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 0.9cm,
+  box/.style={draw, rounded corners=3pt, fill=blue!6, align=center, font=\small, inner sep=4pt, minimum width=2.4cm},
+  tbox/.style={draw, rounded corners=3pt, fill=teal!8, align=center, font=\small, inner sep=4pt, minimum width=2.5cm},
+  trap/.style={draw, rounded corners=3pt, fill=orange!10, align=center, font=\small, inner sep=4pt, minimum width=2.5cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[box] (fall) {\texttt{falling}\\$V_{n+1} \subseteq V_n$};
+\node[box, right=1.0cm of fall] (nec) {\texttt{necessity}\\$\wins \Rightarrow \run \in K$};
+\node[box, right=1.0cm of nec] (fin) {\texttt{finitePolicy}\\$y \in V_n \Leftrightarrow n$-step $\pi$};
+\node[box, below=0.8cm of nec] (char) {\texttt{characterize}\\Part~1(b)};
+
+\node[tbox, below=0.8cm of fall] (cstep) {\texttt{contStep}\\$\stepop$ continuous};
+\node[tbox, below=0.8cm of cstep] (cviab) {\texttt{closedViable}\\$V_n$ closed};
+\node[tbox, right=1.0cm of cviab] (keep) {\texttt{keep}\\$\exists a,\; \stepop(K,a,w)\subseteq K$};
+\node[tbox, right=1.0cm of keep] (unif) {\texttt{uniform}\\Stationary $f$ (1c)};
+
+\node[tbox, below=0.8cm of cviab] (low) {\texttt{lower}\\Monotone in $(b,r)$};
+\node[tbox, right=1.0cm of low] (exr) {\texttt{exactRates}\\$R = \bigcap H_n$ (1d)};
+\node[tbox, right=1.0cm of exr] (front) {\texttt{frontier}\\Attainment (1e)};
+
+\node[trap, below=0.8cm of low] (tgain) {\texttt{Trap.gain}\\$r>0 \Rightarrow a_0=\mathsf{true}$ (3)};
+\node[trap, right=1.3cm of tgain] (topt) {\texttt{Trap.exampleOpt}\\$\max R = 1$ (2)};
+
+\draw[arr] (fall) -- (fin);
+\draw[arr] (nec) -- (char);
+\draw[arr] (cstep) -- (cviab);
+\draw[arr] (fall) -- (keep);
+\draw[arr] (cviab) -- (keep);
+\draw[arr] (keep) -- (unif);
+\draw[arr] (nec) -- (unif);
+\draw[arr] (unif) -- (exr);
+\draw[arr] (fall) to[bend right=15] (exr);
+\draw[arr] (cviab) -- (front);
+\draw[arr] (low) -- (front);
+\draw[arr] (exr) -- (front);
+\draw[arr] (tgain) -- (topt);
+\end{tikzpicture}
+\caption{Logical dependency graph of the machine-checked lemmas establishing Theorem~\ref{thm:main}. Blue boxes require no topology; teal boxes use regularity of $m$ and compactness of $A$; orange boxes analyze the trap system $m_{\mathrm{trap}}$.}
+\label{fig:dag}
+\end{figure}
+
+The central technical obstacle in moving from finite horizons $V_n$ to the infinite-horizon kernel $K = \bigcap_n V_n$ is the classical \emph{exchange of quantifiers}.
+By definition, $y \in K$ means that for every $n \in \N$ there exists an action $a_n \in A$ such that $\stepop_m(y, a_n, w) \in V_n$ for all $w \in W$.
+To remain inside $K$ indefinitely, however, we need a \emph{single} action $a \in A$ that simultaneously keeps $\stepop_m(y, a, w) \in V_n$ for \emph{all} $n \in \N$ and all $w \in W$.
+Without compactness of $A$, the sets $S_n(y) = \{a \in A \mid \forall w,\; \stepop_m(y,a,w) \in V_n\}$ can form a descending chain of nonempty sets with empty intersection.
+
+We overcome this obstacle in three steps:
+\begin{enumerate}
+  \item \textbf{Closedness of every $V_n$ via the Closed-Projection Lemma:} Because $A$ is compact, the first projection $\pr_1 \colon Y \times A \to Y$ is a closed map (the tube lemma / Kuratowski's theorem, \texttt{isClosedMap\_fst\_of\_compactSpace} in Mathlib). By induction on $n$, if $V_n$ is closed, then the joint safe-pair set $D_n = \{(y,a) \in Y \times A \mid \forall w,\; \stepop_m(y,a,w) \in V_n\}$ is an arbitrary intersection of closed preimages under the continuous maps $(y,a) \mapsto \stepop_m(y,a,w)$, hence closed. Therefore $V_{n+1} = V_0 \cap \pr_1(D_n)$ is closed!
+  \item \textbf{One-step kernel invariance via Cantor's intersection theorem:} For any $y \in K$, the admissible action sets $S_n(y) = \{a \in A \mid \forall w,\; \stepop_m(y,a,w) \in V_n\}$ are closed subsets of the compact space $A$, nonempty (since $y \in V_{n+1}$), and nested ($S_{n+1}(y) \subseteq S_n(y)$ by antitonicity $V_{n+1} \subseteq V_n$). By Cantor's intersection theorem for compact spaces, $\bigcap_{n \ge 0} S_n(y)$ is nonempty. Choosing any $a \in \bigcap_{n \ge 0} S_n(y)$ yields $\stepop_m(y,a,w) \in K$ for all $w \in W$.
+  \item \textbf{Closedness and downward-closure of rate slices:} For fixed $(x,b)$, the slice $H_n(x,b)$ is the preimage of the closed set $V_{n+1}$ under the continuous embedding $r \mapsto (x,b,r)$, hence closed in $\R$. Under uniform reward bounds $L \le \earnop \le U$ and $b \ge 0$, every $H_n(x,b)$ is nonempty (containing $L$) and bounded above by $b(g_0) + U$, so its supremum $r_n^\star = \sup H_n(x,b)$ belongs to $H_n(x,b)$. By downward monotonicity in $r$ (Lemma~\ref{lem:lower}), the infimum $r^\star = \inf_n r_n^\star$ lies in every $H_n(x,b)$, hence in $\bigcap_n H_n(x,b) = R(x,b)$, proving exact attainment of the infinite-horizon optimal rate.
+\end{enumerate}
+
+\section{Detailed Proofs and Intermediate Lemmas}\label{sec:proof}
+
+We now provide complete, self-contained mathematical proofs of every lemma in Figure~\ref{fig:dag}.
+
+\subsection{Combinatorial Viability Properties}
+
+\begin{lemma}[Antitonicity of Viability Sets --- \texttt{falling}]\label{lem:falling}
+For every $n \in \N$, $V_{n+1} \subseteq V_n$. Consequently, for all $k \le n$, $V_n \subseteq V_k$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $n$.
+For $n = 0$, if $y \in V_1$ then by definition $\fair(y)$ holds, so $y \in V_0$.
+For the inductive step, assume $V_{n+1} \subseteq V_n$ and let $y \in V_{n+2}$.
+Then $\fair(y)$ holds and there exists $a \in A$ such that $\stepop_m(y,a,w) \in V_{n+1}$ for all $w \in W$.
+By the induction hypothesis, $\stepop_m(y,a,w) \in V_n$ for all $w \in W$, so $y \in V_{n+1}$.
+The second assertion follows by chaining one-step inclusions.
+\end{proof}
+
+\begin{lemma}[Finite-Horizon Policy Equivalence --- \texttt{finitePolicy}]\label{lem:finitePolicy}
+Assume $A$ is nonempty. For every $n \in \N$ and every $y \in Y$,
+\[
+  y \in V_n \iff \exists \pi \in \Pi,\; \forall h \in W^*,\; |h| \le n \implies \fair(\run_m(\pi, y, h)).
+\]
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) Suppose $y \in V_n$.
+For each $k \in \N$ and $z \in Y$, define an action $a_{k,z} \in A$ using the Axiom of Choice as follows: if $z \in V_{k+1}$, choose $a_{k,z} \in A$ witnessing $\forall w \in W,\; \stepop_m(z, a_{k,z}, w) \in V_k$; otherwise choose an arbitrary element of $A$.
+Define a history-dependent policy $\pi \in \Pi$ by
+\[
+  \pi(l, z) \coloneqq a_{n - |l| - 1, \, z}.
+\]
+We claim by structural induction on $h \in W^*$ that whenever $|h| \le n$,
+\[
+  \run_m(\pi, y, h) \in V_{n - |h|}.
+\]
+For $h = []$, $\run_m(\pi, y, []) = y \in V_n = V_{n-0}$.
+For $h = w :: h'$ with $|w :: h'| = |h'| + 1 \le n$, we have $|h'| < n$, so $n - |h'| = (n - |h'| - 1) + 1 \ge 1$.
+By the induction hypothesis applied to $h'$, $z \coloneqq \run_m(\pi, y, h') \in V_{n - |h'|} = V_{(n - |h'| - 1) + 1}$.
+Hence the chosen action $\pi(h', z) = a_{n - |h'| - 1, z}$ satisfies
+\[
+  \run_m(\pi, y, w :: h') = \stepop_m(z, \pi(h', z), w) \in V_{n - |h'| - 1} = V_{n - |w :: h'|}.
+\]
+Since $V_{n - |h|} \subseteq V_0$ by Lemma~\ref{lem:falling}, $\fair(\run_m(\pi, y, h))$ holds for every $h$ with $|h| \le n$.
+
+($\Leftarrow$) Conversely, suppose $\pi \in \Pi$ maintains $\fair(\run_m(\pi, y, h))$ for all $h \in W^*$ with $|h| \le n$.
+We prove by induction on $k \in \N$ the stronger invariant:
+\[
+  \forall l \in W^*,\quad |l| + k \le n \implies \run_m(\pi, y, l) \in V_k.
+\]
+For $k = 0$, $|l| \le n$ directly implies $\fair(\run_m(\pi, y, l))$, i.e., $\run_m(\pi, y, l) \in V_0$.
+For $k + 1$, let $|l| + (k+1) \le n$.
+Then $|l| \le n$ gives $\fair(\run_m(\pi, y, l))$.
+Moreover, setting $a \coloneqq \pi(l, \run_m(\pi, y, l))$, for every $w \in W$ we have $|w :: l| + k = |l| + k + 1 \le n$, so the induction hypothesis yields
+\[
+  \stepop_m(\run_m(\pi, y, l), a, w) = \run_m(\pi, y, w :: l) \in V_k.
+\]
+Thus $\run_m(\pi, y, l) \in V_{k+1}$.
+Setting $k = n$ and $l = []$ gives $y = \run_m(\pi, y, []) \in V_n$.
+\end{proof}
+
+\begin{lemma}[Kernel Invariance Characterization --- \texttt{necessity} \& \texttt{characterize}]\label{lem:characterize}
+For every policy $\pi \in \Pi$ and every initial state $y \in Y$,
+\[
+  \wins_m(\pi, y) \iff \forall h \in W^*,\; \run_m(\pi, y, h) \in K.
+\]
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) Suppose $\wins_m(\pi, y)$, so $\fair(\run_m(\pi, y, l))$ holds for all $l \in W^*$.
+To prove $\run_m(\pi, y, h) \in K = \bigcap_{n \ge 0} V_n$, we show $\forall h \in W^*,\; \run_m(\pi, y, h) \in V_n$ by induction on $n$.
+For $n = 0$, this is simply $\fair(\run_m(\pi, y, h))$.
+For $n + 1$, fix $h \in W^*$. We have $\fair(\run_m(\pi, y, h))$, and with $a = \pi(h, \run_m(\pi, y, h))$, for every $w \in W$ the induction hypothesis applied to $w :: h$ gives
+\[
+  \stepop_m(\run_m(\pi, y, h), a, w) = \run_m(\pi, y, w :: h) \in V_n.
+\]
+Hence $\run_m(\pi, y, h) \in V_{n+1}$.
+
+($\Leftarrow$) Conversely, if $\run_m(\pi, y, h) \in K$ for all $h \in W^*$, then in particular $\run_m(\pi, y, h) \in V_0$, so $\fair(\run_m(\pi, y, h))$ holds for all $h \in W^*$, i.e., $\wins_m(\pi, y)$.
+\end{proof}
+
+\subsection{Topological Closedness and Universal Stationary Selection}
+
+\begin{lemma}[Continuity of the Augmented Transition --- \texttt{contStep}]\label{lem:contStep}
+If $m$ is regular, then for every $w \in W$, the map $(y, a) \mapsto \stepop_m(y, a, w)$ is continuous from $Y \times A$ to $Y$.
+\end{lemma}
+
+\begin{proof}
+Write $y = (x, b, r) \in X \times \R^G \times \R$.
+The projection $(y,a) \mapsto (x,a)$ is continuous.
+By regularity of $m$, the first coordinate $(y,a) \mapsto \nextop(x,a,w)$ is continuous as a composition of continuous maps.
+For the second coordinate in $\R^G$ (equipped with the product topology), it suffices by the universal property of the product topology to verify continuity of each coordinate $g \in G$:
+\[
+  (y,a) \longmapsto b(g) + \earnop(x,a,w,g) - r.
+\]
+Each term---$b(g)$, $\earnop(x,a,w,g)$ (by regularity), and $r$---is continuous on $Y \times A$, so their algebraic combination is continuous.
+Finally, the third coordinate $(y,a) \mapsto r$ is a continuous projection.
+\end{proof}
+
+\begin{lemma}[Closedness of Finite-Horizon Viability Sets --- \texttt{closedViable}]\label{lem:closedViable}
+Assume $A$ is compact and $m$ is regular. Then $V_n$ is a closed subset of $Y$ for every $n \in \N$.
+\end{lemma}
+
+\begin{proof}
+First observe that $V_0 = \{y = (x,b,r) \in Y \mid \forall g \in G,\; 0 \le b(g)\} = \bigcap_{g \in G} \{y \in Y \mid 0 \le b(g)\}$.
+For each $g \in G$, the coordinate map $y \mapsto b(g)$ is continuous into $\R$, so $\{y \mid 0 \le b(g)\}$ is closed; as an arbitrary intersection of closed sets, $V_0$ is closed.
+
+Now proceed by induction on $n$.
+The base case $n = 0$ is established above.
+Assume $V_n$ is closed, and define the joint safe-transition set
+\[
+  D_n \coloneqq \bigl\{(y,a) \in Y \times A \mid \forall w \in W,\; \stepop_m(y,a,w) \in V_n\bigr\}
+  = \bigcap_{w \in W} \stepop_m(\cdot, \cdot, w)^{-1}(V_n).
+\]
+By Lemma~\ref{lem:contStep} and the induction hypothesis, each set $\stepop_m(\cdot,\cdot,w)^{-1}(V_n)$ is closed in $Y \times A$, so their intersection $D_n$ is closed in $Y \times A$.
+Because $A$ is compact, the projection $\pr_1 \colon Y \times A \to Y$ is a closed map (by the tube lemma).
+Hence $\pr_1(D_n)$ is closed in $Y$.
+Since
+\[
+  V_{n+1} = V_0 \cap \pr_1(D_n),
+\]
+$V_{n+1}$ is the intersection of two closed sets and is therefore closed.
+\end{proof}
+
+\begin{lemma}[One-Step Kernel Invariance --- \texttt{keep}]\label{lem:keep}
+Assume $A$ is compact and $m$ is regular. For every $y \in K$, there exists $a \in A$ such that $\stepop_m(y, a, w) \in K$ for all $w \in W$.
+\end{lemma}
+
+\begin{proof}
+Fix $y \in K = \bigcap_{n \ge 0} V_n$.
+For each $n \in \N$, define the set of $n$-step safe actions at $y$:
+\[
+  S_n \coloneqq \bigl\{a \in A \mid \forall w \in W,\; \stepop_m(y, a, w) \in V_n\bigr\}
+  = \bigcap_{w \in W} \bigl(a \mapsto \stepop_m(y,a,w)\bigr)^{-1}(V_n).
+\]
+We verify the hypotheses of Cantor's intersection theorem for compact spaces:
+\begin{enumerate}
+  \item \emph{Closedness and compactness:} For each $w \in W$, $a \mapsto \stepop_m(y,a,w)$ is continuous by Lemma~\ref{lem:contStep}, and $V_n$ is closed by Lemma~\ref{lem:closedViable}. Thus each $S_n$ is closed in $A$; in particular, $S_0$ is a closed subset of the compact space $A$, hence compact.
+  \item \emph{Antitonicity:} If $a \in S_{n+1}$, then $\stepop_m(y,a,w) \in V_{n+1} \subseteq V_n$ for all $w \in W$ by Lemma~\ref{lem:falling}, so $S_{n+1} \subseteq S_n$.
+  \item \emph{Nonemptiness:} Because $y \in K$, we have $y \in V_{n+1}$ for every $n \in \N$, which by definition furnishes an action $a_n \in S_n$.
+\end{enumerate}
+Therefore $\bigcap_{n=0}^{\infty} S_n \neq \emptyset$.
+Pick any $a \in \bigcap_{n=0}^{\infty} S_n$.
+Then for every $w \in W$ and every $n \in \N$, $\stepop_m(y, a, w) \in V_n$, whence $\stepop_m(y, a, w) \in \bigcap_{n \ge 0} V_n = K$.
+\end{proof}
+
+\begin{theorem}[Existence of a Universal Stationary Feedback Policy --- \texttt{uniform}]\label{thm:uniform}
+Assume $A$ is compact and nonempty and $m$ is regular. Then there exists a stationary feedback map $f \colon Y \to A$ such that for every $y \in Y$,
+\[
+  \wins_m(\mathrm{const}(f), y) \iff y \in K.
+\]
+\end{theorem}
+
+\begin{proof}
+Using the Axiom of Choice and Lemma~\ref{lem:keep}, define $f \colon Y \to A$ by letting $f(y)$ be a chosen action in $\{a \in A \mid \forall w \in W,\; \stepop_m(y,a,w) \in K\}$ whenever $y \in K$, and an arbitrary element of $A$ when $y \notin K$.
+Let $\pi_f(h, z) \coloneqq f(z)$ be the corresponding stationary policy.
+
+($\Rightarrow$) If $\wins_m(\pi_f, y)$, then Lemma~\ref{lem:characterize} at $h = []$ immediately yields $y = \run_m(\pi_f, y, []) \in K$.
+
+($\Leftarrow$) Suppose $y \in K$.
+We prove by induction on $h \in W^*$ that $\run_m(\pi_f, y, h) \in K$.
+For $h = []$, $\run_m(\pi_f, y, []) = y \in K$.
+For $h = w :: h'$, the induction hypothesis gives $z \coloneqq \run_m(\pi_f, y, h') \in K$.
+By construction of $f$, $\run_m(\pi_f, y, w :: h') = \stepop_m(z, f(z), w) \in K$.
+Since $K \subseteq V_0$, we obtain $\fair(\run_m(\pi_f, y, h))$ for all $h \in W^*$, i.e., $\wins_m(\pi_f, y)$.
+\end{proof}
+
+\subsection{Monotonicity, Exact Rate Sets, and Frontier Attainment}
+
+\begin{lemma}[Monotonicity in Credits and Target Rate --- \texttt{lower}]\label{lem:lower}
+For every $n \in \N$, $x \in X$, $b, c \in \R^G$, and $r, s \in \R$, if $b \le c$ pointwise and $s \le r$, then
+\[
+  (x, b, r) \in V_n \implies (x, c, s) \in V_n.
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $n$ with $x, b, c$ quantified universally.
+For $n = 0$, $0 \le b(g) \le c(g)$ for all $g \in G$ immediately gives $(x, c, s) \in V_0$.
+For $n + 1$, suppose $(x, b, r) \in V_{n+1}$.
+Then $0 \le b(g) \le c(g)$ for all $g \in G$, and there exists $a \in A$ such that for all $w \in W$,
+\[
+  \bigl(\nextop(x,a,w), \; g \mapsto b(g) + \earnop(x,a,w,g) - r, \; r\bigr) \in V_n.
+\]
+Since $b(g) \le c(g)$ and $s \le r$, we have for every $g \in G$:
+\[
+  b(g) + \earnop(x,a,w,g) - r \le c(g) + \earnop(x,a,w,g) - s.
+\]
+Applying the induction hypothesis to $\nextop(x,a,w)$ with the updated credit vectors and $s \le r$ yields $\stepop_m((x,c,s), a, w) \in V_n$ for all $w \in W$.
+Hence $(x, c, s) \in V_{n+1}$.
+\end{proof}
+
+\begin{theorem}[Exact Characterization of Feasible Rates --- \texttt{exactRates}]\label{thm:exactRates}
+Assume $A$ is compact and nonempty and $m$ is regular. Then for every $x \in X$ and $b \in \R^G$,
+\[
+  R(x,b) = \bigcap_{n=0}^{\infty} H_n(x,b).
+\]
+\end{theorem}
+
+\begin{proof}
+Let $r \in \R$.
+If $r \in R(x,b)$, there exists $\pi \in \Pi$ with $\wins_m(\pi, (x,b,r))$.
+By Lemma~\ref{lem:characterize} at $h = []$, $(x,b,r) \in K = \bigcap_{k \ge 0} V_k$, so $(x,b,r) \in V_{n+1}$ for every $n \in \N$, meaning $r \in \bigcap_{n \ge 0} H_n(x,b)$.
+
+Conversely, suppose $r \in H_n(x,b)$ for all $n \in \N$, so $(x,b,r) \in V_{n+1}$ for all $n \in \N$.
+By Lemma~\ref{lem:falling}, $(x,b,r) \in V_1 \subseteq V_0$ as well, hence $(x,b,r) \in \bigcap_{k \ge 0} V_k = K$.
+By Theorem~\ref{thm:uniform}, the universal stationary policy $\mathrm{const}(f)$ satisfies $\wins_m(\mathrm{const}(f), (x,b,r))$, so $r \in R(x,b)$.
+\end{proof}
+
+\begin{theorem}[Attainment of Finite-Horizon and Infinite-Horizon Frontiers --- \texttt{frontier}]\label{thm:frontier}
+Assume $A$ is compact and nonempty, $W$ and $G$ are nonempty, and $m$ is regular.
+Let $x \in X$, $b \in \R^G$ with $b(g) \ge 0$ for all $g \in G$, and $L, U \in \R$ be uniform reward bounds:
+\[
+  \forall z \in X,\; \forall a \in A,\; \forall w \in W,\; \forall g \in G,\qquad L \le \earnop(z,a,w,g) \le U.
+\]
+Then:
+\begin{enumerate}
+  \item For every $n \in \N$, $r_n^\star \coloneqq \sup H_n(x,b)$ is the greatest element of $H_n(x,b)$.
+  \item $r^\star \coloneqq \inf_{n \in \N} r_n^\star$ is the greatest element of $R(x,b)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Fix arbitrary witnesses $g_0 \in G$, $w_0 \in W$, and $a_0 \in A$.
+
+\emph{Step 1: Lower feasibility ($L \in H_n(x,b)$).}
+We first prove by induction on $k \in \N$ that $(z, c, L) \in V_k$ for every $z \in X$ and every $c \in \R^G$ with $c \ge 0$.
+For $k = 0$, $c \ge 0$ is $\fair(z, c, L)$.
+For $k + 1$, choose the constant action $a_0$; for any $u \in W$ and any $i \in G$,
+\[
+  c(i) + \earnop(z, a_0, u, i) - L \ge c(i) + L - L = c(i) \ge 0,
+\]
+so the induction hypothesis gives $\stepop_m((z,c,L), a_0, u) \in V_k$.
+Thus $(x, b, L) \in V_{n+1}$, i.e., $L \in H_n(x,b)$ for every $n \in \N$.
+
+\emph{Step 2: Closedness and upper boundedness of $H_n(x,b)$.}
+For each $n \in \N$, the embedding $\iota_{x,b} \colon \R \to Y$, $\iota_{x,b}(r) = (x, b, r)$, is continuous.
+Hence $H_n(x,b) = \iota_{x,b}^{-1}(V_{n+1})$ is closed in $\R$ by Lemma~\ref{lem:closedViable}.
+Furthermore, if $r \in H_n(x,b)$, then $(x,b,r) \in V_{n+1}$, so there exists $a \in A$ with $\stepop_m((x,b,r), a, w_0) \in V_n \subseteq V_0$ (by Lemma~\ref{lem:falling}).
+Evaluating the credit of $g_0$ yields
+\[
+  0 \le b(g_0) + \earnop(x, a, w_0, g_0) - r \le b(g_0) + U - r \implies r \le b(g_0) + U.
+\]
+Thus $H_n(x,b)$ is a nonempty, closed, and bounded-above subset of $\R$.
+In $\R$, the supremum of any nonempty closed bounded-above set belongs to the set itself; therefore $r_n^\star = \sup H_n(x,b) \in H_n(x,b)$ is the greatest element of $H_n(x,b)$.
+
+\emph{Step 3: Exact attainment of $r^\star = \inf_{n \in \N} r_n^\star$.}
+By Step~1, $L \in H_n(x,b)$ implies $L \le r_n^\star$ for all $n \in \N$, so the set $\{r_n^\star \mid n \in \N\}$ is bounded below by $L$.
+Hence $r^\star = \inf_{n \in \N} r_n^\star$ is well-defined and satisfies $r^\star \le r_n^\star$ for every $n \in \N$.
+Since $(x, b, r_n^\star) \in V_{n+1}$ and $r^\star \le r_n^\star$, Lemma~\ref{lem:lower} implies $(x, b, r^\star) \in V_{n+1}$, i.e., $r^\star \in H_n(x,b)$, for every $n \in \N$.
+By Theorem~\ref{thm:exactRates}, $r^\star \in \bigcap_{n \ge 0} H_n(x,b) = R(x,b)$.
+Finally, for any $r \in R(x,b) = \bigcap_{n \ge 0} H_n(x,b)$, we have $r \le r_n^\star$ for every $n \in \N$, whence $r \le \inf_{n \in \N} r_n^\star = r^\star$.
+Thus $r^\star$ is the greatest element of $R(x,b)$.
+\end{proof}
+
+\section{Worked Example: The Myopic-Fairness Trap}\label{sec:trap}
+
+We now prove Parts~2 and~3 of Theorem~\ref{thm:main} for the deterministic trap system $m_{\mathrm{trap}}$ of Definition~\ref{def:trap}, illustrating concretely why one-step maximin fairness can catastrophically destroy long-run feasibility.
+
+\begin{table}[t]
+\centering
+\caption{Trajectory comparison in $m_{\mathrm{trap}}$ from $y_0(r) = (\mathsf{none}, (0,0), r)$ under the myopic action $a_0 = \mathsf{false}$ versus the farsighted stationary policy $a_t \equiv \mathsf{true}$.}
+\label{tab:trap-trace}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+Step $k$ & \multicolumn{3}{c}{Myopic first action ($a_0 = \mathsf{false}$)} & \multicolumn{3}{c}{Farsighted policy ($a_t \equiv \mathsf{true}$)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & State $x_k$ & $b_k(\mathsf{false}),\, b_k(\mathsf{true})$ & Feasible at $r=0.5$? & State $x_k$ & $b_k(\mathsf{false}),\, b_k(\mathsf{true})$ & Feasible at $r=1$? \\
+\midrule
+$0$ & $\mathsf{none}$ & $(0,\; 0)$ & Yes & $\mathsf{none}$ & $(0,\; 0)$ & Yes \\
+$1$ & $\mathsf{some}(\mathsf{false})$ & $(2-r,\; 2-r)$ & Yes $(1.5, 1.5)$ & $\mathsf{some}(\mathsf{true})$ & $(2-r,\; 1-r)$ & Yes $(1, 0)$ \\
+$2$ & $\mathsf{some}(\mathsf{false})$ & $(2-2r,\; 2-2r)$ & Yes $(1.0, 1.0)$ & $\mathsf{some}(\mathsf{true})$ & $(3-2r,\; 2-2r)$ & Yes $(1, 0)$ \\
+$4$ & $\mathsf{some}(\mathsf{false})$ & $(2-4r,\; 2-4r)$ & Yes $(0.0, 0.0)$ & $\mathsf{some}(\mathsf{true})$ & $(5-4r,\; 4-4r)$ & Yes $(1, 0)$ \\
+$5$ & $\mathsf{some}(\mathsf{false})$ & $(2-5r,\; 2-5r)$ & \textbf{No $(-0.5, -0.5)$} & $\mathsf{some}(\mathsf{true})$ & $(6-5r,\; 5-5r)$ & Yes $(1, 0)$ \\
+$k \ge 1$ & $\mathsf{some}(\mathsf{false})$ & $(2-kr,\; 2-kr)$ & Fails for $k > 2/r$ & $\mathsf{some}(\mathsf{true})$ & $(1+k(1-r),\; k(1-r))$ & Yes $\forall k$ iff $r \le 1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:trap-trace} exhibits the exact algebraic evolution of group credits under both choices.
+At step $0$, a one-step maximin optimizer compares the immediate reward profiles:
+\[
+  a_0 = \mathsf{false} \implies (2, 2) \;\text{ with } \min_g = 2,
+  \qquad
+  a_0 = \mathsf{true} \implies (2, 1) \;\text{ with } \min_g = 1.
+\]
+Hence every myopic fairness criterion (maximin reward, demographic parity of immediate reward, or highest immediate threshold) strictly selects $a_0 = \mathsf{false}$.
+Yet as the next two propositions prove, $a_0 = \mathsf{false}$ makes \emph{every} positive rate $r > 0$ infeasible in finite time.
+
+\begin{proposition}[Strict Rejection of Myopic Action --- \texttt{Trap.gain}]\label{prop:trap-gain}
+For every policy $\pi$ and every $r > 0$, if $\wins_{m_{\mathrm{trap}}}(\pi, y_0(r))$ then $\pi([], y_0(r)) = \mathsf{true}$.
+\end{proposition}
+
+\begin{proof}
+Suppose for contradiction that $\pi([], y_0(r)) = \mathsf{false}$.
+Let $h_n \coloneqq [\underbrace{\ast, \dots, \ast}_{n+1}]$ be the disturbance list of length $n+1$, and write $z_n = (x_n, b_n, r_n) \coloneqq \run_{m_{\mathrm{trap}}}(\pi, y_0(r), h_n)$.
+We claim by induction on $n \in \N$ that
+\[
+  x_n = \mathsf{some}(\mathsf{false}), \qquad b_n(\mathsf{true}) = 2 - (n+1)r, \qquad r_n = r.
+\]
+For $n = 0$, since $\pi([], y_0(r)) = \mathsf{false}$ and $y_0(r) = (\mathsf{none}, 0, r)$, we have
+\[
+  z_0 = \stepop_{m_{\mathrm{trap}}}(y_0(r), \mathsf{false}, \ast)
+  = \bigl(\mathsf{some}(\mathsf{false}), \; (2-r, 2-r), \; r\bigr).
+\]
+For the inductive step from $n$ to $n+1$, since $x_n = \mathsf{some}(\mathsf{false})$, regardless of what action $\pi(h_n, z_n)$ selects, the trap dynamics satisfy $\nextop_{\mathrm{trap}}(\mathsf{some}(\mathsf{false}), a, \ast) = \mathsf{some}(\mathsf{false})$ and $\earnop_{\mathrm{trap}}(\mathsf{some}(\mathsf{false}), a, \ast, \mathsf{true}) = 0$.
+Therefore $x_{n+1} = \mathsf{some}(\mathsf{false})$, $r_{n+1} = r$, and
+\[
+  b_{n+1}(\mathsf{true}) = b_n(\mathsf{true}) + 0 - r = 2 - (n+1)r - r = 2 - (n+2)r.
+\]
+By the Archimedean property of $\R$, since $r > 0$, there exists $n \in \N$ such that $n > 2/r$, which implies $(n+1)r > nr > 2$.
+Then $b_n(\mathsf{true}) = 2 - (n+1)r < 0$, contradicting $\fair(z_n)$ from $\wins_{m_{\mathrm{trap}}}(\pi, y_0(r))$.
+\end{proof}
+
+\begin{proposition}[Optimal Long-Run Rate of the Trap System --- \texttt{Trap.exampleOpt}]\label{prop:trap-opt}
+In $m_{\mathrm{trap}}$, $r^\star = 1$ is the greatest element of $R_{m_{\mathrm{trap}}}(\mathsf{none}, 0)$.
+\end{proposition}
+
+\begin{proof}
+\emph{Attainment ($1 \in R_{m_{\mathrm{trap}}}(\mathsf{none}, 0)$):}
+Consider the constant stationary policy $\pi_{\mathsf{true}}(h, z) \coloneqq \mathsf{true}$.
+We prove by induction on $l \in W^*$ that for any state $z = (x, b, 1)$ satisfying $\fair(z)$ and $x \neq \mathsf{some}(\mathsf{false})$, the terminal state $z' = \run_{m_{\mathrm{trap}}}(\pi_{\mathsf{true}}, z, l)$ also satisfies $\fair(z')$, target rate $1$, and $x' \neq \mathsf{some}(\mathsf{false})$.
+The base case $l = []$ is immediate.
+For $l = \ast :: l'$, let $u = (x_u, b_u, 1) = \run_{m_{\mathrm{trap}}}(\pi_{\mathsf{true}}, z, l')$ satisfy the invariant.
+\begin{itemize}
+  \item If $x_u = \mathsf{none}$, then $\nextop_{\mathrm{trap}}(\mathsf{none}, \mathsf{true}, \ast) = \mathsf{some}(\mathsf{true}) \neq \mathsf{some}(\mathsf{false})$, and for both groups $g \in \{\mathsf{false}, \mathsf{true}\}$ we have $\earnop_{\mathrm{trap}}(\mathsf{none}, \mathsf{true}, \ast, g) \in \{2, 1\} \ge 1$, so $b_u(g) + \earnop - 1 \ge b_u(g) \ge 0$.
+  \item If $x_u = \mathsf{some}(\mathsf{true})$ (the only remaining possibility since $x_u \neq \mathsf{some}(\mathsf{false})$), then $\nextop_{\mathrm{trap}}(\mathsf{some}(\mathsf{true}), \mathsf{true}, \ast) = \mathsf{some}(\mathsf{true})$ and $\earnop_{\mathrm{trap}} = 1$ for both groups, preserving $b_u(g) + 1 - 1 = b_u(g) \ge 0$.
+\end{itemize}
+Applying this invariant to $y_0(1) = (\mathsf{none}, 0, 1)$ establishes $\wins_{m_{\mathrm{trap}}}(\pi_{\mathsf{true}}, y_0(1))$, so $1 \in R_{m_{\mathrm{trap}}}(\mathsf{none}, 0)$.
+
+\emph{Upper bound ($\forall r \in R_{m_{\mathrm{trap}}}(\mathsf{none}, 0),\; r \le 1$):}
+Suppose for contradiction that $r > 1$ and $\wins_{m_{\mathrm{trap}}}(\pi, y_0(r))$ for some $\pi$.
+Since $r > 1 > 0$, Proposition~\ref{prop:trap-gain} forces $\pi([], y_0(r)) = \mathsf{true}$.
+Evaluating $\fair(\run_{m_{\mathrm{trap}}}(\pi, y_0(r), [\ast]))$ at group $g = \mathsf{true}$ gives
+\[
+  0 \le 0 + \earnop_{\mathrm{trap}}(\mathsf{none}, \mathsf{true}, \ast, \mathsf{true}) - r = 1 - r,
+\]
+contradicting $r > 1$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Role and Sharpness of the Topological Hypotheses}
+
+Every hypothesis in Part~1 of Theorem~\ref{thm:main} plays a precise structural role:
+\begin{itemize}
+  \item \textbf{Compactness of $A$:} Compactness enters twice---first via Kuratowski's closed-projection theorem to keep $V_n$ closed (Lemma~\ref{lem:closedViable}), and second via Cantor's intersection theorem to select a single action surviving all finite horizons simultaneously (Lemma~\ref{lem:keep}). If $A$ is merely $\N$ with the discrete topology (non-compact), one can construct a deterministic system where action $a = k$ yields reward $1$ for $k$ steps and $0$ thereafter; then $y_0(1) \in V_k$ for every $k \in \N$ (so $y_0(1) \in K$), yet no single action wins for all time, breaking both Theorem~\ref{thm:uniform} and Theorem~\ref{thm:exactRates}.
+  \item \textbf{Continuity in $(x,a)$ for each $w \in W$:} Notice that no topology on $W$ and no joint continuity in $w$ are needed because $\bigcap_{w \in W}$ preserves closedness for \emph{arbitrary} index sets $W$. Likewise, no finiteness assumption on $G$ is required because $\R^G$ carries the product topology and $\bigcap_{g \in G} \{b(g) \ge 0\}$ is closed for arbitrary $G$.
+  \item \textbf{Why the augmented state $(x,b,r)$ is essential:} Theorem~\ref{thm:uniform} proves that a stationary policy on the \emph{augmented} state $(x,b,r) \in X \times \R^G \times \R$ suffices. On the unaugmented physical state $x \in X$ alone, memoryless policies are strictly suboptimal: when two groups must be served in alternation to maintain $b(g) \ge 0$ at a fixed physical state $x$, the policy must track the credit deficit vector $b$ (precisely the credit-augmented state) to know which group requires service next.
+\end{itemize}
+
+\subsection{Connections to Dynamic Fairness and Control Theory}
+
+The credit vector $b_k(g) = b_0(g) + \sum_{t=0}^{k-1}(\earnop_t(g) - r)$ serves as a Lyapunov-like fairness certificate: maintaining $b_k(g) \ge 0$ for all $k$ enforces a strict \emph{anytime} cumulative floor rather than merely a $\liminf_{k \to \infty}$ Ces\`aro average.
+This explains why Proposition~\ref{prop:trap-opt} can be decided cleanly at finite horizons and why the exact optimal rate $r^\star = \inf_n r_n^\star$ is always attained under bounded rewards.
+In contrast to discounted MDP formulations~\cite{Wen2021AlgorithmsFairnessMDP}, where discounting can mask delayed harm occurring after the effective horizon $(1-\gamma)^{-1}$, the viability kernel $K$ enforces safety uniformly across all horizons $n \in \N$.
+From a computational standpoint, the recursion $V_{n+1} = V_0 \cap \pr_1(D_n)$ is a generalized Bellman--Isaacs viability operator~\cite{Bertsekas1978StochasticOptimalControl,Aubin1991Viability}, suggesting practical value-iteration and Hamilton--Jacobi reachability approximations whenever $X$ and $A$ are finite-dimensional Euclidean sets.
+
+\subsection{Open Directions}
+
+Several natural extensions remain open for future formalization:
+\begin{enumerate}
+  \item \textbf{Stochastic and risk-sensitive disturbances:} Replacing worst-case universal quantification $\forall w \in W$ with probabilistic or CVaR constraints over a disturbance kernel $\mu(dw \mid x, a)$, where compactness of probability measures in the weak topology replaces compactness of $A$.
+  \item \textbf{Measurable selection without the Axiom of Choice:} Theorem~\ref{thm:uniform} uses classical choice to pick $f(y) \in \bigcap_n S_n(y)$. Under Polish space assumptions on $X$ and $A$, the Kuratowski--Ryll-Nardzewski measurable selection theorem should yield a Borel-measurable universal stationary policy $f$.
+  \item \textbf{Computational complexity of $\varepsilon$-viability:} Determining the sample and iteration complexity of approximating $r^\star(x,b)$ within $\varepsilon$ when $m$ is only accessible through black-box trajectory queries.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof is machine-checked in Lean~4 against the official repository specification without any \texttt{sorry}, custom axioms, or modifications to the problem statement.
+
+\begin{table}[t]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0033.whole.lean}.}
+\label{tab:lean-mapping}
+\begin{tabular}{@{}p{4.3cm}p{4.2cm}p{5.8cm}@{}}
+\toprule
+Report Result & Lean~4 Declaration & Summary of Formal Proof \\
+\midrule
+Lemma~\ref{lem:falling} & \texttt{falling} & Induction on $n$; $V_{n+1} \subseteq V_n$. \\
+Lemma~\ref{lem:finitePolicy} & \texttt{finitePolicy} & Backward selection via \texttt{Classical.choose}; forward invariant $|l|+k \le n$. \\
+Lemma~\ref{lem:characterize} & \texttt{necessity}, \texttt{characterize} & Induction on $n$ for $\run \in V_n$; projection to $V_0$. \\
+Lemma~\ref{lem:contStep} & \texttt{contStep} & Product-topology continuity via \texttt{continuous\_pi}. \\
+Lemma~\ref{lem:closedViable} & \texttt{closedViable} & Arbitrary closed intersection (\texttt{closedAll}) + \texttt{isClosedMap\_fst\_of\_compactSpace}. \\
+Lemma~\ref{lem:keep} & \texttt{keep} & \texttt{IsCompact.nonempty\_iInter\_of\_sequence\_nonempty\_isCompact\_isClosed}. \\
+Theorem~\ref{thm:uniform} & \texttt{uniform} & Stationary selector $f(y)$ via \texttt{keep}; induction on $h \in W^*$. \\
+Lemma~\ref{lem:lower} & \texttt{lower} & Induction on $n$ preserving $b \le c$ and $s \le r$. \\
+Theorem~\ref{thm:exactRates} & \texttt{exactRates} & Combines \texttt{necessity}, \texttt{uniform}, and \texttt{falling}. \\
+Theorem~\ref{thm:frontier} & \texttt{frontier} & \texttt{IsClosed.csSup\_mem} for $r_n^\star$; \texttt{lower} + \texttt{exactRates} for $r^\star = \inf_n r_n^\star$. \\
+Proposition~\ref{prop:trap-gain} & \texttt{Trap.gain} & Induction on $n$ for $b_n(\mathsf{true}) = 2 - (n+1)r$ + \texttt{exists\_nat\_gt}. \\
+Proposition~\ref{prop:trap-opt} & \texttt{Trap.exampleOpt} & Invariant for $\pi \equiv \mathsf{true}$ and upper bound via \texttt{Trap.gain}. \\
+Theorem~\ref{thm:main} & \texttt{BR.solution} & Assembles all seven conjuncts of \texttt{OpenProblem}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Specification Module:} \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0033}
+  \item \textbf{Target Proposition:} \texttt{Boundless.Curated.CS\_J\_FAIR\_0033.OpenProblem}
+  \item \textbf{Proof File:} \texttt{proofs/CS-J-FAIR-0033.whole.lean} (265 lines, commit \texttt{9c407414})
+  \item \textbf{Axioms Used:} Standard Lean~4 / Mathlib axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), audited by \texttt{\#print axioms BR.solution}.
+  \item \textbf{Cloud Comparator Verification Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52680691560}
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
