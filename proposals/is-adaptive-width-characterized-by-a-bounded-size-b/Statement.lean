@@ -1,46 +1,38 @@
 /-
 Boundless Curated (literature; Curated Formal Open Problems (Drive), B159db-DB769): for
-high-treewidth query hypergraphs, is adaptive width characterized by a bounded-size-bag width whose
-bag-size bound depends only on rank and maximum degree?
+high-treewidth query hypergraphs, is adaptive width characterized by the minimum-weight-threshold
+variant `ℱ*_δ`-width where `δ = g(rank(H), Δ(H))`?
 
 Source: Matthias Lanzinger, Igor Razgon and Daniel Unterberger, "FPT Parameterisations of
-Fractional and Generalised Hypertree Width" (arXiv:2507.11080v4; PACMMOD 2026), Open Question 2
-(as recorded in the batch manifest; the v4 conclusion is not served by the arXiv HTML reader, so
-this wording could not be re-verified verbatim online -- it is corroborated by the paper's
-Theorem 20, adw(G) = F*_{Delta+1}-width for tw >= 4 graphs, and the remark that "it remains open if
-there is a deeper reason"): "Are there computable positive integer-valued functions g, t, with
-g(r, D) >= r, such that for every hypergraph H with tw(H) >= t(rank(H), Delta(H)), the adaptive
-width of H is its F*_{g(rank(H), Delta(H))}-width?" A December 2026 search found no resolution.
+Fractional and Generalised Hypertree Width" (arXiv:2507.11080v4, 3 Dec 2026; extending the
+PODS 2026 / PACMMOD 4(2) conference version arXiv:2507.11080v3, DOI 10.1145/3801900), Section 6,
+Open Question 2 (p. 41): "Are there computable positive integer-valued functions g, t, with
+g(r, D) >= r, such that the following holds? Let H be a hypergraph with tw(H) >= t(rank(H),
+Delta(H)). Then the adaptive width of H is its F*_{g(rank(H), Delta(H))}-width." Here, per
+Definition 20 (Section 3.4, p. 13 of v4), `ℱ*_δ` is the family of modular width functions induced
+by fractional independent sets whose vertex weights are either `0` or at least `1/δ`. Theorem 24
+(Section 3.4 of v4) proves the simple-graph case: for `tw(G) >= 4`, `adw(G) = ℱ*_{Δ(G)+1}-width(G)`.
+A December 2026 search found no resolution for general hypergraphs of rank > 2.
 
 What `Goal` states: there exist computable positive integer-valued functions `g`, `t` with
-`g(r,D) >= r` such that for every hypergraph `H` with treewidth at least `t(rank H, maxDeg H)` and
-every `k >= 0`, the adaptive width of `H` is at most `k` if and only if its
-`F*_{g(rank H, maxDeg H)}`-width (adaptive width with bags restricted to at most `g(...)` vertices)
-is at most `k` -- i.e. the two width measures coincide.
+`g(r, D) >= r` such that for every hypergraph `H` (with nonempty edges and no isolated vertices)
+satisfying `tw(H) >= t(rank H, maxDeg H)` and every `k >= 0`, `adw(H) <= k` if and only if
+`ℱ*_{g(rank H, maxDeg H)}-width(H) <= k` -- i.e. the two width measures coincide.
 
-Formalisation choices and the repair of the supplied statement:
-* A tree decomposition is a tree `T` (a Mathlib `SimpleGraph` that `IsTree`) with a bag at each
-  node such that every vertex and every hyperedge is covered and, crucially, the nodes whose bag
-  contains a given vertex `v` are connected through adjacent nodes that also contain `v` (the
-  running-intersection property, written with `Relation.ReflTransGen`). The supplied statement's
-  running-intersection condition was vacuous -- it allowed the witness node `t3 = t1`, so it
-  imposed nothing and `HyperTreeDecomp` was not a genuine tree decomposition, trivialising all three
-  width measures. This is corrected to the proper connectivity condition used by the sibling
-  decomposition entries (CS-E-DB-0132 / AdaptiveWidthFixedKPolynomial and the generalised-hypertree
-  entries).
-* Weights are rationals (`w : Fin numVerts -> Q`), a *fractional* independent set: nonnegative with
-  edge-sums at most `1`. `adw(H) <= k` (`AdaptiveWidthAtMost`) means every such weighting admits a
-  decomposition with all bag weights `<= k`; the `F*_s`-width `<= k`
-  (`BoundedBagAdaptiveWidthAtMost`) additionally requires all bags to have at most `s` vertices.
-  `tw(H) >= t` (`TreewidthAtLeast`) means every tree decomposition has a bag of size `>= t + 1`.
-* `g`, `t` are computable: each is witnessed by a fixed uniform Word-RAM program that, on input
-  `[r, D]` and at some word width large enough to hold the value, halts and outputs `g r D`
-  (resp. `t r D`); the width is existentially chosen per input so the value is never masked. The
-  machine model is copied from the shared reserve model. Positivity is `1 <= g r D`, `1 <= t r D`;
-  the source's `g(r,D) >= r` is stated separately.
-* Cross-references: CS-E-DB-0132 is the same paper's *distinct* decision-complexity question
-  (deciding adaptive width `<= k` in polynomial time for fixed `k`); Open Question 3 of the paper is
-  not yet imported. This entry is Open Question 2 specifically.
+Formalisation choices:
+* `FiniteHypergraph` stores `edges : Finset (Finset (Fin numVerts))` (so duplicate edges cannot
+  inflate `maxDeg`) with `hNonEmpty` and `hNoIsolated` (matching Section 2 of arXiv:2507.11080v4).
+* Tree decompositions use a Mathlib tree `T : SimpleGraph (Fin numNodes)` (`IsTree`) with vertex
+  coverage, edge coverage, and the running-intersection connectivity condition via
+  `Relation.ReflTransGen`.
+* `IsFStarFracIndep H delta w` enforces Definition 20 of arXiv:2507.11080v4: `w` is a rational
+  fractional independent set with `∀ v, w v = 0 ∨ 1 / delta ≤ w v`. `FStarWidthAtMost H delta k`
+  quantifies over all `w` in `ℱ*_delta`.
+* `ComputesOn prog r D val` quantifies the word width `wd` **universally** above a threshold `W₀`
+  (`∃ W₀ steps, ∀ wd ≥ W₀, ...`), ensuring genuine computability (a program cannot encode an
+  uncomputable value by reading the existentially chosen word width `wd`).
+* Cross-references: distinct from the same paper's decision-complexity question (deciding
+  `adw(H) <= k` in polynomial time for fixed rational `k`, open PR #1713) and from CS-E-DB-0101.
 -/
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.Ring.Rat
@@ -148,34 +140,44 @@ def runWordRAMSteps (w : Nat) (prog : WordRAMProg) : Nat → WordRAMState → Wo
 def runWordRAM (w : Nat) (prog : WordRAMProg) (steps : Nat) (inputWords : List Nat) : WordRAMState :=
   runWordRAMSteps w prog steps (initWordRAM w inputWords)
 
-/-- `prog` computes the value `val` on input `[r, D]`: at some word width (large enough that the
-value is not masked) and after some number of steps it halts outputting `val`. -/
+/-- `prog` computes the value `val` on input `[r, D]`: there exist a word-width threshold `W₀`
+and a step count `steps` such that for **every** word width `wd ≥ W₀`, `prog` halts within `steps`
+steps and outputs `val`. Quantifying `wd` universally above `W₀` prevents encoding uncomputable
+values via the word width itself. -/
 def ComputesOn (prog : WordRAMProg) (r D val : Nat) : Prop :=
-  ∃ (wd steps : Nat),
+  ∃ (W₀ steps : Nat), ∀ wd : Nat, W₀ ≤ wd →
     (runWordRAM wd prog steps [r, D]).halted = true ∧
     (runWordRAM wd prog steps [r, D]).output = val
 
 /-! ### Hypergraphs, fractional independent sets and tree decompositions. -/
 
-/-- A finite hypergraph on `Fin numVerts` (`numVerts >= 1`) with nonempty hyperedges. -/
+/-- A finite hypergraph on `Fin numVerts` (`numVerts >= 1`) with a `Finset` of nonempty hyperedges
+and no isolated vertices (matching Section 2 of arXiv:2507.11080v4). -/
 structure FiniteHypergraph where
   numVerts : Nat
   hN : 1 ≤ numVerts
-  edges : List (Finset (Fin numVerts))
+  edges : Finset (Finset (Fin numVerts))
   hNonEmpty : ∀ e ∈ edges, e.Nonempty
+  hNoIsolated : ∀ v : Fin numVerts, ∃ e ∈ edges, v ∈ e
 
 /-- Maximum hyperedge size `rank(H)`. -/
 def FiniteHypergraph.rank (H : FiniteHypergraph) : Nat :=
-  H.edges.foldl (fun acc e => max acc e.card) 0
+  (List.range (H.numVerts + 1)).foldl
+    (fun acc c => if 0 < (H.edges.filter (fun e => e.card = c)).card then max acc c else acc) 0
 
 /-- Maximum vertex degree `Delta(H)`. -/
 def FiniteHypergraph.maxDeg (H : FiniteHypergraph) : Nat :=
   (List.finRange H.numVerts).foldl
-    (fun acc v => max acc (H.edges.filter (fun e => v ∈ e)).length) 0
+    (fun acc v => max acc (H.edges.filter (fun e => v ∈ e)).card) 0
 
 /-- A fractional independent set `w : Fin numVerts -> Q`: nonnegative with every edge-sum `<= 1`. -/
 def IsFracIndep (H : FiniteHypergraph) (w : Fin H.numVerts → ℚ) : Prop :=
   (∀ v : Fin H.numVerts, 0 ≤ w v) ∧ (∀ e ∈ H.edges, e.sum w ≤ 1)
+
+/-- A fractional independent set in `ℱ*_delta` (Definition 20 of arXiv:2507.11080v4): every vertex
+weight is either `0` or at least `1 / delta`. -/
+def IsFStarFracIndep (H : FiniteHypergraph) (delta : Nat) (w : Fin H.numVerts → ℚ) : Prop :=
+  IsFracIndep H w ∧ ∀ v : Fin H.numVerts, w v = 0 ∨ (1 : ℚ) / (delta : ℚ) ≤ w v
 
 /-- A tree decomposition of `H`: a tree on `Fin numNodes`, a bag at each node, every vertex and
 every hyperedge covered, and the nodes containing any vertex `v` connected through adjacent nodes
@@ -201,19 +203,18 @@ def AdaptiveWidthAtMost (H : FiniteHypergraph) (k : ℚ) : Prop :=
   ∀ w : Fin H.numVerts → ℚ, IsFracIndep H w →
     ∃ TD : HyperTreeDecomp H, ∀ b : Fin TD.numNodes, (TD.bag b).sum w ≤ k
 
-/-- `F*_s`-width of `H` is at most `k`: every fractional independent set admits a tree decomposition
-whose bags all have `w`-weight at most `k` and cardinality at most `s`. -/
-def BoundedBagAdaptiveWidthAtMost (H : FiniteHypergraph) (s : Nat) (k : ℚ) : Prop :=
-  ∀ w : Fin H.numVerts → ℚ, IsFracIndep H w →
-    ∃ TD : HyperTreeDecomp H,
-      (∀ b : Fin TD.numNodes, (TD.bag b).sum w ≤ k) ∧
-      (∀ b : Fin TD.numNodes, (TD.bag b).card ≤ s)
+/-- `ℱ*_delta`-width of `H` is at most `k`: every fractional independent set whose nonzero weights
+are all at least `1 / delta` admits a tree decomposition whose bags all have `w`-weight at most
+`k`. -/
+def FStarWidthAtMost (H : FiniteHypergraph) (delta : Nat) (k : ℚ) : Prop :=
+  ∀ w : Fin H.numVerts → ℚ, IsFStarFracIndep H delta w →
+    ∃ TD : HyperTreeDecomp H, ∀ b : Fin TD.numNodes, (TD.bag b).sum w ≤ k
 
 /--
-**Goal** (Lanzinger, Razgon & Unterberger, arXiv:2507.11080v4, Open Question 2): there exist
-computable positive integer-valued functions `g`, `t` with `g(r,D) >= r` such that for every
+**Goal** (Lanzinger, Razgon & Unterberger, arXiv:2507.11080v4, Section 6, Open Question 2): there
+exist computable positive integer-valued functions `g`, `t` with `g(r, D) >= r` such that for every
 hypergraph `H` with `tw(H) >= t(rank H, maxDeg H)` and every `k >= 0`, the adaptive width of `H` is
-at most `k` iff its `F*_{g(rank H, maxDeg H)}`-width is at most `k` (the two width measures
+at most `k` iff its `ℱ*_{g(rank H, maxDeg H)}`-width is at most `k` (the two width measures
 coincide on high-treewidth hypergraphs). -/
 def Goal : Prop :=
   ∃ (gWitness tWitness : WordRAMProg) (g t : Nat → Nat → Nat),
@@ -225,6 +226,6 @@ def Goal : Prop :=
     ∀ H : FiniteHypergraph,
       TreewidthAtLeast H (t H.rank H.maxDeg) →
       ∀ k : ℚ, 0 ≤ k →
-        (AdaptiveWidthAtMost H k ↔ BoundedBagAdaptiveWidthAtMost H (g H.rank H.maxDeg) k)
+        (AdaptiveWidthAtMost H k ↔ FStarWidthAtMost H (g H.rank H.maxDeg) k)
 
 end Boundless.Problems.Curated.AdaptiveWidthBoundedBagCharacterization
