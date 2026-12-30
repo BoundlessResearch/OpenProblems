@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 356"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 348"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%20376-1d7a47?style=for-the-badge" alt="Verified Proofs: 376"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%20349-1c4169?style=for-the-badge" alt="Preprints: 349"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,16 +35,16 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
   </picture>
 </p>
 
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,518 problems · 2,987 Lean 4 stated (54.1%) · 356 merged proofs · 348 preprints · 518 curated bundles · 378 `.lean` modules
+**Overall:** 5,518 problems · 2,987 Lean 4 stated (54.1%) · 376 merged proofs · 349 preprints · 518 curated bundles · 378 `.lean` modules
 
-**Status breakdown:** 4,966 open · 112 partial · 153 claimed · 46 known · 128 solved · 109 refuted · 4 retired
+**Status breakdown:** 4,946 open · 112 partial · 153 claimed · 46 known · 147 solved · 110 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -52,12 +52,12 @@
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 470 | 447 | 217 | `█████░░░░░` 46.2% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 394 | 369 | 231 | `██████░░░░` 58.6% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 343 | 309 | 134 | `████░░░░░░` 39.1% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,840 | 1,697 | 1,004 | `█████░░░░░` 54.6% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 343 | 308 | 134 | `████░░░░░░` 39.1% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,840 | 1,696 | 1,004 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 528 | 210 | `███░░░░░░░` 33.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 259 | 206 | 148 | `██████░░░░` 57.1% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 259 | 188 | 148 | `██████░░░░` 57.1% |
 | `math.NT` Number theory | Mathematics | 2 | 205 | 180 | 185 | `█████████░` 90.2% |
 | `math.CO` Combinatorics | Mathematics | 2 | 233 | 205 | 150 | `██████░░░░` 64.4% |
 | `math.GE` Geometry | Mathematics | 1 | 132 | 117 | 104 | `████████░░` 78.8% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**356 community-verified proof(s) merged** · **128** solved · **112** partial · **109** refuted · **348** PDF preprint(s)
+**376 community-verified proof(s) merged** · **147** solved · **112** partial · **110** refuted · **349** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-CI-0107`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0107) | Computational and sample complexity of LLM causal ability | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0107.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677916941) |
-| [`CS-H-CI-0102`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0102) | Specification testing for the sufficiency of a text representation | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0102.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677841077) |
-| [`CS-H-CI-0097`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0097) | Sharp bounds under confounded outcome-dependent sampling | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0097.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677340832) |
-| [`CS-H-CI-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0101) | Testing the width of a partially identified set: hypothesis testing for interval-valued targets | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0101.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677367085) |
-| [`CS-H-CI-0030`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0030) | Optimal partial identification of principal effects without principal ignorability | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0030.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677305132) |
-| [`CS-H-CI-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0050) | Non-asymptotic theory for partially identified set estimation | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0050.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676744460) |
-| [`CS-H-CI-0060`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0060) | Width minimax for region- and subgroup-average CATE intervals | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0060.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676783790) |
-| [`CS-H-CI-0110`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0110) | Is full support of the noise insufficient for identifiability of linear causal representations… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0110.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676305725) |
-| [`CS-H-CI-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0044) | Minimax rates for causal functionals under Huber contamination | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0044.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676707822) |
-| [`CS-H-CI-0108`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0108) | Separation between bridge-function rate and functional rate | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0108.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676324699) |
+| [`CS-F-GRPH-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0084) | TxGraffiti Conjecture 3: independent domination versus saturation in regular graphs | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52691172461) |
+| [`CS-E-IR-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0047) | Can every MaxSim late-interaction similarity be closely approximated by a sparse infinite-dime… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-E-IR-0047.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52684083201) |
+| [`CS-J-FAIR-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0045) | Minimal extra regret of online fairness over batch | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683362620) |
+| [`CS-J-FAIR-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0043) | Minimax characterization of the multi-task fairness frontier | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0043.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683033695) |
+| [`CS-J-FAIR-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0042) | Largest simultaneously satisfiable subset of fairness definitions | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0042.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682753921) |
+| [`CS-J-FAIR-0041`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0041) | Compatibility region of individual and group fairness | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0041.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682459492) |
+| [`CS-J-FAIR-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0029) | Optimal randomization for multi-group and overlapping groups | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0029.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682162145) |
+| [`CS-J-FAIR-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0019) | Finite-sample correction to the DP accuracy trade-off | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681887330) |
+| [`CS-J-FAIR-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0012) | Regret--fairness Pareto frontier online | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0012.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681621879) |
+| [`CS-J-FAIR-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0047) | Statistical rates for fair anomaly detection | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0047.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681315664) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
