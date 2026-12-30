@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 326"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 329"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 344"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,482 problems · 2,958 Lean 4 stated (54.0%) · 326 merged proofs · 344 preprints · 482 curated bundles · 349 `.lean` modules
+**Overall:** 5,482 problems · 2,959 Lean 4 stated (54.0%) · 329 merged proofs · 344 preprints · 482 curated bundles · 350 `.lean` modules
 
-**Status breakdown:** 4,961 open · 112 partial · 153 claimed · 46 known · 104 solved · 103 refuted · 3 retired
+**Status breakdown:** 4,958 open · 112 partial · 153 claimed · 46 known · 105 solved · 105 refuted · 3 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,11 +53,11 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 470 | 447 | 217 | `█████░░░░░` 46.2% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 392 | 367 | 231 | `██████░░░░` 58.9% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 338 | 304 | 129 | `████░░░░░░` 38.2% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,831 | 1,693 | 1,001 | `█████░░░░░` 54.7% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,831 | 1,690 | 1,001 | `█████░░░░░` 54.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 551 | 193 | `███░░░░░░░` 31.0% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 239 | 187 | 144 | `██████░░░░` 60.3% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 239 | 187 | 145 | `██████░░░░` 60.7% |
 | `math.NT` Number theory | Mathematics | 2 | 205 | 180 | 185 | `█████████░` 90.2% |
 | `math.CO` Combinatorics | Mathematics | 2 | 233 | 207 | 150 | `██████░░░░` 64.4% |
 | `math.GE` Geometry | Mathematics | 1 | 132 | 117 | 104 | `████████░░` 78.8% |
@@ -110,10 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**326 community-verified proof(s) merged** · **104** solved · **112** partial · **103** refuted · **344** PDF preprint(s)
+**329 community-verified proof(s) merged** · **105** solved · **112** partial · **105** refuted · **344** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-OPT-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0046) | Can single-shuffle SGD beat reshuffling SGD and GD? Is $\/W_{SS}\/\le\/W_{RS}\/\le\/W_{GD}\/$… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0046/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660548485) |
+| [`CS-F-LOG-0066`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0066) | Is the word problem for the combinator $S$ decidable? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-LOG-0066/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660495805) |
+| [`CS-F-GRPH-0055`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0055) | Erdős Problem 740: infinite chromatic number without short odd cycles | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0055/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660603874) |
 | [`CS-H-ROB-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0027) | Cops and robber on string graphs: is the cop number of every string graph at most $3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0027/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648962623) · [PDF](preprints/CS-H-ROB-0027-Sixty-Vertex-Four-Regular-Girth-Five-String-Graph-December-30-2026/article.pdf) |
 | [`CS-D-LANG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0126) | Are the winning positions of a finite word subtraction game recognised by a DFA with polynomia… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0126/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648874750) · [PDF](preprints/CS-D-LANG-0126-Exponential-Automaton-State-Lower-Bound-Word-Subtraction-Games-December-30-2026/article.pdf) |
 | [`CS-A-ARCH-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0022) | Does every Hamiltonian cycle of the hypercube contain two opposite edges of a 4-cycle? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-ARCH-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648229537) |
@@ -121,9 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-NLP-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0023) | Is there an avoidable pattern whose avoidability index exceeds 5? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52646993904) |
 | [`MATH-GE-DG-0128`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0128) | Does the flip graph of $r$-signotopes have minimum degree $n-r+1$ and $(n-r+1)$-connectivity f… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-GE-DG-0128/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52645796615) |
 | [`CS-F-CPLX-0285`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0285) | Does some total Boolean function have malicious-adversary half-duplex communication complexity… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0285/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52525253602) · [PDF](preprints/CS-F-CPLX-0285-Total-Boolean-Function-Malicious-Half-Duplex-Separation-December-29-2026/article.pdf) |
-| [`CS-H-NLP-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0004) | Schützenberger's factorization conjecture: does every finite maximal code satisfy $X-1=P(A-1)Q… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0004/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52524559679) · [PDF](preprints/CS-H-NLP-0004-Binary-Counterexample-Schutzenberger-Factorization-Conjecture-December-29-2026/article.pdf) |
-| [`CS-D-LANG-0108`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0108) | In every group, is every subset with a visibly pushdown full preimage recognisable ($\mathbf{V… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0108/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52525136177) · [PDF](preprints/CS-D-LANG-0108-Visibly-Pushdown-Group-Subsets-Recognisable-December-29-2026/article.pdf) |
-| [`CS-E-DB-0065`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-DB-0065) | Minimal keys in bounded domains: is $f(4,3)=11$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-DB-0065/ADisproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52511812639) · [PDF](preprints/CS-E-DB-0065-Nonexistence-Armstrong-Code-Four-Three-Eleven-December-29-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
