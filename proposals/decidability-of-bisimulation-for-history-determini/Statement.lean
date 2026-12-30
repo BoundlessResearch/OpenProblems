@@ -317,6 +317,7 @@ def Bisimilar (V₁ V₂ : VASS) : Prop :=
   ∃ R : VASSConfig → VASSConfig → Prop,
     R (V₁.initState, V₁.initCounters) (V₂.initState, V₂.initCounters) ∧
     ∀ c₁ c₂, R c₁ c₂ →
+      (Accepting V₁ c₁ ↔ Accepting V₂ c₂) ∧
       (∀ a c₁', Step V₁ c₁ a c₁' → ∃ c₂', Step V₂ c₂ a c₂' ∧ R c₁' c₂') ∧
       (∀ a c₂', Step V₂ c₂ a c₂' → ∃ c₁', Step V₁ c₁ a c₁' ∧ R c₁' c₂')
 
@@ -516,7 +517,7 @@ theorem se1036_sanity_yes :
   refine ⟨⟨rfl, rfl, rfl, rfl⟩, vLoop_hd, fun c₁ c₂ => c₁ = c₂, rfl, ?_⟩
   intro c₁ c₂ h
   subst h
-  constructor
+  refine ⟨Iff.rfl, ?_, ?_⟩
   · intro a c' hs; exact ⟨c', hs, rfl⟩
   · intro a c' hs; exact ⟨c', hs, rfl⟩
 
@@ -528,7 +529,7 @@ theorem se1036_sanity_no :
   rintro ⟨R, hinit, hstep⟩
   have hsLoop : Step vLoop (0, [0]) 0 (0, [0]) :=
     ⟨⟨by decide, rfl⟩, ⟨by decide, rfl⟩, by decide, loopTrans, by simp [vLoop], rfl, applyTrans_loopTrans⟩
-  obtain ⟨c₂', hsDead, _⟩ := (hstep (0, [0]) (0, [0]) hinit).1 0 (0, [0]) hsLoop
+  obtain ⟨c₂', hsDead, _⟩ := (hstep (0, [0]) (0, [0]) hinit).2.1 0 (0, [0]) hsLoop
   rcases hsDead with ⟨_, _, _, t, ht, _⟩
   dsimp only [vDead] at ht
   cases ht

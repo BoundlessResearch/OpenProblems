@@ -13,10 +13,10 @@ Is strong bisimulation decidable for pairs of $k$-dimensional Vector Addition Sy
 
 - Czerwiński and Orlikowski (*Language Equivalence is Undecidable in VASS with Restricted Nondeterminism*, `arXiv:2510.21514v1`, Section 4 *Future research*) pose these exact two cases as open problems: *"On the other hand one can ask about decidability of bisimulation in one of the following cases: 1. history-deterministic vs history-deterministic 2. history-deterministic vs non-deterministic."*
 - Jančar showed that strong bisimulation for general nondeterministic VASS (Petri nets) is undecidable, whereas bisimulation is decidable whenever at least one of the two VASS is deterministic.
-- By contrast, Czerwiński and Orlikowski prove (`arXiv:2510.21514v1`, Section 2, Theorem 5 / Corollary 6) that language equivalence and two-sided simulation (which are coarser than bisimulation) are already undecidable between a deterministic 2-VASS and a history-deterministic 2-VASS.
+- By contrast, Czerwiński and Orlikowski prove (`arXiv:2510.21514v1`, Section 3, Theorem 1, Corollary 3, and Theorem 6) that language equivalence and two-sided simulation (which are coarser than bisimulation) are already undecidable between a deterministic 2-VASS and a history-deterministic 2-VASS.
 - Bose, Purser, and Totzke (CONCUR 2023 / `arXiv:2305.01981v2`) showed that checking whether an input 2-VASS is itself history-deterministic is undecidable, so both bisimulation questions are properly posed as *promise* decision problems over valid HD inputs.
 
 ## Sources
 
-- **Primary source:** Wojciech Czerwiński and Łukasz Orlikowski (2025), *Language Equivalence is Undecidable in VASS with Restricted Nondeterminism*, `arXiv:2510.21514v1`, Sections 1, 2, and 4 ([arXiv:2510.21514](https://arxiv.org/abs/2510.21514)).
+- **Primary source:** Wojciech Czerwiński and Łukasz Orlikowski (2025), *Language Equivalence is Undecidable in VASS with Restricted Nondeterminism*, `arXiv:2510.21514v1`, Sections 1, 3, and 4 ([arXiv:2510.21514](https://arxiv.org/abs/2510.21514)).
 - **Related context:** Sougata Bose, David Purser, and Patrick Totzke (2023), *History-deterministic Vector Addition Systems*, CONCUR 2023 ([arXiv:2305.01981](https://arxiv.org/abs/2305.01981)).
