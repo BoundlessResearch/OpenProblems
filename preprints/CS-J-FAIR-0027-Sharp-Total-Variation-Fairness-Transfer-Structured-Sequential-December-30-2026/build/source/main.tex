@@ -1,0 +1,544 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Sharp Total-Variation Fairness Transfer Bounds for Structured and Sequential Decision Tasks},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\tv}{tv}
+\DeclareMathOperator{\gap}{gap}
+\DeclareMathOperator{\scores}{scores}
+\DeclareMathOperator{\Law}{Law}
+\DeclareMathOperator{\Close}{Close}
+\DeclareMathOperator{\UnitScore}{UnitScore}
+\DeclareMathOperator{\Task}{Task}
+\DeclareMathOperator{\res}{residual}
+\DeclareMathOperator{\coin}{coin}
+\DeclareMathOperator{\bit}{bit}
+\DeclareMathOperator{\chain}{chain}
+\DeclareMathOperator{\pay}{pay}
+
+\title{Sharp Total-Variation Fairness Transfer Bounds for Structured and Sequential Decision Tasks}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish sharp, non-asymptotic two-group fairness transfer bounds under total-variation distribution shift for four canonical structured learning tasks---thresholded regression, position-weighted ranking exposure, subset clustering, and dimensionality-reduction reconstruction error---as well as $n$-step sequential Markov decision processes, resolving Boundless Research Open Problem \texttt{CS-J-FAIR-0027}.
+For any fixed structured test family $A \subseteq [0,1]^X$ belonging to these four task classes, if group distributions shift from $(p,r)$ to $(q,s)$ with total-variation radii $\tv(p,q) \le d$ and $\tv(r,s) \le e$ ($d, e \in [0,1]$), we prove that the absolute change in worst-case group disparity satisfies $|\gap(A,q,s) - \gap(A,p,r)| \le \min(1, d+e)$.
+For $n$-step sequential tasks governed by finite-state Markov transition kernels $(P,R)$ shifting to $(Q,S)$ with row-wise total-variation bounds $\tv(P_x, Q_x) \le d$ and $\tv(R_x, S_x) \le e$, we prove that the $n$-step expected outcome disparity changes by at most $\min(1, \rho_n(d) + \rho_n(e))$, where $\rho_n(d) = 1 - (1-d)^n$ is the exact $n$-step compounding shift radius.
+Crucially, both upper bounds derive from a single one-step coupling inequality, and we prove that \emph{every} bound is exact across the entire parameter square $(d,e) \in [0,1]^2$ and every horizon $n \in \N$: we construct explicit two-state Bernoulli witnesses achieving $\gap(A,p,p)=0$ and $\gap(A,q,s)=\min(1,d+e)$ for all four structured tasks, together with three-state absorbing Markov chains achieving exact equality $\min(1, \rho_n(d)+\rho_n(e))$ for every $n \in \N$.
+All theorems and constructions are formally verified in Lean~4 against \texttt{Boundless.Curated.CS\_J\_FAIR\_0027.OpenProblem}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+Machine learning models deployed in high-stakes applications---including credit scoring, search ranking, customer segmentation, representation learning, and sequential clinical or financial interventions---routinely face distribution shift between training and deployment environments.
+Even when a decision rule satisfies exact group fairness on the source distribution, covariate shift, label shift, or demographic drift can induce substantial fairness violations on the target distribution.
+In binary classification, Chen et al.~\cite{Chen2022FairnessTransfer} established explicit fairness transfer bounds for demographic parity and equal opportunity in terms of source-to-target shift radii, while Taskesen et al.~\cite{Taskesen2020DistributionallyRobustFairness} and subsequent distributionally robust fairness works~\cite{EFS2025WassersteinFairness,Rezaei2021RobustFairnessCovariateShift} certified worst-case unfairness over Wasserstein ambiguity sets.
+
+For \emph{structured} and \emph{sequential} tasks, however, the transfer-bound literature remained fragmented or blank:
+\begin{itemize}
+  \item In \textbf{regression}~\cite{Agarwal2019FairRegression}, fairness is measured via Kolmogorov--Smirnov / thresholded cumulative distribution disparities across all thresholds $t \in \R$.
+  \item In \textbf{ranking}~\cite{Singh2018FairnessExposure}, group fairness is measured via position-discounted exposure under permutation-valued rankers.
+  \item In \textbf{clustering}~\cite{Chierichetti2017FairClustering}, fairness requires balanced representation across arbitrary subsets of cluster assignments.
+  \item In \textbf{dimensionality reduction}~\cite{Samadi2018PriceOfFairPCA}, fairness compares group-averaged squared reconstruction errors of an encoder--decoder pair $(C,D)$.
+  \item In \textbf{sequential decision making}~\cite{Wen2021AlgorithmsFairnessMDP,Liu2018DelayedImpact}, per-step kernel shifts compound multiplicatively over $n$-step horizons, raising the question of whether the sharp transfer penalty grows linearly as $n(d+e)$ or sublinearly as $\rho_n(d)+\rho_n(e)$ where $\rho_n(d) = 1 - (1-d)^n$.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Summary of fairness transfer guarantees under distribution shift across decision-making tasks.}
+\label{tab:shift-comparison}
+\begin{tabular}{@{}p{3.5cm}p{2.9cm}p{3.5cm}p{4.3cm}@{}}
+\toprule
+Task Domain & Shift Metric & Transfer Bound & Exactness / Lower Bound \\
+\midrule
+Binary classification~\cite{Chen2022FairnessTransfer} & TV / Wasserstein & Explicit in shift radius & Task-specific \\
+Structured regression, ranking, clustering, dim.\ reduction (\textbf{This work}) & Group-wise TV $(d, e)$ & $|\Delta\gap| \le \min(1, d+e)$ & Exact $\forall (d,e) \in [0,1]^2$ on $X = \mathrm{Bool}$ (all 4 tasks) \\
+$n$-step sequential Markov processes (\textbf{This work}) & Row-wise kernel TV $(d, e)$ & $|\Delta|V_n|| \le \min(1, \rho_n(d)+\rho_n(e))$ & Exact $\forall (d,e) \in [0,1]^2, \forall n \in \N$ on 3-state chains \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:shift-comparison} highlights the contribution of \texttt{CS-J-FAIR-0027}.
+Not only does the solution establish tight transfer upper bounds simultaneously for all four structured tasks and all $n$-step Markov chains, it also proves that the sublinear compounding radius $\rho_n(d) = 1 - (1-d)^n$ is \emph{strictly optimal} (improving on the naive union bound $\min(1, n(d+e))$ whenever $n \ge 2$ and $d,e \in (0,1)$) and is attained with exact equality at every $(d,e,n)$.
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+Let $X$ be a finite type (modeled by \texttt{[Fintype X]}).
+We record the formal definitions from \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0027}.
+
+\begin{table}[t]
+\centering
+\caption{Notation for probability laws, total variation, structured tasks, and sequential value operators.}
+\label{tab:notation-0027}
+\begin{tabular}{@{}p{3.3cm}p{4.0cm}p{7.4cm}@{}}
+\toprule
+Symbol & Definition & Meaning \\
+\midrule
+$\UnitScore(f)$ & $\forall x \in X,\; f(x) \in [0,1]$ & Bounded $[0,1]$-valued test or payoff function. \\
+$\Law(p)$ & $(\forall i,\; p_i \ge 0) \wedge \sum_{i \in X} p_i = 1$ & Probability mass function on finite space $X$. \\
+$\tv(p, q)$ & $1 - \sum_{i \in X} \min(p_i, q_i)$ & Total-variation distance between laws $p$ and $q$. \\
+$\Close(P, Q, d)$ & $\forall x,\; \Law(P_x) \wedge \Law(Q_x) \wedge \tv(P_x,Q_x)\le d$ & Uniform row-wise $d$-closeness of Markov kernels $P, Q$. \\
+$V_n(P, f)(x)$ & $V_0 = f$, $V_{n+1}(x) = \sum_y P_{x,y} V_n(y)$ & $n$-step expected payoff $(P^n f)(x)$ from state $x$. \\
+$\rho_n(d)$ & $1 - (1 - d)^n$ & Exact $n$-step total-variation compounding radius. \\
+$\scores(A, p, r)$ & $\{0\} \cup \{|\sum_i p_i f_i - \sum_i r_i f_i| : f \in A\}$ & Set of group disparities achieved across test family $A$. \\
+$\gap(A, p, r)$ & $\sup \scores(A, p, r)$ & Worst-case fairness violation of family $A$ between $p$ and $r$. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Structured Task Families --- \texttt{Task}]\label{def:tasks}
+A family $A \subseteq \R^X$ satisfies $\Task(X, A)$ if it arises from one of four structured mechanisms:
+\begin{enumerate}
+  \item \textbf{Thresholded Regression:} For a predictor $r \colon X \to \R$,
+  \[
+    \mathrm{regression}(r) \coloneqq \bigl\{\mathbf{1}_{\{i \mid t < r(i)\}} \mid t \in \R\bigr\}.
+  \]
+  \item \textbf{Ranking Exposure:} For $m \in \N$, per-item permutations $\pi \colon X \to S_m$, item index $i \colon X \to \mathrm{Fin}\,m$, and position weights $v \colon \mathrm{Fin}\,m \to [0,1]$ ($\UnitScore(v)$),
+  \[
+    \mathrm{exposure}(\pi, i, v) \coloneqq \bigl\{x \mapsto v(\pi_x(i(x)))\bigr\}.
+  \]
+  \item \textbf{Subset Clustering:} For a cluster assignment $c \colon X \to \mathrm{Fin}\,m$,
+  \[
+    \mathrm{clustering}(c) \coloneqq \bigl\{\mathbf{1}_{\{i \mid c(i) \in S\}} \mid S \subseteq \mathrm{Fin}\,m\bigr\}.
+  \]
+  \item \textbf{Dimensionality-Reduction Residual:} For $l < m$, features $z \colon X \to \R^m$, encoder $C \colon \R^m \to \R^l$, and decoder $D \colon \R^l \to \R^m$ satisfying $\res(z,C,D)(x) \coloneqq \sum_{i=1}^m (z_i(x) - D_i(C(z(x))))^2 \le 1$ for all $x \in X$,
+  \[
+    \mathrm{reduce}(z, C, D) \coloneqq \{\res(z, C, D)\}.
+  \]
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Exact Tightness Predicates]\label{def:tight}
+For $d, e \in [0,1]$:
+\begin{itemize}
+  \item A family $A \subseteq \R^{\mathrm{Bool}}$ satisfies $\mathrm{Tight}(A, d, e)$ if $\Task(\mathrm{Bool}, A)$ holds and there exist laws $p, q, s$ on $\mathrm{Bool}$ with $\tv(p,q) \le d$, $\tv(p,s) \le e$, $\gap(A, p, p) = 0$, and $\gap(A, q, s) = \min(1, d+e)$.
+  \item $\mathrm{AllTight}(d, e)$ asserts that $\mathrm{Tight}(A, d, e)$ is realized by an explicit instance of \emph{each} of the four task families (regression, ranking with $m=2$, clustering with $m=2$, and dimensionality reduction with $m=2, l=1$).
+  \item $\mathrm{ExactSequential}(d, e, n)$ asserts that there exist Markov kernels $P, Q, R, S$ on $\mathrm{Option}(\mathrm{Bool})$ and unit-bounded payoffs $f, g$ such that $\Close(P, Q, d)$, $\Close(R, S, e)$, $V_n(P, f)(\mathsf{none}) = V_n(R, g)(\mathsf{none})$, and
+  \[
+    \bigl|V_n(Q, f)(\mathsf{none}) - V_n(S, g)(\mathsf{none})\bigr| = \min\bigl(1, \rho_n(d) + \rho_n(e)\bigr).
+  \]
+\end{itemize}
+\end{definition}
+
+\Needspace{10\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-FAIR-0027}]\label{thm:main}
+The following four statements hold simultaneously:
+\begin{enumerate}
+  \item \textbf{Structured Transfer Upper Bound (\texttt{Structured}):} For every finite space $X$, every task family $A$ with $\Task(X,A)$, every four laws $p, q, r, s$ on $X$, and every $d, e \in [0,1]$ with $\tv(p,q) \le d$ and $\tv(r,s) \le e$,
+  \[
+    \bigl|\gap(A, q, s) - \gap(A, p, r)\bigr| \le \min(1, d + e).
+  \]
+  \item \textbf{Sequential Transfer Upper Bound (\texttt{Sequential}):} For every finite space $X$, every four Markov kernels $P, Q, R, S$ on $X$ with $\Close(P,Q,d)$ and $\Close(R,S,e)$ ($d, e \in [0,1]$), every unit-bounded payoffs $f, g \colon X \to [0,1]$, every horizon $n \in \N$, and every starting states $x, y \in X$,
+  \[
+    \Bigl|\bigl|V_n(Q,f)(x) - V_n(S,g)(y)\bigr| - \bigl|V_n(P,f)(x) - V_n(R,g)(y)\bigr|\Bigr| \le \min\bigl(1, \rho_n(d) + \rho_n(e)\bigr).
+  \]
+  \item \textbf{Matching Structured Lower Bounds (\texttt{AllTight}):} For every $d, e \in [0,1]$, $\mathrm{AllTight}(d, e)$ holds across regression, ranking, clustering, and dimensionality reduction.
+  \item \textbf{Matching Sequential Lower Bounds (\texttt{ExactSequential}):} For every $d, e \in [0,1]$ and every $n \in \N$, $\mathrm{ExactSequential}(d, e, n)$ holds.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+A striking feature of the proof is its complete architectural unification: rather than proving structured and sequential bounds separately, we establish a single elementary one-step coupling lemma (\texttt{step}) that drives the entire upper-bound theory.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.8cm and 0.85cm,
+  up/.style={draw, rounded corners=3pt, fill=blue!6, align=center, font=\small, inner sep=4pt, minimum width=2.4cm},
+  lo/.style={draw, rounded corners=3pt, fill=orange!10, align=center, font=\small, inner sep=4pt, minimum width=2.4cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[up] (valid) {\texttt{valid}\\$V_n(P,f) \in [0,1]$};
+\node[up, right=0.9cm of valid] (step) {\texttt{step}\\1-step coupling};
+\node[up, right=0.9cm of step] (path) {\texttt{path}\\$V_n(P)-V_n(Q)\le\rho_n(d)$};
+\node[up, right=0.9cm of path] (shift) {\texttt{shift}\\Sequential (Part~2)};
+
+\node[up, below=0.9cm of valid] (bnd) {\texttt{bounded}\\$\Task \Rightarrow [0,1]$};
+\node[up, right=0.9cm of bnd] (cb) {\texttt{compactBound}\\$\scores \le 1$};
+\node[up, right=0.9cm of cb] (ow) {\texttt{oneWay}\\$\gap(q,s)\le\gap(p,r)+\dots$};
+\node[up, right=0.9cm of ow] (stat) {\texttt{static}\\Structured (Part~1)};
+
+\node[lo, below=0.9cm of bnd] (coin) {\texttt{coinLaw}, \texttt{coinTv}\\Bernoulli laws};
+\node[lo, right=0.9cm of coin] (att) {\texttt{attain}\\$\bit\in A \Rightarrow \mathrm{Tight}$};
+\node[lo, right=0.9cm of att] (all) {\texttt{allAttain}\\4 tasks (Part~3)};
+
+\node[lo, below=0.9cm of coin] (jump) {\texttt{jump}, \texttt{exactValue}\\3-state chain};
+\node[lo, right=0.9cm of jump] (frac) {\texttt{fraction}, \texttt{unitRad}\\Payoff calibration};
+\node[lo, right=0.9cm of frac] (sharp) {\texttt{sharp}\\Sequential (Part~4)};
+
+\draw[arr] (valid) -- (path);
+\draw[arr] (step) -- (path);
+\draw[arr] (path) -- (shift);
+\draw[arr] (bnd) -- (cb);
+\draw[arr] (cb) -- (ow);
+\draw[arr] (shift) -- (ow);
+\draw[arr] (ow) -- (stat);
+\draw[arr] (coin) -- (att);
+\draw[arr] (ow) -- (att);
+\draw[arr] (att) -- (all);
+\draw[arr] (jump) -- (sharp);
+\draw[arr] (frac) -- (sharp);
+\end{tikzpicture}
+\caption{Logical dependency graph of the machine-checked proof of Theorem~\ref{thm:main}. Upper-bound lemmas (blue) unify sequential and structured transfer through \texttt{step} and \texttt{shift}; lower-bound constructions (orange) establish exact tightness for every $(d,e) \in [0,1]^2$ and $n \in \N$.}
+\label{fig:dag-0027}
+\end{figure}
+
+Figure~\ref{fig:dag-0027} summarizes the proof architecture:
+\begin{enumerate}
+  \item \textbf{Why the radius is $1-(1-d)^n$ rather than $nd$:} At each step, the maximal overlap mass between transition rows $P_x$ and $Q_x$ is $\sum_y \min(P_{x,y}, Q_{x,y}) = 1 - \tv(P_x, Q_x) \ge 1 - d$. On the shared mass (weight $1-d$), the two processes couple to the same next state where future value differences are inductively bounded by $1-s$; on the uncoupled residual mass (weight $\le d$), value differences are bounded trivially by $1$. Combining both gives
+  \[
+    (P u)(x) - (Q v)(x) \le 1 - (1-d)s.
+  \]
+  With $s_n = (1-d)^n$ so that $1 - s_n = \rho_n(d)$, this immediately yields $1 - (1-d)s_n = 1 - (1-d)^{n+1} = \rho_{n+1}(d)$!
+  \item \textbf{Structured transfer as the $n=1$ specialization:} Every structured task family $A$ satisfies $\Task(X,A) \implies A \subseteq [0,1]^X$ (\texttt{bounded}). Treating $p, q, r, s$ as constant-row Markov kernels and applying \texttt{shift} at $n = 1$ (where $\rho_1(d) = d$) yields a pointwise bound for every $f \in A$, and taking suprema over $A$ yields $|\gap(A,q,s) - \gap(A,p,r)| \le \min(1, d+e)$.
+  \item \textbf{Universal indicator embedding for structured lower bounds:} On $X = \mathrm{Bool}$, let $\bit(\mathsf{true})=1, \bit(\mathsf{false})=0$. Choosing $b = \min(e, 1-d)$ and Bernoulli laws $p = \coin(b)$, $q = \coin(b+d)$, $s = \coin(0)$ shifts the two groups in \emph{opposite} directions from a fair baseline $p=r$ so that their target separation equals $(b+d) - 0 = \min(1, d+e)$. Showing $\bit \in A$ for all four structured families immediately proves $\mathrm{AllTight}(d,e)$.
+  \item \textbf{Three-state absorbing Markov chains for sequential lower bounds:} On $\mathrm{Option}(\mathrm{Bool})$, the chain $\chain(d, b)$ stays at $\mathsf{none}$ with probability $1-d$ and jumps irreversibly to the absorbing sink $\mathsf{some}(b)$ with probability $d$. After $n$ steps, the probability of having absorbed is \emph{exactly} $\rho_n(d) = 1 - (1-d)^n$. Pairing $P = \chain(d,\mathsf{false})$, $Q = \chain(d,\mathsf{true})$, $R = \chain(e,\mathsf{true})$, $S = \chain(e,\mathsf{false})$ with calibrated payoffs $\pay(x,1)$ and $\pay(0,y)$ matches the source values $V_n(P,f)(\mathsf{none}) = V_n(R,g)(\mathsf{none})$ while driving the target gap to exact equality $\min(1, \rho_n(d)+\rho_n(e))$.
+\end{enumerate}
+
+\section{Detailed Proofs and Intermediate Lemmas}\label{sec:proof}
+
+\subsection{Unified Coupling Inequality and Sequential Transfer}
+
+\begin{lemma}[Preservation of Unit Bounds --- \texttt{valid}]\label{lem:valid}
+If $P$ is a Markov kernel on $X$ (i.e., $\Law(P_x)$ for all $x \in X$) and $\UnitScore(f)$, then $\UnitScore(V_n(P,f))$ for every $n \in \N$.
+\end{lemma}
+
+\begin{proof}
+Induct on $n$. The base case $n=0$ is $V_0(P,f) = f \in [0,1]^X$.
+For $n+1$ and any $x \in X$, $V_{n+1}(P,f)(x) = \sum_{i \in X} P_{x,i} V_n(P,f)(i)$ is a convex combination of numbers in $[0,1]$ (since $P_{x,i} \ge 0$, $\sum_i P_{x,i} = 1$, and $0 \le V_n(P,f)(i) \le 1$ by the induction hypothesis), hence lies in $[0,1]$.
+\end{proof}
+
+\begin{lemma}[One-Step Coupling Inequality --- \texttt{step}]\label{lem:step}
+Let $p, q$ be probability laws on $X$, $u, v \colon X \to [0,1]$ be unit-bounded functions, and $s \ge 0$, $d \in \R$ satisfy $\tv(p,q) \le d$ and $u_i - v_i \le 1 - s$ for all $i \in X$. Then
+\[
+  \sum_{i \in X} p_i u_i - \sum_{i \in X} q_i v_i \le 1 - (1-d)s.
+\]
+\end{lemma}
+
+\begin{proof}
+For each $i \in X$, write $m_i \coloneqq \min(p_i, q_i) \ge 0$.
+Since $p_i - m_i \ge 0$ and $u_i \le 1$, we have $(p_i - m_i) u_i \le p_i - m_i$.
+Since $q_i - m_i \ge 0$ and $v_i \ge 0$, we have $(q_i - m_i) v_i \ge 0$.
+Finally, since $m_i \ge 0$ and $u_i - v_i \le 1 - s$, we have $m_i(u_i - v_i) \le m_i(1-s)$.
+Adding these three termwise inequalities yields
+\begin{align*}
+  p_i u_i - q_i v_i
+  &= (p_i - m_i) u_i - (q_i - m_i) v_i + m_i (u_i - v_i) \\
+  &\le (p_i - m_i) - 0 + m_i(1 - s)
+   = p_i - m_i s.
+\end{align*}
+Summing over $i \in X$ and using $\sum_i p_i = 1$ gives
+\[
+  \sum_{i \in X} p_i u_i - \sum_{i \in X} q_i v_i
+  \le \sum_{i \in X} p_i - s \sum_{i \in X} m_i
+  = 1 - s\bigl(1 - \tv(p,q)\bigr).
+\]
+Because $\tv(p,q) \le d$ implies $1 - \tv(p,q) \ge 1 - d$ and $s \ge 0$, we conclude $1 - s(1 - \tv(p,q)) \le 1 - (1-d)s$.
+\end{proof}
+
+\begin{lemma}[$n$-Step Value Deviation Bound --- \texttt{path}]\label{lem:path}
+If $\Close(P, Q, d)$ with $d \le 1$ and $\UnitScore(f)$, then for every $n \in \N$ and every $x \in X$,
+\[
+  V_n(P, f)(x) - V_n(Q, f)(x) \le \rho_n(d) = 1 - (1-d)^n.
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $n$ with $x \in X$ universally quantified.
+For $n = 0$, $V_0(P,f)(x) - V_0(Q,f)(x) = f(x) - f(x) = 0 = 1 - (1-d)^0 = \rho_0(d)$.
+For the inductive step from $n$ to $n+1$, fix $x \in X$.
+By Lemma~\ref{lem:valid}, both $u = V_n(P,f)$ and $v = V_n(Q,f)$ satisfy $\UnitScore$.
+Set $s \coloneqq (1-d)^n \ge 0$ (since $d \le 1$).
+The induction hypothesis states $u(y) - v(y) \le \rho_n(d) = 1 - s$ for all $y \in X$.
+Applying Lemma~\ref{lem:step} to the laws $P_x, Q_x$ (which satisfy $\tv(P_x, Q_x) \le d$) yields
+\[
+  V_{n+1}(P,f)(x) - V_{n+1}(Q,f)(x)
+  = \sum_{y \in X} P_{x,y} u(y) - \sum_{y \in X} Q_{x,y} v(y)
+  \le 1 - (1-d)(1-d)^n = 1 - (1-d)^{n+1} = \rho_{n+1}(d). \qedhere
+\]
+\end{proof}
+
+\begin{theorem}[Sequential Transfer Upper Bound --- \texttt{shift}]\label{thm:shift}
+If $\Close(P, Q, d)$, $\Close(R, S, e)$ with $d, e \le 1$, and $\UnitScore(f), \UnitScore(g)$, then for all $n \in \N$ and $x, y \in X$,
+\[
+  \Bigl|\bigl|V_n(Q,f)(x) - V_n(S,g)(y)\bigr| - \bigl|V_n(P,f)(x) - V_n(R,g)(y)\bigr|\Bigr|
+  \le \min\bigl(1, \rho_n(d) + \rho_n(e)\bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+We establish the two bounds in the minimum separately.
+
+\emph{Bound by $1$:} By Lemma~\ref{lem:valid}, all four quantities $V_n(P,f)(x)$, $V_n(Q,f)(x)$, $V_n(R,g)(y)$, and $V_n(S,g)(y)$ lie in $[0,1]$.
+Hence both $|V_n(Q,f)(x) - V_n(S,g)(y)|$ and $|V_n(P,f)(x) - V_n(R,g)(y)|$ lie in $[0,1]$, so their difference has absolute value at most $1$.
+
+\emph{Bound by $\rho_n(d) + \rho_n(e)$:} By the reverse triangle inequality,
+\[
+  \Bigl|\bigl|V_n(Q,f)(x) - V_n(S,g)(y)\bigr| - \bigl|V_n(P,f)(x) - V_n(R,g)(y)\bigr|\Bigr|
+  \le \bigl|(V_n(Q,f)(x) - V_n(P,f)(x)) - (V_n(S,g)(y) - V_n(R,g)(y))\bigr|.
+\]
+Since $\Close$ is symmetric in its two kernels ($\tv(p,q) = \tv(q,p)$ by $\min(p_i, q_i) = \min(q_i, p_i)$, Lemma \texttt{symm}), applying Lemma~\ref{lem:path} to $(P,Q)$, $(Q,P)$, $(R,S)$, and $(S,R)$ gives
+\[
+  -\rho_n(d) \le V_n(Q,f)(x) - V_n(P,f)(x) \le \rho_n(d), \qquad
+  -\rho_n(e) \le V_n(S,g)(y) - V_n(R,g)(y) \le \rho_n(e).
+\]
+Subtracting these bounds yields the desired inequality $\le \rho_n(d) + \rho_n(e)$.
+\end{proof}
+
+\subsection{Structured Task Transfer Bounds}
+
+\begin{lemma}[Unit Boundedness of All Structured Families --- \texttt{bounded} \& \texttt{compactBound}]\label{lem:bounded}
+If $\Task(X, A)$, then every $f \in A$ satisfies $\UnitScore(f)$. Consequently, for any laws $p, r$ on $X$, the set $\scores(A, p, r)$ is bounded above by $1$.
+\end{lemma}
+
+\begin{proof}
+We check each constructor of $\Task(X, A)$:
+\begin{itemize}
+  \item \emph{Regression / Clustering:} Every $f \in A$ is an indicator function taking values in $\{0, 1\} \subseteq [0, 1]$.
+  \item \emph{Ranking:} Every $f(x) = v(\pi_x(i(x)))$ lies in $[0,1]$ directly from $\UnitScore(v)$.
+  \item \emph{Dimensionality reduction:} $\res(z,C,D)(x) = \sum_i (z_i(x) - D_i(C(z(x))))^2$ is a sum of squares (hence $\ge 0$) and is bounded above by $1$ by hypothesis.
+\end{itemize}
+For any $f \in A$ and any law $s$ on $X$, $\sum_i s_i f_i \in [0,1]$, so $|\sum_i p_i f_i - \sum_i r_i f_i| \le 1$, whence $\scores(A, p, r) \subseteq [0,1]$.
+\end{proof}
+
+\begin{theorem}[Structured Transfer Upper Bound --- \texttt{oneWay} \& \texttt{static}]\label{thm:static}
+Let $\Task(X,A)$, let $p, q, r, s$ be laws on $X$, and let $d, e \in [0,1]$ with $\tv(p,q) \le d$ and $\tv(r,s) \le e$. Then
+\[
+  \bigl|\gap(A, q, s) - \gap(A, p, r)\bigr| \le \min(1, d+e).
+\]
+\end{theorem}
+
+\begin{proof}
+We first prove the one-sided inequality $\gap(A, q, s) \le \gap(A, p, r) + \min(1, d+e)$ (\texttt{oneWay}).
+Because $0 \in \scores(A, q, s)$, the set $\scores(A, q, s)$ is nonempty, so it suffices to bound every element of $\scores(A, q, s)$ by $\gap(A, p, r) + \min(1, d+e)$.
+For $0$, this holds since $\gap(A, p, r) \ge 0$ and $\min(1, d+e) \ge 0$.
+For any $f \in A$, notice that $X$ must be nonempty (otherwise $\sum_{i \in X} p_i = 0 \neq 1$, contradicting $\Law(p)$); pick any $x_0 \in X$.
+Define constant-row Markov kernels $P(x, \cdot) = p$, $Q(x, \cdot) = q$, $R(x, \cdot) = r$, $S(x, \cdot) = s$.
+Then $\Close(P, Q, d)$ and $\Close(R, S, e)$ hold, and at $n = 1$ we have $V_1(P, f)(x_0) = \sum_i p_i f_i$ (and similarly for $Q, R, S$) and $\rho_1(d) = d$, $\rho_1(e) = e$.
+Applying Theorem~\ref{thm:shift} with $g = f$, $n = 1$, $x = y = x_0$ gives
+\[
+  \Bigl|\sum_i q_i f_i - \sum_i s_i f_i\Bigr| - \Bigl|\sum_i p_i f_i - \sum_i r_i f_i\Bigr| \le \min(1, d+e).
+\]
+Since $|\sum_i p_i f_i - \sum_i r_i f_i| \le \gap(A, p, r)$ by Lemma~\ref{lem:bounded}, we obtain $|\sum_i q_i f_i - \sum_i s_i f_i| \le \gap(A, p, r) + \min(1, d+e)$.
+Taking the supremum over $f \in A$ gives $\gap(A, q, s) \le \gap(A, p, r) + \min(1, d+e)$.
+
+By symmetry of $\tv$, swapping $(p,r) \leftrightarrow (q,s)$ yields $\gap(A, p, r) \le \gap(A, q, s) + \min(1, d+e)$, completing the proof.
+\end{proof}
+
+\subsection{Exact Matching Lower Bounds for All Four Structured Tasks}
+
+For $a \in [0,1]$, define the Bernoulli law $\coin(a)$ on $\mathrm{Bool}$ by $\coin(a)(\mathsf{true}) = a$, $\coin(a)(\mathsf{false}) = 1 - a$, and let $\bit(\mathsf{true}) = 1$, $\bit(\mathsf{false}) = 0$.
+Direct computation (\texttt{coinLaw}, \texttt{coinTv}) gives $\Law(\coin(a))$ and, whenever $0 \le a \le b \le 1$,
+\[
+  \tv(\coin(a), \coin(b)) = 1 - \bigl(\min(a,b) + \min(1-a, 1-b)\bigr) = 1 - (a + 1 - b) = b - a.
+\]
+
+\begin{lemma}[Universal Attainment Criterion --- \texttt{attain}]\label{lem:attain}
+Let $A \subseteq \R^{\mathrm{Bool}}$ satisfy $\Task(\mathrm{Bool}, A)$ and $\bit \in A$. Then for every $d, e \in [0,1]$, $\mathrm{Tight}(A, d, e)$ holds.
+\end{lemma}
+
+\begin{proof}
+Set $b \coloneqq \min(e, 1-d)$. Since $d, e \in [0,1]$, we have $b \in [0,1]$ and $b + d \in [0,1]$.
+Choose the three Bernoulli laws
+\[
+  p \coloneqq \coin(b), \qquad q \coloneqq \coin(b + d), \qquad s \coloneqq \coin(0).
+\]
+Then $\tv(p, q) = (b+d) - b = d$ and $\tv(p, s) = b - 0 = \min(e, 1-d) \le e$.
+Clearly $\gap(A, p, p) = 0$ because $\sum_i p_i f_i - \sum_i p_i f_i = 0$ for all $f \in A$.
+By Theorem~\ref{thm:static} (with $r = p$), $\gap(A, q, s) \le \gap(A, p, p) + \min(1, d+e) = \min(1, d+e)$.
+Conversely, because $\bit \in A$,
+\[
+  \gap(A, q, s) \ge \Bigl|\sum_i q_i \bit(i) - \sum_i s_i \bit(i)\Bigr| = |(b + d) - 0| = b + d = \min(e, 1-d) + d = \min(1, d+e).
+\]
+Combining both inequalities gives $\gap(A, q, s) = \min(1, d+e)$.
+\end{proof}
+
+\begin{theorem}[Exact Tightness Across All Four Structured Tasks --- \texttt{allAttain}]\label{thm:allAttain}
+For every $d, e \in [0,1]$, $\mathrm{AllTight}(d, e)$ holds.
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:attain}, it suffices to exhibit an instance of each of the four task families on $X = \mathrm{Bool}$ containing $\bit$:
+\begin{enumerate}
+  \item \textbf{Regression:} Take $r = \bit$ and threshold $t = 0$. Then $\mathbf{1}_{0 < \bit(x)} = \bit(x)$, so $\bit \in \mathrm{regression}(\bit)$.
+  \item \textbf{Ranking ($m=2$):} Take $\pi(\mathsf{true}) = \mathrm{id}$, $\pi(\mathsf{false}) = (0\;1)$ (the transposition), $i(x) \equiv 0$, and $v(0) = 1, v(1) = 0$. Then $v(\pi_x(0)) = \bit(x)$, so $\bit \in \mathrm{exposure}(\pi, i, v)$.
+  \item \textbf{Clustering ($m=2$):} Take $c(\mathsf{true}) = 1$, $c(\mathsf{false}) = 0$, and subset $S = \{1\}$. Then $\mathbf{1}_{c(x) \in \{1\}} = \bit(x)$, so $\bit \in \mathrm{clustering}(c)$.
+  \item \textbf{Dimensionality reduction ($m=2, l=1$):} Take $z(x) = (0, \bit(x)) \in \R^2$, encoder $C(w_0, w_1) = (w_0) \in \R^1$, and decoder $D(u_0) = (u_0, 0) \in \R^2$. Then
+  \[
+    \res(z, C, D)(x) = (0 - 0)^2 + (\bit(x) - 0)^2 = \bit(x)^2 = \bit(x) \le 1,
+  \]
+  so $\bit \in \{\res(z, C, D)\}$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Exact Matching Lower Bounds for Sequential Tasks}
+
+On the three-state space $X = \mathrm{Option}(\mathrm{Bool}) = \{\mathsf{none}, \mathsf{some}(\mathsf{false}), \mathsf{some}(\mathsf{true})\}$, define for $d \in [0,1]$ and $b \in \mathrm{Bool}$ the absorbing Markov kernel $\chain(d, b)$:
+\[
+  \chain(d, b)(\mathsf{none}, j) \coloneqq
+  \begin{cases}
+    1 - d & j = \mathsf{none}, \\
+    d & j = \mathsf{some}(b), \\
+    0 & j = \mathsf{some}(\neg b),
+  \end{cases}
+  \qquad
+  \chain(d, b)(\mathsf{some}(a), j) \coloneqq \mathbf{1}_{j = \mathsf{some}(a)}.
+\]
+
+\begin{lemma}[Closeness and Exact $n$-Step Value of $\chain(d,b)$ --- \texttt{jump} \& \texttt{exactValue}]\label{lem:chain}
+For every $d \in [0,1]$, $b \in \mathrm{Bool}$, $f \colon \mathrm{Option}(\mathrm{Bool}) \to \R$, and $n \in \N$:
+\begin{enumerate}
+  \item $\Close(\chain(d, b), \chain(d, \neg b), d)$ holds.
+  \item $V_n(\chain(d, b), f)(\mathsf{none}) = (1 - \rho_n(d)) f(\mathsf{none}) + \rho_n(d) f(\mathsf{some}(b))$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), at $x = \mathsf{some}(a)$ both kernels put mass $1$ on $\mathsf{some}(a)$, so $\tv = 0 \le d$. At $x = \mathsf{none}$, the two distributions share mass $1-d$ on $\mathsf{none}$ and place mass $d$ on disjoint sinks $\mathsf{some}(b)$ and $\mathsf{some}(\neg b)$, so $\tv = 1 - (1-d) = d$.
+
+For (2), every sink $\mathsf{some}(a)$ is absorbing, so $V_m(\chain(d,b), f)(\mathsf{some}(a)) = f(\mathsf{some}(a))$ for all $m \in \N$.
+Inducting on $n$: for $n=0$, $\rho_0(d) = 0$ gives $f(\mathsf{none})$.
+For $n+1$,
+\begin{align*}
+  V_{n+1}(\chain(d,b), f)(\mathsf{none})
+  &= (1-d) V_n(\chain(d,b), f)(\mathsf{none}) + d f(\mathsf{some}(b)) \\
+  &= (1-d)\bigl((1-d)^n f(\mathsf{none}) + (1-(1-d)^n) f(\mathsf{some}(b))\bigr) + d f(\mathsf{some}(b)) \\
+  &= (1-d)^{n+1} f(\mathsf{none}) + \bigl(1 - (1-d)^{n+1}\bigr) f(\mathsf{some}(b)). \qedhere
+\end{align*}
+\end{proof}
+
+\begin{theorem}[Exact Sequential Tightness --- \texttt{sharp}]\label{thm:sharp}
+For every $d, e \in [0,1]$ and every $n \in \N$, $\mathrm{ExactSequential}(d, e, n)$ holds.
+\end{theorem}
+
+\begin{proof}
+Let $a \coloneqq \rho_n(d) \in [0,1]$ and $b \coloneqq \rho_n(e) \in [0,1]$ (\texttt{unitRad}).
+Set $z \coloneqq \min(1-a, b) \ge 0$.
+Since $0 \le z \le 1-a$ and $0 \le z \le b$, the elementary scaling lemma (\texttt{fraction}: if $0 \le z \le s$ then $\exists c \in [0,1],\; sc = z$, choosing $c = 0$ if $s=0$ and $c = z/s$ if $s>0$) furnishes $x, y \in [0,1]$ such that
+\[
+  (1-a)x = z, \qquad by = z.
+\]
+Define the two unit-bounded payoff functions $\pay(c, u)$ by $\pay(c,u)(\mathsf{none}) = c$, $\pay(c,u)(\mathsf{some}(\mathsf{false})) = 0$, $\pay(c,u)(\mathsf{some}(\mathsf{true})) = u$, and set
+\[
+  P = \chain(d, \mathsf{false}), \quad Q = \chain(d, \mathsf{true}), \quad
+  R = \chain(e, \mathsf{true}), \quad S = \chain(e, \mathsf{false}), \quad
+  f = \pay(x, 1), \quad g = \pay(0, y).
+\]
+By Lemma~\ref{lem:chain}(1), $\Close(P, Q, d)$ and $\Close(R, S, e)$ hold.
+By Lemma~\ref{lem:chain}(2), the source values coincide:
+\[
+  V_n(P, f)(\mathsf{none}) = (1-a)x + a \cdot 0 = z, \qquad
+  V_n(R, g)(\mathsf{none}) = (1-b)\cdot 0 + by = z.
+\]
+Meanwhile, the target values are $V_n(Q, f)(\mathsf{none}) = (1-a)x + a \cdot 1 = z + a$ and $V_n(S, g)(\mathsf{none}) = (1-b)\cdot 0 + b \cdot 0 = 0$.
+Therefore,
+\[
+  \bigl|V_n(Q, f)(\mathsf{none}) - V_n(S, g)(\mathsf{none})\bigr|
+  = z + a = \min(1-a, b) + a = \min(1, a + b) = \min\bigl(1, \rho_n(d) + \rho_n(e)\bigr). \qedhere
+\]
+\end{proof}
+
+\begin{table}[t]
+\centering
+\caption{Numerical comparison of the sharp sequential transfer bound $\min(1, \rho_n(d)+\rho_n(e))$ versus the naive linear union bound $\min(1, n(d+e))$, together with the calibrated witness values $(x, y, z)$ of Theorem~\ref{thm:sharp}.}
+\label{tab:numerical-0027}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$(d, e)$ & Horizon $n$ & $\rho_n(d)$ & $\rho_n(e)$ & Naive $\min(1, n(d+e))$ & \textbf{Sharp $\min(1, \rho_n(d)+\rho_n(e))$} & Witness $x$ & Witness $y$ \\
+\midrule
+$(0.1, 0.1)$ & $1$ & $0.1000$ & $0.1000$ & $0.2000$ & $\mathbf{0.2000}$ & $0.1111$ & $1.0000$ \\
+$(0.1, 0.1)$ & $5$ & $0.4095$ & $0.4095$ & $1.0000$ & $\mathbf{0.8190}$ & $0.6935$ & $1.0000$ \\
+$(0.2, 0.3)$ & $3$ & $0.4880$ & $0.6570$ & $1.0000$ & $\mathbf{1.0000}$ & $1.0000$ & $0.7793$ \\
+$(0.05, 0.15)$ & $4$ & $0.1855$ & $0.4780$ & $0.8000$ & $\mathbf{0.6635}$ & $0.5869$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:numerical-0027} illustrates the quantitative gap between the naive union bound and our sharp bound $\min(1, \rho_n(d) + \rho_n(e))$ across representative shift regimes and horizons, alongside the exact witness parameters $(x,y)$ attaining equality.
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+Theorem~\ref{thm:main} settles the exact worst-case fairness transfer geometry under total-variation shift for both static structured tasks and finite-horizon Markov processes.
+Two conceptual consequences deserve emphasis:
+\begin{enumerate}
+  \item \textbf{Universality of the unit-score envelope:} Although thresholded regression, ranking exposure, subset clustering, and PCA reconstruction residuals have markedly different combinatorial structures, their worst-case TV transfer penalty depends \emph{only} on their uniform $[0,1]$ range and the richness to realize a single binary indicator $\bit$ on two points. Thus no structural restriction within these four families can beat $\min(1, d+e)$ without additional smoothness or parametric assumptions on the shift.
+  \item \textbf{Exponential saturation of sequential shift:} Over a horizon of $n$ steps, per-step TV perturbations $d$ and $e$ do not accumulate linearly; instead, each step preserves at least a $(1-d)$ fraction of the coupled trajectory, capping the single-group drift at $\rho_n(d) = 1 - (1-d)^n$. This matches the exact absorption probability of a geometric survival process, explaining why the three-state absorbing chain $\chain(d,b)$ is universally extremal.
+\end{enumerate}
+
+Open directions include extending these exact transfer characterizations to (i) $p$-Wasserstein shifts with Lipschitz structured predictors (where task geometry differentiates regression from ranking), (ii) infinite-horizon discounted Markov decision processes where $\rho_\gamma(d) = \frac{\gamma d}{1 - \gamma(1-d)}$ replaces $\rho_n(d)$, and (iii) multi-group ($|G| > 2$) intersectional fairness metrics.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+\begin{table}[t]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0027.whole.lean}.}
+\label{tab:lean-mapping-0027}
+\begin{tabular}{@{}p{4.1cm}p{4.3cm}p{5.9cm}@{}}
+\toprule
+Report Result & Lean~4 Declaration & Summary of Formal Proof \\
+\midrule
+Lemma~\ref{lem:valid} & \texttt{Proof.valid} & Induction on $n$ preserving $[0,1]$ bounds. \\
+Lemma~\ref{lem:step} & \texttt{Proof.step} & Termwise decomposition using $\min(p_i, q_i)$. \\
+Lemma~\ref{lem:path} & \texttt{Proof.path} & Induction on $n$ with $s = (1-d)^n$. \\
+Theorem~\ref{thm:shift} & \texttt{Proof.symm}, \texttt{Proof.shift} & Reverse triangle inequality + $[0,1]$ cap. \\
+Lemma~\ref{lem:bounded} & \texttt{Proof.bounded}, \texttt{compactBound} & Case analysis on all 4 constructors of \texttt{Task}. \\
+Theorem~\ref{thm:static} & \texttt{Proof.oneWay}, \texttt{Proof.static} & Specializes \texttt{shift} to $n=1$ constant-row kernels. \\
+Lemma~\ref{lem:attain} & \texttt{coinLaw}, \texttt{coinTv}, \texttt{attain} & Bernoulli shift witness $b = \min(e, 1-d)$. \\
+Theorem~\ref{thm:allAttain} & \texttt{Proof.allAttain} & Realizes $\bit \in A$ for all 4 structured tasks. \\
+Lemma~\ref{lem:chain} & \texttt{Proof.jump}, \texttt{exactValue} & Exact $n$-step absorption formula on $\mathrm{Option}(\mathrm{Bool})$. \\
+Theorem~\ref{thm:sharp} & \texttt{fraction}, \texttt{unitRad}, \texttt{sharp} & Calibrated payoffs attaining $\min(1, \rho_n(d)+\rho_n(e))$. \\
+Theorem~\ref{thm:main} & \texttt{BR.solution} & Assembles all four conjuncts of \texttt{OpenProblem}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Specification Module:} \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0027}
+  \item \textbf{Target Proposition:} \texttt{Boundless.Curated.CS\_J\_FAIR\_0027.OpenProblem}
+  \item \textbf{Proof File:} \texttt{proofs/CS-J-FAIR-0027.whole.lean} (291 lines, commit \texttt{6d3fffa8})
+  \item \textbf{Axioms Used:} Standard Lean~4 / Mathlib axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), audited by \texttt{\#print axioms BR.solution}.
+  \item \textbf{Cloud Comparator Verification Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52680408150}
+\end{itemize}
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
