@@ -1,0 +1,727 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{accentgray}{RGB}{90,98,108}
+\definecolor{softbg}{RGB}{246,248,251}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=linkblue,
+  urlcolor=linkblue,
+  pdftitle={Exact Minimax Regret and Cumulative Demographic Parity Pareto Frontier in Online Learning},
+  pdfauthor={Bin Huang; Boundless Research}
+}
+
+\ifdefined\pdftrailerid\pdftrailerid{}\fi
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\walk}{\operatorname{walk}}
+\newcommand{\slope}{\operatorname{slope}}
+\newcommand{\level}{\operatorname{level}}
+\newcommand{\avg}{\operatorname{avg}}
+\newcommand{\pay}{\operatorname{pay}}
+\newcommand{\pot}{\Phi}
+\newcommand{\totalCap}{\operatorname{totalCap}}
+\newcommand{\linearCap}{\operatorname{linearCap}}
+\newcommand{\delayCap}{\operatorname{delay}}
+
+\title{\textbf{Exact Minimax Regret and Cumulative Demographic Parity Pareto Frontier in Online Learning}\thanks{%
+\textbf{Attribution \& Verification.}
+Proof and community Lean~4 formalization: Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex (\texttt{proofs/CS-J-FAIR-0012.whole.lean}, commit \texttt{f4b80498}).
+Problem sponsor: none registered.
+Independent cloud verification and technical report compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This technical report documents and expands the verified solution to \texttt{CS-J-FAIR-0012} (Catalog \texttt{OP-C3}) and does not supersede the primary authorship or intellectual property of the proof author.}}
+
+\author{Bin Huang \and Boundless Research}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact finite-horizon minimax Pareto frontier between cumulative regret and cumulative demographic parity disparity in adversarial online linear optimization over finite feature spaces with multiple, possibly overlapping protected groups. Under the single structural assumption that two monitored groups form an equal-mass partition of the population distribution $w$, we prove that a learner can simultaneously guarantee cumulative regret at most $R$ against all unrestricted fixed predictions in $[-1,1]^X$ and cumulative demographic parity disparity respecting an arbitrary antitone deadline schedule $\mathrm{cap} : \N \to \R$ (with $\mathrm{cap}(n)=0$) if and only if the recursive potential functional $\level(\mathrm{cap}, n, 0)$ satisfies $\level(\mathrm{cap}, n, 0) \le 2R$. We derive closed-form specializations for both terminal total-budget schedules ($\max(\walk(n,0),\, n - g) \le 2R$) and uniform linear-rate schedules ($\max(\walk(n,0),\, n - ng) \le 2R$), showing that the classical $\Theta(\sqrt{n})$ random-walk regret barrier and the linear fairness-budget shortfall decouple cleanly under uniform or terminal schedules, while strictly separating under delayed-allowance schedules: at horizon $n=4$ with total allowance $g = 5/2$, an immediate total budget achieves minimax regret $R^* = 3/4$, whereas deferring the same $5/2$ allowance to the final two rounds forces $R^* = 1$. Both the constructive clipped-slope potential algorithm and the matching one-dimensional signed-ray adversarial lower bound have been completely formalized and machine-checked in Lean~4 against the Boundless Research \texttt{OpenProblems} benchmark without axioms beyond standard Mathlib foundations.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction}
+\label{sec:intro}
+
+Online decision-making systems---ranging from sequential credit screening and hiring funnels to adaptive clinical triage and digital advertising---must balance two competing desiderata over a finite horizon of $n$ rounds: low cumulative regret relative to the best fixed policy in hindsight, and low cumulative demographic parity disparity across protected groups. While classical adversarial online learning characterizes minimax regret against fixed comparators via the expected absolute displacement $\E[|S_n|] = \walk(n,0) = \Theta(\sqrt{n})$ of a symmetric simple random walk \cite{cover1965behavior,cesa2006prediction,abernethy2008optimal}, fairness constraints impose per-round and cumulative linear restrictions on the learner's predictions across demographic subgroups \cite{dwork2012fairness,joseph2016fairness,blum2018preserving,bechavod2020metric}.
+
+A fundamental open question in fair online learning---cataloged as \texttt{CS-J-FAIR-0012} (Catalog \texttt{OP-C3}) in the Boundless Research \texttt{OpenProblems} repository---asks for the \emph{exact} non-asymptotic minimax trade-off between regret $R$ and cumulative demographic parity schedules $\mathrm{cap}$ when the learner competes against unrestricted fixed predictions $r \in [-1,1]^X$ over a finite feature domain $X$, and when the fairness constraints must hold simultaneously across an arbitrary collection $G$ of monitored groups (which may overlap arbitrarily, provided at least two monitored groups form an equal-mass partition of the population measure $w$).
+
+Most prior analyses in fair online learning yield asymptotic $O(\sqrt{n})$ or $O(n^{2/3})$ regret bounds up to unspecified constants, or rely on Lagrangian relaxations that obscure the exact effect of \emph{when} disparity budget is made available during the horizon \cite{gillern2018online,gupta2019individual,patil2021achieving}. In contrast, the solution to \texttt{CS-J-FAIR-0012} presented here gives an exact, constant-sharp characterization for every horizon $n \in \N$, every finite space $X$, every group system $A : G \to \Delta(X)$ containing a balanced partition, and every antitone cumulative disparity schedule $\mathrm{cap} : \N \to \R$.
+
+\subsection{Main Contributions}
+
+Our results resolve all four parts of \texttt{CS-J-FAIR-0012} simultaneously:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Exact general deadline characterization (\Cref{thm:exact-front}).} For any antitone cumulative parity schedule $\mathrm{cap} : \N \to \R$ with $\mathrm{cap}(n) = 0$ (where $\mathrm{cap}(k)$ bounds the accumulated disparity when $k$ rounds remain), the minimax game with regret budget $R$ is winnable by the learner if and only if
+  \[
+    \level(\mathrm{cap}, n, 0) \le 2R,
+  \]
+  where $\level(\mathrm{cap}, k, t)$ is defined recursively from the symmetric random-walk potential $\walk(k,t) = \E[|t + S_k|]$.
+  \item \textbf{Closed-form terminal total-budget frontier (\Cref{thm:total-front}).} When the learner is given a single cumulative disparity budget $g \ge 0$ usable freely over the $n$ rounds ($\totalCap_n(g)(k) = g$ for $k < n$ and $0$ for $k \ge n$), the exact achievability condition simplifies to
+  \[
+    \max\bigl(\walk(n,0),\, n - g\bigr) \le 2R.
+  \]
+  \item \textbf{Closed-form uniform linear-rate frontier (\Cref{thm:linear-front}).} When disparity is capped linearly at rate $g \ge 0$ per elapsed round ($\linearCap_n(g)(k) = (n - k)g$), the exact achievability condition simplifies to
+  \[
+    \max\bigl(\walk(n,0),\, n - ng\bigr) \le 2R.
+  \]
+  Notably, pacing a total budget $G = ng$ uniformly across rounds incurs \emph{zero} additional minimax regret relative to an unconstrained terminal budget of the same total size $G$.
+  \item \textbf{Strict timing sensitivity under delayed budgets (\Cref{thm:timing}).} Uniform or front-loaded budgets are special: delaying budget availability strictly degrades minimax regret. At $n = 4$, an immediate total budget of $g = 5/2$ yields exact minimax regret $R^* = 3/4$ (matching the unconstrained random-walk barrier $\frac{1}{2}\walk(4,0) = 3/4$), whereas deferring the exact same $5/2$ allowance until fewer than $2$ rounds remain ($\delayCap(k) = 5/2$ for $k < 2$, $0$ for $k \ge 2$) strictly raises the exact minimax regret to $R^* = 1$.
+\end{enumerate}
+
+\subsection{Conceptual Overview of the Proof}
+
+The proof rests on an exact minimax duality between a \emph{coordinatewise clipped-slope potential strategy} for the learner and a \emph{one-dimensional signed-ray adversary} aligned with the balanced group partition:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Upper bound (Learner's strategy).} In the unconstrained Cover/random-walk game, the optimal learner plays the discrete derivative $q_i = \slope(n, x_i) = \frac{1}{2}(\walk(n, x_i+1) - \walk(n, x_i-1))$ of the remaining-horizon random-walk potential $\Phi_n(x) = \sum_i w_i \walk(n, x_i)$. Under a cumulative disparity schedule, the learner tracks the coordinatewise $\ell_\infty$ bound $t$ (initially $t = 0$, incrementing by $1$ each round so $|x_i| \le t$). Because $\slope(n, \cdot)$ is odd and monotone nondecreasing, every unconstrained action satisfies $|\slope(n, x_i)| \le D := \slope(n, t)$. The learner chooses a per-round disparity allowance $d = \min(D, \mathrm{cap}(n) - s)$ and clips each coordinate to $q_i = \operatorname{clip}_{[-d,d]}(\slope(n, x_i))$. Crucially, clipping to $[-d, d]$ simultaneously guarantees demographic parity disparity at most $2d$ across \emph{all} monitored groups $A_a, A_b$ (even arbitrarily overlapping ones), while incurring an exact worst-case potential excess of at most $D - d$ per round. Maintaining the two-part invariant $\Phi_n(x) \le b$ and $\Phi_n(x) + s + \level(\mathrm{cap}, n, t) \le b + \walk(n, t)$ inductively proves achievability whenever $\level(\mathrm{cap}, n, 0) \le 2R$.
+  \item \textbf{Lower bound (Adversary's strategy).} Because two monitored groups $a, c \in G$ form an equal-mass partition with $A_a(i) - A_c(i) = 2 w_i v_i$ and $|v_i| = 1$, the adversary restricts all feedback vectors $z$ to the one-dimensional signed ray $\{+v, -v\}$. Along this ray, the accumulated state stays on $x = t \cdot v$, the inner product $\pay(w, q, v)$ equals \emph{half} the exact demographic disparity $\frac{1}{2}(\avg(A_a, q) - \avg(A_c, q)) \le d$, and the adversary can either average $+v$ and $-v$ to propagate $\walk(n+1, t)$ or always push along $+v$ to force $\level(\mathrm{cap}, n, t+1) \le b + d - (s + d) = b - s$. This proves that $\level(\mathrm{cap}, n, 0) \le 2R$ is strictly necessary.
+\end{itemize}
+
+\section{Formal Problem Statement and Notation}
+\label{sec:model}
+
+Let $X$ be a finite feature space and $G$ a type indexing monitored demographic groups. A \emph{probability law} on $X$ is a function $w : X \to \R$ satisfying $w(i) \ge 0$ for all $i \in X$ and $\sum_{i \in X} w(i) = 1$. For any function $f : X \to \R$, we write its expectation under $w$ as
+\[
+  \avg(w, f) := \sum_{i \in X} w(i) f(i),
+\]
+and for two functions $q, z : X \to \R$, we define the $w$-weighted inner product (signed payoff)
+\[
+  \pay(w, q, z) := \avg(w,\, i \mapsto q(i) z(i)) = \sum_{i \in X} w(i) q(i) z(i).
+\]
+We work in signed-probability coordinates $q, z, r \in [-1, 1]^X$, denoted $\mathrm{box}(q) \iff \forall i \in X,\ |q(i)| \le 1$. (Under the standard affine correspondence $p_i = \frac{1 + q_i}{2} \in [0, 1]$ and $\ell_i = \frac{1 - z_i}{2} \in [0, 1]$, a signed payoff $\pay(w, r, x) - \sum_{t} \pay(w, q_t, z_t) \le 2R$ corresponds identically to linear-loss regret at most $R$.)
+
+\begin{definition}[Balanced group system]
+\label{def:balanced}
+Let $w : X \to \R$ be a probability law and let $A : G \to (X \to \R)$ assign a probability law $A_a$ to each monitored group $a \in G$. We say $(w, A)$ is \emph{balanced} if there exist two groups $a, b \in G$ and a sign vector $v : X \to \R$ with $|v(i)| = 1$ for all $i \in X$ such that
+\[
+  A_a(i) - A_b(i) = 2 w(i) v(i) \qquad \forall i \in X.
+\]
+\end{definition}
+
+Intuitively, \Cref{def:balanced} states that $a$ and $b$ partition the support of $w$ into two halves of equal probability mass $1/2$: wherever $v(i) = +1$, $A_a(i) = 2 w(i)$ and $A_b(i) = 0$; wherever $v(i) = -1$, $A_a(i) = 0$ and $A_b(i) = 2 w(i)$ (or more generally, $A_a$ and $A_b$ differ by $\pm 2w(i)$ pointwise, which for nonnegative laws summing to $1$ forces $\sum_{v_i=1} w_i = \sum_{v_i=-1} w_i = 1/2$). All other groups $g \in G \setminus \{a, b\}$ may overlap arbitrarily with $a$, $b$, and one another.
+
+\begin{definition}[Allowed per-round actions and sequential game]
+\label{def:game}
+A prediction $q : X \to \R$ and declared disparity allowance $d \in \R$ are \emph{allowed} under $A$, written $\mathrm{allowed}(A, q, d)$, if
+\[
+  \mathrm{box}(q), \qquad d \ge 0, \qquad \text{and} \qquad \forall a, b \in G,\ \avg(A_a, q) - \avg(A_b, q) \le 2d.
+\]
+Given a cumulative disparity schedule $\mathrm{cap} : \N \to \R$ (where $\mathrm{cap}(k)$ bounds the accumulated disparity when $k$ rounds remain), the winnability predicate $\mathrm{play}(w, A, \mathrm{cap}, n, x, s, b)$ for remaining horizon $n \in \N$, accumulated adversary sum $x : X \to \R$, accumulated disparity $s \in \R$, and budget-plus-payoff variable $b \in \R$ is defined inductively on $n$:
+\begin{align*}
+  \mathrm{play}(w, A, \mathrm{cap}, 0, x, s, b) &\iff s \le \mathrm{cap}(0) \ \wedge\ \forall r \in [-1,1]^X,\ \pay(w, r, x) \le b, \\
+  \mathrm{play}(w, A, \mathrm{cap}, n+1, x, s, b) &\iff s \le \mathrm{cap}(n+1) \ \wedge\ \exists q, d,\ \mathrm{allowed}(A, q, d) \ \wedge \\
+  &\qquad \forall z \in [-1,1]^X,\ \mathrm{play}\bigl(w, A, \mathrm{cap}, n,\, x + z,\, s + d,\, b + \pay(w, q, z)\bigr).
+\end{align*}
+\end{definition}
+
+Starting from $(x, s, b) = (0, 0, 2R)$ at horizon $n$, the predicate $\mathrm{play}(w, A, \mathrm{cap}, n, 0, 0, 2R)$ holds if and only if the learner has a deterministic (or equivalently, in-expectation) adaptive strategy that keeps the cumulative disparity $s_k = \sum_{j=1}^{n-k} d_j \le \mathrm{cap}(k)$ at every checkpoint with $k$ rounds remaining, and ensures that after $n$ rounds,
+\[
+  \sup_{r \in [-1,1]^X} \pay\Bigl(w, r, \sum_{t=1}^n z_t\Bigr) - \sum_{t=1}^n \pay(w, q_t, z_t) \le 2R
+\]
+against every adaptive adversary choosing $z_t \in [-1,1]^X$.
+
+\begin{definition}[Random-walk potential and deadline level functional]
+\label{def:walk-level}
+The symmetric random-walk potential $\walk : \N \times \R \to \R$ is defined recursively by
+\[
+  \walk(0, t) = |t|, \qquad \walk(n+1, t) = \frac{\walk(n, t+1) + \walk(n, t-1)}{2}.
+\]
+Equivalently, $\walk(n, t) = \E\bigl[|t + \sum_{j=1}^n \varepsilon_j|\bigr]$ where $\varepsilon_1, \dots, \varepsilon_n$ are i.i.d.\ Rademacher ($\pm 1$) random variables. For any schedule $\mathrm{cap} : \N \to \R$, the \emph{deadline level functional} $\level(\mathrm{cap}, \cdot, \cdot) : \N \times \R \to \R$ is defined by
+\[
+  \level(\mathrm{cap}, 0, t) = \walk(0, t) - \mathrm{cap}(0), \qquad
+  \level(\mathrm{cap}, n+1, t) = \max\Bigl(\walk(n+1, t) - \mathrm{cap}(n+1),\ \level(\mathrm{cap}, n, t+1)\Bigr).
+\]
+\end{definition}
+
+Unrolling the recursion for $\level(\mathrm{cap}, n, 0)$ yields the transparent closed-form maximum over all remaining-round checkpoints $m \in \{0, 1, \dots, n\}$:
+\begin{equation}
+  \label{eq:level-unrolled}
+  \level(\mathrm{cap}, n, 0) = \max_{0 \le m \le n} \Bigl(\walk(m,\, n - m) - \mathrm{cap}(m)\Bigr).
+\end{equation}
+At checkpoint $m$ (after $n - m$ rounds have elapsed and $m$ rounds remain), an adversary who pushes along $+v$ for the first $n - m$ rounds moves the signed state to $t = n - m$ while the learner's accumulated disparity is capped by $\mathrm{cap}(m)$, and then switches to a symmetric random walk for the final $m$ rounds. \Cref{eq:level-unrolled} says that the minimax regret is governed precisely by the worst-case switching time $m \in \{0, \dots, n\}$ between pure directional pushing and random-walk play.
+
+Finally, we define the three concrete schedules featured in \texttt{CS-J-FAIR-0012}:
+\begin{align*}
+  \totalCap_n(g)(k) &:= \begin{cases} g & \text{if } k < n, \\ 0 & \text{if } k \ge n, \end{cases} \\
+  \linearCap_n(g)(k) &:= (n - k) g, \\
+  \delayCap(k) &:= \begin{cases} 5/2 & \text{if } k < 2, \\ 0 & \text{if } k \ge 2. \end{cases}
+\end{align*}
+Note that $\mathrm{cap}(k)$ is indexed by the number of \emph{remaining} rounds $k$, so an antitone schedule ($j \ge i \implies \mathrm{cap}(j) \le \mathrm{cap}(i)$) corresponds to a nondecreasing cumulative disparity cap as the game progresses from $k = n$ down to $k = 0$.
+
+\section{Properties of the Random-Walk Potential and Its Discrete Slope}
+\label{sec:walk-props}
+
+The entire constructive upper bound hinges on five elementary but sharp structural properties of the discrete slope of $\walk(n, \cdot)$:
+\[
+  \slope(n, t) := \frac{\walk(n, t+1) - \walk(n, t-1)}{2}.
+\]
+
+\begin{lemma}[Discrete slope calculus]
+\label{lem:slope-props}
+For all $n \in \N$ and $x, z \in \R$:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item \textbf{Harmonic recursion (\texttt{recSlope}):} $\slope(n+1, x) = \frac{1}{2}\bigl(\slope(n, x+1) + \slope(n, x-1)\bigr)$.
+  \item \textbf{Monotonicity (\texttt{monoSlope}):} $x \le y \implies \slope(n, x) \le \slope(n, y)$.
+  \item \textbf{Odd symmetry (\texttt{oddSlope}):} $\slope(n, -x) = -\slope(n, x)$, and in particular $\slope(n, x) \ge 0$ for $x \ge 0$.
+  \item \textbf{Unit Lipchitz bound (\texttt{top}):} $\slope(n, x) \le 1$, and by oddness $|\slope(n, x)| \le 1$.
+  \item \textbf{One-step convex dominance (\texttt{step}):} If $|z| \le 1$, then
+  \begin{equation}
+    \label{eq:step}
+    \walk(n, x + z) \le \walk(n+1, x) + \slope(n, x) \cdot z.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(i)} Expanding $\slope(n+1, x)$ via the definition of $\walk(n+1, \cdot)$ gives
+\begin{align*}
+  \slope(n+1, x)
+  &= \frac{1}{2}\left(\frac{\walk(n, x+2) + \walk(n, x)}{2} - \frac{\walk(n, x) + \walk(n, x-2)}{2}\right) \\
+  &= \frac{1}{2}\left(\frac{\walk(n, x+2) - \walk(n, x)}{2} + \frac{\walk(n, x) - \walk(n, x-2)}{2}\right) \\
+  &= \frac{\slope(n, x+1) + \slope(n, x-1)}{2}.
+\end{align*}
+
+\emph{(ii)} For $n = 0$, $\slope(0, x) = \frac{1}{2}(|x+1| - |x-1|) = \operatorname{clip}_{[-1,1]}(x)$, which is visibly nondecreasing in $x$ (piecewise $-1$ on $(-\infty,-1]$, $x$ on $[-1,1]$, and $+1$ on $[1,\infty)$). For the inductive step, if $\slope(n, \cdot)$ is monotone, then by (i) $\slope(n+1, \cdot)$ is an average of two monotone functions and hence monotone.
+
+\emph{(iii)} For $n = 0$, $\slope(0, -x) = \frac{1}{2}(|-x+1| - |-x-1|) = \frac{1}{2}(|x-1| - |x+1|) = -\slope(0, x)$. The inductive step follows immediately from (i). For $x \ge 0$, $-x \le x$ implies $-\slope(n, x) = \slope(n, -x) \le \slope(n, x)$, so $\slope(n, x) \ge 0$.
+
+\emph{(iv)} For $n = 0$, $|x+1| = |(x-1) + 2| \le |x-1| + 2$, so $\slope(0, x) \le 1$. The inductive step follows from (i) by averaging two quantities bounded by $1$.
+
+\emph{(v)} Note that the right-hand side of \eqref{eq:step} is the linear interpolation of $\walk(n, x \pm 1)$ at $z \in [-1, 1]$:
+\[
+  \walk(n+1, x) + \slope(n, x) z = \frac{1 + z}{2}\walk(n, x+1) + \frac{1 - z}{2}\walk(n, x-1).
+\]
+For $n = 0$, since $1 + z \ge 0$ and $1 - z \ge 0$, the triangle inequality gives
+\[
+  |x + z| = \left|\frac{1+z}{2}(x+1) + \frac{1-z}{2}(x-1)\right| \le \frac{1+z}{2}|x+1| + \frac{1-z}{2}|x-1|.
+\]
+For the inductive step, assuming \eqref{eq:step} holds for $n$ at all $x'$, we average the inequalities at $x' = x+1$ and $x' = x-1$:
+\begin{align*}
+  \walk(n+1, x+z)
+  &= \frac{\walk(n, x+1+z) + \walk(n, x-1+z)}{2} \\
+  &\le \frac{\walk(n+1, x+1) + \walk(n+1, x-1)}{2} + \frac{\slope(n, x+1) + \slope(n, x-1)}{2} z \\
+  &= \walk(n+2, x) + \slope(n+1, x) z. \qedhere
+\end{align*}
+\end{proof}
+
+Two additional monotonicity identities will be used to evaluate $\level$ in closed form for $\totalCap$ and $\linearCap$.
+
+\begin{lemma}[Step-advance and tail-slope bounds]
+\label{lem:walk-aux}
+For all $n \in \N$ and $x \ge 0$:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item \textbf{Diagonal advance (\texttt{increasing}):} $\walk(n+1, x) \le \walk(n, x+1)$.
+  \item \textbf{Tail-slope inequality (\texttt{tailSlope}):} $\walk(n, x+1) + n \cdot \slope(n, x) \le x + 1 + n$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(i)} Since $x \ge 0$, \Cref{lem:slope-props}(ii)--(iii) give $\slope(n, x) \ge 0$, i.e., $\walk(n, x-1) \le \walk(n, x+1)$, and therefore $\walk(n+1, x) = \frac{1}{2}(\walk(n, x+1) + \walk(n, x-1)) \le \walk(n, x+1)$.
+
+\emph{(ii)} We induct on $n$. For $n = 0$, $\walk(0, x+1) + 0 = |x+1| = x + 1$ since $x \ge 0$. For the inductive step from $n$ to $n+1$, observe two identities:
+\begin{itemize}[leftmargin=1.5em]
+  \item By \Cref{lem:slope-props}(i)--(ii), $\slope(n+1, x) = \frac{1}{2}(\slope(n, x+1) + \slope(n, x-1)) \le \slope(n, x+1)$.
+  \item Directly from the definitions of $\walk$ and $\slope$, $\walk(n+1, x+1) + \slope(n, x+1) = \walk(n, x+2)$.
+\end{itemize}
+Combining these with the inductive hypothesis at $(n, x+1)$ yields
+\begin{align*}
+  \walk(n+1, x+1) + (n+1)\slope(n+1, x)
+  &\le \walk(n+1, x+1) + (n+1)\slope(n, x+1) \\
+  &= \bigl(\walk(n+1, x+1) + \slope(n, x+1)\bigr) + n\,\slope(n, x+1) \\
+  &= \walk(n, x+2) + n\,\slope(n, x+1) \\
+  &\le (x + 1) + 1 + n = x + 1 + (n + 1). \qedhere
+\end{align*}
+\end{proof}
+
+\section{Main Theorems and Complete Proofs}
+\label{sec:proofs}
+
+We now prove the exact minimax theorem for arbitrary antitone schedules $\mathrm{cap}$ and derive all three specializations.
+
+\subsection{Constructive Upper Bound: Clipped-Slope Potential Strategy}
+
+Define the population random-walk potential of state $x : X \to \R$ at remaining horizon $n$ by
+\[
+  \pot_n(x) := \avg\bigl(w,\, i \mapsto \walk(n, x(i))\bigr) = \sum_{i \in X} w(i)\,\walk(n, x(i)).
+\]
+Note immediately that for any schedule $\mathrm{cap}$, the definition of $\level$ implies the single-step horizon bound (\texttt{horizon}):
+\begin{equation}
+  \label{eq:horizon}
+  \walk(n, t) - \mathrm{cap}(n) \le \level(\mathrm{cap}, n, t) \qquad \forall n \in \N,\ t \in \R.
+\end{equation}
+
+\begin{theorem}[Constructive upper bound (\texttt{upper})]
+\label{thm:upper}
+Let $w$ and $\{A_a\}_{a \in G}$ be probability laws on $X$, and let $\mathrm{cap} : \N \to \R$ be antitone. Suppose that for some $n \in \N$, $t, s, b \in \R$, and $x : X \to \R$, the following invariants hold:
+\begin{enumerate}[label=(\alph*),leftmargin=2em]
+  \item $t \ge 0$ and $|x(i)| \le t$ for all $i \in X$;
+  \item $s \le \mathrm{cap}(n)$;
+  \item $\pot_n(x) \le b$;
+  \item $\pot_n(x) + s + \level(\mathrm{cap}, n, t) \le b + \walk(n, t)$.
+\end{enumerate}
+Then $\mathrm{play}(w, A, \mathrm{cap}, n, x, s, b)$ holds.
+\end{theorem}
+
+\begin{proof}
+We proceed by induction on $n$, quantifying over all $(t, s, b, x)$ satisfying (a)--(d).
+
+\textbf{Base case ($n = 0$).} Condition (b) gives $s \le \mathrm{cap}(0)$. For any fixed comparator $r \in [-1,1]^X$, we have $r(i) x(i) \le |r(i)||x(i)| \le |x(i)| = \walk(0, x(i))$ for every $i \in X$. Averaging with respect to $w$ and applying (c) gives
+\[
+  \pay(w, r, x) = \sum_{i \in X} w(i) r(i) x(i) \le \sum_{i \in X} w(i) \walk(0, x(i)) = \pot_0(x) \le b.
+\]
+Hence $\mathrm{play}(w, A, \mathrm{cap}, 0, x, s, b)$ holds.
+
+\textbf{Inductive step ($n \to n+1$).} Suppose (a)--(d) hold at remaining horizon $n+1$. Set
+\[
+  D := \slope(n, t), \qquad d := \min\bigl(D,\, \mathrm{cap}(n) - s\bigr).
+\]
+Since $t \ge 0$, \Cref{lem:slope-props}(iii) gives $D \ge 0$. Since $\mathrm{cap}$ is antitone and $s \le \mathrm{cap}(n+1)$, we have $s \le \mathrm{cap}(n+1) \le \mathrm{cap}(n)$, so $\mathrm{cap}(n) - s \ge 0$. Therefore $0 \le d \le D$ and $s + d \le \mathrm{cap}(n)$.
+
+Define the learner's clipped-slope prediction $q : X \to \R$ by
+\[
+  q(i) := \max\bigl(-d,\, \min(d,\, \slope(n, x(i)))\bigr).
+\]
+We verify that $\mathrm{allowed}(A, q, d)$ holds:
+\begin{itemize}[leftmargin=1.5em]
+  \item For every $i \in X$, $|q(i)| \le d \le D = \slope(n, t) \le 1$ by \Cref{lem:slope-props}(iv), so $\mathrm{box}(q)$ holds.
+  \item Because every $A_a$ is a probability law and $|q(i)| \le d$ pointwise, $|\avg(A_a, q)| \le d$ for all $a \in G$. Consequently, for all $a, b \in G$ (regardless of group overlap),
+  \[
+    \avg(A_a, q) - \avg(A_b, q) \le d - (-d) = 2d.
+  \]
+\end{itemize}
+
+Next, we bound the clipping error $|\slope(n, x(i)) - q(i)|$. By (a), $-t \le x(i) \le t$. By monotonicity and odd symmetry of $\slope(n, \cdot)$ (\Cref{lem:slope-props}(ii)--(iii)),
+\[
+  -D = \slope(n, -t) \le \slope(n, x(i)) \le \slope(n, t) = D.
+\]
+Clipping a value in $[-D, D]$ to $[-d, d]$ (with $0 \le d \le D$) moves it by at most $D - d$, so
+\[
+  |\slope(n, x(i)) - q(i)| \le D - d \qquad \forall i \in X.
+\]
+
+Now let $z \in [-1,1]^X$ be any adversary response, and set $y(i) := x(i) + z(i)$, $s' := s + d$, $b' := b + \pay(w, q, z)$, and $t' := t + 1$. For each $i \in X$, \Cref{lem:slope-props}(v) together with $|z(i)| \le 1$ yields
+\begin{align*}
+  \walk(n, y(i))
+  &\le \walk(n+1, x(i)) + \slope(n, x(i)) z(i) \\
+  &= \walk(n+1, x(i)) + q(i) z(i) + \bigl(\slope(n, x(i)) - q(i)\bigr) z(i) \\
+  &\le \walk(n+1, x(i)) + q(i) z(i) + (D - d).
+\end{align*}
+Averaging against the probability law $w$ gives the one-step potential evolution:
+\begin{equation}
+  \label{eq:pot-evol}
+  \pot_n(y) \le \pot_{n+1}(x) + \pay(w, q, z) + (D - d).
+\end{equation}
+We verify the four invariants (a)--(d) at $(n, t', s', b', y)$:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{(a) Box bound:} $t' = t + 1 \ge 0$ and $|y(i)| \le |x(i)| + |z(i)| \le t + 1 = t'$.
+  \item \emph{(b) Disparity cap:} $s' = s + d \le \mathrm{cap}(n)$ by choice of $d$.
+  \item \emph{(d) Joint potential-level invariant:} Note the exact identity $\walk(n, t+1) = \walk(n+1, t) + D$ (since $\walk(n+1, t) + \slope(n, t) = \walk(n, t+1)$), and by definition of $\level$, $\level(\mathrm{cap}, n, t+1) \le \level(\mathrm{cap}, n+1, t)$. Adding $s + d + \level(\mathrm{cap}, n, t+1)$ to \eqref{eq:pot-evol} cancels $d$ cleanly:
+  \begin{align*}
+    \pot_n(y) + s' + \level(\mathrm{cap}, n, t+1)
+    &\le \pot_{n+1}(x) + \pay(w, q, z) + (D - d) + (s + d) + \level(\mathrm{cap}, n+1, t) \\
+    &= \bigl(\pot_{n+1}(x) + s + \level(\mathrm{cap}, n+1, t)\bigr) + \pay(w, q, z) + D \\
+    &\le \bigl(b + \walk(n+1, t)\bigr) + \pay(w, q, z) + D \\
+    &= b' + \walk(n, t+1).
+  \end{align*}
+  \item \emph{(c) Regret invariant $\pot_n(y) \le b'$:} We split into the two cases of $d = \min(D, \mathrm{cap}(n) - s)$:
+  \begin{itemize}
+    \item If $D \le \mathrm{cap}(n) - s$, then $d = D$, so $D - d = 0$ and \eqref{eq:pot-evol} directly gives $\pot_n(y) \le \pot_{n+1}(x) + \pay(w, q, z) \le b + \pay(w, q, z) = b'$.
+    \item If $\mathrm{cap}(n) - s \le D$, then $d = \mathrm{cap}(n) - s$, so $s' = \mathrm{cap}(n)$. Using the already-verified invariant (d) at $(n, t+1)$ together with the horizon bound \eqref{eq:horizon} ($\walk(n, t+1) - \mathrm{cap}(n) \le \level(\mathrm{cap}, n, t+1)$), we obtain
+    \[
+      \pot_n(y) + \walk(n, t+1) \le \pot_n(y) + \mathrm{cap}(n) + \level(\mathrm{cap}, n, t+1) = \pot_n(y) + s' + \level(\mathrm{cap}, n, t+1) \le b' + \walk(n, t+1),
+    \]
+    and canceling $\walk(n, t+1)$ gives $\pot_n(y) \le b'$.
+  \end{itemize}
+\end{itemize}
+By the inductive hypothesis, $\mathrm{play}(w, A, \mathrm{cap}, n, y, s', b')$ holds for every $z \in [-1,1]^X$.
+\end{proof}
+
+\subsection{Matching Lower Bound: One-Dimensional Signed-Ray Adversary}
+
+For any sign vector $v : X \to \R$ with $|v(i)| = 1$ and any $t \in \R$, define the ray state $\mathrm{ray}(v, t) : X \to \R$ by $\mathrm{ray}(v, t)(i) := t \cdot v(i)$.
+
+\begin{theorem}[Matching adversarial lower bound (\texttt{lower})]
+\label{thm:lower}
+Let $w$ be a probability law on $X$, let $v : X \to \R$ satisfy $|v(i)| = 1$ for all $i \in X$, and suppose two groups $a, c \in G$ satisfy $A_a(i) - A_c(i) = 2 w(i) v(i)$ for all $i \in X$. Then for every $n \in \N$, $t, s, b \in \R$, and any schedule $\mathrm{cap} : \N \to \R$,
+\[
+  \mathrm{play}\bigl(w, A, \mathrm{cap}, n, \mathrm{ray}(v, t), s, b\bigr)
+  \implies
+  \walk(n, t) \le b \quad \text{and} \quad \level(\mathrm{cap}, n, t) \le b - s.
+\]
+\end{theorem}
+
+\begin{proof}
+We induct on $n$, quantifying over $(t, s, b)$.
+
+\textbf{Base case ($n = 0$).} Suppose $\mathrm{play}(w, A, \mathrm{cap}, 0, \mathrm{ray}(v, t), s, b)$ holds, so $s \le \mathrm{cap}(0)$ and $\pay(w, r, \mathrm{ray}(v, t)) \le b$ for all $r \in [-1,1]^X$. For any $u \in \{-1, +1\}$, the vector $r = \mathrm{ray}(v, u)$ lies in $[-1,1]^X$ because $|u v(i)| = 1$, and satisfies
+\[
+  \pay\bigl(w, \mathrm{ray}(v, u), \mathrm{ray}(v, t)\bigr) = \sum_{i \in X} w(i) u t v(i)^2 = u t \sum_{i \in X} w(i) = u t.
+\]
+Evaluating at $u = +1$ and $u = -1$ gives $t \le b$ and $-t \le b$, i.e., $\walk(0, t) = |t| \le b$. Combining with $s \le \mathrm{cap}(0)$ gives $\level(\mathrm{cap}, 0, t) = |t| - \mathrm{cap}(0) \le b - s$.
+
+\textbf{Inductive step ($n \to n+1$).} Suppose $\mathrm{play}(w, A, \mathrm{cap}, n+1, \mathrm{ray}(v, t), s, b)$ holds. Then $s \le \mathrm{cap}(n+1)$ and there exist $q, d$ with $\mathrm{allowed}(A, q, d)$ such that for every $z \in [-1,1]^X$,
+\[
+  \mathrm{play}\bigl(w, A, \mathrm{cap}, n,\, \mathrm{ray}(v, t) + z,\, s + d,\, b + \pay(w, q, z)\bigr).
+\]
+We test the learner against the two antipodal ray vectors $z = +v$ and $z = -v$ (both in $[-1,1]^X$). Note that $\mathrm{ray}(v, t) \pm v = \mathrm{ray}(v, t \pm 1)$ and $\pay(w, q, -v) = -\pay(w, q, v)$. Applying the inductive hypothesis to both branches gives:
+\begin{align}
+  \walk(n, t+1) &\le b + \pay(w, q, v), & \level(\mathrm{cap}, n, t+1) &\le b + \pay(w, q, v) - (s + d), \label{eq:lb-plus} \\
+  \walk(n, t-1) &\le b - \pay(w, q, v), & \level(\mathrm{cap}, n, t-1) &\le b - \pay(w, q, v) - (s + d). \label{eq:lb-minus}
+\end{align}
+Averaging the left-hand inequalities of \eqref{eq:lb-plus} and \eqref{eq:lb-minus} cancels $\pay(w, q, v)$ and yields
+\[
+  \walk(n+1, t) = \frac{\walk(n, t+1) + \walk(n, t-1)}{2} \le b.
+\]
+Consequently, $\walk(n+1, t) - \mathrm{cap}(n+1) \le b - s$ since $s \le \mathrm{cap}(n+1)$.
+
+For the second component of $\level(\mathrm{cap}, n+1, t)$, we exploit the balanced-partition identity $A_a(i) - A_c(i) = 2 w(i) v(i)$:
+\[
+  \avg(A_a, q) - \avg(A_c, q) = \sum_{i \in X} \bigl(A_a(i) - A_c(i)\bigr) q(i) = 2 \sum_{i \in X} w(i) q(i) v(i) = 2 \pay(w, q, v).
+\]
+Since $\mathrm{allowed}(A, q, d)$ mandates $\avg(A_a, q) - \avg(A_c, q) \le 2d$, we obtain the exact coupling
+\begin{equation}
+  \label{eq:pay-disparity}
+  \pay(w, q, v) \le d.
+\end{equation}
+Substituting \eqref{eq:pay-disparity} into the right-hand inequality of \eqref{eq:lb-plus} yields
+\[
+  \level(\mathrm{cap}, n, t+1) \le b + \pay(w, q, v) - s - d \le b - s.
+\]
+Taking the maximum of the two bounds gives $\level(\mathrm{cap}, n+1, t) = \max\bigl(\walk(n+1, t) - \mathrm{cap}(n+1),\, \level(\mathrm{cap}, n, t+1)\bigr) \le b - s$.
+\end{proof}
+
+\subsection{Exact Frontier and Closed-Form Specializations}
+
+Combining \Cref{thm:upper} and \Cref{thm:lower} at $(x, t, s, b) = (0, 0, 0, 2R)$ immediately gives the general characterization.
+
+\begin{theorem}[Exact general deadline frontier (\texttt{exactFront})]
+\label{thm:exact-front}
+Assume $w$ and $\{A_a\}_{a \in G}$ are probability laws with $(w, A)$ balanced. For every $n \in \N$, every antitone schedule $\mathrm{cap} : \N \to \R$ with $\mathrm{cap}(n) = 0$, and every $R \in \R$,
+\[
+  \mathrm{play}(w, A, \mathrm{cap}, n, 0, 0, 2R) \iff \level(\mathrm{cap}, n, 0) \le 2R.
+\]
+\end{theorem}
+
+\begin{proof}
+For $(\Rightarrow)$, write $0 = \mathrm{ray}(v, 0)$ using the balanced-partition sign vector $v$ and apply \Cref{thm:lower} to get $\level(\mathrm{cap}, n, 0) \le 2R - 0 = 2R$. For $(\Leftarrow)$, note that $\pot_n(0) = \avg(w, \walk(n, 0)) = \walk(n, 0)$. Since $\mathrm{cap}(n) = 0$, the horizon bound \eqref{eq:horizon} gives $\walk(n, 0) = \walk(n, 0) - \mathrm{cap}(n) \le \level(\mathrm{cap}, n, 0) \le 2R$, so $\pot_n(0) \le 2R$, and $\pot_n(0) + 0 + \level(\mathrm{cap}, n, 0) \le 2R + \walk(n, 0)$. Thus all four hypotheses of \Cref{thm:upper} hold at $(t, s, b, x) = (0, 0, 2R, 0)$.
+\end{proof}
+
+We now evaluate $\level(\mathrm{cap}, n, 0)$ in closed form for both $\totalCap_n(g)$ and $\linearCap_n(g)$.
+
+\begin{lemma}[Constant-cap evaluation (\texttt{fixed})]
+\label{lem:fixed}
+If $t \ge 0$ and $\mathrm{cap}(i) = g$ for all $i \le n$, then $\level(\mathrm{cap}, n, t) = t + n - g$.
+\end{lemma}
+
+\begin{proof}
+We induct on $n$ for all $t \ge 0$. For $n = 0$, $\level(\mathrm{cap}, 0, t) = |t| - g = t - g$. For the inductive step, using the inductive hypothesis at $(n, t+1)$ gives $\level(\mathrm{cap}, n, t+1) = (t + 1) + n - g = t + (n+1) - g$. By \Cref{lem:walk-aux}(i) and \eqref{eq:horizon},
+\[
+  \walk(n+1, t) - g \le \walk(n, t+1) - g \le \level(\mathrm{cap}, n, t+1) = t + (n+1) - g,
+\]
+so the maximum in $\level(\mathrm{cap}, n+1, t) = \max(\walk(n+1, t) - g,\, \level(\mathrm{cap}, n, t+1))$ is attained by the second term, yielding $t + (n+1) - g$.
+\end{proof}
+
+\begin{theorem}[Terminal total-budget frontier (\texttt{totalFront})]
+\label{thm:total-front}
+Under the hypotheses of \Cref{thm:exact-front}, for every $n \in \N$, $g \ge 0$, and $R \in \R$,
+\[
+  \mathrm{play}\bigl(w, A, \totalCap_n(g), n, 0, 0, 2R\bigr) \iff \max\bigl(\walk(n, 0),\, n - g\bigr) \le 2R.
+\]
+\end{theorem}
+
+\begin{proof}
+Because $g \ge 0$, $\totalCap_n(g)$ is antitone with $\totalCap_n(g)(n) = 0$, so \Cref{thm:exact-front} applies. If $n = 0$, $\level(\totalCap_0(g), 0, 0) = 0 = \max(0, -g)$. If $n = m + 1$, then $\totalCap_{m+1}(g)(i) = g$ for all $i \le m$, so \Cref{lem:fixed} gives $\level(\totalCap_{m+1}(g), m, 1) = 1 + m - g = n - g$. Hence
+\[
+  \level\bigl(\totalCap_n(g), n, 0\bigr) = \max\bigl(\walk(n, 0) - 0,\, n - g\bigr) = \max\bigl(\walk(n, 0),\, n - g\bigr). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Linear-cap evaluation (\texttt{linearLevel})]
+\label{lem:linear-level}
+For all $N, n \in \N$, $t \ge 0$, and $g \in \R$,
+\[
+  \level\bigl(\linearCap_N(g), n, t\bigr) = \max\Bigl(\walk(n, t) - \linearCap_N(g)(n),\ t + n - Ng\Bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $n$ for all $t \ge 0$. For $n = 0$, $\linearCap_N(g)(0) = Ng$ and $\walk(0, t) = t$, so both sides equal $t - Ng$. For the inductive step from $n$ to $n+1$, the inductive hypothesis at $(n, t+1)$ gives
+\[
+  \level\bigl(\linearCap_N(g), n+1, t\bigr)
+  = \max\Bigl(\walk(n+1, t) - \linearCap_N(g)(n+1),\ \walk(n, t+1) - \linearCap_N(g)(n),\ t + (n+1) - Ng\Bigr).
+\]
+It suffices to show that the middle term $\walk(n, t+1) - (N - n)g$ is always dominated by the maximum of the first and third terms. We split according to whether $\slope(n, t) \le g$ or $\slope(n, t) \ge g$:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Case 1: $\slope(n, t) \le g$.} Since $\walk(n, t+1) = \walk(n+1, t) + \slope(n, t)$, we have
+  \[
+    \walk(n, t+1) - (N - n)g = \walk(n+1, t) + \slope(n, t) - (N - n)g \le \walk(n+1, t) - (N - n - 1)g,
+  \]
+  which is the first term.
+  \item \emph{Case 2: $\slope(n, t) \ge g$.} By \Cref{lem:walk-aux}(ii) (\texttt{tailSlope}), $\walk(n, t+1) + n\,\slope(n, t) \le t + 1 + n$. Since $n \ge 0$ and $g \le \slope(n, t)$, we have $ng \le n\,\slope(n, t)$, and hence
+  \[
+    \walk(n, t+1) - (N - n)g = \walk(n, t+1) + ng - Ng \le \walk(n, t+1) + n\,\slope(n, t) - Ng \le t + (n+1) - Ng,
+  \]
+  which is the third term.
+\end{itemize}
+Therefore the middle term drops out of the maximum, completing the induction.
+\end{proof}
+
+\begin{theorem}[Uniform linear-rate frontier (\texttt{linearFront})]
+\label{thm:linear-front}
+Under the hypotheses of \Cref{thm:exact-front}, for every $n \in \N$, $g \ge 0$, and $R \in \R$,
+\[
+  \mathrm{play}\bigl(w, A, \linearCap_n(g), n, 0, 0, 2R\bigr) \iff \max\bigl(\walk(n, 0),\, n - ng\bigr) \le 2R.
+\]
+\end{theorem}
+
+\begin{proof}
+Since $g \ge 0$, $\linearCap_n(g)(k) = (n - k)g$ is antitone in $k$ with $\linearCap_n(g)(n) = 0$. Applying \Cref{thm:exact-front} and \Cref{lem:linear-level} at $(N, n, t) = (n, n, 0)$ yields
+\[
+  \level\bigl(\linearCap_n(g), n, 0\bigr) = \max\bigl(\walk(n, 0) - 0,\, 0 + n - ng\bigr) = \max\bigl(\walk(n, 0),\, n - ng\bigr). \qedhere
+\]
+\end{proof}
+
+\begin{theorem}[Strict timing separation under delayed budgets (\texttt{timing})]
+\label{thm:timing}
+Under the hypotheses of \Cref{thm:exact-front}, for every $R \in \R$,
+\[
+  \mathrm{play}\bigl(w, A, \totalCap_4(5/2), 4, 0, 0, 2R\bigr) \iff \frac{3}{4} \le R,
+  \qquad
+  \mathrm{play}\bigl(w, A, \delayCap, 4, 0, 0, 2R\bigr) \iff 1 \le R.
+\]
+\end{theorem}
+
+\begin{proof}
+We compute the exact random-walk values $\walk(m, 4-m)$ for $m = 0, 1, 2, 3, 4$ directly from the recursion $\walk(m+1, t) = \frac{1}{2}(\walk(m, t+1) + \walk(m, t-1))$:
+\begin{align*}
+  \walk(0, 4) &= 4, & \walk(1, 3) &= \tfrac{1}{2}(4 + 2) = 3, & \walk(2, 2) &= \tfrac{1}{2}(3 + 1) = 2, \\
+  \walk(3, 1) &= \tfrac{1}{2}\bigl(\walk(2,2) + \walk(2,0)\bigr) = \tfrac{1}{2}(2 + 1) = \tfrac{3}{2}, & \walk(4, 0) &= \tfrac{1}{2}\bigl(\walk(3,1) + \walk(3,-1)\bigr) = \tfrac{3}{2}.
+\end{align*}
+For $\totalCap_4(5/2)$, \Cref{thm:total-front} immediately gives
+\[
+  \level\bigl(\totalCap_4(5/2), 4, 0\bigr) = \max\bigl(\walk(4, 0),\, 4 - \tfrac{5}{2}\bigr) = \max\bigl(\tfrac{3}{2},\, \tfrac{3}{2}\bigr) = \frac{3}{2},
+\]
+so $2R \ge 3/2 \iff R \ge 3/4$.
+
+For $\delayCap$ (which equals $0$ for $m \in \{2, 3, 4\}$ and $5/2$ for $m \in \{0, 1\}$), $\delayCap$ is antitone with $\delayCap(4) = 0$. Evaluating \eqref{eq:level-unrolled} across all five checkpoints $m \in \{0, 1, 2, 3, 4\}$ gives:
+\begin{align*}
+  m = 4 &: \walk(4, 0) - 0 = 3/2, \\
+  m = 3 &: \walk(3, 1) - 0 = 3/2, \\
+  m = 2 &: \walk(2, 2) - 0 = 2, \\
+  m = 1 &: \walk(1, 3) - 5/2 = 1/2, \\
+  m = 0 &: \walk(0, 4) - 5/2 = 3/2.
+\end{align*}
+The maximum is attained uniquely at the mid-horizon checkpoint $m = 2$, giving $\level(\delayCap, 4, 0) = 2$, and therefore $2R \ge 2 \iff R \ge 1$.
+\end{proof}
+
+\section{Worked Examples, Geometric Interpretation, and Quantitative Analysis}
+\label{sec:examples}
+
+To illuminate the exact trade-offs captured by \Cref{thm:exact-front,thm:total-front,thm:linear-front,thm:timing}, we examine the geometry of the Pareto frontier and trace the concrete $n = 4$ timing separation in detail.
+
+\subsection{Geometry of the Pareto Frontier and Regime Transition}
+
+For a fixed horizon $n$, the unconstrained minimax regret against fixed comparators is
+\[
+  R_{\mathrm{free}}(n) := \frac{1}{2}\walk(n, 0) = \frac{1}{2}\E\Bigl[\Bigl|\sum_{j=1}^n \varepsilon_j\Bigr|\Bigr] \sim \sqrt{\frac{n}{2\pi}}.
+\]
+Under a terminal total disparity budget $g$ (or equivalently, a uniform per-round rate $g/n$), \Cref{thm:total-front,thm:linear-front} show that the exact minimax regret is the piecewise-linear curve
+\[
+  R^*(n, g) = \frac{1}{2}\max\bigl(\walk(n, 0),\, n - g\bigr) = \max\Bigl(R_{\mathrm{free}}(n),\ \frac{n - g}{2}\Bigr).
+\]
+This reveals a sharp \emph{critical fairness budget}
+\[
+  g_{\mathrm{crit}}(n) := n - \walk(n, 0) = n - \Theta(\sqrt{n}).
+\]
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Fairness-dominated regime ($0 \le g \le g_{\mathrm{crit}}(n)$):} The fairness budget is binding, and the exact minimax regret decreases linearly with slope $-1/2$ as $g$ increases: $R^*(n, g) = \frac{n - g}{2}$. Every unit of cumulative demographic parity relaxation buys exactly $1/2$ unit of worst-case regret reduction.
+  \item \textbf{Statistical-uncertainty regime ($g \ge g_{\mathrm{crit}}(n)$):} Once the cumulative disparity budget reaches $g_{\mathrm{crit}}(n)$, fairness ceases to impose \emph{any} additional minimax regret penalty; $R^*(n, g)$ plateaus identically at the unconstrained random-walk floor $R_{\mathrm{free}}(n) = \frac{1}{2}\walk(n, 0)$.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.05, >=Stealth]
+  % Axes
+  \draw[->, thick] (0,0) -- (6.2,0) node[right] {Total disparity budget $g$};
+  \draw[->, thick] (0,0) -- (0,3.6) node[above] {Minimax regret $R^*$};
+
+  % Grid ticks for n = 4 (scale x by 1.2, y by 1.4)
+  % g in [0, 4], R in [0, 2.2]
+  \foreach \gx/\gl in {0/0, 1.2/1, 2.4/2, 3.0/2.5, 3.6/3, 4.8/4} {
+    \draw (\gx, 0.06) -- (\gx, -0.06) node[below, font=\small] {\gl};
+  }
+  \foreach \ry/\rl in {0.7/0.5, 1.05/0.75, 1.4/1.0, 2.1/1.5, 2.8/2.0} {
+    \draw (0.06, \ry) -- (-0.06, \ry) node[left, font=\small] {\rl};
+  }
+
+  % Unconstrained floor line R = 0.75
+  \draw[dashed, accentgray] (0, 1.05) -- (5.6, 1.05) node[right, font=\footnotesize] {$R_{\mathrm{free}}(4) = 3/4$};
+
+  % Pareto frontier: from (0, 2) to (2.5, 0.75) to (4, 0.75)
+  \draw[ultra thick, linkblue] (0, 2.8) -- (3.0, 1.05) -- (5.4, 1.05);
+
+  % Critical point (g=2.5, R=0.75)
+  \fill[linkblue] (3.0, 1.05) circle (2.6pt);
+  \node[below right, font=\footnotesize, linkblue] at (3.0, 1.05) {$(g_{\mathrm{crit}}=5/2,\, R^*=3/4)$};
+
+  % Delayed budget point (g=2.5, R=1.0)
+  \fill[red!75!black] (3.0, 1.4) circle (2.6pt);
+  \draw[dotted, red!75!black, thick] (3.0, 1.05) -- (3.0, 1.4);
+  \node[above right, font=\footnotesize, red!75!black] at (3.0, 1.42) {$\delayCap$ ($g=5/2,\, R^*=1$)};
+
+  % Regime labels
+  \node[font=\footnotesize, align=center, accentgray] at (1.55, 2.45) {Fairness-dominated\\$R^* = (4 - g)/2$};
+  \node[font=\footnotesize, align=center, accentgray] at (4.45, 0.55) {Unconstrained plateau\\$R^* = \frac{1}{2}\walk(4,0)$};
+\end{tikzpicture}
+\caption{Exact minimax regret Pareto frontier at horizon $n = 4$ under terminal ($\totalCap_4(g)$) or uniform linear ($\linearCap_4(g/4)$) disparity schedules (solid blue curve), showing the kink at $g_{\mathrm{crit}}(4) = 5/2$ where $R^*$ reaches the unconstrained floor $3/4$, and the strictly suboptimal point $R^* = 1$ incurred by delaying the same $5/2$ budget to the final two rounds ($\delayCap$, red marker).}
+\label{fig:pareto-n4}
+\end{figure}
+
+\subsection{Checkpoint Table and Optimal Play at Horizon $n = 4$}
+
+\Cref{tab:n4-checkpoints} compares the three schedules at horizon $n = 4$ with total cumulative disparity $5/2$ (namely $\totalCap_4(5/2)$, $\linearCap_4(5/8)$, and $\delayCap$) across all five remaining-round checkpoints $m \in \{4, 3, 2, 1, 0\}$.
+
+\begin{table}[t]
+\centering
+\caption{Checkpoint-by-checkpoint evaluation of $\walk(m, 4-m) - \mathrm{cap}(m)$ at horizon $n = 4$ for three schedules sharing total budget $5/2$. The maximum over $m \in \{0,\dots,4\}$ equals $2R^*$.}
+\label{tab:n4-checkpoints}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Remaining $m$ & $\walk(m, 4-m)$ & $\totalCap_4(5/2)$ & $\linearCap_4(5/8)$ & $\delayCap$ & Bottleneck for $\delayCap$ \\
+\midrule
+$4$ & $3/2$ & $3/2 - 0 = \mathbf{3/2}$ & $3/2 - 0 = \mathbf{3/2}$ & $3/2 - 0 = 3/2$ & --- \\
+$3$ & $3/2$ & $3/2 - 5/2 = -1$ & $3/2 - 5/8 = 7/8$ & $3/2 - 0 = 3/2$ & --- \\
+$2$ & $2$ & $2 - 5/2 = -1/2$ & $2 - 5/4 = 3/4$ & $2 - 0 = \mathbf{2}$ & \textbf{Active ($R^* = 1$)} \\
+$1$ & $3$ & $3 - 5/2 = 1/2$ & $3 - 15/8 = 9/8$ & $3 - 5/2 = 1/2$ & --- \\
+$0$ & $4$ & $4 - 5/2 = \mathbf{3/2}$ & $4 - 5/2 = \mathbf{3/2}$ & $4 - 5/2 = 3/2$ & --- \\
+\midrule
+$\max_m = 2R^*$ & --- & $\mathbf{3/2}$ ($R^* = 3/4$) & $\mathbf{3/2}$ ($R^* = 3/4$) & $\mathbf{2}$ ($R^* = 1$) & $+1/4$ timing penalty \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The table explains \emph{why} $\delayCap$ incurs a strict $+1/4$ regret penalty despite granting the exact same total disparity $5/2$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item During the first two rounds ($m = 4 \to 3 \to 2$), $\delayCap(3) = \delayCap(2) = 0$ forces the learner to use $d_1 = d_2 = 0$, which by \eqref{eq:pay-disparity} constrains $\pay(w, q_t, v) \le 0$ for $t \in \{1, 2\}$.
+  \item The adversary plays $z_1 = z_2 = +v$, advancing the state to $x_2 = 2v$ while keeping the learner's accumulated payoff $\le 0$.
+  \item At $m = 2$, the adversary switches to a symmetric random walk on $\pm v$ for the final two rounds. Even if the learner had unlimited disparity in rounds $3$ and $4$, the remaining random-walk potential from state $t = 2$ is $\walk(2, 2) = 2$, forcing terminal regret at least $2 / 2 = 1$.
+\end{enumerate}
+
+By contrast, under $\linearCap_4(5/8)$, the learner is permitted $d_1 = 5/8$ in round $1$ and $d_2 = 5/8$ in round $2$. Since the unconstrained random-walk slopes along the ray are $\slope(3, 0) = 0$ in round $1$ and $\slope(2, 1) = \frac{1}{2}(\walk(2,2) - \walk(2,0)) = \frac{1}{2}(2 - 1) = 1/2 \le 5/8$ in round $2$, the clipped-slope learner never even hits the linear cap in the first two rounds! In round $3$ (at $t=2$), $\slope(1, 2) = 1$, which exceeds the remaining per-round linear increment $5/8$, so the learner clips to $q_i \in [-5/8, 5/8]$ (incurring excess $1 - 5/8 = 3/8$), and in round $4$ (at $t=3$), $\slope(0, 3) = 1$, again clipping to $5/8$. Because the total cap reaches $5/2$ at $m=0$, the invariant $\pot_n(x) + s + \level \le b + \walk$ remains satisfied throughout, achieving $R^* = 3/4$.
+
+\subsection{Asymptotic Scaling and Multi-Group Overlapping Robustness}
+
+\Cref{tab:asymptotics} lists the exact values of $\walk(n, 0)$, the unconstrained minimax regret $R_{\mathrm{free}}(n)$, and the critical fairness budget $g_{\mathrm{crit}}(n) = n - \walk(n, 0)$ for small horizons $n \in \{1, \dots, 8\}$.
+
+\begin{table}[t]
+\centering
+\caption{Exact random-walk potential $\walk(n,0)$, unconstrained minimax regret $R_{\mathrm{free}}(n) = \frac{1}{2}\walk(n,0)$, critical total disparity $g_{\mathrm{crit}}(n) = n - \walk(n,0)$, and critical per-round linear rate $g_{\mathrm{crit}}(n)/n$ for $n = 1, \dots, 8$.}
+\label{tab:asymptotics}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Horizon $n$ & $\walk(n, 0)$ & $R_{\mathrm{free}}(n)$ & $g_{\mathrm{crit}}(n)$ & Critical linear rate $g_{\mathrm{crit}}(n)/n$ \\
+\midrule
+$1$ & $1$ & $1/2$ & $0$ & $0.000$ \\
+$2$ & $1$ & $1/2$ & $1$ & $0.500$ \\
+$3$ & $3/2$ & $3/4$ & $3/2$ & $0.500$ \\
+$4$ & $3/2$ & $3/4$ & $5/2$ & $0.625$ \\
+$5$ & $15/8$ & $15/16$ & $25/8$ & $0.625$ \\
+$6$ & $15/8$ & $15/16$ & $33/8$ & $0.688$ \\
+$7$ & $35/16$ & $35/32$ & $77/16$ & $0.688$ \\
+$8$ & $35/16$ & $35/32$ & $93/16$ & $0.727$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A striking consequence of \Cref{thm:exact-front} is \emph{complete invariance to additional overlapping groups}: once $G$ contains a single balanced partition $(a, b)$, adding arbitrarily many overlapping demographic groups $g_3, \dots, g_m$---even all $2^{|X|} - 2$ nonempty proper subsets of $X$---does not change the minimax regret by even an $\varepsilon$! The reason is geometric: the learner's clipped-slope policy $q(i) \in [-d, d]$ achieves $\ell_\infty$ bound $d$ uniformly across all $i \in X$, which automatically enforces $|\avg(A_g, q) - \avg(A_h, q)| \le 2d$ for \emph{every} pair of probability measures $A_g, A_h \in \Delta(X)$, while the adversary only needs the single balanced pair $(a, b)$ to force $\pay(w, q, v) \le d$.
+
+\section{Lean 4 Formalization and Verification Summary}
+\label{sec:lean}
+
+The complete proof of \texttt{CS-J-FAIR-0012} is formalized in \texttt{proofs/CS-J-FAIR-0012.whole.lean} (298 lines) targeting \texttt{Boundless.Curated.CS\_J\_FAIR\_0012.OpenProblem} in \texttt{Boundless/Problems/Curated/CS\_J\_FAIR\_0012.lean}. The formalization uses only standard Mathlib foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) and was verified automatically by the Boundless Research cloud comparator (commit \texttt{f4b80498}, Actions run \texttt{52681621879}). \Cref{tab:lean-map} maps every mathematical component in this report to its exact Lean~4 identifier.
+
+\begin{table}[t]
+\centering
+\caption{Correspondence between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0012.whole.lean}.}
+\label{tab:lean-map}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Reference & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{lem:slope-props}(i)--(iv) & \texttt{recSlope}, \texttt{monoSlope}, \texttt{oddSlope}, \texttt{top} & Discrete slope calculus \\
+\Cref{lem:slope-props}(v) & \texttt{step} & One-step convex dominance \\
+\Cref{lem:walk-aux}(i)--(ii) & \texttt{increasing}, \texttt{tailSlope} & Monotonicity \& tail-slope bound \\
+Equation~\eqref{eq:horizon} & \texttt{horizon} & Single-step $\walk - \mathrm{cap} \le \level$ \\
+\Cref{thm:upper} & \texttt{upper} & Clipped-slope potential strategy \\
+\Cref{thm:lower} & \texttt{lower} & One-dimensional signed-ray adversary \\
+\Cref{thm:exact-front} & \texttt{exactFront} & Exact general deadline characterization \\
+\Cref{lem:fixed}, \Cref{thm:total-front} & \texttt{fixed}, \texttt{totalFront} & Closed-form terminal total-budget frontier \\
+\Cref{lem:linear-level}, \Cref{thm:linear-front} & \texttt{linearLevel}, \texttt{linearFront} & Closed-form uniform linear-rate frontier \\
+\Cref{thm:timing} & \texttt{timing} & Strict $n=4$ timing separation ($3/4$ vs.\ $1$) \\
+Target theorem & \texttt{BR.solution} & Conjunction of all four claims in \texttt{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two engineering aspects of the Lean~4 formalization merit highlighting:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Zero reliance on measure theory or external minimax theorems.} Rather than invoking Sion's minimax theorem or probability spaces for Rademacher sums, the formalization defines $\walk$, $\slope$, and $\level$ as pure recursive real-valued functions on $\N \times \R$, and establishes both directions by elementary structural induction on $n$ with linear arithmetic (\texttt{linarith}).
+  \item \textbf{Exact decoupling of the $\ell_\infty$ clipping radius $d$.} In \texttt{upper}, keeping the auxiliary coordinate bound $t$ explicit ($\forall i,\ |x(i)| \le t$, named \texttt{hx}) allows the learner to define $D = \slope(n, t)$ independently of the adversary's coordinatewise history $x$, so that $D - d$ is a scalar constant independent of $i \in X$ and pulls cleanly out of $\avg(w, \cdot)$ via \texttt{meanConst}.
+\end{enumerate}
+
+\section{Discussion and Open Directions}
+\label{sec:discussion}
+
+Our exact characterization settles the minimax regret--disparity trade-off under cumulative demographic parity deadlines when a balanced partition is present among the monitored groups. Several natural extensions remain open for future investigation:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Unbalanced group priors.} When every pair of monitored groups has unequal population weights (say $\min(\mu_a, \mu_b) < 1/2$), the exact coupling $\avg(A_a, q) - \avg(A_c, q) = 2 \pay(w, q, v)$ acquires an asymmetric scaling factor. Determining the exact non-asymptotic frontier as a function of the minimum group mass and overlap matrix is an appealing next step.
+  \item \textbf{Restricted comparator classes.} Here the learner competes against all $r \in [-1,1]^X$. When comparators are restricted to fair fixed policies (satisfying $\avg(A_a, r) - \avg(A_b, r) \le 2\varepsilon$) or to a VC/Rademacher-bounded hypothesis class $\mathcal{H} \subset [-1,1]^X$, the linear shortfall term $n - g$ should shrink proportionally to the comparator class's intrinsic disparity.
+  \item \textbf{Bandit feedback and stochastic adversaries.} Extending the clipped-slope potential to partial-information (bandit) feedback or smooth/stochastic adversaries may yield sharper intermediate rates between $\Theta(\sqrt{n})$ and $\Theta(n - g)$.
+\end{itemize}
+
+\section*{Acknowledgments}
+We thank Bin Huang (\texttt{@benny108}) for the original mathematical proof and Lean~4 formalization of \texttt{CS-J-FAIR-0012} (assisted by OpenAI Codex), and the Boundless Research cloud verification infrastructure for independent formal checking.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
