@@ -1,0 +1,530 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{accentgray}{RGB}{90,98,108}
+\definecolor{softbg}{RGB}{246,248,251}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=linkblue,
+  urlcolor=linkblue,
+  pdftitle={Exact Finite-Sample Statistical Rates for Group-Constrained Fair Anomaly Detection with Normal-Only Training Data},
+  pdfauthor={Bin Huang; Boundless Research}
+}
+
+\ifdefined\pdftrailerid\pdftrailerid{}\fi
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Bool}{\mathbb{B}}
+\newcommand{\Hist}{\operatorname{History}}
+\newcommand{\Rule}{\operatorname{Rule}}
+\newcommand{\train}{\operatorname{train}}
+\newcommand{\fp}{\operatorname{fp}}
+\newcommand{\miss}{\operatorname{miss}}
+\newcommand{\cost}{\operatorname{cost}}
+\newcommand{\mix}{\operatorname{mixture}}
+\newcommand{\detects}{\operatorname{detects}}
+\newcommand{\toggle}{\operatorname{toggle}}
+\newcommand{\lookup}{\operatorname{lookup}}
+\newcommand{\prior}{\operatorname{prior}}
+
+\title{\textbf{Exact Finite-Sample Statistical Rates for Group-Constrained Fair Anomaly Detection with Normal-Only Training Data}\thanks{%
+\textbf{Attribution \& Verification.}
+Proof and community Lean~4 formalization: Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex (\texttt{proofs/CS-J-FAIR-0047.whole.lean}, commit \texttt{baa20943}).
+Problem sponsor: none registered.
+Independent cloud verification and technical report compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This technical report documents and expands the verified solution to \texttt{CS-J-FAIR-0047} (Catalog \texttt{OP-A10}) and does not supersede the primary authorship or intellectual property of the proof author.}}
+
+\author{Bin Huang \and Boundless Research}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact non-asymptotic minimax feasibility characterization for group-constrained fair anomaly detection when a learner observes $n$ i.i.d.\ normal-only training examples drawn from a finite paired-feature domain $K \times \{0, 1\}$. Under a mixture training law $w(k) = \sum_{g \in G} \pi_g a_g(k)$ across demographic groups $g \in G$, each feature cell $k \in K$ has an unknown normal bit $\theta(k) \in \{0, 1\}$ and its complement $!\theta(k)$ represents an anomaly. We prove that a randomized detection rule simultaneously satisfies worst-case group false-positive caps $\alpha_g$ (weighted by $a_g$) and group missed-anomaly caps $\beta_g$ (weighted by $b_g$) across all $2^{|K|}$ normal bit assignments $\theta : K \to \{0, 1\}$ if and only if there exists a cell-wise error allocation $x : K \to \R$ satisfying $0 \le x(k) \le (1 - w(k))^n$ for all $k \in K$, $\sum_k a_g(k) x(k) \le \alpha_g$, and $\sum_k b_g(k)\bigl((1 - w(k))^n - x(k)\bigr) \le \beta_g$ for every $g \in G$. When normal and anomalous cell distributions coincide ($b_g = a_g$) and uniform caps $\alpha, \beta \ge 0$ are imposed across groups, feasibility reduces to the closed-form missing-mass condition $\max_{g \in G} \sum_{k \in K} a_g(k)(1 - w(k))^n \le \alpha + \beta$, identifying the exact finite-sample group-fair anomaly detection rate as the worst-group expected unseen cell mass. The constructive memory-lookup detector and the matching bit-flipping Le Cam lower bound have been completely formalized and verified in Lean~4 against the Boundless Research \texttt{OpenProblems} benchmark.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction}
+\label{sec:intro}
+
+Anomaly detection systems deployed in financial fraud screening, medical diagnostics, network intrusion monitoring, and automated content moderation are typically trained exclusively on \emph{normal} (unflagged) data, because anomalies are rare, heterogeneous, and often unlabelled at training time \cite{chandola2009anomaly,ruff2021unifying}. When the population consists of multiple demographic groups $g \in G$ with heterogeneous representation weights $\pi_g$ and distinct feature distributions $a_g$, normal-only training induces a severe statistical fairness disparity: minority groups whose feature cells $k \in K$ have lower pooled mixture probability $w(k) = \sum_{g \in G} \pi_g a_g(k)$ are far more likely to remain unobserved after $n$ training samples, leading to elevated false-positive or missed-anomaly rates on minority subgroups \cite{zhang2021towards,davidson2020framework,shekhar2021fairod}.
+
+While empirical studies have documented disparate false-positive and false-negative rates in one-class classifiers and isolation forests, the \emph{exact} finite-sample statistical limits of group-fair anomaly detection from normal-only data have remained open. Problem \texttt{CS-J-FAIR-0047} (Catalog \texttt{OP-A10}) in the Boundless Research \texttt{OpenProblems} benchmark formalizes this question in a clean, distribution-free paired-feature model:
+\begin{itemize}[leftmargin=1.5em]
+  \item Each feature cell $k \in K$ (which may encode group membership as well as covariates) is paired with a binary state $b \in \{0, 1\}$.
+  \item An unknown ground-truth assignment $\theta : K \to \{0, 1\}$ designates $(k, \theta(k))$ as the \emph{normal} observation for cell $k$ and $(k, !\theta(k))$ as the \emph{anomalous} observation.
+  \item Training consists of $n$ i.i.d.\ normal pairs $(k_1, \theta(k_1)), \dots, (k_n, \theta(k_n))$ drawn from the pooled normal mixture $w(k) = \sum_{g \in G} \pi_g a_g(k)$.
+  \item A randomized detection rule $f : \Hist(K) \times K \times \{0, 1\} \to [0, 1]$ outputs the probability of flagging $(k, b)$ as anomalous.
+\end{itemize}
+The learner seeks a single rule $f$ whose expected group false-positive rate under $a_g$ is at most $\alpha_g$ and whose expected group missed-anomaly rate under $b_g$ is at most $\beta_g$, \emph{simultaneously} for every group $g \in G$ and every ground-truth labelling $\theta : K \to \{0, 1\}$.
+
+\subsection{Main Results}
+
+We resolve \texttt{CS-J-FAIR-0047} completely by establishing two exact finite-sample characterizations:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Exact cell-wise unseen-mass budget theorem (\Cref{thm:budget}).} For arbitrary group normal distributions $a_g$, group anomaly distributions $b_g$, and group error caps $\alpha_g, \beta_g \in \R$, a valid rule achieving all caps simultaneously across all $\theta \in \{0, 1\}^K$ exists if and only if there exists a vector $x : K \to \R$ satisfying
+  \[
+    0 \le x(k) \le (1 - w(k))^n \quad (\forall k \in K),
+  \]
+  together with the linear feasibility constraints
+  \[
+    \sum_{k \in K} a_g(k)\, x(k) \le \alpha_g \qquad \text{and} \qquad \sum_{k \in K} b_g(k)\bigl((1 - w(k))^n - x(k)\bigr) \le \beta_g \qquad (\forall g \in G).
+  \]
+  \item \textbf{Closed-form equal-rate frontier (\Cref{thm:equal-rate}).} When normal and anomalous cell marginals match ($b_g = a_g$ for all $g \in G$) and uniform group caps $\alpha, \beta \ge 0$ are required across all groups, feasibility is equivalent to the exact worst-group missing-mass inequality
+  \[
+    \max_{g \in G} \sum_{k \in K} a_g(k)\,(1 - w(k))^n \le \alpha + \beta.
+  \]
+\end{enumerate}
+
+The quantity $U_n(k) := (1 - w(k))^n$ is precisely the probability that cell $k$ never appears in the $n$-sample normal training history. Thus \Cref{thm:budget,thm:equal-rate} prove that the \emph{exact} non-asymptotic minimax trade-off between group false positives and group missed anomalies is governed, with no hidden constants and no asymptotic slack, by the Good--Turing missing mass \cite{good1953population,mcallester2000convergence,berend2013concentration} weighted by each group's feature distribution $a_g$ and $b_g$.
+
+\subsection{Proof Architecture}
+
+Both directions of \Cref{thm:budget} are remarkably transparent and completely constructive:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Necessity (Bit-flipping Le Cam lower bound).} For any fixed cell $k$ and any assignment $\theta$, let $\toggle(k, \theta)$ flip only the $k$-th bit of $\theta$. Whenever cell $k$ does not appear in the $n$-sample training history (an event of probability $(1 - w(k))^n$), the training histories under $\theta$ and $\toggle(k, \theta)$ are \emph{identical}, while the test input $(k, \theta(k))$ is normal under $\theta$ and anomalous under $\toggle(k, \theta)$. Hence $\fp_k(\theta) + \miss_k(\toggle(k, \theta)) \ge (1 - w(k))^n$. Averaging uniformly over all $2^{|K|}$ assignments $\theta$ uses the involution $\toggle(k, \toggle(k, \theta)) = \theta$ to align the two expectations, yielding $A(k) + B(k) \ge (1 - w(k))^n$ where $A(k) = \E_\theta[\fp_k(\theta)]$ and $B(k) = \E_\theta[\miss_k(\theta)]$. Truncating $x(k) := \min(A(k), (1 - w(k))^n)$ produces a feasible allocation in $[0, (1 - w(k))^n]$.
+  \item \textbf{Sufficiency (Memory-lookup detector).} Given any feasible allocation $x(k) \in [0, (1 - w(k))^n]$, set the unseen-cell flagging probability $r(k) := x(k) / (1 - w(k))^n \in [0, 1]$ (with $r(k) = 0$ if $w(k) = 1$). The memory-lookup rule $\lookup(r)$ scans the training history: if cell $k$ was observed with normal bit $y$, it predicts deterministically $0$ for $b = y$ and $1$ for $b \ne y$ (zero error); if cell $k$ was never observed, it flags $(k, b)$ with probability $r(k)$. This achieves exact cell-wise error rates $\fp_k(\theta) = r(k)(1 - w(k))^n = x(k)$ and $\miss_k(\theta) = (1 - r(k))(1 - w(k))^n = (1 - w(k))^n - x(k)$ \emph{uniformly} for every $\theta \in \{0, 1\}^K$.
+\end{itemize}
+
+\section{Formal Problem Statement and Statistical Model}
+\label{sec:model}
+
+Let $K$ and $G$ be finite types with decidable equality on $K$, representing the discrete feature-cell space and the set of demographic groups, respectively. Let $\Bool = \{\mathrm{false}, \mathrm{true}\}$ denote the binary state space, with negation $!b$. A \emph{probability law} on a finite type $T$ is a function $w : T \to \R$ satisfying $w(t) \ge 0$ for all $t \in T$ and $\sum_{t \in T} w(t) = 1$.
+
+\begin{definition}[Histories, detection rules, and training expectation]
+\label{def:hist-rule}
+A \emph{training history} is a finite list $\Hist(K) := \mathrm{List}(K \times \Bool)$. A \emph{randomized detection rule} is a function
+\[
+  f : \Hist(K) \to K \to \Bool \to \R,
+\]
+and is called \emph{valid} if $f(xs, k, b) \in [0, 1]$ for all $xs \in \Hist(K)$, $k \in K$, and $b \in \Bool$.
+
+Given a cell distribution $w : K \to \R$, a ground-truth normal-bit assignment $\theta : K \to \Bool$, and a sample size $n \in \N$, the $n$-sample normal training expectation operator $\train(w, \theta, n, \cdot) : (\Hist(K) \to \R) \to \R$ is defined recursively by
+\[
+  \train(w, \theta, 0, h) := h([]), \qquad
+  \train(w, \theta, n+1, h) := \sum_{i \in K} w(i)\,\train\Bigl(w, \theta, n,\, xs \mapsto h\bigl((i, \theta(i)) :: xs\bigr)\Bigr).
+\]
+\end{definition}
+
+Expanding the recursion, $\train(w, \theta, n, h)$ is simply the expectation $\E\bigl[h\bigl((k_1, \theta(k_1)), \dots, (k_n, \theta(k_n))\bigr)\bigr]$ over $n$ i.i.d.\ draws $k_1, \dots, k_n \sim w$.
+
+\begin{definition}[Cell-wise errors, group costs, and minimax detectability]
+\label{def:errors}
+For a rule $f$, cell $k \in K$, and assignment $\theta : K \to \Bool$, the expected \emph{false-positive rate} and \emph{missed-anomaly rate} at cell $k$ are
+\[
+  \fp(w, \theta, n, f, k) := \train\bigl(w, \theta, n,\, xs \mapsto f(xs, k, \theta(k))\bigr),
+\]
+\[
+  \miss(w, \theta, n, f, k) := \train\bigl(w, \theta, n,\, xs \mapsto 1 - f(xs, k, !\theta(k))\bigr).
+\]
+For any group weighting $a : K \to \R$ and cell-wise rate vector $r : K \to \R$, the group-weighted expected error is $\cost(a, r) := \sum_{k \in K} a(k)\, r(k)$. Given group proportions $\pi : G \to \R$ and group normal distributions $a : G \to (K \to \R)$, the pooled normal training law is the mixture
+\[
+  w(k) := \mix(\pi, a)(k) = \sum_{g \in G} \pi(g)\, a_g(k).
+\]
+Finally, given group anomaly distributions $b : G \to (K \to \R)$ and group error caps $\alpha, \beta : G \to \R$, we say that $(w, n, a, b, \alpha, \beta)$ is \emph{detectable}, written $\detects(w, n, a, b, \alpha, \beta)$, if there exists a valid rule $f$ such that
+\[
+  \forall \theta : K \to \Bool,\ \forall g \in G,\qquad
+  \cost\bigl(a_g,\, \fp(w, \theta, n, f)\bigr) \le \alpha_g
+  \quad \text{and} \quad
+  \cost\bigl(b_g,\, \miss(w, \theta, n, f)\bigr) \le \beta_g.
+\]
+\end{definition}
+
+Note that the cell space $K$ is completely general: if group membership is observable at test time, $K$ can be taken as $G \times \mathcal{X}$ so that $a_g$ is supported on $\{g\} \times \mathcal{X}$; if group membership is unobserved (e.g., under anti-classification or privacy constraints), $a_g$ and $a_{g'}$ share the same cell space $K$ with overlapping supports. \Cref{thm:budget,thm:equal-rate} hold identically in both settings.
+
+\section{Technical Lemmas: Indistinguishability and Memory-Lookup Precision}
+\label{sec:lemmas}
+
+We establish the two core building blocks of the proof: a cell-wise indistinguishability lower bound under single-bit toggling, and an exact error formula for the memory-lookup detector.
+
+\subsection{Single-Bit Toggling and Unseen-Cell Indistinguishability}
+
+For any cell $k \in K$ and assignment $\theta : K \to \Bool$, define the toggled assignment $\toggle(k, \theta) : K \to \Bool$ by
+\[
+  \toggle(k, \theta)(i) := \begin{cases} !\theta(i) & \text{if } i = k, \\ \theta(i) & \text{if } i \ne k. \end{cases}
+\]
+Clearly $\toggle(k, \cdot)$ is an involution on $\Bool^K$: $\toggle(k, \toggle(k, \theta)) = \theta$ (\texttt{twice}).
+
+\begin{lemma}[Positivity and absent-cell summation]
+\label{lem:pos-absent}
+Let $w : K \to \R$ be a probability law.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+  \item \textbf{Positivity (\texttt{positive}):} If $h(xs) \ge 0$ for all $xs \in \Hist(K)$, then $\train(w, \theta, n, h) \ge 0$ for all $\theta$ and $n \in \N$.
+  \item \textbf{Absent-cell identity (\texttt{absent}):} For every $k \in K$ and $c \in \R$,
+  \[
+    \sum_{i \in K} w(i)\,\mathbf{1}[i \ne k]\, c = c\,(1 - w(k)).
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part (i) follows immediately by induction on $n$ since $w(i) \ge 0$ for all $i \in K$. For part (ii), splitting $\mathbf{1}[i \ne k] = 1 - \mathbf{1}[i = k]$ and using $\sum_{i \in K} w(i) = 1$ gives
+\[
+  \sum_{i \in K} w(i)\,\mathbf{1}[i \ne k]\, c = c \sum_{i \in K} w(i) - w(k)\, c = c\,(1 - w(k)). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Pairwise indistinguishability lower bound (\texttt{indistinguishable})]
+\label{lem:indist}
+Let $w : K \to \R$ be a probability law, $k \in K$, $\theta : K \to \Bool$, $n \in \N$, and let $f$ be a valid detection rule. Then
+\begin{equation}
+  \label{eq:indist}
+  (1 - w(k))^n \le \fp(w, \theta, n, f, k) + \miss\bigl(w, \toggle(k, \theta), n, f, k\bigr).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $n$, quantifying over all valid rules $f$.
+
+\textbf{Base case ($n = 0$).} Since $\toggle(k, \theta)(k) = !\theta(k)$ and $!!b = b$, we have
+\[
+  \fp(w, \theta, 0, f, k) + \miss(w, \toggle(k, \theta), 0, f, k)
+  = f([], k, \theta(k)) + \bigl(1 - f([], k, \theta(k))\bigr) = 1 = (1 - w(k))^0.
+\]
+
+\textbf{Inductive step ($n \to n+1$).} Expand both expectations one step using \Cref{def:hist-rule} and rewrite $(1 - w(k))^{n+1} = \sum_{i \in K} w(i)\,\mathbf{1}[i \ne k]\,(1 - w(k))^n$ via \Cref{lem:pos-absent}(ii):
+\begin{align*}
+  &\fp(w, \theta, n+1, f, k) + \miss\bigl(w, \toggle(k, \theta), n+1, f, k\bigr) \\
+  &\quad = \sum_{i \in K} w(i) \Bigl[
+    \train\bigl(w, \theta, n,\, xs \mapsto f((i, \theta(i))::xs, k, \theta(k))\bigr) \\
+  &\qquad\qquad\qquad + \train\bigl(w, \toggle(k,\theta), n,\, xs \mapsto 1 - f((i, \toggle(k,\theta)(i))::xs, k, \theta(k))\bigr)
+  \Bigr].
+\end{align*}
+We bound each summand $i \in K$ separately (multiplying by $w(i) \ge 0$):
+\begin{itemize}[leftmargin=1.5em]
+  \item If $i = k$, the target summand on the left-hand side is $0$. Since $f$ takes values in $[0, 1]$, both $f(\cdot) \ge 0$ and $1 - f(\cdot) \ge 0$, so \Cref{lem:pos-absent}(i) implies both $\train$ terms are nonnegative, and their sum is $\ge 0$.
+  \item If $i \ne k$, then $\toggle(k, \theta)(i) = \theta(i)$. Define the shifted rule $f'(xs, j, b) := f((i, \theta(i))::xs, j, b)$, which is again valid. The bracketed sum equals $\fp(w, \theta, n, f', k) + \miss(w, \toggle(k, \theta), n, f', k)$, which is at least $(1 - w(k))^n$ by the inductive hypothesis applied to $f'$.
+\end{itemize}
+Summing over $i \in K$ yields \eqref{eq:indist}.
+\end{proof}
+
+\begin{lemma}[Uniform-prior cell-wise lower bound (\texttt{meanLow})]
+\label{lem:mean-low}
+Define the uniform average over all $2^{|K|}$ labellings $\theta \in \Bool^K$ by
+\[
+  \prior(F) := \frac{1}{|\Bool^K|} \sum_{\theta : K \to \Bool} F(\theta).
+\]
+Then for every probability law $w$, every cell $k \in K$, every $n \in \N$, and every valid rule $f$,
+\begin{equation}
+  \label{eq:mean-low}
+  (1 - w(k))^n \le \prior\bigl(\theta \mapsto \fp(w, \theta, n, f, k)\bigr) + \prior\bigl(\theta \mapsto \miss(w, \theta, n, f, k)\bigr).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Sum \eqref{eq:indist} over all $\theta \in \Bool^K$:
+\[
+  |\Bool^K|\,(1 - w(k))^n \le \sum_{\theta} \fp(w, \theta, n, f, k) + \sum_{\theta} \miss\bigl(w, \toggle(k, \theta), n, f, k\bigr).
+\]
+Because $\theta \mapsto \toggle(k, \theta)$ is a bijection (involution) on $\Bool^K$, reindexing the second sum gives $\sum_{\theta} \miss(w, \toggle(k, \theta), n, f, k) = \sum_{\theta} \miss(w, \theta, n, f, k)$. Dividing both sides by $|\Bool^K| = 2^{|K|} > 0$ yields \eqref{eq:mean-low}.
+\end{proof}
+
+\subsection{Exact Analysis of the Memory-Lookup Detector}
+
+Given a default flagging vector $r : K \to [0, 1]$, define the \emph{memory-lookup rule} $\lookup(r) : \Rule(K)$ recursively on the training history $xs$:
+\begin{align*}
+  \lookup(r)([], k, b) &:= r(k), \\
+  \lookup(r)\bigl((i, y)::xs,\, k, b\bigr) &:= \begin{cases}
+    0 & \text{if } i = k \text{ and } b = y, \\
+    1 & \text{if } i = k \text{ and } b \ne y, \\
+    \lookup(r)(xs, k, b) & \text{if } i \ne k.
+  \end{cases}
+\end{align*}
+Clearly $\lookup(r)$ is valid whenever $r(k) \in [0, 1]$ for all $k \in K$ (\texttt{validLookup}). Moreover, because every training pair $(i, \theta(i))$ carries the true normal bit $\theta(i)$, as soon as cell $k$ appears anywhere in $xs$, $\lookup(r)$ achieves \emph{zero} false-positive error on $(k, \theta(k))$ and \emph{zero} missed-anomaly error on $(k, !\theta(k))$.
+
+\begin{lemma}[Exact error rates of memory lookup (\texttt{precise})]
+\label{lem:precise}
+Let $w : K \to \R$ be a probability law, $k \in K$, $\theta : K \to \Bool$, $n \in \N$, and $r : K \to \R$. Then
+\[
+  \fp\bigl(w, \theta, n, \lookup(r), k\bigr) = r(k)\,(1 - w(k))^n,
+  \qquad
+  \miss\bigl(w, \theta, n, \lookup(r), k\bigr) = \bigl(1 - r(k)\bigr)\,(1 - w(k))^n.
+\]
+\end{lemma}
+
+\begin{proof}
+We induct on $n$. For $n = 0$, $\train(w, \theta, 0, \cdot)$ evaluates at the empty history $[]$, where $\lookup(r)([], k, \theta(k)) = r(k)$ and $1 - \lookup(r)([], k, !\theta(k)) = 1 - r(k)$, matching $(1 - w(k))^0 = 1$.
+
+For the inductive step ($n \to n+1$), expanding $\fp(w, \theta, n+1, \lookup(r), k)$ gives
+\[
+  \sum_{i \in K} w(i)\,\train\Bigl(w, \theta, n,\, xs \mapsto \lookup(r)\bigl((i, \theta(i))::xs, k, \theta(k)\bigr)\Bigr).
+\]
+If $i = k$, the inner function is identically $0$, and $\train(w, \theta, n, 0) = 0$ (\texttt{trainZero}). If $i \ne k$, the inner function reduces to $xs \mapsto \lookup(r)(xs, k, \theta(k))$, whose expectation is $r(k)(1 - w(k))^n$ by the inductive hypothesis. Applying \Cref{lem:pos-absent}(ii) yields
+\[
+  \fp\bigl(w, \theta, n+1, \lookup(r), k\bigr) = \sum_{i \in K} w(i)\,\mathbf{1}[i \ne k]\, r(k)(1 - w(k))^n = r(k)(1 - w(k))^{n+1}.
+\]
+The identical calculation for $\miss$ (where $i = k$ gives $1 - 1 = 0$ since $!\theta(k) \ne \theta(k)$, and $i \ne k$ invokes the inductive hypothesis) yields $(1 - r(k))(1 - w(k))^{n+1}$.
+\end{proof}
+
+\section{Main Theorems and Complete Proofs}
+\label{sec:proofs}
+
+We first note that taking the uniform average over $\theta \in \Bool^K$ commutes with linear group costs (\texttt{priorBudget}): if $\cost(a, F(\theta)) \le c$ for every $\theta \in \Bool^K$, then
+\begin{equation}
+  \label{eq:prior-budget}
+  \cost\bigl(a,\, k \mapsto \prior(\theta \mapsto F(\theta)(k))\bigr)
+  = \frac{1}{|\Bool^K|} \sum_{\theta} \sum_{k \in K} a(k)\, F(\theta)(k)
+  = \frac{1}{|\Bool^K|} \sum_{\theta} \cost(a, F(\theta)) \le c.
+\end{equation}
+
+\begin{theorem}[Exact cell-wise missing-mass budget characterization (\texttt{budget})]
+\label{thm:budget}
+Let $w : K \to \R$ be a probability law, $n \in \N$, $a, b : G \to (K \to \R)$ be nonnegative weightings ($a_g(k), b_g(k) \ge 0$), and $\alpha, \beta : G \to \R$. Then $\detects(w, n, a, b, \alpha, \beta)$ holds if and only if there exists $x : K \to \R$ such that
+\begin{equation}
+  \label{eq:budget-cond}
+  \forall k \in K,\ 0 \le x(k) \le (1 - w(k))^n,
+  \qquad \text{and} \qquad
+  \forall g \in G,\ \cost(a_g, x) \le \alpha_g \ \wedge\ \cost\bigl(b_g,\, k \mapsto (1 - w(k))^n - x(k)\bigr) \le \beta_g.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Write $U(k) := (1 - w(k))^n$. Since $w$ is a probability law, $0 \le w(k) \le \sum_{i \in K} w(i) = 1$, so $U(k) \ge 0$ for all $k \in K$.
+
+\textbf{Necessity ($\Rightarrow$).} Suppose $f$ is a valid rule satisfying $\cost(a_g, \fp(w, \theta, n, f)) \le \alpha_g$ and $\cost(b_g, \miss(w, \theta, n, f)) \le \beta_g$ for all $\theta \in \Bool^K$ and $g \in G$. Define the uniform-prior cell-wise averages
+\[
+  A(k) := \prior\bigl(\theta \mapsto \fp(w, \theta, n, f, k)\bigr),
+  \qquad
+  B(k) := \prior\bigl(\theta \mapsto \miss(w, \theta, n, f, k)\bigr).
+\]
+By \Cref{lem:pos-absent}(i) and validity of $f$, $A(k) \ge 0$ and $B(k) \ge 0$ for every $k \in K$. By \Cref{lem:mean-low}, $U(k) \le A(k) + B(k)$ for every $k \in K$. Now set the truncated allocation
+\[
+  x(k) := \min\bigl(A(k),\, U(k)\bigr).
+\]
+Immediately $0 \le x(k) \le U(k)$ for every $k \in K$. We verify both group constraints for each $g \in G$:
+\begin{itemize}[leftmargin=1.5em]
+  \item Since $x(k) \le A(k)$ and $a_g(k) \ge 0$, \eqref{eq:prior-budget} yields
+  \[
+    \cost(a_g, x) \le \cost(a_g, A) \le \alpha_g.
+  \]
+  \item For the missed-anomaly cap, note that $U(k) - \min(A(k), U(k)) = \max(U(k) - A(k), 0) \le B(k)$ because both $U(k) - A(k) \le B(k)$ (from $U(k) \le A(k) + B(k)$) and $0 \le B(k)$. Since $b_g(k) \ge 0$, \eqref{eq:prior-budget} gives
+  \[
+    \cost(b_g,\, U - x) \le \cost(b_g, B) \le \beta_g.
+  \]
+\end{itemize}
+
+\textbf{Sufficiency ($\Leftarrow$).} Conversely, suppose $x : K \to \R$ satisfies \eqref{eq:budget-cond}. Define $r : K \to \R$ by
+\[
+  r(k) := \begin{cases} x(k) / U(k) & \text{if } U(k) > 0, \\ 0 & \text{if } U(k) = 0. \end{cases}
+\]
+(Note that in Lean~4, real division by $0$ evaluates to $0$, so $r(k) = x(k) / U(k)$ handles both cases uniformly.) If $U(k) = 0$, then $0 \le x(k) \le 0$ forces $x(k) = 0$, so $r(k) = 0 \in [0, 1]$ and $r(k) U(k) = 0 = x(k)$. If $U(k) > 0$, then $0 \le x(k) \le U(k)$ implies $r(k) \in [0, 1]$ and $r(k) U(k) = x(k)$.
+
+Take $f := \lookup(r)$, which is valid since $r(k) \in [0, 1]$ for all $k$. By \Cref{lem:precise}, for \emph{every} $\theta \in \Bool^K$ and every $k \in K$,
+\[
+  \fp(w, \theta, n, \lookup(r), k) = r(k) U(k) = x(k),
+  \qquad
+  \miss(w, \theta, n, \lookup(r), k) = (1 - r(k)) U(k) = U(k) - x(k).
+\]
+Consequently, for every $\theta$ and $g$, $\cost(a_g, \fp) = \cost(a_g, x) \le \alpha_g$ and $\cost(b_g, \miss) = \cost(b_g, U - x) \le \beta_g$.
+\end{proof}
+
+\begin{theorem}[Closed-form equal-rate frontier (\texttt{equalRate})]
+\label{thm:equal-rate}
+Under the hypotheses of \Cref{thm:budget}, suppose $b_g = a_g$ for all $g \in G$ and uniform caps $\alpha, \beta \ge 0$ are imposed across all groups. Then
+\begin{equation}
+  \label{eq:equal-rate}
+  \detects\bigl(w, n, a, a, (\text{const } \alpha), (\text{const } \beta)\bigr)
+  \iff
+  \forall g \in G,\ \sum_{k \in K} a_g(k)\,(1 - w(k))^n \le \alpha + \beta.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By \Cref{thm:budget}, the left-hand side of \eqref{eq:equal-rate} is equivalent to the existence of $x : K \to \R$ with $0 \le x(k) \le U(k) := (1 - w(k))^n$ satisfying $\cost(a_g, x) \le \alpha$ and $\cost(a_g, U - x) \le \beta$ for all $g \in G$.
+
+\textbf{Necessity ($\Rightarrow$).} Adding the two inequalities for any $g \in G$ cancels $\cost(a_g, x)$:
+\[
+  \cost(a_g, U) = \cost(a_g, x) + \cost(a_g, U - x) \le \alpha + \beta.
+\]
+
+\textbf{Sufficiency ($\Leftarrow$).} Assume $\cost(a_g, U) \le \alpha + \beta$ for every $g \in G$. Choose $p \in [0, 1]$ such that $p(\alpha + \beta) = \alpha$: specifically, $p = 0$ if $\alpha + \beta = 0$ (which forces $\alpha = \beta = 0$ since $\alpha, \beta \ge 0$) and $p = \alpha / (\alpha + \beta)$ if $\alpha + \beta > 0$. Setting $x(k) := p\, U(k)$ satisfies $0 \le x(k) \le U(k)$ because $p \in [0, 1]$ and $U(k) \ge 0$. By linearity of $\cost(a_g, \cdot)$, for every $g \in G$,
+\[
+  \cost(a_g, x) = p\,\cost(a_g, U) \le p(\alpha + \beta) = \alpha,
+\]
+and since $1 - p \ge 0$ and $(1 - p)(\alpha + \beta) = \beta$,
+\[
+  \cost(a_g, U - x) = (1 - p)\,\cost(a_g, U) \le (1 - p)(\alpha + \beta) = \beta. \qedhere
+\]
+\end{proof}
+
+Finally, noting that $w = \mix(\pi, a)$ is a valid probability law whenever $\pi$ and every $a_g$ are probability laws ($\sum_k \sum_g \pi_g a_g(k) = \sum_g \pi_g \sum_k a_g(k) = \sum_g \pi_g = 1$), \Cref{thm:budget,thm:equal-rate} jointly establish \texttt{Boundless.Curated.CS\_J\_FAIR\_0047.OpenProblem}.
+
+\section{Worked Examples, Minority Sample-Complexity Penalty, and Geometry}
+\label{sec:examples}
+
+\subsection{Disjoint-Group Minority Sample-Complexity Inflation}
+
+Consider a two-group population $G = \{\mathrm{maj}, \mathrm{min}\}$ with representation weights $\pi_{\mathrm{maj}} = 1 - \pi$ and $\pi_{\mathrm{min}} = \pi \in (0, 1/2)$, where each group has $M$ equiprobable disjoint feature cells ($|K| = 2M$, $a_g(k) = 1/M$ on group $g$'s $M$ cells and $0$ elsewhere). The pooled mixture probability is
+\[
+  w(k) = \begin{cases}
+    (1 - \pi) / M & \text{for majority cells}, \\
+    \pi / M & \text{for minority cells}.
+  \end{cases}
+\]
+By \Cref{thm:equal-rate}, uniform group error caps $(\alpha, \beta)$ with $b_g = a_g$ are achievable after $n$ normal-only samples if and only if
+\[
+  \max\left\{\left(1 - \frac{1 - \pi}{M}\right)^n,\ \left(1 - \frac{\pi}{M}\right)^n\right\} \le \alpha + \beta.
+\]
+Since $\pi < 1/2 < 1 - \pi$, the minority group is always the bottleneck, yielding the exact finite-sample complexity
+\[
+  n^*(\pi, M, \alpha + \beta) = \left\lceil \frac{\ln(\alpha + \beta)}{\ln\bigl(1 - \pi / M\bigr)} \right\rceil \approx \frac{M}{\pi} \ln\left(\frac{1}{\alpha + \beta}\right).
+\]
+In contrast, an overall (population-averaged) error cap $\alpha + \beta$ would only require $(1 - \pi)(1 - \frac{1-\pi}{M})^n + \pi(1 - \frac{\pi}{M})^n \le \alpha + \beta$, which is satisfied once $n \approx \frac{M}{1 - \pi}\ln\frac{1}{\alpha + \beta}$ whenever $\pi \ll \alpha + \beta$. Enforcing uniform group fairness therefore inflates the required normal-only training sample size by an exact factor of $\frac{1 - \pi}{\pi} \approx \frac{1}{\pi}$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.05, >=Stealth]
+  % Axes: alpha (x) vs beta (y)
+  \draw[->, thick] (0,0) -- (5.4,0) node[right] {Group FP cap $\alpha$};
+  \draw[->, thick] (0,0) -- (0,4.2) node[above] {Group miss cap $\beta$};
+
+  % Ticks
+  \foreach \v/\l in {1.0/0.1, 2.0/0.2, 3.0/0.3, 4.0/0.4} {
+    \draw (\v, 0.06) -- (\v, -0.06) node[below, font=\small] {\l};
+    \draw (0.06, \v) -- (-0.06, \v) node[left, font=\small] {\l};
+  }
+
+  % Majority frontier: alpha + beta = 0.08
+  \draw[dashed, accentgray, thick] (0.8, 0) -- (0, 0.8);
+  \node[font=\footnotesize, accentgray, right] at (0.82, 0.25) {Majority: $U_{\mathrm{maj}} = 0.08$};
+
+  % Minority frontier: alpha + beta = 0.35
+  \fill[softbg] (3.5, 0) -- (5.1, 0) -- (5.1, 3.9) -- (0, 3.9) -- (0, 3.5) -- cycle;
+  \draw[ultra thick, linkblue] (3.5, 0) -- (0, 3.5);
+  \node[font=\footnotesize, linkblue, align=left] at (2.85, 2.45) {Feasible region\\$\alpha + \beta \ge \max_g \cost(a_g, U_n)$};
+  \node[font=\footnotesize, linkblue, rotate=-45] at (1.65, 2.05) {Minority bottleneck: $U_{\mathrm{min}} = 0.35$};
+
+  % Optimal lookup point (p = alpha/(alpha+beta))
+  \fill[linkblue] (1.4, 2.1) circle (2.5pt);
+  \node[above right, font=\footnotesize, linkblue] at (1.42, 2.1) {$\lookup(p = 0.4)$};
+\end{tikzpicture}
+\caption{Exact feasible $(\alpha, \beta)$ Pareto region under \Cref{thm:equal-rate} ($b_g = a_g$). Each group $g$ imposes a half-space $\alpha + \beta \ge \sum_k a_g(k)(1 - w(k))^n$; the intersection is determined by the worst-group unseen mass, and every point on the boundary is attained by the constant-fallback memory-lookup rule $\lookup(\alpha / (\alpha + \beta))$.}
+\label{fig:fp-miss-frontier}
+\end{figure}
+
+\subsection{Asymmetric Normal vs.\ Anomaly Distributions ($b_g \ne a_g$)}
+
+When the anomaly distribution $b_g$ shifts mass relative to the normal distribution $a_g$---for example, when anomalies concentrate on rare tail cells while normal traffic concentrates on frequent head cells---\Cref{thm:budget} captures an exact linear-programming trade-off that is strictly tighter than the naive sum bound.
+
+\begin{example}[Two-cell head/tail separation with $b_g \ne a_g$]
+\label{ex:head-tail}
+Let $K = \{1, 2\}$ (a frequent head cell $1$ and a rare tail cell $2$) and $G = \{g_1, g_2\}$ with equal group weights $\pi = (1/2, 1/2)$. Suppose
+\[
+  a_{g_1} = (0.8, 0.2), \quad a_{g_2} = (0.6, 0.4), \qquad b_{g_1} = (0.2, 0.8), \quad b_{g_2} = (0.4, 0.6).
+\]
+Then the pooled normal mixture is $w = (0.7, 0.3)$. At $n = 2$ training samples, the unseen-cell probabilities are
+\[
+  U_2(1) = (1 - 0.7)^2 = 0.09, \qquad U_2(2) = (1 - 0.3)^2 = 0.49.
+\]
+\Cref{tab:head-tail} compares the achievable $(\alpha_g, \beta_g)$ pairs under three extreme cell-wise allocations $x = (x_1, x_2) \in [0, 0.09] \times [0, 0.49]$. Notice that setting $x = (0, 0.49)$ (never flagging unseen head cells, always flagging unseen tail cells) eliminates missed anomalies on the tail cell completely ($\beta_{g_1} = 0.018$, $\beta_{g_2} = 0.036$) at a modest false-positive cost ($\alpha_{g_1} = 0.098$, $\alpha_{g_2} = 0.196$)---a regime impossible to achieve with a cell-independent constant probability $r(1) = r(2) = p$.
+\end{example}
+
+\begin{table}[t]
+\centering
+\caption{Exact group false-positive ($\alpha_g$) and missed-anomaly ($\beta_g$) rates in \Cref{ex:head-tail} ($w = (0.7, 0.3)$, $n = 2$, $U_2 = (0.09, 0.49)$) under different cell-wise allocations $x = (x_1, x_2)$ implemented via $\lookup(x_k / U_2(k))$.}
+\label{tab:head-tail}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Strategy & $(x_1, x_2)$ & $(r_1, r_2)$ & $(\alpha_{g_1}, \alpha_{g_2})$ & $(\beta_{g_1}, \beta_{g_2})$ & Regime \\
+\midrule
+Never flag unseen & $(0, 0)$ & $(0, 0)$ & $(0.000, 0.000)$ & $(0.410, 0.330)$ & Zero FP \\
+Uniform $p = 1/2$ & $(0.045, 0.245)$ & $(0.5, 0.5)$ & $(0.085, 0.125)$ & $(0.205, 0.165)$ & Balanced \\
+Tail-only flag & $(0, 0.49)$ & $(0, 1)$ & $(0.098, 0.196)$ & $(0.018, 0.036)$ & Low miss \\
+Always flag unseen & $(0.09, 0.49)$ & $(1, 1)$ & $(0.170, 0.250)$ & $(0.000, 0.000)$ & Zero miss \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why Memory-Lookup Is Universally Optimal}
+
+A remarkable structural insight of \Cref{thm:budget} is that \emph{no adaptive or history-dependent inference across cells can improve minimax rates} under the product-of-bits uncertainty set $\theta \in \Bool^K$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every cell $k$'s normal bit $\theta(k)$ is independent of all other cells $j \ne k$ under the uniform prior on $\Bool^K$. Therefore, observing $(j, \theta(j))$ for $j \ne k$ conveys zero Shannon information about $\theta(k)$.
+  \item Conversely, once cell $k$ is observed even once in the training history, $\theta(k)$ is identified with certainty (zero noise), so any optimal detector must output $0$ on $(k, \theta(k))$ and $1$ on $(k, !\theta(k))$.
+  \item When cell $k$ is unobserved, the detector's only degree of freedom is its marginal flagging probability $r(k) \in [0, 1]$ on unseen histories, which linearly splits the unavoidable unseen mass $U_n(k) = (1 - w(k))^n$ into $x(k) = r(k) U_n(k)$ false-positive risk and $U_n(k) - x(k) = (1 - r(k)) U_n(k)$ missed-anomaly risk.
+\end{enumerate}
+
+\section{Lean 4 Formalization and Verification Summary}
+\label{sec:lean}
+
+The complete proof of \texttt{CS-J-FAIR-0047} is formalized in \texttt{proofs/CS-J-FAIR-0047.whole.lean} (260 lines) targeting \texttt{Boundless.Curated.CS\_J\_FAIR\_0047.OpenProblem} in \texttt{Boundless/Problems/Curated/CS\_J\_FAIR\_0047.lean}. The formalization uses zero custom axioms beyond standard Mathlib foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) and was verified automatically by the Boundless Research cloud comparator (commit \texttt{baa20943}, Actions run \texttt{52681315664}). \Cref{tab:lean-map-0047} details the exact correspondence between the mathematical results in this report and the verified Lean~4 declarations.
+
+\begin{table}[t]
+\centering
+\caption{Correspondence between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0047.whole.lean}.}
+\label{tab:lean-map-0047}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Reference & Lean~4 Declaration & Role in Proof \\
+\midrule
+\Cref{lem:pos-absent}(i)--(ii) & \texttt{positive}, \texttt{absent} & Nonnegativity of $\train$ \& absent-cell sum \\
+\Cref{lem:indist} & \texttt{indistinguishable} & Single-bit toggle lower bound $(1 - w_k)^n$ \\
+\Cref{lem:precise} & \texttt{lookup}, \texttt{validLookup}, \texttt{trainZero}, \texttt{precise} & Exact error rates of memory-lookup rule \\
+\Cref{lem:mean-low} & \texttt{twice}, \texttt{prior}, \texttt{meanLow} & Involution averaging over all $2^{|K|}$ labellings \\
+Equation~\eqref{eq:prior-budget} & \texttt{priorBudget}, \texttt{nonnegPrior} & Linearity of group costs under uniform prior \\
+\Cref{thm:budget} & \texttt{budget} & Exact cell-wise missing-mass characterization \\
+\Cref{thm:equal-rate} & \texttt{equalRate} & Closed-form equal-rate frontier ($b_g = a_g$) \\
+Target theorem & \texttt{BR.solution} & Mixture law check + conjunction of \texttt{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two clean formalization choices keep the Lean~4 proof concise and completely elementary:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Finite-sum expectations without measure theory.} By defining $\train(w, \theta, n, h)$ directly by structural recursion on $n$ over \texttt{Finset.univ}, all probabilistic expectations reduce to finite sums, avoiding measurability boilerplate while remaining exact for every finite cell space $K$.
+  \item \textbf{Truncation trick $x(k) = \min(A(k), U(k))$.} Even though a suboptimal rule $f$ could make its uniform-prior false-positive rate $A(k)$ strictly exceed $U(k) = (1 - w(k))^n$ (for instance, by flagging even \emph{seen} normal cells), truncating $x(k) = \min(A(k), U(k))$ simultaneously stays within $[0, U(k)]$, lowers $\cost(a_g, x)$, and preserves $U(k) - x(k) \le B(k)$ using $B(k) \ge 0$ and $U(k) \le A(k) + B(k)$.
+\end{enumerate}
+
+\section{Discussion and Extensions}
+\label{sec:discussion}
+
+Our exact characterization establishes that under normal-only training over discrete paired features, group-constrained fair anomaly detection reduces without loss to a finite-dimensional linear feasibility problem over the box $\prod_{k \in K} [0, (1 - w(k))^n]$. Several extensions warrant further study:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Structured or correlated normal-bit families.} When the ground-truth normal assignment $\theta$ is restricted to a structured hypothesis class $\Theta \subsetneq \Bool^K$ (such as Lipschitz or low-VC-dimension labellings), observing cell $j$ provides information about nearby unseen cells $k$, allowing statistical rates strictly faster than the unstructured missing mass $(1 - w(k))^n$.
+  \item \textbf{Contaminated training data.} In practice, normal-only training sets often contain a small fraction $\eta > 0$ of unlabelled anomalies (PU learning). Extending the exact toggle lower bound and memory-lookup detector (replaced by majority-vote or likelihood-ratio lookup per cell) to $\eta$-contaminated histories would quantify the exact robustness price of contamination.
+  \item \textbf{Continuous feature spaces and kernel density estimation.} Lifting the discrete cell missing mass $\sum_k a_g(k)(1 - w(k))^n$ to continuous density support estimation under H{\"o}lder smoothness assumptions connects our exact finite-sample characterization to minimax non-parametric one-class classification rates.
+\end{itemize}
+
+\section*{Acknowledgments}
+We thank Bin Huang (\texttt{@benny108}) for the original mathematical proof and Lean~4 formalization of \texttt{CS-J-FAIR-0047} (assisted by OpenAI Codex), and the Boundless Research cloud verification infrastructure for independent formal checking.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
