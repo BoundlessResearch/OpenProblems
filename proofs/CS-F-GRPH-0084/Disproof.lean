@@ -247,13 +247,15 @@ private theorem adjBool_irrefl : ∀ u : Fin 50, adjBool u u = false := by
 private def G : SimpleGraph (Fin 50) where
   Adj u v := adjBool u v = true
   symm := by
+    constructor
     intro u v h
     rw [adjBool_symm]
     exact h
   loopless := by
+    constructor
     intro u h
     rw [adjBool_irrefl] at h
-    exact Bool.false_ne_true h
+    exact Bool.noConfusion h
 
 private instance : DecidableRel G.Adj :=
   fun u v => inferInstanceAs (Decidable (adjBool u v = true))
@@ -305,14 +307,14 @@ private theorem matchM_isEdgeMatching : IsEdgeMatching G matchM := by
       have h2 := Sym2.mem_iff.mp hv2
       have hne : i.val ≠ j.val := fun h => hij (Fin.ext h)
       rcases h1 with rfl | rfl <;> rcases h2 with h2 | h2 <;>
-        have := congrArg Fin.val h2 <;> omega
+        (have hv := congrArg Fin.val h2; dsimp only at hv; omega)
 
 private theorem mem_pairEdge_of_lt30 (u : Fin 50) (hu : u.val < 30) :
     u ∈ pairEdge ⟨u.val / 2, by omega⟩ := by
   rw [pairEdge, Sym2.mem_iff]
   by_cases heven : u.val % 2 = 0
-  · left; exact Fin.ext (by omega)
-  · right; exact Fin.ext (by omega)
+  · left; exact Fin.ext (by dsimp only; omega)
+  · right; exact Fin.ext (by dsimp only; omega)
 
 private theorem matchM_isMaximal : IsMaximalEdgeMatching G matchM := by
   refine ⟨matchM_isEdgeMatching, ?_⟩
@@ -361,8 +363,9 @@ private theorem exists_ids_16 : ∃ D : Finset (Fin 50), IsNIndepDominatingSet G
   refine ⟨witD, ⟨?_, ?_, witD_card⟩⟩
   · intro u hu v hv huv hadj
     have hfalse := witD_indep_bool u hu v hv huv
+    change adjBool u v = true at hadj
     rw [hfalse] at hadj
-    exact Bool.false_ne_true hadj
+    exact Bool.noConfusion hadj
   · intro v
     exact witD_dom_bool v
 
@@ -426,10 +429,10 @@ private def checkC (inM outM k : Nat) : C → Bool
     (!hasBit inM w) && (!hasBit outM w) &&
     allOtherOut w outM (closedNb v) &&
     checkC (addBit inM w) (addListBits outM (adjList w)) (k + 1) t
-  | C.br w ti to =>
+  | C.br w tIn tOut =>
     ltB w 50 && (!hasBit inM w) && (!hasBit outM w) &&
-    checkC (addBit inM w) (addListBits outM (adjList w)) (k + 1) ti &&
-    checkC inM (addBit outM w) k to
+    checkC (addBit inM w) (addListBits outM (adjList w)) (k + 1) tIn &&
+    checkC inM (addBit outM w) k tOut
 
 private theorem pow2_eq : ∀ i : Fin 50, pow2 i.val = 2 ^ i.val := by
   decide
@@ -457,7 +460,7 @@ private theorem ltB_true {a b : Nat} (h : ltB a b = true) : a < b := by
 private theorem hasBit_addBit {m i j : Nat} (hi : i < 50) :
     hasBit (addBit m i) j = (hasBit m j || decide (i = j)) := by
   unfold hasBit addBit
-  rw [pow2_eq ⟨i, hi⟩, Nat.testBit_lor, Nat.testBit_two_pow]
+  rw [pow2_eq ⟨i, hi⟩, Nat.testBit_or, Nat.testBit_two_pow]
 
 private theorem hasBit_addListBits_of_lt50 (m : Nat) (xs : List Nat) (hxs : ∀ x ∈ xs, x < 50)
     (j : Nat) :
@@ -544,7 +547,18 @@ private theorem card_inSet_addBit {inM w : Nat} (hw : w < 50) (hnot : hasBit inM
   rw [inSet_addBit hw]
   have hnm : ⟨w, hw⟩ ∉ inSet inM := by
     simp [inSet, hnot]
-  rw [Finset.card_insert_eq_ite, if_neg hnm]
+  rw [Finset.card_insert_eq_ite]; simp [hnm]
+
+private theorem single_le_sum_nat {α : Type*} [DecidableEq α] (s : Finset α)
+    (f : α → Nat) {a : α} (ha : a ∈ s) : f a ≤ ∑ x ∈ s, f x := by
+  induction s using Finset.induction_on with
+  | empty => cases ha
+  | @insert b t hb ih =>
+    rw [Finset.sum_insert hb]
+    rcases Finset.mem_insert.mp ha with rfl | hat
+    · omega
+    · have := ih hat
+      omega
 
 private theorem sumA_le_sum_sumAAt
     (R : Finset (Fin 50))
@@ -558,9 +572,9 @@ private theorem sumA_le_sum_sumAAt
     simp only [sumA, sumAAt, Finset.sum_add_distrib]
     have h1 : a ≤ ∑ w ∈ R, (if hasBit (cnbMask v) w.val = true then a else 0) := by
       rcases hcov (v, a) (List.mem_cons.mpr (Or.inl rfl)) with ⟨w, hwR, hbw⟩
-      calc a = (if hasBit (cnbMask v) w.val = true then a else 0) := by rw [if_pos hbw]
+      calc a = (if hasBit (cnbMask v) w.val = true then a else 0) := by simp [hbw]
         _ ≤ ∑ u ∈ R, (if hasBit (cnbMask v) u.val = true then a else 0) :=
-          Finset.single_le_sum (fun _ _ => Nat.zero_le _) hwR
+          single_le_sum_nat R (fun u => if hasBit (cnbMask v) u.val = true then a else 0) hwR
     have h2 : sumA xs ≤ ∑ w ∈ R, sumAAt w.val xs :=
       ih (fun q hq => hcov q (List.mem_cons.mpr (Or.inr hq)))
     exact Nat.add_le_add h1 h2
@@ -582,7 +596,7 @@ private theorem sum_sumBAt_le_sumB
     have hab_ne : a ≠ b := fun h => by
       have : Nat.beq a b = true := by rw [h]; exact Nat.beq_refl b
       rw [this] at hne
-      exact Bool.true_ne_false hne
+      exact Bool.noConfusion hne
     have hadj : G.Adj ⟨a, ha50⟩ ⟨b, hb50⟩ := by
       show adjBool ⟨a, ha50⟩ ⟨b, hb50⟩ = true
       simp only [adjBool, Bool.and_eq_true, Bool.not_eq_true']
@@ -692,7 +706,7 @@ private theorem checkC_sound
                 simp only [inSet, Finset.mem_filter, Finset.mem_univ, true_and]
                 have hfb := hnotin vf.val (List.mem_cons.mpr (Or.inl rfl))
                 rw [hfb]
-                exact Bool.false_ne_true
+                exact Bool.noConfusion
               exact ⟨vf, hvR, (cnbMask_iff_mem_closedNb vf vf).mpr (List.mem_cons.mpr (Or.inl rfl))⟩
             · have hw_cnb : w.val ∈ closedNb vf.val :=
                 List.mem_cons_of_mem _ ((adjList_iff_adj vf w).mpr hadj)
@@ -701,7 +715,7 @@ private theorem checkC_sound
                 simp only [inSet, Finset.mem_filter, Finset.mem_univ, true_and]
                 have hfb := hnotin w.val hw_cnb
                 rw [hfb]
-                exact Bool.false_ne_true
+                exact Bool.noConfusion
               exact ⟨w, hwR, (cnbMask_iff_mem_closedNb vf w).mpr hw_cnb⟩
           · exact ih hq.2.2 p hmem
       exact haux dw hdw
@@ -764,7 +778,7 @@ private theorem checkC_sound
         have hne : wf ≠ x := G.ne_of_adj hGadj
         exact hIndep hwD hxD hne hGadj
     exact ih (addBit inM w) (addListBits outM (adjList w)) (k + 1) hk' hinD' houtD' hsub
-  | br w ti to ihi iho =>
+  | br w tIn tOut ihi iho =>
     intro inM outM k hk hinD houtD hchk
     simp only [checkC, Bool.and_eq_true, Bool.not_eq_true', and_assoc] at hchk
     rcases hchk with ⟨hw, hwnin, hwnout, hti, hto⟩
@@ -794,12 +808,13 @@ private theorem checkC_sound
           exact hwD (this ▸ hxD)
       exact iho inM (addBit outM w) k hk hinD houtD' hto
 
-private theorem checkC_br_intro {inM outM k w : Nat} {ti to : C}
+private theorem checkC_br_intro {inM outM k w : Nat} {tIn tOut : C}
     (hpre : (ltB w 50 && (!hasBit inM w) && (!hasBit outM w)) = true)
-    (hi : checkC (addBit inM w) (addListBits outM (adjList w)) (k + 1) ti = true)
-    (ho : checkC inM (addBit outM w) k to = true) :
-    checkC inM outM k (C.br w ti to) = true := by
-  simp only [checkC, hpre, hi, ho, Bool.true_and]
+    (hi : checkC (addBit inM w) (addListBits outM (adjList w)) (k + 1) tIn = true)
+    (ho : checkC inM (addBit outM w) k tOut = true) :
+    checkC inM outM k (C.br w tIn tOut) = true := by
+  simp only [checkC, hpre, hi, ho]
+  rfl
 
 private def sub_0 : C := C.br 7 (C.br 24 (C.br 8 (C.br 27 (C.fk 4 [(0,1),(3,4),(11,4),(16,3),(18,4),(22,4),(30,1),(32,1),(38,3),(46,4)] []) (C.br 37 (C.fk 60 [(0,24),(1,12),(11,60),(16,24),(17,24),(18,20),(19,20),(20,12),(21,12),(23,20),(26,12),(30,12),(32,12),(38,24),(40,60),(46,36),(47,20),(48,20)] []) (C.br 16 (C.br 2 (C.fk 4 [(0,2),(1,2),(10,2),(18,3),(20,2),(21,2),(22,2),(26,2),(27,2),(33,2),(37,2),(47,1),(48,1)] []) (C.fk 12 [(0,5),(1,5),(2,4),(3,8),(10,12),(18,4),(19,4),(20,5),(21,4),(23,4),(26,8),(27,4),(30,1),(38,1),(40,8),(47,4),(48,4)] [])) (C.br 26 (C.fc 16 17 (C.br 2 (C.fk 2 [(1,2),(18,1),(21,2),(33,2),(37,2),(47,1),(48,1)] []) (C.fk 2 [(1,2),(3,2),(10,2),(18,1),(21,2),(40,2),(47,1),(48,1)] []))) (C.fc 27 33 (C.fc 10 10 (C.fk 4 [(2,4),(17,4),(18,1),(19,1),(23,1),(32,4),(38,4),(46,4),(47,1),(48,1)] []))))))) (C.br 21 (C.br 10 (C.fk 12 [(2,4),(3,2),(9,12),(16,4),(17,2),(18,4),(19,4),(22,2),(23,4),(26,2),(27,4),(30,6),(32,6),(33,6),(40,6),(47,3),(48,3),(49,12)] []) (C.br 18 (C.fk 4 [(1,1),(2,4),(9,4),(11,1),(16,1),(17,3),(26,1),(27,3),(37,4),(47,4),(49,3)] []) (C.fk 4 [(1,1),(2,4),(9,4),(11,1),(16,1),(17,3),(19,4),(26,1),(27,3),(37,4),(48,4),(49,3)] []))) (C.br 0 (C.fc 8 9 (C.br 2 (C.fk 2 [(16,2),(18,1),(20,2),(33,2),(37,2),(46,2),(47,1),(48,1)] []) (C.fk 2 [(3,2),(10,2),(16,2),(18,1),(20,2),(40,2),(46,2),(47,1),(48,1)] []))) (C.br 3 (C.fk 2 [(0,1),(1,1),(8,1),(9,1),(10,2),(16,1),(17,1),(18,1),(21,2),(27,2),(40,2),(47,1),(48,1)] []) (C.br 9 (C.fk 2 [(0,2),(2,2),(16,2),(19,1),(20,2),(33,2),(37,2),(46,2),(47,1),(48,1)] []) (C.fc 8 49 (C.fc 9 38 (C.fc 21 46 (C.fk 6 [(1,2),(2,6),(10,6),(16,2),(17,2),(18,2),(19,2),(23,2),(27,6),(30,2),(32,2),(47,2),(48,2)] []))))))))) (C.br 1 (C.fk 4 [(2,3),(8,3),(10,1),(17,4),(20,3),(25,4),(26,3),(31,4),(33,1),(37,3),(38,1),(40,1),(46,1),(47,4),(49,1)] []) (C.fk 60 [(0,28),(1,24),(2,32),(8,28),(9,28),(10,28),(16,24),(17,24),(21,44),(25,60),(27,32),(30,12),(31,60),(32,12),(33,28),(37,32),(38,4),(40,28),(46,16),(47,60),(49,4)] []))) (C.br 8 (C.br 16 (C.br 0 (C.br 2 (C.fk 2 [(6,2),(19,1),(30,2),(33,2),(37,2),(44,2),(46,2),(47,1),(48,1)] []) (C.fk 2 [(3,2),(6,2),(10,2),(19,1),(30,2),(40,2),(44,2),(46,2),(47,1),(48,1)] [])) (C.br 2 (C.fk 2 [(1,2),(6,2),(19,1),(33,2),(37,2),(38,2),(44,2),(46,2),(47,1),(48,1)] []) (C.fk 2 [(1,2),(3,2),(6,2),(10,2),(19,1),(38,2),(40,2),(44,2),(46,2),(47,1),(48,1)] []))) (C.br 1 (C.fc 16 17 (C.br 2 (C.fk 2 [(6,2),(19,1),(33,2),(37,2),(38,2),(44,2),(46,2),(47,1),(48,1)] []) (C.fk 2 [(3,2),(6,2),(10,2),(19,1),(38,2),(40,2),(44,2),(46,2),(47,1),(48,1)] []))) (C.br 2 (C.fk 2 [(0,2),(6,2),(17,2),(19,1),(21,2),(32,2),(33,2),(37,2),(44,2),(47,1),(48,1)] []) (C.fk 2 [(0,2),(3,2),(6,2),(10,2),(17,2),(19,1),(21,2),(32,2),(40,2),(44,2),(47,1),(48,1)] [])))) (C.br 27 (C.br 0 (C.fc 8 9 (C.fk 1 [(3,1),(6,1),(11,1),(19,1),(22,1),(30,1),(32,1),(44,1),(46,1)] [])) (C.fk 6 [(1,2),(3,6),(6,6),(9,6),(16,2),(17,2),(19,3),(30,2),(32,2),(37,6),(44,6),(46,6),(47,3),(48,3),(49,6)] [])) (C.br 18 (C.fc 6 6 (C.fk 12 [(0,1),(1,4),(2,10),(8,4),(9,8),(10,2),(16,6),(17,6),(20,2),(21,10),(25,12),(26,2),(27,10),(33,2),(37,10),(40,2),(47,12),(49,7)] [])) (C.fk 61 [(0,20),(1,22),(2,39),(6,60),(8,22),(9,38),(10,21),(16,26),(17,26),(19,60),(20,3),(21,48),(26,3),(27,39),(30,9),(32,9),(33,21),(37,39),(40,21),(44,60),(46,9),(48,60),(49,18)] []))))
 
