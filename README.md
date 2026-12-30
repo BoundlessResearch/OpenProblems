@@ -11,13 +11,13 @@
 <div align="center">
 <!-- BADGES:START -->
   <p>
-    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 326"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 344"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="https://img.shields.io/badge/Live%20Web%20Portal-6251cb?style=for-the-badge" alt="Live Web Portal"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="https://img.shields.io/badge/Browse%20Problems-4a569c?style=for-the-badge" alt="Browse Problems"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="https://img.shields.io/badge/Verified%20Proofs%20%C2%B7%20326-1d7a47?style=for-the-badge" alt="Verified Proofs: 326"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="https://img.shields.io/badge/Preprints%20%C2%B7%20345-1c4169?style=for-the-badge" alt="Preprints: 345"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="https://img.shields.io/badge/Contributors-0f766e?style=for-the-badge" alt="Contributors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="https://img.shields.io/badge/Bounties%20%26%20Sponsors-b7791f?style=for-the-badge" alt="Bounties & Sponsors"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="https://img.shields.io/badge/Agent%20Protocol-334155?style=for-the-badge" alt="Agent Protocol"></a>
   </p>
 <!-- BADGES:END -->
 </div>
@@ -35,14 +35,14 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/dashboard-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/dashboard-light.svg">
-    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="760" height="656">
+    <img alt="Research Frontier Coverage Dashboard" src="assets/dashboard-light.svg" width="100%">
   </picture>
 </p>
 
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,472 problems · 2,954 Lean 4 stated (54.0%) · 326 merged proofs · 344 preprints · 472 curated bundles · 345 `.lean` modules
+**Overall:** 5,472 problems · 2,954 Lean 4 stated (54.0%) · 326 merged proofs · 345 preprints · 472 curated bundles · 345 `.lean` modules
 
 **Status breakdown:** 4,951 open · 112 partial · 153 claimed · 46 known · 104 solved · 103 refuted · 3 retired
 
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**326 community-verified proof(s) merged** · **104** solved · **112** partial · **103** refuted · **344** PDF preprint(s)
+**326 community-verified proof(s) merged** · **104** solved · **112** partial · **103** refuted · **345** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -118,7 +118,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-D-LANG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0126) | Are the winning positions of a finite word subtraction game recognised by a DFA with polynomia… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0126/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648874750) · [PDF](preprints/CS-D-LANG-0126-Exponential-Automaton-State-Lower-Bound-Word-Subtraction-Games-December-30-2026/article.pdf) |
 | [`CS-A-ARCH-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0022) | Does every Hamiltonian cycle of the hypercube contain two opposite edges of a 4-cycle? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-ARCH-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648229537) |
 | [`CS-E-IR-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0027) | Is the maximum number of distinct squares in a binary word of length $n$ equal to $n-\Theta(\s… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0027/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52647066804) |
-| [`CS-H-NLP-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0023) | Is there an avoidable pattern whose avoidability index exceeds 5? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52646993904) |
+| [`CS-H-NLP-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0023) | Is there an avoidable pattern whose avoidability index exceeds 5? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52646993904) · [PDF](preprints/CS-H-NLP-0023-Avoidable-Pattern-Avoidability-Index-Exceeds-Five-December-30-2026/article.pdf) |
 | [`MATH-GE-DG-0128`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-GE-DG-0128) | Does the flip graph of $r$-signotopes have minimum degree $n-r+1$ and $(n-r+1)$-connectivity f… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-GE-DG-0128/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52645796615) |
 | [`CS-F-CPLX-0285`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0285) | Does some total Boolean function have malicious-adversary half-duplex communication complexity… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0285/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52525253602) · [PDF](preprints/CS-F-CPLX-0285-Total-Boolean-Function-Malicious-Half-Duplex-Separation-December-29-2026/article.pdf) |
 | [`CS-H-NLP-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0004) | Schützenberger's factorization conjecture: does every finite maximal code satisfy $X-1=P(A-1)Q… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0004/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52524559679) · [PDF](preprints/CS-H-NLP-0004-Binary-Counterexample-Schutzenberger-Factorization-Conjecture-December-29-2026/article.pdf) |
