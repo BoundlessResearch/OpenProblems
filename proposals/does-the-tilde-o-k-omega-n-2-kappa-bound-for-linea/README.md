@@ -1,0 +1,14 @@
+# Does the $\tilde O(k^\omega+n^2\kappa)$ bound for linear systems with $k$ outlying singular values extend to the Word-RAM model?
+
+## Question
+
+An $n\times n$ matrix $A$ with singular values $\sigma_1\ge\dots\ge\sigma_n>0$ is an $(n,k,0,\kappa)$ matrix if $k<n$ and $\sigma_{k+1}/\sigma_n\le\kappa$, i.e. apart from the $k$ largest singular values its spectrum has condition number at most $\kappa$. In exact arithmetic, $(n,k,0,\kappa)$ systems $Ax=b$ can be solved to high precision by randomized sketching in $O(k^\omega)+\tilde O(n^2\kappa)$ arithmetic operations, $\omega$ the matrix-multiplication exponent. Does the $\tilde O(k^\omega+n^2\kappa)$ running time extend to the Word-RAM model: is there a randomized algorithm on a word-RAM with words of $O(\log(n\,\kappa(A)/\varepsilon)+\text{input entry size})$ bits that, given $A$ and $b$, computes $\hat x$ with $\|\hat x-A^{-1}b\|_2\le\varepsilon\|A^{-1}b\|_2$ in $\tilde O(k^\omega+n^2\kappa)$ word operations, where $\tilde O$ hides factors polylogarithmic in $n$, the entry size, $1/\varepsilon$ and $\kappa(A)=\sigma_1/\sigma_n$?
+
+## Known
+
+Problem 2.9 of Amsel et al., "Linear Systems and Eigenvalue Problems: Open Questions from a Simons Workshop" (arXiv:2602.05394v3, Section 2.4), quoted verbatim: "does the O~(k^omega + n^2 kappa) running time for (n,k,0,kappa) systems extend to the Word-RAM model?" The same problem also asks for the bit complexity of solving general $(n,k,l,\kappa)$ systems. The exact-arithmetic bound is attributed in the report to [DS25] (randomized sketching; see Dereziński-Yang, arXiv:2312.08893, and Dereziński-Musco-Yang, arXiv:2405.05865, both proved in the real RAM). The report notes that Krylov guarantees for outlying singular values are unstable unless one uses very high precision, and that sketching methods raise similar backward-stability questions, which motivates the bit-complexity question. Report update ("2026-08-20"): Liu, Nguyen, Peng and Yang, "Faster Solvers for Sparse Systems with Large Spectral Outliers" (2026), give bit complexity $n^{o(1)}\tilde O(k^{\omega+\eta}+n^2)$ for every fixed $\eta>0$ for dense normal equations $B^\top Bx=b$ with explicit access to $B$ and $\sigma_{k+1}(B)/\sigma_n(B)=O(1)$; this nearly attains the target only for $\kappa=O(1)$ in that special form, and the general case (only $A$ given, or non-constant $\kappa$) remains open. Related site entry: Problem 2.5 of the same report, the Real-RAM sparse $\tilde O(k^\omega+\mathrm{nnz}(A\kappa)$ question). arXiv title and abstract queries and a web search in December 2026 found no resolution.
+
+## Sources
+
+- [Linear Systems and Eigenvalue Problems: Open Questions from a Simons Workshop](https://arxiv.org/abs/2602.05394)
+- [Faster Linear Systems and Matrix Norm Approximation via Multi-level Sketched Preconditioning](https://arxiv.org/abs/2405.05865)
