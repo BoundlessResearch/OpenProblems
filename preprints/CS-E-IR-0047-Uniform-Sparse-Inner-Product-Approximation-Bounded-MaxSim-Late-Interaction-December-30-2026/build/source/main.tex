@@ -1,0 +1,615 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Uniform Sparse Infinite-Dimensional Inner-Product Approximation of Bounded MaxSim Late-Interaction Similarity},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\vecDot}{vecDot}
+\DeclareMathOperator{\maxIP}{maxInnerProd}
+\DeclareMathOperator{\maxSim}{maxSim}
+\DeclareMathOperator{\spIP}{sparseInnerProd}
+\DeclareMathOperator{\dist}{dist}
+
+\title{Uniform Sparse Infinite-Dimensional Inner-Product Approximation of Bounded MaxSim Late-Interaction Similarity}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Boundless Research platform formalization (\texttt{Boundless.Problems.Curated.CanEveryMaxsimLateInteractionSimilarityBeClo}, contact email: \texttt{boundlessresearchteam@gmail.com}).
+AI / Automated Prover Disclosure: OpenAI Codex (disclosed in solution submission PR~\#1958).
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Late-interaction neural retrieval models, exemplified by ColBERT, score a query token set $U \subset \R^d$ against a document token set $V \subset \R^d$ via the nonlinear MaxSim operator $S(U, V) = \sum_{u \in U} \max_{v \in V} \langle u, v \rangle$. In a recent theoretical analysis of late-interaction capacity, Killingback, Ingale, Zamani, and Musco (arXiv:2607.05803, July 2026) proved that MaxSim can exactly replicate the inner product of arbitrary sparse infinite-dimensional vectors while no fixed finite-dimensional single-vector inner product can do so, and posed as an open question whether every similarity expressible by MaxSim can conversely be exactly expressed or closely approximated by a sparse infinite-dimensional inner product.
+
+In this technical report, we present a complete mathematical proof and machine-checked Lean~4 verification of \texttt{CS-E-IR-0047}, which resolves the uniform additive approximation direction on bounded unit-ball token sets in the affirmative. For every embedding dimension $d \ge 1$, token count $m \ge 1$, and additive error tolerance $\varepsilon > 0$, we construct a uniform sparsity bound $s = N + 1$ and explicit asymmetric sparse feature maps $\varphi_Q, \varphi_D$ mapping unit-ball $m$-token sets in $\R^d$ into finitely supported vectors in $\R^{\N}$ such that $\lvert \langle \varphi_Q(U), \varphi_D(V) \rangle - S(U, V) \rvert \le \varepsilon$ uniformly over all pairs $(U, V)$. The construction exploits three elementary ingredients: (i) $(m d)$-Lipschitz continuity of $U \mapsto S(U, V)$ with respect to the $\ell_\infty$ product metric on $(\R^d)^m$, (ii) compactness of the enclosing hypercube $[-1, 1]^{m \times d}$ yielding a finite $r$-net of size $N$ at radius $r = \varepsilon / (md)$, and (iii) an asymmetric $1$-sparse query indicator / $N$-sparse document lookup-table encoding whose inner product recovers the exact MaxSim value at the nearest query net center. We further analyze quantitative covering-number bounds, work out explicit low-dimensional examples, and delineate the sharp boundary between existential uniform approximation (resolved affirmatively here) and polynomial-sparsity or exact-representation regimes. All proofs are verified in Lean~4 without custom axioms via \texttt{lake comparator --paranoid}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+\subsection{Late-Interaction Retrieval and Representational Capacity}
+Modern neural information retrieval architectures cluster around three dominant scoring paradigms:
+\begin{enumerate}
+  \item \emph{Single-vector dense retrieval} (e.g., DPR~\cite{karpukhin2020dense}), which embeds each query $q$ and document $d$ into single vectors in $\R^D$ and computes a bilinear inner product $\langle \psi_Q(q), \psi_D(d) \rangle$.
+  \item \emph{Learned sparse retrieval} (e.g., BM25~\cite{robertson2009probabilistic} and SPLADE~\cite{formal2021splade}), which maps queries and documents into high-dimensional (conceptually infinite-dimensional, $\R^{\N}$) finitely supported sparse vectors over a vocabulary or latent feature space and scores them via their sparse inner product $\langle \varphi_Q(q), \varphi_D(d) \rangle$.
+  \item \emph{Multi-vector late-interaction retrieval} (e.g., ColBERT~\cite{khattab2020colbert} and ColBERTv2~\cite{santhanam2022colbertv2}), which represents each query and document as sets (lists) of token-level embeddings $U = \{u_1, \dots, u_m\} \subset \R^d$ and $V = \{v_1, \dots, v_m\} \subset \R^d$—typically normalized to lie on the unit sphere or inside the closed Euclidean unit ball—and computes the asymmetric sum-of-maxima similarity
+  \begin{equation}\label{eq:maxsim-intro}
+    S(U, V) := \sum_{u \in U} \max_{v \in V} \langle u, v \rangle.
+  \end{equation}
+\end{enumerate}
+
+Empirically, late-interaction models consistently outperform single-vector dense encoders on out-of-domain generalization and multi-aspect matching tasks, while retaining sub-linear retrieval latency via approximate nearest-neighbor indexing over token embeddings. Understanding the \emph{theoretical capacity} of MaxSim relative to single-vector dense and sparse inner-product models has therefore emerged as a foundational question in information retrieval theory.
+
+In July 2026, Killingback, Ingale, Zamani, and Musco~\cite{killingback2026quantifying} established a rigorous capacity separation: they proved that MaxSim can \emph{exactly replicate} the inner product between arbitrary sparse infinite-dimensional vectors, whereas no fixed finite-dimensional single-vector inner product can replicate all such sparse inner products. Having proven the inclusion
+\[
+  \{\text{Sparse infinite-dimensional inner products}\} \subseteq \{\text{MaxSim similarities}\},
+\]
+Killingback et al.~\cite{killingback2026quantifying} explicitly posed the converse question:
+\begin{quote}
+  \emph{``It is an open question whether all similarities expressible by MaxSim could be exactly expressed or closely approximated by a sparse infinite-dimension inner product.''}
+\end{quote}
+
+Problem \texttt{CS-E-IR-0047} (Boundless Community Proposals entry \texttt{B166db-DB790}) formalizes the \emph{uniform additive approximation} (``closely approximated'') direction on unit-ball $m$-token sets in $\R^d$: given any embedding dimension $d \ge 1$, token count $m \ge 1$, and additive error tolerance $\varepsilon > 0$, do there exist a \emph{uniform} sparsity bound $s \in \N$ and sparse feature maps $\varphi_Q, \varphi_D$ into finitely supported vectors in $\R^{\N}$ (each having at most $s$ nonzero entries) such that
+\[
+  \bigl\lvert \langle \varphi_Q(U), \varphi_D(V) \rangle - S(U, V) \bigr\rvert \le \varepsilon
+\]
+for all unit-ball $m$-token lists $U, V$?
+
+\subsection{Comparison with Related Retrieval Paradigms and Theoretical Results}
+\Cref{tab:comparison} summarizes the representational relationship between single-vector dense retrieval, learned sparse retrieval, MaxSim late interaction, and the constructive lookup-table approximation verified in \texttt{CS-E-IR-0047}.
+
+\begin{table}[htbp]
+\centering
+\caption{Representational capacity and sparsity comparison across neural retrieval scoring paradigms and the \texttt{CS-E-IR-0047} resolution.}
+\label{tab:comparison}
+\small
+\begin{tabular}{@{}p{3.0cm}p{3.4cm}p{3.5cm}p{4.7cm}@{}}
+\toprule
+\textbf{Model / Result} & \textbf{Scoring Operator} & \textbf{Sparsity / Dimension} & \textbf{Theoretical Capacity Status} \\
+\midrule
+Single-vector dense~\cite{karpukhin2020dense} & $\langle \psi_Q(q), \psi_D(d) \rangle$ in $\R^D$ & Fixed finite dimension $D$ & Strictly weaker than sparse $\R^{\N}$ inner products and MaxSim~\cite{killingback2026quantifying}. \\
+Sparse $\R^{\N}$ inner product~\cite{formal2021splade} & $\sum_{k \in \N} \varphi_Q(q)_k \varphi_D(d)_k$ & Finite support $|\supp| \le s$ & Exactly embedded inside MaxSim~\cite{killingback2026quantifying}. \\
+ColBERT MaxSim~\cite{khattab2020colbert} & $\sum_{u \in U} \max_{v \in V} \langle u, v \rangle$ & $m$ vectors in $\R^d$ & Strictly dominates fixed-dimension single-vector retrieval; embeds sparse $\R^{\N}$ inner products. \\
+\textbf{\texttt{CS-E-IR-0047} (this report)} & \textbf{$\langle \varphi_Q(U), \varphi_D(V) \rangle$ via net lookup table} & \textbf{Query: $1$-sparse; Doc: $N$-sparse ($s = N + 1$)} & \textbf{Uniform $\varepsilon$-approximation of all unit-ball $m$-token MaxSim similarities (Lean~4 verified).} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Overview of the Resolution}
+The verified solution by Bin Huang (\texttt{@benny108}, assisted by OpenAI Codex) settles \texttt{CS-E-IR-0047} in the affirmative via an elementary, self-contained metric-compactness and lookup-table construction:
+\begin{enumerate}
+  \item \textbf{Uniform $\ell_\infty$-Lipschitz Regularity.} Viewing an $m$-token query $U = (u_0, \dots, u_{m-1})$ as an element of the product metric space $\mathrm{Fin}\, m \to \mathrm{Fin}\, d \to \R$ equipped with the sup-norm ($\ell_\infty$) metric, we prove that for every unit-ball document list $V$, the single-token inner product $u \mapsto \langle u, v \rangle$ and its maximum $u \mapsto \max_{v \in V} \langle u, v \rangle$ are $d$-Lipschitz, and consequently the full MaxSim score $U \mapsto S(U, V)$ is $(m d)$-Lipschitz uniformly over all unit-ball $V$.
+  \item \textbf{Compactness and Finite $\varepsilon$-Net.} Every unit-ball vector $u \in \R^d$ ($\langle u, u \rangle \le 1$) has every coordinate bounded by $|u_j| \le 1$, so every valid $m$-token query lies in the compact hypercube $B = [-1, 1]^{m \times d}$. Covering $B$ by finitely many open $\ell_\infty$-balls of radius $r = \varepsilon / (md)$ produces $N$ canonical net centers $c_0, \dots, c_{N-1}$.
+  \item \textbf{Asymmetric $1$-Sparse / $N$-Sparse Lookup Encoding.} The query feature map $\varphi_Q(U) = e_{\mathrm{idx}(U)}$ outputs a $1$-sparse standard basis vector identifying a net center $c_{\mathrm{idx}(U)}$ within $\ell_\infty$-distance $r$ of $U$, while the document feature map $\varphi_D(V) = \sum_{i=0}^{N-1} S(c_i, V) e_i$ outputs an $N$-sparse lookup table storing the exact MaxSim similarity between $V$ and each net center $c_i$. Their sparse inner product equals $S(c_{\mathrm{idx}(U)}, V)$ identically, achieving additive error at most $m d r = \varepsilon$ with uniform sparsity bound $s = N + 1$.
+\end{enumerate}
+
+Beyond settling the existential question, this proof reveals a crucial conceptual distinction: because the support of both $\varphi_Q(U)$ and $\varphi_D(V)$ is confined to the fixed finite index set $\{0, \dots, N - 1\}$, \emph{bounded-domain} MaxSim can in fact be uniformly $\varepsilon$-approximated by a finite-dimensional inner product of dimension $N(d, m, \varepsilon)$—at the cost of $N$ growing exponentially in $m d$. Thus, the genuine theoretical separation between MaxSim and sparse/dense inner-product models on bounded domains lies not in \emph{existence} of uniform approximation, but in \emph{polynomial-sparsity efficiency} and \emph{exact} ($\varepsilon = 0$) representability.
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+In this section, we present the exact mathematical definitions formalized in the Lean~4 module \texttt{Boundless.Problems.Curated.CanEveryMaxsimLateInteractionSimilarityBeClo} (\texttt{namespace Boundless.Problems.Curated.MaxSimApproxSparseInfInnerProduct}).
+
+\subsection{Token-Set MaxSim Similarity}
+For any natural number $d \in \N$, we write $\mathrm{Vec}(d) := (\mathrm{Fin}\, d \to \R) \cong \R^d$ for the space of $d$-dimensional real vectors.
+
+\begin{definition}[Euclidean Inner Product; Lean: \texttt{vecDot}]\label{def:vecDot}
+For $u, v \in \mathrm{Vec}(d)$, their standard Euclidean inner product is
+\[
+  \vecDot(u, v) := \sum_{i \in \mathrm{Fin}\, d} u_i v_i.
+\]
+A vector $u \in \mathrm{Vec}(d)$ lies in the closed Euclidean unit ball if $\vecDot(u, u) \le 1$.
+\end{definition}
+
+To avoid default-value artifacts that arise when taking suprema (\texttt{sSup}) over potentially empty sets in Lean~4, the formalization defines the maximum inner product over a document token list $V$ via structural recursion on lists.
+
+\begin{definition}[Maximum Inner Product; Lean: \texttt{maxInnerProd}]\label{def:maxIP}
+For a query token $u \in \mathrm{Vec}(d)$ and a document token list $V \in \mathrm{List}(\mathrm{Vec}(d))$, define $\maxIP(u, V) \in \R$ recursively by
+\[
+  \maxIP(u, V) := \begin{cases}
+    0, & \text{if } V = [], \\
+    \vecDot(u, v), & \text{if } V = [v], \\
+    \max\bigl(\vecDot(u, v),\, \maxIP(u, vs)\bigr), & \text{if } V = v :: vs \text{ with } vs \neq [].
+  \end{cases}
+\]
+On every nonempty list $V = [v_0, \dots, v_{k-1}]$ ($k \ge 1$), $\maxIP(u, V) = \max_{0 \le \ell < k} \vecDot(u, v_\ell)$ without introducing any spurious $0$ lower bound when all inner products are negative.
+\end{definition}
+
+\begin{definition}[MaxSim Late-Interaction Similarity; Lean: \texttt{maxSim}]\label{def:maxSim}
+For query and document token lists $U, V \in \mathrm{List}(\mathrm{Vec}(d))$, the MaxSim similarity is defined via left-fold summation:
+\[
+  \maxSim(U, V) := \mathrm{foldl}\bigl((\mathrm{acc}, u) \mapsto \mathrm{acc} + \maxIP(u, V),\; 0,\; U\bigr)
+  = \sum_{u \in U} \maxIP(u, V).
+\]
+\end{definition}
+
+\subsection{Sparse Infinite-Dimensional Vectors and Exact Inner Product}
+
+\begin{definition}[Finitely Supported Vector in $\R^{\N}$; Lean: \texttt{SparseInfVec}]\label{def:sparseVec}
+A sparse infinite-dimensional vector $a \in \mathrm{SparseInfVec}$ is a finite list of coordinate--value pairs
+\[
+  a.\mathrm{entries} = [(k_0, \alpha_0), (k_1, \alpha_1), \dots, (k_{L-1}, \alpha_{L-1})] \in \mathrm{List}(\N \times \R)
+\]
+whose coordinate indices $(k_0, \dots, k_{L-1})$ are pairwise distinct (enforced by the proof field \texttt{hNodup : (entries.map Prod.fst).Nodup}). Its sparsity (entry count) is $a.\mathrm{entries.length} = L$.
+\end{definition}
+
+\begin{definition}[Sparse Inner Product; Lean: \texttt{sparseInnerProd}]\label{def:sparseIP}
+Given $a, b \in \mathrm{SparseInfVec}$, their exact inner product $\spIP(a, b) \in \R$ is computed by folding over $a.\mathrm{entries}$ and matching each coordinate index $p.1$ in $b.\mathrm{entries}$ via \texttt{List.find?}:
+\[
+  \spIP(a, b) := \sum_{(k, \alpha) \in a.\mathrm{entries}}
+  \begin{cases}
+    \alpha \beta, & \text{if } (k, \beta) \in b.\mathrm{entries}, \\
+    0, & \text{otherwise}.
+  \end{cases}
+\]
+Because both $a.\mathrm{entries}$ and $b.\mathrm{entries}$ have pairwise distinct first coordinates, the match $(k, \beta)$ (when present) is unique, so $\spIP(a, b)$ coincides identically with the standard inner product $\sum_{k \in \N} a_k b_k$ on $\ell_0(\N) \subset \R^{\N}$.
+\end{definition}
+
+\Cref{tab:notation} summarizes the mathematical symbols and their exact Lean~4 counterparts.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of notation and exact correspondence with Lean~4 definitions in \texttt{MaxSimApproxSparseInfInnerProduct} and \texttt{MaxSimNet}.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}p{2.9cm}p{4.1cm}p{7.8cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean~4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$d, m, \varepsilon$ & \texttt{d m : Nat}, \texttt{$\varepsilon$ : $\R$} & Embedding dimension ($d \ge 1$), token count ($m \ge 1$), tolerance ($\varepsilon > 0$) \\
+$\mathrm{Vec}(d)$ & \texttt{MaxSimNet.Vec d} & Function space $\mathrm{Fin}\, d \to \R$ with $\ell_\infty$ (\texttt{Pi}) metric \\
+$\vecDot(u, v)$ & \texttt{vecDot u v} & Euclidean inner product $\sum_{i : \mathrm{Fin}\, d} u_i v_i$ \\
+$\maxIP(u, V)$ & \texttt{maxInnerProd u V} & Exact $\max_{v \in V} \vecDot(u, v)$ via list recursion ($0$ on \texttt{[]}) \\
+$\maxSim(U, V)$ & \texttt{maxSim U V} & Late-interaction score $\sum_{u \in U} \maxIP(u, V)$ \\
+$\mathrm{SparseInfVec}$ & \texttt{SparseInfVec} & Nodup list of $(\N \times \R)$ pairs representing finitely supported $\R^{\N}$ \\
+$\spIP(a, b)$ & \texttt{sparseInnerProd a b} & Exact inner product $\sum_{k \in \N} a_k b_k$ \\
+$B$ & \texttt{Set.Icc (-1) 1} & Compact hypercube $[-1, 1]^{m \times d} \subset (\mathrm{Fin}\, m \to \mathrm{Vec}(d))$ \\
+$r, N$ & \texttt{r := $\varepsilon$ / (m * d)}, \texttt{N} & $\ell_\infty$-net radius $r > 0$ and finite covering cardinality $N = |t|$ \\
+$\mathrm{one}(i)$ & \texttt{MaxSimNet.one i} & $1$-sparse basis vector $[(i, 1)]$ \\
+$\mathrm{table}(n, f)$ & \texttt{MaxSimNet.table n f} & $n$-sparse lookup vector $[(0, f(0)), \dots, (n-1, f(n-1))]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Main Result}
+
+\Needspace{9\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-E-IR-0047}]\label{thm:main}
+For every embedding dimension $d \ge 1$, token count $m \ge 1$, and additive error tolerance $\varepsilon > 0$, there exist a uniform sparsity bound $s \in \N$ and sparse feature maps
+\[
+  \varphi_Q, \varphi_D : \mathrm{List}(\mathrm{Vec}(d)) \to \mathrm{SparseInfVec}
+\]
+such that:
+\begin{enumerate}
+  \item[\textup{(i)}] \textbf{Uniform query sparsity:} $(\varphi_Q(U)).\mathrm{entries.length} \le s$ for every $U \in \mathrm{List}(\mathrm{Vec}(d))$;
+  \item[\textup{(ii)}] \textbf{Uniform document sparsity:} $(\varphi_D(V)).\mathrm{entries.length} \le s$ for every $V \in \mathrm{List}(\mathrm{Vec}(d))$;
+  \item[\textup{(iii)}] \textbf{Uniform additive approximation:} For every pair of unit-ball $m$-token lists $U, V \in \mathrm{List}(\mathrm{Vec}(d))$—meaning $U.\mathrm{length} = m$, $V.\mathrm{length} = m$, $\vecDot(u, u) \le 1$ for all $u \in U$, and $\vecDot(v, v) \le 1$ for all $v \in V$—we have
+  \[
+    \bigl\lvert \spIP(\varphi_Q(U), \varphi_D(V)) - \maxSim(U, V) \bigr\rvert \le \varepsilon.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy, Metric Geometry, and Lookup-Table Architecture}\label{sec:strategy}
+
+\subsection{Why Analytic Kernel Expansions Fall Short}
+At first glance, approximating the nonlinear interaction $S(U, V) = \sum_{u \in U} \max_{v \in V} \langle u, v \rangle$ by a bilinear inner product $\langle \varphi_Q(U), \varphi_D(V) \rangle$ invites classical kernel-approximation tools such as polynomial approximations of $\max$ (via Weierstrass or Chebyshev expansions) or random Fourier features~\cite{rahimi2007random}. While such analytic factorizations can yield finite-dimensional bilinear approximations of continuous functions on compact sets, they face two technical obstacles in formalization and generality:
+\begin{itemize}
+  \item \emph{Non-smoothness of the maximum operator:} Because $(v_1, \dots, v_m) \mapsto \max_\ell \langle u, v_\ell \rangle$ has kinks along all hyperplanes $\langle u, v_\ell \rangle = \langle u, v_{\ell'} \rangle$, polynomial approximations require high-degree multivariate tensor products (of degree $O(1/\varepsilon)$ in $m$ variables) whose formal error bounds demand nontrivial multivariate approximation theory.
+  \item \emph{Symmetric dense support:} Bilinear tensor expansions populate dense feature vectors on both the query and document sides, obscuring the sharp asymmetry of the MaxSim operator.
+\end{itemize}
+
+\subsection{Asymmetric Net-and-Lookup Factorization}
+The proof of \Cref{thm:main} sidesteps analytic expansion entirely by exploiting a simple, universal geometric fact: \emph{any} function $K : \mathcal{X} \times \mathcal{Y} \to \R$ that is uniformly equicontinuous in its first argument on a compact metric space $\mathcal{X}$ admits a uniform $\varepsilon$-approximation by a bilinear inner product using a finite $\varepsilon$-net of $\mathcal{X}$ alone!
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!5, align=center, font=\small, inner sep=6pt, minimum width=3.4cm},
+  hub/.style={draw=linkblue, thick, rounded corners=3pt, fill=linkblue!14, align=center, font=\small\bfseries, inner sep=7pt, minimum width=4.6cm},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, draw=linkblue}
+]
+  \node[box] (q)   at (0, 2.2) {Query $U \in B_2^m \subset [-1,1]^{md}$\\Find net center $c_i$ ($\dist_\infty \le r$)};
+  \node[box] (d)   at (6.4, 2.2) {Document $V \in B_2^m$\\Evaluate $S(c_0, V), \dots, S(c_{N-1}, V)$};
+  \node[box] (phiq) at (0, 0.4) {$\varphi_Q(U) = \mathrm{one}(i) = [(i, 1)]$\\($1$-sparse indicator)};
+  \node[box] (phid) at (6.4, 0.4) {$\varphi_D(V) = \mathrm{table}(N, k \mapsto S(c_k, V))$\\($N$-sparse score table)};
+  \node[hub] (ip)  at (3.2, -1.5) {$\spIP(\varphi_Q(U), \varphi_D(V)) = S(c_i, V)$\\Error: $|S(c_i, V) - S(U, V)| \le m d r = \varepsilon$};
+
+  \draw[arr] (q) -- (phiq);
+  \draw[arr] (d) -- (phid);
+  \draw[arr] (phiq) -- (ip);
+  \draw[arr] (phid) -- (ip);
+\end{tikzpicture}
+\caption{Asymmetric $1$-sparse / $N$-sparse lookup-table factorization used in the proof of \Cref{thm:main}. Query $U$ is quantized to a single net index $i < N$, while document $V$ precomputes its exact MaxSim score against all $N$ net centers.}
+\label{fig:pipeline}
+\end{figure}
+
+Specifically, as depicted in \Cref{fig:pipeline}:
+\begin{enumerate}
+  \item \textbf{Choice of $\ell_\infty$ product metric:} In Mathlib, the default metric on a finite function space \texttt{Fin m $\to$ Fin d $\to$ $\R$} (\texttt{Pi.pseudoMetricSpace}) is the supremum metric
+  \[
+    \dist(x, y) = \max_{i \in \mathrm{Fin}\, m}\; \max_{j \in \mathrm{Fin}\, d}\; |x_{i,j} - y_{i,j}|.
+  \]
+  Working natively in this $\ell_\infty$ metric eliminates all square roots, Cauchy--Schwarz norm coercions, and Euclidean ball volume formulas! Every unit-ball vector $u$ trivially satisfies $|u_j| \le 1$, so the query domain is contained in the coordinate box $B = [-1, 1]^{m \times d}$, which is compact in a single line via \texttt{isCompact\_Icc}.
+  \item \textbf{Exact $md$-Lipschitz constant:} If $\dist(u, w) \le r$ and $\vecDot(v, v) \le 1$, then $|v_j| \le 1$ for every coordinate $j$, so
+  \[
+    |\vecDot(u, v) - \vecDot(w, v)| \le \sum_{j=0}^{d-1} |u_j - w_j| \cdot |v_j| \le d r.
+  \]
+  Because the pointwise maximum of $d$-Lipschitz functions is $d$-Lipschitz, $\maxIP(\cdot, V)$ is $d$-Lipschitz; summing over $m$ query tokens makes $\maxSim(\cdot, V)$ exactly $(md)$-Lipschitz in $\dist(x, y)$.
+  \item \textbf{One-sided net lookup:} Setting $r = \varepsilon / (md)$ and extracting a finite open-ball cover $\{B(c_0, r), \dots, B(c_{N-1}, r)\}$ of $B$, each valid query $U$ snaps to an index $\mathrm{idx}(U) < N$ with $\dist(c_{\mathrm{idx}(U)}, U) \le r$. Encoding $\varphi_Q(U) = [(i, 1)]$ and $\varphi_D(V) = [(0, S(c_0, V)), \dots, (N-1, S(c_{N-1}, V))]$ gives exact inner product $S(c_i, V)$ with uniform sparsity bound $s = N + 1$ (indeed, $1 \le N + 1$ and $N \le N + 1$).
+\end{enumerate}
+
+\Cref{fig:dependency} displays the full dependency graph of the Lean~4 lemmas assembling \Cref{thm:main}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!5, align=center, font=\small, inner sep=5pt, minimum width=2.8cm},
+  hub/.style={draw=linkblue, thick, rounded corners=3pt, fill=linkblue!14, align=center, font=\small\bfseries, inner sep=6pt, minimum width=4.4cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=linkblue}
+]
+  \node[box] (coord) at (0, 2.2) {\texttt{coord}\\$|u_i| \le 1$};
+  \node[box] (dot)   at (3.5, 2.2) {\texttt{dot}\\$d$-Lip.\ of $\vecDot$};
+  \node[box] (peak)  at (7.0, 2.2) {\texttt{peak}\\$d$-Lip.\ of $\maxIP$};
+  \node[box] (accum) at (7.0, 0.5) {\texttt{accum}\\$md$-Lip.\ of fold};
+  \node[box] (rtab)  at (0, 0.5) {\texttt{readTable}\\$\spIP(\mathrm{one}\,i, \mathrm{table}\,n\,f) = f(i)$};
+  \node[box] (comp)  at (3.5, 0.5) {\texttt{isCompact\_Icc}\\Finite $r$-net ($N$ centers)};
+  \node[hub] (sol)   at (3.5, -1.2) {\texttt{BR.solution} (\Cref{thm:main})\\Uniform $(N+1)$-sparse $\varepsilon$-approximation};
+
+  \draw[arr] (coord) -- (dot);
+  \draw[arr] (dot) -- (peak);
+  \draw[arr] (peak) -- (accum);
+  \draw[arr] (coord) -- (comp);
+  \draw[arr] (rtab) -- (sol);
+  \draw[arr] (comp) -- (sol);
+  \draw[arr] (accum) -- (sol);
+\end{tikzpicture}
+\caption{Lemma dependency graph of the proof of \Cref{thm:main} in \texttt{proofs/CS-E-IR-0047.whole.lean}.}
+\label{fig:dependency}
+\end{figure}
+
+\section{Detailed Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+We now prove every intermediate lemma in full detail, matching the exact algebraic and metric steps verified in \texttt{MaxSimNet}.
+
+\subsection{Coordinate Bound and Lipschitz Regularity of MaxSim}
+
+\begin{lemma}[Unit-Ball Coordinate Bound; Lean: \texttt{MaxSimNet.coord}]\label{lem:coord}
+Let $u \in \mathrm{Vec}(d)$ satisfy $\vecDot(u, u) \le 1$. Then $|u_i| \le 1$ for every $i \in \mathrm{Fin}\, d$.
+\end{lemma}
+
+\begin{proof}
+Since $u_j^2 = u_j \cdot u_j \ge 0$ for every $j \in \mathrm{Fin}\, d$, dropping all summands other than $j = i$ yields
+\[
+  u_i^2 \le \sum_{j \in \mathrm{Fin}\, d} u_j^2 = \vecDot(u, u) \le 1.
+\]
+From $u_i^2 \le 1$ it follows immediately that $-1 \le u_i \le 1$ (since $u_i > 1$ would imply $u_i^2 > 1$ and $u_i < -1$ would imply $u_i^2 > 1$), hence $|u_i| \le 1$.
+\end{proof}
+
+\begin{lemma}[$\ell_\infty$-Lipschitz Bound for Inner Products; Lean: \texttt{MaxSimNet.dot}]\label{lem:dot}
+Let $u, w, v \in \mathrm{Vec}(d)$ and $r \in \R$ satisfy $\dist(u, w) \le r$ (in the $\ell_\infty$ product metric on $\mathrm{Fin}\, d \to \R$) and $\vecDot(v, v) \le 1$. Then
+\[
+  \bigl\lvert \vecDot(u, v) - \vecDot(w, v) \bigr\rvert \le d \cdot r.
+\]
+\end{lemma}
+
+\begin{proof}
+By linearity of summation and the triangle inequality,
+\[
+  \bigl\lvert \vecDot(u, v) - \vecDot(w, v) \bigr\rvert
+  = \left\lvert \sum_{i \in \mathrm{Fin}\, d} (u_i v_i - w_i v_i) \right\rvert
+  \le \sum_{i \in \mathrm{Fin}\, d} |u_i - w_i| \cdot |v_i|.
+\]
+For each coordinate $i \in \mathrm{Fin}\, d$, the definition of the $\ell_\infty$ product metric gives $|u_i - w_i| = \dist(u_i, w_i) \le \dist(u, w) \le r$, while \Cref{lem:coord} applied to $v$ gives $|v_i| \le 1$. Multiplying $|u_i - w_i| \ge 0$ by $|v_i| \le 1$ yields $|u_i - w_i| \cdot |v_i| \le |u_i - w_i| \le r$. Summing over the $d$ elements of $\mathrm{Fin}\, d$ gives
+\[
+  \bigl\lvert \vecDot(u, v) - \vecDot(w, v) \bigr\rvert \le \sum_{i \in \mathrm{Fin}\, d} r = d \cdot r. \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[$\ell_\infty$-Lipschitz Bound for Single-Token Maximum; Lean: \texttt{MaxSimNet.peak}]\label{lem:peak}
+Let $u, w \in \mathrm{Vec}(d)$ and $r \ge 0$ satisfy $\dist(u, w) \le r$, and let $V \in \mathrm{List}(\mathrm{Vec}(d))$ satisfy $\vecDot(v, v) \le 1$ for every $v \in V$. Then
+\[
+  \bigl\lvert \maxIP(u, V) - \maxIP(w, V) \bigr\rvert \le d \cdot r.
+\]
+\end{lemma}
+
+\begin{proof}
+We proceed by structural induction on the list $V$:
+\begin{itemize}
+  \item \emph{Base case $V = []$:} By \Cref{def:maxIP}, $\maxIP(u, []) = \maxIP(w, []) = 0$, so the left-hand side is $0 \le d \cdot r$ because $d \ge 0$ and $r \ge 0$.
+  \item \emph{Inductive step $V = v :: vs$:} By \Cref{lem:dot} applied to $v \in V$,
+  \[
+    |\vecDot(u, v) - \vecDot(w, v)| \le d \cdot r.
+  \]
+  By the induction hypothesis applied to $vs$ (every element of which belongs to $V$),
+  \[
+    |\maxIP(u, vs) - \maxIP(w, vs)| \le d \cdot r.
+  \]
+  If $vs = []$, then $\maxIP(u, [v]) = \vecDot(u, v)$ and $\maxIP(w, [v]) = \vecDot(w, v)$, so the first bound closes the goal directly.
+  If $vs = y :: ys$ is nonempty, then $\maxIP(u, v :: vs) = \max(\vecDot(u, v), \maxIP(u, vs))$ and similarly for $w$. Using the elementary inequality
+  \[
+    |\max(a_1, a_2) - \max(b_1, b_2)| \le \max(|a_1 - b_1|, |a_2 - b_2|)
+  \]
+  (verified by four-way case analysis on $a_1 \le a_2$ and $b_1 \le b_2$: for instance, if $a_1 \le a_2$ and $b_2 \le b_1$, then $a_2 - b_1 \le a_2 - b_2 \le d r$ and $b_1 - a_2 \le b_1 - a_1 \le d r$), we conclude
+  \[
+    \bigl\lvert \maxIP(u, v :: vs) - \maxIP(w, v :: vs) \bigr\rvert \le d \cdot r. \qedhere
+  \]
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[$\ell_\infty$-Lipschitz Bound for $m$-Token Accumulator Fold; Lean: \texttt{MaxSimNet.accum}]\label{lem:accum}
+Let $r \ge 0$, let $V \in \mathrm{List}(\mathrm{Vec}(d))$ satisfy $\vecDot(v, v) \le 1$ for all $v \in V$, and let $m \in \N$. For any $x, y : \mathrm{Fin}\, m \to \mathrm{Vec}(d)$ with $\dist(x_i, y_i) \le r$ for all $i \in \mathrm{Fin}\, m$, and any initial accumulator values $a, b \in \R$,
+\begin{align*}
+  &\Bigl\lvert \mathrm{foldl}\bigl((z, u) \mapsto z + \maxIP(u, V),\; a,\; \mathrm{List.ofFn}(x)\bigr) \\
+  &\qquad - \mathrm{foldl}\bigl((z, u) \mapsto z + \maxIP(u, V),\; b,\; \mathrm{List.ofFn}(y)\bigr) \Bigr\rvert
+  \le |a - b| + m \cdot (d \cdot r).
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $m$, generalizing over the initial accumulators $a, b \in \R$:
+\begin{itemize}
+  \item \emph{Base case $m = 0$:} $\mathrm{List.ofFn}(x) = \mathrm{List.ofFn}(y) = []$, so both folds return $a$ and $b$, and $|a - b| \le |a - b| + 0$.
+  \item \emph{Inductive step $m \to m + 1$:} Unrolling the head element via $\mathrm{List.ofFn}(x) = x_0 :: \mathrm{List.ofFn}(x \circ \mathrm{Fin.succ})$ and applying $\mathrm{foldl\_cons}$ updates the accumulators to
+  \[
+    a' := a + \maxIP(x_0, V), \qquad b' := b + \maxIP(y_0, V).
+  \]
+  Applying the induction hypothesis to the tail functions $x \circ \mathrm{Fin.succ}$ and $y \circ \mathrm{Fin.succ}$ with accumulators $a', b'$ yields an upper bound of $|a' - b'| + m(d r)$. By the triangle inequality and \Cref{lem:peak} applied to $x_0, y_0$ (which satisfy $\dist(x_0, y_0) \le r$),
+  \begin{align*}
+    |a' - b'|
+    &= \bigl\lvert (a - b) + (\maxIP(x_0, V) - \maxIP(y_0, V)) \bigr\rvert \\
+    &\le |a - b| + \bigl\lvert \maxIP(x_0, V) - \maxIP(y_0, V) \bigr\rvert
+    \le |a - b| + d r.
+  \end{align*}
+  Adding $m(d r)$ gives $|a - b| + (m + 1)(d r)$, completing the induction. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Asymmetric Sparse Lookup-Table Primitives}
+
+\begin{definition}[One-Hot Indicator and Score Table; Lean: \texttt{MaxSimNet.one}, \texttt{MaxSimNet.table}]\label{def:one-table}
+For $i, n \in \N$ and $f : \N \to \R$, define two elements of $\mathrm{SparseInfVec}$:
+\begin{align*}
+  \mathrm{one}(i) &:= \bigl\langle [(i, 1)],\; \text{singleton nodup} \bigr\rangle, \\
+  \mathrm{table}(n, f) &:= \bigl\langle [(0, f(0)), (1, f(1)), \dots, (n - 1, f(n - 1))],\; \text{range nodup} \bigr\rangle.
+\end{align*}
+Clearly $(\mathrm{one}(i)).\mathrm{entries.length} = 1$ and $(\mathrm{table}(n, f)).\mathrm{entries.length} = n$.
+\end{definition}
+
+\begin{lemma}[Exact Lookup Identity; Lean: \texttt{MaxSimNet.readTable}]\label{lem:readTable}
+For any $i, n \in \N$ with $i < n$ and any function $f : \N \to \R$,
+\[
+  \spIP\bigl(\mathrm{one}(i),\, \mathrm{table}(n, f)\bigr) = f(i).
+\]
+\end{lemma}
+
+\begin{proof}
+By \Cref{def:sparseIP}, folding over the singleton list $[(i, 1)]$ searches $(\mathrm{table}(n, f)).\mathrm{entries} = (\mathrm{List.range}\, n).\mathrm{map}(k \mapsto (k, f(k)))$ for the first pair $(k, f(k))$ with $k = i$. By \texttt{List.find?\_map}, this reduces to evaluating $(\mathrm{List.range}\, n).\mathrm{find?}(j \mapsto j == i)$:
+\begin{itemize}
+  \item It cannot return \texttt{none}, because $i < n$ implies $i \in \mathrm{List.range}\, n$ and $(i == i) = \mathrm{true}$.
+  \item If it returns \texttt{some}\,$j$, then $(j == i) = \mathrm{true}$ forces $j = i$.
+\end{itemize}
+Hence the lookup returns \texttt{some}\,$(i, f(i))$, and the single fold step computes $0 + 1 \cdot f(i) = f(i)$.
+\end{proof}
+
+\subsection{Assembly of Theorem~\ref{thm:main}}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Fix $d \ge 1$, $m \ge 1$, and $\varepsilon > 0$. Set the $\ell_\infty$-net radius
+\[
+  r := \frac{\varepsilon}{m \cdot d} > 0.
+\]
+Consider the closed coordinate hypercube in the product metric space $\mathrm{Fin}\, m \to \mathrm{Vec}(d)$:
+\[
+  B := \bigl\{ x : \mathrm{Fin}\, m \to \mathrm{Vec}(d) \;\big|\; \forall i \in \mathrm{Fin}\, m,\; \forall j \in \mathrm{Fin}\, d,\; -1 \le x_{i,j} \le 1 \bigr\}
+  = \mathrm{Set.Icc}(-1, 1).
+\]
+Because $B$ is a finite product of closed bounded intervals $[-1, 1] \subset \R$, $B$ is compact (\texttt{isCompact\_Icc}). Therefore $B$ admits a finite cover by open $\ell_\infty$-balls of radius $r > 0$: there exists a finite set $t \subset (\mathrm{Fin}\, m \to \mathrm{Vec}(d))$ such that
+\[
+  B \subseteq \bigcup_{y \in t} \mathrm{Metric.ball}(y, r).
+\]
+Let $N := |t| \in \N$, and fix a bijection $e : t \simeq \mathrm{Fin}\, N$. Define the indexed sequence of canonical query token lists $\mathrm{center} : \N \to \mathrm{List}(\mathrm{Vec}(d))$ by
+\[
+  \mathrm{center}(k) := \begin{cases}
+    \mathrm{List.ofFn}\bigl((e^{-1}(\langle k, h \rangle)).\mathrm{val}\bigr), & \text{if } h : k < N, \\
+    [], & \text{otherwise}.
+  \end{cases}
+\]
+
+\paragraph{Step 1 (Existence of an approximating net index).}
+We claim that for every $U \in \mathrm{List}(\mathrm{Vec}(d))$, there exists an index $k \in \N$ such that whenever $U.\mathrm{length} = m$ and $\vecDot(u, u) \le 1$ for all $u \in U$, we have $k < N$ and
+\[
+  \bigl\lvert \maxSim(\mathrm{center}(k), V) - \maxSim(U, V) \bigr\rvert \le \varepsilon
+\]
+for every $V \in \mathrm{List}(\mathrm{Vec}(d))$ with $\vecDot(v, v) \le 1$ for all $v \in V$.
+
+Indeed, if $U$ fails either $U.\mathrm{length} = m$ or the unit-ball condition, $k = 0$ satisfies the implication vacuously. Otherwise, represent $U$ as $x : \mathrm{Fin}\, m \to \mathrm{Vec}(d)$ via $x_i := U.\mathrm{get}(i)$ so that $\mathrm{List.ofFn}(x) = U$. By \Cref{lem:coord}, every entry satisfies $|x_{i,j}| \le 1$, so $x \in B$. By the ball cover, there exists $y \in t$ such that $x \in \mathrm{Metric.ball}(y, r)$, hence $\dist(y, x) = \dist(x, y) \le r$. Taking $z := \langle y, y \in t \rangle$ and $k := (e(z)).\mathrm{val} < N$, we have $\mathrm{center}(k) = \mathrm{List.ofFn}(y)$. Moreover, for every $i \in \mathrm{Fin}\, m$, $\dist(y_i, x_i) \le \dist(y, x) \le r$. Applying \Cref{lem:accum} with initial accumulators $a = b = 0$ yields, for every unit-ball document list $V$,
+\begin{align*}
+  \bigl\lvert \maxSim(\mathrm{center}(k), V) - \maxSim(U, V) \bigr\rvert
+  &= \bigl\lvert \maxSim(\mathrm{List.ofFn}(y), V) - \maxSim(\mathrm{List.ofFn}(x), V) \bigr\rvert \\
+  &\le |0 - 0| + m \cdot (d \cdot r)
+  = m \cdot d \cdot \frac{\varepsilon}{m \cdot d} = \varepsilon.
+\end{align*}
+
+\paragraph{Step 2 (Construction of the sparse feature maps).}
+By the Axiom of Choice (\texttt{choose idx hi using net}), select a function $\mathrm{idx} : \mathrm{List}(\mathrm{Vec}(d)) \to \N$ witnessing Step~1 for every $U$. Set the uniform sparsity bound $s := N + 1$, and define
+\[
+  \varphi_Q(U) := \mathrm{one}(\mathrm{idx}(U)), \qquad
+  \varphi_D(V) := \mathrm{table}\bigl(N,\; k \mapsto \maxSim(\mathrm{center}(k), V)\bigr).
+\]
+We verify all three conclusions of \Cref{thm:main}:
+\begin{enumerate}
+  \item $(\varphi_Q(U)).\mathrm{entries.length} = 1 \le N + 1 = s$ for all $U$.
+  \item $(\varphi_D(V)).\mathrm{entries.length} = N \le N + 1 = s$ for all $V$.
+  \item For any unit-ball $m$-token lists $U, V$, Step~1 gives $\mathrm{idx}(U) < N$, so \Cref{lem:readTable} evaluates
+  \[
+    \spIP(\varphi_Q(U), \varphi_D(V)) = \maxSim\bigl(\mathrm{center}(\mathrm{idx}(U)), V\bigr),
+  \]
+  and Step~1 directly concludes $\lvert \spIP(\varphi_Q(U), \varphi_D(V)) - \maxSim(U, V) \rvert \le \varepsilon$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Explicit Covering-Number Bounds and Worked Numerical Examples}\label{subsec:examples}
+
+Although \Cref{thm:main} invokes abstract compactness (\texttt{isCompact\_Icc.finite\_cover\_balls}) to avoid unnecessary arithmetic boilerplate in Lean~4, the proof yields completely explicit, constructive upper bounds on the net size $N$—and hence on the uniform sparsity $s = N + 1$.
+
+\begin{proposition}[Explicit Sparsity Upper Bounds]\label{prop:sparsity-bounds}
+For any $d \ge 1$, $m \ge 1$, and $\varepsilon \in (0, 2md]$:
+\begin{enumerate}
+  \item[\textup{(a)}] \emph{Explicit $\ell_\infty$ hypercube grid (exact realization of \texttt{MaxSimNet}):} Partitioning each coordinate interval $[-1, 1]$ into $K := \lceil m d / \varepsilon \rceil$ uniform subintervals of half-width $1/K \le \varepsilon/(md)$ and taking their midpoints produces an explicit $r$-net of $B = [-1, 1]^{m \times d}$ of cardinality
+  \[
+    N_\infty(d, m, \varepsilon) = \left\lceil \frac{m d}{\varepsilon} \right\rceil^{m d}.
+  \]
+  \item[\textup{(b)}] \emph{Sharper $\ell_2$ Euclidean-ball product net:} Replacing the $\ell_\infty$ metric by the Euclidean metric on each token's unit ball $B_2^d \subset \R^d$, Cauchy--Schwarz sharpens the per-token Lipschitz constant from $d$ to $1$ (since $|\langle u - w, v \rangle| \le \|u - w\|_2 \|v\|_2 \le \|u - w\|_2$). Covering $B_2^d$ by a Euclidean $(\varepsilon / m)$-net of size at most $(1 + 2m/\varepsilon)^d$~\cite{vershynin2018high} and taking its $m$-fold Cartesian product yields a net of size
+  \[
+    N_2(d, m, \varepsilon) \le \left(1 + \frac{2 m}{\varepsilon}\right)^{m d},
+  \]
+  eliminating the factor of $d$ inside the base!
+  \item[\textup{(c)}] \emph{Order-invariant deduplication:} Because $\maxSim(U, V) = \sum_{u \in U} \maxIP(u, V)$ is invariant under permuting the $m$ tokens of $U$, unordered $m$-multisets of net centers suffice, reducing $N$ by up to a factor of $m!$.
+\end{enumerate}
+\end{proposition}
+
+\Cref{tab:examples} presents concrete numerical values of the $\ell_\infty$ radius $r = \varepsilon / (md)$, grid resolution $K$, explicit $\ell_\infty$ sparsity $N_\infty$, and sharper Euclidean-net bound $N_2$ across five low- and moderate-dimensional test regimes.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative comparison of net radius $r = \varepsilon/(md)$, per-coordinate grid size $K = \lceil md/\varepsilon \rceil$, $\ell_\infty$ lookup sparsity $N_\infty = K^{md}$, and Euclidean-ball product net bound $N_2 = (1 + 2m/\varepsilon)^{md}$.}
+\label{tab:examples}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$(d, m, \varepsilon)$ & \textbf{Radius} $r = \varepsilon/(md)$ & \textbf{Grid} $K$ & \textbf{$\ell_\infty$ Sparsity $N_\infty$} & \textbf{Euclidean Bound $N_2$} & \textbf{Query Sparsity} \\
+\midrule
+$(1, 1, 0.50)$ & $0.5000$ & $2$ & $2$ & $5$ & $1$ \\
+$(2, 1, 0.50)$ & $0.2500$ & $4$ & $16$ & $25$ & $1$ \\
+$(2, 2, 0.50)$ & $0.1250$ & $8$ & $4{,}096$ & $6{,}561$ & $1$ \\
+$(2, 2, 0.25)$ & $0.0625$ & $16$ & $65{,}536$ & $83{,}521$ & $1$ \\
+$(4, 2, 0.50)$ & $0.0625$ & $16$ & $4.29 \times 10^9$ & $4.30 \times 10^7$ & $1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Concrete worked example for $(d, m, \varepsilon) = (2, 1, 0.50)$.}
+When $d = 2$, $m = 1$, and $\varepsilon = 0.50$, the $\ell_\infty$ radius is $r = 0.50 / (1 \cdot 2) = 0.25$. Partitioning $[-1, 1]$ into $K = 4$ subintervals with midpoints $\{-0.75, -0.25, +0.25, +0.75\}$ yields $N = 4^2 = 16$ net centers $c_0, \dots, c_{15} \in [-1, 1]^2$.
+\begin{itemize}
+  \item Take the unit-ball query $U = [(0.60, 0.80)]$ ($\vecDot(u, u) = 0.36 + 0.64 = 1$) and the unit-ball document $V = [(1.00, 0.00)]$ (for $m = 1$). The exact MaxSim score is $S(U, V) = \langle (0.60, 0.80), (1, 0) \rangle = 0.60$.
+  \item The nearest $\ell_\infty$ net center is $c_i = [(0.75, 0.75)]$, with $\ell_\infty$ distance $\dist(c_i, U) = \max(|0.75 - 0.60|, |0.75 - 0.80|) = 0.15 \le r = 0.25$.
+  \item The query feature vector is the $1$-sparse vector $\varphi_Q(U) = [(i, 1)]$. The document feature vector $\varphi_D(V)$ stores $S(c_k, V) = (c_k)_0$ at each of the $16$ indices $k \in \{0, \dots, 15\}$; in particular, entry $i$ stores $0.75$.
+  \item Evaluating the sparse inner product gives $\spIP(\varphi_Q(U), \varphi_D(V)) = 1 \cdot 0.75 = 0.75$, yielding additive error $|0.75 - 0.60| = 0.15 \le 0.50 = \varepsilon$ (and strictly bounded by $d \cdot \dist(c_i, U) = 2 \times 0.15 = 0.30 \le 0.50$).
+\end{itemize}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Finite-Dimensional Consequence and the True Bottleneck}
+A notable corollary of the proof of \Cref{thm:main} is that both $\varphi_Q(U)$ and $\varphi_D(V)$ are supported entirely inside the fixed finite coordinate prefix $\{0, 1, \dots, N - 1\} \subset \N$. Consequently, on bounded unit-ball token sets, MaxSim is uniformly $\varepsilon$-approximable not only by a sparse infinite-dimensional inner product, but in fact by a \emph{finite-dimensional} inner product in $\R^N$!
+
+At first glance, this might appear to be in tension with the capacity separation of Killingback et al.~\cite{killingback2026quantifying}, which proved that no fixed finite-dimensional inner product can replicate all MaxSim similarities. There is, however, no contradiction; rather, \Cref{thm:main} sharpens the theoretical landscape into four distinct regimes:
+\begin{enumerate}
+  \item \textbf{Bounded-domain uniform $\varepsilon$-approximation (resolved affirmatively by \texttt{CS-E-IR-0047}):} For fixed $(d, m, \varepsilon > 0)$ on the unit ball, a uniform finite sparsity $s = N(d, m, \varepsilon) + 1$ always exists, with query sparsity $1$ and document sparsity $N = O((m/\varepsilon)^{md})$.
+  \item \textbf{Exact representation ($\varepsilon = 0$):} On the unit sphere $S^{d-1}$ ($d \ge 2$), the MaxSim similarity matrix $M_{U, V} = S(U, V)$ has infinite rank even for $m = 2$, because $\max(\langle u, v_1 \rangle, \langle u, v_2 \rangle)$ is piecewise linear with infinitely many distinct kinks as $v_1, v_2$ vary. Thus no finite-dimensional inner product can represent MaxSim \emph{exactly}; whether a \emph{truly infinite-dimensional} sparse inner product (using unbounded coordinate indices in $\N$ with uniform finite sparsity $s$) can represent MaxSim \emph{exactly} ($\varepsilon = 0$) remains a much subtler algebraic question.
+  \item \textbf{Polynomial-sparsity approximation ($s = \mathrm{poly}(d, m, 1/\varepsilon)$):} In practical retrieval (e.g., ColBERT with $d = 128$, $m = 32$), the net cardinality $N = O((m/\varepsilon)^{md})$ is astronomical. Determining whether the optimal sparsity $s^*(d, m, \varepsilon)$ must grow exponentially in $d$ (or in $m$)—or whether a clever sparse factorization achieves $\mathrm{poly}(d, m, 1/\varepsilon)$ sparsity—is the central quantitative frontier left open by \Cref{thm:main}.
+  \item \textbf{Unbounded-domain approximation:} Removing the unit-ball norm bound $\vecDot(u, u) \le 1$ destroys compactness of the query domain and invalidates any finite-net argument; even uniform additive approximation on all of $(\R^d)^m$ cannot use a fixed finite ambient dimension.
+\end{enumerate}
+
+\subsection{Symmetric Sparsity Trade-Offs and Companion Problems}
+Our construction achieves extreme asymmetry: query sparsity is $1$, while document sparsity is $N$. By symmetry—or by balancing the net across a product decomposition of the $m$ query tokens—one can trade query sparsity against document sparsity:
+\begin{itemize}
+  \item \emph{Token-decomposed $m$-sparse query encoding:} Because $S(U, V) = \sum_{\ell=0}^{m-1} \max_{v \in V} \langle u_\ell, v \rangle$ is additive across the $m$ query tokens $u_0, \dots, u_{m-1}$, one only needs an $(\varepsilon / m)$-net of a \emph{single} unit ball $B_2^d$ of size $N_1 \le \lceil md / \varepsilon \rceil^d$ (or $(1 + 2m/\varepsilon)^d$ in $\ell_2$)! Mapping each query $U$ to the $m$-sparse sum of indicator vectors $\sum_{\ell=0}^{m-1} e_{\mathrm{idx}(u_\ell)}$ (merging repeated indices) and each document $V$ to the $N_1$-sparse vector $k \mapsto \max_{v \in V} \langle c_k, v \rangle$ reduces the uniform sparsity dramatically from $K^{md}$ down to $K^d$—completely eliminating the factor of $m$ in the exponent!
+\end{itemize}
+This observation immediately improves the explicit sparsity scaling from exponential in $m d$ to exponential only in $d$ (with query sparsity at most $m$ and document sparsity $N_1 = O((m/\varepsilon)^d)$), while preserving the exact same proof structure.
+
+Finally, note that Killingback et al.~\cite{killingback2026quantifying} also posed a distinct companion open question—tracked separately in the Boundless Research catalog as \texttt{CS-E-IR-0049}—asking whether standard MaxSim is a rank-equivalent evaluator of all conjunctive normal form (CNF) formulas. Whereas \texttt{CS-E-IR-0047} concerns real-valued additive approximation on compact continuous domains, \texttt{CS-E-IR-0049} concerns exact discrete rank preservation across combinatorially many Boolean queries.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+\subsection{Lean~4 Formalization Architecture and Engineering}
+The formal specification resides in \texttt{Boundless/Problems/Curated/CanEveryMaxsimLateInteractionSimilarityBeClo.lean} (\texttt{namespace Boundless.Problems.Curated.MaxSimApproxSparseInfInnerProduct}), and the complete machine-checked proof resides in \texttt{proofs/CS-E-IR-0047.whole.lean} (\texttt{namespace MaxSimNet}), authored by Bin Huang (\texttt{@benny108}) with OpenAI Codex.
+
+Three formalization-engineering choices make the Lean~4 proof unusually concise (under 110 lines) and completely immune to kernel bottlenecks:
+\begin{enumerate}
+  \item \textbf{Native Mathlib \texttt{Pi} $\ell_\infty$ metric.} By using the built-in \texttt{Pi.pseudoMetricSpace} instance on \texttt{Fin m $\to$ Fin d $\to$ $\R$} (from \texttt{Mathlib.Topology.MetricSpace.Pseudo.Pi}), the proof accesses \texttt{dist\_le\_pi\_dist} and \texttt{isCompact\_Icc.finite\_cover\_balls} directly without constructing custom Euclidean norm instances or \texttt{EuclideanSpace} coercions.
+  \item \textbf{Accumulator-generalized list fold induction.} Because \texttt{maxSim} is defined via \texttt{List.foldl} starting at $0$, proving \texttt{accum} directly for initial accumulator $0$ would fail to close the inductive step after \texttt{List.foldl\_cons}. Generalizing over arbitrary initial accumulators \texttt{a b : $\R$} makes the induction over \texttt{m} go through cleanly in six lines.
+  \item \textbf{Classical choice for net indexing.} The proof uses \texttt{classical} and \texttt{choose idx hi using net} to extract the deterministic quantization map $\mathrm{idx} : \mathrm{List}(\mathrm{Vec}(d)) \to \N$ from the existential ball-cover witness, requiring only the standard Lean~4 axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+\end{enumerate}
+
+\subsection{Declaration Mapping and Verification Metadata}
+\Cref{tab:lean-map} maps every declaration in \texttt{proofs/CS-E-IR-0047.whole.lean} to its mathematical role in this report, and \Cref{tab:audit} summarizes the cloud Comparator audit trail.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between Lean~4 declarations in \texttt{proofs/CS-E-IR-0047.whole.lean} and mathematical results in this report.}
+\label{tab:lean-map}
+\small
+\begin{tabular}{@{}p{3.4cm}p{3.0cm}p{8.0cm}@{}}
+\toprule
+\textbf{Lean~4 Declaration} & \textbf{Report Reference} & \textbf{Role \& Key Tactic / Technique} \\
+\midrule
+\texttt{MaxSimNet.coord} & \Cref{lem:coord} & Unit-ball coordinate bound $|u_i| \le 1$ (\texttt{Finset.single\_le\_sum}, \texttt{nlinarith}). \\
+\texttt{MaxSimNet.dot} & \Cref{lem:dot} & $d$-Lipschitz bound for $\vecDot(\cdot, v)$ (\texttt{dist\_le\_pi\_dist}, \texttt{abs\_sum\_le\_sum\_abs}). \\
+\texttt{MaxSimNet.peak} & \Cref{lem:peak} & $d$-Lipschitz bound for $\maxIP(\cdot, V)$ by structural induction on $V$ (\texttt{max\_def}, \texttt{split\_ifs}). \\
+\texttt{MaxSimNet.accum} & \Cref{lem:accum} & $(md)$-Lipschitz bound for \texttt{List.foldl} by induction on $m$ generalizing $a, b$. \\
+\texttt{MaxSimNet.one}, \texttt{table} & \Cref{def:one-table} & $1$-sparse basis vector $[(i, 1)]$ and $n$-sparse lookup table with \texttt{Nodup} proofs. \\
+\texttt{MaxSimNet.readTable} & \Cref{lem:readTable} & Exact lookup identity $\spIP(\mathrm{one}\, i, \mathrm{table}\, n\, f) = f(i)$ (\texttt{List.find?\_map}). \\
+\texttt{BR.solution} & \Cref{thm:main} & Compactness cover of $B = [-1, 1]^{m \times d}$ (\texttt{isCompact\_Icc.finite\_cover\_balls}), choice of \texttt{idx}, and final $\varepsilon$-error verification. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification and provenance audit trail for \texttt{CS-E-IR-0047}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}p{4.0cm}p{10.5cm}@{}}
+\toprule
+\textbf{Audit Field} & \textbf{Verified Value} \\
+\midrule
+Problem ID & \texttt{CS-E-IR-0047} (Catalog: Boundless Community Proposals, \texttt{B166db-DB790}) \\
+Track \& Status & \texttt{whole} (solved; affirmative existence proof) \\
+Lean~4 Problem Module & \texttt{Boundless.Problems.Curated.CanEveryMaxsimLateInteractionSimilarityBeClo} \\
+Target Theorem & \texttt{Boundless.Problems.Curated.MaxSimApproxSparseInfInnerProduct.Goal} \\
+Verified Proof File & \texttt{proofs/CS-E-IR-0047.whole.lean} \\
+Proof Commit SHA & \texttt{5acc89b4161e0cc75dcc55076f7a790bdbfcf1f1} (PR~\#1958, Dec.~30, 2026) \\
+Contributor(s) & Proof: Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex; Formalization: Boundless Research platform (\texttt{boundlessresearchteam@gmail.com}) \\
+Axiom Check & Standard Lean~4 axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}); zero \texttt{sorry} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52684083201}{GitHub Actions Run \#52684083201} (\texttt{lake comparator --paranoid}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank Bin Huang (\texttt{@benny108}) for contributing the complete machine-checked Lean~4 proof of \texttt{CS-E-IR-0047} (developed with OpenAI Codex), and acknowledge Killingback, Ingale, Zamani, and Musco~\cite{killingback2026quantifying} for posing the open question in the information retrieval literature. Platform formalization, automated verification, and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
