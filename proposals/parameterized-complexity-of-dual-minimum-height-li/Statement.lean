@@ -6,14 +6,14 @@ import Mathlib.Data.Nat.Notation
 
 Primary source:
   Lars Jaffke, Paloma T. de Lima, Wojciech Nadara, and Emmanuel Sam,
-  "On the Parameterized Complexity of Lineal Topologies",
-  arXiv:2502.16723 [cs.DS] (WG 2025 / J. Comput. System Sci. 2026).
+  "A Parameterized Complexity Analysis of Bounded Height Depth-first Search Trees",
+  arXiv:2502.16723 [cs.DS] (23 Feb 2025), Abstract & Section 7 (Conclusion).
   URL: https://arxiv.org/abs/2502.16723
 
 Open question context:
   Whether Dual MinHLT (deciding if an `n`-vertex simple graph admits a DFS tree / lineal
   topology of vertex-height at most `n - k`) is fixed-parameter tractable (`FPT`) parameterized
-  by `k` on general graphs (the authors conjecture in Conjecture 2 that it is `W[1]`-hard).
+  by `k` on general graphs (Section 7, Conjecture 2 conjectures that `DualMinHLT` is `W[1]`-hard).
 
 Formalization notes:
   - Uses the exact `DFSTree`, `isLineal`, and `heightLe (n - k)` definitions with `rootDepth = 1`
