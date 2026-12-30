@@ -12,9 +12,10 @@ fractional independent weightings `w : V(H) → ℝ≥0` (`w(e) ≤ 1` for every
 between submodular width and fractional hypertree width.
 
 What `Goal` states: for every fixed rational `k > 0` there are one word-RAM program and
-constants `c, d` such that on every hypergraph `H` (at least one vertex, at least one edge) the
-program halts within `c · (|x| + 1)^d` steps (`|x|` = number of input words) and outputs nonzero
-exactly when `adw(H) ≤ k`.
+constants `c, d` such that on every hypergraph `H` (at least one vertex, nonempty edges, and no
+isolated vertices, matching Section 2 of arXiv:2507.11080v4) the program halts within
+`c · (|x| + 1)^d` steps (`|x|` = number of input words) and outputs nonzero exactly when
+`adw(H) ≤ k`.
 
 Strength: "the exact complexity" is not a yes/no question; `Goal` is one direction of it (the
 optimistic side, membership in P for every fixed `k`). An NP-hardness proof for some fixed `k`
@@ -26,8 +27,10 @@ Formalisation choices:
   since `w ↦ min_{(T, χ)} max_t w(χ(t))` is a minimum of finitely many continuous functions (bags
   are subsets of a finite set) and rational points are dense in the weighting polytope, this is
   equivalent to quantifying over real weightings.
-* A vertex in no edge can get arbitrarily large weight, so then `adw(H) = ∞` and the predicate is
-  false for every `k` (consistent with the usual convention).
+* Following Section 2 of arXiv:2507.11080v4 ("We assume throughout that hypergraphs have no
+  isolated vertices, i.e., every vertex in a hypergraph is contained in some edge"), `Goal`
+  restricts to hypergraphs with nonempty edges and no isolated vertices. This also guarantees
+  `H.numVerts ≤ x.length < 2 ^ stdWordBits x.length`, preventing word-RAM input truncation.
 * Tree decompositions use a Mathlib tree `T : SimpleGraph (Fin m)` (`IsTree`); every vertex and
   every edge lies in some bag, and the bags containing a vertex are connected in `T` (running
   intersection, via walks inside those bags).
@@ -185,6 +188,8 @@ def Goal : Prop :=
   ∀ k : ℚ, 0 < k →
     ∃ (prog : WordRAMProg) (c d : Nat),
       ∀ H : Hypergraph, 0 < H.numVerts → H.edges ≠ [] →
+        (∀ e ∈ H.edges, e.Nonempty) →
+        (∀ v : Fin H.numVerts, ∃ e ∈ H.edges, v ∈ e) →
         let x := encodeHypergraph H
         let st := runWordRAM (stdWordBits x.length) prog (c * (x.length + 1) ^ d) x
         st.halted = true ∧ (AdaptiveWidthLe H k ↔ st.output ≠ 0)

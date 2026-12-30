@@ -2,7 +2,7 @@
 
 ## Question
 
-For a hypergraph $H=(V,E)$, a fractional independent weighting is a map $w:V\to\mathbb R_{\ge0}$ with $\sum_{v\in e}w(v)\le1$ for every $e\in E$. The adaptive width (Marx 2011) is $\mathrm{adw}(H)=\sup_w\min_{(T,\chi)}\max_{t\in V(T)}\sum_{v\in\chi(t)}w(v)$, with the minimum over tree decompositions $(T,\chi)$ of $H$. What is the complexity of deciding $\mathrm{adw}(H)\le k$? This record asks the following: is there, for every fixed rational $k>0$, a polynomial-time algorithm that, given $H$, decides whether $\mathrm{adw}(H)\le k$?
+For a hypergraph $H=(V,E)$, a fractional independent weighting is a map $w:V\to\mathbb R_{\ge0}$ with $\sum_{v\in e}w(v)\le1$ for every $e\in E$. Following the convention of Section 2 of the source paper, $H=(V,E)$ is assumed to have nonempty hyperedges and no isolated vertices (every vertex lies in at least one hyperedge). The adaptive width (Marx 2011) is $\mathrm{adw}(H)=\sup_w\min_{(T,\chi)}\max_{t\in V(T)}\sum_{v\in\chi(t)}w(v)$, with the minimum over tree decompositions $(T,\chi)$ of $H$. What is the complexity of deciding $\mathrm{adw}(H)\le k$? This record asks the following: is there, for every fixed rational $k>0$, a polynomial-time algorithm that, given $H$, decides whether $\mathrm{adw}(H)\le k$?
 
 ## Known
 
