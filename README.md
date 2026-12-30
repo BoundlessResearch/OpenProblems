@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 343"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 347"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 346"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 348"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,515 problems · 2,986 Lean 4 stated (54.1%) · 343 merged proofs · 347 preprints · 515 curated bundles · 377 `.lean` modules
+**Overall:** 5,515 problems · 2,986 Lean 4 stated (54.1%) · 346 merged proofs · 348 preprints · 515 curated bundles · 377 `.lean` modules
 
-**Status breakdown:** 4,976 open · 112 partial · 153 claimed · 46 known · 115 solved · 109 refuted · 4 retired
+**Status breakdown:** 4,973 open · 112 partial · 153 claimed · 46 known · 118 solved · 109 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -55,7 +55,7 @@
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 343 | 309 | 134 | `████░░░░░░` 39.1% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,839 | 1,696 | 1,004 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 541 | 210 | `███░░░░░░░` 33.7% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 538 | 210 | `███░░░░░░░` 33.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 258 | 205 | 148 | `██████░░░░` 57.4% |
 | `math.NT` Number theory | Mathematics | 2 | 205 | 180 | 185 | `█████████░` 90.2% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**343 community-verified proof(s) merged** · **115** solved · **112** partial · **109** refuted · **347** PDF preprint(s)
+**346 community-verified proof(s) merged** · **118** solved · **112** partial · **109** refuted · **348** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-CI-0015`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0015) | Minimax lower bound for causal representation learning | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0015.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676317343) |
+| [`CS-H-CI-0035`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0035) | Rate inheritance for subgroup and external validity | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0035.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675766771) |
+| [`CS-H-CI-0004`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0004) | A coarsening theorem: when does a rate proved in the fully observed regime survive coarsening? | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0004.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675764767) |
 | [`CS-H-CI-0078`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0078) | Phase-transition characterisation of sensitivity bounds | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0078.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675706279) · [PDF](preprints/CS-H-CI-0078-Phase-Transitions-And-Minimax-Rates-Sensitivity-Bounds-December-30-2026/article.pdf) |
-| [`CS-H-CI-0072`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0072) | Estimation theory for E-values and risk-ratio bounds | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0072.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675375271) |
+| [`CS-H-CI-0072`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0072) | Estimation theory for E-values and risk-ratio bounds | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0072.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675375271) · [PDF](preprints/CS-H-CI-0072-Minimax-Estimation-Rates-E-Values-Risk-Ratio-Bounds-December-30-2026/article.pdf) |
 | [`CS-H-CI-0073`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0073) | Sharp bounds for treatment effects with a misclassified treatment and no validation sample | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0073.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675122064) |
 | [`CS-H-CI-0012`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0012) | Minimax rate for the ATE under outcome-dependent two-phase sampling | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0012.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52675086239) |
 | [`CS-H-CI-0090`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0090) | Optimal two-phase design for a causal estimand under unmeasured confounding | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0090.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52674771331) |
 | [`CS-H-CI-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0045) | Valid inference for causal effects under contamination and the breakdown point of doubly robus… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52674734037) |
 | [`CS-H-CI-0064`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0064) | Unifying delta-adjustment and the marginal sensitivity model under MNAR | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0064.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52674705163) |
-| [`CS-H-CI-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0087) | Non-asymptotic and anytime-valid inference for the sensitivity bounds of confounded off-policy… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0087.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673766298) |
-| [`CS-H-CI-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0051) | A selection theory for the sensitivity parameter Gamma | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0051.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673703445) |
-| [`CS-H-CI-0058`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0058) | Non-asymptotic doubly robust e-processes | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0058.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673735860) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
