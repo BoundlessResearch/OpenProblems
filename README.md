@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 326"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 343"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 344"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,472 problems · 2,954 Lean 4 stated (54.0%) · 326 merged proofs · 343 preprints · 472 curated bundles · 345 `.lean` modules
+**Overall:** 5,472 problems · 2,954 Lean 4 stated (54.0%) · 326 merged proofs · 344 preprints · 472 curated bundles · 345 `.lean` modules
 
 **Status breakdown:** 4,951 open · 112 partial · 153 claimed · 46 known · 104 solved · 103 refuted · 3 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**326 community-verified proof(s) merged** · **104** solved · **112** partial · **103** refuted · **343** PDF preprint(s)
+**326 community-verified proof(s) merged** · **104** solved · **112** partial · **103** refuted · **344** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-H-ROB-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0027) | Cops and robber on string graphs: is the cop number of every string graph at most $3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0027/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648962623) · [PDF](preprints/CS-H-ROB-0027-Sixty-Vertex-Four-Regular-Girth-Five-String-Graph-December-30-2026/article.pdf) |
-| [`CS-D-LANG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0126) | Are the winning positions of a finite word subtraction game recognised by a DFA with polynomia… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0126/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648874750) |
+| [`CS-D-LANG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0126) | Are the winning positions of a finite word subtraction game recognised by a DFA with polynomia… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0126/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648874750) · [PDF](preprints/CS-D-LANG-0126-Exponential-Automaton-State-Lower-Bound-Word-Subtraction-Games-December-30-2026/article.pdf) |
 | [`CS-A-ARCH-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0022) | Does every Hamiltonian cycle of the hypercube contain two opposite edges of a 4-cycle? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-ARCH-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648229537) |
 | [`CS-E-IR-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0027) | Is the maximum number of distinct squares in a binary word of length $n$ equal to $n-\Theta(\s… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0027/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52647066804) |
 | [`CS-H-NLP-0023`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-NLP-0023) | Is there an avoidable pattern whose avoidability index exceeds 5? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-NLP-0023/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52646993904) |
