@@ -13,7 +13,7 @@ Determine the exact value of the critical parameter $\alpha^*$. As stated by Cou
 - **Generalized recurrent bound:** Couronné (2025) extended the contour-walk framework by tracking path memories of length $3n - 1$ and forbidding all primitive balanced loops of order up to $n$, reducing contour convergence to the spectral radius condition $\rho(\mathbf{M}_n(p, q, \alpha)) < 1$. Evaluating $n = 7$ (memory length $20$, state space size $|\mathcal{S}_7| = 8{,}663{,}071$, optimal parameters $p = 1.415, q = 1.0$) establishes the sharpest rigorous lower bound $\alpha^* > 0.1370721$.
 - **Numerical estimates:** Finite-size scaling Monte Carlo simulations by Mendonça (2011) place the critical threshold near $\alpha^* \approx 0.294511(4)$ and indicate that the transition belongs to the $(1+1)$-dimensional directed percolation universality class. Neither an exact analytic value nor a tight closed-form characterization of $\alpha^*$ is known.
 
-In the primary source ([arXiv:2507.02452](https://arxiv.org/abs/2507.02452)), the authors state verbatim: "Stavskaya's process, a discrete-time version of the contact process on $\Z$, is known to exhibit a phase transition at a critical parameter $\alpc$ whose exact value remains an open problem."
+In the primary source ([arXiv:2507.02452](https://arxiv.org/abs/2507.02452)), the authors state verbatim: "Stavskaya's process, a discrete-time version of the contact process on $\mathbb{Z}$, is known to exhibit a phase transition at a critical parameter $\alpha^*$ whose exact value remains an open problem."
 
 ## Sources
 
