@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 378"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 360"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 364"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,579 problems · 3,048 Lean 4 stated (54.6%) · 378 merged proofs · 360 preprints · 579 curated bundles · 439 `.lean` modules
+**Overall:** 5,579 problems · 3,049 Lean 4 stated (54.7%) · 378 merged proofs · 364 preprints · 579 curated bundles · 440 `.lean` modules
 
 **Status breakdown:** 5,005 open · 112 partial · 153 claimed · 46 known · 148 solved · 111 refuted · 4 retired
 
@@ -55,7 +55,7 @@
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 345 | 310 | 136 | `████░░░░░░` 39.4% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,868 | 1,722 | 1,032 | `██████░░░░` 55.2% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 528 | 221 | `████░░░░░░` 35.5% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 528 | 222 | `████░░░░░░` 35.6% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 260 | 189 | 149 | `██████░░░░` 57.3% |
 | `math.NT` Number theory | Mathematics | 2 | 206 | 181 | 186 | `█████████░` 90.3% |
@@ -110,18 +110,18 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**378 community-verified proof(s) merged** · **148** solved · **112** partial · **111** refuted · **360** PDF preprint(s)
+**378 community-verified proof(s) merged** · **148** solved · **112** partial · **111** refuted · **364** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-CG-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0086) | Is the simplexwise distance distribution $\mathrm{SDD}(C;h)$, for some $2\le h\le n$, a comple… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751681601) |
-| [`CS-F-INFO-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0074) | Does the second-order Reed–Muller code $\mathrm{RM}(2,m)$ contain minimal linear codes of dime… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751283490) |
+| [`CS-F-CG-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0086) | Is the simplexwise distance distribution $\mathrm{SDD}(C;h)$, for some $2\le h\le n$, a comple… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751681601) · [PDF](preprints/CS-F-CG-0086-Simplexwise-Distance-Distribution-Completeness-December-30-2026/article.pdf) |
+| [`CS-F-INFO-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0074) | Does the second-order Reed–Muller code $\mathrm{RM}(2,m)$ contain minimal linear codes of dime… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751283490) · [PDF](preprints/CS-F-INFO-0074-Minimal-Subcodes-Second-Order-Reed-Muller-Refutation-December-30-2026/article.pdf) |
 | [`CS-F-GRPH-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0084) | TxGraffiti Conjecture 3: independent domination versus saturation in regular graphs | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52691172461) · [PDF](preprints/CS-F-GRPH-0084-Refutation-TxGraffiti-Conjecture-3-Independent-Domination-Saturation-Regular-Graphs-December-30-2026/article.pdf) |
 | [`CS-E-IR-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0047) | Can every MaxSim late-interaction similarity be closely approximated by a sparse infinite-dime… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-E-IR-0047.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52684083201) · [PDF](preprints/CS-E-IR-0047-Uniform-Sparse-Inner-Product-Approximation-MaxSim-Retrieval-December-30-2026/article.pdf) |
 | [`CS-J-FAIR-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0045) | Minimal extra regret of online fairness over batch | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0045.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683362620) · [PDF](preprints/CS-J-FAIR-0045-Exact-Finite-Horizon-Extra-Regret-Online-Fairness-Over-Batch-December-30-2026/article.pdf) |
 | [`CS-J-FAIR-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0043) | Minimax characterization of the multi-task fairness frontier | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0043.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683033695) · [PDF](preprints/CS-J-FAIR-0043-Minimax-Helly-Characterization-Multi-Task-Fairness-Pareto-Frontier-December-30-2026/article.pdf) |
-| [`CS-J-FAIR-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0042) | Largest simultaneously satisfiable subset of fairness definitions | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0042.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682753921) |
-| [`CS-J-FAIR-0041`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0041) | Compatibility region of individual and group fairness | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0041.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682459492) |
+| [`CS-J-FAIR-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0042) | Largest simultaneously satisfiable subset of fairness definitions | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0042.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682753921) · [PDF](preprints/CS-J-FAIR-0042-Maximal-Satisfiable-Fairness-Subsets-December-30-2026/article.pdf) |
+| [`CS-J-FAIR-0041`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0041) | Compatibility region of individual and group fairness | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0041.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682459492) · [PDF](preprints/CS-J-FAIR-0041-Individual-Group-Fairness-Compatibility-Pareto-Frontier-December-30-2026/article.pdf) |
 | [`CS-J-FAIR-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0029) | Optimal randomization for multi-group and overlapping groups | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0029.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682162145) |
 | [`CS-J-FAIR-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0019) | Finite-sample correction to the DP accuracy trade-off | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681887330) |
 
