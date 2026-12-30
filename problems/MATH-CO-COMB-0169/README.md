@@ -15,11 +15,11 @@ From the abstract of arXiv:2603.16004: "We conjecture that it is a winning strat
 
 ## Lean statement
 
-Formalized in [TC1158.lean](../../Boundless/Problems/Curated/TC1158.lean) via:
+Formalized in [ReverseReplyWinningStrategyForThePermuta.lean](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean) via:
 
-- Classical pattern containment [`ContainsPattern`](../../Boundless/Problems/Curated/TC1158.lean#L37-L39), avoidance [`AvoidsSet`](../../Boundless/Problems/Curated/TC1158.lean#L42-L43), and legal moves [`IsLegalMove`](../../Boundless/Problems/Curated/TC1158.lean#L46-L47) on `Equiv.Perm (Fin n)` and `Equiv.Perm (Fin k)`;
-- Pattern reversal [`revPerm`](../../Boundless/Problems/Curated/TC1158.lean#L50-L51) and inductive winning predicate [`ReverseStrategyWinsFrom`](../../Boundless/Problems/Curated/TC1158.lean#L56-L62);
-- Target proposition [`ReverseStrategyWinsPAP`](../../Boundless/Problems/Curated/TC1158.lean#L66-L67), together with sanity theorems [`revPerm_involutive`](../../Boundless/Problems/Curated/TC1158.lean#L70-L72) and [`legalMove_not_mem`](../../Boundless/Problems/Curated/TC1158.lean#L76-L80).
+- Classical pattern containment [`ContainsPattern`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L37-L39), avoidance [`AvoidsSet`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L42-L43), and legal moves [`IsLegalMove`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L46-L47) on `Equiv.Perm (Fin n)` and `Equiv.Perm (Fin k)`;
+- Pattern reversal [`revPerm`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L50-L51) and inductive winning predicate [`ReverseStrategyWinsFrom`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L56-L62);
+- Target proposition [`ReverseStrategyWinsPAP`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L66-L67), together with sanity theorems [`revPerm_involutive`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L70-L72) and [`legalMove_not_mem`](../../Boundless/Problems/Curated/ReverseReplyWinningStrategyForThePermuta.lean#L76-L80).
 
 ## Sources
 
