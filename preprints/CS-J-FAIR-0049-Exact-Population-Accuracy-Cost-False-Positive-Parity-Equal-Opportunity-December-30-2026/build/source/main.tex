@@ -1,0 +1,823 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Exact Population Accuracy Cost of Adding False-Positive-Rate Parity to Equal Opportunity},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\loss}{loss}
+\DeclareMathOperator{\rate}{rate}
+\DeclareMathOperator{\model}{model}
+\DeclareMathOperator{\feasible}{feasible}
+\DeclareMathOperator{\uniformCost}{uniformCost}
+\DeclareMathOperator{\curve}{curve}
+\DeclareMathOperator{\binary}{binary}
+
+\title{Exact Population Accuracy Cost of Adding False-Positive-Rate Parity to Equal Opportunity}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Bin Huang (\texttt{@benny108}), community Lean~4 formalization (\texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0049}).
+AI / Automated Prover Disclosure: OpenAI Codex (disclosed in both formalization and solution submissions).
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Equal opportunity requires a binary classifier to equalize true positive rates across sensitive demographic groups, whereas equalized odds additionally constrains the pairwise disparity between group-specific false positive rates. Although the qualitative accuracy--fairness trade-off between these two criteria has been studied extensively via post-processing and empirical frontiers, the exact distribution-free worst-case population accuracy cost of enforcing $\varepsilon$-approximate or exact false-positive-rate parity on top of equal opportunity has remained unquantified in closed form. In this technical report, we present a complete mathematical exposition and machine-checked Lean~4 verification of \texttt{CS-J-FAIR-0049} (Algorithmic Fairness Catalog entry \texttt{OP-E1}), which resolves this question sharply for any finite set of groups $G$, positive class prior $P > 0$, and group negative-class masses $\{n_i\}_{i \in G}$ summing to $N = 1 - P$ with minimum negative mass $m = n_j = \min_{i \in G} n_i$.
+
+First, we establish an exact fixed-true-positive-rate reduction showing that for any receiver operating characteristic (ROC) model and any tolerance $\varepsilon \in [0, 1]$, optimal $\varepsilon$-relaxed equalized odds is attained by inflating each group's false positive rate minimally from its lower ROC boundary $a_i(t)$ to $\max(a_i(t), \max_k a_k(t) - \varepsilon)$. Second, by coupling a multiplicative true-positive-rate attenuation upper bound with an extremal single-group binary-score lower bound, we prove that the worst-case uniform accuracy cost $c$ across all ROC models is completely characterized by a one-dimensional scalar minimax inequality, which simplifies to the exact two-regime criterion: $c \ge 0$ and, for every $F \in [\varepsilon, 1]$ with $n_j F \le P$, either $(N - n_j)(F - \varepsilon) \le c$ or $(P - n_j F)(F - \varepsilon) \le c F$. Third, specializing to exact equalized odds ($\varepsilon = 0$), we obtain the exact closed-form minimax accuracy penalty $c^*(P, n, 0) = (N - n_j)\min(P, N)/N$, revealing a sharp phase transition at class balance $P = N = 1/2$ and demonstrating that the smallest negative-class group governs the worst-case population cost. All results are verified without custom axioms in Lean~4 via \texttt{lake comparator --paranoid}.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+\subsection{Background and Motivation}
+A central theme in algorithmic fairness for binary classification is understanding the quantitative relationship between competing group-fairness constraints and population classification accuracy. Early formalizations of statistical parity—often termed demographic parity—required the positive prediction rate to be identical across protected groups \cite{calders2009building,dwork2012fairness}. Because demographic parity can prohibit even a Bayes-optimal or perfect predictor whenever base rates differ across groups, Hardt, Price, and Srebro \cite{hardt2016equality} introduced two label-conditioned error-rate balance criteria: \emph{equalized odds} (EO), which requires both the true positive rate (TPR) and the false positive rate (FPR) to match across all protected groups, and its relaxation \emph{equal opportunity} (EOpp), which enforces TPR parity while leaving group-specific FPRs unconstrained.
+
+In practical high-stakes deployments—such as credit underwriting, medical triage, hiring, and pretrial risk assessment—the distinction between equal opportunity and equalized odds carries substantial operational consequences. Under equal opportunity, a classifier may satisfy TPR parity while subjecting one demographic group to a substantially higher false positive rate than another. Conversely, upgrading a classifier from equal opportunity to equalized odds (or to an $\varepsilon$-approximate equalized odds constraint bounding pairwise FPR gaps by $\varepsilon \in [0, 1]$) typically requires either sacrificing true positives across all groups or deliberately randomizing negative predictions to equalize false positive rates.
+
+Despite the foundational role of this hierarchy, the theoretical literature has largely approached the accuracy cost of fairness through three complementary lenses, each leaving a specific gap:
+\begin{enumerate}
+  \item \emph{Impossibility and incompatibility theorems.} Chouldechova \cite{chouldechova2017fair} and Kleinberg, Mullainathan, and Raghavan \cite{kleinberg2017inherent} proved that calibration within groups is incompatible with simultaneous TPR and FPR balance whenever group base rates differ and prediction is imperfect, while Pleiss et al.~\cite{pleiss2017fairness} showed that relaxing to a single error-rate constraint (such as FPR balance alone) restores compatibility with calibration via randomization.
+  \item \emph{Distribution-specific post-processing and cost-of-fairness bounds.} Hardt et al.~\cite{hardt2016equality} characterized the Bayes-optimal post-processing of a fixed score function as a linear program over the convex hull of group-specific ROC curves, and Corbett-Davies et al.~\cite{corbettdavies2017algorithmic} analyzed threshold rules maximizing immediate utility under group constraints. Menon and Williamson \cite{menon2018cost} derived information-theoretic bounds on the fairness--accuracy frontier using $f$-divergences and Bayes-optimal score distributions, and Agarwal et al.~\cite{agarwal2018reductions} reduced fair classification to a sequence of cost-sensitive learning problems.
+  \item \emph{Sample complexity and statistical estimation.} Woodworth et al.~\cite{woodworth2017learning} studied the statistical limitations of post-processing versus in-processing for learning equalized-odds predictors from finite samples.
+\end{enumerate}
+
+None of these results yielded an \emph{exact, distribution-free, worst-case population accuracy cost} quantifying the maximum additional misclassification loss incurred when tightening an equal-opportunity guarantee to an $\varepsilon$-relaxed or exact equalized-odds guarantee over \emph{all} achievable group-specific ROC models compatible with a fixed class prior $P$ and negative-class group proportions $\{n_i\}_{i \in G}$. Problem \texttt{CS-J-FAIR-0049} (Algorithmic Fairness Catalog entry \texttt{OP-E1}) asks precisely for this sharp characterization.
+
+\subsection{Comparison with Prior Literature}
+\Cref{tab:literature} situates the present result alongside the closest theoretical landmarks in the algorithmic fairness literature. Whereas prior work either fixes a particular score distribution (requiring numerical linear programming to evaluate the cost) or proves qualitative impossibility results, \texttt{CS-J-FAIR-0049} determines the exact minimax functional in closed form for arbitrary finite group partitions and arbitrary FPR parity tolerances $\varepsilon \in [0, 1]$.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative comparison of \texttt{CS-J-FAIR-0049} against foundational theoretical analyses of error-rate parity and the cost of fairness in binary classification.}
+\label{tab:literature}
+\small
+\begin{tabular}{@{}p{3.1cm}p{3.4cm}p{3.5cm}p{4.6cm}@{}}
+\toprule
+\textbf{Work} & \textbf{Fairness Criteria} & \textbf{Model / Scope} & \textbf{Exactness \& Main Output} \\
+\midrule
+Hardt et al.~\cite{hardt2016equality} & EOpp vs.\ EO (exact) & Fixed score; post-processing LP over group ROC hulls & Existence of Bayes-optimal post-processing; no closed-form worst-case cost across ROC models. \\
+Chouldechova~\cite{chouldechova2017fair}; Kleinberg et al.~\cite{kleinberg2017inherent} & Calibration vs.\ TPR \& FPR balance & General score distributions with unequal base rates & Qualitative impossibility when base rates differ and predictors are imperfect. \\
+Menon \& Williamson~\cite{menon2018cost} & Demographic parity, EOpp, EO & Population Bayes-optimal frontier via $f$-divergences & Distribution-dependent frontier bounds; not a sharp worst-case EOpp-to-EO gap. \\
+Corbett-Davies et al.~\cite{corbettdavies2017algorithmic} & Calibration, parity, FPR balance & Group-specific risk distributions; threshold policies & Utility-maximizing threshold structure; empirical cost evaluation. \\
+\textbf{\texttt{CS-J-FAIR-0049} (this report)} & \textbf{EOpp ($\varepsilon = 1$) to $\varepsilon$-EO and exact EO ($\varepsilon = 0$)} & \textbf{All ROC-feasible models over finite groups $G$ with prior $P$ and negative masses $n_i$} & \textbf{Exact fixed-TPR reduction, exact $\varepsilon$-uniform cost test, and closed-form minimax cost $(N - n_j)\min(P, N)/N$ (Lean~4 verified).} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Overview of Contributions}
+The verified solution to \texttt{CS-J-FAIR-0049} establishes three tight theorems simultaneously:
+\begin{enumerate}
+  \item \textbf{Exact Fixed-TPR Reduction.} For any ROC-feasible model $(R, a)$ and any FPR disparity tolerance $\varepsilon \in [0, 1]$, a population loss bound $b$ is attainable under equal opportunity plus $\varepsilon$-FPR parity if and only if there exist a shared TPR $t \in [0, 1]$ and an anchor group $k \in G$ attaining $\max_{i \in G} a_i(t)$ such that the minimal FPR inflation $f_i^* = \max(a_i(t), a_k(t) - \varepsilon)$ achieves loss at most $b$.
+  \item \textbf{Exact Uniform Cost Characterization for All $\varepsilon \in [0, 1]$.} A non-negative constant $c$ bounds the worst-case accuracy cost of tightening equal opportunity to $\varepsilon$-relaxed equalized odds uniformly across all ROC models if and only if $c \ge 0$ and, for every $F \in [\varepsilon, 1]$ satisfying $n_j F \le P$ (where $n_j = \min_{i \in G} n_i$ is the smallest negative-class group mass and $N = \sum_{i \in G} n_i$), at least one of two explicit inequalities holds:
+  \[
+    (N - n_j)(F - \varepsilon) \le c \qquad \text{or} \qquad (P - n_j F)(F - \varepsilon) \le c F.
+  \]
+  The first branch corresponds to holding the TPR fixed and inflating the other groups' FPRs; the second branch corresponds to attenuating the TPR by $u = \varepsilon / F$ just enough to eliminate FPR inflation entirely.
+  \item \textbf{Exact Closed-Form Price of Exact Equalized Odds ($\varepsilon = 0$).} When exact FPR parity is enforced, the uniform accuracy cost collapses to the closed-form minimax threshold
+  \[
+    c^*(P, n, 0) = (N - n_j) \cdot \frac{\min(P, N)}{N}
+    = \begin{cases}
+      \dfrac{N - n_j}{N}\, P, & \text{if } P \le N \;\text{(positive-scarce regime)}, \\[10pt]
+      N - n_j, & \text{if } P \ge N \;\text{(negative-scarce regime)}.
+    \end{cases}
+  \]
+\end{enumerate}
+
+A striking qualitative consequence of this formula is the \emph{minority-group amplification phenomenon}: the worst-case population accuracy cost is governed strictly by the \emph{smallest} negative-class mass $n_j = \min_{i \in G} n_i$. As $n_j \to 0$, the exact price approaches $\min(P, N)$—the full loss of collapsing to a constant predictor—because a vanishingly small group with an elevated lower ROC curve incurs negligible baseline loss under equal opportunity yet forces the entire complementary negative population of mass $N - n_j$ either to absorb massive false positive inflation or to forfeit true positives globally.
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+In this section, we present the exact mathematical definitions encoded in the Lean~4 module \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0049} and establish elementary structural lemmas used throughout the proof.
+
+\subsection{Population Mass Decomposition and ROC Feasibility}
+Let $G$ be a finite type (set) of demographic groups, equipped with a positive-class probability mass $P \in \R$ and a family of group-specific negative-class probability masses $n : G \to \R$. We assume
+\begin{equation}\label{eq:simplex}
+  P > 0, \qquad n_i > 0 \quad (\forall i \in G), \qquad P + \sum_{i \in G} n_i = 1,
+\end{equation}
+and we denote the total negative-class mass by
+\[
+  N := \sum_{i \in G} n_i = 1 - P > 0.
+\]
+We also fix an index $j \in G$ attaining the minimum negative-class mass:
+\begin{equation}\label{eq:min-group}
+  n_j \le n_i \qquad (\forall i \in G), \qquad m := n_j.
+\end{equation}
+Note that the existence of $j \in G$ implicitly witnesses that $G$ is nonempty.
+
+\begin{definition}[Unit Rate Interval]\label{def:rate}
+A real number $x \in \R$ is a valid rate, written $\rate(x)$, if $x \in [0, 1]$, i.e., $0 \le x$ and $x \le 1$.
+\end{definition}
+
+Rather than fixing an underlying probability space and measurable score functions, the formalization axiomatizes the achievable operating points of randomized classifiers directly in receiver operating characteristic (ROC) space. For each group $i \in G$, a relation $R_i(t, f)$ asserts that group $i$ can simultaneously realize true positive rate $t$ and false positive rate $f$, while $a_i(t)$ denotes the minimal achievable false positive rate for group $i$ at true positive rate $t$ (the lower ROC boundary).
+
+\begin{definition}[ROC-Feasible Model]\label{def:model}
+A pair $(R, a)$ with $R : G \to \R \to \R \to \mathrm{Prop}$ and $a : G \to \R \to \R$ satisfies $\model(R, a)$ if for every group $i \in G$ and every $t \in \R$ with $\rate(t)$, the following five properties hold:
+\begin{enumerate}
+  \item[\textup{(M1)}] \textbf{Non-negativity of lower boundary:} $0 \le a_i(t)$.
+  \item[\textup{(M2)}] \textbf{Chance-diagonal dominance:} $a_i(t) \le t$ (every group can do at least as well as random coin flipping at rate $t$).
+  \item[\textup{(M3)}] \textbf{Lower-envelope containment:} For all $f \in \R$, if $R_i(t, f)$ then $a_i(t) \le f \le 1$.
+  \item[\textup{(M4)}] \textbf{Upper-segment attainability (FPR inflation):} For all $f \in \R$, if $a_i(t) \le f \le t$, then $R_i(t, f)$ holds. Geometrically, mixing the optimal classifier at $(t, a_i(t))$ with an independent coin flip of rate $t$ (which lies at $(t, t)$ on the diagonal) realizes every false positive rate in $[a_i(t), t]$ without altering the true positive rate $t$.
+  \item[\textup{(M5)}] \textbf{Sub-homogeneity (TPR attenuation):} For all $u \in \R$ with $\rate(u)$,
+  \[
+    a_i(u t) \le u\, a_i(t).
+  \]
+  Geometrically, mixing a classifier at $(t, a_i(t))$ with the trivial all-negative classifier $(0, 0)$ with weight $u \in [0, 1]$ produces an operating point at $(ut, u a_i(t))$; hence the minimal achievable FPR at TPR $ut$ cannot exceed $u a_i(t)$.
+\end{enumerate}
+\end{definition}
+
+\begin{remark}[Generality of Axioms (M1)--(M5)]
+Every standard randomized classifier family derived from arbitrary measurable group-conditional score distributions satisfies \Cref{def:model}: the achievable ROC set for each group $i$ is a compact convex subset of $[0, 1]^2$ containing $(0, 0)$ and $(1, 1)$ (hence the entire diagonal $\{(t, t) : t \in [0, 1]\}$). Consequently, its lower boundary $a_i : [0, 1] \to [0, 1]$ is convex with $a_i(0) = 0$ and $a_i(t) \le t$, which immediately implies sub-homogeneity $a_i(ut) = a_i(u t + (1 - u)\cdot 0) \le u a_i(t) + (1 - u) a_i(0) = u a_i(t)$ as well as upper-segment attainability via convex combinations with $(t, t)$. Crucially, \Cref{def:model} does \emph{not} even require full convexity of $a_i$—only star-convexity toward the origin (M5) and toward the diagonal (M4).
+\end{remark}
+
+\subsection{Population Misclassification Loss, Feasibility, and Uniform Cost}
+
+\begin{definition}[Population Zero--One Loss]\label{def:loss}
+For a shared true positive rate $t \in \R$ and a vector of group false positive rates $f : G \to \R$, the population misclassification loss is
+\begin{equation}\label{eq:loss}
+  \loss(P, n, t, f) := P(1 - t) + \sum_{i \in G} n_i f_i.
+\end{equation}
+\end{definition}
+
+Because all groups share the same true positive rate $t$ under equal opportunity, the total false-negative probability across the entire population depends only on the aggregate positive mass $P = \sum_{i \in G} p_i$ via $\sum_{i \in G} p_i (1 - t) = P(1 - t)$, regardless of how the positive mass $P$ is distributed across groups! By contrast, the false-positive contribution $\sum_{i \in G} n_i f_i$ depends explicitly on the individual negative-class group masses $n_i$.
+
+\begin{definition}[$\varepsilon$-Relaxed Equalized Odds Feasibility]\label{def:feasible}
+Given $(P, n, R)$, an FPR-disparity tolerance $e \in \R$, and a loss upper bound $b \in \R$, we define $\feasible(P, n, R, e, b)$ to hold if there exist a shared TPR $t \in \R$ and a group FPR profile $f : G \to \R$ such that:
+\begin{enumerate}
+  \item $\rate(t)$,
+  \item $R_i(t, f_i)$ for every $i \in G$,
+  \item $f_i - f_k \le e$ for all $i, k \in G$ (equivalently, $\max_{i, k \in G} |f_i - f_k| \le e$), and
+  \item $\loss(P, n, t, f) \le b$.
+\end{enumerate}
+\end{definition}
+
+When $e = 1$, the disparity constraint $f_i - f_k \le 1$ is automatically satisfied by every valid profile $f_i \in [0, 1]$, so $\feasible(P, n, R, 1, b)$ captures \emph{exact equal opportunity} (EOpp). When $e = 0$, the constraint $f_i - f_k \le 0$ for all $i, k$ forces $f_i = f_k$ for all $i, k$, capturing \emph{exact equalized odds} (EO). Intermediate values $e \in (0, 1)$ interpolate smoothly between the two criteria.
+
+\begin{definition}[Uniform Accuracy Cost of Tightening EOpp to $e$-EO]\label{def:uniform-cost}
+A real number $c \in \R$ is an admissible uniform accuracy cost for tightening equal opportunity ($e = 1$) to $e$-relaxed equalized odds, written $\uniformCost(P, n, e, c)$, if for every ROC-feasible model $(R, a)$ satisfying $\model(R, a)$ and every loss threshold $b \in \R$,
+\[
+  \feasible(P, n, R, 1, b) \implies \feasible(P, n, R, e, b + c).
+\]
+\end{definition}
+
+\Cref{tab:notation} summarizes all mathematical symbols alongside their exact Lean~4 identifiers.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of notation and exact correspondence with Lean~4 definitions in \texttt{Boundless.Curated.CS\_J\_FAIR\_0049}.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}p{2.9cm}p{3.9cm}p{8.0cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Lean~4 Identifier} & \textbf{Mathematical Meaning} \\
+\midrule
+$G$ & \texttt{G : Type} & Finite set of demographic groups (\texttt{[Fintype G]}) \\
+$P$ & \texttt{P : $\R$} & Aggregate positive-class population mass ($P > 0$) \\
+$n_i$ & \texttt{n : G $\to$ $\R$} & Group-$i$ negative-class population mass ($n_i > 0$) \\
+$N$ & \texttt{$\sum$ i, n i} & Total negative-class mass ($N = 1 - P > 0$) \\
+$j, m$ & \texttt{j : G}, \texttt{n j} & Minimum negative-mass group ($n_j \le n_i$ for all $i \in G$) \\
+$\rate(x)$ & \texttt{rate x} & Unit interval membership $x \in [0, 1]$ \\
+$(R, a)$ & \texttt{R, a} & Achievable ROC relation $R_i(t, f)$ and lower boundary $a_i(t)$ \\
+$\loss(P, n, t, f)$ & \texttt{loss P n t f} & Misclassification loss $P(1 - t) + \sum_{i \in G} n_i f_i$ \\
+$e$ (or $\varepsilon$) & \texttt{e : $\R$} & Maximum allowed pairwise FPR disparity ($e \in [0, 1]$) \\
+$\feasible(P,n,R,e,b)$ & \texttt{feasible P n R e b} & Existence of $e$-EO classifier with loss $\le b$ \\
+$\uniformCost(P,n,e,c)$ & \texttt{uniformCost P n e c} & Worst-case additive accuracy penalty $c$ from EOpp to $e$-EO \\
+$\curve(P, N, m, e, c)$ & \texttt{Proof.curve P N m e c} & Scalar 1D minimax inequality characterizing $\uniformCost$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Elementary Structural Preliminaries}
+Before stating the main theorem, we record three basic algebraic identities that are isolated as standalone helper lemmas in the Lean~4 proof.
+
+\begin{proposition}[Basic Algebraic Preliminaries]\label{prop:prelims}
+Let $G$ be a finite set with $n_i > 0$ for all $i \in G$, and let $N = \sum_{i \in G} n_i$.
+\begin{enumerate}
+  \item[\textup{(a)}] \emph{Closure of unit rates under multiplication (\texttt{Proof.prod}):} If $\rate(x)$ and $\rate(y)$, then $\rate(xy)$.
+  \item[\textup{(b)}] \emph{Single-group mass dominance (\texttt{Proof.mass}):} For every $k \in G$, $n_k \le N$.
+  \item[\textup{(c)}] \emph{Two-value weighted-sum identity (\texttt{Proof.two}):} For any $k \in G$ and any $x, y \in \R$,
+  \begin{equation}\label{eq:two-sum}
+    \sum_{i \in G} n_i \cdot \bigl(\mathbf{1}_{i = k}\, x + \mathbf{1}_{i \neq k}\, y\bigr)
+    = n_k x + (N - n_k) y.
+  \end{equation}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (a), $x, y \ge 0$ implies $xy \ge 0$, and $x \le 1$, $y \in [0, 1]$ imply $xy \le 1 \cdot y \le 1$. For (b), since $n_i > 0$ for all $i \in G$, every term in $\sum_{i \in G} n_i$ is non-negative, so the single summand $n_k$ is at most the full sum $N$. For (c), rewrite each summand pointwise as
+\[
+  n_i \cdot (\text{if } i = k \text{ then } x \text{ else } y)
+  = (\text{if } i = k \text{ then } n_i (x - y) \text{ else } 0) + n_i y.
+\]
+Summing over $i \in G$ yields $n_k(x - y) + (\sum_{i \in G} n_i) y = n_k x + (N - n_k) y$.
+\end{proof}
+
+\subsection{Main Result}
+
+\Needspace{10\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-FAIR-0049}]\label{thm:main}
+Let $G$ be a finite set, let $P > 0$ and $n : G \to \R$ satisfy $n_i > 0$ for all $i \in G$ and $P + \sum_{i \in G} n_i = 1$, and let $j \in G$ satisfy $n_j \le n_i$ for all $i \in G$. Set $N := \sum_{i \in G} n_i$. Then all three of the following characterizations hold:
+\begin{enumerate}
+  \item[\textup{(i)}] \textbf{Exact Fixed-TPR Reduction.} For every $(R, a)$ satisfying $\model(R, a)$, every $e \in [0, 1]$, and every $b \in \R$,
+  \begin{align*}
+    \feasible(P, n, R, e, b) \iff{} & \exists t \in [0, 1],\; \exists k \in G,\; \bigl(\forall i \in G,\; a_i(t) \le a_k(t)\bigr) \\
+    & \qquad \wedge \loss\Bigl(P, n, t, i \mapsto \max\bigl(a_i(t),\, a_k(t) - e\bigr)\Bigr) \le b.
+  \end{align*}
+  \item[\textup{(ii)}] \textbf{Exact Uniform Cost Criterion for General $e \in [0, 1]$.} For every $e \in [0, 1]$ and every $c \in \R$,
+  \begin{align*}
+    \uniformCost(P, n, e, c) \iff{} & 0 \le c \;\wedge\; \forall F \in [e, 1],\; n_j F \le P \implies \\
+    & \qquad \Bigl((N - n_j)(F - e) \le c \;\vee\; (P - n_j F)(F - e) \le c F\Bigr).
+  \end{align*}
+  \item[\textup{(iii)}] \textbf{Exact Closed-Form Uniform Cost for Exact Equalized Odds ($e = 0$).} For every $c \in \R$,
+  \[
+    \uniformCost(P, n, 0, c) \iff (N - n_j) \cdot \frac{\min(P, N)}{N} \le c.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy, Technical Barriers, and Geometric Intuition}\label{sec:strategy}
+
+\subsection{Why Naive Post-Processing Bounds Are Loose}
+Suppose a classifier achieves equal opportunity at shared TPR $t \in [0, 1]$ with group FPRs $f_i \ge a_i(t)$ and total loss $b = P(1-t) + \sum_{i \in G} n_i f_i$. To enforce $e$-approximate FPR parity, two naive strategies immediately suggest themselves:
+\begin{itemize}
+  \item \textbf{Pure FPR inflation at fixed TPR $t$:} Keep $t$ unchanged and raise each group's FPR to $\max(a_i(t), a_k(t) - e)$, where $F = a_k(t) = \max_i a_i(t)$. The extra false-positive cost is at most $(N - n_k)(F - e) \le (N - n_j)(1 - e)$. While tight when $P \ge N$, this bound is strictly loose whenever $P < N$: for instance, when $P = 0.1$, $N = 0.9$, $n_j = 0.1$, and $e = 0$, pure inflation predicts a worst-case cost of $0.8$, whereas simply switching to the all-negative predictor ($t = 0$, $f \equiv 0$) incurs loss $P = 0.1$, capping the true worst-case cost at $(0.8/0.9) \times 0.1 = 0.0889$—nearly an order of magnitude smaller!
+  \item \textbf{Global thresholding to $(0, 0)$:} Conversely, collapsing to the trivial predictor $(0, 0)$ caps the excess loss at $P - n_j F$, which is loose whenever $F$ is small (so inflating FPRs is far cheaper than abandoning all true positives).
+\end{itemize}
+The sharp characterization emerges only when we optimize \emph{jointly} over the multiplicative TPR attenuation factor $u \in [0, 1]$ (scaling $t \mapsto ut$) and the resulting minimal FPR inflation at TPR $ut$.
+
+\subsection{The One-Dimensional Minimax Hub (\texttt{curve})}
+The architectural centerpiece of the proof is a single one-dimensional scalar predicate $\curve(P, N, m, e, c)$ (with $m = n_j$):
+\begin{equation}\label{eq:curve-def}
+  \begin{aligned}
+  \curve(P, N, m, e, c) :\iff{} & \forall F \in [0, 1],\; \exists u \in [0, 1], \\
+  & P(1 - u) + m(u F) + (N - m)\max(0, u F - e) \le m F + c.
+  \end{aligned}
+\end{equation}
+The proof splits cleanly into two orthogonal halves, visualized in \Cref{fig:dependency}:
+\begin{enumerate}
+  \item \textbf{Functional-to-Scalar Equivalence:} We prove $\uniformCost(P, n, e, c) \iff \curve(P, N, n_j, e, c)$.
+  \begin{itemize}
+    \item \emph{Upper bound (\texttt{uniformUp}):} Starting from any EOpp-feasible point $(t, f)$ of any ROC model $(R, a)$ with anchor $F = \max_i a_i(t)$, we attenuate the TPR to $ut$ using the $u \in [0, 1]$ supplied by $\curve$ at $F$. Sub-homogeneity (M5) guarantees $a_i(ut) \le u a_i(t) \le u f_i$ and $a_\ell(ut) \le uF$. Combining the baseline loss bound $b \ge n_j F$ (with weight $1 - u \ge 0$) and $b \ge P(1-t) + \sum_i n_i f_i$ (with weight $u \ge 0$) eliminates all model-specific details $(t, f, a_i)$ and leaves exactly the inequality in \eqref{eq:curve-def}.
+    \item \emph{Lower bound (\texttt{uniformLo}):} Conversely, for any $F \in [0, 1]$, we instantiate a concrete \emph{single-group binary-score model} $\binary(z)$ in which positives always score $1$, negatives in the smallest group $j$ score $1$ with probability $F$, and negatives in every other group $i \neq j$ always score $0$. Under EOpp, thresholding at score $1$ yields $t = 1$ and baseline loss $m F = n_j F$. Under $e$-EO, any feasible classifier with TPR $u$ must incur $f_j \ge uF$ and $f_i \ge \max(0, uF - e)$ for $i \neq j$, recovering the left-hand side of \eqref{eq:curve-def} identically.
+  \end{itemize}
+  \item \textbf{Closed-Form Analysis of \texttt{curve}:} For fixed $F \in [0, 1]$, the left-hand side of \eqref{eq:curve-def},
+  \[
+    g_F(u) := P(1 - u) + m u F + (N - m)\max(0, u F - e),
+  \]
+  is a continuous, \emph{piecewise-linear} function of $u \in [0, 1]$ with slope $m F - P$ on $[0, \min(1, e/F)]$ and slope $N F - P$ on $[\min(1, e/F), 1]$. Because a continuous piecewise-linear function on a compact interval attains its minimum at an endpoint or a breakpoint, $\min_{u \in [0, 1]} g_F(u)$ is always attained at one of the three points $u \in \{0, e/F, 1\}$ (illustrated in \Cref{fig:piecewise}). Evaluating $g_F(u) - mF$ at these three points yields \texttt{test} for general $e \in [0, 1]$, and setting $e = 0$ collapses the breakpoint $e/F$ into $0$, yielding \texttt{strictPrice}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=linkblue, rounded corners=3pt, fill=linkblue!5, align=center, font=\small, inner sep=6pt, minimum width=3.2cm},
+  hub/.style={draw=linkblue, thick, rounded corners=3pt, fill=linkblue!14, align=center, font=\small\bfseries, inner sep=7pt, minimum width=4.2cm},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, draw=linkblue}
+]
+  \node[box] (fixed) at (0, 2.4) {\texttt{fixed}\\Fixed-TPR Reduction\\(Part (i))};
+  \node[box] (bin)   at (5.2, 2.4) {\texttt{binaryModel}\\Binary-Score ROC\\Adversary};
+  \node[box] (up)    at (0, 0.7) {\texttt{uniformUp}\\Attenuation Upper Bound\\(\texttt{curve} $\Rightarrow$ \texttt{uniformCost})};
+  \node[box] (lo)    at (5.2, 0.7) {\texttt{uniformLo}\\Adversary Lower Bound\\(\texttt{uniformCost} $\Rightarrow$ \texttt{curve})};
+  \node[hub] (hub)   at (2.6, -1.1) {Equivalence Hub:\\$\uniformCost(P,n,e,c) \iff \curve(P,N,n_j,e,c)$};
+  \node[box] (test)  at (0, -2.9) {\texttt{test}\\Piecewise-Linear Test\\(Part (ii), general $e$)};
+  \node[box] (strict) at (5.2, -2.9) {\texttt{strictPrice}\\Closed-Form Minimax\\(Part (iii), $e = 0$)};
+
+  \draw[arr] (fixed) -- (up);
+  \draw[arr] (bin) -- (lo);
+  \draw[arr] (up) -- (hub);
+  \draw[arr] (lo) -- (hub);
+  \draw[arr] (hub) -- (test);
+  \draw[arr] (hub) -- (strict);
+\end{tikzpicture}
+\caption{Logical dependency graph of the proof of \Cref{thm:main} and its Lean~4 formalization in \texttt{Boundless.Curated.CS\_J\_FAIR\_0049.Proof}.}
+\label{fig:dependency}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % Axes
+  \draw[-{Stealth[length=2.2mm]}, thick] (0,0) -- (6.6,0) node[right, font=\small] {$u \in [0, 1]$};
+  \draw[-{Stealth[length=2.2mm]}, thick] (0,0) -- (0,3.8) node[above, font=\small] {$g_F(u) - mF$};
+
+  % Ticks on u-axis
+  \draw (0,0.08) -- (0,-0.08) node[below, font=\footnotesize] {$0$};
+  \draw (2.6,0.08) -- (2.6,-0.08) node[below, font=\footnotesize] {$u = e/F$};
+  \draw (5.8,0.08) -- (5.8,-0.08) node[below, font=\footnotesize] {$1$};
+  \draw[dashed, gray!60] (2.6,0) -- (2.6,3.4);
+  \draw[dashed, gray!60] (5.8,0) -- (5.8,3.4);
+
+  % Case A: NF <= P (both slopes <= 0, minimum at u = 1)
+  \draw[thick, linkblue] (0,3.1) -- (2.6,1.65) -- (5.8,0.95) node[right, font=\footnotesize, text=linkblue] {$N F \le P$: min at $u = 1$};
+  \fill[linkblue] (5.8,0.95) circle (2.2pt);
+
+  % Case B: mF <= P < NF (negative slope then positive slope, minimum at kink u = e/F)
+  \draw[thick, red!70!black] (0,2.5) -- (2.6,1.15) -- (5.8,2.65) node[right, font=\footnotesize, text=red!70!black] {$m F \le P < N F$: min at $u = e/F$};
+  \fill[red!70!black] (2.6,1.15) circle (2.2pt);
+
+  % Case C: P < mF (both slopes > 0, minimum at u = 0, negative excess)
+  \draw[thick, green!45!black, dashed] (0,0.35) -- (2.6,1.5) -- (5.8,3.25) node[right, font=\footnotesize, text=green!45!black] {$P < m F$: min at $u = 0$};
+  \fill[green!45!black] (0,0.35) circle (2.2pt);
+\end{tikzpicture}
+\caption{Qualitative regimes of the piecewise-linear excess-loss function $g_F(u) - mF$ for $F \in (e, 1]$. When $mF \le P$, the minimum over $u \in [0, 1]$ is achieved at $u = 1$ (value $(N-m)(F-e)$) if $NF \le P$, and at the kink $u = e/F$ (value $(P - mF)(F-e)/F$) if $mF \le P < NF$. When $P < mF$, the minimum occurs at $u = 0$ with value $P - mF < 0 \le c$.}
+\label{fig:piecewise}
+\end{figure}
+
+\section{Detailed Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+We now present a complete, self-contained proof of \Cref{thm:main}, decomposed into five lemmas mirroring the exact structure of the machine-checked proof.
+
+\subsection{Fixed-TPR Optimal Inflation Reduction}\label{subsec:fixed}
+
+\begin{lemma}[Fixed-TPR Reduction; Lean: \texttt{Proof.fixed}]\label{lem:fixed}
+Assume $G$ is nonempty, $n_i > 0$ for all $i \in G$, $\model(R, a)$ holds, and $\rate(e)$ holds. Then for every $b \in \R$,
+\begin{align*}
+  \feasible(P, n, R, e, b) \iff{} & \exists t \in [0, 1],\; \exists k \in G,\; \bigl(\forall i \in G,\; a_i(t) \le a_k(t)\bigr) \\
+  & \qquad \wedge \loss\Bigl(P, n, t, i \mapsto \max\bigl(a_i(t),\, a_k(t) - e\bigr)\Bigr) \le b.
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+\textbf{($\Rightarrow$) Necessity.} Suppose $\feasible(P, n, R, e, b)$ holds. By \Cref{def:feasible}, there exist $t \in [0, 1]$ and $f : G \to \R$ such that $R_i(t, f_i)$ for all $i \in G$, $f_i - f_\ell \le e$ for all $i, \ell \in G$, and $\loss(P, n, t, f) \le b$. Because $G$ is finite and nonempty, the function $i \mapsto a_i(t)$ attains its maximum on $G$ at some group $k \in G$, so $a_i(t) \le a_k(t)$ for all $i \in G$.
+
+By axiom (M3) of $\model(R, a)$, every $i \in G$ satisfies $a_i(t) \le f_i$. In particular, for any $i \in G$, combining $a_k(t) \le f_k$ with the parity constraint $f_k - f_i \le e$ yields
+\[
+  a_k(t) - e \le f_k - e \le f_i.
+\]
+Hence $\max(a_i(t), a_k(t) - e) \le f_i$ for every $i \in G$. Since $n_i > 0$, multiplying by $n_i$ and summing over $i \in G$ gives
+\begin{align*}
+  \loss\bigl(P, n, t, i \mapsto \max(a_i(t), a_k(t) - e)\bigr)
+  &= P(1 - t) + \sum_{i \in G} n_i \max(a_i(t), a_k(t) - e) \\
+  &\le P(1 - t) + \sum_{i \in G} n_i f_i
+  = \loss(P, n, t, f) \le b.
+\end{align*}
+
+\textbf{($\Leftarrow$) Sufficiency.} Conversely, suppose there exist $t \in [0, 1]$ and $k \in G$ with $a_i(t) \le a_k(t)$ for all $i \in G$ such that $f^*_i := \max(a_i(t), a_k(t) - e)$ satisfies $\loss(P, n, t, f^*) \le b$. We verify that $(t, f^*)$ witnesses $\feasible(P, n, R, e, b)$:
+\begin{enumerate}
+  \item \emph{ROC achievability $R_i(t, f^*_i)$:} Clearly $a_i(t) \le f^*_i$. Moreover, by axiom (M2), $a_i(t) \le t$ and $a_k(t) \le t$; since $e \ge 0$, we also have $a_k(t) - e \le a_k(t) \le t$. Thus $a_i(t) \le f^*_i \le t$, so axiom (M4) implies $R_i(t, f^*_i)$ for every $i \in G$.
+  \item \emph{Pairwise FPR disparity $f^*_i - f^*_\ell \le e$:} For any $i, \ell \in G$, since $a_i(t) \le a_k(t)$ and $e \ge 0$, we have $f^*_i = \max(a_i(t), a_k(t) - e) \le a_k(t)$. At the same time, $f^*_\ell \ge a_k(t) - e$. Subtracting gives
+  \[
+    f^*_i - f^*_\ell \le a_k(t) - (a_k(t) - e) = e.
+  \]
+\end{enumerate}
+Since $\loss(P, n, t, f^*) \le b$ by hypothesis, $\feasible(P, n, R, e, b)$ holds.
+\end{proof}
+
+\subsection{Equivalence Between Uniform Cost and the Scalar Minimax Curve}\label{subsec:curve-equiv}
+
+Recall from \eqref{eq:curve-def} that for $P, N, m, e, c \in \R$,
+\[
+  \begin{aligned}
+  \curve(P, N, m, e, c) :\iff{} & \forall F \in [0, 1],\; \exists u \in [0, 1], \\
+  & P(1 - u) + m(u F) + (N - m)\max(0, u F - e) \le m F + c.
+  \end{aligned}
+\]
+We prove that $\uniformCost(P, n, e, c)$ is equivalent to $\curve(P, N, n_j, e, c)$ in two steps: sufficiency via multiplicative TPR attenuation (\Cref{lem:uniformUp}) and necessity via the single-group binary-score adversary (\Cref{lem:binaryModel,lem:uniformLo}).
+
+\begin{lemma}[Sufficiency of the Scalar Curve; Lean: \texttt{Proof.uniformUp}]\label{lem:uniformUp}
+Assume $P > 0$, $n_i > 0$ for all $i \in G$, $n_j \le n_i$ for all $i \in G$, and $\rate(e)$. If $\curve(P, N, n_j, e, c)$ holds (with $N = \sum_{i \in G} n_i$), then $\uniformCost(P, n, e, c)$ holds.
+\end{lemma}
+
+\begin{proof}
+Fix any $(R, a)$ satisfying $\model(R, a)$ and any $b \in \R$ such that $\feasible(P, n, R, 1, b)$ holds. By \Cref{def:feasible}, there exist $t \in [0, 1]$ and $f : G \to \R$ such that $R_i(t, f_i)$ for all $i \in G$ and
+\begin{equation}\label{eq:up-hb}
+  P(1 - t) + \sum_{i \in G} n_i f_i \le b.
+\end{equation}
+Since $j \in G$ witnesses that $G$ is nonempty, pick $k \in G$ maximizing $i \mapsto a_i(t)$ over $G$, and set $F := a_k(t)$. By (M1) and (M2) together with $t \le 1$, we have $0 \le a_k(t) \le t \le 1$, so $\rate(F)$.
+
+By (M3), $a_i(t) \le f_i$ for every $i \in G$, and by (M1), $0 \le a_i(t) \le f_i$. Because $n_j \le n_k$, $F = a_k(t) \le f_k$, $P(1 - t) \ge 0$, and every term $n_i f_i \ge 0$, we obtain the key baseline lower bound
+\begin{equation}\label{eq:up-h1}
+  n_j F \le n_k f_k \le \sum_{i \in G} n_i f_i \le P(1 - t) + \sum_{i \in G} n_i f_i \le b.
+\end{equation}
+Applying $\curve(P, N, n_j, e, c)$ to $F \in [0, 1]$ yields an attenuation factor $u \in [0, 1]$ such that, setting $v := \max(0, u F - e) \ge 0$,
+\begin{equation}\label{eq:up-hc}
+  P(1 - u) + n_j (u F) + (N - n_j) v \le n_j F + c.
+\end{equation}
+By \Cref{prop:prelims}(a), $u t \in [0, 1]$. Let $\ell \in G$ maximize $i \mapsto a_i(u t)$ over $G$. By \Cref{lem:fixed}, to prove $\feasible(P, n, R, e, b + c)$ it suffices to show
+\begin{equation}\label{eq:up-goal}
+  P(1 - u t) + \sum_{i \in G} n_i \max\bigl(a_i(u t),\, a_\ell(u t) - e\bigr) \le b + c.
+\end{equation}
+By sub-homogeneity (M5) and the maximality of $k$ at $t$,
+\[
+  a_\ell(u t) \le u\, a_\ell(t) \le u\, a_k(t) = u F.
+\]
+We now bound each summand $\max(a_i(u t), a_\ell(u t) - e)$ pointwise by $u f_i + v \cdot \mathbf{1}_{i \neq k}$:
+\begin{itemize}
+  \item First, by (M5) and $a_i(t) \le f_i$, $a_i(u t) \le u a_i(t) \le u f_i \le u f_i + v \cdot \mathbf{1}_{i \neq k}$ because $v \ge 0$.
+  \item Second, if $i = k$, then since $e \ge 0$ and $F = a_k(t) \le f_k$,
+  \[
+    a_\ell(u t) - e \le a_\ell(u t) \le u F \le u f_k = u f_k + 0.
+  \]
+  If instead $i \neq k$, then $a_\ell(u t) - e \le u F - e \le \max(0, u F - e) = v \le u f_i + v$ since $u \ge 0$ and $f_i \ge 0$.
+\end{itemize}
+Multiplying this pointwise bound by $n_i > 0$, summing over $i \in G$, and applying \Cref{prop:prelims}(c) (\texttt{Proof.two}) gives
+\begin{align}
+  \sum_{i \in G} n_i \max\bigl(a_i(u t),\, a_\ell(u t) - e\bigr)
+  &\le u \sum_{i \in G} n_i f_i + (N - n_k) v \nonumber \\
+  &\le u \sum_{i \in G} n_i f_i + (N - n_j) v, \label{eq:up-lift}
+\end{align}
+where the final step uses $n_j \le n_k$ and $v \ge 0$ so that $(N - n_k) v \le (N - n_j) v$.
+
+Finally, observe the algebraic identity $P(1 - u t) = P(1 - u) + u P(1 - t)$. Adding $P(1 - u t)$ to \eqref{eq:up-lift} and combining \eqref{eq:up-hb} (multiplied by $u \ge 0$), \eqref{eq:up-h1} (multiplied by $1 - u \ge 0$), and \eqref{eq:up-hc} yields
+\begin{align*}
+  P(1 - u t) + \sum_{i \in G} n_i \max\bigl(a_i(u t),\, a_\ell(u t) - e\bigr)
+  &\le P(1 - u) + u\Bigl(P(1 - t) + \sum_{i \in G} n_i f_i\Bigr) + (N - n_j) v \\
+  &\le P(1 - u) + u b + (N - n_j) v \\
+  &= u b + \bigl(P(1 - u) + n_j (u F) + (N - n_j) v\bigr) - n_j u F \\
+  &\le u b + (n_j F + c) - n_j u F \\
+  &= u b + (1 - u)(n_j F) + c \\
+  &\le u b + (1 - u) b + c = b + c.
+\end{align*}
+This establishes \eqref{eq:up-goal} and completes the proof of $\uniformCost(P, n, e, c)$.
+\end{proof}
+
+To prove the converse, we construct an explicit family of binary-score classifiers.
+
+\begin{definition}[Binary-Score ROC Model; Lean: \texttt{Proof.binary}]\label{def:binary}
+Given a vector of noise probabilities $z : G \to \R$, define the relation $\binary(z) : G \to \R \to \R \to \mathrm{Prop}$ by
+\[
+  \binary(z)_i(t, f) :\iff \exists v \in [0, 1],\; f = t z_i + (1 - z_i) v.
+\]
+Intuitively, every positive example receives score $1$, while a negative example in group $i$ receives score $1$ with probability $z_i$ and score $0$ with probability $1 - z_i$. A randomized classifier that predicts positive with probability $t$ on score $1$ and with probability $v$ on score $0$ attains TPR $t$ and FPR $t z_i + (1 - z_i) v$ on group $i$.
+\end{definition}
+
+\begin{lemma}[Validity of the Binary-Score Model; Lean: \texttt{Proof.binaryModel}]\label{lem:binaryModel}
+If $\rate(z_i)$ holds for every $i \in G$, then $\model(\binary(z), (i, t) \mapsto t z_i)$ holds.
+\end{lemma}
+
+\begin{proof}
+Fix $i \in G$ and $t \in [0, 1]$, and note $0 \le z_i \le 1$.
+\begin{itemize}
+  \item \textup{(M1) \& (M2):} Since $t \ge 0$ and $0 \le z_i \le 1$, we have $0 \le t z_i \le t$.
+  \item \textup{(M3):} If $f = t z_i + (1 - z_i) v$ with $v \in [0, 1]$, then $(1 - z_i) v \ge 0$ gives $t z_i \le f$, while $t \le 1$ and $v \le 1$ give $f \le 1 \cdot z_i + (1 - z_i) \cdot 1 = 1$.
+  \item \textup{(M4):} Suppose $t z_i \le f \le t$. If $z_i = 1$, then $t \le f \le t$ forces $f = t = t \cdot 1 + 0 \cdot 0$, witnessed by $v = 0 \in [0, 1]$. If $z_i < 1$, then $1 - z_i > 0$, so setting
+  \[
+    v := \frac{f - t z_i}{1 - z_i}
+  \]
+  gives $v \ge 0$ (since $f \ge t z_i$), $v \le \frac{t - t z_i}{1 - z_i} = t \le 1$ (since $f \le t$), and $t z_i + (1 - z_i) v = f$.
+  \item \textup{(M5):} For any $u \in [0, 1]$, $(u t) z_i = u (t z_i)$, so sub-homogeneity holds with equality. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Necessity of the Scalar Curve; Lean: \texttt{Proof.uniformLo}]\label{lem:uniformLo}
+Assume $n_i > 0$ for all $i \in G$, and fix any $j \in G$. If $\uniformCost(P, n, e, c)$ holds, then $\curve(P, N, n_j, e, c)$ holds.
+\end{lemma}
+
+\begin{proof}
+Fix any $F \in [0, 1]$, and define the single-group noise vector $z : G \to \R$ by
+\[
+  z_i := \begin{cases} F, & i = j, \\ 0, & i \neq j. \end{cases}
+\]
+Clearly $\rate(z_i)$ holds for every $i \in G$, so by \Cref{lem:binaryModel}, $\model(\binary(z), (i, t) \mapsto t z_i)$ holds.
+
+First, we claim $\feasible(P, n, \binary(z), 1, n_j F)$. Indeed, choose $t = 1 \in [0, 1]$ and $f_i = z_i$ for all $i \in G$:
+\begin{itemize}
+  \item $\binary(z)_i(1, z_i)$ is witnessed by $v = 0 \in [0, 1]$ since $1 \cdot z_i + (1 - z_i) \cdot 0 = z_i$;
+  \item $f_i - f_k = z_i - z_k \le 1 - 0 = 1$ for all $i, k \in G$;
+  \item by \Cref{prop:prelims}(c), $\loss(P, n, 1, z) = P(1 - 1) + \sum_{i \in G} n_i z_i = n_j F + (N - n_j) \cdot 0 = n_j F$.
+\end{itemize}
+Applying $\uniformCost(P, n, e, c)$ to this model and $b = n_j F$ yields $\feasible(P, n, \binary(z), e, n_j F + c)$. Hence there exist $u \in [0, 1]$ and $f : G \to \R$ such that $\binary(z)_i(u, f_i)$ for all $i \in G$, $f_j - f_i \le e$ for all $i \in G$, and
+\begin{equation}\label{eq:lo-h}
+  P(1 - u) + \sum_{i \in G} n_i f_i \le n_j F + c.
+\end{equation}
+By (M3) for $\binary(z)$, every $i \in G$ satisfies $u z_i \le f_i$. In particular, for $i = j$ we have $u F \le f_j$, and for every $i \neq j$ we have both $0 = u z_i \le f_i$ and $u F - e \le f_j - e \le f_i$, whence $\max(0, u F - e) \le f_i$. Weighting by $n_i > 0$, summing over $i \in G$, and invoking \Cref{prop:prelims}(c) gives
+\[
+  n_j (u F) + (N - n_j) \max(0, u F - e) \le \sum_{i \in G} n_i f_i.
+\]
+Combining this with \eqref{eq:lo-h} yields $P(1 - u) + n_j (u F) + (N - n_j) \max(0, u F - e) \le n_j F + c$. As $F \in [0, 1]$ was arbitrary, $\curve(P, N, n_j, e, c)$ holds.
+\end{proof}
+
+\subsection{Exact Characterization for General Tolerance \texorpdfstring{$e \in [0, 1]$}{e in [0, 1]}}\label{subsec:test}
+
+\begin{lemma}[Piecewise-Linear Criterion for General $e$; Lean: \texttt{Proof.test}]\label{lem:test}
+Assume $P > 0$, $m \le N$, and $\rate(e)$. Then for every $c \in \R$,
+\begin{align*}
+  \curve(P, N, m, e, c) \iff{} & 0 \le c \;\wedge\; \forall F \in [e, 1],\; m F \le P \implies \\
+  & \qquad \Bigl((N - m)(F - e) \le c \;\vee\; (P - m F)(F - e) \le c F\Bigr).
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+\textbf{($\Rightarrow$) Necessity.} Assume $\curve(P, N, m, e, c)$ holds.
+\begin{enumerate}
+  \item \emph{Non-negativity $0 \le c$:} Instantiate $\curve$ at $F = 0 \in [0, 1]$ to obtain $u \in [0, 1]$ with
+  \[
+    P(1 - u) + (N - m)\max(0, -e) \le c.
+  \]
+  Since $P > 0$, $1 - u \ge 0$, $N - m \ge 0$, and $\max(0, -e) \ge 0$, the left-hand side is non-negative, hence $0 \le c$.
+
+  \item \emph{Two-regime disjunction:} Fix $F \in [e, 1]$ with $m F \le P$. Since $e \ge 0$, we have $F \in [0, 1]$, so $\curve$ provides $u \in [0, 1]$ satisfying
+  \begin{equation}\label{eq:test-base}
+    P(1 - u) + m(u F) + (N - m)\max(0, u F - e) \le m F + c.
+  \end{equation}
+  We split on the sign of $P - N F$:
+  \begin{itemize}
+    \item \emph{Case 1: $N F \le P$.} Using $\max(0, u F - e) \ge u F - e$ and $N - m \ge 0$ in \eqref{eq:test-base} gives
+    \[
+      P(1 - u) + m u F + (N - m)(u F - e) \le m F + c.
+    \]
+    Simplifying the left-hand side yields
+    \[
+      (P - N F)(1 - u) + (N - m)(F - e) + m F \le m F + c.
+    \]
+    Since $P - N F \ge 0$ and $1 - u \ge 0$, dropping $(P - N F)(1 - u) \ge 0$ and cancelling $m F$ yields $(N - m)(F - e) \le c$, establishing the left disjunct.
+
+    \item \emph{Case 2: $N F \ge P$.} Multiply \eqref{eq:test-base} by $F \ge 0$:
+    \begin{equation}\label{eq:test-mulF}
+      F \cdot P(1 - u) + m u F^2 + (N - m) F \max(0, u F - e) \le m F^2 + c F.
+    \end{equation}
+    We consider two subcases for $u F$ relative to $e$:
+    \begin{itemize}
+      \item \emph{Subcase 2a: $u F \le e$.} Using $\max(0, u F - e) \ge 0$ and $N - m \ge 0$ in \eqref{eq:test-mulF} gives
+      \[
+        F P(1 - u) + m u F^2 \le m F^2 + c F.
+      \]
+      Rearranging the left-hand side minus $m F^2$ yields the exact factorization
+      \[
+        F P(1 - u) - m F^2(1 - u) = (P - m F)(F - u F) = (P - m F)(F - e) + (P - m F)(e - u F).
+      \]
+      Because $P - m F \ge 0$ and $e - u F \ge 0$, we conclude $(P - m F)(F - e) \le c F$.
+
+      \item \emph{Subcase 2b: $u F \ge e$.} Then $\max(0, u F - e) = u F - e$, and \eqref{eq:test-mulF} becomes
+      \[
+        F P(1 - u) + m u F^2 + (N - m) F (u F - e) \le m F^2 + c F.
+      \]
+      Regrouping the terms in $(u F - e)$ produces the exact algebraic identity
+      \begin{align*}
+        &F P(1 - u) + m u F^2 + (N - m) F (u F - e) - m F^2 \\
+        &\qquad = (P - m F)(F - e) + (N F - P)(u F - e).
+      \end{align*}
+      Indeed, expanding the right-hand side gives $P F - P e - m F^2 + m F e + N u F^2 - N F e - P u F + P e = F P(1 - u) + N u F^2 - m F^2 - (N - m) F e$, which matches the left-hand side term for term! Since $N F - P \ge 0$ and $u F - e \ge 0$, dropping $(N F - P)(u F - e) \ge 0$ yields $(P - m F)(F - e) \le c F$, establishing the right disjunct.
+    \end{itemize}
+  \end{itemize}
+\end{enumerate}
+
+\textbf{($\Leftarrow$) Sufficiency.} Assume $c \ge 0$ and the disjunction holds for all $F \in [e, 1]$ with $m F \le P$. Fix an arbitrary $F \in [0, 1]$; we construct an explicit attenuator $u \in [0, 1]$ satisfying \eqref{eq:test-base}:
+\begin{enumerate}
+  \item \emph{If $F \le e$:} Choose $u = 1$. Then $\max(0, F - e) = 0$, so the left-hand side is $0 + m F + 0 = m F \le m F + c$ since $c \ge 0$.
+  \item \emph{If $F > e$ and $P \le m F$:} Choose $u = 0$. Since $e \ge 0$, $\max(0, -e) = 0$, so the left-hand side is $P \le m F \le m F + c$.
+  \item \emph{If $F \ge e$ and $m F \le P$:} By hypothesis, one of the two disjuncts holds.
+  \begin{itemize}
+    \item If $(N - m)(F - e) \le c$, choose $u = 1$. Since $F \ge e$, $\max(0, F - e) = F - e$, and the left-hand side equals $m F + (N - m)(F - e) \le m F + c$.
+    \item If $(P - m F)(F - e) \le c F$, observe that if $F = 0$, then $e \le F = 0$ forces $e = 0$ and $u = 1$ gives $0 \le c$. Otherwise $F > 0$; choose the exact kink attenuator
+    \[
+      u := \frac{e}{F} \in [0, 1] \qquad (\text{since } 0 \le e \le F).
+    \]
+    At $u = e/F$, we have $u F - e = 0$, so $\max(0, u F - e) = 0$ and the left-hand side evaluates to
+    \[
+      P\Bigl(1 - \frac{e}{F}\Bigr) + m e
+      = m F + \frac{(P - m F)(F - e)}{F} \le m F + c.
+    \]
+  \end{itemize}
+\end{enumerate}
+In every case, an admissible $u \in [0, 1]$ exists, proving $\curve(P, N, m, e, c)$.
+\end{proof}
+
+\subsection{Exact Closed-Form Uniform Cost for Exact Equalized Odds (\texorpdfstring{$e = 0$}{e = 0})}\label{subsec:strict}
+
+\begin{lemma}[Closed-Form Exact Equalized Odds Price; Lean: \texttt{Proof.strictPrice}]\label{lem:strictPrice}
+Assume $P > 0$, $N > 0$, $m > 0$, and $m \le N$. Then for every $c \in \R$,
+\[
+  \curve(P, N, m, 0, c) \iff (N - m) \cdot \frac{\min(P, N)}{N} \le c.
+\]
+\end{lemma}
+
+\begin{proof}
+Define the critical adversarial rate
+\[
+  v^* := \frac{\min(P, N)}{N}.
+\]
+Because $P > 0$ and $N > 0$, we have $0 < \min(P, N) \le N$, so $v^* \in [0, 1]$ (i.e., $\rate(v^*)$). Moreover, $N v^* = \min(P, N) \le P$.
+
+\textbf{($\Rightarrow$) Necessity.} Assume $\curve(P, N, m, 0, c)$ holds. Instantiate $\curve$ at $F = v^* \in [0, 1]$ to obtain $u \in [0, 1]$ such that
+\[
+  P(1 - u) + m u v^* + (N - m)\max(0, u v^*) \le m v^* + c.
+\]
+Since $u v^* \ge 0$, we have $\max(0, u v^*) = u v^*$, so the left-hand side simplifies to
+\[
+  P(1 - u) + N u v^* = (P - N v^*)(1 - u) + N v^* = (P - N v^*)(1 - u) + m v^* + (N - m) v^*.
+\]
+Because $P - N v^* \ge 0$ and $1 - u \ge 0$, dropping $(P - N v^*)(1 - u) \ge 0$ and subtracting $m v^*$ from both sides yields $(N - m) v^* \le c$.
+
+\textbf{($\Leftarrow$) Sufficiency.} Assume $(N - m) v^* \le c$, and fix an arbitrary $F \in [0, 1]$. We consider three exhaustive cases:
+\begin{enumerate}
+  \item \emph{Case 1: $F \le v^*$.} Choose $u = 1$. Then $\max(0, F) = F$, and since $N - m \ge 0$,
+  \[
+    P(1 - 1) + m F + (N - m) F = m F + (N - m) F \le m F + (N - m) v^* \le m F + c.
+  \]
+  \item \emph{Case 2: $F \ge v^*$ and $P \le N$.} Choose $u = 0$. Since $P \le N$, we have $N v^* = \min(P, N) = P$, and hence
+  \[
+    P = N v^* = m v^* + (N - m) v^* \le m F + c,
+  \]
+  where we used $m > 0$ and $v^* \le F$ to bound $m v^* \le m F$. Thus $P(1 - 0) + 0 + 0 \le m F + c$.
+  \item \emph{Case 3: $F \ge v^*$ and $P \ge N$.} Then $\min(P, N) = N$, so $v^* = N/N = 1$ and the hypothesis reads $N - m \le c$. Choose $u = 1$: since $F \le 1$ and $N - m \ge 0$,
+  \[
+    m F + (N - m) F \le m F + (N - m) \cdot 1 \le m F + c.
+  \]
+\end{enumerate}
+Hence $\curve(P, N, m, 0, c)$ holds in all cases.
+\end{proof}
+
+\subsection{Assembly of Theorem~\ref{thm:main}}
+\begin{proof}[Proof of \Cref{thm:main}]
+Given $G$, $P > 0$, $n_i > 0$, $P + \sum_{i \in G} n_i = 1$, and $j \in G$ with $n_j \le n_i$ for all $i \in G$, note that $G$ is nonempty (witnessed by $j$), $m := n_j > 0$, $m \le N := \sum_{i \in G} n_i$ by \Cref{prop:prelims}(b), and hence $N > 0$.
+\begin{itemize}
+  \item Part (i) is \Cref{lem:fixed}.
+  \item By \Cref{lem:uniformLo} and \Cref{lem:uniformUp}, for every $e \in [0, 1]$ and $c \in \R$ we have the equivalence $\uniformCost(P, n, e, c) \iff \curve(P, N, n_j, e, c)$.
+  \item Composing this equivalence with \Cref{lem:test} establishes Part (ii).
+  \item Composing this equivalence at $e = 0$ with \Cref{lem:strictPrice} establishes Part (iii). \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Explicit Formula for the Relaxed Minimax Cost and Worked Numerical Examples}\label{subsec:examples}
+
+While Part (ii) of \Cref{thm:main} characterizes all admissible uniform costs $c$ for general $e \in [0, 1]$ via a universal quantifier over $F$, it is illuminating to solve for the exact infimal cost
+\[
+  c^*(P, n, e) := \inf \bigl\{ c \in \R : \uniformCost(P, n, e, c) \bigr\}
+\]
+explicitly and evaluate it on concrete populations.
+
+\begin{corollary}[Explicit Minimax Formula for General {$e \in [0, 1]$}]\label{cor:relaxed-closed-form}
+Under the hypotheses of \Cref{thm:main}, with $m = n_j$ and $N = \sum_{i \in G} n_i$,
+\begin{equation}\label{eq:cstar-e}
+  c^*(P, n, e) = \max\!\left(0,\; \sup_{\substack{F \in [e, 1] \\ m F \le P}} \min\left((N - m)(F - e),\; \frac{(P - m F)(F - e)}{F}\right)\right).
+\end{equation}
+Moreover, whenever $e < \min(1, P/N)$, the two branches inside the minimum intersect at the unique threshold $F_{\mathrm{eq}} := P/N \in (e, 1)$, where both equal $(N - m)(P/N - e)$.
+\end{corollary}
+
+\begin{proof}
+By \Cref{thm:main}(ii), $c$ is admissible iff $c \ge 0$ and for every $F \in [e, 1]$ with $mF \le P$, $c \ge \min\bigl((N-m)(F-e), (P-mF)(F-e)/F\bigr)$ (noting that if $F = 0$, then $e = 0$ and the first branch is $0$). Taking the supremum over all such $F$ yields \eqref{eq:cstar-e}. Setting the two branches equal for $F > e$ gives $(N - m) F = P - m F \iff N F = P \iff F = P/N$. On $[e, \min(1, P/N)]$, the first branch $(N - m)(F - e)$ is strictly increasing in $F$ and strictly smaller than the second; on $[\min(1, P/N), \min(1, P/m)]$, the second branch
+\[
+  h(F) := \frac{(P - m F)(F - e)}{F} = P + m e - m F - \frac{P e}{F}
+\]
+is strictly concave in $F$ with derivative $h'(F) = -m + P e / F^2$, attaining its unconstrained maximum at $F_{\mathrm{opt}} = \sqrt{P e / m}$! Notice that $h$ is decreasing at $F = P/N$ iff $m (P/N)^2 \ge P e \iff e \le m P / N^2$; when $e > m P / N^2$ and $P < N$, the worst-case adversary strictly shifts $F$ \emph{above} $P/N$ to $\min(1, \sqrt{P e / m})$!
+\end{proof}
+
+\Cref{cor:relaxed-closed-form} uncovers a subtle and practically important phenomenon that is invisible at $e = 0$: when $e > 0$ and $P < N$, the worst-case FPR rate $F^*$ is \emph{not} always $P/N$. Whenever $e > m P / N^2$, the kink-attenuation cost $h(F) = P + me - mF - Pe/F$ continues to increase past $F = P/N$ up to $F^* = \min(1, \sqrt{Pe/m})$, where the optimal policy is neither pure inflation ($u = 1$) nor trivial collapse ($u = 0$), but the strictly interior attenuation $u^* = e / F^* \in (0, 1)$!
+
+\Cref{tab:examples} illustrates both exact equalized odds ($e = 0$) and relaxed equalized odds ($e > 0$) across six representative population configurations, showing the exact worst-case adversarial rate $F^*$, the optimal attenuator $u^*$, and the resulting minimax accuracy cost $c^*$.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked numerical evaluations of the exact uniform accuracy cost $c^*(P, n, e)$ across six population configurations, verifying the extremal adversary $F^*$ and optimal attenuator $u^*$.}
+\label{tab:examples}
+\small
+\begin{tabular}{@{}p{2.9cm}cccccc@{}}
+\toprule
+\textbf{Population Regime} & $(P, N, m)$ & $e$ & \textbf{Worst $F^*$} & \textbf{Opt.\ $u^*$} & \textbf{Exact $c^*$} & \textbf{Active Branch} \\
+\midrule
+Balanced, 2 equal groups & $(0.50, 0.50, 0.25)$ & $0$ & $1.000$ & $0$ or $1$ & $0.2500$ & Phase boundary ($P = N$) \\
+Positive-scarce, 2 equal groups & $(0.20, 0.80, 0.40)$ & $0$ & $0.250$ & $0$ or $1$ & $0.1000$ & $P < N$ ($v^* = P/N$) \\
+Negative-scarce, 2 equal groups & $(0.70, 0.30, 0.15)$ & $0$ & $1.000$ & $1$ & $0.1500$ & $P > N$ ($v^* = 1$) \\
+Imbalanced 4-group minority & $(0.20, 0.80, 0.02)$ & $0$ & $0.250$ & $0$ or $1$ & $0.1950$ & Minority amplification \\
+Positive-scarce, relaxed $e$ (low $e$) & $(0.20, 0.80, 0.20)$ & $0.05$ & $0.250$ & $1$ or $0.20$ & $0.1200$ & Breakpoint $F^* = P/N$ \\
+Positive-scarce, relaxed $e$ (interior) & $(0.20, 0.80, 0.04)$ & $0.10$ & $0.707$ & $0.141$ & $0.1474$ & Interior $F^* = \sqrt{Pe/m}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Step-by-step verification of the interior-kink example.}
+Consider the final row of \Cref{tab:examples}: $P = 0.20$, $N = 0.80$, $m = 0.04$ (e.g., a $5\%$ minority slice of the negative class), and FPR parity tolerance $e = 0.10$. Here $P/N = 0.25$, while $m P / N^2 = 0.04 \times 0.20 / 0.64 = 0.0125 < e = 0.10$.
+\begin{itemize}
+  \item At the branch-intersection point $F = P/N = 0.25$, both branches evaluate to
+  \[
+    (N - m)(F - e) = 0.76 \times 0.15 = 0.1140, \qquad
+    h(0.25) = \frac{(0.20 - 0.04 \times 0.25)(0.25 - 0.10)}{0.25} = \frac{0.19 \times 0.15}{0.25} = 0.1140.
+  \]
+  \item Now evaluate $h(F)$ at the unconstrained interior maximizer $F^* = \sqrt{P e / m} = \sqrt{0.20 \times 0.10 / 0.04} = \sqrt{0.5} \approx 0.7071 \in [0.25, 1]$ (noting $m F^* \approx 0.0283 \le P = 0.20$):
+  \[
+    h(F^*) = P + m e - 2\sqrt{P m e} = 0.20 + 0.004 - 2\sqrt{0.0008} = 0.204 - 0.05657 = 0.14743.
+  \]
+  Meanwhile, the pure-inflation cost at $F^* = 0.7071$ is $(N - m)(F^* - e) = 0.76 \times 0.6071 = 0.4614 > 0.14743$, so the minimum of the two branches is indeed $h(F^*) \approx 0.14743$ (strictly larger than $0.1140$ at $F = P/N$)!
+  \item Under the binary-score adversary with $z_j = F^* \approx 0.7071$, the EOpp baseline loss is $m F^* \approx 0.0283$. Under $0.10$-EO, the optimal classifier attenuates TPR to $u^* = e / F^* \approx 0.1414$, achieving loss $0.20(1 - 0.1414) + 0.04(0.10) = 0.1717 + 0.004 = 0.1757$, for an exact excess loss of $0.1757 - 0.0283 = 0.1474$.
+\end{itemize}
+Across all six rows of \Cref{tab:examples}, the exact closed-form values are verified directly from \Cref{thm:main}(iii) and \Cref{cor:relaxed-closed-form}:
+\begin{itemize}
+  \item \emph{Rows 1--4 ($e = 0$):} Evaluating $(N - m)\min(P, N)/N$ gives $0.25 \times 1 = 0.2500$ (balanced), $0.40 \times 0.25 = 0.1000$ (positive-scarce), $0.15 \times 1 = 0.1500$ (negative-scarce), and $0.78 \times 0.25 = 0.1950$ (4-group minority with $m = 0.02$).
+  \item \emph{Row 5 ($e = 0.05 < mP/N^2 = 0.0625$):} Because $h'(P/N) < 0$, the supremum in \eqref{eq:cstar-e} is attained at the intersection point $F^* = P/N = 0.25$, yielding $c^* = (0.80 - 0.20)(0.25 - 0.05) = 0.1200$.
+  \item \emph{Row 6 ($e = 0.10 > mP/N^2 = 0.0125$):} Because $h'(P/N) > 0$, the supremum shifts strictly to the interior maximizer $F^* = \sqrt{Pe/m} = \sqrt{0.5} \approx 0.7071$, yielding $c^* = P + me - 2\sqrt{Pme} \approx 0.1474$.
+\end{itemize}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Minority-Group Sensitivity and the Phase Transition at \texorpdfstring{$P = 1/2$}{P = 1/2}}
+\Cref{thm:main}(iii) isolates two structural drivers of the worst-case accuracy cost of exact equalized odds:
+\begin{enumerate}
+  \item \textbf{Sharp phase transition at class balance $P = N = 1/2$.} As a function of the positive prior $P \in (0, 1)$ (with $N = 1 - P$), the exact cost $c^*(P, n, 0) = (1 - P - m)\min(P, 1-P)/(1-P)$ exhibits a continuous, non-differentiable kink at $P = 1/2$. In the positive-scarce regime ($P < 1/2$), the worst-case cost scales linearly with $P$ as $(1 - m/(1-P)) P$, because abandoning true positives via $u = 0$ caps the penalty. In the negative-scarce regime ($P > 1/2$), abandoning true positives is too expensive, so the adversary pushes $F \to 1$ and forces pure FPR inflation across the complementary negative mass $N - m = 1 - P - m$.
+  \item \textbf{Amplification by small demographic subgroups.} Crucially, $c^*(P, n, 0)$ depends on the entire negative-class partition $\{n_i\}_{i \in G}$ \emph{solely through its minimum} $m = \min_{i \in G} n_i$. Partitioning a population into finer intersectional subgroups monotonically decreases $m$ and strictly increases the worst-case accuracy penalty of enforcing exact FPR parity, converging to $\min(P, N)$ as $m \to 0$. In contrast, relaxing the FPR tolerance to $e > 0$ mitigates this amplification smoothly: whenever $e \ge P/N$ (or more generally as $e \to 1$), the worst-case cost drops strictly below $\min(P, N)$ and vanishes identically at $e = 1$.
+\end{enumerate}
+
+\subsection{Tightness and Structural Boundaries}
+Every hypothesis of \Cref{thm:main} is sharp:
+\begin{itemize}
+  \item \emph{Minimal ROC axioms:} The proof of \Cref{lem:uniformUp} uses only (M1)--(M5), never invoking global convexity of $a_i(t)$ on $[0, 1]$, while the matching lower bound in \Cref{lem:binaryModel} is realized by an elementary two-point score distribution whose lower ROC boundary $a_i(t) = t z_i$ is \emph{linear} (hence trivially convex, smooth, and realizable by standard binary features). Thus restricting to convex, differentiable, or finite-support score models cannot reduce the minimax cost $c^*(P, n, e)$.
+  \item \emph{Independence from positive-class group proportions:} Notice that the theorem does not depend on how the aggregate positive mass $P = \sum_{i \in G} p_i$ is split across groups. Because equal opportunity already constrains every group to share the same TPR $t$, any redistribution of $P$ across groups leaves $\loss(P, n, t, f) = P(1 - t) + \sum_{i \in G} n_i f_i$ invariant.
+\end{itemize}
+
+\subsection{Open Directions}
+The resolution of \texttt{CS-J-FAIR-0049} opens four natural directions for further mathematical and formal investigation:
+\begin{enumerate}
+  \item \textbf{Finite-sample minimax sample complexity.} While \Cref{thm:main} characterizes the exact population accuracy gap, \texttt{OP-E1} also motivates quantifying the extra \emph{sample complexity} required to estimate and enforce $e$-EO relative to EOpp from i.i.d.\ draws, particularly when the smallest negative-class mass $m = n_j$ is small and empirical FPR estimates for group $j$ have high variance.
+  \item \textbf{Parametric or strictly concave ROC restrictions.} If every group's ROC curve is constrained to belong to a parametric family (such as binormal / Gaussian-score models with bounded variance ratios) or satisfies a minimum curvature / margin condition separating $a_i(t)$ from linear rays, the single-group binary-score adversary $\binary(z)$ is excluded and strictly tighter uniform costs may hold.
+  \item \textbf{Cost-sensitive and asymmetric misclassification losses.} Extending \Cref{thm:main} to weighted losses $\alpha P(1 - t) + \beta \sum_{i \in G} n_i f_i$ with $\alpha \neq \beta$ amounts to rescaling $(P, n)$ by $(\alpha, \beta)$ and directly yields the cost-sensitive phase transition at $\alpha P = \beta N$.
+  \item \textbf{Simultaneous approximate EOpp and approximate EO.} Allowing a nonzero TPR-disparity tolerance $\varepsilon_{\mathrm{TPR}} > 0$ alongside the FPR-disparity tolerance $\varepsilon_{\mathrm{FPR}} = e$ couples the positive-class group proportions $\{p_i\}_{i \in G}$ directly into the minimax problem, breaking the invariance to positive-mass partitioning observed in \Cref{def:loss}.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+\subsection{Lean~4 Formalization Architecture and Engineering}
+The problem statement is formalized in \texttt{Boundless/Problems/Curated/CS\_J\_FAIR\_0049.lean} (\texttt{namespace Boundless.Curated.CS\_J\_FAIR\_0049}) and its machine-checked proof resides in \texttt{proofs/CS-J-FAIR-0049.whole.lean} (\texttt{namespace Boundless.Curated.CS\_J\_FAIR\_0049.Proof}), both authored by Bin Huang (\texttt{@benny108}) with assistance from OpenAI Codex.
+
+From a formalization-engineering perspective, three design choices make the proof remarkably clean, modular, and fast to kernel-check:
+\begin{enumerate}
+  \item \textbf{Measure-free ROC axiomatization.} By abstracting classifier achievability through $(R, a)$ satisfying \texttt{model R a}, the specification avoids measure-theoretic probability spaces, Radon--Nikodym derivatives, and MeasurableSpace boilerplate, while remaining strictly faithful to all randomized binary classifiers (confirmed by the explicit binary-score realization \texttt{binaryModel}).
+  \item \textbf{Finite-type extrema without ordering assumptions.} Because $G$ is an arbitrary \texttt{[Fintype G]} with no linear order or decidable equality assumed on \texttt{OpenProblem}, the proof introduces \texttt{classical} locally inside \texttt{uniformUp} and \texttt{uniformLo} to construct indicator functions (\texttt{if i = k then ... else ...}) and uses \texttt{Finset.exists\_max\_image} on \texttt{Finset.univ} (with \texttt{Nonempty G} witnessed directly by \texttt{j : G}) to extract the anchor groups $k$ and $\ell$.
+  \item \textbf{Targeted linear arithmetic.} Rather than invoking heavy nonlinear decision procedures, almost all inequality steps are closed by \texttt{linarith only [...]} with explicitly supplied non-negativity witnesses (e.g., products of non-negative factors from \texttt{mul\_nonneg} and \texttt{mul\_le\_mul\_of\_nonneg\_left}), yielding deterministic, low-heartbeat kernel elaboration.
+\end{enumerate}
+
+\subsection{Declaration Mapping and Verification Metadata}
+\Cref{tab:lean-map} maps every declaration in \texttt{proofs/CS-J-FAIR-0049.whole.lean} to its mathematical counterpart in this report, and \Cref{tab:audit} records the authoritative cloud verification metadata.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0049.whole.lean} and mathematical results in this report.}
+\label{tab:lean-map}
+\small
+\begin{tabular}{@{}p{3.6cm}p{3.2cm}p{7.6cm}@{}}
+\toprule
+\textbf{Lean~4 Declaration} & \textbf{Report Reference} & \textbf{Role \& Key Tactic / Technique} \\
+\midrule
+\texttt{Proof.curve} & Eq.~\eqref{eq:curve-def} & Scalar 1D minimax predicate $\forall F \in [0, 1],\; \exists u \in [0, 1],\; g_F(u) \le mF + c$. \\
+\texttt{Proof.prod} & \Cref{prop:prelims}(a) & Closure of \texttt{rate} under multiplication (\texttt{mul\_nonneg}, \texttt{nlinarith}). \\
+\texttt{Proof.mass} & \Cref{prop:prelims}(b) & Single-group mass bound $n_k \le \sum_i n_i$ (\texttt{Finset.single\_le\_sum}). \\
+\texttt{Proof.two} & \Cref{prop:prelims}(c) & Two-value sum identity $\sum_i n_i \cdot \mathrm{ite} = n_k x + (N - n_k) y$ (\texttt{sum\_ite\_eq'}, \texttt{ring}). \\
+\texttt{Proof.fixed} & \Cref{lem:fixed} & Fixed-TPR optimal inflation reduction (Part (i); \texttt{exists\_max\_image}, \texttt{linarith only}). \\
+\texttt{Proof.uniformUp} & \Cref{lem:uniformUp} & Sufficiency $\curve \Rightarrow \uniformCost$ via multiplicative TPR attenuation $u t$. \\
+\texttt{Proof.binary}, \texttt{binaryModel} & \Cref{def:binary}, \Cref{lem:binaryModel} & Binary-score ROC adversary verifying (M1)--(M5) (\texttt{field\_simp}, \texttt{ring}). \\
+\texttt{Proof.uniformLo} & \Cref{lem:uniformLo} & Necessity $\uniformCost \Rightarrow \curve$ using single-group noise vector $z_i = F \cdot \mathbf{1}_{i=j}$. \\
+\texttt{Proof.test} & \Cref{lem:test} & Piecewise-linear characterization of \texttt{curve} for general $e \in [0, 1]$ (Part (ii)). \\
+\texttt{Proof.strictPrice} & \Cref{lem:strictPrice} & Closed-form exact equalized odds cost at $e = 0$ via $v^* = \min(P, N)/N$ (Part (iii)). \\
+\texttt{BR.solution} & \Cref{thm:main} & Final assembly of all three conjuncts of \texttt{CS\_J\_FAIR\_0049.OpenProblem}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification and provenance audit trail for \texttt{CS-J-FAIR-0049}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}p{4.0cm}p{10.5cm}@{}}
+\toprule
+\textbf{Audit Field} & \textbf{Verified Value} \\
+\midrule
+Problem ID & \texttt{CS-J-FAIR-0049} (Catalog: Algorithmic Fairness, \texttt{OP-E1}) \\
+Track \& Status & \texttt{whole} (solved; constructive equivalence proof) \\
+Lean~4 Problem Module & \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0049} \\
+Target Theorem & \texttt{Boundless.Curated.CS\_J\_FAIR\_0049.OpenProblem} \\
+Verified Proof File & \texttt{proofs/CS-J-FAIR-0049.whole.lean} \\
+Proof Commit SHA & \texttt{3c8ea3c541c2636616949373a56737c2f56fe643} (PR~\#1949, Dec.~30, 2026) \\
+Contributor(s) & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Axiom Check & Standard Lean~4 axioms only (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}); zero \texttt{sorry} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681039583}{GitHub Actions Run \#52681039583} (\texttt{lake comparator --paranoid}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We thank Bin Huang (\texttt{@benny108}) for both the Lean~4 formalization and the complete machine-checked proof of \texttt{CS-J-FAIR-0049} (developed with OpenAI Codex). Automated verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliography{references}
+\end{document}
