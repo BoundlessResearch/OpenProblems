@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 378"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 364"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 368"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,583 problems · 3,057 Lean 4 stated (54.8%) · 378 merged proofs · 364 preprints · 583 curated bundles · 448 `.lean` modules
+**Overall:** 5,584 problems · 3,058 Lean 4 stated (54.8%) · 378 merged proofs · 368 preprints · 584 curated bundles · 449 `.lean` modules
 
-**Status breakdown:** 5,009 open · 112 partial · 153 claimed · 46 known · 148 solved · 111 refuted · 4 retired
+**Status breakdown:** 5,010 open · 112 partial · 153 claimed · 46 known · 148 solved · 111 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,7 +53,7 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 470 | 447 | 217 | `█████░░░░░` 46.2% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 401 | 376 | 238 | `██████░░░░` 59.4% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 345 | 310 | 136 | `████░░░░░░` 39.4% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,869 | 1,723 | 1,033 | `██████░░░░` 55.3% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,870 | 1,724 | 1,034 | `██████░░░░` 55.3% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 528 | 226 | `████░░░░░░` 36.3% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**378 community-verified proof(s) merged** · **148** solved · **112** partial · **111** refuted · **364** PDF preprint(s)
+**378 community-verified proof(s) merged** · **148** solved · **112** partial · **111** refuted · **368** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -122,8 +122,8 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-FAIR-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0043) | Minimax characterization of the multi-task fairness frontier | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0043.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683033695) · [PDF](preprints/CS-J-FAIR-0043-Minimax-Helly-Characterization-Multi-Task-Fairness-Pareto-Frontier-December-30-2026/article.pdf) |
 | [`CS-J-FAIR-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0042) | Largest simultaneously satisfiable subset of fairness definitions | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0042.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682753921) · [PDF](preprints/CS-J-FAIR-0042-Maximal-Satisfiable-Fairness-Subsets-December-30-2026/article.pdf) |
 | [`CS-J-FAIR-0041`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0041) | Compatibility region of individual and group fairness | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0041.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682459492) · [PDF](preprints/CS-J-FAIR-0041-Individual-Group-Fairness-Compatibility-Pareto-Frontier-December-30-2026/article.pdf) |
-| [`CS-J-FAIR-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0029) | Optimal randomization for multi-group and overlapping groups | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0029.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682162145) |
-| [`CS-J-FAIR-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0019) | Finite-sample correction to the DP accuracy trade-off | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681887330) |
+| [`CS-J-FAIR-0029`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0029) | Optimal randomization for multi-group and overlapping groups | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0029.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52682162145) · [PDF](preprints/CS-J-FAIR-0029-Optimal-Randomization-Multi-Group-Overlapping-Parity-December-30-2026/article.pdf) |
+| [`CS-J-FAIR-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-FAIR-0019) | Finite-sample correction to the DP accuracy trade-off | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-J-FAIR-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52681887330) · [PDF](preprints/CS-J-FAIR-0019-Finite-Sample-Demographic-Parity-Accuracy-Tradeoff-December-30-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
