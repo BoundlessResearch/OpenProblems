@@ -16,5 +16,5 @@ In the primary source ([arXiv:2207.14088](https://arxiv.org/abs/2207.14088)), th
 
 ## Sources
 
-- Charles Darwin and Stefan Kiefer, "Likelihood Exponents of Hidden Markov Models", *33rd International Conference on Concurrency Theory (CONCUR 2022)*, LIPIcs Vol. 243, pp. 9:1–9:16, [doi:10.4230/LIPIcs.CONCUR.2022.9](https://doi.org/10.4230/LIPIcs.CONCUR.2022.9), Section 7 (Conclusions).
-- Charles Darwin and Stefan Kiefer, "Likelihood Exponents of Hidden Markov Models", [arXiv:2207.14088v2](https://arxiv.org/abs/2207.14088), 2022.
+- Oscar Darwin and Stefan Kiefer, "Likelihood Exponents of Hidden Markov Models", *33rd International Conference on Concurrency Theory (CONCUR 2022)*, LIPIcs Vol. 243, pp. 9:1–9:16, [doi:10.4230/LIPIcs.CONCUR.2022.9](https://doi.org/10.4230/LIPIcs.CONCUR.2022.9), Section 7 (Conclusions).
+- Oscar Darwin and Stefan Kiefer, "On the Sequential Probability Ratio Test in Hidden Markov Models", [arXiv:2207.14088v2](https://arxiv.org/abs/2207.14088), 2022.
