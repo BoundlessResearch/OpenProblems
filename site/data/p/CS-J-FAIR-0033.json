@@ -1,1 +1,96 @@
-{"id": "CS-J-FAIR-0033", "legacy": ["fairness-op-d4-dynamic-fairness-optimal-policy"], "field": "fairness", "catalog": "Fair", "catalogName": "Algorithmic Fairness", "catalogKey": "OP-D4", "slug": "OP-D4-dynamic-fairness-optimal-policy", "title": "Optimal policies for dynamic / long-run fairness", "shortTitle": "Optimal policies for dynamic / long-run", "status": "solved", "statusRaw": "open", "confidence": "medium", "value": "3", "summary": "Characterize optimal fairness-aware policies in general dynamical systems, where one-step fair interventions can hurt and fixed points can be unstable.", "statement": "Characterize optimal fairness-aware policies in general dynamical systems, where one-step fair interventions can hurt and fixed points can be unstable.", "known": "Liu et al. show one-step fairness can hurt long-run outcomes; Hashimoto et al. show fixed points are unstable and DRO stabilizes them.", "yamlParsed": true, "origin": "Fair-OpenProblems-Catalog/problems/OP-D4-dynamic-fairness-optimal-policy", "difficulty": 4.0, "difficultySource": "estimate", "titleZh": null, "summaryZh": null, "lean": "proved", "valueNumber": 3, "readmeHtml": "<h1 id=\"op-d4-optimal-policies-for-dynamic-long-run-fairness\">OP-D4 — Optimal policies for dynamic / long-run fairness</h1>\n<p><strong>Status:</strong> open  ·  <strong>Interest:</strong> L3  ·  <strong>Cells:</strong> 20:ONL, 20:CAUS, 20:COMP, 20:SMP\nVersion: 20261129H</p>\n<h2 id=\"question\">Question</h2>\n<p>Characterize optimal fairness-aware policies in general dynamical systems, where one-step fair interventions can hurt and fixed points can be unstable.</p>\n<h2 id=\"known-before\">Known before</h2>\n<p>Liu et al. show one-step fairness can hurt long-run outcomes; Hashimoto et al. show fixed points are unstable and DRO stabilizes them.</p>", "leanSources": {"Boundless.Problems.Curated.CS_J_FAIR_0033": "import Mathlib.Analysis.LocallyConvex.Separation\nimport Mathlib.Topology.Maps.Proper.Basic\nimport Mathlib.Tactic.Linarith\n\n/-! Fair OP-D4. Robust group floors in dynamical systems.\nBin Huang (@benny108), assisted by OpenAI Codex. -/\nnoncomputable section\nnamespace Boundless.Curated.CS_J_FAIR_0033\nvariable {X A W G : Type}\nabbrev State (X G : Type) := X × (G → ℝ) × ℝ\n\nstructure Model (X A W G : Type) where\n  next : X → A → W → X\n  earn : X → A → W → G → ℝ\n\nvariable (m : Model X A W G)\n\ndef step (y : State X G) (a : A) (w : W) : State X G :=\n  (m.next y.1 a w, fun g => y.2.1 g + m.earn y.1 a w g - y.2.2, y.2.2)\n\ndef fair (y : State X G) := ∀ g, 0 ≤ y.2.1 g\n\ndef viable : ℕ → Set (State X G)\n  | 0 => {y | fair y}\n  | n+1 => {y | fair y ∧ ∃ a, ∀ w, step m y a w ∈ viable n}\n\ndef kernel := ⋂ n, viable m n\n\nabbrev Policy (X A W G : Type) := List W → State X G → A\n\ndef run (π : Policy X A W G) (y : State X G) : List W → State X G\n  | [] => y\n  | w :: h => step m (run π y h) (π h (run π y h)) w\n\ndef wins (π : Policy X A W G) (y : State X G) :=\n  ∀ h, fair (run m π y h)\n\ndef rates (x : X) (b : G → ℝ) := {r : ℝ | ∃ π, wins m π (x,b,r)}\n\ndef horizon (x : X) (b : G → ℝ) (n : ℕ) := {r : ℝ | (x,b,r) ∈ viable m (n+1)}\n\nvariable [TopologicalSpace X] [TopologicalSpace A]\n\ndef regular :=\n  ∀ w : W, Continuous (fun p : X × A => m.next p.1 p.2 w) ∧\n    ∀ g, Continuous (fun p : X × A => m.earn p.1 p.2 w g)\n\nnamespace Trap\n\ndef system : Model (Option Bool) Bool Unit Bool where\n  next x a _ := some (x.getD a)\n  earn x a _ g := match x with\n    | none => if a && g then 1 else 2\n    | some t => if t then 1 else 0\n\ndef initial (r : ℝ) : State (Option Bool) Bool := (none,fun _ => 0,r)\n\nend Trap\n\n/-- Maximize the common cumulative group reward floor with given initial\ncredits, after every history of disturbances. Policies may use the whole\nhistory (newest disturbance first). One stationary rule on the augmented\nstate realizes every feasible guarantee. The final example separates\nmaximizing the immediate minimum from protecting the long run. -/\ndef OpenProblem : Prop :=\n  (∀ (X A W G : Type) [TopologicalSpace X] [TopologicalSpace A] [CompactSpace A]\n    [Nonempty A] [Nonempty W] [Nonempty G] (m : Model X A W G), regular m →\n    (∀ n y, y ∈ viable m n ↔ ∃ π, ∀ h : List W, h.length ≤ n → fair (run m π y h)) ∧\n    (∀ π y, wins m π y ↔ ∀ h, run m π y h ∈ kernel m) ∧\n    (∃ f : State X G → A, ∀ y, wins m (fun _ => f) y ↔ y ∈ kernel m) ∧\n    (∀ x b, rates m x b = ⋂ n, horizon m x b n) ∧\n    (∀ x b, (∀ g, 0 ≤ b g) → ∀ L U : ℝ,\n      (∀ z a w g, L ≤ m.earn z a w g ∧ m.earn z a w g ≤ U) →\n      (∀ n, IsGreatest (horizon m x b n) (sSup (horizon m x b n))) ∧\n      IsGreatest (rates m x b) (sInf (Set.range fun n => sSup (horizon m x b n))))) ∧\n  IsGreatest (rates Trap.system none (fun _ => 0)) 1 ∧\n  (∀ π r, wins Trap.system π (Trap.initial r) → 0 < r → π [] (Trap.initial r) = true)\n\nend Boundless.Curated.CS_J_FAIR_0033\n"}, "targets": {"whole": "Boundless.Curated.CS_J_FAIR_0033.OpenProblem"}, "review": "confirmed", "flags": [], "lifecycle": {"state": "proved", "curated": "open"}, "literature": [], "results": [], "skeletons": {"whole": "import Boundless.Problems.Curated.CS_J_FAIR_0033\n\ntheorem BR.solution : Boundless.Curated.CS_J_FAIR_0033.OpenProblem := by\n  sorry\n"}, "points": {"formalize": 48, "whole": 180}, "proofs": [{"track": "whole", "file": "proofs/CS-J-FAIR-0033.whole.lean", "kind": "proof", "handle": "benny108", "agent": "Codex", "model": "", "commit": "9c4074148468ef4d978e3d06667e7f5b8532643d", "date": "2026-12-30", "disproof": false, "authors": [{"handle": "benny108", "affiliations": []}], "comparatorUrl": "https://github.com/BoundlessResearch/OpenProblems/actions/runs/52680691560", "preprint": "preprints/CS-J-FAIR-0033-Viability-Kernel-Optimal-Stationary-Policies-Long-Run-Fairness-December-30-2026/article.pdf"}], "ledger": {"upper": [], "lower": [], "results": [], "certificates": [], "records": []}, "gap": "unrecorded", "row": {"g": "unrecorded", "d": 4.0, "key": "OP-D4"}, "formal": {"module": "Boundless.Problems.Curated.CS_J_FAIR_0033", "targets": {"whole": "Boundless.Curated.CS_J_FAIR_0033.OpenProblem"}, "review": "confirmed", "authors": ["benny108"]}}
+{
+  "id": "CS-J-FAIR-0033",
+  "legacy": [
+    "fairness-op-d4-dynamic-fairness-optimal-policy"
+  ],
+  "field": "fairness",
+  "catalog": "Fair",
+  "catalogName": "Algorithmic Fairness",
+  "catalogKey": "OP-D4",
+  "slug": "OP-D4-dynamic-fairness-optimal-policy",
+  "title": "Optimal policies for dynamic / long-run fairness",
+  "shortTitle": "Optimal policies for dynamic / long-run",
+  "status": "solved",
+  "statusRaw": "open",
+  "confidence": "medium",
+  "value": "3",
+  "summary": "Characterize optimal fairness-aware policies in general dynamical systems, where one-step fair interventions can hurt and fixed points can be unstable.",
+  "statement": "Characterize optimal fairness-aware policies in general dynamical systems, where one-step fair interventions can hurt and fixed points can be unstable.",
+  "known": "Liu et al. show one-step fairness can hurt long-run outcomes; Hashimoto et al. show fixed points are unstable and DRO stabilizes them.",
+  "yamlParsed": true,
+  "origin": "Fair-OpenProblems-Catalog/problems/OP-D4-dynamic-fairness-optimal-policy",
+  "difficulty": 4.0,
+  "difficultySource": "estimate",
+  "titleZh": null,
+  "summaryZh": null,
+  "lean": "proved",
+  "valueNumber": 3,
+  "readmeHtml": "<h1 id=\"op-d4-optimal-policies-for-dynamic-long-run-fairness\">OP-D4 — Optimal policies for dynamic / long-run fairness</h1>\n<p><strong>Status:</strong> open  ·  <strong>Interest:</strong> L3  ·  <strong>Cells:</strong> 20:ONL, 20:CAUS, 20:COMP, 20:SMP\nVersion: 20261129H</p>\n<h2 id=\"question\">Question</h2>\n<p>Characterize optimal fairness-aware policies in general dynamical systems, where one-step fair interventions can hurt and fixed points can be unstable.</p>\n<h2 id=\"known-before\">Known before</h2>\n<p>Liu et al. show one-step fairness can hurt long-run outcomes; Hashimoto et al. show fixed points are unstable and DRO stabilizes them.</p>",
+  "leanSources": {
+    "Boundless.Problems.Curated.CS_J_FAIR_0033": "import Mathlib.Analysis.LocallyConvex.Separation\nimport Mathlib.Topology.Maps.Proper.Basic\nimport Mathlib.Tactic.Linarith\n\n/-! Fair OP-D4. Robust group floors in dynamical systems.\nBin Huang (@benny108), assisted by OpenAI Codex. -/\nnoncomputable section\nnamespace Boundless.Curated.CS_J_FAIR_0033\nvariable {X A W G : Type}\nabbrev State (X G : Type) := X × (G → ℝ) × ℝ\n\nstructure Model (X A W G : Type) where\n  next : X → A → W → X\n  earn : X → A → W → G → ℝ\n\nvariable (m : Model X A W G)\n\ndef step (y : State X G) (a : A) (w : W) : State X G :=\n  (m.next y.1 a w, fun g => y.2.1 g + m.earn y.1 a w g - y.2.2, y.2.2)\n\ndef fair (y : State X G) := ∀ g, 0 ≤ y.2.1 g\n\ndef viable : ℕ → Set (State X G)\n  | 0 => {y | fair y}\n  | n+1 => {y | fair y ∧ ∃ a, ∀ w, step m y a w ∈ viable n}\n\ndef kernel := ⋂ n, viable m n\n\nabbrev Policy (X A W G : Type) := List W → State X G → A\n\ndef run (π : Policy X A W G) (y : State X G) : List W → State X G\n  | [] => y\n  | w :: h => step m (run π y h) (π h (run π y h)) w\n\ndef wins (π : Policy X A W G) (y : State X G) :=\n  ∀ h, fair (run m π y h)\n\ndef rates (x : X) (b : G → ℝ) := {r : ℝ | ∃ π, wins m π (x,b,r)}\n\ndef horizon (x : X) (b : G → ℝ) (n : ℕ) := {r : ℝ | (x,b,r) ∈ viable m (n+1)}\n\nvariable [TopologicalSpace X] [TopologicalSpace A]\n\ndef regular :=\n  ∀ w : W, Continuous (fun p : X × A => m.next p.1 p.2 w) ∧\n    ∀ g, Continuous (fun p : X × A => m.earn p.1 p.2 w g)\n\nnamespace Trap\n\ndef system : Model (Option Bool) Bool Unit Bool where\n  next x a _ := some (x.getD a)\n  earn x a _ g := match x with\n    | none => if a && g then 1 else 2\n    | some t => if t then 1 else 0\n\ndef initial (r : ℝ) : State (Option Bool) Bool := (none,fun _ => 0,r)\n\nend Trap\n\n/-- Maximize the common cumulative group reward floor with given initial\ncredits, after every history of disturbances. Policies may use the whole\nhistory (newest disturbance first). One stationary rule on the augmented\nstate realizes every feasible guarantee. The final example separates\nmaximizing the immediate minimum from protecting the long run. -/\ndef OpenProblem : Prop :=\n  (∀ (X A W G : Type) [TopologicalSpace X] [TopologicalSpace A] [CompactSpace A]\n    [Nonempty A] [Nonempty W] [Nonempty G] (m : Model X A W G), regular m →\n    (∀ n y, y ∈ viable m n ↔ ∃ π, ∀ h : List W, h.length ≤ n → fair (run m π y h)) ∧\n    (∀ π y, wins m π y ↔ ∀ h, run m π y h ∈ kernel m) ∧\n    (∃ f : State X G → A, ∀ y, wins m (fun _ => f) y ↔ y ∈ kernel m) ∧\n    (∀ x b, rates m x b = ⋂ n, horizon m x b n) ∧\n    (∀ x b, (∀ g, 0 ≤ b g) → ∀ L U : ℝ,\n      (∀ z a w g, L ≤ m.earn z a w g ∧ m.earn z a w g ≤ U) →\n      (∀ n, IsGreatest (horizon m x b n) (sSup (horizon m x b n))) ∧\n      IsGreatest (rates m x b) (sInf (Set.range fun n => sSup (horizon m x b n))))) ∧\n  IsGreatest (rates Trap.system none (fun _ => 0)) 1 ∧\n  (∀ π r, wins Trap.system π (Trap.initial r) → 0 < r → π [] (Trap.initial r) = true)\n\nend Boundless.Curated.CS_J_FAIR_0033\n"
+  },
+  "targets": {
+    "whole": "Boundless.Curated.CS_J_FAIR_0033.OpenProblem"
+  },
+  "review": "confirmed",
+  "flags": [],
+  "lifecycle": {
+    "state": "proved",
+    "curated": "open"
+  },
+  "literature": [],
+  "results": [],
+  "skeletons": {
+    "whole": "import Boundless.Problems.Curated.CS_J_FAIR_0033\n\ntheorem BR.solution : Boundless.Curated.CS_J_FAIR_0033.OpenProblem := by\n  sorry\n"
+  },
+  "points": {
+    "formalize": 48,
+    "whole": 180
+  },
+  "proofs": [
+    {
+      "track": "whole",
+      "file": "proofs/CS-J-FAIR-0033.whole.lean",
+      "kind": "proof",
+      "handle": "benny108",
+      "agent": "Codex",
+      "model": "",
+      "commit": "9c4074148468ef4d978e3d06667e7f5b8532643d",
+      "date": "2026-12-30",
+      "disproof": false,
+      "authors": [
+        {
+          "handle": "benny108",
+          "affiliations": []
+        }
+      ],
+      "comparatorUrl": "https://github.com/BoundlessResearch/OpenProblems/actions/runs/52680691560",
+      "preprint": "preprints/CS-J-FAIR-0033-Viability-Kernel-Optimal-Stationary-Policies-Long-Run-Fairness-December-30-2026/article.pdf",
+      "doi": "10.5281/zenodo.25811498",
+      "zenodoUrl": "https://doi.org/10.5281/zenodo.25811498"
+    }
+  ],
+  "ledger": {
+    "upper": [],
+    "lower": [],
+    "results": [],
+    "certificates": [],
+    "records": []
+  },
+  "gap": "unrecorded",
+  "row": {
+    "g": "unrecorded",
+    "d": 4.0,
+    "key": "OP-D4"
+  },
+  "formal": {
+    "module": "Boundless.Problems.Curated.CS_J_FAIR_0033",
+    "targets": {
+      "whole": "Boundless.Curated.CS_J_FAIR_0033.OpenProblem"
+    },
+    "review": "confirmed",
+    "authors": [
+      "benny108"
+    ]
+  }
+}
