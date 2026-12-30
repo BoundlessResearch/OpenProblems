@@ -16,5 +16,5 @@ In the primary source ([arXiv:2009.13353](https://arxiv.org/abs/2009.13353)), th
 
 ## Sources
 
-- Toghrul Karimov, Edon Kelmendi, Joël Ouaknine, and James Worrell, "What's Decidable About Discrete Linear Dynamical Systems?", *40th IARCS Annual Conference on Foundations of Software Technology and Theoretical Computer Science (FSTTCS 2020)*, LIPIcs Vol. 182, pp. 36:1–36:18, [doi:10.4230/LIPIcs.FSTTCS.2020.36](https://doi.org/10.4230/LIPIcs.FSTTCS.2020.36); full version [arXiv:2009.13353](https://arxiv.org/abs/2009.13353), Problem 1 and Section 5.
+- Toghrul Karimov, Edon Kelmendi, Joël Ouaknine, and James Worrell, "Reachability in Dynamical Systems with Rounding", *40th IARCS Annual Conference on Foundations of Software Technology and Theoretical Computer Science (FSTTCS 2020)*, LIPIcs Vol. 182, pp. 36:1–36:18, [doi:10.4230/LIPIcs.FSTTCS.2020.36](https://doi.org/10.4230/LIPIcs.FSTTCS.2020.36); full version [arXiv:2009.13353](https://arxiv.org/abs/2009.13353), Problem 1 and Section 5.
 - Engel Lefaucheux, Joël Ouaknine, David Purser, and Mohammadamin Sharifi, "Model Checking Linear Dynamical Systems under Floating-Point Rounding", [arXiv:2211.04301](https://arxiv.org/abs/2211.04301), Jan 2023.
