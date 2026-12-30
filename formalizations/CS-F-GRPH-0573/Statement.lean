@@ -16,7 +16,7 @@ References:
 - A. Itai and M. Rodeh, "The multi-tree approach to reliability in distributed networks",
   FOCS 1984; Information and Computation 79(1):43–59, 1988.
 - A. Hoyer and R. Thomas, "Four edge-independent spanning trees",
-  SIAM J. Discrete Math. 32(3):1995–2016, 2018 (arXiv:1705.01199).
+  SIAM J. Discrete Math. 32(1):233–248, 2018 (arXiv:1705.01199).
 -/
 
 namespace Boundless.Curated.CS_F_GRPH_0573
