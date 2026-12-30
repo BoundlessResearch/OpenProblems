@@ -14,4 +14,4 @@ An efficient inverse algorithm would measure how robust a specified assignment i
 
 ## Sources
 
-- [How to secure general acceptance for a matching? - Inverse Popular Matchings](https://arxiv.org/abs/2612.33581), arXiv:2612.33581 (2026), Section 5, first question on consecutive swaps.
+- [How to secure general acceptance for a matching? - Inverse Popular Matchings](https://www.combinatorics.org/ojs/index.php/eljc/article/view/v33i4p11), The Electronic Journal of Combinatorics 33(4) (2026), #P4.11, Section 5, first question on consecutive swaps.
