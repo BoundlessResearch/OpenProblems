@@ -1,0 +1,15 @@
+# Does $\mathrm{VNP}_{\mathbb C}\not\subseteq\overline{\mathrm{VP}}_{\mathbb C}$ imply the nonuniform Blum-Shub-Smale separation $\mathrm P_{\mathbb C}(\mathrm{nu})\neq\mathrm{NP}_{\mathbb C}(\mathrm{nu})$?
+
+## Question
+
+In the Blum-Shub-Smale (BSS) model over $\mathbb C$, the canonical $\mathrm{NP}_{\mathbb C}$-complete problem is Hilbert's Nullstellensatz $\mathrm{HN}_{\mathbb C}$ (deciding whether a finite system of polynomials with complex coefficients has a common zero in $\mathbb C^n$); its completeness relies on $\mathbb C$ being algebraically closed. In Valiant's algebraic model, $\mathrm{VP}$ is the class of polynomial families of polynomially bounded arithmetic-circuit size, $\overline{\mathrm{VP}}$ its border (approximation/limit) closure, and $\mathrm{VNP}$ the algebraic analogue of $\mathrm{NP}$ for which the permanent is complete. Bürgisser proves the forward direction, so that a separation in the BSS model implies a separation of (constant-free) Valiant classes; e.g. nonuniform $\mathrm P^0_{\mathbb C}(\mathrm{nu})\neq\mathrm{NP}^0_{\mathbb C}(\mathrm{nu})$ implies $\mathrm{VP}^0\neq\mathrm{VNP}^0$, and $\mathrm P_{\mathbb C}\neq\mathrm{NP}_{\mathbb C}$ (uniform) implies $\mathrm{VP}^0(\mathrm u)\neq\mathrm{VNP}^0(\mathrm u)$. Does the reverse implication hold, i.e. does $\mathrm{VNP}_{\mathbb C}\not\subseteq\overline{\mathrm{VP}}_{\mathbb C}$ imply $\mathrm P_{\mathbb C}(\mathrm{nu})\neq\mathrm{NP}_{\mathbb C}(\mathrm{nu})$?
+
+## Known
+
+Peter Bürgisser ('Intractability of Hilbert's Nullstellensatz implies algebraic hardness of permanent', arXiv:2606.25121, June 2026, revised October 2026) proves the forward implications above, linking $\mathrm{HN}_{\mathbb C}$-intractability in the BSS model to superpolynomial arithmetic-circuit (permanent) lower bounds. He writes: "In the reverse direction, we conjecture that $\mathrm{VNP}_{\mathbb C}\not\subseteq\overline{\mathrm{VP}}_{\mathbb C}$ implies that $\mathrm P_{\mathbb C}(\mathrm{nu})\neq\mathrm{NP}_{\mathbb C}(\mathrm{nu})$'; the nonuniform converse for the original (arbitrary-complex-constant) classes was already conjectured in his habilitation thesis. A classical partial result (Bürgisser, 2000) shows the nonuniform BSS separation implies $\mathrm{VP}\neq\mathrm{VNP}$ under the Generalised Riemann Hypothesis. The reverse implication is open; two arXiv searches and a web search (December 2026) found no proof or refutation. Related site entries: Valiant's hypothesis $\mathrm{VP}\neq\mathrm{VNP}$ (CS-F-ALGC-0033); the determinantal complexity of the permanent (CS-F-ALGC-0004); and border closure of algebraic branching programs, $\mathrm{VBP}=\overline{\mathrm{VBP}}$ (CS-F-ALGC-0040).
+
+From the abstract of arXiv:2606.25121: "We study the logical relation of the P-NP separation conjecture in the Blum-Shub-Smale-model over the complex numbers with the P-NP separation conjecture in Valiant's algebraic model."
+
+## Sources
+
+- [Intractability of Hilbert's Nullstellensatz implies algebraic hardness of permanent](https://arxiv.org/abs/2606.25121)
