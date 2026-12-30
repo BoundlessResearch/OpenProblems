@@ -445,6 +445,14 @@ private theorem adjList_iff_adj :
     ∀ u v : Fin 50, v.val ∈ adjList u.val ↔ adjBool u v = true := by
   decide
 
+private theorem self_mem_closedNb :
+    ∀ u : Fin 50, u.val ∈ closedNb u.val := by
+  decide
+
+private theorem adj_mem_closedNb :
+    ∀ u v : Fin 50, adjBool u v = true → v.val ∈ closedNb u.val := by
+  decide
+
 private theorem adjList_lt50 :
     ∀ u : Fin 50, ∀ x ∈ adjList u.val, x < 50 := by
   decide
@@ -559,6 +567,16 @@ private theorem single_le_sum_nat {α : Type*} [DecidableEq α] (s : Finset α)
     · omega
     · have := ih hat
       omega
+
+private theorem sum_le_sum_nat {α : Type*} [DecidableEq α] (s : Finset α)
+    (f g : α → Nat) (h : ∀ x ∈ s, f x ≤ g x) : ∑ x ∈ s, f x ≤ ∑ x ∈ s, g x := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert b t hb ih =>
+    rw [Finset.sum_insert hb, Finset.sum_insert hb]
+    have h1 : f b ≤ g b := h b (Finset.mem_insert_self b t)
+    have h2 : ∑ x ∈ t, f x ≤ ∑ x ∈ t, g x := ih (fun x hx => h x (Finset.mem_insert_of_mem hx))
+    omega
 
 private theorem sumA_le_sum_sumAAt
     (R : Finset (Fin 50))
@@ -697,19 +715,19 @@ private theorem checkC_sound
           intro hq p hp
           simp only [checkDomW, Bool.and_eq_true, and_assoc] at hq
           rcases List.mem_cons.mp hp with rfl | hmem
-          · have hv50 : q.1 < 50 := ltB_true hq.1
-            let vf : Fin 50 := ⟨q.1, hv50⟩
+          · have hv50 : p.1 < 50 := ltB_true hq.1
+            let vf : Fin 50 := ⟨p.1, hv50⟩
             have hnotin := allNotIn_spec hq.2.1
             rcases hDom vf with hvD | ⟨w, hwD, hadj⟩
-            · have hvR : vf ∈ R := by
+            · have hv_cnb : vf.val ∈ closedNb p.1 := self_mem_closedNb vf
+              have hvR : vf ∈ R := by
                 refine Finset.mem_sdiff.mpr ⟨hvD, ?_⟩
                 simp only [inSet, Finset.mem_filter, Finset.mem_univ, true_and]
-                have hfb := hnotin vf.val (List.mem_cons.mpr (Or.inl rfl))
+                have hfb := hnotin vf.val hv_cnb
                 rw [hfb]
                 exact Bool.noConfusion
-              exact ⟨vf, hvR, (cnbMask_iff_mem_closedNb vf vf).mpr (List.mem_cons.mpr (Or.inl rfl))⟩
-            · have hw_cnb : w.val ∈ closedNb vf.val :=
-                List.mem_cons_of_mem _ ((adjList_iff_adj vf w).mpr hadj)
+              exact ⟨vf, hvR, (cnbMask_iff_mem_closedNb vf vf).mpr hv_cnb⟩
+            · have hw_cnb : w.val ∈ closedNb p.1 := adj_mem_closedNb vf w hadj
               have hwR : w ∈ R := by
                 refine Finset.mem_sdiff.mpr ⟨hwD, ?_⟩
                 simp only [inSet, Finset.mem_filter, Finset.mem_univ, true_and]
@@ -721,7 +739,7 @@ private theorem checkC_sound
       exact haux dw hdw
     have hstep1 : sumA dw ≤ ∑ w ∈ R, sumAAt w.val dw := sumA_le_sum_sumAAt R dw hcov
     have hstep2 : ∑ w ∈ R, sumAAt w.val dw ≤ ∑ w ∈ R, (M + sumBAt w.val ew) := by
-      apply Finset.sum_le_sum
+      apply sum_le_sum_nat
       intro w hwR
       have hwD : w ∈ D := (Finset.mem_sdiff.mp hwR).1
       have hwNotIn : hasBit inM w.val = false := by
@@ -756,9 +774,8 @@ private theorem checkC_sound
         · have : vf = wf := Fin.ext hvw
           exact this ▸ hvD
         · exfalso
-          exact houtD vf (houtSpec v (List.mem_cons.mpr (Or.inl rfl)) hvw) hvD
-      · have hu_cnb : u.val ∈ closedNb vf.val :=
-          List.mem_cons_of_mem _ ((adjList_iff_adj vf u).mpr hadj)
+          exact houtD vf (houtSpec v (self_mem_closedNb vf) hvw) hvD
+      · have hu_cnb : u.val ∈ closedNb v := adj_mem_closedNb vf u hadj
         by_cases huw : u.val = w
         · have : u = wf := Fin.ext huw
           exact this ▸ huD
