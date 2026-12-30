@@ -1,1 +1,125 @@
-{"id": "CS-J-FAIR-0043", "legacy": ["fairness-op-d5-multitask-pareto-minimax"], "field": "fairness", "catalog": "Fair", "catalogName": "Algorithmic Fairness", "catalogKey": "OP-D5", "slug": "OP-D5-multitask-pareto-minimax", "title": "Minimax characterization of the multi-task fairness frontier", "shortTitle": "Minimax characterization of the", "status": "solved", "resolution": null, "statusRaw": "open", "confidence": "medium", "value": "3", "summary": "Upper and lower bounds matching on the reachable fairness--accuracy Pareto frontier in multi-task learning.", "statement": "Upper and lower bounds matching on the reachable fairness--accuracy Pareto frontier in multi-task learning.", "known": "Wang et al. propose a multi-dimensional Pareto-frontier metric framework (MTA-F) with a multi-task aware method; Ban and Ji give an alpha-fair multi-task objective with a convergence guarantee (task-level, not group-level fairness); Maheshwari and Perrot give a group-fair reweighting scheme. No minimax theorem matches bounds on the reachable frontier.", "progress": null, "bounds": [], "yamlParsed": true, "origin": "Fair-OpenProblems-Catalog/problems/OP-D5-multitask-pareto-minimax", "difficulty": 3.0, "difficultySource": "estimate", "titleZh": null, "summaryZh": null, "lean": "proved", "valueNumber": 3, "readmeHtml": "<h1>Minimax characterization of the multi-task fairness frontier</h1>\n<p><strong>Catalog entry:</strong> OP-D5 · <strong>Status:</strong> open</p>\n<h2 id=\"question\">Question</h2>\n<p>Upper and lower bounds matching on the reachable fairness--accuracy Pareto frontier in multi-task learning.</p>\n<h2 id=\"known-before\">What is known</h2>\n<p>Wang et al. propose a multi-dimensional Pareto-frontier metric framework (MTA-F) with a multi-task aware method; Ban and Ji give an alpha-fair multi-task objective with a convergence guarantee (task-level, not group-level fairness); Maheshwari and Perrot give a group-fair reweighting scheme. No minimax theorem matches bounds on the reachable frontier.</p>\n", "leanSources": {"Boundless.Problems.Curated.CS_J_FAIR_0043": "import Mathlib.Analysis.LocallyConvex.Separation\n\n/-! CS-J-FAIR-0043, Fair OP-D5. Finite-sample minimax frontier of a\nshared multi-task learner. Bin Huang (@benny108), assisted by OpenAI Codex. -/\nnoncomputable section\nnamespace Boundless.Curated.CS_J_FAIR_0043\n\n-- One distinguished model and m alternatives. Every model acts on ALL tasks.\nabbrev Model (m : ℕ) := Option (Fin m)\nabbrev Kernel (S : Type) (m : ℕ) := S → Model m → ℝ\nabbrev Budget (T : Type) := T × Bool → ℝ\nabbrev Contrast (G Y : Type) := Y × G × G\nabbrev Test (W T G Y O : Type) := W × T × Option (O → Contrast G Y)\n\nvariable {W S T G Y O : Type} {m : ℕ}\n\ndef valid (k : Kernel S m) : Prop :=\n  (∀ s h, 0 ≤ k s h) ∧ ∀ s, ∑ h, k s h = 1\n\nvariable [Fintype S]\n\n-- A world specifies a training-record distribution and population metrics.\n-- Events may index multiple strata (e.g. positive and negative true labels).\nstructure Problem (W S T G Y O : Type) [Fintype S] (m : ℕ) where\n  prob : W → S → ℝ\n  nonneg : ∀ w s, 0 ≤ prob w s\n  total : ∀ w, ∑ s, prob w s = 1\n  err : W → T → Model m → ℝ\n  errRange : ∀ w t h, err w t h ∈ Set.Icc (0 : ℝ) 1\n  rate : W → T → Y → G → Model m → ℝ\n  rateRange : ∀ w t y g h, rate w t y g h ∈ Set.Icc (0 : ℝ) 1\n  report : S → Model m → O\n\nvariable (P : Problem W S T G Y O m)\n\ndef gap (w : W) (t : T) (c : Contrast G Y) (h : Model m) :=\n  P.rate w t c.1 c.2.1 h - P.rate w t c.1 c.2.2 h\n\ndef avg (w : W) (k : Kernel S m) (f : Kernel S m) :=\n  ∑ s, ∑ h, k s h * (P.prob w s * f s h)\n\nvariable [Fintype G] [Nonempty G] [Fintype Y] [Nonempty Y] [Fintype O] [DecidableEq O]\n\n-- Sum of report masses times worst conditional disparities. A report\n-- of zero probability contributes zero. Both orders of each pair are tested.\ndef disparity (w : W) (t : T) (k : Kernel S m) :=\n  ∑ o : O, Finset.univ.sup' Finset.univ_nonempty fun c : Contrast G Y =>\n    avg P w k fun s h => if P.report s h = o then gap P w t c h else 0\n\ndef reachable (b : Budget T) : Prop :=\n  ∃ k : Kernel S m, valid k ∧ ∀ w t,\n    avg P w k (fun _ => P.err w t) ≤ b (t,false) ∧ disparity P w t k ≤ b (t,true)\n\n-- Each test chooses a world and task, then checks error or uses one\n-- signed group contrast per report. Subtract its own target in each cell.\ndef excess (b : Budget T) (u : Test W T G Y O) (s : S) (h : Model m) : ℝ :=\n  P.prob u.1 s * (match u.2.2 with\n    | none => P.err u.1 u.2.1 h - b (u.2.1,false)\n    | some f => gap P u.1 u.2.1 (f (P.report s h)) h - b (u.2.1,true))\n\n-- The lower bound lets the learner respond separately to each record.\n-- One prior may couple tests of different tasks, worlds and metrics.\ndef obstructed (b : Budget T) : Prop :=\n  ∃ (I : Type) (_ : Fintype I) (u : I → Test W T G Y O) (a : I → ℝ),\n    Fintype.card I ≤ Fintype.card S * m + 1 ∧\n    (∀ i, 0 ≤ a i) ∧ (∑ i, a i) = 1 ∧\n    0 < ∑ s, Finset.univ.inf' Finset.univ_nonempty fun h : Model m =>\n      ∑ i, a i * excess P b (u i) s h\n\ndef efficient (b : Budget T) : Prop :=\n  reachable P b ∧ ∀ b' : Budget T, b' ≤ b → reachable P b' → b ≤ b'\n\ndef OpenProblem : Prop :=\n  (∀ (W S T G Y O : Type) [Fintype S] [Fintype T] [Fintype G] [Nonempty G]\n    [Fintype Y] [Nonempty Y] [Fintype O] [DecidableEq O],\n    2 ≤ Fintype.card T → 2 ≤ Fintype.card G → ∀ (m : ℕ) (P : Problem W S T G Y O m),\n      ∀ b : Budget T, (reachable P b ↔ ¬ obstructed P b) ∧\n        (efficient P b ↔ ¬ obstructed P b ∧ ∀ b' : Budget T, b' < b → obstructed P b')) ∧\n  -- Every smaller world subfamily can be learnable, even with just\n  -- two tasks and two groups, when the full family is infeasible.\n  ∀ n : ℕ, 0 < n → ∀ m : ℕ,\n    ∃ (P : Problem (Option (Fin n × Fin m)) (Fin n) Bool Bool Unit Unit m) (b : Budget Bool),\n      ¬ reachable P b ∧\n      ∀ (I : Type) [Fintype I] (v : I → Option (Fin n × Fin m)), Fintype.card I < n * m + 1 →\n        ∃ k : Kernel (Fin n) m, valid k ∧ ∀ i t,\n          avg P (v i) k (fun _ => P.err (v i) t) ≤ b (t,false) ∧\n          disparity P (v i) t k ≤ b (t,true)\n\nend Boundless.Curated.CS_J_FAIR_0043\n"}, "targets": {"whole": "Boundless.Curated.CS_J_FAIR_0043.OpenProblem"}, "review": "confirmed", "flags": [], "lifecycle": {"state": "proved", "curated": "open"}, "literature": [], "results": [], "skeletons": {"whole": "import Boundless.Problems.Curated.CS_J_FAIR_0043\n\ntheorem BR.solution : Boundless.Curated.CS_J_FAIR_0043.OpenProblem := by\n  sorry\n"}, "points": {"formalize": 27, "whole": 180}, "proofs": [{"track": "whole", "file": "proofs/CS-J-FAIR-0043.whole.lean", "kind": "proof", "handle": "benny108", "agent": "Codex", "model": "", "commit": "fae2754706f987eafd755036a1b6d29f8eb49c49", "date": "2026-12-30", "disproof": false, "authors": [{"handle": "benny108", "affiliations": []}], "comparatorUrl": "https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683033695", "preprint": "preprints/CS-J-FAIR-0043-Minimax-Helly-Characterization-Multi-Task-Fairness-Pareto-Frontier-December-30-2026/article.pdf"}], "ledger": {"upper": [{"side": "upper", "expr": "frontier $=$ lower envelope of the budget segment; corner point unattainable", "evidence": "P", "verdict": "verified", "origin": "literature", "regime": "all eps", "model": "two tasks, shared budget", "tight": true}], "lower": [{"side": "lower", "expr": "frontier $=$ lower envelope of the budget segment; corner point unattainable", "evidence": "P", "verdict": "verified", "origin": "literature", "regime": "all eps", "model": "two tasks, shared budget", "tight": true}], "results": [], "certificates": [], "records": []}, "gap": "gap", "row": {"g": "gap", "nb": {"u": 1, "l": 1}, "d": 3.0, "key": "OP-D5"}, "formal": {"module": "Boundless.Problems.Curated.CS_J_FAIR_0043", "targets": {"whole": "Boundless.Curated.CS_J_FAIR_0043.OpenProblem"}, "review": "confirmed", "authors": ["benny108"]}}
+{
+  "id": "CS-J-FAIR-0043",
+  "legacy": [
+    "fairness-op-d5-multitask-pareto-minimax"
+  ],
+  "field": "fairness",
+  "catalog": "Fair",
+  "catalogName": "Algorithmic Fairness",
+  "catalogKey": "OP-D5",
+  "slug": "OP-D5-multitask-pareto-minimax",
+  "title": "Minimax characterization of the multi-task fairness frontier",
+  "shortTitle": "Minimax characterization of the",
+  "status": "solved",
+  "resolution": null,
+  "statusRaw": "open",
+  "confidence": "medium",
+  "value": "3",
+  "summary": "Upper and lower bounds matching on the reachable fairness--accuracy Pareto frontier in multi-task learning.",
+  "statement": "Upper and lower bounds matching on the reachable fairness--accuracy Pareto frontier in multi-task learning.",
+  "known": "Wang et al. propose a multi-dimensional Pareto-frontier metric framework (MTA-F) with a multi-task aware method; Ban and Ji give an alpha-fair multi-task objective with a convergence guarantee (task-level, not group-level fairness); Maheshwari and Perrot give a group-fair reweighting scheme. No minimax theorem matches bounds on the reachable frontier.",
+  "progress": null,
+  "bounds": [],
+  "yamlParsed": true,
+  "origin": "Fair-OpenProblems-Catalog/problems/OP-D5-multitask-pareto-minimax",
+  "difficulty": 3.0,
+  "difficultySource": "estimate",
+  "titleZh": null,
+  "summaryZh": null,
+  "lean": "proved",
+  "valueNumber": 3,
+  "readmeHtml": "<h1>Minimax characterization of the multi-task fairness frontier</h1>\n<p><strong>Catalog entry:</strong> OP-D5 · <strong>Status:</strong> open</p>\n<h2 id=\"question\">Question</h2>\n<p>Upper and lower bounds matching on the reachable fairness--accuracy Pareto frontier in multi-task learning.</p>\n<h2 id=\"known-before\">What is known</h2>\n<p>Wang et al. propose a multi-dimensional Pareto-frontier metric framework (MTA-F) with a multi-task aware method; Ban and Ji give an alpha-fair multi-task objective with a convergence guarantee (task-level, not group-level fairness); Maheshwari and Perrot give a group-fair reweighting scheme. No minimax theorem matches bounds on the reachable frontier.</p>\n",
+  "leanSources": {
+    "Boundless.Problems.Curated.CS_J_FAIR_0043": "import Mathlib.Analysis.LocallyConvex.Separation\n\n/-! CS-J-FAIR-0043, Fair OP-D5. Finite-sample minimax frontier of a\nshared multi-task learner. Bin Huang (@benny108), assisted by OpenAI Codex. -/\nnoncomputable section\nnamespace Boundless.Curated.CS_J_FAIR_0043\n\n-- One distinguished model and m alternatives. Every model acts on ALL tasks.\nabbrev Model (m : ℕ) := Option (Fin m)\nabbrev Kernel (S : Type) (m : ℕ) := S → Model m → ℝ\nabbrev Budget (T : Type) := T × Bool → ℝ\nabbrev Contrast (G Y : Type) := Y × G × G\nabbrev Test (W T G Y O : Type) := W × T × Option (O → Contrast G Y)\n\nvariable {W S T G Y O : Type} {m : ℕ}\n\ndef valid (k : Kernel S m) : Prop :=\n  (∀ s h, 0 ≤ k s h) ∧ ∀ s, ∑ h, k s h = 1\n\nvariable [Fintype S]\n\n-- A world specifies a training-record distribution and population metrics.\n-- Events may index multiple strata (e.g. positive and negative true labels).\nstructure Problem (W S T G Y O : Type) [Fintype S] (m : ℕ) where\n  prob : W → S → ℝ\n  nonneg : ∀ w s, 0 ≤ prob w s\n  total : ∀ w, ∑ s, prob w s = 1\n  err : W → T → Model m → ℝ\n  errRange : ∀ w t h, err w t h ∈ Set.Icc (0 : ℝ) 1\n  rate : W → T → Y → G → Model m → ℝ\n  rateRange : ∀ w t y g h, rate w t y g h ∈ Set.Icc (0 : ℝ) 1\n  report : S → Model m → O\n\nvariable (P : Problem W S T G Y O m)\n\ndef gap (w : W) (t : T) (c : Contrast G Y) (h : Model m) :=\n  P.rate w t c.1 c.2.1 h - P.rate w t c.1 c.2.2 h\n\ndef avg (w : W) (k : Kernel S m) (f : Kernel S m) :=\n  ∑ s, ∑ h, k s h * (P.prob w s * f s h)\n\nvariable [Fintype G] [Nonempty G] [Fintype Y] [Nonempty Y] [Fintype O] [DecidableEq O]\n\n-- Sum of report masses times worst conditional disparities. A report\n-- of zero probability contributes zero. Both orders of each pair are tested.\ndef disparity (w : W) (t : T) (k : Kernel S m) :=\n  ∑ o : O, Finset.univ.sup' Finset.univ_nonempty fun c : Contrast G Y =>\n    avg P w k fun s h => if P.report s h = o then gap P w t c h else 0\n\ndef reachable (b : Budget T) : Prop :=\n  ∃ k : Kernel S m, valid k ∧ ∀ w t,\n    avg P w k (fun _ => P.err w t) ≤ b (t,false) ∧ disparity P w t k ≤ b (t,true)\n\n-- Each test chooses a world and task, then checks error or uses one\n-- signed group contrast per report. Subtract its own target in each cell.\ndef excess (b : Budget T) (u : Test W T G Y O) (s : S) (h : Model m) : ℝ :=\n  P.prob u.1 s * (match u.2.2 with\n    | none => P.err u.1 u.2.1 h - b (u.2.1,false)\n    | some f => gap P u.1 u.2.1 (f (P.report s h)) h - b (u.2.1,true))\n\n-- The lower bound lets the learner respond separately to each record.\n-- One prior may couple tests of different tasks, worlds and metrics.\ndef obstructed (b : Budget T) : Prop :=\n  ∃ (I : Type) (_ : Fintype I) (u : I → Test W T G Y O) (a : I → ℝ),\n    Fintype.card I ≤ Fintype.card S * m + 1 ∧\n    (∀ i, 0 ≤ a i) ∧ (∑ i, a i) = 1 ∧\n    0 < ∑ s, Finset.univ.inf' Finset.univ_nonempty fun h : Model m =>\n      ∑ i, a i * excess P b (u i) s h\n\ndef efficient (b : Budget T) : Prop :=\n  reachable P b ∧ ∀ b' : Budget T, b' ≤ b → reachable P b' → b ≤ b'\n\ndef OpenProblem : Prop :=\n  (∀ (W S T G Y O : Type) [Fintype S] [Fintype T] [Fintype G] [Nonempty G]\n    [Fintype Y] [Nonempty Y] [Fintype O] [DecidableEq O],\n    2 ≤ Fintype.card T → 2 ≤ Fintype.card G → ∀ (m : ℕ) (P : Problem W S T G Y O m),\n      ∀ b : Budget T, (reachable P b ↔ ¬ obstructed P b) ∧\n        (efficient P b ↔ ¬ obstructed P b ∧ ∀ b' : Budget T, b' < b → obstructed P b')) ∧\n  -- Every smaller world subfamily can be learnable, even with just\n  -- two tasks and two groups, when the full family is infeasible.\n  ∀ n : ℕ, 0 < n → ∀ m : ℕ,\n    ∃ (P : Problem (Option (Fin n × Fin m)) (Fin n) Bool Bool Unit Unit m) (b : Budget Bool),\n      ¬ reachable P b ∧\n      ∀ (I : Type) [Fintype I] (v : I → Option (Fin n × Fin m)), Fintype.card I < n * m + 1 →\n        ∃ k : Kernel (Fin n) m, valid k ∧ ∀ i t,\n          avg P (v i) k (fun _ => P.err (v i) t) ≤ b (t,false) ∧\n          disparity P (v i) t k ≤ b (t,true)\n\nend Boundless.Curated.CS_J_FAIR_0043\n"
+  },
+  "targets": {
+    "whole": "Boundless.Curated.CS_J_FAIR_0043.OpenProblem"
+  },
+  "review": "confirmed",
+  "flags": [],
+  "lifecycle": {
+    "state": "proved",
+    "curated": "open"
+  },
+  "literature": [],
+  "results": [],
+  "skeletons": {
+    "whole": "import Boundless.Problems.Curated.CS_J_FAIR_0043\n\ntheorem BR.solution : Boundless.Curated.CS_J_FAIR_0043.OpenProblem := by\n  sorry\n"
+  },
+  "points": {
+    "formalize": 27,
+    "whole": 180
+  },
+  "proofs": [
+    {
+      "track": "whole",
+      "file": "proofs/CS-J-FAIR-0043.whole.lean",
+      "kind": "proof",
+      "handle": "benny108",
+      "agent": "Codex",
+      "model": "",
+      "commit": "fae2754706f987eafd755036a1b6d29f8eb49c49",
+      "date": "2026-12-30",
+      "disproof": false,
+      "authors": [
+        {
+          "handle": "benny108",
+          "affiliations": []
+        }
+      ],
+      "comparatorUrl": "https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683033695",
+      "preprint": "preprints/CS-J-FAIR-0043-Minimax-Helly-Characterization-Multi-Task-Fairness-Pareto-Frontier-December-30-2026/article.pdf",
+      "doi": "10.5281/zenodo.25792968",
+      "zenodoUrl": "https://doi.org/10.5281/zenodo.25792968"
+    }
+  ],
+  "ledger": {
+    "upper": [
+      {
+        "side": "upper",
+        "expr": "frontier $=$ lower envelope of the budget segment; corner point unattainable",
+        "evidence": "P",
+        "verdict": "verified",
+        "origin": "literature",
+        "regime": "all eps",
+        "model": "two tasks, shared budget",
+        "tight": true
+      }
+    ],
+    "lower": [
+      {
+        "side": "lower",
+        "expr": "frontier $=$ lower envelope of the budget segment; corner point unattainable",
+        "evidence": "P",
+        "verdict": "verified",
+        "origin": "literature",
+        "regime": "all eps",
+        "model": "two tasks, shared budget",
+        "tight": true
+      }
+    ],
+    "results": [],
+    "certificates": [],
+    "records": []
+  },
+  "gap": "gap",
+  "row": {
+    "g": "gap",
+    "nb": {
+      "u": 1,
+      "l": 1
+    },
+    "d": 3.0,
+    "key": "OP-D5"
+  },
+  "formal": {
+    "module": "Boundless.Problems.Curated.CS_J_FAIR_0043",
+    "targets": {
+      "whole": "Boundless.Curated.CS_J_FAIR_0043.OpenProblem"
+    },
+    "review": "confirmed",
+    "authors": [
+      "benny108"
+    ]
+  }
+}
