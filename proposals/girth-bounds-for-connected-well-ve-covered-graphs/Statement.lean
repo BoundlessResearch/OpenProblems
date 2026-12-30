@@ -1,10 +1,13 @@
 /-!
-# TC1157: Girth Bounds for Well-ve-Covered Graphs
+# TC1157: Girth 7 Bound for Connected Well-ve-Covered Graphs (Conjecture 5.6)
 
 Primary source:
   Yasemin Büyükçolak and Kirsti Kuenzel,
   "Girth Bounds for Well-ve-Covered Graphs",
-  arXiv:2612.08962v1 [math.CO] (5 Dec 2026), Abstract & Section 5 (Conjectures 5.5 and 5.6).
+  arXiv:2612.08962v1 [math.CO] (5 Dec 2026), Abstract & Section 5 (Conjecture 5.6).
+  Note: Conjecture 5.5 (girth 8 with δ(G) ≥ 2) was resolved positively on Dec 13, 2026 by
+  sakusakushiitake ("Well-ve-covered graphs of girth at least eight"); this formalization
+  states only the remaining open Conjecture 5.6 (girth 7 with δ(G) ≥ 3).
   URL: https://arxiv.org/abs/2612.08962
 
 Verbatim open quote (arXiv:2612.08962v1, Section 5, Conjectures 5.5 and 5.6):
@@ -86,14 +89,11 @@ def IsWellVeCovered {n : Nat} (G : UGraph n) : Prop :=
   ∀ D1 D2 : Fin n → Bool,
     IsMinimalIndepVeDomSet G D1 → IsMinimalIndepVeDomSet G D2 → subsetSize D1 = subsetSize D2
 
-/-- TC1157 Open Problem (`arXiv:2612.08962v1`, Conjectures 5.5 and 5.6):
-    No connected well-ve-covered graph has `δ(G) ≥ 2` and `g(G) = 8`, and no connected
-    well-ve-covered graph has `δ(G) ≥ 3` and `g(G) = 7`. -/
-def NoGirth8Or7WellVeCovered : Prop :=
-  (¬ ∃ (n : Nat) (G : UGraph n),
-      n ≥ 1 ∧ IsConnected G ∧ MinDegAtLeast G 2 ∧ HasGirth G 8 ∧ IsWellVeCovered G) ∧
-  (¬ ∃ (n : Nat) (G : UGraph n),
-      n ≥ 1 ∧ IsConnected G ∧ MinDegAtLeast G 3 ∧ HasGirth G 7 ∧ IsWellVeCovered G)
+/-- TC1157 Open Problem (`arXiv:2612.08962v1`, Conjecture 5.6):
+    No connected well-ve-covered graph has `δ(G) ≥ 3` and `g(G) = 7`. -/
+def NoGirth7WellVeCovered : Prop :=
+  ¬ ∃ (n : Nat) (G : UGraph n),
+      n ≥ 1 ∧ IsConnected G ∧ MinDegAtLeast G 3 ∧ HasGirth G 7 ∧ IsWellVeCovered G
 
 /-- Sanity witness for TC1157: `K₃` is connected, has minimum degree `2`, and is well-ve-covered. -/
 theorem sanity_K3_well_ve_covered :
