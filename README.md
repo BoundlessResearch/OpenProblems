@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 333"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 336"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 346"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,20 +42,20 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,508 problems · 2,983 Lean 4 stated (54.2%) · 333 merged proofs · 346 preprints · 508 curated bundles · 374 `.lean` modules
+**Overall:** 5,509 problems · 2,983 Lean 4 stated (54.1%) · 336 merged proofs · 346 preprints · 509 curated bundles · 374 `.lean` modules
 
-**Status breakdown:** 4,979 open · 112 partial · 153 claimed · 46 known · 105 solved · 109 refuted · 4 retired
+**Status breakdown:** 4,977 open · 112 partial · 153 claimed · 46 known · 108 solved · 109 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 255 | 229 | 144 | `██████░░░░` 56.5% |
 | `cs.B` Computer Networks | Computer Science | 3 | 209 | 186 | 141 | `███████░░░` 67.5% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 470 | 447 | 217 | `█████░░░░░` 46.2% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 392 | 367 | 230 | `██████░░░░` 58.7% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 393 | 368 | 230 | `██████░░░░` 58.5% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 342 | 308 | 133 | `████░░░░░░` 38.9% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,834 | 1,691 | 1,002 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 551 | 210 | `███░░░░░░░` 33.7% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 548 | 210 | `███░░░░░░░` 33.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 258 | 205 | 148 | `██████░░░░` 57.4% |
 | `math.NT` Number theory | Mathematics | 2 | 205 | 180 | 185 | `█████████░` 90.2% |
@@ -110,10 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**333 community-verified proof(s) merged** · **105** solved · **112** partial · **109** refuted · **346** PDF preprint(s)
+**336 community-verified proof(s) merged** · **108** solved · **112** partial · **109** refuted · **346** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-CI-0087`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0087) | Non-asymptotic and anytime-valid inference for the sensitivity bounds of confounded off-policy… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0087.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673766298) |
+| [`CS-H-CI-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0051) | A selection theory for the sensitivity parameter Gamma | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0051.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673703445) |
+| [`CS-H-CI-0058`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0058) | Non-asymptotic doubly robust e-processes | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0058.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673735860) |
 | [`CS-F-GRPH-0531`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0531) | Can the first player secure half the gold in the gold grabbing game on every even connected bi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0531/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660770502) · [PDF](preprints/CS-F-GRPH-0531-Fourteen-Vertex-Weighted-Bipartite-Counterexample-Gold-Grabbing-December-30-2026/article.pdf) |
 | [`MATH-CO-RAM-0069`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-RAM-0069) | Gyárfás–Lehel conjecture: can every $r$-edge-coloured complete bipartite graph be covered by $… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-RAM-0069/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660662756) · [PDF](preprints/MATH-CO-RAM-0069-Refutation-Gyarfas-Lehel-Bipartite-Component-Cover-Conjecture-December-30-2026/article.pdf) |
 | [`CS-F-GRPH-0575`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0575) | Ubiquity of the consistently oriented double ray: must a digraph with arbitrarily many disjoin… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0575/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52661009640) |
@@ -121,9 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-OPT-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0046) | Can single-shuffle SGD beat reshuffling SGD and GD? Is $\/W_{SS}\/\le\/W_{RS}\/\le\/W_{GD}\/$… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0046/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660548485) |
 | [`CS-F-LOG-0066`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0066) | Is the word problem for the combinator $S$ decidable? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-LOG-0066/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660495805) |
 | [`CS-F-GRPH-0055`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0055) | Erdős Problem 740: infinite chromatic number without short odd cycles | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0055/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660603874) |
-| [`CS-H-ROB-0027`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-ROB-0027) | Cops and robber on string graphs: is the cop number of every string graph at most $3$? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-ROB-0027/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648962623) · [PDF](preprints/CS-H-ROB-0027-Sixty-Vertex-Four-Regular-Girth-Five-String-Graph-December-30-2026/article.pdf) |
-| [`CS-D-LANG-0126`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0126) | Are the winning positions of a finite word subtraction game recognised by a DFA with polynomia… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0126/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648874750) · [PDF](preprints/CS-D-LANG-0126-Exponential-Automaton-State-Lower-Bound-Word-Subtraction-Games-December-30-2026/article.pdf) |
-| [`CS-A-ARCH-0022`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0022) | Does every Hamiltonian cycle of the hypercube contain two opposite edges of a 4-cycle? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-ARCH-0022/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52648229537) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
