@@ -95,34 +95,36 @@ def moveTape (t : Tape) (write : Cell) (goRight : Bool) : Tape :=
       | a :: _ => a
     ⟨t.left.tail, c :: write :: t.right.tail⟩
 
-/-- Instruction of a deterministic transducer TM with `q + 1` states and a write-only output tape. -/
+/-- Instruction of a deterministic transducer TM with `q + 1` states, two read/write work tapes,
+and a write-only output tape. -/
 inductive Instruction (q : ℕ) where
   | accept
   | reject
-  | step (next : Fin (q + 1)) (write : Cell) (goRight : Bool) (emit : Option Bool)
+  | step (next : Fin (q + 1)) (write1 : Cell) (goRight1 : Bool)
+      (write2 : Cell) (goRight2 : Bool) (emit : Option Bool)
 
-/-- Deterministic transition table reading state and scanned work-tape cell. -/
+/-- Deterministic transition table reading state and scanned cells on both work tapes. -/
 abbrev Table (q : ℕ) :=
-  Fin (q + 1) → Cell → Instruction q
+  Fin (q + 1) → Cell → Cell → Instruction q
 
-/-- Execute a transducer TM for at most `fuel` steps, returning the emitted output bits on
-`.accept` and `none` on `.reject` or fuel exhaustion. -/
+/-- Execute a two-work-tape transducer TM for at most `fuel` steps, returning the emitted output
+bits on `.accept` and `none` on `.reject` or fuel exhaustion. -/
 def runDTMOut {q : ℕ} (M : Table q) :
-    ℕ → Fin (q + 1) → Tape → List Bool → Option (List Bool)
-  | 0, _, _, _ => none
-  | fuel + 1, st, work, outRev =>
-      match M st (readHead work) with
+    ℕ → Fin (q + 1) → Tape → Tape → List Bool → Option (List Bool)
+  | 0, _, _, _, _ => none
+  | fuel + 1, st, work1, work2, outRev =>
+      match M st (readHead work1) (readHead work2) with
       | .accept => some outRev.reverse
       | .reject => none
-      | .step next write dir emit =>
+      | .step next write1 dir1 write2 dir2 emit =>
           let outRev' := match emit with
             | none => outRev
             | some b => b :: outRev
-          runDTMOut M fuel next (moveTape work write dir) outRev'
+          runDTMOut M fuel next (moveTape work1 write1 dir1) (moveTape work2 write2 dir2) outRev'
 
-/-- Run `M` from initial state `0`, initial work tape containing `x`, and empty output tape. -/
+/-- Run `M` from initial state `0`, work tape 1 containing `x`, blank work tape 2, and empty output tape. -/
 def runDTM {q : ℕ} (M : Table q) (fuel : ℕ) (x : List Bool) : Option (List Bool) :=
-  runDTMOut M fuel 0 ⟨[], x.map some⟩ []
+  runDTMOut M fuel 0 ⟨[], x.map some⟩ ⟨[], []⟩ []
 
 /-! ### Prefix-Free Binary Encoding and Decoding -/
 
