@@ -2,22 +2,26 @@
 Boundless Curated (literature; Curated Formal Open Problems (Drive), B174ai-AS1463): the maximal
 packing of seven congruent regular spherical triangles, `θ*(7) = 90°`.
 
-Source: Joel Hass and Rob Schlafly, "Packing regular spherical triangles" (arXiv:2612.01131,
-December 2026), Conjecture 5.12. Eight regular spherical triangles of edge-arc `π/2` tile the sphere
-as the regular octahedron, so deleting one face packs 7 triangles at `θ = π/2`; the conjecture
-asserts this is optimal, i.e. no packing of 7 congruent regular spherical triangles exists for edge
-`θ ∈ (π/2, 2π/3)`. The authors state "Neither part of Conjecture 5.12 is proved, and neither is a
+Source: Joel Hass and Roger Schlafly, "Maximal Polygonal Packings on the Sphere" (arXiv:2612.01131v1,
+December 1, 2026), Section 5.5, Conjecture 5.12. Eight regular spherical triangles of edge-arc `π/2` tile the sphere
+as the regular octahedron, so deleting one face packs 7 triangles at interior angle `θ = 90°` (edge-arc `a = π/2`, where
+`cos a = cos θ / (1 - cos θ)` and `a < 2π/3`); the first part of Conjecture 5.12 asserts this is
+optimal, i.e. no packing of 7 congruent regular spherical triangles exists for edge-arc
+`a ∈ (π/2, 2π/3)`. The authors state "Neither part of Conjecture 5.12 is proved, and neither is a
 Lean theorem"; the problem is open.
 
-What `Goal` states: the conjunction of (i) 7 congruent regular spherical triangles of edge `π/2`
-pack `S^2` (pairwise-disjoint interiors), and (ii) no such packing exists for any edge
-`θ ∈ (π/2, 2π/3)`.
+What `Goal` states: the first (extremal-value) part of Conjecture 5.12, namely the conjunction of
+(i) 7 congruent regular spherical triangles of edge-arc `a = π/2` (`θ = 90°`) pack `S^2`, and
+(ii) no such packing exists for any edge-arc `a ∈ (π/2, 2π/3)`. The second structural-uniqueness
+clause of Conjecture 5.12 (up to motions in the incomplete hemisphere) is intentionally omitted.
 
 Modelling choices and caveats:
-* `θ` is the edge-arc of the triangle, encoded by the pairwise inner product `⟨v_i, v_j⟩ = cos θ`
+* The Lean parameter `theta` encodes the edge-arc `a ∈ (0, 2π/3)` (related to Hass–Schlafly's
+  interior angle `θ` by `cos a = cos θ / (1 - cos θ)`, with `θ = 90° ↔ a = π/2`), via the
+  pairwise inner product `⟨v_i, v_j⟩ = cos a`
   of its three unit vertices; positive orientation fixes the interior unambiguously.
 * The first conjunct is the ESTABLISHED octahedron-minus-face lower bound; it is bundled here with
-  the genuinely open non-existence clause (ii) for `θ ∈ (π/2, 2π/3)`, matching Conjecture 5.12.
+  the genuinely open non-existence clause (ii) for `a ∈ (π/2, 2π/3)`, matching the extremal-value part of Conjecture 5.12.
 * A packing is `N` triangles with pairwise-disjoint open spherical interiors; the interior uses the
   three bounding great circles via cross products.
 -/
@@ -63,7 +67,7 @@ def RegularSphericalTriangle.interior {theta : ℝ} (T : RegularSphericalTriangl
   0 < dot3 (cross3 T.v1 T.v2) x ∧
   0 < dot3 (cross3 T.v2 T.v0) x
 
-/-- A packing of `N` congruent regular spherical triangles of edge `θ`: pairwise-disjoint interiors. -/
+/-- A packing of `N` congruent regular spherical triangles of edge-arc `a` (Lean parameter `theta`): pairwise-disjoint interiors. -/
 def HasSphericalTrianglePacking (N : ℕ) (theta : ℝ) : Prop :=
   ∃ T : Fin N → RegularSphericalTriangle theta,
     ∀ i j : Fin N, i ≠ j → ∀ x : Vec3, ¬ ((T i).interior x ∧ (T j).interior x)
