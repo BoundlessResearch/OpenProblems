@@ -1,0 +1,25 @@
+# Infinitesimal Character Determination via Warped Dirac Cohomology for Drinfeld Hecke Algebras
+
+## Question
+
+Let $\mathcal{H} = \mathbb{C}G \ltimes T(V)/R$ be a Drinfeld algebra (Drinfeld's Hecke algebra) associated with a finite group $G$, a finite-dimensional representation $(V, \pi_V)$ carrying a $G$-invariant non-degenerate symmetric bilinear form $\langle \cdot, \cdot \rangle_V$, and antisymmetric bilinear forms $\{b_g\}_{g \in G}$ satisfying the PBW condition. Let $C = C(V, \langle \cdot, \cdot \rangle_V)$ be the associated Clifford algebra with spinor module $S$, $\widetilde{G} = \ker \pi_V \rtimes \widetilde{\pi_V(G)}$ the Pin double cover of $G$ embedded via $\rho : \widetilde{G} \to \mathcal{H} \otimes C$, and $D = \sum_i v_i \otimes v^i \in \mathcal{H} \otimes C$ the standard algebraic Dirac element.
+
+A *warped Dirac operator* $D_\omega := D + \rho(\omega) \in \mathcal{H} \otimes C$ modifies $D$ by a $wD$-admissible element $\omega$ in the $\mathrm{sgn}$-center $Z_{\mathrm{sgn}}(\widetilde{G}_-)$ (so that $D_\omega^* = D_\omega$ and $\rho(\tilde{g}) D_\omega \rho(\tilde{g})^{-1} = \mathrm{sgn}(p(\tilde{g})) D_\omega$ for all $\tilde{g} \in \widetilde{G}$). For an admissible $\mathcal{H}$-module $(X, \pi_X)$, its *warped Dirac cohomology* is defined as
+$$H(X, \omega) := \frac{\ker(D_\omega)_X}{\ker(D_\omega)_X \cap \mathrm{im}(D_\omega)_X}.$$
+
+Does non-zero warped Dirac cohomology $H(X, \omega) \neq 0$ (for $\omega \neq 0$, in particular for type-$A$ degenerate affine Hecke algebras $\mathcal{H}(S_n)$) determine the infinitesimal character $\chi = \pi_X|_{Z(\mathcal{H})}$ of an irreducible $\mathcal{H}$-module $X$ in terms of the $\widetilde{G}$-action on $H(X, \omega)$, analogous to Vogan's conjecture for standard ($\omega = 0$) Dirac cohomology?
+
+## Known
+
+- **Classical Vogan morphism ($\omega = 0$):** For the unwarped Dirac operator $D = D_0$, Huang and Pandžić (2002) proved Vogan's conjecture for real reductive Lie groups, and Barbasch–Ciubotaru–Trapa (2012), Ciubotaru (2016), and Calvert (2020) established the analogue for graded affine and Drinfeld Hecke algebras: whenever $H_D(X) \neq 0$, the infinitesimal character $\pi_X|_{Z(\mathcal{H})}$ is uniquely determined by the $\widetilde{G}$-representation on $H_D(X)$ via a central algebra homomorphism (Vogan's Dirac morphism).
+- **Failure of the classical derivation proof for $\omega \neq 0$ (Calvert, `arXiv:2212.12451v2`, Section 5.1, Theorem 5.4):** Defining the odd derivation $d_\omega(a) = D_\omega a - \epsilon(a) D_\omega$ on $\mathcal{H} \otimes C$ and restricting to $\widetilde{G}$-isotypic components, Calvert proved (correcting version 1 of the preprint) that $\ker d_\omega^{\mathrm{triv}} = \mathrm{im}\, d_\omega^{\mathrm{sgn}} \oplus \rho(\mathbb{C}\widetilde{G}^{\widetilde{G}})$ holds *if and only if* $\omega = 0$, because $D_\omega^2$ is not central in $\mathcal{H} \otimes C$ when $\omega \neq 0$ (Lemma 4.7). Thus the odd-derivation proof of Vogan's morphism fails directly for warped Dirac operators.
+- **Universal non-vanishing for unitary modules (Section 5.2, Propositions 5.7–5.8 & Theorem 5.10):** Unlike standard Dirac cohomology (which can vanish on unitary modules), for any $\bullet$-unitary $\mathcal{H}$-module $X$ we have $H(X, \omega) = \ker(D_\omega)_X$, and if any admissible $\omega \in \mathbb{C}\widetilde{G}_-$ satisfies $\pi_X(\omega) \neq 0$, then a scalar multiple $\lambda\omega$ gives $H(X, \lambda\omega) \neq 0$. For the type-$A$ degenerate affine Hecke algebra $\mathcal{H}(S_n)$, every unitary module admits a $wD$-admissible $\omega$ with $H(X, \omega) \neq 0$ (Theorem 5.10), and warped Dirac inequalities hold for all $wD$-admissible $\omega$ (Proposition 5.11). Settling whether $H(X, \omega) \neq 0$ still constrains or determines $\pi_X|_{Z(\mathcal{H})}$ would therefore turn warped Dirac cohomology into a general invariant for all unitary modules.
+- **Lean 4 formalization note:** Staged prose-only; faithful formalization requires Drinfeld Hecke algebras $\mathbb{C}G \ltimes T(V)/R$, PBW conditions, Clifford algebras with spinor modules, Pin double covers $\widetilde{G}$, and $\bullet$-unitary representation theory, none of which exist in Mathlib `v4.36.0` (while the batch submission used unconstrained `Prop` placeholders).
+
+In the primary source ([arXiv:2212.12451](https://arxiv.org/abs/2212.12451)), the authors state verbatim: "An open question is whether non-zero warped Dirac cohomology can determine the infinitesimal character akin to the fact that non-zero Dirac cohomology does."
+
+## Sources
+
+- Kieran Calvert, *Two families of Dirac-like operators for Drinfeld's Hecke algebra*, arXiv:2212.12451v2 [math.RT] (v1 Dec 2022, v2 Mar 2024), Abstract, Section 4, and Section 5 (Theorem 5.4, Theorem 5.10): https://arxiv.org/abs/2212.12451
+- Dan Barbasch, Dan Ciubotaru, and Peter E. Trapa, *Dirac cohomology for graded affine Hecke algebras*, Acta Math. 209(2):197–227 (2012): https://arxiv.org/abs/1006.3822
+- Dan Ciubotaru, *Dirac cohomology for symplectic reflection algebras*, Selecta Math. 22(1):111–144 (2016): https://arxiv.org/abs/1502.05671
