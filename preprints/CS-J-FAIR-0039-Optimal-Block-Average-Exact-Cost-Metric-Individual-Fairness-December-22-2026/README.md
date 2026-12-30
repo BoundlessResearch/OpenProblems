@@ -3,6 +3,8 @@
 Boundless Research Team  
 December 22, 2026
 
+**DOI:** [10.5281/zenodo.25798282](https://doi.org/10.5281/zenodo.25798282)
+
 > Automated verification preprint for `CS-J-FAIR-0039` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
 **Problem Sponsor(s):** None registered (registered via `boundlessresearchteam@gmail.com`)
@@ -15,6 +17,8 @@ December 22, 2026
   title = {{Optimal Block-Average Regressor and Exact Within-Block Variance Cost of Metric Individual Fairness}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-J-FAIR-0039-Optimal-Block-Average-Exact-Cost-Metric-Individual-Fairness-December-22-2026/article.pdf}{BR:CS-J-FAIR-0039-Optimal-Block-Average-Exact-Cost-Metric-Individual-Fairness-December-22-2026}},
-  year = {2026}
+  year = {2026},
+  doi = {10.5281/zenodo.25798282},
+  url = {https://doi.org/10.5281/zenodo.25798282}
 }
 ```
