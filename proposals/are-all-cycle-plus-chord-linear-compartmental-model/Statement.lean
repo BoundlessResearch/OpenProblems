@@ -2,14 +2,14 @@
 Boundless Curated (literature; Curated Formal Open Problems (Drive), B174ai-AS1465): generic local
 identifiability of cycle-plus-chord linear compartmental models, Conjecture 3.18.
 
-Source: Gerberding, Obatake and Shiu, "Identifiability of linear compartmental models: the singular
-locus" (arXiv:1910.13549, October 2019; v2), Conjecture 3.18. (The upstream Lean docstring
+Source: Gerberding, Obatake and Shiu, "Identifiability of Linear Compartmental Models: The Effect of
+Moving Inputs, Outputs, and Leaks" (arXiv:1910.13549, October 2019; v2), Conjecture 3.18. (The upstream Lean docstring
 misattributed this conjecture to "Gross, Harrington, Meshkat & Shiu"; the correct authors are
 Gerberding, Obatake and Shiu.)
 
 Linear compartmental models are the standard framework for pharmacokinetics and tracer kinetics.
 Gross et al. and Gerberding-Obatake-Shiu prove generic local identifiability when all incoming or
-all outgoing chords are added (Theorem 3.14) and for one or two chords (Theorem 3.19); Conjecture
+all outgoing chords are added (Theorem 3.14) and for 1 incoming chord or 1 or 2 outgoing chords (Theorem 3.19; not 2 incoming chords); Conjecture
 3.18 asserts generic local identifiability for the model obtained from the directed `n`-cycle
 (`n ≥ 3`) by adding an arbitrary nonempty set of incoming chords to compartment 0, or an arbitrary
 nonempty set of outgoing chords from compartment 0, with `In = Out = {0}` and no leaks. The adjacent

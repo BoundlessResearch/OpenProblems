@@ -6,8 +6,8 @@ A linear compartmental model is a directed graph on compartments with positive e
 
 ## Known
 
-Gerberding, Obatake and Shiu (Identifiability of linear compartmental models: the singular locus, arXiv:1910.13549, October 2019; v2) prove generic local identifiability when all incoming or all outgoing chords are present (Theorem 3.14) and when one or two chords are added (Theorem 3.19), and pose the general case as Conjecture 3.18 ("Despite much progress, the following basic question remains open: Which linear compartmental models are identifiable?"). The adjacent work of Ahmed et al. (arXiv:2412.05283, 2024-2025) characterises pure directed-cycle models only, not cycle-plus-chord models, so Conjecture 3.18 is open. Related singular-locus questions for compartmental-model identifiability are catalogued as CS-J-CB-0033 and CS-J-CB-0037.
+Gerberding, Obatake and Shiu (Identifiability of Linear Compartmental Models: The Effect of Moving Inputs, Outputs, and Leaks, arXiv:1910.13549, October 2019; v2) prove generic local identifiability when all incoming or all outgoing chords are present (Theorem 3.14) and when 1 incoming chord or 1 or 2 outgoing chords are added (Theorem 3.19; not 2 incoming chords), and pose the general case as Conjecture 3.18 ("Despite much progress, the following basic question remains open: Which linear compartmental models are identifiable?"). The adjacent work of Ahmed et al. (arXiv:2412.05283, 2024-2025) characterises pure directed-cycle models only, not cycle-plus-chord models, so Conjecture 3.18 is open. Related singular-locus questions for compartmental-model identifiability are catalogued as CS-J-CB-0033 and CS-J-CB-0037.
 
 ## Sources
 
-- [Identifiability of linear compartmental models: the singular locus](https://arxiv.org/abs/1910.13549)
+- [Identifiability of Linear Compartmental Models: The Effect of Moving Inputs, Outputs, and Leaks](https://arxiv.org/abs/1910.13549)
