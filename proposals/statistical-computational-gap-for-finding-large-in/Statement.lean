@@ -18,9 +18,11 @@ Formalization of Conjecture 1 of Dhawan and Wang (`arXiv:2404.03842`, *SIAM J. D
 40(1), 2026) on the statistical-computational gap for independent sets in sparse Erdős–Rényi
 `r`-uniform hypergraphs `H(n, r, p)` with average degree `d = p * Nat.choose (n - 1) (r - 1)`.
 
-Reference quote from Section 1 (alongside Conjecture 1):
-> "We conjecture that this statistical-computational gap of a multiplicative of
-> $(\frac{1}{r})^{1/(r-1)}$ indeed holds for this problem."
+Reference quote from Section 1.5 of *The Low-Degree Hardness of Finding Large Independent Sets in
+Sparse Random Hypergraphs* (`arXiv:2404.03842`, *SIAM J. Discrete Math.* 40(1), 374–419, 2026):
+> "In both problems, our results indicate a statistical--computational gap of a multiplicative
+> factor of $r^{1/(r-1)}$, that is, the low-degree threshold depends on $r$ for $r$-uniform
+> hypergraphs."
 -/
 
 namespace DriveCurated.Batch204.TC1073

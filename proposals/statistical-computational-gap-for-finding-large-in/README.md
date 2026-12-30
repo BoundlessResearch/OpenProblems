@@ -9,18 +9,18 @@ While the statistical independence ratio scales larger by a factor of $r^{1/(r-1
 
 ## Known
 
-Dhawan and Wang (*Statistical-Computational Gap for Finding Large Independent Sets in Sparse Random r-Uniform Hypergraphs*, arXiv:2404.03842, *SIAM J. Discrete Math.* 40(1), 2026, Section 1, Conjecture 1) proved algorithmic lower and upper bounds exhibiting a multiplicative factor of $(1/r)^{1/(r-1)}$ between the algorithmic threshold and the existential independence number. Alongside Conjecture 1 they wrote:
+Abhishek Dhawan and Yuzhou Wang (*The Low-Degree Hardness of Finding Large Independent Sets in Sparse Random Hypergraphs*, `arXiv:2404.03842`, *SIAM J. Discrete Math.* 40(1), 374–419, 2026, Section 1, Conjecture 1) proved low-degree algorithmic lower bounds and an efficient upper bound exhibiting a multiplicative gap of $r^{1/(r-1)}$ between the existential independence number and the low-degree algorithmic threshold. In Section 1.5 they write verbatim:
 
-> *"We conjecture that this statistical-computational gap of a multiplicative of $(\frac{1}{r})^{1/(r-1)}$ indeed holds for this problem."*
+> *"In both problems, our results indicate a statistical--computational gap of a multiplicative factor of $r^{1/(r-1)}$, that is, the low-degree threshold depends on $r$ for $r$-uniform hypergraphs."*
 
-Subsequent progress on overlap-gap-property barriers for sparse random hypergraph independent sets includes Gamarnik, Kızıldağ, and Warnke (2025/2026, arXiv:2504.11450) and Dhawan, Kızıldağ, and Maitra (2025/2026, arXiv:2508.20785), while ruling out all randomized polynomial-time algorithms remains open.
+Related 2025–2026 work studies online algorithms on random graphs $G(n, p)$ (Gamarnik, Kızıldağ, and Warnke, `arXiv:2504.11450`), independent sets in random bipartite graphs (Dhawan, Kızıldağ, and Maitra, `arXiv:2508.20785`), and dense random hypergraphs (`arXiv:2605.05618`, APPROX/RANDOM 2026), while ruling out all randomized polynomial-time algorithms for sparse random $r$-uniform hypergraphs remains open.
 
 ## Lean statement
 
-Formalized cleanly as a standalone Mathlib `v4.36.0` module in `TC1073.lean` as `DriveCurated.Batch204.TC1073.HypergraphIndepSetStatCompGapConjecture`. The file inlines a deterministic one-tape Turing machine and `FP` model (`Language`, `Tape`, `TimeRecognized`, `polyBound`, `P`, `FP`), defines `r`-uniform hypergraphs via `allREdges`, `IsHyperIndep`, canonical bitstring encodings (`allIncTuples`, `encodeRHyperInst`, `decodeVertexSubset`), Erdős–Rényi hypergraph weights (`erdosRenyiHyperProb`, `edgeProb`), `algThreshold`, and randomized success probability `randAlgSuccessProb`, together with three proved sanity theorems (`allREdges_card`, `isHyperIndep_empty`, `isHyperIndep_subset`).
+Formalized cleanly as a standalone Mathlib `v4.36.0` module in `Statement.lean` as `DriveCurated.Batch204.TC1073.HypergraphIndepSetStatCompGapConjecture`. The file inlines a deterministic one-tape Turing machine and `FP` model (`Language`, `Tape`, `TimeRecognized`, `polyBound`, `P`, `FP`), defines `r`-uniform hypergraphs via `allREdges`, `IsHyperIndep`, canonical bitstring encodings (`allIncTuples`, `encodeRHyperInst`, `decodeVertexSubset`), Erdős–Rényi hypergraph weights (`erdosRenyiHyperProb`, `edgeProb`), `algThreshold`, and randomized success probability `randAlgSuccessProb`, together with three proved sanity theorems (`allREdges_card`, `isHyperIndep_empty`, `isHyperIndep_subset`).
 
 ## Sources
 
-- [Statistical-Computational Gap for Finding Large Independent Sets in Sparse Random r-Uniform Hypergraphs (Dhawan and Wang, 2024/2026)](https://arxiv.org/abs/2404.03842)
-- [Gamarnik, Kızıldağ, and Warnke (2025/2026, arXiv:2504.11450)](https://arxiv.org/abs/2504.11450)
-- [Dhawan, Kızıldağ, and Maitra (2025/2026, arXiv:2508.20785)](https://arxiv.org/abs/2508.20785)
+- [The Low-Degree Hardness of Finding Large Independent Sets in Sparse Random Hypergraphs (Abhishek Dhawan and Yuzhou Wang, arXiv:2404.03842, SIAM J. Discrete Math. 40(1), 374–419, 2026)](https://arxiv.org/abs/2404.03842)
+- [Gamarnik, Kızıldağ, and Warnke (2025/2026, arXiv:2504.11450 — online algorithms on random graphs G(n,p))](https://arxiv.org/abs/2504.11450)
+- [Dhawan, Kızıldağ, and Maitra (2025/2026, arXiv:2508.20785 — random bipartite graphs)](https://arxiv.org/abs/2508.20785)
