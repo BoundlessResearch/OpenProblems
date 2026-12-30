@@ -1,0 +1,36 @@
+# Sufficiency of Fibre Poincaré Duality for Equality of Rational Sectional Category Invariants
+
+## Question
+
+Let $f : X \to Y$ be a **rationally retractive** map between simply connected spaces of finite rational type (meaning $H^j(-; \mathbb{Q})$ is finite-dimensional in every degree, and the rationalization $f_{\mathbb{Q}} : X_{\mathbb{Q}} \to Y_{\mathbb{Q}}$ admits a homotopy retraction $g : Y_{\mathbb{Q}} \to X_{\mathbb{Q}}$ with $g \circ f_{\mathbb{Q}} \simeq \mathrm{id}$). Replacing $g$ by a fibration yields a homotopy fibre $F$ of $g$, and $f_{\mathbb{Q}}$ has three normalized sectional invariants satisfying
+
+$$\operatorname{Msecat}(f_{\mathbb{Q}}) \le \operatorname{secat}(f_{\mathbb{Q}}) \le \operatorname{relcat}(f_{\mathbb{Q}}) \in \mathbb{N} \cup \{\infty\},$$
+
+representing module sectional category, sectional category, and relative category, respectively. In a split minimal Sullivan model $\iota_A : A \hookrightarrow R = A \otimes \Lambda W \xrightarrow{\varphi} A$ of $f_{\mathbb{Q}}$ and $g$ (with $\varphi \iota_A = \mathrm{id}_A$, $\varphi(W) = 0$, $I = \ker \varphi = (W)$, and $(\Lambda W, d)$ modelling $F$), these invariants are characterized (`arXiv:2611.14105v1`, Theorem 2.2) by $\operatorname{Msecat}(f_{\mathbb{Q}}) \le n \iff [I^{n+1} \hookrightarrow R] = 0$ in $D(R)$, $\operatorname{secat}(f_{\mathbb{Q}}) \le n \iff R \to R/I^{n+1}$ admits a CDGA homotopy retraction, and $\operatorname{relcat}(f_{\mathbb{Q}}) \le n \iff [I^{n+1} \hookrightarrow I] = 0$ in $D(R)$.
+
+Suppose $H^*(F; \mathbb{Q})$ is a finite-dimensional Poincaré duality algebra of formal dimension $N$. Let $\tau : A[-N] \to R$ be a **Thom morphism** (a generator of $\operatorname{Hom}_{D(R)}(A[-N], R) \cong H^0(A) = \mathbb{Q}$), let $e \in H^N(A)$ be its self-intersection class ($\iota_A^*(\varphi\tau) = m_e$ in $D(A)$), let $T_I = 1_I \otimes \tau : I \otimes_R^{\mathbb{L}} A[-N] \to I$ be Thom multiplication on $I$, and let $\kappa_{\mathrm{Th}} : Z[-N] \to A$ in $D(A)$ be the complementary component of $\widetilde{T}_A = \Psi_\varphi(\tau)$ under $A \otimes_R^{\mathbb{L}} A \simeq A \oplus Z$, where $Z = (A \otimes_R^{\mathbb{L}} I)[1]$.
+
+**Open Problem (`arXiv:2611.14105v1`, Abstract & Section 7.2, Question 1; see also Section 3.2):**
+*"Whether fibre Poincaré duality alone suffices remains open."* (Abstract). Specifically (Section 7.2, Question 1):
+*"1. Does every Poincaré duality fibre satisfy derived self-intersection? Let $f : X \to Y$ be rationally retractive and let the fibre of a chosen retraction have finite-dimensional Poincaré duality cohomology. Must its Thom morphism satisfy $\varphi\tau = \varphi_*(m_e)$ in $D(R)$? Equivalently, is $\kappa_{\mathrm{Th}}$ always zero, or does there exist a section for which $T_I \neq 0$?"*
+
+A positive answer would force $\operatorname{Msecat}(f_{\mathbb{Q}}) = \operatorname{secat}(f_{\mathbb{Q}}) = \operatorname{relcat}(f_{\mathbb{Q}})$ (including $\infty$) for every rationally retractive map whose retraction fibre has Poincaré duality cohomology, without additional dimension, finite homotopy, or smoothness hypotheses.
+
+## Known
+
+- **General sharp bounds and strict gap without duality (`arXiv:2610.04153v2`, `arXiv:2610.00089v2`, `arXiv:2611.14105v1`):** For any rationally retractive map between simply connected spaces of finite rational type, Parent proved $\operatorname{Msecat}(f_{\mathbb{Q}}) \le \operatorname{secat}(f_{\mathbb{Q}}) \le \operatorname{relcat}(f_{\mathbb{Q}}) \le \operatorname{Msecat}(f_{\mathbb{Q}}) + 1$, and constructed an explicit example (source minimal model $(\Lambda(a_6, b_{17}), db = a^3)$ and target the rationalization of a simply connected $12$-dimensional CW complex with $11$ cells) satisfying $\operatorname{Msecat}(f_{\mathbb{Q}}) = 2 < \operatorname{secat}(f_{\mathbb{Q}}) = 3 = \operatorname{relcat}(f_{\mathbb{Q}})$, refuting Carrasquel–Vera's general equality conjecture for retractive maps. Whether the retraction fibre of that strict example has Poincaré duality cohomology remains undetermined (`arXiv:2611.14105v1`, Section 7.1).
+- **The Thom criterion (`arXiv:2611.14105v1`, Lemma 3.1 & Theorem A / Theorem 3.4):** When $H^*(F; \mathbb{Q})$ has Poincaré duality of formal dimension $N$, fibre integration gives canonical biduality $I \xrightarrow{\sim} D_R D_R I$ in $D(R)$, and three conditions are equivalent: (i) canonical derived evaluation $I \otimes_R^{\mathbb{L}} D_R I \to R$ factors through $I$; (ii) $T_I = 0$ in $D(R)$; and (iii) the derived self-intersection formula $\varphi\tau = \varphi_*(m_e)$ holds in $D(R)$ (equivalently $\kappa_{\mathrm{Th}} = 0$). Each implies $\iota_* o_m(f) = 0 \implies o_m(f) = 0$ for all $m \ge 1$ and hence $\operatorname{Msecat}(f_{\mathbb{Q}}) = \operatorname{secat}(f_{\mathbb{Q}}) = \operatorname{relcat}(f_{\mathbb{Q}})$.
+- **Four sufficient conditions for equality (`arXiv:2611.14105v1`, Theorem B):** Equality $\operatorname{Msecat}(f_{\mathbb{Q}}) = \operatorname{secat}(f_{\mathbb{Q}}) = \operatorname{relcat}(f_{\mathbb{Q}})$ is proved whenever $f$ is rationally retractive and any of the following holds:
+  1. **Base-dimension bound:** $H^*(F; \mathbb{Q})$ has Poincaré duality of formal dimension $N$, the relative generators satisfy $W^{<c} = 0$ ($c \ge 2$), and $H^{>n}(X; \mathbb{Q}) = 0$ for some $n < N + c - 1$ (in particular, $\operatorname{cd}_{\mathbb{Q}}(X) \le N$, which recovers equality for higher Poincaré duality diagonals $\Delta_r : X \to X^r$).
+  2. **Finite total rational homotopy of the fibre:** $\dim_{\mathbb{Q}}(\pi_*(F) \otimes \mathbb{Q}) < \infty$ (via a filtered Thom cocycle).
+  3. **Smooth section:** $f$ is a smooth section of a smooth bundle over a simply connected smooth manifold without boundary with closed simply connected manifold fibre (including rationally hyperbolic fibres, via a tubular neighbourhood).
+  4. **Compatible relative Frobenius model:** The split Sullivan model fits into a strictly commutative square whose vertical maps are quasi-isomorphisms and whose bottom row is the augmentation of a relative Frobenius model.
+- **Unbounded families (`arXiv:2611.14105v1`, Section 1 & Section 6):** For the canonical section $f$ of the projective bundle $\mathbb{P}(\mathbb{C}^r \oplus L) \to \mathbb{C}P^k$ (where $L \to \mathbb{C}P^k$ is the hyperplane line bundle and the fibre is $\mathbb{C}P^r$), all three invariants equal $k + r$ ($k, r \ge 1$), showing the common value is unbounded even for a fixed fibre; a second family attains common value $k + 3$ with a fixed rationally hyperbolic manifold fibre.
+
+In the primary source ([arXiv:2611.14105](https://arxiv.org/abs/2611.14105)), the authors state verbatim: "Whether fibre Poincaré duality alone suffices remains open."
+
+## Sources
+
+- Paul-Eugène Parent, "Thom Morphisms, Self-Intersection, and the Sectional Category of a Section", [arXiv:2611.14105v1](https://arxiv.org/abs/2611.14105) [math.AT], Nov 10, 2026, Abstract, Section 3.2 (Theorem 3.4), and Section 7 (Sections 7.1–7.2).
+- Paul-Eugène Parent, "Poincaré duality and module topological complexity", [arXiv:2610.04153v2](https://arxiv.org/abs/2610.04153) [math.AT], Oct 2 / Nov 9, 2026.
+- Paul-Eugène Parent, "Sectional category versus module sectional category for retractive maps", [arXiv:2610.00089v2](https://arxiv.org/abs/2610.00089) [math.AT], Sep 7 / Nov 25, 2026.
