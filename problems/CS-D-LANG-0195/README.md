@@ -13,8 +13,8 @@ Specifically, for fixed $(F, \Sigma)$ and visibly pushdown partition of $\Sigma$
 - For visibly pushdown languages ($\mathbf{VPL}$), Ciobanu and Turaev (DLT 2026 / arXiv:2604.22375v1) show that the word problem of a finitely generated group is in $\mathbf{VPL}$ if and only if the group is finite, and that free reduction does not preserve $\mathbf{VPL}$, so $\mathbf{VPL}^\exists$, $\mathbf{VPL}^\forall$, and $\mathbf{VPL}_{\mathrm{red}}$ do not collapse as in Benois's or Herbst's theorems.
 - Because $\mathbf{VPL}$ is not closed under morphisms or inverse morphisms, decidability of $\mathbf{VPL}^\exists$ membership in $(F, \Sigma)$ may depend on the choice of both the generating set $\Sigma$ and its visibly pushdown partition; Ciobanu and Turaev conjecture undecidability for certain non-trivial partitions/generating sets while leaving the general classification open.
 
-In the primary source ([arXiv:2604.22375](https://arxiv.org/abs/2604.22375)), the authors state verbatim: "We conjecture that, in any group, this class is precisely the recognisable sets."
+In the primary source ([arXiv:2604.22375](https://arxiv.org/abs/2604.22375), Section 5, Question 3), the authors pose the problem of determining whether membership in $\mathbf{VPL}^\exists$ is decidable for free groups.
 
 ## Sources
 
-- Laura Ciobanu and Daniel Turaev, *Visibly Pushdown Languages in Groups*, DLT 2026 / arXiv:2604.22375v1 (2026), Section 4, Question 3: https://arxiv.org/abs/2604.22375
+- Laura Ciobanu and Daniel Turaev, *Visibly Pushdown Languages in Groups*, DLT 2026 / arXiv:2604.22375v1 (2026), Section 5 (Conclusions), Question 3, p. 16: https://arxiv.org/abs/2604.22375
