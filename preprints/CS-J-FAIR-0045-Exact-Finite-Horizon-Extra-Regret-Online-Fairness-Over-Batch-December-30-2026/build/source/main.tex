@@ -1,0 +1,563 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\definecolor{linkblue}{RGB}{28,65,105}
+\definecolor{accentgray}{RGB}{245,247,250}
+\definecolor{polyblue}{RGB}{232,241,250}
+\definecolor{batchamber}{RGB}{254,246,232}
+\definecolor{onlinegreen}{RGB}{234,246,238}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Exact Finite-Horizon Extra Regret of Adversarial Online Fairness Over Independent and Identically Distributed Batch Decisions},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\avg}{\mathrm{avg}}
+\newcommand{\pay}{\mathrm{pay}}
+\newcommand{\sig}{\mathrm{signal}}
+\newcommand{\walk}{\mathrm{walk}}
+\newcommand{\vote}{\mathrm{vote}}
+\newcommand{\hedge}{\mathrm{hedge}}
+\newcommand{\learn}{\mathrm{learn}}
+\newcommand{\pot}{\Phi}
+\newcommand{\risks}{\mathcal{R}}
+
+\title{Exact Finite-Horizon Extra Regret of Adversarial Online Fairness Over Independent and Identically Distributed Batch Decisions}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex (assisted problem formalization and Lean~4 proof construction).
+Problem Sponsor: None registered.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked resolution of Boundless Research Problem \texttt{CS-J-FAIR-0045} (Algorithmic Fairness Catalog entry \texttt{OP-E2}), which asks to quantify the exact minimal additional per-round regret forced by an adversarial online stream over an independent and identically distributed (i.i.d.) batch setting under a fixed group parity constraint. Given any finite nonempty set of demographic groups $G$, any group-weight probability law $w$ on $G$, any demographic parity tolerance $d \in [0, 1]$, and any finite horizon $n \ge 1$, we establish two exact finite-horizon minimax characterizations: (i) an online cumulative regret budget $nb$ is achievable if and only if $W_n(0) \le nb$, where $W_n(0) = \E[\max(S_n, 0)]$ is the expected positive part of a symmetric $n$-step random walk; and (ii) an i.i.d.\ batch regret budget $b$ is achievable if and only if $\sup_{p \in [1/2, 1]} (2p - 1)(1 - V_n(p)) \le b$, where $V_n(p)$ is the probability that a fair-coin tie-broken majority of $n$ independent $\mathrm{Bernoulli}(p)$ trials is positive. Consequently, the minimal additive extra per-round regret of adversarial online fairness over batch fairness is the exact, $(G, w, d)$-invariant constant
+\[
+e^*(n) \;=\; \frac{W_n(0)}{n} - \sup_{p \in [1/2, 1]} (2p - 1)\bigl(1 - V_n(p)\bigr),
+\]
+which scales asymptotically as $\bigl((2\pi)^{-1/2} - \max_{u \ge 0} u\,\Phi(-u)\bigr)\,n^{-1/2} \approx 0.228971\,n^{-1/2}$. The proof rests on a geometric Minkowski-sum decomposition of the fairness polytope $\F_d = (1-d)[0,1]\mathbf{1} + d[0,1]^G$, which decouples both the random-walk hedging potential in the online setting and the randomized majority-vote estimator in the batch setting into a $(1-d)$-weighted global scalar problem and a $d$-weighted per-group scalar problem, paired with matching group-uniform adversarial and Neyman--Pearson lower bounds. The entire argument is verified in Lean~4 (\texttt{proofs/CS-J-FAIR-0045.whole.lean}, $587$ lines) with zero \texttt{sorry} and passed automated Comparator verification on December~30, 2026.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+\subsection{Online Versus Batch Algorithmic Fairness}
+
+Algorithmic fairness constraints such as demographic parity and equalized odds~\cite{dwork2012fairness,hardt2016equality,agarwal2018reductions} restrict a predictor's group-level acceptance rates $q = (q_i)_{i \in G} \in [0, 1]^G$ to lie within a parity band of width $d \in [0, 1]$:
+\begin{equation}\label{eq:fair-polytope}
+\F_d \;:=\; \bigl\{q : G \to [0, 1] \;\big|\; \forall i, k \in G,\; q_i - q_k \le d\bigr\}.
+\end{equation}
+When $d = 0$, every group must receive the exact same acceptance rate ($q_i = q_k$); when $d = 1$, no cross-group parity constraint is active and $\F_1 = [0,1]^G$. In batch statistical learning~\cite{agarwal2018reductions}, the decision maker observes $n$ independent and identically distributed (i.i.d.) group-label blocks $Y_1, \dots, Y_n \sim \mu$ before committing to a single fair rule $f(Y_1, \dots, Y_n) \in \F_d$, and competes against the best fair rule $r \in \F_d$ in expectation under $\mu$. In online fair learning~\cite{blum2018preserving,bechavod2020metric}, the learner must output a fair action $q_t \in \F_d$ \emph{before} observing each adversarially chosen block $y_t \in [0, 1]^G$ for $t = 1, \dots, n$, and competes against the best fixed fair action $r \in \F_d$ in hindsight.
+
+Because an adversarial stream strictly generalizes i.i.d.\ sampling, every online minimax regret upper bound immediately yields a batch regret upper bound (via online-to-batch conversion), whereas batch lower bounds do not transfer backward. Prior literature established that both online and batch fair prediction exhibit $\Theta(n^{-1/2})$ per-round minimax regret rates~\cite{cesabianchi2006prediction,blum2018preserving}, leaving open the exact finite-horizon gap between the two regimes. Boundless Research Problem \texttt{CS-J-FAIR-0045} (Algorithmic Fairness Catalog entry \texttt{OP-E2}) asks to determine this exact finite-horizon separation for every group structure $(G, w)$, every parity tolerance $d \in [0, 1]$, and every sample size $n \ge 1$.
+
+\subsection{Why the Separation Is Exact and Group-Invariant}
+
+A natural first suspicion is that the extra regret forced by adversarial streams should depend intricately on the number of groups $|G|$, the group-weight vector $w$, or the parity tolerance $d$—for instance, tightening $d$ shrinks the comparator class $\F_d$ while simultaneously restricting the learner's actions. Surprisingly, our main theorem proves that \emph{both} the exact online minimax per-round regret and the exact i.i.d.\ batch minimax risk are completely independent of $(G, w, d)$!
+
+The mathematical reason is a clean polyhedral identity (\texttt{splitFair}): for every nonempty finite $G$ and every $d \in [0, 1]$, the fairness polytope $\F_d$ decomposes as the Minkowski convex combination
+\[
+\F_d \;=\; (1 - d)\,[0, 1]\mathbf{1} \;+\; d\,[0, 1]^G.
+\]
+Consequently, any linear payoff $\pay_w(q, x) = \sum_{i \in G} w_i q_i x_i$ splits additively into $(1-d)$ times a $1$-dimensional global payoff (on the $w$-averaged signal $\bar{x}_w = \sum_i w_i x_i$) plus $d$ times the $w$-weighted average of independent $1$-dimensional per-group payoffs. Since every $1$-dimensional component achieves the exact same minimax regret bound—$W_n(0)/n$ online via Cover's random-walk potential~\cite{cover1965behavior,abernethy2008optimal}, and $R_n^* = \sup_{p \in [1/2, 1]} (2p-1)(1 - V_n(p))$ in batch via randomized majority voting—the convex weights $(1-d)$ and $d$ (and the group weights $w_i$ summing to $1$) collapse identically to $1$! Conversely, because the constant vectors $[0, 1]\mathbf{1}$ always lie inside $\F_d$ for every $d \in [0, 1]$, a group-uniform adversary (or group-uniform Bernoulli coin law) embeds the $1$-dimensional worst case into every instance $(G, w, d)$ without loss.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of online and batch minimax regret characterizations in prior literature versus the exact finite-horizon separation proved in \texttt{CS-J-FAIR-0045}.}
+\label{tab:lit-comparison}
+\small
+\begin{tabular}{@{}p{4.0cm}p{3.0cm}p{3.6cm}p{3.4cm}@{}}
+\toprule
+\textbf{Setting / Reference} & \textbf{Fairness Constraint} & \textbf{Online vs.\ Batch Rate} & \textbf{Exact Finite-$n$ Constant} \\
+\midrule
+Cover~\cite{cover1965behavior}; Abernethy et al.~\cite{abernethy2008optimal} & Unconstrained ($|G|=1$) & Online: $W_n(0)/n \sim (2\pi n)^{-1/2}$ & Exact online only \\
+Agarwal et al.~\cite{agarwal2018reductions} & Batch group parity $\F_d$ & Batch: $O(n^{-1/2})$ & Asymptotic upper bound \\
+Blum et al.~\cite{blum2018preserving}; Bechavod et al.~\cite{bechavod2020metric} & Online group/metric fairness & Online: $O(n^{-1/2})$ & Asymptotic upper bound \\
+\textbf{This work (\texttt{CS-J-FAIR-0045})} & \textbf{Any $(G, w)$, any $d \in [0,1]$} & \textbf{Exact gap: $\Theta(n^{-1/2})$} & \textbf{$W_n(0)/n - R_n^* \sim 0.22897\,n^{-1/2}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:formal-setting}
+
+\subsection{Lean~4 Specification and Notation Alignment}
+
+The formal problem statement resides in \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0045} (namespace \texttt{Boundless.Curated.CS\_J\_FAIR\_0045}). Let $G$ be a finite nonempty type representing demographic groups, and let $w : G \to \R$ be a probability law (\texttt{law w}), meaning $w_i \ge 0$ for all $i \in G$ and $\sum_{i \in G} w_i = 1$. For any finite type $\Omega$, law $\mu : \Omega \to \R$, and function $f : \Omega \to \R$, write $\avg_\mu(f) := \sum_{k \in \Omega} \mu_k f(k)$. A label block $y : G \to \R$ satisfies \texttt{block y} if $y_i \in [0, 1]$ (\texttt{unitRate (y i)}) for all $i \in G$; its signed signal is $\sig(y)_i := 2 y_i - 1 \in [-1, 1]$. The weighted linear payoff of an action $q : G \to \R$ against a signal $x : G \to \R$ is $\pay_w(q, x) := \sum_{i \in G} w_i q_i x_i$.
+
+\begin{table}[htbp]
+\centering
+\caption{Correspondence between mathematical notation and Lean~4 definitions in \texttt{Boundless.Curated.CS\_J\_FAIR\_0045}.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}p{3.4cm}p{4.6cm}p{6.5cm}@{}}
+\toprule
+\textbf{Math Notation} & \textbf{Lean~4 Identifier} & \textbf{Formal Definition} \\
+\midrule
+$u \in [0, 1]$ & \texttt{unitRate u} & $u \in \mathrm{Set.Icc}\ (0:\R)\ 1$ \\
+Probability law $\mu$ & \texttt{law $\mu$} & $(\forall k,\ 0 \le \mu_k) \land \sum_k \mu_k = 1$ \\
+Fairness polytope $\F_d$ & \texttt{Fair d q} & $(\forall i,\ q_i \in [0,1]) \land \forall i, k,\ q_i - q_k \le d$ \\
+Weighted payoff $\pay_w(q,x)$ & \texttt{pay w q x} & $\sum_{i \in G} w_i q_i x_i$ \\
+Signed block $\sig(y)$ & \texttt{signal y} & $i \mapsto 2 y_i - 1$ \\
+Online achievability & \texttt{secure w d n x b} & Game-tree predicate for cumulative regret $\le b$ \\
+$n$-sample expectation & \texttt{iid $\mu$ Y n f} & $\E_{Y_1,\dots,Y_n \stackrel{\mathrm{iid}}{\sim} \mu}[f(Y_1,\dots,Y_n)]$ \\
+Batch achievability & \texttt{batch w d n b} & $\exists$ fair $f$ with worst-case expected regret $\le b$ \\
+Random-walk potential & \texttt{walk n x} & $W_0(x) = \max(x, 0)$;\; $W_{n+1}(x) = \frac{W_n(x+1)+W_n(x-1)}{2}$ \\
+Majority-vote prob. & \texttt{vote p n a b} & $\Pr[\text{majority of } n\ \mathrm{Bern}(p) + (a,b) \text{ is } +]$ \\
+Batch risk spectrum & \texttt{risks n} & $\{(2p-1)(1 - \vote(p, n, 0, 0)) \mid p \in [1/2, 1]\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Online Regret Security and Batch Regret Achievability]\label{def:online-batch}
+Fix $(G, w, d)$ with \texttt{law w} and $d \in [0, 1]$.
+\begin{enumerate}
+  \item The \emph{online regret security predicate} $\mathrm{secure}(w, d, n, x, b)$ is defined recursively on remaining horizon $n \in \N$, cumulative signed-label state $x : G \to \R$, and remaining budget $b \in \R$:
+  \begin{align*}
+    \mathrm{secure}(w, d, 0, x, b) &\;\iff\; \forall r \in \F_d,\quad \pay_w(r, x) \le b, \\
+    \mathrm{secure}(w, d, n+1, x, b) &\;\iff\; \exists q \in \F_d,\;\forall y \in [0,1]^G,\quad \mathrm{secure}\bigl(w, d, n, x + \sig(y),\, b + \pay_w(q, \sig(y))\bigr).
+  \end{align*}
+  Starting from $x = 0$ with budget $nb$, $\mathrm{secure}(w, d, n, 0, nb)$ holds if and only if there exists an online strategy outputting $q_t \in \F_d$ before observing $y_t \in [0,1]^G$ such that for every adversarial sequence $(y_1, \dots, y_n)$, $\max_{r \in \F_d} \sum_{t=1}^n \pay_w(r - q_t, \sig(y_t)) \le nb$.
+  \item The \emph{i.i.d.\ batch regret predicate} $\mathrm{batch}(w, d, n, b)$ holds if there exists a batch rule $f : \mathrm{List}(G \to \R) \to (G \to \R)$ with $f(xs) \in \F_d$ for every sample list $xs$, such that for every finite probability space $(\Omega, \mu)$ (\texttt{law $\mu$}), every block-valued random variable $Y : \Omega \to (G \to [0,1])$, and every fair comparator $r \in \F_d$, letting $x = \sig(\E_\mu[Y])$,
+  \[
+  \pay_w(r, x) - \pay_w\bigl(\E_{\mu^{\otimes n}}[f(Y_1, \dots, Y_n)],\, x\bigr) \;\le\; b.
+  \]
+  Crucially, each sample $Y_t$ is an entire group-block drawn from $\mu$, allowing arbitrary correlations across groups within each draw.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Random-Walk Potential and Majority-Vote Risk]\label{def:walk-vote}
+Define $W_n : \R \to \R$ (\texttt{walk}) by $W_0(x) = \max(x, 0)$ and $W_{n+1}(x) = \frac{1}{2}\bigl(W_n(x+1) + W_n(x-1)\bigr)$. Define $V(p, n, a, b)$ (\texttt{vote}) for $p \in \R$ and $n, a, b \in \N$ by
+\[
+V(p, 0, a, b) = \begin{cases} 1 & \text{if } b < a, \\ 0 & \text{if } a < b, \\ 1/2 & \text{if } a = b, \end{cases}
+\qquad
+V(p, n+1, a, b) = p\,V(p, n, a+1, b) + (1-p)\,V(p, n, a, b+1).
+\]
+Set $V_n(p) := V(p, n, 0, 0)$ and $\risks_n := \bigl\{(2p - 1)(1 - V_n(p)) \;\big|\; p \in [1/2, 1]\bigr\}$ (\texttt{risks n}).
+\end{definition}
+
+\subsection{Main Theorem}
+
+\begin{theorem}[Exact Finite-Horizon Online-Over-Batch Fairness Gap; \texttt{BR.solution}]\label{thm:main}
+For every finite nonempty type $G$, every probability law $w$ on $G$, every parity tolerance $d \in [0, 1]$, and every horizon $n \ge 1$:
+\begin{enumerate}
+  \item \textbf{Exact online minimax characterization:} For every $b \in \R$,
+  \[
+  \mathrm{secure}(w, d, n, 0, nb) \;\iff\; W_n(0) \le nb.
+  \]
+  \item \textbf{Exact i.i.d.\ batch minimax characterization:} For every $b \in \R$,
+  \[
+  \mathrm{batch}(w, d, n, b) \;\iff\; \forall p \in [1/2, 1],\quad (2p - 1)\bigl(1 - V_n(p)\bigr) \le b.
+  \]
+  \item \textbf{Exact minimal extra regret:} The set of additive extra per-round regrets
+  \[
+  E_{w, d, n} \;:=\; \bigl\{e \in \R \;\big|\; \forall b \in \R,\ \mathrm{batch}(w, d, n, b) \implies \mathrm{secure}(w, d, n, 0, n(b + e))\bigr\}
+  \]
+  has least element
+  \[
+  e^*(n) \;=\; \frac{W_n(0)}{n} - \sup \risks_n.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+The entire proof in \texttt{proofs/CS-J-FAIR-0045.whole.lean} is organized around a single geometric engine—the Minkowski-sum decomposition of $\F_d$—which lifts exact $1$-dimensional minimax optimal algorithms to arbitrary multi-group fairness problems without losing a single constant factor.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.75cm and 1.0cm,
+  box/.style={rectangle, rounded corners=4pt, draw=linkblue!75, fill=accentgray, thick, align=center, inner sep=6pt, font=\small}
+]
+% Left: Geometry of F_d for |G|=2, d=0.4
+\begin{scope}[scale=2.7, shift={(-2.35,-0.55)}]
+  \draw[->, thick] (0,0) -- (1.15,0) node[right, font=\scriptsize] {$q_1$};
+  \draw[->, thick] (0,0) -- (0,1.15) node[above, font=\scriptsize] {$q_2$};
+  \draw[dashed, gray!70] (0,0) rectangle (1,1);
+  % Fair polytope |q1 - q2| <= 0.4
+  \fill[polyblue, opacity=0.85] (0,0) -- (0.4,0) -- (1,0.6) -- (1,1) -- (0.6,1) -- (0,0.4) -- cycle;
+  \draw[very thick, linkblue] (0,0) -- (0.4,0) -- (1,0.6) -- (1,1) -- (0.6,1) -- (0,0.4) -- cycle;
+  % Diagonal segment (1-d)[0,1](1,1)
+  \draw[very thick, orange!80!black] (0,0) -- (0.6,0.6);
+  % Small square d[0,1]^2 at (0.3,0.3)
+  \fill[onlinegreen, opacity=0.75] (0.3,0.3) rectangle (0.7,0.7);
+  \draw[thick, green!45!black] (0.3,0.3) rectangle (0.7,0.7);
+  \fill[orange!80!black] (0.3,0.3) circle (0.025);
+  \node[font=\tiny, below right, text=orange!80!black] at (0.28,0.28) {$(1{-}d)c\mathbf{1}$};
+  \node[font=\tiny, text=green!40!black] at (0.5,0.5) {$d[0,1]^2$};
+  \node[font=\scriptsize\bfseries, text=linkblue] at (0.5,-0.16) {$\F_d = (1{-}d)[0,1]\mathbf{1} + d[0,1]^G$};
+\end{scope}
+
+% Right: Proof Architecture
+\node[box, fill=polyblue, text width=6.2cm] (split) at (2.8, 1.55) {\textbf{Polyhedral Engine (\texttt{splitFair})}\\$q \in \F_d \iff q_i = (1-d)c + d\,r_i$\\Linear payoffs split: $(1-d)\cdot\text{Global} + d\cdot\text{Per-Group}$};
+
+\node[box, fill=onlinegreen, draw=green!45!black, below left=0.75cm and -2.6cm of split, text width=3.05cm] (on) {\textbf{Online Minimax}\\Upper: $\Phi_n(x)$ + $\hedge_n$\\Lower: $\pm 1$ uniform\\$\implies W_n(0)/n$};
+
+\node[box, fill=batchamber, draw=orange!70!black, below right=0.75cm and -2.6cm of split, text width=3.05cm] (ba) {\textbf{Batch Minimax}\\Upper: $\learn$ majority\\Lower: Neyman--Pearson\\$\implies \sup \risks_n$};
+
+\node[box, fill=red!6, draw=red!55!black, below=2.35cm of split, text width=6.2cm] (gap) {\textbf{Exact Minimal Extra Regret (\texttt{BR.solution})}\\$e^*(n) = W_n(0)/n - \sup \risks_n$ (invariant to $G, w, d$)};
+
+\draw[-{Stealth[length=2.2mm]}, thick] (split.south) -- ++(0,-0.25) -| (on.north);
+\draw[-{Stealth[length=2.2mm]}, thick] (split.south) -- ++(0,-0.25) -| (ba.north);
+\draw[-{Stealth[length=2.2mm]}, thick] (on.south) |- (gap.west);
+\draw[-{Stealth[length=2.2mm]}, thick] (ba.south) |- (gap.east);
+\end{tikzpicture}
+\caption{Left: Geometric Minkowski-sum decomposition of the fairness polytope $\F_d$ for $|G|=2$, $d=0.4$ as the shifted cube $(1-d)c\mathbf{1} + d[0,1]^G$. Right: Modular architecture of the Lean~4 proof \texttt{CS-J-FAIR-0045.whole.lean}.}
+\label{fig:architecture}
+\end{figure}
+
+Concretely, the proof proceeds in five clean modules:
+\begin{enumerate}
+  \item \textbf{Fairness Polytope Decomposition (\Cref{sec:split}).} We prove \texttt{splitFair} constructively by choosing $m = \min(\min_{k \in G} q_k,\, 1-d)$, $c = m/(1-d)$, and $r_i = (q_i - m)/d$ (with safe zero-division handling at $d \in \{0, 1\}$). As a geometric bonus, \texttt{bestFair} and \texttt{lineImage} also characterize the exact support function and width of $\F_d$.
+  \item \textbf{Exact Online Characterization (\Cref{sec:online}).} For the upper bound (\texttt{onlineUp}), we define the $1$-dimensional optimal hedging slope $\hedge_n(x) := \frac{1}{2}(W_n(x+1) - W_n(x-1)) \in [0, 1]$ (\texttt{lips}), prove the one-step discrete convexity inequality $W_n(x + (2p-1)) \le W_{n+1}(x) + \hedge_n(x)(2p-1)$ (\texttt{step}), and assemble the decomposed multi-group potential $\pot_n(x) := (1-d)W_n(\avg_w(x)) + d\,\avg_w(i \mapsto W_n(x_i))$. For the lower bound (\texttt{onlineLow}), an adversary playing group-uniform blocks $y \equiv 1$ or $y \equiv 0$ averages the two branches to recover $W_{n+1}(a) = \frac{1}{2}(W_n(a+1) + W_n(a-1)) \le b$ by induction.
+  \item \textbf{Randomized Majority-Vote Estimator (\Cref{sec:batch-up}).} To achieve the exact finite-$n$ batch risk $\sup \risks_n$ for arbitrary block-valued distributions $\mu$ (where $y_i \in [0,1]$ need not be binary!), we define the randomized majority-vote map $\learn(t, xs, a, b)$ which, given a scalar statistic $t : (G \to \R) \to \R$, clips $t(y)$ to $[0,1]$ and recursively weights the $(a+1, b)$ and $(a, b+1)$ branches by $t(y)$ and $1 - t(y)$. By Fubini linearity of \texttt{iid} (\texttt{iidAvg}, \texttt{iidLin}), its exact expectation under $\mu^{\otimes n}$ collapses to $V_n(\E_\mu[t(Y)])$ (\texttt{iidLearn})! Mixing $\learn(\avg_w)$ and $\learn(y \mapsto y_i)$ with weights $(1-d)$ and $d$ yields \texttt{batchUp}.
+  \item \textbf{Neyman--Pearson Batch Lower Bound (\Cref{sec:batch-low}).} Testing any fair batch learner $f$ on the two group-uniform Bernoulli laws $\mathrm{coin}(p)$ and $\mathrm{coin}(1-p)$ for $p \in [1/2, 1]$ reduces to bounding the Bayes-risk difference $p^a(1-p)^b \E_{\mathrm{coin}(p)}[g] - (1-p)^a p^b \E_{\mathrm{coin}(1-p)}[g]$ for $g(xs) = \avg_w(f(xs)) \in [0,1]$. By the likelihood-ratio monotonicity lemma \texttt{heavier} ($q^a p^b \le p^a q^b$ for $0 \le q \le p$ and $b \le a$), the majority-vote rule $V(p, n, a, b)$ uniquely maximizes this Bayes difference (\texttt{compareCoin}), immediately yielding $(2p-1)(1 - V_n(p)) \le b$ (\texttt{batchLow}).
+  \item \textbf{Exact Least Extra Regret (\Cref{sec:assembly}).} Because $\risks_n$ is nonempty (containing $p=1 \mapsto 0$) and bounded above by $1$ (\texttt{bounded}), its supremum $\sup \risks_n$ is itself an achievable batch risk by \texttt{batchUp}, pinning down $e^*(n) = W_n(0)/n - \sup \risks_n$ as the exact least element of $E_{w, d, n}$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:detailed-proof}
+
+\subsection{Minkowski-Sum Decomposition of the Fairness Polytope}\label{sec:split}
+
+\begin{lemma}[Fairness Polytope Decomposition; \texttt{splitFair}]\label{lem:splitFair}
+Let $G$ be a finite nonempty type and let $d \in [0, 1]$. For every $q : G \to \R$,
+\[
+q \in \F_d \;\iff\; \exists c \in [0, 1],\;\exists r : G \to [0, 1],\;\forall i \in G,\quad q_i = (1 - d)c + d r_i.
+\]
+\end{lemma}
+
+\begin{proof}
+$(\Leftarrow)$ Suppose $q_i = (1-d)c + d r_i$ with $c \in [0, 1]$ and $r_i \in [0, 1]$ for all $i \in G$. Since $1 - d \ge 0$ and $d \ge 0$, each $q_i$ is a convex combination of $c, r_i \in [0, 1]$, so $q_i \in [0, 1]$. Moreover, for any $i, k \in G$,
+\[
+q_i - q_k \;=\; d(r_i - r_k) \;\le\; d(1 - 0) \;=\; d.
+\]
+Thus $q \in \F_d$.
+
+$(\Rightarrow)$ Suppose $q \in \F_d$. Since $G$ is finite and nonempty, pick $k \in G$ minimizing $q_k$ over $G$, and set
+\[
+m \;:=\; \min(q_k,\, 1 - d).
+\]
+Then $0 \le m \le 1 - d$ (since $q_k \ge 0$ and $1 - d \ge 0$). For every $i \in G$, we have $m \le q_k \le q_i$, so $q_i - m \ge 0$. Furthermore, from $q_i - q_k \le d$ and $q_i \le 1$, we have both $q_i - d \le q_k$ and $q_i - d \le 1 - d$, hence $q_i - d \le m$, i.e., $q_i - m \le d$.
+
+Observe the elementary normalization fact: for any reals $0 \le x \le y$, defining $x/y$ with Lean's convention $0/0 = 0$ satisfies $x/y \in [0, 1]$ and $y \cdot (x/y) = x$ (when $y = 0$, $0 \le x \le 0$ forces $x = 0$, so both sides vanish; when $y > 0$, standard division applies). Setting $c := m / (1 - d)$ and $r_i := (q_i - m) / d$ therefore gives $c \in [0, 1]$, $r_i \in [0, 1]$, and
+\[
+(1 - d)c + d r_i \;=\; m + (q_i - m) \;=\; q_i \qquad \forall i \in G.
+\]
+\end{proof}
+
+By linearity of summation (\texttt{payMix}), any decomposed vector $q_i = (1-d)c + d r_i$ satisfies
+\begin{equation}\label{eq:payMix}
+\pay_w(q, x) \;=\; (1 - d)\bigl(c \cdot \avg_w(x)\bigr) + d\,\pay_w(r, x).
+\end{equation}
+In addition, the Lean~4 proof records the exact support function and width of $\F_d$ (\texttt{bestFair}, \texttt{lineImage}): for any $x : G \to \R$, the maximum of $\sum_{i \in G} q_i x_i$ over $q \in \F_d$ is precisely $(1-d)\max(\sum_i x_i, 0) + d \sum_i \max(x_i, 0)$, and the image $\{ \sum_i q_i x_i : q \in \F_d \}$ is a closed interval of width $(1-d)|\sum_i x_i| + d \sum_i |x_i|$.
+
+\subsection{Exact Online Minimax Regret Characterization}\label{sec:online}
+
+Define the discrete derivative (hedging rule) $\hedge_n(x) := \frac{1}{2}\bigl(W_n(x+1) - W_n(x-1)\bigr)$ and the decomposed potential
+\[
+\pot_n(x) \;:=\; (1 - d)\,W_n\bigl(\avg_w(x)\bigr) \;+\; d\,\avg_w\bigl(i \mapsto W_n(x_i)\bigr).
+\]
+
+\begin{lemma}[Unit-Rate Hedging and One-Step Convexity; \texttt{lips}, \texttt{step}]\label{lem:hedge-step}
+For every $n \in \N$, every $x \in \R$, and every $p \in [0, 1]$:
+\begin{enumerate}
+  \item $\hedge_n(x) \in [0, 1]$;
+  \item $W_n\bigl(x + (2p - 1)\bigr) \;\le\; W_{n+1}(x) + \hedge_n(x)\,(2p - 1)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Both statements follow cleanly by induction on $n$ (generalizing $x \in \R$).
+
+For (1): When $n = 0$, $W_0(x) = \max(x, 0)$ is nondecreasing and $1$-Lipschitz, so $0 \le \max(x+1, 0) - \max(x-1, 0) \le 2$, giving $\hedge_0(x) \in [0, 1]$. For the inductive step $n \to n+1$, expanding $W_{n+1}$ gives
+\[
+\hedge_{n+1}(x) \;=\; \frac{W_n(x+2) + W_n(x) - W_n(x) - W_n(x-2)}{4} \;=\; \frac{\hedge_n(x+1) + \hedge_n(x-1)}{2},
+\]
+which lies in $[0, 1]$ as the midpoint of two numbers in $[0, 1]$.
+
+For (2): Observe that the right-hand side simplifies algebraically to the convex combination
+\[
+W_{n+1}(x) + \hedge_n(x)(2p - 1) \;=\; \frac{W_n(x+1)+W_n(x-1)}{2} + \frac{W_n(x+1)-W_n(x-1)}{2}(2p - 1) \;=\; p\,W_n(x+1) + (1 - p)\,W_n(x-1).
+\]
+When $n = 0$, we need $\max(x + 2p - 1, 0) \le p\max(x+1, 0) + (1-p)\max(x-1, 0)$. Since $p, 1-p \ge 0$, this holds immediately because $x + 2p - 1 = p(x+1) + (1-p)(x-1) \le p\max(x+1, 0) + (1-p)\max(x-1, 0)$ and $0 = p\cdot 0 + (1-p)\cdot 0 \le p\max(x+1, 0) + (1-p)\max(x-1, 0)$. For $n \to n+1$, applying the inductive hypothesis at $x + 1$ and $x - 1$ and averaging gives
+\begin{align*}
+W_{n+1}(x + 2p - 1)
+&= \frac{W_n(x + 1 + 2p - 1) + W_n(x - 1 + 2p - 1)}{2} \\
+&\le \frac{W_{n+1}(x+1) + W_{n+1}(x-1)}{2} + \frac{\hedge_n(x+1) + \hedge_n(x-1)}{2}(2p - 1) \\
+&= W_{n+2}(x) + \hedge_{n+1}(x)(2p - 1).
+\end{align*}
+\end{proof}
+
+\begin{proposition}[Online Minimax Upper and Lower Bounds; \texttt{onlineUp}, \texttt{onlineLow}]\label{prop:online}
+Fix $(G, w, d)$ with $G$ nonempty, \texttt{law w}, and $d \in [0, 1]$.
+\begin{enumerate}
+  \item For every $n \in \N$, $x : G \to \R$, and $b \in \R$, if $\pot_n(x) \le b$, then $\mathrm{secure}(w, d, n, x, b)$.
+  \item For every $n \in \N$ and $a, b \in \R$, if $\mathrm{secure}(w, d, n, a\mathbf{1}, b)$, then $W_n(a) \le b$.
+\end{enumerate}
+In particular, since $\pot_n(0) = (1-d)W_n(0) + d\,W_n(0) = W_n(0)$, we have $\mathrm{secure}(w, d, n, 0, nb) \iff W_n(0) \le nb$.
+\end{proposition}
+
+\begin{proof}
+(1) By induction on $n$ (generalizing $x, b$). For $n = 0$, take any $q \in \F_d$ and apply \Cref{lem:splitFair} to write $q_i = (1-d)c + d r_i$. By~\eqref{eq:payMix} and the elementary bound $u z \le \max(z, 0)$ for $u \in [0, 1]$ (\texttt{maxPay}),
+\[
+\pay_w(q, x) \;=\; (1-d)c\,\avg_w(x) + d\,\avg_w(i \mapsto r_i x_i) \;\le\; (1-d)\max(\avg_w(x), 0) + d\,\avg_w(i \mapsto \max(x_i, 0)) \;=\; \pot_0(x) \;\le\; b.
+\]
+For $n \to n+1$, play the action $q_i := (1-d)\hedge_n(\avg_w(x)) + d\,\hedge_n(x_i)$. By \Cref{lem:hedge-step}(1) and \Cref{lem:splitFair}, $q \in \F_d$. For any adversarial block $y \in [0,1]^G$, let $\bar{y} = \avg_w(y) \in [0,1]$; then $\avg_w(x + \sig(y)) = \avg_w(x) + (2\bar{y} - 1)$ (\texttt{asig}). Applying \Cref{lem:hedge-step}(2) to $\avg_w(x)$ (with $\bar{y}$) and to each coordinate $x_i$ (with $y_i$) and combining with weights $(1-d)$ and $d$ yields
+\begin{align*}
+\pot_n\bigl(x + \sig(y)\bigr)
+&= (1-d)W_n(\avg_w(x) + 2\bar{y} - 1) + d\,\avg_w\bigl(i \mapsto W_n(x_i + 2y_i - 1)\bigr) \\
+&\le (1-d)\bigl(W_{n+1}(\avg_w(x)) + \hedge_n(\avg_w(x))(2\bar{y}-1)\bigr) \\
+&\quad + d\,\avg_w\bigl(i \mapsto W_{n+1}(x_i) + \hedge_n(x_i)(2y_i-1)\bigr) \\
+&= \pot_{n+1}(x) + \pay_w(q, \sig(y)) \;\le\; b + \pay_w(q, \sig(y)).
+\end{align*}
+The inductive hypothesis therefore gives $\mathrm{secure}(w, d, n, x + \sig(y), b + \pay_w(q, \sig(y)))$.
+
+(2) By induction on $n$ (generalizing $a, b$). For $n = 0$, the constant actions $r \equiv 1$ and $r \equiv 0$ both lie in $\F_d$ (\texttt{constantFair}), giving $a = \pay_w(\mathbf{1}, a\mathbf{1}) \le b$ and $0 = \pay_w(\mathbf{0}, a\mathbf{1}) \le b$, hence $W_0(a) = \max(a, 0) \le b$. For $n \to n+1$, let $q \in \F_d$ be the learner's action. Feeding the two group-uniform blocks $y \equiv 1$ (signal $+1$) and $y \equiv 0$ (signal $-1$) into $\mathrm{secure}$ gives, by the inductive hypothesis,
+\[
+W_n(a + 1) \;\le\; b + \avg_w(q), \qquad W_n(a - 1) \;\le\; b - \avg_w(q).
+\]
+Averaging these two inequalities cancels $\avg_w(q)$ and yields $W_{n+1}(a) = \frac{1}{2}(W_n(a+1) + W_n(a-1)) \le b$.
+\end{proof}
+
+\subsection{Exact Batch Minimax Upper Bound via Randomized Majority Voting}\label{sec:batch-up}
+
+For any scalar feature map $t : (G \to \R) \to \R$, define the randomized majority-vote estimator $\learn(t, xs, a, b)$ recursively on a sample list $xs$ by
+\[
+\learn(t, [], a, b) := V(0, 0, a, b), \qquad
+\learn(t, y :: ys, a, b) := \tilde{p}\,\learn(t, ys, a+1, b) + (1 - \tilde{p})\,\learn(t, ys, a, b+1),
+\]
+where $\tilde{p} = \max(0, \min(t(y), 1)) \in [0, 1]$. By induction on $xs$, $\learn(t, xs, a, b) \in [0, 1]$ always (\texttt{learnBound}).
+
+\begin{lemma}[Exact Expectation of Randomized Majority Voting; \texttt{iidLearn}]\label{lem:iidLearn}
+Let $\mu$ be a probability law on a finite type $\Omega$, let $Y : \Omega \to (G \to \R)$, and suppose $t(Y_k) \in [0, 1]$ for all $k \in \Omega$. Then for all $n, a, b \in \N$,
+\[
+\mathrm{iid}\ \mu\ Y\ n\ \bigl(xs \mapsto \learn(t, xs, a, b)\bigr) \;=\; V\bigl(\avg_\mu(k \mapsto t(Y_k)),\, n,\, a,\, b\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+By induction on $n$ (generalizing $a, b$). For $n = 0$, both sides equal $V(0, 0, a, b)$. For $n \to n+1$, since $t(Y_k) \in [0, 1]$, clipping is the identity ($\tilde{p} = t(Y_k)$). Expanding \texttt{iid}, applying linearity \texttt{iidLin} and the inductive hypothesis gives
+\begin{align*}
+\mathrm{iid}\ \mu\ Y\ (n+1)\ (\learn(t, \cdot, a, b))
+&= \avg_\mu\Bigl(k \mapsto t(Y_k)\,V(\bar{t}, n, a+1, b) + (1 - t(Y_k))\,V(\bar{t}, n, a, b+1)\Bigr) \\
+&= \bar{t}\,V(\bar{t}, n, a+1, b) + (1 - \bar{t})\,V(\bar{t}, n, a, b+1) \;=\; V(\bar{t}, n+1, a, b),
+\end{align*}
+where $\bar{t} = \avg_\mu(k \mapsto t(Y_k))$ and we used $\avg_\mu(1 - t(Y)) = 1 - \bar{t}$.
+\end{proof}
+
+\begin{proposition}[Batch Minimax Upper Bound; \texttt{batchUp}]\label{prop:batchUp}
+If $b \in \R$ satisfies $(2p - 1)(1 - V_n(p)) \le b$ for all $p \in [1/2, 1]$, then $\mathrm{batch}(w, d, n, b)$ holds.
+\end{proposition}
+
+\begin{proof}
+First, note the symmetry $V(1 - p, n, a, b) = 1 - V(p, n, b, a)$ (\texttt{voteFlip}, proved by straightforward induction on $n$). This extends the risk bound to all $p \in [0, 1]$ and $r \in [0, 1]$ (\texttt{single}):
+\[
+r(2p - 1) - V_n(p)(2p - 1) \;\le\; b.
+\]
+Indeed, if $p \ge 1/2$, then $2p - 1 \ge 0$ and $r \le 1$, so $r(2p-1) - V_n(p)(2p-1) \le (2p-1)(1 - V_n(p)) \le b$; if $p \le 1/2$, then $2p - 1 \le 0$ and $r \ge 0$, so $r(2p-1) - V_n(p)(2p-1) \le (1 - 2p)V_n(p) = (2(1-p)-1)(1 - V_n(1-p)) \le b$ by \texttt{voteFlip} applied at $1 - p \in [1/2, 1]$.
+
+Now define the batch fair learner $f(xs)_i := (1 - d)\,\learn(\avg_w, xs, 0, 0) + d\,\learn(y \mapsto y_i, xs, 0, 0)$. By \texttt{learnBound} and \Cref{lem:splitFair}, $f(xs) \in \F_d$ for all $xs$. Fix any $(\Omega, \mu)$, $Y : \Omega \to (G \to [0,1])$, and $r \in \F_d$, and write $p_i := \avg_\mu(k \mapsto Y_{k,i}) \in [0,1]$ and $r_i = (1-d)c + d z_i$ via \Cref{lem:splitFair}. By \texttt{iidLin}, \Cref{lem:iidLearn}, and Fubini's theorem (\texttt{flipAvg}),
+\[
+\E_{\mu^{\otimes n}}[f(Y_{1:n})_i] \;=\; (1 - d)\,V_n(\avg_w(p)) + d\,V_n(p_i).
+\]
+Applying~\eqref{eq:payMix} to both $r$ and $\E[f(Y_{1:n})]$ against $x = \sig(p)$ splits the batch regret into
+\[
+(1-d)\bigl[c(2\bar{p}-1) - V_n(\bar{p})(2\bar{p}-1)\bigr] \;+\; d\,\avg_w\bigl(i \mapsto z_i(2p_i-1) - V_n(p_i)(2p_i-1)\bigr),
+\]
+where $\bar{p} = \avg_w(p)$. Both terms are bounded above by $b$ via \texttt{single} (and \texttt{avgBound} for the $w$-average), so their convex combination with weights $(1-d)$ and $d$ is at most $b$ (\texttt{mixBound}).
+\end{proof}
+
+\subsection{Exact Batch Lower Bound via Neyman--Pearson Dominance}\label{sec:batch-low}
+
+For $p \in [0, 1]$, define the binary coin law $\mathrm{coin}(p)$ on $\mathrm{Bool}$ ($\mathrm{true} \mapsto p$, $\mathrm{false} \mapsto 1-p$) and the group-uniform block map $\mathrm{common}(\mathrm{true}) = \mathbf{1}$, $\mathrm{common}(\mathrm{false}) = \mathbf{0}$.
+
+\begin{lemma}[Neyman--Pearson Dominance of Majority Voting; \texttt{heavier}, \texttt{compareCoin}]\label{lem:neyman-pearson}
+For every $p \in [1/2, 1]$, every $n, a, b \in \N$, and every measurable rule $g : \mathrm{List}(G \to \R) \to [0, 1]$,
+\begin{equation}\label{eq:compareCoin}
+p^a (1-p)^b\,\mathrm{iid}(\mathrm{coin}(p), \mathrm{common}, n, g) - (1-p)^a p^b\,\mathrm{iid}(\mathrm{coin}(1-p), \mathrm{common}, n, g)
+\;\le\;
+p^a (1-p)^b\,V(p, n, a, b) - (1-p)^a p^b\,V(1-p, n, a, b).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+First, if $0 \le q \le p$ and $b \le a$, writing $a = b + k$ gives $q^a p^b = (qp)^b q^k \le (qp)^b p^k = p^a q^b$ (\texttt{heavier}).
+
+We prove~\eqref{eq:compareCoin} by induction on $n$ (generalizing $a, b, g$). For $n = 0$, $\mathrm{iid}$ evaluates to $g([]) \in [0, 1]$, and the difference on the left is $\bigl(p^a(1-p)^b - (1-p)^a p^b\bigr)g([])$. Since $0 \le 1-p \le p$:
+\begin{itemize}
+  \item If $a < b$, then $p^a(1-p)^b - (1-p)^a p^b \le 0$ by \texttt{heavier}, so the product with $g([]) \ge 0$ is $\le 0$, whereas the right-hand side is $0 - (1-p)^a p^b \cdot 0 = 0$ (since $V(\cdot, 0, a, b) = 0$ when $a < b$).
+  \item If $a = b$, both sides vanish identically.
+  \item If $b < a$, then $p^a(1-p)^b - (1-p)^a p^b \ge 0$ by \texttt{heavier}, so the product with $g([]) \le 1$ is bounded above by $p^a(1-p)^b - (1-p)^a p^b$, which equals the right-hand side (since $V(\cdot, 0, a, b) = 1$ when $b < a$).
+\end{itemize}
+For the inductive step $n \to n+1$, expanding $\mathrm{iid}$ and $V$ over $\mathrm{Bool} = \{\mathrm{true}, \mathrm{false}\}$ splits the left-hand side into the sum of the $(a+1, b)$ branch (with $g_1(xs) = g(\mathrm{common}(\mathrm{true}) :: xs)$) and the $(a, b+1)$ branch (with $g_0(xs) = g(\mathrm{common}(\mathrm{false}) :: xs)$), and summing the two inductive hypotheses yields~\eqref{eq:compareCoin}.
+\end{proof}
+
+\begin{proposition}[Batch Minimax Lower Bound; \texttt{batchLow}]\label{prop:batchLow}
+If $\mathrm{batch}(w, d, n, b)$ holds, then $(2p - 1)(1 - V_n(p)) \le b$ for every $p \in [1/2, 1]$.
+\end{proposition}
+
+\begin{proof}
+Let $f$ be a fair batch learner achieving regret $\le b$, and set $g(xs) := \avg_w(f(xs)) \in [0, 1]$. Testing $f$ on the two group-uniform coin distributions:
+\begin{itemize}
+  \item Under $\mathrm{coin}(p)$ with constant comparator $r \equiv 1 \in \F_d$, the expected signal is $\sig(p\mathbf{1}) = (2p - 1)\mathbf{1}$, so \texttt{commonRegret} gives
+  \[
+  (2p - 1) - \mathrm{iid}(\mathrm{coin}(p), \mathrm{common}, n, g)\,(2p - 1) \;\le\; b.
+  \]
+  \item Under $\mathrm{coin}(1 - p)$ with constant comparator $r \equiv 0 \in \F_d$, the expected signal is $(1 - 2p)\mathbf{1} = -(2p - 1)\mathbf{1}$, so \texttt{commonRegret} gives
+  \[
+  \mathrm{iid}(\mathrm{coin}(1-p), \mathrm{common}, n, g)\,(2p - 1) \;\le\; b.
+  \]
+\end{itemize}
+Adding these two inequalities yields
+\[
+(2p - 1)\Bigl[1 - \bigl(\mathrm{iid}(\mathrm{coin}(p), \mathrm{common}, n, g) - \mathrm{iid}(\mathrm{coin}(1-p), \mathrm{common}, n, g)\bigr)\Bigr] \;\le\; 2b.
+\]
+By \Cref{lem:neyman-pearson} at $a = b = 0$ and the symmetry $V_n(1-p) = 1 - V_n(p)$ (\texttt{voteFlip}),
+\[
+\mathrm{iid}(\mathrm{coin}(p), \mathrm{common}, n, g) - \mathrm{iid}(\mathrm{coin}(1-p), \mathrm{common}, n, g) \;\le\; V_n(p) - V_n(1-p) \;=\; 2V_n(p) - 1.
+\]
+Multiplying by $2p - 1 \ge 0$ and substituting into the sum gives $2(2p - 1)(1 - V_n(p)) \le 2b$, hence $(2p - 1)(1 - V_n(p)) \le b$.
+\end{proof}
+
+\subsection{Assembly of the Main Theorem and Exact Finite-Horizon Values}\label{sec:assembly}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Part~(1) is \Cref{prop:online} at $x = 0$, and Part~(2) combines \Cref{prop:batchUp,prop:batchLow}. For Part~(3), note that $n > 0$ implies $\mathrm{secure}(w, d, n, 0, nb) \iff W_n(0)/n \le b$. Set $R_n^* := \sup \risks_n$. Since $p = 1 \in [1/2, 1]$ gives $0 \in \risks_n$ (nonemptiness) and $V_n(p) \in [0, 1]$ (\texttt{voteBound}) implies $(2p-1)(1 - V_n(p)) \le 1$ (\texttt{bounded}), the supremum $R_n^*$ exists in $\R$ and satisfies:
+\begin{itemize}
+  \item \emph{Membership of $e^*(n) = W_n(0)/n - R_n^*$:} For any $b \in \R$ with $\mathrm{batch}(w, d, n, b)$, \Cref{prop:batchLow} implies $b$ is an upper bound of $\risks_n$, so $R_n^* \le b$. Hence $W_n(0)/n = R_n^* + e^*(n) \le b + e^*(n)$, which gives $\mathrm{secure}(w, d, n, 0, n(b + e^*(n)))$ by Part~(1).
+  \item \emph{Minimality:} By \texttt{le\_csSup} and \Cref{prop:batchUp}, $\mathrm{batch}(w, d, n, R_n^*)$ holds. Therefore any $e \in E_{w,d,n}$ satisfies $\mathrm{secure}(w, d, n, 0, n(R_n^* + e))$, which by Part~(1) implies $W_n(0)/n \le R_n^* + e$, i.e., $e^*(n) \le e$.
+\end{itemize}
+Thus $e^*(n) = W_n(0)/n - \sup \risks_n$ is the exact least element of $E_{w,d,n}$.
+\end{proof}
+
+\paragraph{Worked Finite-Horizon Numerical Verification.}
+\Cref{tab:numerics} reports the exact rational online minimax per-round regret $W_n(0)/n$, the worst-case batch bias $p^*(n) \in [1/2, 1]$, the exact batch minimax risk $R_n^* = \sup \risks_n$, and the exact extra regret $e^*(n)$ across horizons $n \in \{1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 50\}$. For $n = 1$, $V_1(p) = p$, so $(2p-1)(1-p)$ is maximized at $p^* = 3/4$ with $R_1^* = 1/8$, while $W_1(0)/1 = 1/2$, yielding $e^*(1) = 3/8 = 0.375$. For $n = 2$, $V_2(p) = p^2 + \frac{1}{2} \cdot 2p(1-p) = p$ identically (the fair-coin tie-breaker cancels the second flip!), so $R_2^* = R_1^* = 1/8$, while $W_2(0)/2 = 1/4$, yielding $e^*(2) = 1/8 = 0.125$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact finite-horizon online minimax regret $W_n(0)/n$, batch minimax risk $R_n^* = \sup \risks_n$, and minimal extra regret $e^*(n) = W_n(0)/n - R_n^*$ (invariant to $G, w, d$).}
+\label{tab:numerics}
+\small
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+$n$ & $W_n(0)/n$ (exact) & $W_n(0)/n$ & $p^*(n)$ & $R_n^*$ & $e^*(n)$ & $\sqrt{n}\,e^*(n)$ \\
+\midrule
+$1$  & $1/2$           & $0.500000$ & $0.75000$ & $0.125000$ & $0.375000$ & $0.375000$ \\
+$2$  & $1/4$           & $0.250000$ & $0.75000$ & $0.125000$ & $0.125000$ & $0.176777$ \\
+$3$  & $1/4$           & $0.250000$ & $0.68301$ & $0.087019$ & $0.162981$ & $0.282291$ \\
+$4$  & $3/16$          & $0.187500$ & $0.68301$ & $0.087019$ & $0.100481$ & $0.200962$ \\
+$5$  & $3/16$          & $0.187500$ & $0.65091$ & $0.070553$ & $0.116947$ & $0.261502$ \\
+$6$  & $5/32$          & $0.156250$ & $0.65091$ & $0.070553$ & $0.085697$ & $0.209914$ \\
+$8$  & $35/256$        & $0.136719$ & $0.63129$ & $0.060866$ & $0.075853$ & $0.214545$ \\
+$10$ & $63/512$        & $0.123047$ & $0.61774$ & $0.054309$ & $0.068738$ & $0.217369$ \\
+$15$ & $429/4096$      & $0.104736$ & $0.59343$ & $0.042774$ & $0.061962$ & $0.239979$ \\
+$20$ & $46189/524288$  & $0.088099$ & $0.58367$ & $0.038209$ & $0.049889$ & $0.223112$ \\
+$50$ & $\approx 0.056138$ & $0.056138$ & $0.55306$ & $0.024089$ & $0.032048$ & $0.226615$ \\
+\midrule
+$\infty$ & $\sim (2\pi n)^{-1/2}$ & $0.398942/\sqrt{n}$ & $\frac{1}{2} + \frac{0.3759}{\sqrt{n}}$ & $0.169971/\sqrt{n}$ & $0.228971/\sqrt{n}$ & $0.228971$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Asymptotic Scaling and Even--Odd Parity Structure}
+
+\Cref{tab:numerics} reveals two striking structural properties of the exact gap $e^*(n)$:
+\begin{enumerate}
+  \item \textbf{Exact asymptotic constant.} By Stirling's approximation on the central binomial coefficient, $W_n(0)/n \sim (2\pi n)^{-1/2} \approx 0.398942\,n^{-1/2}$. In the batch setting, reparameterizing $p = \frac{1}{2} + \frac{u}{2\sqrt{n}}$ gives $2p - 1 = u/\sqrt{n}$ and, by the Central Limit Theorem, $1 - V_n(p) = \Pr[\mathrm{Bin}(n, p) < n/2] + \frac{1}{2}\Pr[\mathrm{Bin}(n,p) = n/2] \to \Phi(-u)$, where $\Phi$ is the standard normal CDF. Hence
+  \[
+  \sqrt{n}\,R_n^* \;\longrightarrow\; c_{\mathrm{batch}} \;:=\; \max_{u \ge 0} u\,\Phi(-u) \;\approx\; 0.169971 \qquad (\text{attained at } u^* \approx 0.751792).
+  \]
+  Consequently, the online-over-batch extra regret satisfies $\sqrt{n}\,e^*(n) \to (2\pi)^{-1/2} - c_{\mathrm{batch}} \approx 0.228971$, meaning adversarial streams force an exact asymptotic multiplicative penalty of $c_{\mathrm{online}}/c_{\mathrm{batch}} \approx 2.3471\times$ over i.i.d.\ batch decisions!
+  \item \textbf{Staggered even--odd plateaus.} For every $m \ge 1$, the fair-coin tie-breaker enforces $V_{2m}(p) = V_{2m-1}(p)$ identically (hence $R_{2m}^* = R_{2m-1}^*$), whereas the symmetric random walk satisfies $W_{2m+1}(0)/(2m+1) = W_{2m}(0)/(2m)$. As a result, $\sqrt{n}\,e^*(n)$ oscillates slightly above $0.228971$ at odd $n$ and below $0.228971$ at even $n$ before converging to the limit.
+\end{enumerate}
+
+\subsection{Boundary Conditions and Open Directions}
+
+The exact invariance of $e^*(n)$ to $(G, w, d)$ relies on three structural features of the \texttt{OP-E2} formulation that naturally suggest follow-up questions:
+\begin{itemize}
+  \item \textbf{Full-block versus bandit feedback.} In \texttt{CS-J-FAIR-0045}, the learner observes the entire group-label block $y_t \in [0, 1]^G$ at each round (full-information feedback). Under \emph{bandit} or \emph{single-group-arrival} feedback (where only one group $i_t \sim w$ arrives per round), the $(1-d)/d$ decoupling no longer receives simultaneous observations for all groups, and the extra regret is expected to scale with $\sqrt{|G|/n}$ when $d > 0$.
+  \item \textbf{Hard per-round fairness versus cumulative fairness.} Here $q_t \in \F_d$ is enforced strictly at every round. Relaxing to \emph{long-term} (time-averaged) parity constraints $\frac{1}{n}\sum_{t=1}^n (q_{t,i} - q_{t,k}) \le d$ could allow online learners to borrow slack across rounds, potentially narrowing the gap $e^*(n)$.
+  \item \textbf{General polyhedral fairness constraints.} The Minkowski-sum proof hinges on $\F_d = (1-d)[0,1]\mathbf{1} + d[0,1]^G$, which holds for $\ell_\infty$ demographic parity across groups. Characterizing which general convex fairness polytopes $\mathcal{K} \subseteq [0,1]^G$ (such as intersectional subgroup constraints or weighted ratio bounds) admit an exact finite-horizon decoupling remains an appealing open direction.
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof is formalized in \texttt{proofs/CS-J-FAIR-0045.whole.lean} ($587$ lines) and proves \texttt{theorem BR.solution : Boundless.Curated.CS\_J\_FAIR\_0045.OpenProblem}. \Cref{tab:decl-map} maps the mathematical results in this report to their exact Lean~4 declarations, and \Cref{tab:audit} records the automated Comparator verification metadata.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical results in this report and verified Lean~4 declarations in \texttt{proofs/CS-J-FAIR-0045.whole.lean}.}
+\label{tab:decl-map}
+\small
+\begin{tabular}{@{}p{4.6cm}p{2.2cm}p{7.6cm}@{}}
+\toprule
+\textbf{Lean~4 Declaration} & \textbf{Report Ref.} & \textbf{Role in Formal Proof} \\
+\midrule
+\texttt{splitFair}, \texttt{payMix}, \texttt{constantFair} & \Cref{lem:splitFair} & Minkowski-sum decomposition $\F_d = (1-d)[0,1]\mathbf{1} + d[0,1]^G$ \\
+\texttt{hedge}, \texttt{lips}, \texttt{step}, \texttt{pot} & \Cref{lem:hedge-step} & $1$-D random-walk hedging slope and one-step convexity \\
+\texttt{onlineUp}, \texttt{onlineLow} & \Cref{prop:online} & Exact online minimax characterization $\mathrm{secure} \iff W_n(0) \le nb$ \\
+\texttt{learn}, \texttt{learnBound}, \texttt{iidLearn} & \Cref{lem:iidLearn} & Randomized majority-vote estimator and exact expectation $V_n(\bar{t})$ \\
+\texttt{voteFlip}, \texttt{single}, \texttt{batchUp} & \Cref{prop:batchUp} & Exact batch minimax upper bound via $(1-d)/d$ mixture \\
+\texttt{heavier}, \texttt{compareCoin}, \texttt{batchLow} & \Cref{lem:neyman-pearson,prop:batchLow} & Neyman--Pearson likelihood-ratio dominance and batch lower bound \\
+\texttt{bestFair}, \texttt{lineImage} & \Cref{sec:split} & Exact support function and interval width of $\F_d$ \\
+\texttt{voteBound}, \texttt{bounded}, \texttt{BR.solution} & \Cref{thm:main} & Boundedness of $\risks_n$ and exact least extra regret $e^*(n)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification and provenance audit trail for \texttt{CS-J-FAIR-0045}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}p{4.3cm}p{10.2cm}@{}}
+\toprule
+\textbf{Audit Field} & \textbf{Verified Record} \\
+\midrule
+Problem Identifier & \texttt{CS-J-FAIR-0045} (Catalog: Algorithmic Fairness \texttt{OP-E2}) \\
+Legacy Slug & \texttt{fairness-op-e2-online-extra-regret} \\
+Target Module \& Proposition & \texttt{Boundless.Curated.CS\_J\_FAIR\_0045.OpenProblem} \\
+Verification Outcome & \textbf{Solved} (\texttt{whole}, \texttt{proof}) \\
+Proof File & \texttt{proofs/CS-J-FAIR-0045.whole.lean} ($587$ lines) \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Verification Commit SHA & \texttt{a38886202305aaa9c38b074d9d27fd56f62603c4} (2026-12-30) \\
+Comparator Run URL & \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52683362620} \\
+Axiom / Kernel Hygiene & Zero \texttt{sorry}, standard Lean~4 + Mathlib axioms only (\texttt{\#print axioms BR.solution}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
