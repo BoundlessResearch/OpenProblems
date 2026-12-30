@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 355"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 356"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 348"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,517 problems · 2,987 Lean 4 stated (54.1%) · 355 merged proofs · 348 preprints · 517 curated bundles · 378 `.lean` modules
+**Overall:** 5,518 problems · 2,987 Lean 4 stated (54.1%) · 356 merged proofs · 348 preprints · 518 curated bundles · 378 `.lean` modules
 
-**Status breakdown:** 4,966 open · 112 partial · 153 claimed · 46 known · 127 solved · 109 refuted · 4 retired
+**Status breakdown:** 4,966 open · 112 partial · 153 claimed · 46 known · 128 solved · 109 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -55,9 +55,9 @@
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 343 | 309 | 134 | `████░░░░░░` 39.1% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,840 | 1,697 | 1,004 | `█████░░░░░` 54.6% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 529 | 210 | `███░░░░░░░` 33.7% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 623 | 528 | 210 | `███░░░░░░░` 33.7% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 258 | 205 | 148 | `██████░░░░` 57.4% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 259 | 206 | 148 | `██████░░░░` 57.1% |
 | `math.NT` Number theory | Mathematics | 2 | 205 | 180 | 185 | `█████████░` 90.2% |
 | `math.CO` Combinatorics | Mathematics | 2 | 233 | 205 | 150 | `██████░░░░` 64.4% |
 | `math.GE` Geometry | Mathematics | 1 | 132 | 117 | 104 | `████████░░` 78.8% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**355 community-verified proof(s) merged** · **127** solved · **112** partial · **109** refuted · **348** PDF preprint(s)
+**356 community-verified proof(s) merged** · **128** solved · **112** partial · **109** refuted · **348** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-CI-0107`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0107) | Computational and sample complexity of LLM causal ability | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0107.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677916941) |
 | [`CS-H-CI-0102`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0102) | Specification testing for the sufficiency of a text representation | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0102.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677841077) |
 | [`CS-H-CI-0097`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0097) | Sharp bounds under confounded outcome-dependent sampling | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0097.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677340832) |
 | [`CS-H-CI-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0101) | Testing the width of a partially identified set: hypothesis testing for interval-valued targets | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0101.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677367085) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-CI-0110`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0110) | Is full support of the noise insufficient for identifiability of linear causal representations… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0110.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676305725) |
 | [`CS-H-CI-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0044) | Minimax rates for causal functionals under Huber contamination | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0044.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676707822) |
 | [`CS-H-CI-0108`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0108) | Separation between bridge-function rate and functional rate | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0108.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676324699) |
-| [`CS-H-CI-0015`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0015) | Minimax lower bound for causal representation learning | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0015.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52676317343) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
