@@ -6,8 +6,9 @@ import Mathlib.Basic.Real.Basic
 
 Primary source:
   Berry Schoenmakers,
-  "Amortized Complexity of Rank-Biased Leftist Heaps",
-  arXiv:2411.11051 [cs.DS] (LATA 2024 / LNCS 15260, pp. 73–84), Section 5.
+  "Amortized Analysis of Leftist Heaps",
+  Principles of Verification: Cycling the Probabilistic Landscape, Part I, LNCS 15260,
+  Springer 2024, pp. 73–84 (DOI 10.1007/978-3-031-75783-9_3; arXiv:2411.11051 [cs.DS]), Section 5.
   URL: https://arxiv.org/abs/2411.11051
   Confirmed open in Walch, Moser, Schoenmakers, and Zuleger (CAV 2026, arXiv:2605.12091, Sec. 8).
 
