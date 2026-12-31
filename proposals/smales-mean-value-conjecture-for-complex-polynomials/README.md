@@ -12,11 +12,11 @@ Posited by Steve Smale in 1981 (and listed as Problem 4 in Smale's 18 Problems f
 
 From the source abstract (arXiv:2608.27047):
 
-> "In Smale&#39;s mean value problem for complex polynomials, one may restrict to an explicit family of Schlicht normalized polynomials."
+> "In Smale's mean value problem for complex polynomials, one may restrict to an explicit family of Schlicht normalized polynomials."
 
 Indexed in `BoundlessResearch/Awesome-Open-Problem-Lists` under **Smale's 18 Problems (Problem 4)**.
 
 ## Sources
 
-- [Smale&#39;s Mean Value Conjecture and its Dual Conjecture for Complex Polynomials](https://arxiv.org/abs/2608.27047) (arXiv:2608.27047)
+- [Smale's Mean Value Conjecture and its Dual Conjecture for Complex Polynomials](https://arxiv.org/abs/2608.27047) (arXiv:2608.27047)
 - [Smale's 18 Problems (Problem 4)](https://en.wikipedia.org/wiki/Smale%27s_problems)
