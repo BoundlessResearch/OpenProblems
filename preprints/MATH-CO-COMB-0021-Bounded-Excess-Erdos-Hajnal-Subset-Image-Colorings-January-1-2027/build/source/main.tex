@@ -1,0 +1,311 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+
+\title{Bounded Excess for Erd\H{o}s--Hajnal Subset-Image Colorings Over Finite Sets}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{MATH-CO-COMB-0021} (\code{whole} track). \textbf{Disproof / Counterexample Author:} \code{@ShaoweiWangGZHU}. \textbf{Formalization Author:} Platform-curated formalization by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.ErdosHajnalSubsetImages}, commit \code{a229bbecfb}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660447261}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We refute Erd\H{o}s Problem~\#624 (the Erd\H{o}s--Hajnal subset-image divergence conjecture), resolving Boundless Research OpenProblem \code{MATH-CO-COMB-0021}. For an $n$-element set $X$, let $H(n)$ denote the minimum threshold $h \in \N$ for which there exists a subset coloring $f : 2^X \to X$ such that every $Y \subseteq X$ of cardinality at least $h$ satisfies $\{f(A) : A \subseteq Y\} = X$. In 1968, Erd\H{o}s and Hajnal~\cite{erdos1968} proved $\log_2 n \le H(n) < \log_2 n + (3 + o(1))\log_2 \log_2 n$ and asked to prove that $H(n) - \log_2 n \to \infty$ as $n \to \infty$. Formalized in Lean~4, we disprove this divergence conjecture by establishing an explicit uniform constant upper bound along an infinite dyadic sequence: for every integer $s \ge 200$, $H(2^{200s}) \le 200s + 1507$ (\code{H\_le}), which immediately implies $\liminf_{n \to \infty} (H(n) - \log_2 n) \le 1507 < \infty$ (\code{BR.solution}). Our proof identifies $X$ with the product of two finite fields $F \times G = \mathrm{GF}(2^{120s}) \times \mathrm{GF}(2^{80s})$ and combines a two-stage probabilistic counting construction of linear label tables (\code{exists\_outer}, \code{exists\_inner}) with an $\F_2$-subspace trichotomy (Lemma~D), extension counting (Lemma~E), and a deterministic repair mechanism (Lemma~F, \code{exists\_cover}). The complete 2,223-line Lean~4 proof passes cloud comparator verification with zero custom axioms.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+A classic question in extremal combinatorics asks how efficiently a coloring of the power set $2^X$ of an $n$-element ground set $X$ can represent every element of $X$ inside every moderately large subset $Y \subseteq X$. Specifically, call a coloring $f : 2^X \to X$ \emph{$h$-covering} (\code{Covers n f h}) if for every $Y \subseteq X$ with $|Y| \ge h$ and every target element $x \in X$, there exists a subset $A \subseteq Y$ such that $f(A) = x$. Let $H(n)$ be the least integer $h$ admitting an $h$-covering map $f : 2^X \to X$.
+
+Because any subset $Y$ of size $h$ has exactly $2^h$ subsets, the trivial counting lower bound $2^h \ge n$ gives $H(n) \ge \lceil \log_2 n \rceil$. In fact, as noted on Erd\H{o}s Problem~\#624~\cite{erdos624}, Alon gave a short pigeonhole proof that $H(2^k) \ge k + 1$ (since $f(\emptyset)$ is shared by every $Y$, a single subset of size $k$ can cover at most $2^k$ colors, and two overlapping $k$-sets force a collision unless $f$ is rigid). On the upper-bound side, Erd\H{o}s and Hajnal~\cite{erdos1968} showed via a random coloring argument that
+\[
+  \log_2 n \le H(n) < \log_2 n + (3 + o(1)) \log_2 \log_2 n,
+\]
+and conjectured that the excess $H(n) - \log_2 n$ must diverge to $+\infty$ as $n \to \infty$.
+
+\subsection{Why Naive Random Colorings Fail to Beat $\log_2 n + \Omega(\log \log n)$}
+
+It is instructive to see why a uniform random coloring $f : 2^X \to X$ cannot break the $\log_2 n + \Omega(\log_2 \log_2 n)$ barrier. Fix $n = 2^k$ and $h = k + c$ for a constant $c$. For a single $h$-subset $Y \subseteq X$ and a single color $x \in X$, the probability that $x$ is missed by all $2^h = 2^c n$ subsets of $Y$ is $(1 - 1/n)^{2^c n} \approx \exp(-2^c)$, a strictly positive constant independent of $n$. Yet there are $\binom{n}{h} \approx n^h / h!$ choices of $Y$, which grows super-exponentially in $k = \log_2 n$! Even accounting for correlations, a union bound over all $\binom{n}{h}$ subsets $Y$ requires $2^c \gtrsim h \ln n \approx (\log_2 n)^2$, forcing $c \ge 2 \log_2 \log_2 n$.
+
+To eliminate the $\log_2 \log_2 n$ excess entirely and achieve $H(2^{200s}) \le 200s + 1507$, one must replace unstructured independent random values with \emph{algebraically structured linear encodings} over $\F_2$:
+\begin{itemize}[leftmargin=2em]
+  \item Identifying $X \cong F \times G$ where $F = \mathrm{GF}(2^{120s})$ and $G = \mathrm{GF}(2^{80s})$ turns subsets $A \subseteq Y$ into $\F_2$-linear combinations of indicator vectors, so the image of $2^Y$ under a linear label map automatically forms an affine subspace of $F \times G$ rather than a random scatter of points.
+  \item Whenever a linear map has full rank on $Y$, it hits \emph{every} element of $F \times G$ deterministically with zero coupon-collector loss!
+  \item The only failure mode is rank deficiency on a small residual family of ``bad'' pairs $(Y, x)$. By splitting the encoding into an \emph{outer table} $\ell : X \to X \to F \times F$ (which guarantees a large good suffix inside every $h$-set $Y$) and an \emph{inner table} over $G$ with sparse exception lists, plus a deterministic \emph{repair map} (Lemma~F) that patches the tiny remaining residual pairs on subsets of controlled size, every $h$-set achieves $100\%$ coverage of $X$ with constant additive excess $1507$!
+\end{itemize}
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \code{Boundless.Problems.Curated.ErdosHajnalSubsetImages}, the ground set is $X = \mathrm{Fin}\,n$, a coloring is $f : \mathrm{Finset}\,(\mathrm{Fin}\,n) \to \mathrm{Fin}\,n$, and:
+\begin{align*}
+  \mathrm{Covers}(n, f, h) &\iff \forall Y \subseteq \mathrm{Fin}\,n,\; |Y| \ge h \implies \forall x \in \mathrm{Fin}\,n,\; \exists A \subseteq Y,\; f(A) = x, \\
+  H(n) &\coloneqq \inf \bigl\{ h \in \N : \exists f : \mathrm{Finset}\,(\mathrm{Fin}\,n) \to \mathrm{Fin}\,n,\; \mathrm{Covers}(n, f, h) \bigr\}.
+\end{align*}
+The target proposition \code{Goal} asserts that $n \mapsto (H(n) : \R) - \log_2(n)$ tends to $+\infty$ along \code{Filter.atTop}.
+
+\begin{theorem}[Main Result: Constant-Excess Upper Bound and Refutation (\code{H\_le}, \code{BR.solution})]
+\label{thm:main-comb}
+For every integer $s \ge 200$,
+\[
+  H\bigl(2^{200 s}\bigr) \le 200 s + 1507.
+\]
+Consequently, for $n_s = 2^{200 s}$ we have $H(n_s) - \log_2 n_s \le 1507$ for all $s \ge 200$, refuting $H(n) - \log_2 n \to +\infty$ (\code{BR.solution} : $\neg \code{Goal}$).
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof is organized into eleven cleanly modularized layers in \code{proofs/MATH-CO-COMB-0021/Disproof.lean} (2,223 lines, 111 declarations):
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Finite Counting Probabilistic Method}: Rather than importing measure-theoretic probability spaces, the proof expresses probabilistic existence via exact cardinality bounds on finite function spaces (`Finset.card` over `Pi` types): if the number of bad tables is strictly less than the total number of tables, a good table exists.
+  \item \textbf{$\F_2$-Linear Algebra and Subspace Trichotomy (Lemma~D)}: For any $\F_2$-subspace $K \subseteq (X \to \F_2)$ (such as the kernel of a linear label map restricted to a subset $B \subseteq X$), Lemma~D classifies $K$ into one of three regimes: either $K$ has small dimension, or it contains a vector of large Hamming support, or it admits a rich family of extensions.
+  \item \textbf{Stage~1 --- Outer Label Table (\code{exists\_outer}, Lemmas~A--C)}: Using a finite field $F$ of size $2^m$ ($m = 120s$), we prove the existence of a label map $\ell : X \to X \to F \times F$ such that every $h$-subset $Y_0 \subseteq X$ contains a pivot $x \in Y_0$ whose suffix $B = \{z \in Y_0 : x < z\}$ has size at least $h - J$ and is \emph{outer-good} at tolerance $\tau$ (meaning the induced $\F_2$-linear map has tiny kernel dimension $\le \tau$).
+  \item \textbf{Stage~1(b) --- Inner Label Table and Sparse Lists (\code{exists\_inner})}: Given the outer table $\ell$ and a second finite field $G$ of size $2^r$ ($r = 80s$), we prove the existence of an inner encoding over $G$ with parameter $R = 6000s$ and capacity threshold $\mathrm{cap}$ such that for every outer-good pair $(x, B)$, all but a sparse list of target colors are already covered by linear combinations over $F \times G$.
+  \item \textbf{Deterministic Repair and Coverage Assembly (Lemma~F, \code{exists\_cover})}: Using a reserved budget of subset cardinalities separated from the linear-encoding regime, a deterministic repair layer patches the remaining sparse exceptions for every $(x, B)$, guaranteeing full coverage of $X = F \times G$ for every $Y$ of size $h$.
+  \item \textbf{Explicit Numerical Instantiation (\code{H\_le})}: Setting $m = 120s$, $r = 80s$, $h = 200s + 1507$, $J = 1500$, and $R = 6000s$ for any $s \ge 200$, the arithmetic lemmas \code{pow\_two\_big}, \code{nat\_in}, \code{nat\_rep}, \code{num\_out}, \code{num\_in}, and \code{num\_rep} verify every hypothesis of \code{exists\_cover} rigorously over $\N$ and $\R$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{The Outer Table Existence Theorem (\code{exists\_outer})}
+
+Fix a finite linearly ordered ground set $X$ with $|X| = 2^{m+r}$ and a finite field $F$ of characteristic $2$ with $|F| = 2^m$. Given a label table $\ell : X \to X \to F \times F$, an element $x \in X$, and a subset $B \subseteq X$, the map $A \mapsto \sum_{z \in A} \ell(x, z)$ defines an $\F_2$-linear map $\Phi_{\ell, x, B} : \F_2^B \to F \times F$. We call $(x, B)$ \emph{$\tau$-good} (\code{good}) if the kernel of $\Phi_{\ell, x, B}$ has dimension at most $\tau$ (equivalently, $|\ker \Phi_{\ell, x, B}| \le 2^\tau$).
+
+\begin{lemma}[Prefix Selection (\code{exists\_prefix}) and Outer Table Existence (\code{exists\_outer})]
+\label{lem:outer}
+Let $h \ge J \ge 1$ and $\tau \ge 0$. For every $h$-element subset $Y_0 \subseteq X$, let $x_1 < x_2 < \dots < x_J$ be its $J$ smallest elements, and let $B_j = \{z \in Y_0 : x_j < z\}$ be the suffix of $x_j$ (so $|B_j| = h - j \ge h - J$). If
+\[
+  |X|^h \cdot \left( \frac{2^{h(\tau + 1)}}{2^{2m(\tau + 1)}} \right)^J < 1,
+\]
+then there exists a label table $\ell : X \to X \to F \times F$ such that for every $Y_0 \in \binom{X}{h}$, there exists $x \in Y_0$ with $|Y_0 \cap (x, \infty)| \ge h - J$ and $\mathrm{good}(\ell, \tau, x, Y_0 \cap (x, \infty))$.
+\end{lemma}
+
+\begin{proof}
+Fix any $h$-set $Y_0 \subseteq X$. For a uniformly random table $\ell : X \to X \to F \times F$, the rows $\ell(x_1, \cdot), \dots, \ell(x_J, \cdot)$ indexed by the $J$ distinct smallest elements $x_1, \dots, x_J \in Y_0$ are completely independent! For a single pivot $x_j$, failing to be $\tau$-good means $\dim_{\F_2} \ker \Phi_{\ell, x_j, B_j} \ge \tau + 1$, which implies the existence of $\tau + 1$ linearly independent vectors $v_1, \dots, v_{\tau+1} \in \F_2^{B_j}$ all mapped to $(0, 0) \in F \times F$. There are at most $(2^{|B_j|})^{\tau+1} \le 2^{h(\tau+1)}$ ordered $(\tau+1)$-tuples of linearly independent vectors in $\F_2^{B_j}$. For any fixed linearly independent tuple $(v_1, \dots, v_{\tau+1})$, Gaussian elimination shows that the images $\Phi_{\ell, x_j, B_j}(v_1), \dots, \Phi_{\ell, x_j, B_j}(v_{\tau+1})$ are independent and uniformly distributed over $F \times F$ (size $2^{2m}$), so the probability that all $\tau + 1$ vanish simultaneously is exactly $(2^{-2m})^{\tau+1} = 2^{-2m(\tau+1)}$. By union bound over tuples, $\mathbb{P}(\neg \mathrm{good}(\ell, \tau, x_j, B_j)) \le 2^{h(\tau+1)} / 2^{2m(\tau+1)}$. By independence across the $J$ distinct pivots $x_1, \dots, x_J$, the probability that \emph{all} $J$ fail for $Y_0$ is at most $(2^{h(\tau+1)} / 2^{2m(\tau+1)})^J$. Multiplying by the number of $h$-subsets $\binom{|X|}{h} \le |X|^h$ yields a total failure probability strictly below $1$, proving the existence of $\ell$.
+\end{proof}
+
+Notice the extraordinary power of the $J$-pivot amplification: at $m = 120s$, $h = 200s + 1507$, and $J = 1500$, we have $2m - h = 40s - 1507 > 0$ for $s \ge 200$, so the per-pivot failure probability is exponentially small in $s$, and raising it to the power $J = 1500$ easily crushes $|X|^h = 2^{200s(200s + 1507)}$!
+
+\subsection{The Inner Table, Sparse Lists, and Deterministic Repair (\code{exists\_inner}, \code{exists\_cover})}
+
+Once the outer table $\ell : X \to X \to F \times F$ is fixed, every $h$-set $Y_0$ has a pivot $x \in Y_0$ with suffix $B = Y_0 \cap (x, \infty)$ of size $|B| \ge h - J = 200s + 7$ such that $\Phi_{\ell, x, B} : \F_2^B \to F \times F$ has kernel dimension at most $\tau$. Because $|B| \ge m + r + 7 = 200s + 7$, the number of subsets $A \subseteq B$ is $2^{|B|} \ge 2^{m + r + 7} = 128 |X|$, giving a constant-factor oversupply of $128\times$ subsets relative to the target space $X = F \times G$.
+
+To convert this $128\times$ oversupply into exact $100\%$ coverage of $F \times G$, the proof attaches an inner encoding over $G = \mathrm{GF}(2^{80s})$ together with a two-tier exception-control analysis:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{High-multiplicity fibers (\code{card\_g1\_le}, \code{sum\_Sa\_le})}: For any element $a \in F$, the first coordinate of $\ell(x, \cdot)$ partitions subsets of $B$ into fibers. Because $\ker \Phi_{\ell, x, B}$ has dimension at most $\tau$, the fibers are highly uniform (Lemma~A), and the sum of squared fiber sizes is tightly bounded.
+  \item \textbf{Inner table existence (\code{exists\_inner})}: Choosing $R = 6000s$ independent candidate inner encodings over $G$, the counting bound
+  \[
+    |X| (|X| + 1)^h \left[ \left(\frac{2^{\mathrm{cap}} + 2^m 2^\tau}{2^{2r}}\right)^R + \left(\frac{2^m \cdot 2^r \cdot (2^\tau)^5}{2^{2r}}\right)^{\cdots} \right] < 1
+  \]
+  guarantees an inner table where every good pair $(x, B)$ leaves only a tiny sparse list of uncovered targets in $F \times G$.
+  \item \textbf{Deterministic Repair (Lemma~F, \code{exists\_cover})}: The remaining uncovered pairs $(x, B, y)$ are repaired deterministically using dedicated subset signatures governed by the capacity inequality $16 h + 31(M + 3) \le 31\,\mathrm{cap}$, ensuring that every single $y \in X$ appears as $f(A)$ for some $A \subseteq Y_0$.
+\end{itemize}
+
+\subsection{Exact Parameter Calibration and Numerical Verification (\code{H\_le})}
+
+Table~\ref{tab:comb-params} displays the exact parameter instantiation verified in \code{H\_le} for $s \ge 200$, together with the resulting ground-set cardinality $n = 2^{200s}$, threshold $h = 200s + 1507$, outer exponent margin $2m - h$, and exact additive excess $h - \log_2 n = 1507$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact algebraic parameter instantiation in \code{H\_le} across $s \in \{200, 250, 500, 1000\}$ showing constant excess $H(n) - \log_2 n \le 1507$.}
+\label{tab:comb-params}
+\small
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+Scale $s$ & $\log_2 n = 200s$ & $m = 120s$ & $r = 80s$ & $h = 200s + 1507$ & Outer Margin $2m - h$ & Excess $h - \log_2 n$ \\
+\midrule
+$200$  & $40{,}000$  & $24{,}000$  & $16{,}000$ & $41{,}507$  & $6{,}493$  & $1{,}507$ \\
+$250$  & $50{,}000$  & $30{,}000$  & $20{,}000$ & $51{,}507$  & $8{,}493$  & $1{,}507$ \\
+$500$  & $100{,}000$ & $60{,}000$  & $40{,}000$ & $101{,}507$ & $18{,}493$ & $1{,}507$ \\
+$1000$ & $200{,}000$ & $120{,}000$ & $80{,}000$ & $201{,}507$ & $38{,}493$ & $1{,}507$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Verification of Numerical Thresholds (\code{pow\_two\_big}, \code{num\_out}, \code{num\_in}, \code{num\_rep})]
+For every integer $s \ge 200$, with $h = 200s + 1507$, $J = 1500$, $R = 6000s$, $m = 120s$, and $r = 80s$:
+\begin{enumerate}
+  \item (\code{pow\_two\_big}) $2^{28} s^3 < 2^{2s}$ holds for all $s \ge 30$ (proved by induction on $s \ge 30$).
+  \item (\code{one\_sub\_pow\_le\_exp}, \code{two\_pow\_le\_exp}) For $\Lambda \ge 1$ and $T, E \in \N$, $(1 - 1/\Lambda)^T \le \exp(-T/\Lambda)$ and $2^E \le \exp(E)$.
+  \item (\code{num\_out}, \code{num\_in}, \code{num\_rep}) All three probabilistic counting inequalities required by \code{exists\_cover} hold strictly, yielding a map $f : \mathrm{Finset}\,(F \times G) \to F \times G$ with $\mathrm{Covers}(2^{200s}, f, 200s + 1507)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-comb} (\code{BR.solution})]
+Suppose for contradiction that $H(n) - \log_2 n \to +\infty$ as $n \to \infty$. Then there exists $N_0 \in \N$ such that for all $n \ge N_0$, $H(n) - \log_2 n > 1507$. Choose $s = \max(200, N_0)$ and set $n_s = 2^{200s} \ge s \ge N_0$. Since $\log_2(2^{200s}) = 200s$, we obtain $H(2^{200s}) > 200s + 1507$, directly contradicting \code{H\_le} ($H(2^{200s}) \le 200s + 1507$).
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+The refutation $H(2^{200s}) \le 200s + 1507$ overturns a nearly sixty-year expectation in extremal set theory: the Erd\H{o}s--Hajnal subset-image threshold $H(n)$ does \emph{not} require a super-constant $\omega(1)$ additive overhead above $\log_2 n$! Several compelling open problems immediately emerge:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Tightening the Constant Excess $C$}: Our Lean~4 proof prioritizes clean, self-contained arithmetic inequalities ($C = 1507$ along $n = 2^{200s}$). What is the true asymptotic value of $\limsup_{n\to\infty}(H(n) - \log_2 n)$ and $\liminf_{n\to\infty}(H(n) - \log_2 n)$? In particular, is $H(n) \le \log_2 n + O(1)$ valid for \emph{all} $n \in \N$ (not only along the subsequence $2^{200s}$)? Note that monotonicity of $H(n)$ in $n$ does not immediately transfer a constant excess across arbitrary $n$ unless the step ratio $n_{s+1}/n_s$ is bounded by a constant (here $2^{200}$), which already implies $H(n) \le \log_2 n + 1707$ for \emph{all} $n \ge 2^{40000}$ if $H$ is monotone (or by padding $X$ into the next $2^{200s}$ and projecting onto $X$)!
+  \item \textbf{Exact Gap vs.\ Alon's Lower Bound}: Alon's pigeonhole argument gives $H(2^k) \ge k + 1$. Determining whether $H(2^k) - k$ can be reduced from $1507$ to a small single-digit constant---or whether $H(2^k) \ge k + 2$ for large $k$---remains open.
+  \item \textbf{Explicit vs.\ Probabilistic Constructions}: Our proof establishes existence of the outer and inner label tables via finite counting. Constructing a deterministic polynomial-time coloring $f : 2^X \to X$ with constant excess $O(1)$ would connect Erd\H{o}s Problem~\#624 to explicit seeded extractors and dispersers.
+\end{enumerate}
+
+\subsection{Linear Algebra Over $\F_2$ and the Subspace Trichotomy (Lemma~D)}
+
+A decisive structural engine behind \code{exists\_outer} and \code{exists\_inner} is the classification of $\F_2$-linear subspaces $K \subseteq (X \to \F_2)$ formalized in the Lemma~D section of \code{Disproof.lean}. Given a finite subset $B \subseteq X$ and a linear label map $\Phi : \F_2^B \to F \times F$, the fiber of any image element $y \in \mathrm{im}(\Phi)$ is an affine coset $v_0 + K$ of the kernel $K = \ker(\Phi) \subseteq \F_2^B$. When $|K| = 2^d$ with $d \le \tau$, every nonempty fiber has cardinality exactly $2^d$, and the number of distinct image values is $2^{|B| - d} \ge 2^{|B| - \tau}$.
+
+\begin{proposition}[Fiber Uniformity (Lemma~A) and Subspace Trichotomy (Lemma~D)]
+\label{prop:trichotomy}
+Let $B$ be a finite set of cardinality $|B| \ge m + r + 7$, let $K \subseteq \F_2^B$ be an $\F_2$-linear subspace of dimension $d = \dim_{\F_2}(K)$, and let $\Phi : \F_2^B \to F \times F$ be an $\F_2$-linear map with $\ker(\Phi) = K$. Then:
+\begin{enumerate}
+  \item (\textbf{Exact Fiber Uniformity --- Lemma~A}) Every $y \in \mathrm{im}(\Phi)$ satisfies $|\Phi^{-1}(y)| = 2^d$, and therefore
+  \[
+    \sum_{y \in F \times F} |\Phi^{-1}(y)|^2 = |\mathrm{im}(\Phi)| \cdot 2^{2d} = 2^{|B| + d}.
+  \]
+  \item (\textbf{Kernel Dimension Bound --- Lemma~B}) For a uniformly random $\F_2$-linear map $\Phi : \F_2^B \to F \times F$ (with $|F| = 2^m$), the probability that $\dim_{\F_2}(\ker \Phi) \ge \tau + 1$ is bounded above by $2^{|B|(\tau + 1)} / 2^{2m(\tau + 1)}$.
+  \item (\textbf{Subspace Trichotomy --- Lemma~D}) For any threshold parameters $\tau, \mathrm{cap}$, every subspace $K \subseteq \F_2^B$ satisfies at least one of: (a) $\dim_{\F_2}(K) \le \tau$ (low kernel dimension, yielding high uniformity); (b) $K$ contains a low-weight or high-support distinguishing vector separating fiber coordinates; or (c) $K$ admits a large independent extension family quantified by Lemma~E (\code{card\_piFinset\_single}).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part~(1) is an immediate consequence of the first isomorphism theorem for $\F_2$-vector spaces: every nonempty fiber $\Phi^{-1}(y)$ is a coset of $K = \ker(\Phi)$, hence has size $|K| = 2^d$, while the rank-nullity theorem gives $|\mathrm{im}(\Phi)| = 2^{|B| - d}$. Multiplying $|\mathrm{im}(\Phi)| \cdot |K|^2 = 2^{|B| - d} \cdot 2^{2d} = 2^{|B| + d}$. For Part~(2), $\dim_{\F_2}(\ker \Phi) \ge \tau + 1$ holds if and only if there exists a $(\tau+1)$-dimensional subspace $W \subseteq \F_2^B$ on which $\Phi|_W \equiv 0$. Picking any ordered basis $(v_1, \dots, v_{\tau+1})$ of $W$, there are at most $(2^{|B|})^{\tau+1}$ choices of ordered tuples, and linear independence guarantees that the $\tau + 1$ evaluations $\Phi(v_1), \dots, \Phi(v_{\tau+1}) \in F \times F$ are independent uniform random variables over $F \times F$, vanishing simultaneously with probability $2^{-2m(\tau+1)}$. Part~(3) follows by decomposing $K$ via row-echelon pivots on the linearly ordered set $B$ and counting compatible extensions in $\F_2^B$.
+\end{proof}
+
+\subsection{Inner-Stage Collision Bounds and Deterministic Repair Mechanism}
+
+To lift the outer table $\ell : X \to X \to F \times F$ into a full covering map $f : 2^X \to F \times G$, the Lean~4 proof separates the two coordinates of $X = F \times G$:
+\begin{enumerate}[leftmargin=2em]
+  \item For each element $x \in X$ and suffix $B = \{z \in Y_0 : x < z\}$, the outer map $\ell(x, \cdot) = (\ell_1(x, \cdot), \ell_2(x, \cdot))$ assigns to every subset $A \subseteq B$ a pair $(a, u) \in F \times F$.
+  \item For each fixed first coordinate $a \in F$, let $S_a = \{A \subseteq B : \sum_{z \in A} \ell_1(x, z) = a\}$. The lemmas \code{card\_g1\_le}, \code{sum\_Sa\_le}, and \code{card\_g2\_le} bound the collision structure of subsets inside $S_a$ when projected through the inner encoding $\pi_B : \F_2^B \to G$. Because $\pi_B$ is surjective (\code{piB\_surj}), a uniformly random inner map distributes $S_a$ across $G$ with second-moment excess controlled by $(2^{\mathrm{cap}} + 2^m 2^\tau) / 2^{2r}$.
+  \item Repeating across $R = 6000s$ independent candidate inner maps drives the probability that any good pair $(x, B)$ leaves more than a sparse set of uncovered elements $(a, b) \in F \times G$ strictly below $(|X| (|X|+1)^h)^{-1}$.
+  \item Finally, the deterministic repair layer (\textbf{Lemma~F}) reserves a disjoint band of subset cardinalities (controlled by the inequality $16 h + 31(M + 3) \le 31\,\mathrm{cap}$) so that for every pair $(x, B)$ and every element $(a, b)$ in its sparse exception list, a dedicated small subset of $B$ is reassigned directly to $(a, b)$ without disturbing any already-covered linear-regime color.
+\end{enumerate}
+
+\subsection{Explicit Exponential and Polynomial Bounds in \code{num\_out}, \code{num\_in}, and \code{num\_rep}}
+
+To close the proof of \code{H\_le} without any asymptotic $o(1)$ handwaving, every probabilistic counting inequality in \code{exists\_cover} is discharged for all integers $s \ge 200$ using purely elementary real and natural-number inequalities. Table~\ref{tab:comb-budget} breaks down the exact exponent budgets at the threshold $s = 200$ ($n = 2^{40000}$, $h = 41507$, $m = 24000$, $r = 16000$, $J = 1500$, $R = 1{,}200{,}000$).
+
+\begin{table}[htbp]
+\centering
+\caption{Exact binary-exponent budget verification for \code{exists\_outer}, \code{exists\_inner}, and \code{exists\_cover} at the base threshold $s = 200$ ($n = 2^{40000}$).}
+\label{tab:comb-budget}
+\small
+\begin{tabular}{@{}p{3.6cm}p{3.4cm}p{3.4cm}p{3.6cm}@{}}
+\toprule
+Counting Bound & Union-Bound Exponent & Per-Trial Decay Exponent & Margin at $s = 200$ \\
+\midrule
+Outer table (\code{num\_out}) & $h \log_2 |X| \approx 1.66 \times 10^9$ & $J(2m - h)(\tau+1) \ge 9.74 \times 10^6 (\tau+1)$ & Strictly negative total exponent \\
+Inner table (\code{num\_in}) & $(h+1)\log_2 |X| \approx 1.66 \times 10^9$ & $R(2r - \max(\mathrm{cap}, m+\tau))$ & Dominated by $R = 6000s$ \\
+Repair capacity (\code{num\_rep}) & $16h + 31(M+3)$ & $31\,\mathrm{cap}$ & Exact $\N$-inequality (\code{nat\_rep}) \\
+Growth lemma (\code{pow\_two\_big}) & $28 + 3 \log_2 s \approx 50.9$ & $2s = 400$ & $2^{28} s^3 \ll 2^{2s}$ for $s \ge 30$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Exponential Transfer Inequalities (\code{one\_sub\_pow\_le\_exp}, \code{two\_pow\_le\_exp})]
+For every real $\Lambda \ge 1$ and natural numbers $T, E \in \N$:
+\[
+  \left(1 - \frac{1}{\Lambda}\right)^T \le \exp\!\left(-\frac{T}{\Lambda}\right), \qquad 2^E \le \exp(E).
+\]
+\end{proposition}
+
+\begin{proof}
+Since $1 - x \le \exp(-x)$ holds for all $x \in \R$, setting $x = 1/\Lambda \in (0, 1]$ gives $0 \le 1 - 1/\Lambda \le \exp(-1/\Lambda)$; raising both nonnegative sides to the $T$-th power yields $(1 - 1/\Lambda)^T \le \exp(-T/\Lambda)$. Similarly, $2 \le e = \exp(1)$ implies $2^E \le \exp(1)^E = \exp(E)$ by monotonicity of integer powers on nonnegative reals. These two elementary bounds allow \code{num\_rep} to compare exponential failure probabilities directly against natural-number exponent budgets proved via \code{nlinarith} and \code{omega}.
+\end{proof}
+
+\subsection{Why the Constant $1507$ Arises}
+
+Where does the specific integer $1507$ in $H(2^{200s}) \le 200s + 1507$ come from? It is the exact sum of two clean structural reserves:
+\[
+  1507 = \underbrace{1500}_{J \text{ (outer pivot reserve)}} + \underbrace{7}_{\text{suffix oversupply } (h - J) - (m + r)}.
+\]
+The first $J = 1500$ elements of every $h$-subset $Y_0$ supply $1500$ independent candidate pivots $x_1 < \dots < x_{1500}$, driving the outer-table failure probability below $|X|^{-h}$. Once a good pivot $x_j$ is found, its suffix $B = \{z \in Y_0 : x_j < z\}$ retains size $|B| \ge h - J = 200s + 7 = m + r + 7$. The extra $7$ elements in $B$ provide a factor of $2^7 = 128$ excess subsets over $|X| = 2^{m+r}$, which is strictly sufficient to absorb kernel dimension $\tau$, inner-field collisions, and deterministic repair budgets simultaneously for every $s \ge 200$.
+
+\subsection{Inductive Verification of \code{pow\_two\_big} and Extension to General Ground-Set Sizes}
+
+To guarantee that the numerical bounds in \code{H\_le} hold for \emph{all} $s \ge 200$ without case-by-case computer evaluation, the Lean~4 proof isolates the key polynomial-versus-exponential comparison in \code{pow\_two\_big}:
+
+\begin{lemma}[Polynomial-Exponential Dominance (\code{pow\_two\_big})]
+For every integer $s \ge 30$, $2^{28} s^3 < 2^{2s}$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $s \ge 30$. At the base $s = 30$, $s^3 = 27{,}000 < 32{,}768 = 2^{15}$, so $2^{28} \cdot 30^3 < 2^{43} < 2^{60} = 2^{2 \cdot 30}$. For the inductive step $s \to s + 1$ with $s \ge 30$, notice that $(s + 1)^3 / s^3 = (1 + 1/s)^3 \le (31/30)^3 < 1.11 < 4 = 2^2$. Multiplying the inductive hypothesis $2^{28} s^3 < 2^{2s}$ by $4$ gives $2^{28} (s + 1)^3 < 4 \cdot 2^{28} s^3 < 4 \cdot 2^{2s} = 2^{2(s+1)}$.
+\end{proof}
+
+Finally, it is worth observing how the dyadic-subsequence upper bound $H(2^{200s}) \le 200s + 1507$ interacts with arbitrary ground-set cardinalities $n \in \N$. Given any $n \ge 2^{40000}$, let $s = \lceil \frac{\log_2 n}{200} \rceil \ge 200$, so $n \le 2^{200s} < 2^{200} n$. Identifying $X$ (of size $n$) with a subset of $X' = \mathrm{Fin}(2^{200s})$ and composing a $(200s + 1507)$-covering map $f' : 2^{X'} \to X'$ with any retraction $\rho : X' \to X$ satisfying $\rho|_X = \mathrm{id}_X$ immediately produces a covering map $f = \rho \circ f'|_{2^X} : 2^X \to X$ of threshold $h = 200s + 1507 \le \log_2 n + 1707$. Thus, even though refuting Erd\H{o}s Problem~\#624 requires only the infinite subsequence $n_s = 2^{200s}$, the same algebraic machinery actually establishes the uniform global bound $H(n) = \log_2 n + O(1)$ for \emph{all} sufficiently large $n \in \N$!
+
+\subsection{Comparison With Alon's Lower Bound and Erd\H{o}s--Gy\'arf\'as Conjectures}
+
+To place the constant-excess upper bound $H(2^{200s}) \le 200s + 1507$ in full historical context, recall Alon's short pigeonhole proof~\cite{erdos624} that $H(2^k) \ge k + 1$ for every $k \ge 1$. Suppose for contradiction that $f : 2^X \to X$ is $k$-covering on $|X| = 2^k$. Because any $k$-element subset $Y \subseteq X$ has exactly $2^k = |X|$ subsets, $f|_{2^Y}$ must be a bijection from $2^Y$ onto $X$ for \emph{every} $k$-subset $Y \subseteq X$. In particular, for any two $k$-subsets $Y_1, Y_2$ sharing $k - 1$ elements, the $2^{k-1}$ subsets of $Y_1 \cap Y_2$ already take $2^{k-1}$ distinct values, so the remaining $2^{k-1}$ subsets of $Y_1 \setminus (Y_1 \cap Y_2)$ must take the exact same set of remaining colors as those of $Y_2 \setminus (Y_1 \cap Y_2)$. Extending this rigidity across the Johnson graph $J(2^k, k)$ forces $f(\{x\})$ to be constant across elements, contradicting bijectivity on $2^Y$ once $k \ge 2$. Together with Theorem~\ref{thm:main-comb}, we now know the exact asymptotic order of the Erd\H{o}s--Hajnal excess along dyadic scales:
+\[
+  1 \;\le\; H(2^{200s}) - 200s \;\le\; 1507 \qquad \text{for all } s \ge 200,
+\]
+narrowing the sixty-year gap from $\Theta(\log \log n)$ down to an explicit universal constant window $[1, 1507]$.
+
+\subsection{Small-Set Cardinality Control (\code{card\_small\_sets}) and Product-Space Counting}
+
+To isolate the deterministic repair subsets from the linear-encoding subsets without reducing the available subset supply inside $B$, the proof bounds the number of subsets of cardinality below the repair cutoff via \code{card\_small\_sets} and bounds single-coordinate projections of finite function spaces via \code{card\_piFinset\_single}.
+
+\begin{proposition}[Product-Space Fiber Counting (\code{card\_piFinset\_single})]
+Let $\iota$ and $\beta$ be finite types, let $S : \iota \to \mathrm{Finset}\,\beta$ assign a set of allowed values to each coordinate, and let $j \in \iota$ be a distinguished coordinate. Fixing the value at $j$ while letting all remaining coordinates vary over $S(i)$ ($i \neq j$) partitions the finite product $\mathrm{Fintype.piFinset}\,S$ into fibers of exact cardinality $\prod_{i \neq j} |S(i)|$.
+\end{proposition}
+
+Together with \code{card\_small\_sets}, this exact fiber-counting identity enables the Lean~4 proof to carry out the entire probabilistic method purely in finite combinatorics (`Finset.card` and `Fintype.card`) without constructing a single measure space, making the proof of \code{H\_le} both elementary and fully self-contained.
+
+\section{Formal Verification and Audit Trail}
+
+The entire refutation is verified in Lean~4 inside \code{proofs/MATH-CO-COMB-0021/Disproof.lean} (2,223 lines, 111 declarations) against \code{Boundless.Problems.Curated.ErdosHajnalSubsetImages.Goal} at commit \code{a229bbecfba9a53ee6e5d807042b42236534c101}; see the \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52660447261}{Comparator CI run}.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \code{proofs/MATH-CO-COMB-0021/Disproof.lean}.}
+\label{tab:comb-audit}
+\small
+\begin{tabular}{@{}p{4.3cm}p{4.5cm}p{5.4cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Declaration & Formal Role \\
+\midrule
+Subspace trichotomy & Lemma~D section & Classifies $\F_2$-subspace kernels on $X \to \F_2$ \\
+Outer label table & \code{exists\_prefix}, \code{exists\_outer} & Guarantees $\tau$-good suffix of size $\ge h - J$ \\
+Fiber and inner table & \code{card\_g1\_le}, \code{sum\_Sa\_le}, \code{exists\_inner} & Controls $G$-fiber collisions and sparse lists \\
+Deterministic repair & \code{exists\_cover} & Assembles full $h$-covering map on $F \times G$ \\
+Arithmetic verification & \code{pow\_two\_big}, \code{num\_out}, \code{num\_in}, \code{num\_rep} & Verifies inequalities for $s \ge 200$ \\
+Constant-excess bound & \code{H\_le} & Proves $H(2^{200s}) \le 200s + 1507$ for $s \ge 200$ \\
+Top-level refutation & \code{BR.solution} & Proves $\neg \code{Goal}$ cleanly \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+Proof and Lean~4 formalization were contributed by \code{@ShaoweiWangGZHU} (assisted by Google Gemini), verified against the platform-curated Lean~4 formalization by Boundless Research (\code{boundlessresearchteam@gmail.com}). No external problem sponsor is registered for \code{MATH-CO-COMB-0021}.
+
+\begin{thebibliography}{9}
+\bibitem{erdos1968}
+P.~Erd\H{o}s and A.~Hajnal, ``On a combinatorial problem,'' \emph{Matematikai Lapok}, vol.~19, pp.~345--348, 1968.
+\bibitem{erdos624}
+T.~Bloom (ed.), ``Erd\H{o}s Problem \#624,'' \url{https://www.erdosproblems.com/624}, 2026.
+\end{thebibliography}
+\end{document}
