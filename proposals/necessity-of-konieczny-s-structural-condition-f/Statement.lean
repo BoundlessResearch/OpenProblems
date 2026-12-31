@@ -56,13 +56,14 @@ decreasing_by
   exact Nat.div_lt_self (Nat.succ_pos n) (by decide)
 
 @[simp]
-theorem binaryDigits_zero : binaryDigits 0 = [] := rfl
+theorem binaryDigits_zero : binaryDigits 0 = [] :=
+  binaryDigits.eq_1
 
 theorem binaryDigits_of_ne_zero {n : ℕ} (hn : n ≠ 0) :
     binaryDigits n = binaryDigits (n / 2) ++ [decide (n % 2 = 1)] := by
   rcases n with _ | k
   · exact (hn rfl).elim
-  · rfl
+  · exact binaryDigits.eq_2 k
 
 /-- Big-endian binary expansion of `n` padded on the left with `pad` zeros (`false`). -/
 def paddedBinary (pad n : ℕ) : List Bool :=
