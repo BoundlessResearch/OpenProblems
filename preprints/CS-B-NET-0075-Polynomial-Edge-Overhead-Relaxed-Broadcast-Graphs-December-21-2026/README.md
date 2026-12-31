@@ -3,6 +3,8 @@
 Boundless Research Team  
 December 21, 2026
 
+**DOI:** [10.5281/zenodo.25818936](https://doi.org/10.5281/zenodo.25818936)
+
 > Automated verification preprint for `CS-B-NET-0075` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
 ## Citation
@@ -13,6 +15,8 @@ December 21, 2026
   title = {{Polynomial Edge Overhead Lower Bound for Sparse Relaxed Broadcast Graphs}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-B-NET-0075-Polynomial-Edge-Overhead-Relaxed-Broadcast-Graphs-December-21-2026/article.pdf}{BR:CS-B-NET-0075-Polynomial-Edge-Overhead-Relaxed-Broadcast-Graphs-December-21-2026}},
-  year = {2026}
+  year = {2026},
+  doi = {10.5281/zenodo.25818936},
+  url = {https://doi.org/10.5281/zenodo.25818936}
 }
 ```
