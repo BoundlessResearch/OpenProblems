@@ -10,7 +10,7 @@ In `arXiv:2605.12911v2` (Abstract, `univ17.tex` L88–89; published *Eur. Phys. 
 
 From the source abstract (arXiv:2605.12911):
 
-> "In his 1999 preprint "Universal Lie Algebra", P."
+> "In his 1999 preprint \"Universal Lie Algebra\", P. Vogel put forward a hypothesis on the existence of a universal Lie algebra. Although this hypothesis remains open, it is known that many quantities in Lie theory admit universal descriptions."
 
 
 - **Vogel's $\Lambda$-algebra and universal adjoint formulas**: Vogel (1999; *J. Pure Appl. Algebra* 215(6):1292–1339, 2011) introduced the graded commutative algebra $\Lambda$ of 3-legged trivalent diagrams modulo the antisymmetry (AS) and Jacobi (IHX) relations. Each simple Lie algebra $L$ yields a character $\chi_L : \Lambda \to \mathbb{Q}$ evaluated via three parameters $(t, \sigma, \omega)$ or projective coordinates $[\alpha : \beta : \gamma] \in \mathbb{P}^2 / S_3$ (Vogel's plane). Universal rational formulas in $(\alpha, \beta, \gamma)$ are known for the adjoint dimension, higher Casimir eigenvalues (Mkrtchyan–Sergeev–Veselov 2012; Isaev–Provorov 2022), quantum dimensions, Chern–Simons partition functions, group volumes, adjoint knot polynomials, and universal decompositions up to $\mathrm{ad}^{\otimes 4}$ (Avetisyan–Isaev–Krivonos–Mkrtchyan 2024) and $\Lambda^5 \mathrm{ad}$ (Isaev–Krivonos 2024).
