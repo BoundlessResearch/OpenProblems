@@ -1,4 +1,4 @@
-# Asymptotic Kissing Number Growth of Craig's Lattices A_{p-1}^k
+# Asymptotic Kissing Number Growth of Craig's Lattices $A_{p-1}^k$
 
 ## Question
 
@@ -25,5 +25,5 @@ From the source abstract (arXiv:2611.22441):
 ## Sources
 
 - Léo Ducas, Julian Nowakowski, and Ailsa Robertson, *On the Kissing Number of Craig's Lattice and Spherical List Decoding*, `arXiv:2611.22441v1` [cs.IT], 17 Nov 2026, Abstract & Sections I.A, II.3, III.D–E, https://arxiv.org/abs/2611.22441.
-- Thijs Laarhoven and Scott Duke Kominers, *Lattice kissing numbers from modified constructions*, `arXiv:2609.13608v2`, Oct 2026, https://arxiv.org/abs/2609.13608.
-- Huck Bennett, Minki Hhan, Zihan Li, and Noah Stephens-Davidowitz, *Subexponential kissing numbers for modified lattices*, `arXiv:2610.14380v1`, Oct 2026, https://arxiv.org/abs/2610.14380.
+- Thijs Laarhoven and Scott Duke Kominers, *A lattice family with kissing numbers $\tau(\mathcal{L}_n) \ge e^{2 \sqrt{n}}$*, `arXiv:2609.13608v2`, Oct 2026, https://arxiv.org/abs/2609.13608.
+- Huck Bennett, Minki Hhan, Zihan Li, and Noah Stephens-Davidowitz, *Lattices with Large Kissing Number from Local Density*, `arXiv:2610.14380v1`, Oct 2026, https://arxiv.org/abs/2610.14380.
