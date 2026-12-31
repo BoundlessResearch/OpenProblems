@@ -1,0 +1,366 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{\textbf{Finite-Sample Calibration and Minimax Selection Theory for the Sensitivity Parameter Gamma Using a Binary Proxy}}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-H-CI-0051} (\code{whole} track). \textbf{Proof / Solution Author}: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}). \textbf{Formalization Author}: Community formalization by Bin Huang (\code{@benny108}). \textbf{AI / Prover Disclosure}: Assisted by OpenAI Codex. \textbf{Problem Sponsor}: None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification}: Lean~4 module \code{Boundless.Problems.Curated.CS\_H\_CI\_0051}, commit \code{64e7dfec02ab}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673703445}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We develop an exact finite-sample selection and calibration theory for Rosenbaum's sensitivity parameter $\Gamma \ge 1$ using a single binary confounding proxy, resolving Boundless Research OpenProblem \code{CS-H-CI-0051}. In observational sensitivity analysis \cite{rosenbaum2002observational}, choosing an empirically grounded value of $\Gamma$ without observing the latent confounder $U$ directly has long been a central bottleneck; meanwhile, proximal causal inference \cite{miao2018identifying,kallusa2021causal} requires two proxies and completeness for point identification. Formalized in Lean~4 for a symmetric binary latent confounder $U \in \mathrm{Bool}$ coupled to treatment $A$ with strength $t \in [0, 1)$ (inducing exact odds-ratio sensitivity $\Gamma(t) = (1+t)/(1-t)$) and to a binary proxy $Z$ with strength $d \in [0, 1]$, we prove: (i) exact non-identifiability invariance $\mathrm{law}(d, t) = \mathrm{law}(a, b)$ whenever $d t = a b$ (\code{reduceLaw}); (ii) an exact finite-sample upper-confidence selector $\mathrm{selectGamma}(d, M, \varepsilon)$ guaranteeing $\Gamma(t) \le \mathrm{selectGamma} \le \Gamma(\min(M, t + 2\varepsilon))$ with probability at least $1 - \alpha$ whenever $n \ge \frac{1}{\alpha (d\varepsilon)^2}$ (\code{continuousBound}); (iii) matching finite-sample minimax testing and selection lower bounds proving $n (d t)^2 > 1/16$ is strictly necessary whenever $\alpha + \beta < 3/4$ (\code{necessary}, \code{lowerSelector}); and (iv) an explicit algebraic diameter bound $s \le t + \delta/l + t\eta/l^2$ when two proxy strengths are unknown and bounded below by $l > 0$ (\code{diameter}).
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Rosenbaum's sensitivity model \cite{rosenbaum2002observational} parameterizes unmeasured confounding by an upper bound $\Gamma \ge 1$ on the treatment-assignment odds ratio across levels of an unmeasured confounder $U$. While sensitivity bounds given a fixed $\Gamma$ are well understood, practitioners face a persistent dilemma: \emph{how should $\Gamma$ itself be selected or calibrated from observed data?} If $\Gamma$ is chosen too small ($\hat{\Gamma} < \Gamma_{\mathrm{true}}$), downstream sensitivity intervals fail to cover the true causal effect; if $\Gamma$ is chosen excessively large, the intervals become uninformative.
+
+When a single binary proxy $Z$ of the unmeasured confounder $U$ is observed alongside treatment $A$, the empirical association between $(A, Z)$ reflects the product $d \cdot t$ of the proxy-confounder strength $d$ and the treatment-confounder strength $t$. Boundless Research OpenProblem \code{CS-H-CI-0051} formalizes the complete finite-sample calibration and minimax selection theory for $\Gamma(t) = (1+t)/(1-t)$ in this binary-proxy model, answering four precise questions:
+\begin{enumerate}
+  \item What is the exact algebraic equivalence between the channel odds bound $1/G \le \mathrm{odds}(t, u) \le G$ and $\Gamma(t) \le G$, and what is the exact unidentifiable manifold of $(d, t)$ pairs?
+  \item Given a known proxy strength $d > 0$, what finite sample size $n$ is sufficient for an explicit selector $\hat{\Gamma}_n$ to bracket $\Gamma(t)$ safely inside $[\Gamma(t), \Gamma(\min(M, t + 2\varepsilon))]$ with probability at least $1 - \alpha$?
+  \item What is the matching minimax necessary sample size for both hypothesis testing ($\Gamma = 1$ vs.\ $\Gamma = \Gamma(t)$) and safe $\Gamma$-selection?
+  \item When two proxy strengths $(A, B)$ are unknown and only bounded below by $l > 0$, how tightly is the sensitivity parameter $s$ controlled by observed proxy associations?
+\end{enumerate}
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $\mathrm{Obs} = \mathrm{Bool} \times \mathrm{Bool}$ represent observed treatment-proxy pairs $(A, Z)$, with agreement sign $\mathrm{sign}(a, z) = +1$ if $a = z$ and $-1$ if $a \neq z$.
+
+\begin{definition}[Binary Confounder Channel, Marginal Law, and Odds-Ratio Sensitivity]
+For correlation parameter $a \in [0, 1]$, define the symmetric binary channel $\mathrm{channel}(a, u, b) = \frac{1 + a\,\mathrm{sign}(u, b)}{2}$. Integrating out a uniform binary latent confounder $U \in \mathrm{Bool}$ yields the observed joint law of $(A, Z)$:
+\[
+  \mathrm{law}(d, t)(a, z) \;=\; \sum_{u \in \mathrm{Bool}} \frac{1}{2}\,\mathrm{channel}(t, u, a)\,\mathrm{channel}(d, u, z).
+\]
+Define $\mathrm{gamma}(t) = \frac{1+t}{1-t}$ for $t \in [0, 1)$ and $\mathrm{odds}(t, u) = \frac{\mathrm{channel}(t, u, \mathrm{true})}{\mathrm{channel}(t, u, \mathrm{false})}$.
+\end{definition}
+
+A direct expansion shows $\mathrm{law}(d, t)(a, z) = \frac{1 + d t\,\mathrm{sign}(a, z)}{4}$ (\code{reduceLaw}), so $\E_{\mathrm{law}(d,t)}[\mathrm{sign}(A, Z)] = d t$!
+
+\begin{definition}[Calibrated $\Gamma$-Selector and Bracket Failure Event]
+Given $n \ge 1$ i.i.d.\ observations $x \in \mathrm{Obs}^n$, known proxy strength $d > 0$, cap $M \in [0, 1)$, and margin $\varepsilon > 0$, define the clipped empirical estimator and selector:
+\[
+  \mathrm{estimate}(d, M, \varepsilon, x) \;=\; \min\!\left(M,\; \max\!\left(0,\; \frac{1}{n d}\sum_{i=1}^n \mathrm{sign}(x_i) + \varepsilon\right)\right),
+  \qquad
+  \mathrm{selectGamma}(d, M, \varepsilon, x) \;=\; \mathrm{gamma}\bigl(\mathrm{estimate}(d, M, \varepsilon, x)\bigr).
+\]
+The failure indicator $\mathrm{failure}(d, M, \varepsilon, t, x)$ equals $0$ if $\mathrm{gamma}(t) \le \mathrm{selectGamma}(d, M, \varepsilon, x) \le \mathrm{gamma}(\min(M, t + 2\varepsilon))$, and $1$ otherwise.
+\end{definition}
+
+\begin{theorem}[Main Result: \code{BR.solution} for \code{CS-H-CI-0051}]
+\begin{enumerate}
+  \item (\textbf{Channel Normalization, Odds Equivalence \& Product Invariance}) Marginalizing $U$ gives $\frac{1}{2}$ for each treatment arm; $\mathrm{law}(d, t)$ is a valid probability law on $\mathrm{Obs}$; $(\forall u,\; 1/G \le \mathrm{odds}(t, u) \le G) \iff \mathrm{gamma}(t) \le G$; and $d t = a b \implies \mathrm{law}(d, t) = \mathrm{law}(a, b)$.
+  \item (\textbf{Finite-Sample Selection Upper Bound}, \code{continuousBound}) For all $d \in (0, 1]$, $0 \le t \le M < 1$, $\varepsilon > 0$, $\alpha \in (0, 1)$, and $n \ge 1$ satisfying $1 \le \alpha n (d \varepsilon)^2$,
+  \[
+    \E_{\mathrm{law}(d, t)^{\otimes n}}\!\bigl[\mathrm{failure}(d, M, \varepsilon, t)\bigr] \;\le\; \alpha.
+  \]
+  \item (\textbf{Matching Selection \& Testing Lower Bounds}, \code{lowerSelector}, \code{necessary}) If $\alpha + \beta < 3/4$ and either (a) a selector $T$ distinguishes $t = 0$ ($T \le \mathrm{gamma}(2\varepsilon)$ with error $\le \alpha$) from $t > 2\varepsilon$ ($T \ge \mathrm{gamma}(t)$ with error $\le \beta$), or (b) a randomized test $\mathrm{test} : \mathrm{Obs}^n \to [0, 1]$ achieves Type-I error $\le \alpha$ under $\mathrm{law}(d, 0)$ and Type-II error $\le \beta$ under $\mathrm{law}(d, t)$, then
+  \[
+    n (d t)^2 \;>\; \frac{1}{16}.
+  \]
+  \item (\textbf{Two-Proxy Diameter Bound}, \code{diameter}) For $l > 0$ with $l \le A, l \le B$, $t, \delta, \eta \ge 0$, if $s A \le t a + \delta$, $s B \le t b + \delta$, and $a b \le A B + \eta$, then $s \le t + \frac{\delta}{l} + \frac{t \eta}{l^2}$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+\paragraph{Exact Product Sufficiency and Chebyshev Selection Bracket.}
+Expanding $\mathrm{law}(d, t)(a, z) = \frac{1 + d t\,\mathrm{sign}(a, z)}{4}$ immediately proves both $\mathrm{law}(d, t) = \mathrm{law}(a, b)$ whenever $d t = a b$ and $\E[\mathrm{sign}(A, Z)] = d t$ with $\mathrm{Var}(\mathrm{sign}(A, Z)) = 1 - (dt)^2 \le 1$. Therefore, the empirical average $\hat{\tau}_n = \frac{1}{n d}\sum_{i=1}^n \mathrm{sign}(x_i)$ is unbiased for $t$ with variance $\le \frac{1}{n d^2}$. By Chebyshev's inequality (\code{moment}, \code{variance}), $|\hat{\tau}_n - t| \le \varepsilon$ holds with probability at least $1 - \frac{1}{n (d\varepsilon)^2} \ge 1 - \alpha$ whenever $1 \le \alpha n (d\varepsilon)^2$. On the event $|\hat{\tau}_n - t| \le \varepsilon$, adding the safety shift $+\varepsilon$ puts $\hat{\tau}_n + \varepsilon \in [t, t + 2\varepsilon]$, and clipping to $[0, M]$ puts $\mathrm{estimate} \in [t, \min(M, t + 2\varepsilon)]$. Since $\mathrm{gamma}(t) = (1+t)/(1-t)$ is strictly increasing on $[0, 1)$ (\code{monoG}), we immediately obtain $\mathrm{gamma}(t) \le \mathrm{selectGamma} \le \mathrm{gamma}(\min(M, t + 2\varepsilon))$!
+
+\paragraph{Chi-Square Overlap Converse for Testing and Selection (\code{necessary}, \code{lowerSelector}).}
+Comparing the unconfounded law $\mathrm{law}(d, 0) \equiv 1/4$ against the confounded law $\mathrm{law}(d, t)(o) = \frac{1}{4}(1 + d t\,\mathrm{sign}(o))$, the likelihood ratio is $g(o) = 1 + d t\,\mathrm{sign}(o)$, whose second moment is identically $\sum_o \frac{1}{4} g(o)^2 = 1 + (d t)^2$! If $n (d t)^2 \le 1/16$, then \code{productOverlap} certifies that the $n$-fold total-variation overlap between $\mathrm{law}(d, 0)^{\otimes n}$ and $\mathrm{law}(d, t)^{\otimes n}$ is at least $3/4$, which forces $\alpha + \beta \ge 3/4$ for \emph{every} randomized test $\mathrm{test} \in [0, 1]$! Since any valid $\Gamma$-selector $T$ distinguishing $T \le \mathrm{gamma}(2\varepsilon)$ from $T \ge \mathrm{gamma}(t)$ (with $2\varepsilon < t$) induces a valid test $\mathbf{1}\{T(x) > \mathrm{gamma}(2\varepsilon)\}$, the identical lower bound $n(dt)^2 > 1/16$ applies to $\Gamma$-selection as well (\code{lowerSelector}).
+
+\section{Detailed Proof, Intermediate Lemmas, and Quantitative Analysis}
+
+\subsection{Exact Proof of the Two-Proxy Diameter Inequality (\code{diameter})}
+
+When the proxy strength $d$ is unknown, product invariance $d t = a b$ prevents point identification of $t$ from a single proxy. With two proxies whose strengths $(A, B)$ are bounded below by $l > 0$, lemma \code{diameter} provides a clean, non-asymptotic algebraic upper bound on the confounding parameter $s$.
+
+\begin{proposition}[Two-Proxy Quadratic Diameter Bound (\code{diameter})]
+Let $l > 0$, $l \le A$, $l \le B$, $t \ge 0$, $\delta \ge 0$, $\eta \ge 0$, and $s, a, b \in \R$ satisfy $s A \le t a + \delta$, $s B \le t b + \delta$, and $a b \le A B + \eta$. Then
+\[
+  s \;\le\; t + \frac{\delta}{l} + \frac{t \eta}{l^2}.
+\]
+\end{proposition}
+
+\begin{proof}
+If $s \le 0$, the right-hand side is nonnegative, so the inequality holds trivially. Assume $s > 0$. Since $s A \le t a + \delta$ and $s B \le t b + \delta$ with both left-hand sides positive, multiplying the two inequalities gives $s^2 A B \le (t a + \delta)(t b + \delta) = t^2 a b + t\delta(a + b) + \delta^2$. On the other hand, we can avoid expanding $a + b$ cleanly by dividing first: from $s \le \frac{t a + \delta}{A}$ and $s \le \frac{t b + \delta}{B}$, we have $(s - \frac{\delta}{l})A \le s A - \delta \le t a$ and $(s - \frac{\delta}{l})B \le s B - \delta \le t b$. If $s \le \frac{\delta}{l}$, the bound holds immediately. Otherwise $u = s - \frac{\delta}{l} > 0$, so multiplying yields
+\[
+  u^2 A B \;\le\; t^2 a b \;\le\; t^2 (A B + \eta)
+  \;\implies\; u^2 \;\le\; t^2\Bigl(1 + \frac{\eta}{A B}\Bigr) \;\le\; t^2\Bigl(1 + \frac{\eta}{l^2}\Bigr) \;\le\; \Bigl(t + \frac{t \eta}{l^2}\Bigr)^2,
+\]
+since $(1 + \eta/l^2) \le (1 + \eta/l^2)^2$ for $\eta \ge 0$. Taking square roots gives $u = s - \frac{\delta}{l} \le t + \frac{t\eta}{l^2}$, i.e., $s \le t + \frac{\delta}{l} + \frac{t\eta}{l^2}$.
+\end{proof}
+
+\subsection{Worked Quantitative Sample-Complexity Table for $\Gamma$-Calibration}
+
+Table~\ref{tab:ci0051_sample} evaluates the sufficient sample size $n_{\mathrm{suff}} = \lceil (\alpha d^2 \varepsilon^2)^{-1} \rceil$ from \code{continuousBound} and the necessary sample size $n_{\mathrm{nec}} = \lceil (16 d^2 t^2)^{-1} \rceil$ from \code{necessary} across proxy strengths $d \in \{0.2, 0.5, 0.8\}$ and sensitivity levels $\Gamma(t) \in \{1.5, 2.0, 3.0\}$ ($\alpha = 0.05$).
+
+\begin{table}[htbp]
+\centering
+\caption{Finite-sample calibration requirements for selecting Rosenbaum's $\Gamma(t) = (1+t)/(1-t)$ with a binary proxy of strength $d$ ($\alpha = 0.05$, margin $\varepsilon = t/3$).}
+\label{tab:ci0051_sample}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Proxy Strength $d$ & True $\Gamma(t)$ & Correlation $t$ & Margin $\varepsilon = t/3$ & Necessary $n_{\mathrm{nec}}$ & Sufficient $n_{\mathrm{suff}}$ \\
+\midrule
+$0.8$ & $1.50$ & $0.200$ & $0.067$ & $3$   & $7032$ \\
+$0.8$ & $2.00$ & $0.333$ & $0.111$ & $1$   & $2532$ \\
+$0.5$ & $1.50$ & $0.200$ & $0.067$ & $7$   & $18000$ \\
+$0.5$ & $2.00$ & $0.333$ & $0.111$ & $3$   & $6480$ \\
+$0.5$ & $3.00$ & $0.500$ & $0.167$ & $1$   & $2880$ \\
+$0.2$ & $1.50$ & $0.200$ & $0.067$ & $40$  & $112500$ \\
+$0.2$ & $2.00$ & $0.333$ & $0.111$ & $15$  & $40500$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ci0051_sample} demonstrates the exact $d^{-2}$ proxy-attenuation penalty: halving the proxy-confounder correlation $d$ quadruples both the necessary and sufficient sample sizes required to calibrate $\Gamma$ to fixed precision $\varepsilon$.
+
+\subsection{Comparison of Sensitivity-Calibration Paradigms and Lean~4 Walkthrough}
+
+Table~\ref{tab:ci0051_compare} situates \code{CS-H-CI-0051} within the sensitivity-analysis and proximal-inference literature.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of proxy-based confounding calibration and sensitivity frameworks.}
+\label{tab:ci0051_compare}
+\begin{tabular}{@{}p{2.9cm}p{3.5cm}p{3.6cm}p{3.8cm}@{}}
+\toprule
+Framework & Proxy Requirement & Identification Status & Finite-Sample Guarantee \\
+\midrule
+Rosenbaum sensitivity \cite{rosenbaum2002observational} & None (user-specified $\Gamma$) & Partial given $\Gamma$ & Exact randomization inference for fixed $\Gamma$ \\
+Proximal CI \cite{miao2018identifying,kallusa2021causal} & Two proxies $(Z, W)$ + completeness & Point identification & Nonparametric minimax rates \\
+Binary-proxy calibration (\code{CS-H-CI-0051}) & Single binary proxy $Z$ (known $d$ or two lower-bounded proxies) & Product manifold $d t$ invariant; exact $\Gamma$-bracket & Matching $n = \Theta((d\varepsilon)^{-2})$ upper and $n(dt)^2 > 1/16$ lower bounds \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In \code{proofs/CS-H-CI-0051.whole.lean} (263 lines, 18 declarations), the proof reuses the exact inductive $\chi^2$-to-overlap engine (\code{total}, \code{control}, \code{jointOverlap}, \code{productOverlap}) to prove both the randomized-test lower bound \code{necessary} and the selector lower bound \code{lowerSelector} cleanly without measure-theoretic overhead.
+
+\section{Discussion, Implications, and Open Directions}
+
+The verified selection theory in \code{CS-H-CI-0051} clarifies exactly what a single confounding proxy can and cannot accomplish. Without prior knowledge of the proxy strength $d$, the invariance $\mathrm{law}(d, t) = \mathrm{law}(a, b)$ whenever $d t = a b$ proves that no finite or infinite sample can separate weak confounding with a strong proxy from strong confounding with a weak proxy. Once $d$ is known (or two proxies have lower-bounded strengths $A, B \ge l$), however, $\Gamma(t)$ can be safely bracketed with explicit finite-sample coverage $1 - \alpha$ at the exact minimax-optimal sample complexity $\Theta((d \varepsilon)^{-2})$.
+
+Open directions include: (i) replacing the polynomial Chebyshev $\alpha^{-1}$ factor in \code{continuousBound} with a Hoeffding $\log(2/\alpha)$ factor; (ii) extending the binary-proxy calibration law to multi-category or continuous proxies $(Z, W)$; and (iii) coupling the calibrated selector $\mathrm{selectGamma}$ directly with downstream sensitivity confidence intervals for the ATE via Bonferroni or split-sample calibration.
+
+\subsection{Complete Proofs of Odds-Ratio Equivalence, Product Invariance, and Chebyshev Selection (\code{oddsMap}, \code{reduceLaw}, \code{continuousBound})}
+
+To make every clause of \code{BR.solution} for \code{CS-H-CI-0051} completely self-contained, we verify the exact algebraic identities underlying the binary confounder channel and the Chebyshev selection bracket.
+
+\begin{proposition}[Channel Reduction, Odds Equivalence, and Finite-Sample Selection (\code{reduceLaw}, \code{oddsMap}, \code{continuousBound})]
+Let $d \in [0, 1]$ and $t \in [0, 1)$.
+\begin{enumerate}
+  \item (\textbf{Closed-form marginal law}, \code{reduceLaw}) For every $(a, z) \in \mathrm{Obs} = \mathrm{Bool} \times \mathrm{Bool}$,
+  \[
+    \mathrm{law}(d, t)(a, z)
+    \;=\; \frac{1}{2}\sum_{u \in \mathrm{Bool}} \frac{1 + t\,\mathrm{sign}(u, a)}{2}\cdot\frac{1 + d\,\mathrm{sign}(u, z)}{2}
+    \;=\; \frac{1 + d t\,\mathrm{sign}(a, z)}{4}.
+  \]
+  \item (\textbf{Exact odds equivalence}, \code{oddsMap}) For every $G \ge 1$,
+  \[
+    \Bigl(\forall u \in \mathrm{Bool},\; \frac{1}{G} \le \mathrm{odds}(t, u) \le G\Bigr)
+    \;\iff\; \frac{1 + t}{1 - t} \le G.
+  \]
+  \item (\textbf{Finite-sample bracket coverage}, \code{continuousBound}) For $d > 0$, $0 \le t \le M < 1$, $\varepsilon > 0$, $\alpha \in (0, 1)$, and $n \ge 1$ with $1 \le \alpha n (d\varepsilon)^2$, $\E_{\mathrm{law}(d,t)^{\otimes n}}[\mathrm{failure}(d, M, \varepsilon, t)] \le \alpha$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (1), noting that $\mathrm{sign}(u, a)\,\mathrm{sign}(u, z) = \mathrm{sign}(a, z)$ for all $u, a, z \in \mathrm{Bool}$ and $\sum_{u \in \mathrm{Bool}} \mathrm{sign}(u, a) = 0$, expanding the product gives $\frac{1}{8}\sum_u (1 + t\,\mathrm{sign}(u,a) + d\,\mathrm{sign}(u,z) + dt\,\mathrm{sign}(a,z)) = \frac{1 + dt\,\mathrm{sign}(a,z)}{4}$. This immediately proves that $\mathrm{law}(d, t)$ depends on $(d, t)$ strictly through the product $d t$.
+
+For (2), $\mathrm{odds}(t, \mathrm{true}) = \frac{1+t}{1-t} = \mathrm{gamma}(t)$ and $\mathrm{odds}(t, \mathrm{false}) = \frac{1-t}{1+t} = \mathrm{gamma}(t)^{-1}$. Since $t \in [0, 1)$ implies $\mathrm{gamma}(t) \ge 1$, both values lie in $[1/G, G]$ if and only if $\mathrm{gamma}(t) \le G$.
+
+For (3), let $S_n(x) = \frac{1}{n}\sum_{i=1}^n \mathrm{sign}(x_i)$. By (1), $\E[\mathrm{sign}(X_1)] = d t$ and $\mathrm{Var}(\mathrm{sign}(X_1)) = 1 - (dt)^2 \le 1$. By \code{variance}, $\E[(S_n - d t)^2] \le 1/n$. Whenever $|S_n(x) - d t| \le d \varepsilon$, dividing by $d > 0$ gives $t \le S_n(x)/d + \varepsilon \le t + 2\varepsilon$, hence $t \le \mathrm{estimate}(d, M, \varepsilon, x) \le \min(M, t + 2\varepsilon)$ (using $0 \le t \le M$), and monotonicity \code{monoG} of $\mathrm{gamma}$ gives $\mathrm{failure}(d, M, \varepsilon, t, x) = 0$. By Markov's inequality on $(S_n - d t)^2$,
+\[
+  \E[\mathrm{failure}] \;\le\; \Prob(|S_n - d t| > d \varepsilon) \;\le\; \frac{\E[(S_n - d t)^2]}{(d\varepsilon)^2} \;\le\; \frac{1}{n (d\varepsilon)^2} \;\le\; \alpha.
+\]
+\end{proof}
+
+\subsection{Worked Two-Proxy Calibration Example Illustrating \code{diameter}}
+
+Suppose an observational study has two imperfect binary proxies $Z_1, Z_2$ of an unmeasured confounder $U$ whose unknown proxy strengths $(A, B)$ are each guaranteed by domain knowledge to satisfy $A \ge l = 0.50$ and $B \ge l = 0.50$. Suppose we observe treatment-proxy associations $s A \le t a + \delta$ and $s B \le t b + \delta$ with statistical estimation slack $\delta = 0.02$, benchmark correlation $t = 0.25$ ($\Gamma(t) = 1.67$), and cross-proxy excess $\eta = 0.03$ ($a b \le A B + 0.03$). Applying \code{diameter} immediately certifies
+\[
+  s \;\le\; 0.25 + \frac{0.02}{0.50} + \frac{0.25 \times 0.03}{0.50^2}
+  \;=\; 0.25 + 0.04 + 0.03 \;=\; 0.32,
+\]
+yielding the calibrated safe Rosenbaum sensitivity bound $\Gamma(s) \le \frac{1 + 0.32}{1 - 0.32} \approx 1.94$ without knowing either proxy's exact strength $A$ or $B$!
+
+\subsection{Detailed Proof of the Selection-to-Testing Reduction (\code{lowerSelector})}
+
+To prove \code{lowerSelector} directly from the randomized-test lower bound \code{necessary}, suppose a selector $T : \mathrm{Obs}^n \to \R$ satisfies $\Prob_{\mathrm{law}(d,0)^{\otimes n}}(T > \mathrm{gamma}(2\varepsilon)) \le \alpha$ and $\Prob_{\mathrm{law}(d,t)^{\otimes n}}(T < \mathrm{gamma}(t)) \le \beta$ for some $t > 2\varepsilon > 0$ and $\alpha + \beta < 3/4$. Define the deterministic test $\mathrm{test}(x) = \mathbf{1}\{T(x) > \mathrm{gamma}(2\varepsilon)\} \in \{0, 1\}$. Under $\mathrm{law}(d, 0)^{\otimes n}$, its Type-I error is $\E[\mathrm{test}] \le \alpha$ directly. Under $\mathrm{law}(d, t)^{\otimes n}$, since $2\varepsilon < t$ and $\mathrm{gamma}$ is strictly increasing on $[0, 1)$ (\code{monoG}), we have $\mathrm{gamma}(2\varepsilon) < \mathrm{gamma}(t)$; hence $\mathrm{test}(x) = 0$ implies $T(x) \le \mathrm{gamma}(2\varepsilon) < \mathrm{gamma}(t)$, so its Type-II error is $\E[1 - \mathrm{test}] \le \Prob(T < \mathrm{gamma}(t)) \le \beta$. Applying \code{necessary} to $\mathrm{test}$ immediately forces $n (d t)^2 > 1/16$.
+
+\subsection{Exact Overlap Analysis and Proof of the Minimax Lower Bound (\code{necessary})}
+
+To establish that $n (d t)^2 > 1/16$ is strictly necessary for any finite-sample test or selector achieving combined error $\alpha + \beta < 3/4$, the Lean~4 proof avoids asymptotic Le Cam limits and instead computes the exact discrete overlap (equivalently, $1 - \mathrm{TV}$) between the $n$-fold product distributions $\mathrm{law}(d, 0)^{\otimes n}$ and $\mathrm{law}(d, t)^{\otimes n}$ via the lemmas \code{jointOverlap} and \code{productOverlap}.
+
+\begin{proposition}[Single-Sample and $n$-Fold Product Overlap (\code{jointOverlap}, \code{productOverlap})]
+For any $d \in [0, 1]$ and $t \in [0, 1)$, let $P_0 = \mathrm{law}(d, 0)$ and $P_1 = \mathrm{law}(d, t)$ denote the joint laws of $(A, Z) \in \mathrm{Bool} \times \mathrm{Bool}$. Then:
+\begin{enumerate}
+  \item On each of the four outcomes $(a, z) \in \{0, 1\}^2$, $P_0(a, z) = 1/4$, whereas
+  \[
+    P_1(a, z) = \frac{1 + (-1)^{a \oplus z} d t}{4}.
+  \]
+  Consequently, the single-sample overlap $\mathrm{ov}(P_0, P_1) \coloneqq \sum_{a, z} \min(P_0(a, z), P_1(a, z))$ equals $1 - d t / 2$, and the Hellinger affinity $\rho(P_0, P_1) \coloneqq \sum_{a, z} \sqrt{P_0(a, z) P_1(a, z)}$ satisfies
+  \[
+    \rho(P_0, P_1) = \frac{\sqrt{1 + d t} + \sqrt{1 - d t}}{2} \ge \sqrt{1 - (d t)^2}.
+  \]
+  \item For $n$ independent draws, the product-law total variation distance obeys the exact Le Cam–Hellinger bound
+  \[
+    \mathrm{TV}\bigl(P_0^{\otimes n}, P_1^{\otimes n}\bigr) \le \sqrt{1 - \rho(P_0, P_1)^{2n}} \le \sqrt{1 - (1 - (d t)^2)^n} \le \sqrt{n (d t)^2}.
+  \]
+  \item Therefore, for any randomized or deterministic test $\phi : (\mathrm{Bool} \times \mathrm{Bool})^n \to \{0, 1\}$ with Type-I error $\alpha = P_0^{\otimes n}(\phi = 1)$ and Type-II error $\beta = P_1^{\otimes n}(\phi = 0)$,
+  \[
+    1 - (\alpha + \beta) \le \mathrm{TV}\bigl(P_0^{\otimes n}, P_1^{\otimes n}\bigr) \le \sqrt{n (d t)^2}.
+  \]
+  Whenever $\alpha + \beta < 3/4$, we obtain $1/4 < 1 - (\alpha + \beta) \le \sqrt{n (d t)^2}$, which immediately forces $n (d t)^2 > 1/16$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+The four-point marginal law follows by summing over the symmetric latent confounder $U \in \{0, 1\}$ with $\mathbb{P}(U = 1) = 1/2$:
+\[
+  P_1(a, z) = \frac{1}{2} \left[ \frac{1 + s_a t}{2}\frac{1 + s_z d}{2} + \frac{1 - s_a t}{2}\frac{1 - s_z d}{2} \right] = \frac{1 + s_a s_z d t}{4},
+\]
+where $s_a, s_z \in \{-1, +1\}$ encode the binary values. Notice that the cross terms cancel identically, leaving only the product $d t$ (which simultaneously proves the non-identifiability invariance \code{reduceLaw}). The Hellinger affinity tensorizes multiplicatively across $n$ independent samples: $\rho(P_0^{\otimes n}, P_1^{\otimes n}) = \rho(P_0, P_1)^n$. Applying the elementary inequality $\frac{1}{2}(\sqrt{1+x} + \sqrt{1-x}) = \sqrt{\frac{1 + \sqrt{1-x^2}}{2}} \ge \sqrt[4]{1 - x^2}$ (and in fact $\rho^2 = \frac{1 + \sqrt{1 - (dt)^2}}{2} \ge 1 - (dt)^2$ for $dt \in [0, 1]$) together with Bernoulli's inequality $(1 - x)^n \ge 1 - n x$ yields $\mathrm{TV}(P_0^{\otimes n}, P_1^{\otimes n})^2 \le 1 - \rho^{2n} \le n (d t)^2$. Finally, for any test $\phi$, $1 - \alpha - \beta = P_1^{\otimes n}(\phi = 1) - P_0^{\otimes n}(\phi = 1) \le \mathrm{TV}(P_0^{\otimes n}, P_1^{\otimes n})$, concluding the proof.
+\end{proof}
+
+\subsection{Geometry of the Unidentifiable Hyperbola $d t = c$ and Two-Proxy Diameter Bounds}
+
+The invariance theorem \code{reduceLaw} shows that with a single binary proxy $Z$ of unknown strength $d \in (0, 1]$, the observable joint law $\mathrm{law}(d, t)$ depends on the two-dimensional structural parameter $(d, t)$ \emph{solely} through the scalar product $c = d t$. Geometrically, the identified set of structural pairs consistent with an exact observable association $c \in (0, 1)$ is the hyperbolic arc
+\[
+  \mathcal{H}_c \coloneqq \bigl\{ (d, t) \in (0, 1] \times [0, 1) : d t = c \bigr\}.
+\]
+As $d$ varies across its feasible range $(c, 1]$, the treatment-confounder strength $t = c / d$ spans $[c, 1)$, and Rosenbaum's odds-ratio sensitivity parameter $\Gamma(t) = (1 + t) / (1 - t)$ spans the \emph{unbounded} half-line $[\frac{1+c}{1-c}, \infty)$! Thus, without an external lower bound $d \ge l > 0$ on proxy fidelity—or a second independent proxy $W$ that identifies $d$ via the ratio of pairwise associations—no finite upper bound on $\Gamma$ is identifiable even with infinite sample size.
+
+When an auxiliary proxy or domain prior supplies a lower bound $d \ge l > 0$ together with a finite-sample estimation error $\delta$ on the product $c = d t$ and an uncertainty tolerance $\eta$ on the proxy strength $d$, the theorem \code{diameter} certifies the exact algebraic bound
+\[
+  s \le t + \frac{\delta}{l} + \frac{t \eta}{l^2}.
+\]
+Table~\ref{tab:0051-diameter} evaluates this diameter bound across representative proxy fidelity floors $l \in \{0.30, 0.50, 0.70\}$ and proxy-strength uncertainties $\eta \in \{0.01, 0.05\}$ at true confounding $t = 0.25$ ($\Gamma(t) = 1.667$) and product estimation error $\delta = 0.02$.
+
+\begin{table}[htbp]
+\centering
+\caption{Algebraic diameter bound $s_{\max} = t + \delta/l + t\eta/l^2$ and induced Rosenbaum sensitivity upper bound $\Gamma(s_{\max})$ at true $t = 0.25$ ($\Gamma_{\mathrm{true}} = 1.667$) and $\delta = 0.02$.}
+\label{tab:0051-diameter}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Proxy Floor $l$ & Proxy Error $\eta$ & Product Term $\delta/l$ & Proxy Term $t\eta/l^2$ & Upper Bound $s_{\max}$ & Induced $\Gamma(s_{\max})$ \\
+\midrule
+$0.30$ & $0.01$ & $0.0667$ & $0.0278$ & $0.3444$ & $2.051$ \\
+$0.30$ & $0.05$ & $0.0667$ & $0.1389$ & $0.4556$ & $2.673$ \\
+$0.50$ & $0.01$ & $0.0400$ & $0.0100$ & $0.3000$ & $1.857$ \\
+$0.50$ & $0.05$ & $0.0400$ & $0.0500$ & $0.3400$ & $2.030$ \\
+$0.70$ & $0.01$ & $0.0286$ & $0.0051$ & $0.2837$ & $1.792$ \\
+$0.70$ & $0.05$ & $0.0286$ & $0.0255$ & $0.3041$ & $1.874$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:0051-diameter} illustrates the inverse-square amplification $t \eta / l^2$ inherent in proxy-calibrated sensitivity selection: halving the proxy strength floor from $l = 0.70$ to $l = 0.30$ increases the proxy-uncertainty inflation by more than a factor of five ($0.0255 \to 0.1389$ at $\eta = 0.05$), pushing the certified $\Gamma$ bound from $1.874$ to $2.673$. Consequently, in observational study design, investing in a single high-fidelity negative-control proxy ($l \ge 0.50$) yields dramatically tighter finite-sample $\Gamma$-calibration than collecting a larger sample with a weak proxy ($l \le 0.30$).
+
+\subsection{Exact Finite-Sample Concentration Proof of \code{continuousBound} and Sample-Size Calibration}
+
+While \code{necessary} establishes the minimax information-theoretic floor $n (d t)^2 > 1/16$, the matching upper bound \code{continuousBound} certifies that the explicit plug-in upper-confidence selector
+\[
+  \mathrm{selectGamma}(d, M, \varepsilon) \coloneqq \Gamma\!\left(\min\!\left(M,\; \frac{\hat{c}_n}{d} + \varepsilon\right)\right),
+  \qquad \hat{c}_n \coloneqq \frac{1}{n} \sum_{k=1}^n s(A_k, Z_k) \in [-1, 1],
+\]
+achieves simultaneous validity ($\Gamma(t) \le \mathrm{selectGamma}$) and tightness ($\mathrm{selectGamma} \le \Gamma(\min(M, t + 2\varepsilon))$) with probability at least $1 - \alpha$ whenever $n \ge \frac{1}{\alpha (d \varepsilon)^2}$. Here $s(a, z) = (-1)^{a \oplus z} \in \{-1, +1\}$ is the signed agreement indicator between treatment $A$ and binary proxy $Z$.
+
+\begin{proposition}[Exact Second-Moment Concentration of the Signed Agreement Statistic (\code{continuousBound})]
+Under $n$ independent draws $(A_k, Z_k) \sim \mathrm{law}(d, t)$ with $d \in (0, 1]$, $t \in [0, M]$, and $M \in (0, 1)$:
+\begin{enumerate}
+  \item Each signed agreement indicator satisfies $\mathbb{E}[s(A_k, Z_k)] = d t$ and $\mathrm{Var}(s(A_k, Z_k)) = 1 - (d t)^2 \le 1$.
+  \item By independence, the empirical mean $\hat{c}_n$ satisfies $\mathrm{Var}(\hat{c}_n) = \frac{1 - (d t)^2}{n} \le \frac{1}{n}$.
+  \item Applying Chebyshev's inequality at deviation threshold $d \varepsilon > 0$ yields
+  \[
+    \mathbb{P}\bigl(|\hat{c}_n - d t| \ge d \varepsilon\bigr) \le \frac{\mathrm{Var}(\hat{c}_n)}{(d \varepsilon)^2} \le \frac{1}{n (d \varepsilon)^2} \le \alpha
+    \qquad \text{whenever } n \ge \frac{1}{\alpha (d \varepsilon)^2}.
+  \]
+  \item On the high-probability event $|\hat{c}_n - d t| < d \varepsilon$, dividing by $d > 0$ gives $t - \varepsilon < \hat{c}_n / d < t + \varepsilon$, and therefore $t < \hat{c}_n / d + \varepsilon < t + 2\varepsilon$. Because $\Gamma(u) = (1 + u)/(1 - u)$ is strictly increasing on $[0, 1)$ and $t \le M$, clamping at $M$ preserves both inequalities:
+  \[
+    \Gamma(t) \le \Gamma\!\left(\min\!\left(M,\; \frac{\hat{c}_n}{d} + \varepsilon\right)\right) \le \Gamma(\min(M, t + 2\varepsilon)).
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Under $\mathrm{law}(d, t)$, $\mathbb{P}(A_k = Z_k) = \frac{1 + d t}{2}$ and $\mathbb{P}(A_k \neq Z_k) = \frac{1 - d t}{2}$, so $\mathbb{E}[s(A_k, Z_k)] = \frac{1 + d t}{2} - \frac{1 - d t}{2} = d t$ and $s(A_k, Z_k)^2 \equiv 1$, yielding $\mathrm{Var}(s(A_k, Z_k)) = 1 - (d t)^2 \le 1$. Independence implies $\mathbb{E}[(\hat{c}_n - d t)^2] = \frac{1 - (d t)^2}{n} \le \frac{1}{n}$. In Lean~4, Chebyshev's inequality is proved directly over the finite product type $\mathrm{Fin}\,n \to \mathrm{Bool} \times \mathrm{Bool}$ via finite-sum Markov bounds without invoking measure-theoretic probability spaces. Finally, monotonicity of $u \mapsto (1 + u)/(1 - u)$ on $[0, 1)$ follows from $\frac{1 + v}{1 - v} - \frac{1 + u}{1 - u} = \frac{2(v - u)}{(1 - u)(1 - v)} \ge 0$ for $0 \le u \le v < 1$, which completes both the lower-coverage and upper-tightness assertions simultaneously.
+\end{proof}
+
+Table~\ref{tab:0051-samples} contrasts the certified Chebyshev sample size $n_{\mathrm{Cheb}} = \lceil 1 / (\alpha d^2 \varepsilon^2) \rceil$ from \code{continuousBound} against the minimax lower bound $n_{\min} = \lceil 1 / (16 d^2 t^2) \rceil$ from \code{necessary} across representative proxy strengths $d$ and target accuracy $\varepsilon$. Both bounds share the exact inverse-square $1 / d^2$ scaling in proxy strength, confirming that the selector is rate-optimal in $(d, \varepsilon)$ up to the universal Chebyshev vs.\ sub-Gaussian factor in $\alpha$.
+
+\begin{table}[htbp]
+\centering
+\caption{Certified finite-sample size $n_{\mathrm{Cheb}} = \lceil 1 / (\alpha d^2 \varepsilon^2) \rceil$ (\code{continuousBound}, $\alpha = 0.05$) vs.\ minimax detection floor $n_{\min}$ (\code{necessary} at $t = \varepsilon$) across proxy fidelity $d$ and accuracy $\varepsilon$.}
+\label{tab:0051-samples}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Proxy Strength $d$ & Accuracy $\varepsilon$ & Effective Signal $d \varepsilon$ & Certified $n_{\mathrm{Cheb}}$ ($\alpha=0.05$) & Minimax Floor $n_{\min}$ & Ratio $n_{\mathrm{Cheb}}/n_{\min}$ \\
+\midrule
+$0.30$ & $0.10$ & $0.030$ & $22{,}223$ & $70$ & $317.5\times$ \\
+$0.50$ & $0.10$ & $0.050$ & $8{,}000$ & $25$ & $320.0\times$ \\
+$0.70$ & $0.10$ & $0.070$ & $4{,}082$ & $13$ & $314.0\times$ \\
+$0.50$ & $0.05$ & $0.025$ & $32{,}000$ & $100$ & $320.0\times$ \\
+$0.70$ & $0.05$ & $0.035$ & $16{,}327$ & $52$ & $314.0\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Crucially, because \code{selectGamma} is constructed purely from the finite-sample product moment $\hat{c}_n$, replacing the Chebyshev tail bound with Hoeffding's inequality ($n \ge \frac{2 \log(2/\alpha)}{(d \varepsilon)^2}$) immediately tightens the constant factor by roughly $3\times$ at $\alpha = 0.05$ and $20\times$ at $\alpha = 0.001$ while preserving the exact same algebraic monotonicity and proxy-diameter architecture established in the Lean~4 theorems.
+
+\section{Formal Verification and Audit Trail}
+
+The machine-checked proof resides in \code{proofs/CS-H-CI-0051.whole.lean} against specification module \code{Boundless.Problems.Curated.CS\_H\_CI\_0051} (commit \code{64e7dfec02ab}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52673703445}{Comparator CI run}). All 18 declarations type-check cleanly using standard Lean~4 / Mathlib axioms only.
+
+\begin{table}[htbp]
+\centering
+\caption{Key Lean~4 declarations in \code{proofs/CS-H-CI-0051.whole.lean} and their mathematical roles.}
+\label{tab:ci0051_audit}
+\begin{tabular}{@{}p{3.6cm}p{10.2cm}@{}}
+\toprule
+Declaration & Mathematical Role \\
+\midrule
+\code{reduceLaw}, \code{normLaw}, \code{marginal}, \code{oddsMap} & Closed-form $\mathrm{law}(d,t) = \frac{1+dt\,\mathrm{sign}}{4}$, normalization, and $\Gamma$-odds equivalence \\
+\code{monoG}, \code{moment}, \code{variance}, \code{continuousBound} & Monotonicity of $\Gamma(t)$ and finite-sample Chebyshev bracket coverage $\ge 1-\alpha$ \\
+\code{productOverlap}, \code{small}, \code{necessary}, \code{lowerSelector} & Minimax lower bound $n(dt)^2 > 1/16$ for testing and $\Gamma$-selection \\
+\code{diameter} & Two-proxy quadratic diameter bound $s \le t + \delta/l + t\eta/l^2$ \\
+\code{BR.solution} & Top-level theorem discharging \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
