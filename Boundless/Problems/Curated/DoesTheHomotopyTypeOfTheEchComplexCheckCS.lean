@@ -14,7 +14,7 @@ complex of S^n at scale r changes infinitely many times as r varies over (0,π);
 countably many times."
 
 This is the sibling of Conjecture 8.4 from the same paper, which asks whether every `Č(S^n; r)` has
-the homotopy type of a finite CW complex and is recorded on the site as `CS-F-CG-0100`. The present
+the homotopy type of a finite CW complex and is recorded on the site as `CS-F-CG-0126`. The present
 record is the distinct Conjecture 8.2.
 
 What `Goal` states: for every `n ≥ 1`, the set of scales `r ∈ (0, π)` at which the homotopy type of
@@ -26,7 +26,7 @@ Caveats and formalisation choices:
 * The proven result is that this set of change scales is infinite (for every `n ≥ 1`); the open
   content is that it is nonetheless at most countable. `Goal` states exactly the countability claim.
 * The Čech complex, its geometric realization, and the weak topology are modelled exactly as in the
-  sibling record `CS-F-CG-0100` (`Boundless.Problems.Curated.CechSphereFiniteCW`): geodesic distance
+  sibling record `CS-F-CG-0126` (`Boundless.Problems.Curated.CechSphereFiniteCW`): geodesic distance
   is `arccos ⟨x, y⟩` (inner product clamped to `[−1, 1]`); simplices are finite nonempty `s ⊆ S^n`
   with a common point `z` at distance `< r` from all of `s` (open balls); the realization is the
   finitely supported barycentric weights with support a simplex, carrying the coherent (weak)
