@@ -1,0 +1,27 @@
+# Characterizing Representability of the Direct Sum of Representable q-Matroids
+
+## Question
+
+Let $\mathcal{M}_1 = (\mathbb{F}_q^{n_1}, \rho_1)$ and $\mathcal{M}_2 = (\mathbb{F}_q^{n_2}, \rho_2)$ be two representable $q$-matroids, and let $\mathbb{F}_{q^{\widehat{m}}}$ be the smallest field extension over which both $\mathcal{M}_1$ and $\mathcal{M}_2$ are representable. When is their Ceria–Jurrius direct sum $\mathcal{M}_1 \oplus \mathcal{M}_2$ representable over some extension field $\mathbb{F}_{q^m}$, and can representability—as well as the minimal extension degree $m$ (in particular when $m = \widehat{m}$)—be characterized intrinsically in terms of the summands $\mathcal{M}_1$ and $\mathcal{M}_2$?
+
+In `arXiv:2211.11626v2` (Abstract, `main.tex` L162), Heide Gluesing-Luerssen and Benjamin Jany state verbatim: *"It remains an open question whether representability of the direct sum can be characterized by the given $q$-matroids."* They formalize both parts in Section 3 (`Open Problem`, `main.tex` L898–905): (a) whether representability of $\mathcal{M}_1 \oplus \mathcal{M}_2$ can be characterized in terms of the summands, and (b) when $\mathcal{M}_1 \oplus \mathcal{M}_2$ is representable, what is the smallest degree $m$ for $\mathbb{F}_{q^m}$-representability and under which conditions $m = \widehat{m}$.
+
+## Known
+
+From the source abstract (arXiv:2211.11626):
+
+> "While there are many parallels between matroid theory and $q$-matroid theory, most notably on the level of cryptomorphisms, there are substantial differences when it comes to the direct sum."
+
+
+- **Breakdown of classical matroid behavior**: While the direct sum of two matroids representable over a field $\mathbb{F}$ is always $\mathbb{F}$-representable by the block-diagonal matrix $\operatorname{diag}(G_1, G_2)$, the Ceria–Jurrius direct sum of $q$-matroids behaves subtler. Gluesing-Luerssen and Jany (Theorem 3.3, *J. Algebr. Comb.* 61(4):51, 2025) proved that if $\mathcal{M}_1 \oplus \mathcal{M}_2$ is $\mathbb{F}_{q^m}$-representable, then $\mathcal{M}_1$ and $\mathcal{M}_2$ are $\mathbb{F}_{q^m}$-representable and $\mathcal{M}_1 \oplus \mathcal{M}_2$ is represented by a block-diagonal matrix $\operatorname{diag}(G_1, G_2)$ of representing matrices $G_i$.
+- **Counterexamples to closure under direct sum**: Using a rank-metric support obstruction for paving $q$-matroids (Theorem 3.6), Gluesing-Luerssen and Jany (Proposition 3.7) exhibited an $\mathbb{F}_4$-representable rank-$2$ paving $q$-matroid $\mathcal{M}_1$ on $\mathbb{F}_2^4$ whose direct sum $\mathcal{M}_1 \oplus \mathcal{M}_1$ is not representable over *any* field extension $\mathbb{F}_{2^m}$. They also showed that $\mathcal{U}_{1,2}(q)$ is $\mathbb{F}_{q^2}$-representable while $\mathcal{U}_{1,2}(q) \oplus \mathcal{U}_{1,2}(q)$ is $\mathbb{F}_{q^m}$-representable if and only if $m \ge 4$ (Proposition 3.8), whereas representability over the same field $\mathbb{F}_{q^m}$ is preserved when one summand is trivial ($\mathcal{U}_{0,n_1}(q)$) or free ($\mathcal{U}_{n_1,n_1}(q)$, Proposition 3.9).
+- **Uniform $q$-matroids (2024–2026)**: Alfarano, Jurrius, Neri, and Zullo (`arXiv:2408.00630v3`, *Combinatorial Theory* 6, 2026) geometrically characterized representability of the direct sum of $t$ uniform $q$-matroids in terms of evasive $q$-systems and cyclic flats, proving that $\bigoplus_{i=1}^t \mathcal{U}_{k_i, n_i}(q)$ is always representable over sufficiently large extensions $\mathbb{F}_{q^m}$. For $\mathcal{U}_{1, n_1}(q) \oplus \mathcal{U}_{1, n_2}(q)$, their Theorem 5.6 resolves all $m < 2\max\{n_1, n_2\}$ (impossible), all even $m \ge 2\max\{n_1, n_2\}$, and all $m \ge n_1 n_2$ (possible), leaving finitely many odd degrees $2\max\{n_1, n_2\} < m < n_1 n_2$, general $t \ge 3$ uniform summands, and general non-uniform summands open (Section 6).
+- **Coordinate transversal $q$-matroids and multilinearity (2026)**: Fulcher (`arXiv:2603.13550v1`, Mar 2026) proved that the class of coordinate transversal $q$-matroids is closed under direct sums, recovering representability for arbitrary iterated direct sums and free products of uniform $q$-matroids, while confirming that characterizing when representability is preserved under direct sums (and free products) of general $q$-matroids remains open. Alfarano and Degen (`arXiv:2605.15780v1`, May 2026) further introduced $m$-multilinear representability of $q$-matroids via matrix rank-metric codes.
+
+## Sources
+
+- Heide Gluesing-Luerssen and Benjamin Jany (2025 / `arXiv:2211.11626v2`), *Representability of the Direct Sum of $q$-Matroids*, J. Algebr. Comb. 61(4):51 ([arXiv:2211.11626](https://arxiv.org/abs/2211.11626)), Abstract and Section 3 Open Problem.
+- Gianira N. Alfarano, Relinde Jurrius, Alessandro Neri, and Ferdinando Zullo (2026 / `arXiv:2408.00630v3`), *Representability of the direct sum of uniform $q$-matroids*, Combinatorial Theory 6 ([arXiv:2408.00630](https://arxiv.org/abs/2408.00630)), Section 5 and Section 6.
+- Andrew Fulcher (Mar 2026), *A cyclic flat embedding theorem for transversal $q$-matroids* ([arXiv:2603.13550v1](https://arxiv.org/abs/2603.13550)), Section 1 and Section 4.
+- Gianira N. Alfarano and Sebastian Degen (May 2026), *Representability of $q$-matroids via rank-metric codes* ([arXiv:2605.15780v1](https://arxiv.org/abs/2605.15780)).
+- Relinde Jurrius (Aug 2026), *Direct sum of $q$-matroids*, The Matroid Union ([matroidunion.org/?p=6262](https://matroidunion.org/?p=6262)).
