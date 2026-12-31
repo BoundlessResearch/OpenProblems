@@ -8,7 +8,7 @@ Let $\mathrm{CC}(f)$ denote deterministic two-party communication complexity and
 
 From the source abstract (arXiv:2612.08850):
 
-> "216:6 (2025), 742-779; arXiv:2405.16881) refuted the conjecture that adversarial half-duplex communication complexity $C_a^{\mathrm{hd}}(f)$ equals classical communication complexity $\mathrm{CC}(f)$ on all total functions ($5$ vs."
+> "Vereshchagin and Dektiarev (Sb. Math. 216:6 (2025), 742–779; arXiv:2405.16881) refuted the conjecture that adversarial half-duplex communication complexity $C_a^{\mathrm{hd}}(f)$ equals classical communication complexity $\mathrm{CC}(f)$ on all total functions ($5$ vs. $6$ on a $13$-valued function)..."
 
 
 - Kuptsov (Dec 5, 2026) disproved the $C_a(f) \le \mathrm{CC}(f) \le \dots$ equality hypothesis at depth $4$ by constructing explicit total functions ($U_4$ with $5$ output values and a Boolean function $B$) satisfying $C_a = 4$ and $\mathrm{CC} = 5$, and lifted this to an asymptotic linear gap $\mathrm{CC}(F_n) \ge (1 + \delta) C_a(F_n)$.
@@ -17,4 +17,4 @@ From the source abstract (arXiv:2612.08850):
 
 ## Sources
 
-- Timur Kuptsov, "A Linear Gap Between Deterministic and Adversarial Half-Duplex Communication Complexity", [arXiv:2612.08850](https://arxiv.org/abs/2612.08850), Dec 2026, Section 6, Open Problem 2.
+- Timur Kuptsov, "A Linear Separation Between Classical and Adversarial Half-Duplex Communication Complexity for Total Boolean Predicates", [arXiv:2612.08850](https://arxiv.org/abs/2612.08850), Dec 2026, Section 6, Open Problem 2.
