@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 396"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 397"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 378"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,15 +42,15 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,840 problems · 3,178 Lean 4 stated (54.4%) · 396 merged proofs · 378 preprints · 840 curated bundles · 569 `.lean` modules
+**Overall:** 5,841 problems · 3,179 Lean 4 stated (54.4%) · 397 merged proofs · 378 preprints · 841 curated bundles · 570 `.lean` modules
 
-**Status breakdown:** 5,245 open · 112 partial · 155 claimed · 46 known · 166 solved · 112 refuted · 4 retired
+**Status breakdown:** 5,245 open · 112 partial · 155 claimed · 46 known · 166 solved · 113 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 261 | 235 | 148 | `██████░░░░` 56.7% |
 | `cs.B` Computer Networks | Computer Science | 3 | 210 | 187 | 141 | `███████░░░` 67.1% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 478 | 455 | 219 | `█████░░░░░` 45.8% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 478 | 454 | 219 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 429 | 404 | 252 | `██████░░░░` 58.7% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 362 | 327 | 143 | `████░░░░░░` 39.5% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,974 | 1,824 | 1,100 | `██████░░░░` 55.7% |
@@ -58,7 +58,7 @@
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 626 | 515 | 228 | `████░░░░░░` 36.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 266 | 194 | 154 | `██████░░░░` 57.9% |
-| `math.NT` Number theory | Mathematics | 2 | 213 | 188 | 191 | `█████████░` 89.7% |
+| `math.NT` Number theory | Mathematics | 2 | 214 | 189 | 192 | `█████████░` 89.7% |
 | `math.CO` Combinatorics | Mathematics | 2 | 254 | 226 | 166 | `███████░░░` 65.4% |
 | `math.GE` Geometry | Mathematics | 1 | 148 | 133 | 109 | `███████░░░` 73.6% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 213 | 186 | 141 | `███████░░░` 66.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**396 community-verified proof(s) merged** · **166** solved · **112** partial · **112** refuted · **378** PDF preprint(s)
+**397 community-verified proof(s) merged** · **166** solved · **112** partial · **113** refuted · **378** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-CRYP-0049`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0049) | Is the distance of a vectorial Boolean function to affine maps a CCZ invariant? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0049/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52915523351) |
 | [`CS-H-CI-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0018) | Finite-sample sharp bounds for the ATE in the unconditional framework | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912312079) |
 | [`CS-H-CI-0007`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0007) | Minimax rate of marginal (unconditional) distributional treatment effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0007.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912334081) |
 | [`CS-H-CI-0076`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0076) | Width minimisation of sharp bounds for distributional effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0076.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912220866) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-CI-0080`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0080) | Unmeasured-confounding robustness for multiple treatments | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0080.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912193036) |
 | [`CS-H-CI-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0075) | Quantifying the identification cost of cross-world versus interventional effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912148172) |
 | [`CS-H-CI-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0038) | Type I error inflation of screen-then-estimate two-stage pipelines | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0038.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912107810) |
-| [`CS-H-CI-0085`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0085) | Rate and phase transition of DTE/QTE under heavy-tailed outcomes | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0085.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52911888857) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
