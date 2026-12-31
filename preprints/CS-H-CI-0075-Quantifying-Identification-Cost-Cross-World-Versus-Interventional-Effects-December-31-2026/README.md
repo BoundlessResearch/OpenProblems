@@ -1,5 +1,7 @@
 # Quantifying the Identification Cost of Cross-World Counterfactual Effects Versus Interventional Effects
 
+**DOI:** [10.5281/zenodo.25831925](https://doi.org/10.5281/zenodo.25831925)
+
 - **Problem ID**: `CS-H-CI-0075` (`whole`)
 - **Status**: `solved`
 - **Date**: 2026-12-31
@@ -19,6 +21,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-H-CI-0075 (whole, solved). Proof by @benny108 · Community formalization by Bin Huang (@benny108).}
+  note        = {Problem CS-H-CI-0075 (whole, solved). Proof by @benny108 · Community formalization by Bin Huang (@benny108).},
+  doi = {10.5281/zenodo.25831925},
+  url = {https://doi.org/10.5281/zenodo.25831925}
 }
 ```

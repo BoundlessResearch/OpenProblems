@@ -1,5 +1,7 @@
 # Minimax Convergence Rates and Phase Transitions for Distributional and Quantile Treatment Effects Under Heavy-Tailed Outcomes
 
+**DOI:** [10.5281/zenodo.25832005](https://doi.org/10.5281/zenodo.25832005)
+
 - **Problem ID**: `CS-H-CI-0085` (`whole`)
 - **Status**: `solved`
 - **Date**: 2026-12-31
@@ -19,6 +21,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-H-CI-0085 (whole, solved). Proof by @benny108 · Community formalization by Bin Huang (@benny108).}
+  note        = {Problem CS-H-CI-0085 (whole, solved). Proof by @benny108 · Community formalization by Bin Huang (@benny108).},
+  doi = {10.5281/zenodo.25832005},
+  url = {https://doi.org/10.5281/zenodo.25832005}
 }
 ```

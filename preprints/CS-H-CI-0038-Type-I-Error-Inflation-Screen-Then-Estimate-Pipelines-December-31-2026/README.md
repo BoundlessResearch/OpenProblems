@@ -1,5 +1,7 @@
 # Sharp Type I Error Inflation and Exact Validation Miss-Rate Frontier in Screen-Then-Estimate Two-Stage Causal Inference Pipelines
 
+**DOI:** [10.5281/zenodo.25831970](https://doi.org/10.5281/zenodo.25831970)
+
 - **Problem ID**: `CS-H-CI-0038` (`whole`)
 - **Status**: `solved`
 - **Date**: 2026-12-31
@@ -19,6 +21,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-H-CI-0038 (whole, solved). Proof by @benny108 · Community formalization by Bin Huang (@benny108).}
+  note        = {Problem CS-H-CI-0038 (whole, solved). Proof by @benny108 · Community formalization by Bin Huang (@benny108).},
+  doi = {10.5281/zenodo.25831970},
+  url = {https://doi.org/10.5281/zenodo.25831970}
 }
 ```

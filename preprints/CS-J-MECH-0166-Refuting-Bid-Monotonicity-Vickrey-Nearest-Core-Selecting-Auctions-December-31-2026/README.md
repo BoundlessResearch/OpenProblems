@@ -1,5 +1,7 @@
 # Refuting Bid Monotonicity of Vickrey-Nearest Core-Selecting Combinatorial Auctions
 
+**DOI:** [10.5281/zenodo.25831901](https://doi.org/10.5281/zenodo.25831901)
+
 - **Problem ID**: `CS-J-MECH-0166` (`whole`)
 - **Status**: `refuted`
 - **Date**: 2026-12-31
@@ -19,6 +21,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-J-MECH-0166 (whole, refuted). Refutation by @ShaoweiWangGZHU · Boundless Research platform formalization.}
+  note        = {Problem CS-J-MECH-0166 (whole, refuted). Refutation by @ShaoweiWangGZHU · Boundless Research platform formalization.},
+  doi = {10.5281/zenodo.25831901},
+  url = {https://doi.org/10.5281/zenodo.25831901}
 }
 ```
