@@ -1,5 +1,7 @@
 # Width Minimization, Translation Geometry, and Stability Bounds for Sharp Distributional Treatment Effect Intervals
 
+**DOI:** [10.5281/zenodo.25826893](https://doi.org/10.5281/zenodo.25826893)
+
 - **Problem ID:** `CS-H-CI-0076` (track: `whole`, status: `solved`)
 - **Date:** December 31, 2026
 - **Pages:** 10
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-H-CI-0076, track: whole, solved)},
+  doi = {10.5281/zenodo.25826893},
+  url = {https://doi.org/10.5281/zenodo.25826893}
 }
 ```

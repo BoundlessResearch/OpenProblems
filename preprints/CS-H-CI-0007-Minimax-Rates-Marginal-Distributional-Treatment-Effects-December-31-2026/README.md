@@ -1,5 +1,7 @@
 # Minimax Estimation Rates and Quantile Phase Transitions for Marginal Distributional Treatment Effects
 
+**DOI:** [10.5281/zenodo.25826889](https://doi.org/10.5281/zenodo.25826889)
+
 - **Problem ID:** `CS-H-CI-0007` (track: `whole`, status: `solved`)
 - **Date:** December 31, 2026
 - **Pages:** 11
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-H-CI-0007, track: whole, solved)},
+  doi = {10.5281/zenodo.25826889},
+  url = {https://doi.org/10.5281/zenodo.25826889}
 }
 ```

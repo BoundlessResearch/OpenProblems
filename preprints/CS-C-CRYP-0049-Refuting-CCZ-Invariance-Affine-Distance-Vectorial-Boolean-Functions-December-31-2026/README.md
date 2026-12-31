@@ -1,5 +1,7 @@
 # Refuting Carlet–Charpin–Zinoviev Invariance of the Minimum Hamming Distance from Vectorial Boolean Functions to Affine Maps
 
+**DOI:** [10.5281/zenodo.25826877](https://doi.org/10.5281/zenodo.25826877)
+
 - **Problem ID:** `CS-C-CRYP-0049` (track: `whole`, status: `refuted`)
 - **Date:** December 31, 2026
 - **Pages:** 11
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-C-CRYP-0049, track: whole, refuted)},
+  doi = {10.5281/zenodo.25826877},
+  url = {https://doi.org/10.5281/zenodo.25826877}
 }
 ```

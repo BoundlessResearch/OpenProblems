@@ -1,5 +1,7 @@
 # Finite-Sample Sharp Minimax Bounds for the Average Treatment Effect in the Unconditional Random-Design Framework
 
+**DOI:** [10.5281/zenodo.25826885](https://doi.org/10.5281/zenodo.25826885)
+
 - **Problem ID:** `CS-H-CI-0018` (track: `whole`, status: `solved`)
 - **Date:** December 31, 2026
 - **Pages:** 10
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-H-CI-0018, track: whole, solved)},
+  doi = {10.5281/zenodo.25826885},
+  url = {https://doi.org/10.5281/zenodo.25826885}
 }
 ```
