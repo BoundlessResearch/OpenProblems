@@ -8,7 +8,7 @@ A splitting method with coefficients $\alpha_1,\dots,\alpha_k,\beta_1,\dots,\bet
 
 Open problem 1 in Beauchard, Busnot Laurent and Marbach, Control theory and splitting methods (arXiv:2407.02127v2, Section 1.4). Real coefficients with $\alpha_j>0$ are limited to order 2 (Sheng-Suzuki); complex methods with positive real parts were built up to order 14 (Hansen-Ostermann; Castella, Chartier, Descombes and Vilmart) and shown to exist up to order 44 (Blanes, Casas, Chartier and Murua). The paper proves that $(\mathbb R^+,\mathbb C)$ methods exist of every order. Related integrator entries: CS-F-ALGC-0042, CS-F-ALGC-0043. arXiv and web searches (2025-2026) found no answer.
 
-In the primary source ([arXiv:2407.02127](https://arxiv.org/abs/2407.02127)), the authors state verbatim: "Our goal is to highlight some deep connections between numerical splitting methods and control theory."
+In the primary source ([arXiv:2407.02127](https://arxiv.org/abs/2407.02127), Section 1.4, Open problem 1), the authors state verbatim: "Do there exist $(\mathbb C^+, \mathbb C^+)$ splitting methods of arbitrary order?"
 
 ## Sources
 
