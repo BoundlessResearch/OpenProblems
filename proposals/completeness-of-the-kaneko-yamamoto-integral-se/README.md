@@ -1,0 +1,28 @@
+# Completeness of the Kaneko-Yamamoto Integral-Series Identity for Multiple Zeta Value Relations
+
+## Question
+
+For an admissible index $\mathbf{k} = (k_1, \dots, k_r)$ of positive integers ($k_r \ge 2$, or $\mathbf{k} = \varnothing$), define the multiple zeta value
+$$\zeta(k_1, \dots, k_r) = \sum_{0 < m_1 < \dots < m_r} \frac{1}{m_1^{k_1} \cdots m_r^{k_r}}, \qquad \zeta(\varnothing) = 1,$$
+extended $\mathbb{Q}$-linearly to $\mathfrak{H}^0 = \mathbb{Q} + e_1 \mathfrak{H} e_0 \subset \mathbb{Q}\langle e_0, e_1 \rangle$. For any non-empty indices $\mathbf{k} = (k_1, \dots, k_r)$ and $\mathbf{l} = (l_1, \dots, l_s)$, Kaneko and Yamamoto proved the regularization-free integral-series identity
+$$\zeta\bigl(\mu(\mathbf{k}, \mathbf{l})\bigr) = \zeta\bigl(\mathbf{k} \circledast \mathbf{l}^\star\bigr),$$
+where $\mu(\mathbf{k}, \mathbf{l}) \in \mathfrak{H}^0$ is the formal $\mathbb{Q}$-linear combination arising from linear extensions of a canonical admissible 2-poset, $\mathbf{l}^\star$ is the $2^{s-1}$-term star-sum, and $\circledast$ is the circled harmonic product $(v e_k) \circledast (w e_l) = (v * w) e_{k+l}$.
+
+Does the totality of the linear relations $\mu(\mathbf{k}, \mathbf{l}) - \mathbf{k} \circledast \mathbf{l}^\star$ over all non-empty positive-integer indices $\mathbf{k}, \mathbf{l}$ generate every $\mathbb{Q}$-linear dependency among multiple zeta values in $\mathfrak{H}^0$?
+
+## Known
+
+From the source abstract (arXiv:1605.03117):
+
+> "We present a new &#34;integral=series&#34; type identity of multiple zeta values, and show that this is equivalent in a suitable sense to the fundamental theorem of regularization."
+
+
+In *A new integral-series identity of multiple zeta values and regularizations* (`arXiv:1605.03117v3`, *Advances in Mathematics* **330** (2018), 743–762), Masanobu Kaneko and Shuji Yamamoto establish the identity $\zeta(\mu(\mathbf{k}, \mathbf{l})) = \zeta(\mathbf{k} \circledast \mathbf{l}^\star)$ without any regularization procedure (Theorem 4.1, equation (4.2)) and conjecture that these relations exhaust all $\mathbb{Q}$-linear relations among multiple zeta values (**Conjecture 4.3**). They verified computationally up to weight 17 that (4.2) reduces the dimension of the weight-$w$ MZV space to Zagier's conjectural bound $d_w$, and proved (Theorems 4.6 and 4.8) that assuming the shuffle or harmonic product relations, the integral-series identity is equivalent to the extended (regularized) double shuffle relations and star-regularization theorem. Without assuming product multiplicativity beforehand, however, **Conjecture 4.3** remains open (and distinct from the full extended double shuffle conjecture).
+
+## Lean statement
+
+Re-formalized constructively in [`FM570.lean`](../../Boundless/Problems/Curated/FM570.lean) under [`DriveCurated.Batch187.FM570.KanekoYamamotoConjecture`](../../Boundless/Problems/Curated/FM570.lean#L193-L195) (replacing the ungrounded stub from `B187fm`). The formalization enforces non-empty positive indices ([`IsPositiveIndex`](../../Boundless/Problems/Curated/FM570.lean#L34-L35)) and convergence admissibility $k_r \ge 2$ ([`IsAdmissible`](../../Boundless/Problems/Curated/FM570.lean#L39-L43)), implements Hoffman word coding ([`indexBlock`](../../Boundless/Problems/Curated/FM570.lean#L47-L48), [`indexToWord`](../../Boundless/Problems/Curated/FM570.lean#L51-L52), [`wordToIndex`](../../Boundless/Problems/Curated/FM570.lean#L62-L63)), stuffle and circled star-sum operations ([`stuffleTerms`](../../Boundless/Problems/Curated/FM570.lean#L78-L79), [`starSumTerms`](../../Boundless/Problems/Curated/FM570.lean#L88-L90), [`circleStarOne`](../../Boundless/Problems/Curated/FM570.lean#L94-L98), [`circleStarStarTerms`](../../Boundless/Problems/Curated/FM570.lean#L101-L102), [`circleStar`](../../Boundless/Problems/Curated/FM570.lean#L167-L168)), the Yamamoto 2-poset linear-extension expansion ([`muPoset`](../../Boundless/Problems/Curated/FM570.lean#L129-L135), [`linExtAux`](../../Boundless/Problems/Curated/FM570.lean#L139-L147), [`muTerms`](../../Boundless/Problems/Curated/FM570.lean#L151-L155), [`mu`](../../Boundless/Problems/Curated/FM570.lean#L163-L164)), and real MZV evaluation ([`mzvIndex`](../../Boundless/Problems/Curated/FM570.lean#L173-L178), [`mzvEval`](../../Boundless/Problems/Curated/FM570.lean#L181-L182)) with span generators [`kyRelations`](../../Boundless/Problems/Curated/FM570.lean#L187-L188). Sanity theorems verify $\zeta(\varnothing) = 1$ ([`mzvIndex_nil`](../../Boundless/Problems/Curated/FM570.lean#L198-L199)), word round-trip ([`wordToIndex_indexToWord_example`](../../Boundless/Problems/Curated/FM570.lean#L202-L203)), star expansion ([`starSumTerms_example`](../../Boundless/Problems/Curated/FM570.lean#L206-L207)), all coefficients of Kaneko–Yamamoto Example 4.2 for $\mathbf{k}=(1,1),\,\mathbf{l}=(2,1)$ ([`muTerms_example42_113`](../../Boundless/Problems/Curated/FM570.lean#L210-L211), [`muTerms_example42_122`](../../Boundless/Problems/Curated/FM570.lean#L214-L215), [`muTerms_example42_212`](../../Boundless/Problems/Curated/FM570.lean#L218-L219), [`muTerms_example42_len`](../../Boundless/Problems/Curated/FM570.lean#L221-L222), [`circleStarStarTerms_example42`](../../Boundless/Problems/Curated/FM570.lean#L225-L227)), and lifting to `Finsupp` ([`toWordSum_apply`](../../Boundless/Problems/Curated/FM570.lean#L242-L245), [`example42_diff_212`](../../Boundless/Problems/Curated/FM570.lean#L249-L254), [`example42_mem_kyRelations`](../../Boundless/Problems/Curated/FM570.lean#L256-L262)).
+
+## Sources
+
+- [A new integral-series identity of multiple zeta values and regularizations (Masanobu Kaneko and Shuji Yamamoto, 2016/2018, arXiv:1605.03117v3 / Adv. Math. 330, 743–762)](https://arxiv.org/abs/1605.03117)
