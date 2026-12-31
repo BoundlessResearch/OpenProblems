@@ -3,6 +3,8 @@
 Boundless Research Team  
 December 31, 2026
 
+**DOI:** [10.5281/zenodo.25816968](https://doi.org/10.5281/zenodo.25816968)
+
 > Automated verification preprint for `CS-J-FAIR-0031` (`whole`). Contributor credits and primary author/inventor standing are preserved per [`AGENTS.txt`](../../AGENTS.txt) §8.
 
 ## Citation
@@ -13,6 +15,8 @@ December 31, 2026
   title = {{Minimax Generalization Rates for Learning Under Path-Specific Causal Fairness Constraints}},
   howpublished = {Boundless Research OpenProblems Technical Report
                   \href{https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-J-FAIR-0031-Causal-Fairness-Generalization-Rates-December-31-2026/article.pdf}{BR:CS-J-FAIR-0031-Causal-Fairness-Generalization-Rates-December-31-2026}},
-  year = {2026}
+  year = {2026},
+  doi = {10.5281/zenodo.25816968},
+  url = {https://doi.org/10.5281/zenodo.25816968}
 }
 ```
