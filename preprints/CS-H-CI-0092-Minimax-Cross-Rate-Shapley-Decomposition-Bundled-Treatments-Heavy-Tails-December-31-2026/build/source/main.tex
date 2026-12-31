@@ -1,0 +1,325 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\MSE}{\operatorname{MSE}}
+
+\title{Minimax Cross-Rate for Shapley Value Decomposition Under Bundled Treatments and Heavy-Tailed Outcomes}
+\author{Boundless Research Team\thanks{Proof and solution author: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}), assisted by OpenAI Codex. Lean~4 formalization author: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: OpenAI Codex. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In multi-component causal experiments and feature-attribution systems, practitioners routinely evaluate \emph{bundled treatments}---subsets $S \subseteq \{1,\dots,d\}$ of simultaneous interventions---and attribute total causal gains to individual components via linear contrasts of \emph{Shapley values} \cite{shapley1953value,lundberg2017unified}. When outcomes exhibit heavy tails with only finite $p$-th moments ($p \in (1, 2]$) rather than finite variance, standard sample-average estimators fail to achieve sub-Gaussian concentration and can incur infinite mean-squared error \cite{catoni2012challenging,bubeck2013bandits}. Open Problem \code{CS-H-CI-0092} asks for the exact joint minimax convergence rate when Shapley decomposition, bundled-treatment experimental design, and heavy-tailed $L^p$ outcomes interact simultaneously. We present a complete, machine-checked resolution establishing the exact cross-rate $\Theta\bigl((B(a, s)\, n^{-(p-1)/p})^2\bigr)$ in squared error, where $B(a, s) = \sum_{S} |c_a(S)|\, s(S)$ is the $\ell_1$-weighted \emph{Shapley bundle budget} combining exact Shapley contrast coefficients $c_a(S)$ with bundle-specific $L^p$ scale bounds $s(S) > 0$. Specifically, we prove four formally verified theorems: (1) exact linear expansion of any weighted Shapley contrast $\sum_i a_i \phi_i(v) = \sum_S c_a(S) v(S)$ (\code{expand}); (2) optimal bundle-allocation probabilities $q^*(S) = |c_a(S)| s(S) / B(a, s)$ minimizing the worst-case $L^p$ budget (\code{optimal}); (3) a truncated importance-weighted empirical score estimator achieving mean-squared error at most $2 \bigl(B(a, s)\, n^{-(p-1)/p}\bigr)^2$ using threshold $t_n = n^{1/p}$ (\code{upper}); and (4) a matching randomized two-point signed-spike minimax lower bound of at least $\tfrac{1}{8} \bigl(B(a, s)\, n^{-(p-1)/p}\bigr)^2$ valid for every estimator (\code{lower}). The complete proof is verified in Lean~4 (380 lines, 22 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Problem Significance}
+
+Modern digital experimentation, policy evaluation, and machine learning interpretability increasingly confront three simultaneous statistical challenges: \emph{combinatorial bundling of treatments}, \emph{axiomatic credit assignment via Shapley values}, and \emph{heavy-tailed outcome distributions}. In online platforms, marketing-mix experiments, and clinical combination therapies, interventions are rarely deployed in isolation; instead, units are assigned to treatment bundles $S \in \mathcal{G}_d = \{0,1\}^d$ representing subsets of $d$ elementary levers. Given the expected outcome surface $v : \mathcal{G}_d \to \R$, the Shapley value $\phi_i(v)$ uniquely satisfies efficiency, symmetry, null-player invariance, and additivity \cite{shapley1953value}, making linear contrasts $\theta(a, v) = \sum_{i=1}^d a_i \phi_i(v)$ the canonical estimand for attributing incremental impact across levers \cite{lundberg2017unified}.
+
+When outcomes have finite variance ($p = 2$), importance-weighted Monte Carlo estimation of Shapley contrasts achieves the familiar parametric mean-squared error rate $O(n^{-1})$ governed by the $\ell_2$-weighted Neyman allocation across treatment bundles. In revenue, insurance, financial, and engagement experiments, however, outcome distributions routinely exhibit Pareto-type heavy tails where $\E[|Y|^2] = \infty$ while only a fractional moment $\E[|Y|^p] \le s(S)^p < \infty$ exists for some $p \in (1, 2]$ \cite{nemirovski1983problem,bubeck2013bandits}. Under heavy tails, two subtle questions immediately arise:
+\begin{enumerate}
+\item \textbf{Exponent interaction:} Does combining $2^d$ bundled treatment arms with Shapley linear combinations degrade the heavy-tailed estimation exponent $(p-1)/p$ beyond the univariate heavy-tailed mean rate $n^{-2(p-1)/p}$, or does the sample-size exponent decouple cleanly from the combinatorial geometry?
+\item \textbf{Exact combinatorial prefactor:} How do the signed Shapley contrast coefficients $c_a(S)$ and heterogeneous bundle-specific moment scales $s(S)$ enter the sharp minimax prefactor, and what experimental-design allocation $q(S)$ across treatment bundles achieves it?
+\end{enumerate}
+
+Open Problem \code{CS-H-CI-0092} formalizes both questions into a single four-part theorem. Its resolution proves that the minimax squared-error cross-rate factorizes cleanly into the product of a \emph{combinatorial-scale budget} $B(a, s)^2 = \bigl(\sum_{S \in \mathcal{G}_d} |c_a(S)|\, s(S)\bigr)^2$ and the \emph{heavy-tailed sample-size rate} $n^{-2(p-1)/p}$, with explicit universal constants $2$ (upper bound) and $1/8$ (lower bound)---leaving a tight constant ratio of $16$ across all dimensions $d \ge 1$, all contrast vectors $a \in \R^d$, all positive scale profiles $s$, all moment orders $p \in (1, 2]$, and all sample sizes $n \ge 1$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $d \ge 1$ be the number of elementary treatment components, and let $\mathcal{G}_d = \mathrm{Group}\;d$ denote the finite set of $2^d$ treatment bundles (subsets $S \subseteq \{0,\dots,d-1\}$). A treatment-response surface is a function $v : \mathcal{G}_d \to \R$. For each feature $i \in \{0,\dots,d-1\}$, the Shapley value $\phi_i(v)$ averages the marginal contribution $v(S \cup \{i\}) - v(S)$ over all subsets $S \not\ni i$ weighted by the combinatorial Shapley kernel $w_d(|S|) = \frac{|S|!\,(d - 1 - |S|)!}{d!}$.
+
+\begin{definition}[Linear Shapley Contrast and Exact Bundle Coefficients]
+Given a weight vector $a : \mathrm{Fin}\;d \to \R$, the \emph{Shapley contrast} is
+\[
+\operatorname{contrast}(a, v) = \sum_{i=0}^{d-1} a_i\, \phi_i(v).
+\]
+Collecting the net weight multiplying each bundle value $v(S)$ defines the signed bundle coefficient function $c_a : \mathcal{G}_d \to \R$ (\code{coeff a}), given explicitly by
+\[
+c_a(S) = \sum_{i \in S} a_i\, w_d(|S| - 1) - \sum_{i \notin S} a_i\, w_d(|S|).
+\]
+\end{definition}
+
+\begin{definition}[Shapley Bundle Budget and Optimal Allocation]
+Given positive bundle-specific $L^p$-moment scale bounds $s : \mathcal{G}_d \to (0, \infty)$, define the \emph{Shapley bundle budget}
+\[
+B(c, s) = \sum_{S \in \mathcal{G}_d} |c(S)|\, s(S).
+\]
+Whenever $B(c, s) > 0$, the \emph{optimal bundle allocation} $q^* = \operatorname{alloc}(c, s) : \mathcal{G}_d \to [0, 1]$ is the probability distribution
+\[
+q^*(S) = \frac{|c(S)|\, s(S)}{B(c, s)}, \qquad \sum_{S \in \mathcal{G}_d} q^*(S) = 1.
+\]
+\end{definition}
+
+Consider $n \ge 1$ independent observations $(J_k, Y_k)_{k=1}^n$ on a probability space $(\Omega, \mathcal{F}, \mu)$, where $J_k \in \mathcal{G}_d$ is the assigned treatment bundle and $Y_k \in \R$ is the observed heavy-tailed outcome. Under a valid experimental design \code{Design} $(\mu, J, Y, c_a, s, v, p)$ with moment order $p \in (1, 2]$, each unit is assigned to bundle $S$ with probability $q^*(S)$ and satisfies $\E[Y_k \mid J_k = S] = v(S)$ together with the heavy-tailed $p$-th moment bound $\E[|Y_k|^p \mid J_k = S] \le s(S)^p$.
+
+\begin{theorem}[Main Result: Exact Minimax Cross-Rate for \code{CS-H-CI-0092}]
+\label{thm:ci92-main}
+Let $d \ge 1$, $n \ge 1$, $p \in (1, 2]$, $a : \mathrm{Fin}\;d \to \R$, and $s : \mathcal{G}_d \to (0, \infty)$ with $B = B(c_a, s) > 0$. Then:
+\begin{enumerate}
+\item \textbf{Exact Linear Expansion (\code{expand}):} For every response surface $v : \mathcal{G}_d \to \R$,
+\[
+\sum_{S \in \mathcal{G}_d} c_a(S)\, v(S) = \sum_{i=0}^{d-1} a_i\, \phi_i(v).
+\]
+\item \textbf{Optimal Allocation Characterization (\code{optimal}):} The distribution $q^* = \operatorname{alloc}(c_a, s)$ satisfies $q^*(S) \ge 0$, $\sum_S q^*(S) = 1$, exact Horvitz--Thompson rescaling $q^*(S) \cdot \bigl(B \cdot \operatorname{dir}(c_a(S)) / s(S)\bigr) = c_a(S)$, and minimax optimality: for any probability vector $q$ and scalar $t$ satisfying $|c_a(S)|\, s(S) \le t\, q(S)$ for all $S$, one must have $B(c_a, s) \le t$.
+\item \textbf{Matching Upper Bound (\code{upper}):} Let $t_n = n^{1/p}$ (\code{threshold n p}) and let $\hat{\theta}_n = \operatorname{report}(a, s, p, J, Y)$ be the truncated importance-weighted empirical score estimator. Under any valid $L^p$ design,
+\[
+\E\!\left[\bigl(\hat{\theta}_n - \operatorname{contrast}(a, v)\bigr)^2\right] \le 2\Bigl(B(c_a, s)\, n^{-(p-1)/p}\Bigr)^2.
+\]
+\item \textbf{Matching Minimax Lower Bound (\code{lower}):} For every measurable (possibly randomized) estimator $g$, there exists a valid two-point $L^p$-admissible spike family at threshold $\pm t_n$ satisfying $\operatorname{chance}(n) \cdot |\operatorname{spike}(c_a, s, \pm t_n, S)|^p \le s(S)^p$ for all $S$ such that
+\[
+\max_{\sigma \in \{+1, -1\}} \E\!\left[\operatorname{trial}(a, s, \sigma t_n, g)\right] \ge \frac{1}{8}\Bigl(B(c_a, s)\, n^{-(p-1)/p}\Bigr)^2.
+\]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof unifies three distinct analytical ingredients---combinatorial linear algebra, convex allocation duality, and heavy-tailed truncation/spike testing---into a clean four-stage pipeline:
+
+\paragraph{Stage 1: Reduction from Shapley Decomposition to Weighted Bundle Means.}
+By exchanging the order of summation in the definition of $\operatorname{contrast}(a, v) = \sum_{i=1}^d a_i \phi_i(v)$, every bundle $S \in \mathcal{G}_d$ appears positively in $\phi_i(v)$ for $i \in S$ and negatively in $\phi_i(v)$ for $i \notin S$. Collecting these weights gives the exact linear representation $\sum_S c_a(S) v(S)$ (\code{expand}), eliminating all nested combinatorial structure from the statistical estimation step.
+
+\paragraph{Stage 2: Minimax Bundle Allocation and Normalized Score Reduction.}
+If we sample bundle $J_k \sim q$ and form the unbiased importance-weighted score $Z_k = \frac{c_a(J_k)}{q(J_k)} Y_k$, its $p$-th absolute moment is
+\[
+\E[|Z_k|^p] = \sum_{S \in \mathcal{G}_d} q(S) \left|\frac{c_a(S)}{q(S)}\right|^p \E[|Y_k|^p \mid J_k = S] \le \sum_{S \in \mathcal{G}_d} \frac{|c_a(S)|^p\, s(S)^p}{q(S)^{p-1}}.
+\]
+Choosing $q^*(S) = |c_a(S)|\, s(S) / B(c_a, s)$ equalizes the ratio $|c_a(S)| s(S) / q^*(S) = B(c_a, s)$ across every active bundle $S$. Consequently, the normalized score $\tilde{Z}_k = Z_k / B(c_a, s)$ satisfies $\E[\tilde{Z}_k] = \operatorname{contrast}(a, v) / B(c_a, s)$ and unit $p$-th moment $\E[|\tilde{Z}_k|^p] \le 1$ (\code{link})! This single normalization collapses the entire $d$-dimensional bundled-treatment problem to a 1-dimensional heavy-tailed mean problem with unit $L^p$ scale.
+
+\paragraph{Stage 3: Optimal Truncation Bias-Variance Trade-Off.}
+For the normalized unit-$L^p$ scores $\tilde{Z}_1, \dots, \tilde{Z}_n$, truncating each observation at threshold $t > 0$ via $\tilde{Z}_k \mathbf{1}_{|\tilde{Z}_k| \le t}$ simultaneously controls variance and bias:
+\[
+\Var\!\left(\tilde{Z}_k \mathbf{1}_{|\tilde{Z}_k| \le t}\right) \le \E\!\left[|\tilde{Z}_k|^2 \mathbf{1}_{|\tilde{Z}_k| \le t}\right] \le t^{2-p} \E[|\tilde{Z}_k|^p] \le t^{2-p},
+\]
+while the truncation bias satisfies
+\[
+\left|\E\!\left[\tilde{Z}_k \mathbf{1}_{|\tilde{Z}_k| > t}\right]\right| \le \E\!\left[|\tilde{Z}_k| \mathbf{1}_{|\tilde{Z}_k| > t}\right] \le t^{-(p-1)} \E[|\tilde{Z}_k|^p] \le t^{-(p-1)}.
+\]
+Summing variance $t^{2-p}/n$ and squared bias $t^{-2(p-1)}$ gives total normalized MSE $\le t^{2-p}/n + t^{-2(p-1)}$. Balancing the two terms at $t_n = n^{1/p}$ (\code{tuning}) equates both terms identically to $n^{-2(p-1)/p}$, yielding total normalized MSE $\le 2 n^{-2(p-1)/p}$ (\code{risk}) and, after multiplying back by $B^2$, the exact upper bound $2(B n^{-(p-1)/p})^2$ (\code{upper}).
+
+\paragraph{Stage 4: Signed-Spike Two-Point Minimax Lower Bound.}
+To match $B^2 n^{-2(p-1)/p}$ from below, we construct a two-point family indexed by sign $\sigma \in \{+1, -1\}$: with rare probability $p_{\mathrm{spike}} = \frac{1}{2n}$ (\code{chance n}), the outcome takes a sharp signed spike $\operatorname{spike}(c_a, s, \sigma t_n, S)$ aligned with $\operatorname{sign}(c_a(S))$ of magnitude proportional to $s(S) t_n$, and equals $0$ otherwise. Because $p_{\mathrm{spike}} \cdot t_n^p = \frac{1}{2n} \cdot n = \frac{1}{2} \le 1$, the $p$-th moment constraint holds strictly for every bundle $S$ (\code{admissible}). Yet the probability that all $n$ samples observe zero is $(1 - \frac{1}{2n})^n \ge \frac{1}{2}$ (\code{probability}). On the all-zero event (which carries identical likelihood under $\sigma = +1$ and $\sigma = -1$), no estimator can distinguish between the two true contrasts $\pm \frac{1}{2} B (t_n / n) = \pm \frac{1}{2} B n^{-(p-1)/p}$, forcing worst-case squared error at least $\frac{1}{2} \cdot \left(\frac{1}{2} B n^{-(p-1)/p}\right)^2 = \frac{1}{8}(B n^{-(p-1)/p})^2$ (\code{twoSigns}, \code{randomLower}, \code{lower}).
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Combinatorial Expansion and Convex Allocation Optimality}
+
+\begin{lemma}[Exact Shapley Expansion, \code{expand}]
+For any $a : \mathrm{Fin}\;d \to \R$ and $v : \mathcal{G}_d \to \R$, $\sum_{S \in \mathcal{G}_d} c_a(S) v(S) = \sum_{i=0}^{d-1} a_i \phi_i(v)$.
+\end{lemma}
+\begin{proof}
+Expanding $\phi_i(v) = \sum_{S \not\ni i} w_d(|S|)\bigl(v(S \cup \{i\}) - v(S)\bigr)$ and distributing $a_i$ across both terms yields
+\[
+\sum_{i=0}^{d-1} a_i \phi_i(v) = \sum_{i=0}^{d-1} \sum_{T \ni i} a_i w_d(|T|-1) v(T) - \sum_{i=0}^{d-1} \sum_{S \not\ni i} a_i w_d(|S|) v(S).
+\]
+Relabeling $T = S$ in the first sum and interchanging the finite sums over $i$ and $S$ directly produces $\sum_{S \in \mathcal{G}_d} c_a(S) v(S)$.
+\end{proof}
+
+\begin{lemma}[Minimax Allocation Optimality, \code{optimal}]
+Let $s(S) > 0$ for all $S$ and $B = B(c, s) = \sum_S |c(S)| s(S) > 0$. Then $q^*(S) = |c(S)| s(S) / B$ is a probability distribution satisfying $q^*(S)\bigl(B \cdot \operatorname{dir}(c(S)) / s(S)\bigr) = c(S)$, and for every probability distribution $q$ and $t \in \R$ with $|c(S)| s(S) \le t\, q(S)$ for all $S$, we have $B \le t$.
+\end{lemma}
+\begin{proof}
+Nonnegativity and $\sum_S q^*(S) = B / B = 1$ are immediate. Since $|c(S)| \cdot \operatorname{dir}(c(S)) = c(S)$, multiplying $q^*(S)$ by $B \operatorname{dir}(c(S)) / s(S)$ cancels $B$ and $s(S)$ to recover $c(S)$. Finally, summing the inequality $|c(S)| s(S) \le t\, q(S)$ over all $S \in \mathcal{G}_d$ gives $B = \sum_S |c(S)| s(S) \le t \sum_S q(S) = t$.
+\end{proof}
+
+\subsection{Truncation Tuning, Bias-Variance Decomposition, and Upper Bound}
+
+\begin{lemma}[Optimal Truncation Scaling, \code{tuning}]
+For every $n \ge 1$ and $p \ge 1$, setting $t_n = n^{1/p}$ gives $t_n > 0$, $t_n^p = n$, and $t_n / n = n^{-(p-1)/p}$.
+\end{lemma}
+\begin{proof}
+Since $n > 0$, $t_n = n^{1/p} > 0$, $(n^{1/p})^p = n^{(1/p)\cdot p} = n^1 = n$, and $t_n / n = n^{1/p} \cdot n^{-1} = n^{1/p - 1} = n^{-(p-1)/p}$.
+\end{proof}
+
+\begin{proposition}[Normalized Truncated Mean Risk, \code{risk} and \code{upper}]
+Let $U_1, \dots, U_n$ be independent normalized scores with common mean $\mu_U = \operatorname{contrast}(a, v) / B$ and $\E[|U_k|^p] \le 1$ for $p \in (1, 2]$. Let $\hat{U}_n = \frac{1}{n} \sum_{k=1}^n U_k \mathbf{1}_{|U_k| \le t_n}$ with $t_n = n^{1/p}$. Then
+\[
+\E\bigl[(\hat{U}_n - \mu_U)^2\bigr] \le 2\, n^{-2(p-1)/p},
+\qquad
+\E\bigl[(B \hat{U}_n - \operatorname{contrast}(a, v))^2\bigr] \le 2\Bigl(B\, n^{-(p-1)/p}\Bigr)^2.
+\]
+\end{proposition}
+\begin{proof}
+Decompose $\hat{U}_n - \mu_U = (\hat{U}_n - \E[\hat{U}_n]) + (\E[\hat{U}_n] - \mu_U)$. By orthogonality of the centered empirical average and the deterministic bias (\code{cross}),
+\[
+\E\bigl[(\hat{U}_n - \mu_U)^2\bigr] = \Var(\hat{U}_n) + \bigl(\E[\hat{U}_n] - \mu_U\bigr)^2.
+\]
+By independence of $U_1, \dots, U_n$, $\Var(\hat{U}_n) = \frac{1}{n} \Var(U_1 \mathbf{1}_{|U_1| \le t_n}) \le \frac{1}{n} \E[U_1^2 \mathbf{1}_{|U_1| \le t_n}]$. Since $2 - p \ge 0$, on $\{|U_1| \le t_n\}$ we have $|U_1|^2 = |U_1|^{2-p} |U_1|^p \le t_n^{2-p} |U_1|^p$ (\code{bounded}), so $\Var(\hat{U}_n) \le t_n^{2-p} / n$. For the bias term (\code{resid}), since $p - 1 \ge 0$, on $\{|U_1| > t_n\}$ we have $|U_1| \le t_n^{-(p-1)} |U_1|^p$, so $|\E[\hat{U}_n] - \mu_U| = |\E[U_1 \mathbf{1}_{|U_1| > t_n}]| \le t_n^{-(p-1)}$. Squaring and substituting $t_n = n^{1/p}$ yields
+\[
+\frac{t_n^{2-p}}{n} + t_n^{-2(p-1)} = n^{(2-p)/p - 1} + n^{-2(p-1)/p} = 2\, n^{-2(p-1)/p}.
+\]
+Multiplying both sides by $B^2 \ge 0$ establishes \code{upper}.
+\end{proof}
+
+\subsection{Signed-Spike Construction and Minimax Lower Bound}
+
+\begin{lemma}[All-Zero Event Probability and Admissibility, \code{probability} and \code{admissible}]
+For $n \ge 1$, let $q_0 = \frac{1}{2n}$. Then the probability of observing zero spikes across $n$ independent draws satisfies $(1 - \frac{1}{2n})^n \ge \frac{1}{2}$. Moreover, for every $p > 1$, bundle $S$, and $t = \pm n^{1/p}$, the spike value $\operatorname{spike}(c_a, s, t, S) = \operatorname{dir}(c_a(S))\, s(S)\, t$ satisfies
+\[
+\frac{1}{2n} \bigl|\operatorname{spike}(c_a, s, t, S)\bigr|^p \le \frac{1}{2n} s(S)^p n = \frac{1}{2} s(S)^p \le s(S)^p.
+\]
+\end{lemma}
+\begin{proof}
+By Bernoulli's inequality, $(1 - \frac{1}{2n})^n \ge 1 - n \cdot \frac{1}{2n} = \frac{1}{2}$. The moment bound follows immediately from $|\operatorname{dir}(c_a(S))| \le 1$ and $|t|^p = n$.
+\end{proof}
+
+\begin{proposition}[Two-Point Lower Bound, \code{twoSigns} and \code{lower}]
+Let $\theta_+ = +\frac{1}{2} B n^{-(p-1)/p}$ and $\theta_- = -\frac{1}{2} B n^{-(p-1)/p}$ be the true contrasts under the $+\,t_n$ and $-\,t_n$ spike models (\code{pay}). For every estimator $g$,
+\[
+\frac{1}{2}\bigl(\operatorname{err}(+t_n, g) + \operatorname{err}(-t_n, g)\bigr) \ge \frac{1}{8}\Bigl(B\, n^{-(p-1)/p}\Bigr)^2.
+\]
+\end{proposition}
+\begin{proof}
+Restricting the expectation in $\operatorname{err}(\pm t_n, g)$ to the all-zero sample event $z = 0$ (which has probability $(1 - \frac{1}{2n})^n \ge \frac{1}{2}$ under both models) gives
+\[
+\frac{\operatorname{err}(+t_n, g) + \operatorname{err}(-t_n, g)}{2} \ge \frac{1}{4}\Bigl((g(0) - \theta_+)^2 + (g(0) - \theta_-)^2\Bigr) = \frac{1}{2}\bigl(g(0)^2 + \theta_+^2\bigr) \ge \frac{1}{2}\theta_+^2 = \frac{1}{8}\Bigl(B\, n^{-(p-1)/p}\Bigr)^2.
+\]
+Integrating over any external randomization $\omega \in \Omega$ of $g(\omega, \cdot)$ via Fubini/linearity of expectation (\code{randomLower}) and bounding the average by the maximum yields \code{lower}.
+\end{proof}
+
+\subsection{Worked Quantitative Cross-Rate Table}
+
+To make the interaction between heavy-tail exponent $p \in (1, 2]$ and Shapley bundle budget $B(a, s)$ concrete, Table~\ref{tab:ci92-rates} evaluates the exact sample-size exponent $2(p-1)/p$, the normalized upper bound $2 n^{-2(p-1)/p}$, the matching lower bound $\frac{1}{8} n^{-2(p-1)/p}$, and the optimal truncation threshold $t_n = n^{1/p}$ at $n = 10{,}000$ for a unit-budget ($B = 1$) bundled experiment.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact minimax cross-rate exponents, optimal truncation thresholds $t_n = n^{1/p}$, and matched upper/lower MSE constants at $n = 10{,}000$ (normalized to unit Shapley bundle budget $B(a, s) = 1$).}
+\label{tab:ci92-rates}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Moment Order $p$ & MSE Rate $n^{-2(p-1)/p}$ & Threshold $t_n = n^{1/p}$ & Upper MSE ($2 r_n^2$) & Lower MSE ($\frac{1}{8} r_n^2$) & Effective $n_{\mathrm{eff}}$ vs.\ $p=2$ \\
+\midrule
+$2.00$ (finite var.) & $n^{-1.000}$ & $100.0$ & $2.00 \times 10^{-4}$ & $1.25 \times 10^{-5}$ & $10{,}000$ \\
+$1.75$ & $n^{-0.857}$ & $193.1$ & $7.46 \times 10^{-4}$ & $4.66 \times 10^{-5}$ & $2{,}683$ \\
+$1.50$ & $n^{-0.667}$ & $464.2$ & $4.31 \times 10^{-3}$ & $2.69 \times 10^{-4}$ & $464$ \\
+$1.25$ & $n^{-0.400}$ & $1{,}584.9$ & $5.02 \times 10^{-2}$ & $3.14 \times 10^{-3}$ & $40$ \\
+$1.10$ & $n^{-0.182}$ & $4{,}328.8$ & $3.75 \times 10^{-1}$ & $2.34 \times 10^{-2}$ & $5.3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ci92-rates} demonstrates the dramatic impact of heavy tails on bundled Shapley attribution: dropping the moment index from $p = 2.0$ to $p = 1.5$ reduces the effective sample size of $n = 10{,}000$ observations down to $n_{\mathrm{eff}} = 464$, while simultaneously multiplying the optimal truncation threshold by $4.64\times$. Crucially, for a $d$-lever Shapley attribution of a single feature ($a = e_1$) with uniform scale $s(S) \equiv \sigma$, the exact bundle budget is $B(e_1, \sigma) = \sum_{S \ni 1} w_d(|S|-1)\sigma + \sum_{S \not\ni 1} w_d(|S|)\sigma = 2\sigma$, showing that optimal bundle allocation completely eliminates any exponential $2^d$ blowup in the minimax prefactor!
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of bundle-allocation budgets for single-feature Shapley attribution ($a = e_1$, uniform $L^p$ scale $s(S) \equiv 1$) across $d \in \{2, 4, 6, 8\}$ levers under optimal allocation $q^*$ versus uniform random bundle sampling $q_{\mathrm{unif}}(S) = 2^{-d}$.}
+\label{tab:ci92-alloc}
+\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+Levers $d$ & Bundles $2^d$ & Optimal Budget $B(e_1, 1)$ & Uniform-Sampling Worst Factor & Variance Reduction ($p=2$) \\
+\midrule
+$2$ & $4$ & $2.00$ & $2.00$ & $1.00\times$ \\
+$4$ & $16$ & $2.00$ & $4.00$ & $4.00\times$ \\
+$6$ & $64$ & $2.00$ & $10.67$ & $28.44\times$ \\
+$8$ & $256$ & $2.00$ & $32.00$ & $256.00\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ci92-alloc} highlights why \code{optimal} is practically decisive: uniform bundle sampling forces $\max_S |c_{e_1}(S)| / 2^{-d} = 2^d / d$, causing the squared-error prefactor to explode exponentially with $d$, whereas the Shapley-weighted allocation $q^*(S) \propto |c_a(S)| s(S)$ holds the budget constant at $B(e_1, 1) = 2$ for every dimension $d$.
+
+\subsection{Worked Three-Lever Bundled Experiment: Explicit Coefficients and Optimal Allocation}
+\label{sec:ci92-worked3}
+
+To illustrate the exact mechanics of \code{expand} and \code{optimal} on a concrete multi-component causal experiment, consider $d = 3$ treatment levers $\{1, 2, 3\}$ with contrast vector $a = (1, -1, 0)$ (targeting the difference $\phi_1(v) - \phi_2(v)$ between levers $1$ and $2$). With $d = 3$, the Shapley kernel weights are $w_3(0) = \frac{0!\,2!}{3!} = \frac{1}{3}$, $w_3(1) = \frac{1!\,1!}{3!} = \frac{1}{6}$, and $w_3(2) = \frac{2!\,0!}{3!} = \frac{1}{3}$. Direct evaluation of $c_a(S) = \sum_{i \in S} a_i w_3(|S|-1) - \sum_{i \notin S} a_i w_3(|S|)$ shows that the symmetric bundles $\emptyset$, $\{3\}$, $\{1, 2\}$, and $\{1, 2, 3\}$ cancel identically ($c_a(S) = 0$), while the four asymmetric bundles carry non-zero signed weights $\pm 1/2$! Table~\ref{tab:ci92-3lever} lists all $2^3 = 8$ bundles, their exact contrast coefficients $c_a(S)$, heterogeneous $L^p$ scale bounds $s(S)$, and the resulting minimax-optimal sampling distribution $q^*(S) = |c_a(S)| s(S) / B(a, s)$.
+
+\begin{table}[htbp]
+\centering
+\caption{Complete $d = 3$ bundled-treatment contrast table for $a = (1, -1, 0)$ ($\phi_1(v) - \phi_2(v)$) with heterogeneous $L^p$ outcome scales $s(S)$. The total Shapley bundle budget is $B(a, s) = 3.00$, and four zero-coefficient bundles receive zero sampling probability under $q^*$.}
+\label{tab:ci92-3lever}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Treatment Bundle $S$ & Contrast Coeff.\ $c_a(S)$ & $L^p$ Scale $s(S)$ & $|c_a(S)| s(S)$ & Optimal Allocation $q^*(S)$ \\
+\midrule
+$\emptyset$ & $0$ & $1.0$ & $0.00$ & $0.000$ \\
+$\{1\}$ & $+1/2$ & $1.0$ & $0.50$ & $1/6 \approx 0.167$ \\
+$\{2\}$ & $-1/2$ & $2.0$ & $1.00$ & $1/3 \approx 0.333$ \\
+$\{3\}$ & $0$ & $1.5$ & $0.00$ & $0.000$ \\
+$\{1, 2\}$ & $0$ & $2.5$ & $0.00$ & $0.000$ \\
+$\{1, 3\}$ & $+1/2$ & $1.0$ & $0.50$ & $1/6 \approx 0.167$ \\
+$\{2, 3\}$ & $-1/2$ & $2.0$ & $1.00$ & $1/3 \approx 0.333$ \\
+$\{1, 2, 3\}$ & $0$ & $3.0$ & $0.00$ & $0.000$ \\
+\midrule
+\textbf{Totals} & $\sum c_a(S) = 0$ & --- & $B(a, s) = 3.00$ & $\sum q^*(S) = 1.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ci92-3lever} reveals two subtle efficiency gains captured automatically by \code{optimal}: first, zero-coefficient bundles are pruned completely from the experimental design; second, bundles containing the noisier lever~$2$ ($s(\{2\}) = s(\{2,3\}) = 2.0$) receive twice the sampling allocation ($1/3$ vs.\ $1/6$) of lever~$1$ bundles, equalizing the normalized importance-weighted $L^p$ score scale across every sampled arm.
+
+\section{Discussion, Implications, and Open Directions}
+
+The exact cross-rate $\Theta\bigl((B(a, s)\, n^{-(p-1)/p})^2\bigr)$ resolves two standing practical tensions in experimental design for multi-lever causal attribution:
+\begin{enumerate}
+\item \textbf{Complete Factorization of Design Geometry and Tail Heaviness:} The combinatorial complexity of bundled treatments enters exclusively through the $\ell_1$ bundle budget $B(a, s) = \sum_S |c_a(S)| s(S)$, while heavy tails enter exclusively through the exponent $n^{-(p-1)/p}$ and truncation scale $t_n = n^{1/p}$. Neither phenomenon induces a super-multiplicative penalty on the other.
+\item \textbf{Adaptive Unknown-$p$ Estimation:} The truncated estimator \code{report} requires knowing the moment index $p$ to set $t_n = n^{1/p}$. Extending the formalization to adaptive median-of-means or Lepski-type threshold selection that achieves the same cross-rate without prior knowledge of $p$ (up to logarithmic factors) is an important open direction.
+\item \textbf{Simultaneous Attribution Across All $d$ Features:} When an analyst wishes to estimate the full vector $(\phi_1(v), \dots, \phi_d(v))$ simultaneously in $\ell_\infty$ or $\ell_2$ norm rather than a single contrast $a$, optimal multi-target bundle allocation must balance $d$ competing coefficient profiles $\{c_{e_i}\}_{i=1}^d$ via a saddle-point minimax design.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \code{CS-H-CI-0092} is machine-checked in Lean~4 in \code{proofs/CS-H-CI-0092.whole.lean} (380 lines, 22 declarations, commit \code{dae45f996e72}) targeting \code{Boundless.Curated.CS\_H\_CI\_0092.OpenProblem} via \code{theorem BR.solution}. Cloud verification passed with zero \code{sorry}s and only standard Lean~4 / Mathlib axioms; the comparator log is archived at \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52911849538}{GitHub Actions Run 52911849538}.
+
+\begin{table}[htbp]
+\centering
+\caption{Audit mapping between mathematical theorems in this report and verified Lean~4 declarations in \code{proofs/CS-H-CI-0092.whole.lean}.}
+\label{tab:ci92-audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Result & Lean~4 Declaration & Role in \code{BR.solution} \\
+\midrule
+Shapley linear contrast expansion & \code{Bundle.expand} & Component 1 of \code{OpenProblem} \\
+Minimax bundle allocation optimality & \code{Bundle.optimal} & Component 2 of \code{OpenProblem} \\
+Truncation scaling $t_n = n^{1/p}$ & \code{Bundle.tuning} & Balances variance and bias \\
+Normalized unit-$L^p$ score reduction & \code{Bundle.link}, \code{Bundle.risk} & Collapses $d$-dim design to 1D \\
+Truncated estimator MSE upper bound & \code{Bundle.upper} & Component 3 of \code{OpenProblem} \\
+Signed-spike two-point lower bound & \code{Bundle.twoSigns}, \code{Bundle.lower} & Component 4 of \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We acknowledge Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}) for the proof, solution, and community-contributed Lean~4 formalization of \code{CS-H-CI-0092}, assisted by OpenAI Codex. No external problem sponsor is registered for this problem. This technical report was compiled and verified by Boundless Research (\code{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

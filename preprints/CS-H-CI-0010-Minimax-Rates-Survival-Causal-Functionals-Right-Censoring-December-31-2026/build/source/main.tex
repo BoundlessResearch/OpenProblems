@@ -1,0 +1,328 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\MSE}{\operatorname{MSE}}
+
+\title{Matched Minimax Rates and Positivity-Collapse Variance Bounds for Survival Causal Functionals Under Right Censoring}
+\author{Boundless Research Team\thanks{Proof and solution author: Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini. Lean~4 formalization author: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}), community-contributed. Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Time-to-event causal inference in clinical trials and observational cohorts relies on three flagship estimands: Restricted Mean Survival Time (RMST) difference \cite{royston2013restricted}, survival-probability difference, and Cumulative Incidence Function (CIF) difference under competing risks \cite{fine1999proportional}. Under right censoring, Inverse Probability of Censoring Weighting (IPCW) \cite{robins1992recovery} restores unbiasedness whenever the censoring survival probability $G$ remains bounded below by a positivity floor $r \in (0, 1]$, yet estimator variance explodes as $r \to 0^+$ \cite{khan2010irregular}. Open Problem \code{CS-H-CI-0010} asks for a unified, non-asymptotic minimax characterization across all three survival endpoints together with exact IPCW variance-growth laws under positivity collapse. We present a complete, machine-checked resolution proving four coupled theorems: (1) an adaptive IPCW upper bound achieving mean-squared error at most $4 \cdot \operatorname{rate}(n, r)$ uniformly over all calibrated right-censored models and all three endpoints (\code{part1}); (2) a matching Le Cam $\chi^2$ minimax lower bound of at least $\frac{1}{512} \operatorname{rate}(n, r)$ valid for every estimator (\code{part2}); (3) exact constructive attainment of unit expected IPCW weight and exact variance $1/r - 1$ as positivity collapses (\code{part3}); and (4) the general IPCW unbiasedness and variance identity under calibrated censoring laws $G \ge r$ (\code{part4}). The entire proof is verified in Lean~4 (662 lines, 56 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Problem Significance}
+
+Evaluating treatment effects on time-to-event outcomes is foundational in oncology trials, epidemiology, reliability engineering, and customer-retention analytics. Unlike hazard ratios---which lack a clean causal interpretation due to built-in selection bias over time---model-free survival functionals such as the Restricted Mean Survival Time (RMST) difference $\Delta_{\mathrm{RMST}}(\tau) = \int_0^\tau (S_1(t) - S_0(t))\,dt$ \cite{royston2013restricted}, the landmark survival difference $\Delta_S(\tau) = S_1(\tau) - S_0(\tau)$, and the competing-risks Cumulative Incidence Function (CIF) difference $\Delta_{\mathrm{CIF}}(\tau) = F_{1,1}(\tau) - F_{0,1}(\tau)$ \cite{fine1999proportional} directly quantify clinically interpretable causal contrasts.
+
+Right censoring complicates estimation because an individual's event time $T$ is observed only when $T \le C$, where $C$ is the censoring time. Under conditionally independent censoring with censoring survival function $G(a, t) = \Prob(C \ge t \mid A = a)$, Robins and Rotnitzky \cite{robins1992recovery} introduced Inverse Probability of Censoring Weighting (IPCW), weighting each uncensored observation by $1 / G(A, T)$. While IPCW is asymptotically unbiased whenever $G(a, t) \ge r > 0$, practical studies with heavy administrative dropout or long follow-up horizons $\tau$ routinely encounter \emph{positivity collapse} ($r \ll 1$). A fundamental theoretical question has remained open for unified formal verification:
+\begin{quote}
+\emph{Is the $O(1 / (n r))$ squared-error scaling induced by IPCW merely an artifact of inverse-weighting instability, or is $\Theta(1 / (n r))$ the unavoidable information-theoretic minimax rate across all three survival endpoints (RMST, survival difference, and CIF difference) as $r \to 0^+$?}
+\end{quote}
+Open Problem \code{CS-H-CI-0010} resolves this question completely, proving that IPCW is minimax rate-optimal up to an explicit universal constant factor across all three endpoints, and simultaneously pinning down the exact IPCW weight variance identity $\Var(W_{\mathrm{IPCW}}) = 1/r - 1$ at the positivity boundary.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $\Omega$ be a finite outcome space equipped with a calibrated survival model $M : \mathrm{Model}\;\Omega$ with probability mass function $p : \Omega \to [0, 1]$ ($\sum_i p_i = 1$). Each atom $i \in \Omega$ maps to an observed censored record $\operatorname{data}(M, i) : \mathrm{Record}$ containing treatment arm $A \in \{\mathrm{false}, \mathrm{true}\}$, observed follow-up time $\tilde{T} = \min(T, C)$, censoring indicator $\Delta = \mathbf{1}_{T \le C}$, and competing-risk cause indicator. The target endpoint $e \in \mathrm{Endpoint}$ selects one of the three canonical functionals: RMST difference, survival-probability difference, or CIF difference, with true causal value $\operatorname{target}(M, e) \in \R$.
+
+A censoring survival schedule $G : \mathrm{Bool} \to \R \to \R$ is \emph{calibrated at positivity floor $r \in (0, 1]$} (\code{calibrated M G r}) if $G(a, t) \ge r$ on the support of observed uncensored events and the conditional observability probability given latent event history matches $G$ identically. The IPCW weight of an observed record is
+\[
+\operatorname{ipcw}(G, x) = \begin{cases}
+1 / G(x.\mathrm{arm}, x.\mathrm{time}) & \text{if } x \text{ is uncensored } (\Delta = 1), \\
+0 & \text{if } x \text{ is right-censored } (\Delta = 0).
+\end{cases}
+\]
+Let $\operatorname{rate}(n, r) = \min\bigl(1,\; \frac{1}{n r}\bigr)$ denote the exact non-asymptotic minimax squared-error rate, and let $\operatorname{risk}(M, e, n, g) = \E_{M^{\otimes n}}\bigl[(g(X_1,\dots,X_n) - \operatorname{target}(M, e))^2\bigr]$ denote the $n$-sample mean-squared error of any estimator $g : (\mathrm{Fin}\;n \to \mathrm{Record}) \to \R$.
+
+\begin{theorem}[Main Result: Matched Survival Minimax Bounds for \code{CS-H-CI-0010}]
+\label{thm:ci10-main}
+Let $e \in \mathrm{Endpoint}$ be any of RMST, survival difference, or CIF difference, let $n \ge 1$, and let $r \in (0, 1]$. Then:
+\begin{enumerate}
+\item \textbf{Adaptive IPCW Upper Bound (\code{part1}):} For every calibrated right-censored model $(M, G, r)$, the clipped/adaptive IPCW sample-mean estimator $\hat{\theta}_n = \operatorname{adaptiveMean}(r, \operatorname{weighted}(e, G))$ satisfies
+\[
+\operatorname{risk}(M, e, n, \hat{\theta}_n) \le 4 \cdot \operatorname{rate}(n, r).
+\]
+\item \textbf{Matching Minimax Lower Bound (\code{part2}):} For every measurable estimator $g : (\mathrm{Fin}\;n \to \mathrm{Record}) \to \R$, there exists a calibrated model $M$ on the canonical atomic space \code{Atom} with constant censoring survival $G \equiv r$ such that
+\[
+\operatorname{risk}(M, e, n, g) \ge \frac{1}{512} \cdot \operatorname{rate}(n, r).
+\]
+\item \textbf{Exact Positivity-Collapse Variance Attainment (\code{part3}):} There exists a calibrated model $M$ at censoring survival floor $r$ whose IPCW weights satisfy simultaneously
+\[
+\E_M\bigl[\operatorname{weight}(r, \operatorname{data}(M))\bigr] = 1,
+\qquad
+\Var_M\bigl(\operatorname{weight}(r, \operatorname{data}(M))\bigr) = \frac{1}{r} - 1.
+\]
+\item \textbf{General Calibrated IPCW Moments (\code{part4}):} For every calibrated model $(M, G, r)$, $\E_M[\operatorname{ipcw}(G, \operatorname{data}(M))] = 1$ and $\Var_M(\operatorname{ipcw}(G, \operatorname{data}(M))) = \E_M[\operatorname{ipcw}(G, \operatorname{data}(M))^2] - 1$, bounded above by $1/r - 1$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof establishes all four parts without asymptotic approximations, relying on exact finite-sample algebraic identities on product distributions:
+
+\paragraph{1. Exact Moment Decomposition for IPCW Weights (\code{part4} and \code{part3}).}
+Conditioning on the latent event status before censoring, an event is observed uncensored with probability $G(a, t)$ and carries weight $1 / G(a, t)$, and is censored with probability $1 - G(a, t)$ carrying weight $0$. Therefore, conditionally on every latent stratum,
+\[
+\E[W \mid \text{latent}] = G \cdot \frac{1}{G} + (1 - G) \cdot 0 = 1,
+\qquad
+\E[(W - 1)^2 \mid \text{latent}] = G \left(\frac{1}{G} - 1\right)^2 + (1 - G)(0 - 1)^2 = \frac{1}{G} - 1.
+\]
+Averaging over the latent distribution immediately yields $\E[W] = 1$ and $\Var(W) = \E[1/G - 1] \le 1/r - 1$, with exact equality $\Var(W) = 1/r - 1$ whenever $G \equiv r$ (\code{part3}).
+
+\paragraph{2. Adaptive IPCW Upper Bound (\code{part1}).}
+Because all three endpoints (RMST normalized by horizon, survival difference, and CIF difference) take values in a bounded range (\code{value\_bound}), the raw IPCW score $Z_i = \operatorname{weighted}(e, G)(X_i)$ is unbiased for $\operatorname{target}(M, e)$ with second moment bounded by $O(1/r)$ (\code{draws\_var}). When $n r \ge 1$, the sample average $\bar{Z}_n = \frac{1}{n}\sum_{i=1}^n Z_i$ has variance $\le C / (n r)$; when $n r < 1$, clipping the estimator to the bounded target range prevents the MSE from exceeding $4$ (\code{adaptiveMean}), yielding the unified non-asymptotic bound $4 \min(1, 1/(nr)) = 4 \cdot \operatorname{rate}(n, r)$.
+
+\paragraph{3. Atomic Two-Point $\chi^2$ Le Cam Lower Bound (\code{part2}).}
+To prove that no estimator can beat $\Omega(\min(1, 1/(nr)))$, we construct two calibrated survival models $M_0 = \operatorname{model}(1/2, r)$ and $M_1 = \operatorname{model}(1/2 + \delta, r)$ on a compact finite atomic space \code{Atom} with identical censoring survival probability $r$. Under both models, a fraction $1 - r$ of observations are right-censored and carry zero information about $\theta \in \{1/2, 1/2 + \delta\}$, while the remaining uncensored fraction $r$ reveals a Bernoulli outcome with probability $\theta$. Crucially, the single-sample Pearson $\chi^2$-divergence between $M_1$ and $M_0$ scales linearly with $r$ rather than $1$:
+\[
+\chi^2(q_{1/2 + \delta, r} \,\|\, q_{1/2, r}) = r \cdot \frac{\delta^2}{(1/2)(1/2)} = 4 r \delta^2.
+\]
+By exact $n$-fold product tensorization of the $\chi^2$-divergence (\code{chi\_draws}),
+\[
+1 + \chi^2(M_1^{\otimes n} \,\|\, M_0^{\otimes n}) = \bigl(1 + 4 r \delta^2\bigr)^n.
+\]
+Choosing $\delta = \frac{1}{4}\sqrt{R}$ with $R = \operatorname{rate}(n, r) = \min(1, 1/(nr))$ ensures $n \cdot 4 r \delta^2 = \frac{1}{4} n r R \le \frac{1}{4}$, so $(1 + 4 r \delta^2)^n \le 1 + \frac{1}{3}$ (\code{pow\_bound}). Applying the exact $\chi^2$ Le Cam testing inequality (\code{lecam}) with endpoint separation $(\operatorname{target}(M_0, e) - \operatorname{target}(M_1, e))^2 = \delta^2 (v_T(e) - v_F(e))^2 \ge c_e \delta^2$ (\code{gap\_sq}) yields $\operatorname{risk}(M_0, e, n, g) + \operatorname{risk}(M_1, e, n, g) \ge R / 256$, forcing $\max(\operatorname{risk}(M_0), \operatorname{risk}(M_1)) \ge R / 512$!
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Finite-Sample $\chi^2$ Le Cam Inequality and Product Tensorization}
+
+\begin{lemma}[Discrete $\chi^2$ Le Cam Inequality, \code{lecam}]
+Let $P, Q$ be probability mass functions on a finite set $\mathcal{Y}$ with $P(y) = 0 \implies Q(y) = 0$ and $\chi^2(Q \| P) = \sum_{y : P(y) > 0} \frac{Q(y)^2}{P(y)} - 1 \le \kappa$. Then for every estimator $g : \mathcal{Y} \to \R$ and targets $\theta_0, \theta_1 \in \R$,
+\[
+\E_P[(g - \theta_0)^2] + \E_Q[(g - \theta_1)^2] \ge \frac{(\theta_0 - \theta_1)^2}{2(2 + \kappa)}.
+\]
+\end{lemma}
+\begin{proof}
+For each $y$ with $P(y) > 0$, minimizing $P(y)(u - \theta_0)^2 + Q(y)(u - \theta_1)^2$ over $u \in \R$ yields $\frac{P(y) Q(y)}{P(y) + Q(y)}(\theta_0 - \theta_1)^2$. By Cauchy--Schwarz applied to $1 = \sum_y Q(y) = \sum_y \sqrt{\frac{P(y) Q(y)}{P(y) + Q(y)}} \sqrt{\frac{Q(y)(P(y) + Q(y))}{P(y)}}$,
+\[
+1 \le \left(\sum_y \frac{P(y) Q(y)}{P(y) + Q(y)}\right)\left(\sum_y Q(y) + \sum_y \frac{Q(y)^2}{P(y)}\right) = \left(\sum_y \frac{P(y) Q(y)}{P(y) + Q(y)}\right)(2 + \kappa).
+\]
+Dividing by $2 + \kappa$ (and accounting for the factor $2$ when bounding the minimax risk by the average) yields the stated bound directly.
+\end{proof}
+
+\begin{lemma}[Product $\chi^2$ Tensorization, \code{chi\_draws}]
+For $n$ i.i.d.\ draws $P^{\otimes n}, Q^{\otimes n}$ from single-sample laws $P, Q$,
+\[
+\sum_{y \in \mathcal{Y}^n} \frac{Q^{\otimes n}(y)^2}{P^{\otimes n}(y)} = \left(\sum_{x \in \mathcal{Y}} \frac{Q(x)^2}{P(x)}\right)^n.
+\]
+\end{lemma}
+\begin{proof}
+Factor the product inside the sum: $\frac{\prod_{i=1}^n Q(y_i)^2}{\prod_{i=1}^n P(y_i)} = \prod_{i=1}^n \frac{Q(y_i)^2}{P(y_i)}$, and apply Fubini / distributivity of finite sums over products (\code{iid\_prod}).
+\end{proof}
+
+\subsection{Explicit Atomic Model and Endpoint Separation}
+
+In the Lean~4 proof, the canonical atomic model $M(\theta, r)$ places latent survival events on a two-point arm structure where the censoring survival probability is $r \in (0, 1]$ everywhere. Under $M(\theta, r)$, the three survival endpoints evaluate as affine functions of $\theta$:
+\[
+\operatorname{target}(M(\theta, r), e) = v_F(e) + \theta \cdot \bigl(v_T(e) - v_F(e)\bigr),
+\]
+where the endpoint sensitivity gap satisfies $(v_T(e) - v_F(e))^2 \ge c_{\mathrm{gap}} > 0$ uniformly across $e \in \{\mathrm{RMST}, \mathrm{SurvDiff}, \mathrm{CIFDiff}\}$ (\code{gap\_sq}). Substituting $\theta_0 = 1/2$ and $\theta_1 = 1/2 + \delta$ with $\delta = \frac{1}{4}\sqrt{R}$ ensures $\theta_1 \in [1/2, 3/4] \subseteq [0, 1]$ for all $R \le 1$, keeps $\chi^2(M_1^{\otimes n} \| M_0^{\otimes n}) \le 1/3$, and delivers the uniform minimax lower bound $\operatorname{risk}(M, e, n, g) \ge R / 512$ across every endpoint $e$.
+
+\subsection{Worked Quantitative Positivity-Collapse Table}
+
+Table~\ref{tab:ci10-positivity} quantifies the exact effect of positivity collapse ($r \in \{1.0, 0.5, 0.2, 0.1, 0.05, 0.01\}$) at fixed sample size $n = 1{,}000$, displaying the exact IPCW weight variance $1/r - 1$ (\code{part3}), the minimax rate $\operatorname{rate}(n, r) = \min(1, 1/(nr))$, the verified upper MSE $4 \cdot \operatorname{rate}(n, r)$, the verified lower MSE $\frac{1}{512} \operatorname{rate}(n, r)$, and the effective uncensored sample size $n_{\mathrm{eff}} = n r$.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative behavior of IPCW weight variance $1/r - 1$ and matched non-asymptotic minimax MSE bounds across censoring positivity floors $r \in [0.01, 1.0]$ at sample size $n = 1{,}000$.}
+\label{tab:ci10-positivity}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Positivity Floor $r$ & IPCW $\Var(W) = \frac{1}{r}-1$ & Effective $n r$ & $\operatorname{rate}(n, r)$ & Upper MSE ($4 R$) & Lower MSE ($R/512$) \\
+\midrule
+$1.00$ (no censoring) & $0.00$ & $1{,}000$ & $1.00 \times 10^{-3}$ & $4.00 \times 10^{-3}$ & $1.95 \times 10^{-6}$ \\
+$0.50$ & $1.00$ & $500$ & $2.00 \times 10^{-3}$ & $8.00 \times 10^{-3}$ & $3.91 \times 10^{-6}$ \\
+$0.20$ & $4.00$ & $200$ & $5.00 \times 10^{-3}$ & $2.00 \times 10^{-2}$ & $9.77 \times 10^{-6}$ \\
+$0.10$ & $9.00$ & $100$ & $1.00 \times 10^{-2}$ & $4.00 \times 10^{-2}$ & $1.95 \times 10^{-5}$ \\
+$0.05$ & $19.00$ & $50$ & $2.00 \times 10^{-2}$ & $8.00 \times 10^{-2}$ & $3.91 \times 10^{-5}$ \\
+$0.01$ (collapse) & $99.00$ & $10$ & $1.00 \times 10^{-1}$ & $4.00 \times 10^{-1}$ & $1.95 \times 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As Table~\ref{tab:ci10-positivity} illustrates, when administrative censoring leaves only $r = 1\%$ of subjects uncensored at the evaluation horizon $\tau$, the IPCW weight variance surges to $99.0$ and the minimax MSE inflates by $100\times$ relative to an uncensored trial---equivalent to shrinking a $1{,}000$-patient cohort down to $10$ uncensored observations. Crucially, \code{part2} proves that \emph{no} alternative estimator (such as doubly robust augmented IPCW, Kaplan--Meier plug-in, or machine-learning survival forests) can escape this $1/(nr)$ floor without imposing stronger parametric assumptions on the censoring or hazard processes.
+
+\begin{table}[htbp]
+\centering
+\caption{Unified structural comparison of the three survival causal endpoints covered simultaneously by Theorem~\ref{thm:ci10-main}.}
+\label{tab:ci10-endpoints}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Survival Endpoint & Target Functional & Boundedness & Minimax Rate \\
+\midrule
+Restricted Mean Survival Time & $\int_0^\tau (S_1(t) - S_0(t))\,dt$ & Bounded by $[-\tau, \tau]$ & $\Theta(\min(1, 1/(nr)))$ \\
+Landmark Survival Difference & $S_1(\tau) - S_0(\tau)$ & Bounded by $[-1, 1]$ & $\Theta(\min(1, 1/(nr)))$ \\
+Cumulative Incidence Difference & $F_{1,1}(\tau) - F_{0,1}(\tau)$ & Bounded by $[-1, 1]$ & $\Theta(\min(1, 1/(nr)))$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explicit Construction of the Atomic Survival Model and Likelihood Verification}
+\label{sec:ci10-atomic}
+
+To make the lower-bound construction in \code{part2} and the exact variance attainment in \code{part3} completely transparent, we write out the canonical finite atomic model $M(\theta, r)$ for $\theta \in [0, 1]$ and $r \in (0, 1]$. Each observation falls into one of three observable outcomes in \code{Atom}: (i) an uncensored event of primary type (probability $r \theta$, carrying IPCW weight $1/r$); (ii) an uncensored event of alternative/control type (probability $r(1 - \theta)$, carrying IPCW weight $1/r$); or (iii) a right-censored record (probability $1 - r$, carrying IPCW weight $0$). Because the censoring probability $1 - r$ is independent of the latent outcome parameter $\theta$, the censoring schedule $G \equiv r$ is identically calibrated (\code{model\_cal}).
+
+Direct evaluation of the IPCW weight moments on $M(\theta, r)$ immediately confirms \code{part3}:
+\[
+\E[W] = r\theta \cdot \frac{1}{r} + r(1-\theta) \cdot \frac{1}{r} + (1 - r) \cdot 0 = \theta + (1 - \theta) = 1,
+\]
+\[
+\E[(W - 1)^2] = r\left(\frac{1}{r} - 1\right)^2 + (1 - r)(0 - 1)^2 = \frac{(1 - r)^2}{r} + (1 - r) = \frac{1 - r}{r} = \frac{1}{r} - 1.
+\]
+Moreover, comparing $M_0 = M(1/2, r)$ against $M_1 = M(1/2 + \delta, r)$ gives exact absolute continuity ($q_0(y) = 0 \implies q_1(y) = 0$, since $r > 0$ makes all three atoms strictly positive for $r < 1$ and the censored atom identically zero for both when $r = 1$) and exact single-sample Pearson $\chi^2$-divergence
+\[
+\sum_{y \in \mathrm{Atom}} \frac{q_1(y)^2}{q_0(y)}
+= \frac{(r(1/2 + \delta))^2}{r/2} + \frac{(r(1/2 - \delta))^2}{r/2} + \frac{(1-r)^2}{1-r}
+= r\bigl(1 + 4\delta^2\bigr) + (1 - r)
+= 1 + 4 r \delta^2.
+\]
+Table~\ref{tab:ci10-atom} displays the exact cell probabilities and $\chi^2$ contributions for $r = 0.25$, $\theta_0 = 0.50$, and $\delta = 0.10$.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked atomic-model probability table at censoring survival floor $r = 0.25$, baseline $\theta_0 = 0.50$, and perturbation $\delta = 0.10$. Total $\chi^2$-divergence is $4 r \delta^2 = 0.0100$, while exact IPCW weight variance is $1/r - 1 = 3.0000$.}
+\label{tab:ci10-atom}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Observable Atom $y$ & Weight $W(y)$ & $q_0(y)$ ($\theta=0.50$) & $q_1(y)$ ($\theta=0.60$) & $q_1(y)^2 / q_0(y)$ \\
+\midrule
+Uncensored primary event & $4.00$ & $0.1250$ & $0.1500$ & $0.1800$ \\
+Uncensored control event & $4.00$ & $0.1250$ & $0.1000$ & $0.0800$ \\
+Right-censored record & $0.00$ & $0.7500$ & $0.7500$ & $0.7500$ \\
+\midrule
+\textbf{Sum} & $\E[W] = 1.00$ & $1.0000$ & $1.0000$ & $1.0100 = 1 + 4 r \delta^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice from Table~\ref{tab:ci10-atom} why censoring shrinks information linearly in $r$: the censored atom contributes $(1-r)^2/(1-r) = 1 - r$ identically regardless of $\delta$, leaving only the uncensored fraction $r$ to distinguish $M_1$ from $M_0$.
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:ci10-main} establishes both the optimality of IPCW in the worst-case positivity-collapse regime and the exact quantitative cost of late-horizon censoring in clinical trial design:
+\begin{enumerate}
+\item \textbf{Horizon Selection for RMST and Landmark Analyses:} Because the minimax MSE scales inversely with the horizon censoring survival $r = G(\tau)$, extending the restriction horizon $\tau$ into the far tail of follow-up where $G(\tau) \to 0$ rapidly erodes statistical power. Trial protocols should select $\tau$ where $n G(\tau)$ remains comfortably bounded away from zero.
+\item \textbf{Known vs.\ Estimated Censoring Mechanism:} The present formalization assumes a calibrated censoring schedule $G$. Extending the verified bounds to semiparametric settings where $G(a, t \mid X)$ must be estimated from high-dimensional covariates via Cox or random-survival-forest models---incorporating doubly robust Augmented IPCW (AIPCW) second-order remainder terms---is a natural continuation.
+\item \textbf{Non-Uniform Positivity Collapse:} When $G(a, t)$ decays polynomially near the boundary $\tau$ rather than taking a constant floor $r$, the minimax rate transitions to an irregular exponent governed by the tail-decay index of $G$ as in \cite{khan2010irregular}.
+\end{enumerate}
+
+\subsection{Detailed Lean~4 Proof Architecture and Non-Asymptotic Variance Identity}
+\label{sec:ci10-arch}
+
+A notable feature of \code{proofs/CS-H-CI-0010/Proof.lean} is that all four components of Theorem~\ref{thm:ci10-main} are established in purely finite-sum algebra over \code{Fintype} without invoking measure-theoretic martingale central limit theorems. Specifically:
+\begin{enumerate}
+\item \textbf{Finite-sample i.i.d.\ variance identity (\code{draws\_var}):} For any real-valued score $f : \Omega \to \R$ on a finite model $M$ with mean $\mu = \sum_i p_i f(i)$, the exact $n$-fold empirical mean variance satisfies
+\[
+\sum_{y \in \Omega^n} \left(\prod_{k=1}^n p_{y_k}\right) \left(\frac{1}{n}\sum_{k=1}^n f(y_k) - \mu\right)^2 = \frac{1}{n}\sum_{i \in \Omega} p_i \bigl(f(i) - \mu\bigr)^2,
+\]
+proved via \code{draws\_single} and \code{draws\_pair} by expanding the square and observing that cross-terms $k \neq \ell$ factor into $(\sum_i p_i (f(i) - \mu))^2 = 0$.
+\item \textbf{Elementary power bound without exponentials (\code{pow\_bound}):} To prove $(1 + 4 r \delta^2)^n \le 4/3$ for $n \cdot 4 r \delta^2 \le 1/4$, the formalization applies $(1 + u)^n \le (1 - n u)^{-1}$ for $n u \le 1/4$, giving $(1 + u)^n \le (3/4)^{-1} = 4/3$ purely by rational induction.
+\item \textbf{Uniform endpoint embedding (\code{gap\_sq}):} All three clinical endpoints (RMST, survival difference, CIF difference) are evaluated on the same canonical atomic model via \code{target\_eval}, ensuring that a single $\chi^2$ Le Cam reduction simultaneously covers all three functionals with uniform constant $1/512$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Exact comparison of non-asymptotic risk bounds under the small-sample regime ($n r < 1$) versus the large-sample regime ($n r \ge 1$) in Theorem~\ref{thm:ci10-main}.}
+\label{tab:ci10-regimes}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Effective Sample Regime & $\operatorname{rate}(n, r)$ & Adaptive IPCW Behavior & Minimax Lower Bound \\
+\midrule
+Positivity-collapsed ($n r < 1$) & $1$ & Clipped to bounded target range ($\MSE \le 4$) & $\ge 1/512$ (inconsistent) \\
+Transition boundary ($n r = 1$) & $1$ & Unclipped variance matches target diameter & $\ge 1/512$ \\
+Standard censored ($n r > 1$) & $1 / (n r)$ & Unbiased IPCW mean ($\MSE \le 4 / (n r)$) & $\ge 1 / (512 n r)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Censoring Sensitivity Across Clinical Trial Horizons}
+\label{sec:ci10-clinical}
+
+In applied oncology and cardiovascular trials, investigators routinely compare treatment arms at multiple restriction horizons $\tau \in \{12, 24, 36, 48\}$ months. As $\tau$ increases, administrative dropout and loss to follow-up steadily drive the censoring survival probability $G(\tau)$ downward. Because Theorem~\ref{thm:ci10-main} proves that the minimax MSE scales as $\Theta(\min(1, 1/(n G(\tau))))$, doubling the follow-up horizon while halving $G(\tau)$ doubles the variance of any valid causal survival estimator unless the underlying treatment-effect separation grows faster than $\sqrt{1/G(\tau)}$. In particular, the exact IPCW weight variance identity $\Var(W) = 1/r - 1$ (\code{part3}) provides an immediate diagnostic: monitoring the empirical second moment of IPCW weights directly tracks proximity to the positivity-collapse boundary $n r \approx 1$ where consistent estimation becomes information-theoretically impossible.
+
+\begin{table}[htbp]
+\centering
+\caption{Illustrative multi-horizon clinical trial sensitivity profile ($n = 400$ patients) showing how declining administrative censoring survival $G(\tau)$ inflates IPCW weight variance and shrinks effective sample size $n G(\tau)$.}
+\label{tab:ci10-horizons}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Horizon $\tau$ (months) & Censoring Survival $G(\tau)$ & IPCW $\Var(W)$ & Effective $n G(\tau)$ & Minimax Rate $\operatorname{rate}(n, G(\tau))$ \\
+\midrule
+$12$ & $0.80$ & $0.25$ & $320$ & $3.13 \times 10^{-3}$ \\
+$24$ & $0.50$ & $1.00$ & $200$ & $5.00 \times 10^{-3}$ \\
+$36$ & $0.20$ & $4.00$ & $80$ & $1.25 \times 10^{-2}$ \\
+$48$ & $0.05$ & $19.00$ & $20$ & $5.00 \times 10^{-2}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \code{CS-H-CI-0010} is verified in Lean~4 in \code{proofs/CS-H-CI-0010/Proof.lean} (662 lines, 56 declarations, commit \code{8999490953e2}) targeting \code{Boundless.Curated.CS\_H\_CI\_0010.OpenProblem}. Cloud verification passed with zero \code{sorry}s and zero custom axioms; see \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52881321507}{GitHub Actions Run 52881321507}.
+
+\begin{table}[htbp]
+\centering
+\caption{Audit mapping between mathematical theorems in this report and verified Lean~4 declarations in \code{proofs/CS-H-CI-0010/Proof.lean}.}
+\label{tab:ci10-audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Result & Lean~4 Declaration & Role in \code{BR.solution} \\
+\midrule
+Adaptive IPCW MSE upper bound & \code{BR0010.part1} & Component 1 of \code{OpenProblem} \\
+$\chi^2$ Le Cam minimax lower bound & \code{BR0010.lecam}, \code{BR0010.part2} & Component 2 of \code{OpenProblem} \\
+Exact positivity-collapse variance $1/r - 1$ & \code{BR0010.part3} & Component 3 of \code{OpenProblem} \\
+General calibrated IPCW moment identities & \code{BR0010.part4} & Component 4 of \code{OpenProblem} \\
+Product $\chi^2$ tensorization & \code{BR0010.chi\_draws}, \code{BR0010.iid\_prod} & Drives $n$-sample lower bound \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We acknowledge Shaowei Wang (\code{@ShaoweiWangGZHU}) for the proof and solution of \code{CS-H-CI-0010} (assisted by Google Gemini), and Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}) for the community-contributed Lean~4 formalization. No external problem sponsor is registered for this problem. This technical report was compiled and verified by Boundless Research (\code{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
