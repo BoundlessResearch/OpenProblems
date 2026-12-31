@@ -10,11 +10,12 @@ Proposed by Subhash Khot (STOC 2002), the Unique Games Conjecture implies tight 
 
 From the source abstract (arXiv:1305.4581):
 
-> "In this paper, we disprove a conjecture of Goemans and Linial; namely, that every negative type metric embeds into $\ell_1$ with constant distortion."
+> "Surprisingly, our construction is inspired by the Unique Games Conjecture (UGC) of Khot, establishing a previously unsuspected connection between probabilistically checkable proof systems (PCPs) and the theory of metric embeddings. We first prove that the UGC implies a super-constant hardness result for the (non-uniform) Sparsest Cut problem."
 
 Indexed in `BoundlessResearch/Awesome-Open-Problem-Lists` under **Complexity Zoo / Wikipedia List of Unsolved Problems in Computer Science**.
 
 ## Sources
 
+- [On the power of unique 2-prover 1-round games](https://doi.org/10.1145/509907.510017) (Khot, STOC 2002)
 - [The Unique Games Conjecture, Integrality Gap for Cut Problems and Embeddability of Negative Type Metrics into $\ell_1$](https://arxiv.org/abs/1305.4581) (arXiv:1305.4581)
 - [Complexity Zoo / Wikipedia List of Unsolved Problems in Computer Science](https://en.wikipedia.org/wiki/List_of_unsolved_problems_in_computer_science)
