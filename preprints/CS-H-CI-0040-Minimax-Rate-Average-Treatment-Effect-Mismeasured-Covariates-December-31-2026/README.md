@@ -1,5 +1,7 @@
 # Minimax Estimation Rates and Non-Identification Obstructions for the Average Treatment Effect with Mismeasured Covariates and No Validation Data
 
+**DOI:** [10.5281/zenodo.25828397](https://doi.org/10.5281/zenodo.25828397)
+
 - **Problem ID**: `CS-H-CI-0040` (`whole`)
 - **Status**: `solved`
 - **Date**: December 31, 2026
@@ -19,6 +21,7 @@
   year        = {2026},
   month       = dec,
   note        = {OpenProblems Technical Report for CS-H-CI-0040 (whole); proof and Lean 4 formalization by Bin Huang (@benny108, ORCID 0009-0003-6759-8393)},
-  url         = {https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-H-CI-0040-Minimax-Rate-Average-Treatment-Effect-Mismeasured-Covariates-December-31-2026/article.pdf}
+  url = {https://doi.org/10.5281/zenodo.25828397},
+  doi = {10.5281/zenodo.25828397},
 }
 ```

@@ -1,5 +1,7 @@
 # Joint Theory of Propensity Trimming and Overlap Weighting Across Estimand Drift, Variance Frontier, and Honest Inference
 
+**DOI:** [10.5281/zenodo.25828410](https://doi.org/10.5281/zenodo.25828410)
+
 - **Problem ID**: `CS-H-CI-0056` (`whole`)
 - **Status**: `solved`
 - **Date**: December 31, 2026
@@ -19,6 +21,7 @@
   year        = {2026},
   month       = dec,
   note        = {OpenProblems Technical Report for CS-H-CI-0056 (whole); proof and Lean 4 formalization by Bin Huang (@benny108, ORCID 0009-0003-6759-8393)},
-  url         = {https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-H-CI-0056-Joint-Theory-Propensity-Trimming-Overlap-Weighting-December-31-2026/article.pdf}
+  url = {https://doi.org/10.5281/zenodo.25828410},
+  doi = {10.5281/zenodo.25828410},
 }
 ```
