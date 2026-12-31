@@ -1,1 +1,125 @@
-{"id": "CS-J-FAIR-0028", "legacy": ["fairness-op-d3-auditing-optimal-power"], "field": "fairness", "catalog": "Fair", "catalogName": "Algorithmic Fairness", "catalogKey": "OP-D3", "slug": "OP-D3-auditing-optimal-power", "title": "Optimal power of distribution-free fairness auditing", "shortTitle": "Optimal power of distribution-free", "status": "solved", "resolution": null, "statusRaw": "open", "confidence": "high", "value": "4", "summary": "Tight bounds on the optimal power and minimal sample size for distribution-free / anytime-valid audits of a fairness metric.", "statement": "Tight bounds on the optimal power and minimal sample size for distribution-free / anytime-valid audits of a fairness metric.", "known": "Chugg et al. give sequential nonparametric tests via betting (anytime-valid); DiCiccio et al. give permutation tests; Yan and Zhang give the optimal deterministic query complexity for actively estimating demographic parity. The optimal power and minimal sample size for distribution-free audits remain open.", "progress": null, "bounds": [], "yamlParsed": true, "origin": "Fair-OpenProblems-Catalog/problems/OP-D3-auditing-optimal-power", "difficulty": 3.5, "difficultySource": "estimate", "titleZh": null, "summaryZh": null, "lean": "proved", "valueNumber": 4, "readmeHtml": "<h1>Optimal power of distribution-free fairness auditing</h1>\n<p><strong>Catalog entry:</strong> OP-D3 · <strong>Status:</strong> open</p>\n<h2 id=\"question\">Question</h2>\n<p>Tight bounds on the optimal power and minimal sample size for distribution-free / anytime-valid audits of a fairness metric.</p>\n<h2 id=\"known-before\">What is known</h2>\n<p>Chugg et al. give sequential nonparametric tests via betting (anytime-valid); DiCiccio et al. give permutation tests; Yan and Zhang give the optimal deterministic query complexity for actively estimating demographic parity. The optimal power and minimal sample size for distribution-free audits remain open.</p>\n", "leanSources": {"Boundless.Problems.Curated.CS_J_FAIR_0028": "import Mathlib.MeasureTheory.Integral.Bochner.Basic\nimport Mathlib.MeasureTheory.Constructions.BorelSpace.Basic\n\n/-! CS-J-FAIR-0028, Fair OP-D3. Exact simultaneous power of anytime audits\nfor a directional gap between paired group scores.\nBin Huang (@benny108), assisted by OpenAI Codex. -/\nnoncomputable section\nnamespace Boundless.Curated.CS_J_FAIR_0028\nopen MeasureTheory\nabbrev UnitScore := Set.Icc (0 : ℝ) 1\nabbrev PairScore := UnitScore × UnitScore\nabbrev Profile := ℕ → UnitScore\nabbrev Hist (A : Type) (n : ℕ) := Fin n → A\nabbrev Rule (A : Type) := (n : ℕ) → Hist A n → ℝ\n\n-- Newest observation first. A rule gives the cumulative rejection probability.\ndef push {A : Type} {n : ℕ} (a : A) (x : Hist A n) : Hist A (n+1) := Fin.cons a x\ndef past {A : Type} {n : ℕ} (x : Hist A (n+1)) : Hist A n := fun i => x i.succ\ndef valid {A : Type} (r : Rule A) : Prop :=\n  (∀ n x, r n x ∈ Set.Icc (0 : ℝ) 1) ∧ ∀ n x a, r n x ≤ r (n+1) (push a x)\n\ndef z (x : PairScore) : ℝ := (1 + x.1.val - x.2.val) / 2\ndef mix (p a b : ℝ) : ℝ := (1-p)*a + p*b\n\n-- The two directions encode null upper and alternative lower bounds.\ndef cmp (upper : Bool) (a b : ℝ) : Prop := if upper then a ≤ b else b ≤ a\ndef payoff {n : ℕ} (f : Hist PairScore n → ℝ) : Prop :=\n  Measurable f ∧ ∀ x, f x ∈ Set.Icc (0 : ℝ) 1\n\n-- Conditional mean bounds in integral form. Equal payoffs impose the\n-- history marginal. Zero lower payoff tests the mean against past events.\ndef law (upper : Bool) (p : Profile) :\n    (n : ℕ) → Measure (Hist PairScore n) → Prop\n  | 0, μ => IsProbabilityMeasure μ\n  | n+1, μ => IsProbabilityMeasure μ ∧ ∃ ν, law upper p n ν ∧\n      ∀ f g : Hist PairScore n → ℝ, payoff f → payoff g → f ≤ g →\n        cmp upper (∫ x, mix (z (x 0)) (f (past x)) (g (past x)) ∂μ)\n          (mix (p n).val (∫ y, f y ∂ν) (∫ y, g y ∂ν))\n\n-- The target may specify different power requirements at every deadline\n-- and every alternative profile, all for the same audit.\ndef attainable (p : Profile) (α : ℝ) (target : ℕ → Profile → ℝ) : Prop :=\n  ∃ r : Rule PairScore, valid r ∧ (∀ n, Measurable (r n)) ∧\n    (∀ n μ, law true p n μ → (∫ x, r n x ∂μ) ≤ α) ∧\n    ∀ n q, p ≤ q → ∀ μ, law false q n μ → target n q ≤ ∫ x, r n x ∂μ\n\n-- Binary reference experiment with independent, possibly unequal rates.\ndef coin (p : Profile) : (n : ℕ) → (Hist Bool n → ℝ) → ℝ\n  | 0, f => f Fin.elim0\n  | n+1, f => mix (p n).val\n      (coin p n fun x => f (push false x)) (coin p n fun x => f (push true x))\n\ndef binary (p : Profile) (α : ℝ) (target : ℕ → Profile → ℝ) : Prop :=\n  ∃ r : Rule Bool, valid r ∧ (∀ n, coin p n (r n) ≤ α) ∧\n    ∀ n q, p ≤ q → target n q ≤ coin q n (r n)\n\n-- For a specified power β, the least feasible n is the sample requirement.\ndef deadline (p q : Profile) (α β : ℝ) (n : ℕ) : Prop :=\n  ∃ r : Rule PairScore, valid r ∧ (∀ i, Measurable (r i)) ∧\n    (∀ i μ, law true p i μ → (∫ x, r i x ∂μ) ≤ α) ∧\n    ∀ μ, law false q n μ → β ≤ ∫ x, r n x ∂μ\n\ndef finiteTest (p q : Profile) (α β : ℝ) (n : ℕ) : Prop :=\n  ∃ f : Hist Bool n → ℝ, (∀ x, f x ∈ Set.Icc (0 : ℝ) 1) ∧\n    coin p n f ≤ α ∧ β ≤ coin q n f\n\ndef OpenProblem : Prop :=\n  ∀ p : Profile, ∀ α ∈ Set.Icc (0 : ℝ) 1,\n    (∀ target : ℕ → Profile → ℝ, attainable p α target ↔ binary p α target) ∧\n    (∀ q : Profile, p ≤ q → ∀ β : ℝ, ∀ n : ℕ,\n      deadline p q α β n ↔ finiteTest p q α β n)\n\nend Boundless.Curated.CS_J_FAIR_0028\n"}, "targets": {"whole": "Boundless.Curated.CS_J_FAIR_0028.OpenProblem"}, "review": "confirmed", "flags": [], "lifecycle": {"state": "proved", "curated": "open"}, "literature": [], "results": [], "skeletons": {"whole": "import Boundless.Problems.Curated.CS_J_FAIR_0028\n\ntheorem BR.solution : Boundless.Curated.CS_J_FAIR_0028.OpenProblem := by\n  sorry\n"}, "points": {"formalize": 37, "whole": 180}, "proofs": [{"track": "whole", "file": "proofs/CS-J-FAIR-0028.whole.lean", "kind": "proof", "handle": "benny108", "agent": "Codex", "model": "", "commit": "4ab51ae9d20b4d657f1b2013c64339292c177e47", "date": "2026-12-30", "disproof": false, "authors": [{"handle": "benny108", "affiliations": []}], "comparatorUrl": "https://github.com/BoundlessResearch/OpenProblems/actions/runs/52680073141", "preprint": "preprints/CS-J-FAIR-0028-Optimal-Power-Distribution-Free-Fairness-Auditing-December-31-2026/article.pdf"}], "ledger": {"upper": [{"side": "upper", "expr": "distribution-free $n=(\\zeta_{1-\\alpha}+\\zeta_{1-\\beta})^2/(2\\tau^2)$; allocation $n_a\\propto\\sigma_a$", "evidence": "P", "verdict": "verified", "origin": "literature", "regime": "all eps", "model": "two binomial samples, distribution-free", "tight": true}], "lower": [{"side": "lower", "expr": "distribution-free $n=(\\zeta_{1-\\alpha}+\\zeta_{1-\\beta})^2/(2\\tau^2)$; allocation $n_a\\propto\\sigma_a$", "evidence": "P", "verdict": "verified", "origin": "literature", "regime": "all eps", "model": "two binomial samples, distribution-free", "tight": true}], "results": [], "certificates": [], "records": []}, "gap": "gap", "row": {"g": "gap", "nb": {"u": 1, "l": 1}, "d": 3.5, "key": "OP-D3"}, "formal": {"module": "Boundless.Problems.Curated.CS_J_FAIR_0028", "targets": {"whole": "Boundless.Curated.CS_J_FAIR_0028.OpenProblem"}, "review": "confirmed", "authors": ["benny108"]}}
+{
+  "id": "CS-J-FAIR-0028",
+  "legacy": [
+    "fairness-op-d3-auditing-optimal-power"
+  ],
+  "field": "fairness",
+  "catalog": "Fair",
+  "catalogName": "Algorithmic Fairness",
+  "catalogKey": "OP-D3",
+  "slug": "OP-D3-auditing-optimal-power",
+  "title": "Optimal power of distribution-free fairness auditing",
+  "shortTitle": "Optimal power of distribution-free",
+  "status": "solved",
+  "resolution": null,
+  "statusRaw": "open",
+  "confidence": "high",
+  "value": "4",
+  "summary": "Tight bounds on the optimal power and minimal sample size for distribution-free / anytime-valid audits of a fairness metric.",
+  "statement": "Tight bounds on the optimal power and minimal sample size for distribution-free / anytime-valid audits of a fairness metric.",
+  "known": "Chugg et al. give sequential nonparametric tests via betting (anytime-valid); DiCiccio et al. give permutation tests; Yan and Zhang give the optimal deterministic query complexity for actively estimating demographic parity. The optimal power and minimal sample size for distribution-free audits remain open.",
+  "progress": null,
+  "bounds": [],
+  "yamlParsed": true,
+  "origin": "Fair-OpenProblems-Catalog/problems/OP-D3-auditing-optimal-power",
+  "difficulty": 3.5,
+  "difficultySource": "estimate",
+  "titleZh": null,
+  "summaryZh": null,
+  "lean": "proved",
+  "valueNumber": 4,
+  "readmeHtml": "<h1>Optimal power of distribution-free fairness auditing</h1>\n<p><strong>Catalog entry:</strong> OP-D3 · <strong>Status:</strong> open</p>\n<h2 id=\"question\">Question</h2>\n<p>Tight bounds on the optimal power and minimal sample size for distribution-free / anytime-valid audits of a fairness metric.</p>\n<h2 id=\"known-before\">What is known</h2>\n<p>Chugg et al. give sequential nonparametric tests via betting (anytime-valid); DiCiccio et al. give permutation tests; Yan and Zhang give the optimal deterministic query complexity for actively estimating demographic parity. The optimal power and minimal sample size for distribution-free audits remain open.</p>\n",
+  "leanSources": {
+    "Boundless.Problems.Curated.CS_J_FAIR_0028": "import Mathlib.MeasureTheory.Integral.Bochner.Basic\nimport Mathlib.MeasureTheory.Constructions.BorelSpace.Basic\n\n/-! CS-J-FAIR-0028, Fair OP-D3. Exact simultaneous power of anytime audits\nfor a directional gap between paired group scores.\nBin Huang (@benny108), assisted by OpenAI Codex. -/\nnoncomputable section\nnamespace Boundless.Curated.CS_J_FAIR_0028\nopen MeasureTheory\nabbrev UnitScore := Set.Icc (0 : ℝ) 1\nabbrev PairScore := UnitScore × UnitScore\nabbrev Profile := ℕ → UnitScore\nabbrev Hist (A : Type) (n : ℕ) := Fin n → A\nabbrev Rule (A : Type) := (n : ℕ) → Hist A n → ℝ\n\n-- Newest observation first. A rule gives the cumulative rejection probability.\ndef push {A : Type} {n : ℕ} (a : A) (x : Hist A n) : Hist A (n+1) := Fin.cons a x\ndef past {A : Type} {n : ℕ} (x : Hist A (n+1)) : Hist A n := fun i => x i.succ\ndef valid {A : Type} (r : Rule A) : Prop :=\n  (∀ n x, r n x ∈ Set.Icc (0 : ℝ) 1) ∧ ∀ n x a, r n x ≤ r (n+1) (push a x)\n\ndef z (x : PairScore) : ℝ := (1 + x.1.val - x.2.val) / 2\ndef mix (p a b : ℝ) : ℝ := (1-p)*a + p*b\n\n-- The two directions encode null upper and alternative lower bounds.\ndef cmp (upper : Bool) (a b : ℝ) : Prop := if upper then a ≤ b else b ≤ a\ndef payoff {n : ℕ} (f : Hist PairScore n → ℝ) : Prop :=\n  Measurable f ∧ ∀ x, f x ∈ Set.Icc (0 : ℝ) 1\n\n-- Conditional mean bounds in integral form. Equal payoffs impose the\n-- history marginal. Zero lower payoff tests the mean against past events.\ndef law (upper : Bool) (p : Profile) :\n    (n : ℕ) → Measure (Hist PairScore n) → Prop\n  | 0, μ => IsProbabilityMeasure μ\n  | n+1, μ => IsProbabilityMeasure μ ∧ ∃ ν, law upper p n ν ∧\n      ∀ f g : Hist PairScore n → ℝ, payoff f → payoff g → f ≤ g →\n        cmp upper (∫ x, mix (z (x 0)) (f (past x)) (g (past x)) ∂μ)\n          (mix (p n).val (∫ y, f y ∂ν) (∫ y, g y ∂ν))\n\n-- The target may specify different power requirements at every deadline\n-- and every alternative profile, all for the same audit.\ndef attainable (p : Profile) (α : ℝ) (target : ℕ → Profile → ℝ) : Prop :=\n  ∃ r : Rule PairScore, valid r ∧ (∀ n, Measurable (r n)) ∧\n    (∀ n μ, law true p n μ → (∫ x, r n x ∂μ) ≤ α) ∧\n    ∀ n q, p ≤ q → ∀ μ, law false q n μ → target n q ≤ ∫ x, r n x ∂μ\n\n-- Binary reference experiment with independent, possibly unequal rates.\ndef coin (p : Profile) : (n : ℕ) → (Hist Bool n → ℝ) → ℝ\n  | 0, f => f Fin.elim0\n  | n+1, f => mix (p n).val\n      (coin p n fun x => f (push false x)) (coin p n fun x => f (push true x))\n\ndef binary (p : Profile) (α : ℝ) (target : ℕ → Profile → ℝ) : Prop :=\n  ∃ r : Rule Bool, valid r ∧ (∀ n, coin p n (r n) ≤ α) ∧\n    ∀ n q, p ≤ q → target n q ≤ coin q n (r n)\n\n-- For a specified power β, the least feasible n is the sample requirement.\ndef deadline (p q : Profile) (α β : ℝ) (n : ℕ) : Prop :=\n  ∃ r : Rule PairScore, valid r ∧ (∀ i, Measurable (r i)) ∧\n    (∀ i μ, law true p i μ → (∫ x, r i x ∂μ) ≤ α) ∧\n    ∀ μ, law false q n μ → β ≤ ∫ x, r n x ∂μ\n\ndef finiteTest (p q : Profile) (α β : ℝ) (n : ℕ) : Prop :=\n  ∃ f : Hist Bool n → ℝ, (∀ x, f x ∈ Set.Icc (0 : ℝ) 1) ∧\n    coin p n f ≤ α ∧ β ≤ coin q n f\n\ndef OpenProblem : Prop :=\n  ∀ p : Profile, ∀ α ∈ Set.Icc (0 : ℝ) 1,\n    (∀ target : ℕ → Profile → ℝ, attainable p α target ↔ binary p α target) ∧\n    (∀ q : Profile, p ≤ q → ∀ β : ℝ, ∀ n : ℕ,\n      deadline p q α β n ↔ finiteTest p q α β n)\n\nend Boundless.Curated.CS_J_FAIR_0028\n"
+  },
+  "targets": {
+    "whole": "Boundless.Curated.CS_J_FAIR_0028.OpenProblem"
+  },
+  "review": "confirmed",
+  "flags": [],
+  "lifecycle": {
+    "state": "proved",
+    "curated": "open"
+  },
+  "literature": [],
+  "results": [],
+  "skeletons": {
+    "whole": "import Boundless.Problems.Curated.CS_J_FAIR_0028\n\ntheorem BR.solution : Boundless.Curated.CS_J_FAIR_0028.OpenProblem := by\n  sorry\n"
+  },
+  "points": {
+    "formalize": 37,
+    "whole": 180
+  },
+  "proofs": [
+    {
+      "track": "whole",
+      "file": "proofs/CS-J-FAIR-0028.whole.lean",
+      "kind": "proof",
+      "handle": "benny108",
+      "agent": "Codex",
+      "model": "",
+      "commit": "4ab51ae9d20b4d657f1b2013c64339292c177e47",
+      "date": "2026-12-30",
+      "disproof": false,
+      "authors": [
+        {
+          "handle": "benny108",
+          "affiliations": []
+        }
+      ],
+      "comparatorUrl": "https://github.com/BoundlessResearch/OpenProblems/actions/runs/52680073141",
+      "preprint": "preprints/CS-J-FAIR-0028-Optimal-Power-Distribution-Free-Fairness-Auditing-December-31-2026/article.pdf",
+      "doi": "10.5281/zenodo.25836542",
+      "zenodoUrl": "https://doi.org/10.5281/zenodo.25836542"
+    }
+  ],
+  "ledger": {
+    "upper": [
+      {
+        "side": "upper",
+        "expr": "distribution-free $n=(\\zeta_{1-\\alpha}+\\zeta_{1-\\beta})^2/(2\\tau^2)$; allocation $n_a\\propto\\sigma_a$",
+        "evidence": "P",
+        "verdict": "verified",
+        "origin": "literature",
+        "regime": "all eps",
+        "model": "two binomial samples, distribution-free",
+        "tight": true
+      }
+    ],
+    "lower": [
+      {
+        "side": "lower",
+        "expr": "distribution-free $n=(\\zeta_{1-\\alpha}+\\zeta_{1-\\beta})^2/(2\\tau^2)$; allocation $n_a\\propto\\sigma_a$",
+        "evidence": "P",
+        "verdict": "verified",
+        "origin": "literature",
+        "regime": "all eps",
+        "model": "two binomial samples, distribution-free",
+        "tight": true
+      }
+    ],
+    "results": [],
+    "certificates": [],
+    "records": []
+  },
+  "gap": "gap",
+  "row": {
+    "g": "gap",
+    "nb": {
+      "u": 1,
+      "l": 1
+    },
+    "d": 3.5,
+    "key": "OP-D3"
+  },
+  "formal": {
+    "module": "Boundless.Problems.Curated.CS_J_FAIR_0028",
+    "targets": {
+      "whole": "Boundless.Curated.CS_J_FAIR_0028.OpenProblem"
+    },
+    "review": "confirmed",
+    "authors": [
+      "benny108"
+    ]
+  }
+}
