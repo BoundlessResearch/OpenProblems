@@ -1,0 +1,490 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\Obs}{\mathrm{Obs}}
+\newcommand{\Law}{\mathrm{Law}}
+\newcommand{\mass}{\mathrm{mass}}
+\newcommand{\freq}{\mathrm{freq}}
+\newcommand{\discord}{\mathrm{discord}}
+\newcommand{\benefit}{\mathrm{benefit}}
+\newcommand{\allows}{\mathrm{allows}}
+\newcommand{\effects}{\mathrm{effects}}
+\newcommand{\extreme}{\mathrm{extreme}}
+\newcommand{\edge}{\mathrm{edge}}
+\newcommand{\spread}{\mathrm{spread}}
+\newcommand{\design}{\mathrm{design}}
+\newcommand{\rate}{\mathrm{rate}}
+\newcommand{\risk}{\mathrm{risk}}
+\newcommand{\uniform}{\mathrm{uniform}}
+
+\title{Sharp Partial-Identification Bounds, Contraction, and Minimax Estimation Rates Under Confounded Outcome-Dependent Sampling}
+\author{Boundless Research Team\thanks{Proof and solution author: Bin Huang (\texttt{@benny108}), community-contributed. Lean~4 formalization author: Bin Huang (\texttt{@benny108}). Disclosed AI and computational tools: OpenAI Codex. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a community-verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In observational epidemiology and econometrics, researchers frequently face both unmeasured treatment confounding and outcome-dependent selection (such as case-control or registry sampling) without access to an instrumental variable. Building on the partial-identification framework of Gabriel, Sachs, and Sj\"olander (2021), we establish a complete, formally verified characterization of sharp causal risk difference bounds, their exact contraction with the known sampling fraction $r \in (0, 1]$, and the matching finite-sample minimax mean-squared error (MSE) rates for estimating the bound endpoints. Under two canonical selection regimes---pure outcome-dependent selection ($s = \mathrm{true}$) and arbitrary latent selection ($s = \mathrm{false}$)---we prove that the identified set of causal risk differences equals the closed interval $[\edge(s, r, p, \mathrm{false}),\, \edge(s, r, p, \mathrm{true})]$ of exact width $1 + (1 - r)\,\spread(s, p)$, which shrinks linearly in $r$ down to the classical Manski no-selection width of $1$ at $r = 1$. Second, for $n$ independent and identically distributed sampled observations drawn from any law $p$ whose outcome marginals are bounded below by $\kappa \in (0, \frac{1}{2}]$, we prove that the minimax uniform endpoint MSE is governed up to universal constants by $\rate(n, s, r, \kappa) = \frac{r^2}{n} + \mathbf{1}_{s}\,(1 - r)^2 \min\!\bigl(1, \frac{1}{n\kappa}\bigr)$: the plug-in empirical endpoint estimator achieves uniform MSE at most $8\,\rate(n, s, r, \kappa)$, while every estimator incurs uniform MSE at least $\frac{1}{5120}\,\rate(n, s, r, \kappa)$. The entire proof is machine-checked in Lean~4 using Mathlib with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+Causal inference from observational data is routinely compromised by two simultaneous biases: \emph{unmeasured confounding} between treatment assignment $X$ and potential outcomes $(Y(0), Y(1))$, and \emph{selection bias} induced by observing only a subset $S = 1$ of the target population \cite{manski1990nonparametric,hernan2004structural,bareinboim2014recovering}. When selection depends on the outcome $Y$---the hallmark of hospital registries, case-control designs, and retrospective clinical cohorts---conditioning on $S = 1$ distorts both marginal outcome rates and treatment--outcome associations. Without an instrumental variable or external unconfoundedness assumption, the causal risk difference
+\[
+  \theta \;=\; \Prb(Y(1) = 1) - \Prb(Y(0) = 1)
+\]
+is not point-identified; instead, it is \emph{partially identified}, meaning that the observed distribution of $(X, Y) \mid S = 1$ together with structural knowledge such as the overall sampling probability $r = \Prb(S = 1) \in (0, 1]$ pins down a sharp identified interval $[L, U] \subseteq [-1, 1]$.
+
+Gabriel, Sachs, and Sj\"olander \cite{gabriel2021causal} (hereafter GSS21) derived symbolic partial-identification bounds for the causal risk difference under outcome-dependent sampling with unmeasured confounding. However, three fundamental questions---formalized as Boundless Research Open Problem \texttt{CS-H-CI-0097}---remained to be unified into a single rigorous, finite-sample mathematical theory:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Exact Sharpness Across Selection Regimes:} Are the closed-form lower and upper endpoints strictly sharp (every point in $[L, U]$ is attained by a valid joint counterfactual-and-selection law, and no point outside $[L, U]$ is attainable) under both \emph{pure outcome-dependent selection} ($S \perp\!\!\!\perp (X, Y(0), Y(1)) \mid Y$) and \emph{arbitrary latent selection} ($S$ unrestricted)?
+  \item \textbf{Exact Contraction Geometry:} How precisely does the width $U - L$ contract as the sampling fraction $r$ increases toward $1$, and what observed functional governs the rate of contraction?
+  \item \textbf{Minimax Finite-Sample Estimation Rate of the Endpoints:} Because the sharp endpoints under pure outcome-dependent selection involve $\min/\max$ of conditional treatment--outcome discordance frequencies $p(y, \mathrm{true}) / \mass(p, y)$, they are non-smooth functionals that can suffer inflated variance when one outcome class is rare ($\mass(p, y) \approx \kappa \ll 1$). What is the exact finite-sample minimax mean-squared error (MSE) for estimating the sharp endpoints uniformly over laws with minimum outcome mass $\kappa$, and does the simple plug-in estimator achieve it?
+\end{enumerate}
+
+\subsection{Summary of Main Results}
+
+The formally verified solution by Bin Huang (\texttt{@benny108}) answers all three questions completely:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Sharp Identified Interval (\Cref{thm:main}(1)).} Encoding each sampled unit by $o = (y, d) \in \mathrm{Bool} \times \mathrm{Bool}$, where $y$ is the observed binary outcome and $d = \1[X \ne Y]$ records treatment--outcome disagreement (discordance), the sharp identified set of causal risk differences is exactly $[\edge(s, r, p, \mathrm{false}),\, \edge(s, r, p, \mathrm{true})]$, where
+  \[
+    \edge(s, r, p, k) \;=\; \1[k = \mathrm{true}] - \Bigl(r\,\discord(p) + (1 - r)\,\extreme(s, p, k)\Bigr),
+  \]
+  with $\extreme(\mathrm{true}, p, \mathrm{true}) = \min(\freq(p,0), \freq(p,1))$, $\extreme(\mathrm{true}, p, \mathrm{false}) = \max(\freq(p,0), \freq(p,1))$, $\extreme(\mathrm{false}, p, \mathrm{true}) = 0$, and $\extreme(\mathrm{false}, p, \mathrm{false}) = 1$.
+  \item \textbf{Exact Linear Contraction (\Cref{thm:main}(1)).} The interval width satisfies the exact identity
+  \[
+    \edge(s, r, p, \mathrm{true}) - \edge(s, r, p, \mathrm{false}) \;=\; 1 + (1 - r)\,\spread(s, p),
+  \]
+  where $\spread(\mathrm{true}, p) = |\freq(p, 0) - \freq(p, 1)| \in [0, 1]$ and $\spread(\mathrm{false}, p) = 1$. Thus the width lies in $[1, 2]$, shrinks strictly linearly with $r$ whenever $\spread(s, p) > 0$, and collapses to the classical Manski width of $1$ at $r = 1$. Notably, under pure outcome-dependent selection, if $\freq(p, 0) = \freq(p, 1)$, the unsampled stratum adds \emph{zero} extra width even for arbitrarily small $r > 0$.
+  \item \textbf{Matching Minimax Endpoint MSE Rates (\Cref{thm:main}(2)).} Over the class $\design(p, \kappa)$ of observed laws with $\mass(p, y) \ge \kappa$ for both $y \in \mathrm{Bool}$, the minimax uniform MSE for estimating either endpoint from $n$ i.i.d.\ samples is pinned down to within a universal constant factor by
+  \[
+    \rate(n, s, r, \kappa) \;=\; \frac{r^2}{n} + \begin{cases} (1 - r)^2 \min\!\left(1,\, \dfrac{1}{n\kappa}\right) & \text{if } s = \mathrm{true}, \\[8pt] 0 & \text{if } s = \mathrm{false}. \end{cases}
+  \]
+  Specifically, the empirical plug-in estimator achieves uniform MSE at most $8\,\rate(n, s, r, \kappa)$ for all $n \ge 1$, $r \in (0, 1]$, $\kappa \in (0, \frac{1}{2}]$, and $s \in \mathrm{Bool}$, while every estimator has worst-case MSE at least $\frac{1}{5120}\,\rate(n, s, r, \kappa)$.
+\end{itemize}
+
+\section{Formal Setting, Notation, and Main Result}
+
+We follow the exact notation and definitions of \texttt{Boundless.Curated.CS\_H\_CI\_0097} over $\R$.
+
+\subsection{Observed Law, Counterfactual Completions, and Selection Regimes}
+
+Let $\Obs = \mathrm{Bool} \times \mathrm{Bool}$ and $\Law = \Obs \to \R$. A function $p \in \Law$ is a probability law ($\mathrm{prob}(p)$) if $p(o) \ge 0$ for all $o \in \Obs$ and $\sum_{o \in \Obs} p(o) = 1$. For a sampled unit $o = (y, d) \in \Obs$:
+\begin{itemize}[leftmargin=1.5em]
+  \item $y \in \mathrm{Bool}$ denotes the observed binary outcome $Y$;
+  \item $d \in \mathrm{Bool}$ denotes treatment--outcome \emph{disagreement} ($X \ne Y$). Thus $(y, \mathrm{false})$ corresponds to $(Y=y, X=y)$ and $(y, \mathrm{true})$ corresponds to $(Y=y, X=\neg y)$.
+\end{itemize}
+
+\begin{definition}[Marginals, Conditional Discordance, and Design Regularity]
+For $p \in \Law$ and $y \in \mathrm{Bool}$, define:
+\begin{align*}
+  \mass(p, y) &\;=\; p(y, \mathrm{true}) + p(y, \mathrm{false}), \\
+  \freq(p, y) &\;=\; \frac{p(y, \mathrm{true})}{\mass(p, y)}, \\
+  \discord(p) &\;=\; p(\mathrm{false}, \mathrm{true}) + p(\mathrm{true}, \mathrm{true}).
+\end{align*}
+For $\kappa > 0$, we say $p$ satisfies the \emph{minimum-mass design condition} $\design(p, \kappa)$ if $\mathrm{prob}(p)$ and $\kappa \le \mass(p, y)$ for both $y \in \mathrm{Bool}$.
+\end{definition}
+
+Why is the disagreement encoding $o = (y, d)$ so clean? Consider a unit's unobserved counterfactual outcome $Y(\neg X)$. Define the \emph{completion probability} $u(o) \in [0, 1]$ to be $\Prb(Y(1) = 1 \mid X = 0, Y = y)$ when $X = 0$, and $\Prb(Y(0) = 0 \mid X = 1, Y = y)$ when $X = 1$. A direct algebraic check over the four $(X, Y)$ cells shows that the conditional causal risk difference inside a stratum with observed law $p$ and completion function $u : \Obs \to [0, 1]$ is given identically by the \emph{benefit functional}:
+\begin{equation}\label{eq:benefit}
+  \benefit(p, u) \;=\; \sum_{o \in \Obs} p(o)\,u(o) - \discord(p).
+\end{equation}
+Indeed, when $(X, Y) = (1, 1)$ ($o = (\mathrm{true}, \mathrm{false})$), $Y(1) - Y(0) = 1 - Y(0) = u(o)$; when $(X, Y) = (0, 0)$ ($o = (\mathrm{false}, \mathrm{false})$), $Y(1) - Y(0) = Y(1) = u(o)$; when $(X, Y) = (1, 0)$ ($o = (\mathrm{false}, \mathrm{true})$), $Y(1) - Y(0) = -Y(0) = u(o) - 1$; and when $(X, Y) = (0, 1)$ ($o = (\mathrm{true}, \mathrm{true})$), $Y(1) - Y(0) = Y(1) - 1 = u(o) - 1$. Summing weighted by $p(o)$ produces \eqref{eq:benefit} exactly.
+
+\begin{definition}[Admissible Unsampled Laws and Identified Set]
+Let $p \in \Law$ be the observed law conditional on $S = 1$, and let $q \in \Law$ represent the unobserved law conditional on $S = 0$, with completion functions $u, v \in \Law$ on $S = 1$ and $S = 0$, respectively. For $s \in \mathrm{Bool}$ (where $s = \mathrm{true}$ denotes \emph{pure outcome-dependent selection} and $s = \mathrm{false}$ denotes \emph{latent selection}), we write $\allows(s, p, q, u, v)$ if:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\mathrm{prob}(q)$, and $u(o), v(o) \in [0, 1]$ for all $o \in \Obs$;
+  \item when $s = \mathrm{true}$, selection depends only on $Y$, which implies (i) the conditional law of $D$ given $Y$ is invariant across $S = 0$ and $S = 1$, i.e., $q(y, \mathrm{true}) = \mass(q, y)\,\freq(p, y)$ for both $y \in \mathrm{Bool}$, and (ii) the counterfactual completion law given $(Y, D)$ is invariant, i.e., $u = v$.
+\end{enumerate}
+For a known sampling probability $r \in (0, 1]$, the \emph{identified set of causal risk differences} is
+\[
+  \effects(s, r, p) \;=\; \bigl\{\, t \in \R \;\big|\; \exists\, q, u, v,\; \allows(s, p, q, u, v) \wedge t = r\,\benefit(p, u) + (1 - r)\,\benefit(q, v) \,\bigr\}.
+\]
+\end{definition}
+
+\begin{definition}[Closed-Form Endpoints and Spread]
+For $s, k \in \mathrm{Bool}$, $r \in \R$, and $p \in \Law$, define
+\begin{align*}
+  \extreme(s, p, k) &\;=\; \begin{cases} \min(\freq(p, \mathrm{false}),\, \freq(p, \mathrm{true})) & \text{if } s = \mathrm{true},\; k = \mathrm{true}, \\ \max(\freq(p, \mathrm{false}),\, \freq(p, \mathrm{true})) & \text{if } s = \mathrm{true},\; k = \mathrm{false}, \\ 0 & \text{if } s = \mathrm{false},\; k = \mathrm{true}, \\ 1 & \text{if } s = \mathrm{false},\; k = \mathrm{false}, \end{cases} \\
+  \edge(s, r, p, k) &\;=\; \1[k = \mathrm{true}] - \Bigl(r\,\discord(p) + (1 - r)\,\extreme(s, p, k)\Bigr), \\
+  \spread(s, p) &\;=\; \extreme(s, p, \mathrm{false}) - \extreme(s, p, \mathrm{true}).
+\end{align*}
+\end{definition}
+
+\subsection{Finite-Sample Endpoint Estimation Risk}
+
+Given $n \ge 1$ i.i.d.\ observations $x = (x_1, \dots, x_n) \in (\mathrm{Fin}\;n \to \Obs)$ drawn from $p$, the joint probability is $\mathrm{iid}(n, p, x) = \prod_{i=0}^{n-1} p(x_i)$. An \emph{endpoint estimator} is a map $E : (\mathrm{Fin}\;n \to \Obs) \to \mathrm{Bool} \to \R$, where $E(x, \mathrm{false})$ estimates the lower endpoint and $E(x, \mathrm{true})$ estimates the upper endpoint. Its mean-squared error for endpoint $k \in \mathrm{Bool}$ under $p$ is
+\[
+  \risk(n, s, r, p, E, k) \;=\; \sum_{x \in \mathrm{Fin}\;n \to \Obs} \mathrm{iid}(n, p, x)\,\bigl(E(x, k) - \edge(s, r, p, k)\bigr)^2.
+\]
+We write $\uniform(n, s, r, \kappa, B)$ if there exists an estimator $E$ such that $\risk(n, s, r, p, E, k) \le B$ for every $p$ satisfying $\design(p, \kappa)$ and both $k \in \mathrm{Bool}$. Finally, define the benchmark rate
+\begin{equation}\label{eq:rate}
+  \rate(n, s, r, \kappa) \;=\; \frac{r^2}{n} + \begin{cases} (1 - r)^2 \min\!\left(1,\, \dfrac{1}{n\kappa}\right) & \text{if } s = \mathrm{true}, \\[8pt] 0 & \text{if } s = \mathrm{false}. \end{cases}
+\end{equation}
+
+\subsection{Main Theorem}
+
+\begin{theorem}[Main Theorem --- \texttt{Boundless.Curated.CS\_H\_CI\_0097.OpenProblem}]\label{thm:main}
+For every selection regime $s \in \mathrm{Bool}$ and every sampling fraction $r \in (0, 1]$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{(Sharp partial-identification interval and exact contraction)} For every probability law $p \in \Law$ with $\mass(p, y) > 0$ for both $y \in \mathrm{Bool}$,
+  \begin{align*}
+    \effects(s, r, p) &\;=\; \bigl[\edge(s, r, p, \mathrm{false}),\, \edge(s, r, p, \mathrm{true})\bigr], \\
+    0 &\;\le\; \spread(s, p), \\
+    \edge(s, r, p, \mathrm{true}) - \edge(s, r, p, \mathrm{false}) &\;=\; 1 + (1 - r)\,\spread(s, p).
+  \end{align*}
+  \item \emph{(Matching minimax endpoint MSE rates)} For every integer $n \ge 1$ and every minimum-mass floor $\kappa \in (0, \frac{1}{2}]$,
+  \[
+    \uniform\bigl(n, s, r, \kappa,\, 8\,\rate(n, s, r, \kappa)\bigr),
+  \]
+  and conversely, for every $B \in \R$ such that $\uniform(n, s, r, \kappa, B)$,
+  \[
+    \frac{1}{5120}\,\rate(n, s, r, \kappa) \;\le\; B.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof of \Cref{thm:main} divides cleanly into three modular pillars: (1) sharp convex-combination geometry for the identified set, (2) a direct finite-sample MSE analysis of the empirical plug-in estimator avoiding asymptotic Delta-method approximations, and (3) a two-regime Le Cam $\chi^2$ lower bound built from an explicit parametric family \texttt{hard}.
+
+\subsection{Pillar 1: Extreme-Point Attainment and Convexity of $\effects(s, r, p)$}
+
+Because $\benefit(p, u) = \sum_o p(o) u(o) - \discord(p)$ is affine in $u \in [0, 1]^{\Obs}$, ranging $u$ from $0$ to $1$ shifts $\benefit(p, u)$ across $[-\discord(p),\, 1 - \discord(p)]$---an interval of length $1$. In the unsampled stratum $S = 0$, the unobserved distribution $q$ is free to vary over the simplex (when $s = \mathrm{false}$) or over the 1-parameter family of outcome-reweighted laws with fixed conditional discordances $\freq(p, y)$ (when $s = \mathrm{true}$). In the latter case,
+\[
+  \discord(q) \;=\; \mass(q, \mathrm{false})\,\freq(p, \mathrm{false}) + \mass(q, \mathrm{true})\,\freq(p, \mathrm{true})
+\]
+is a convex combination of $\freq(p, \mathrm{false})$ and $\freq(p, \mathrm{true})$, so its exact range is $[\min_y \freq(p, y),\, \max_y \freq(p, y)]$. Placing all unsampled mass on the single outcome $y^*$ that minimizes (or maximizes) $\freq(p, y)$ attains the exact upper (or lower) endpoint, and taking convex combinations of the two extreme witnesses $(q_-, u_-, v_-)$ and $(q_+, u_+, v_+)$ fills the entire closed interval $[\edge(s,r,p,\mathrm{false}),\, \edge(s,r,p,\mathrm{true})]$.
+
+\subsection{Pillar 2: Non-Asymptotic Plug-In Risk for Ratio Functionals}
+
+Under $s = \mathrm{false}$, $\extreme(\mathrm{false}, p, k) \in \{0, 1\}$ is constant, so estimating $\edge(\mathrm{false}, r, p, k)$ reduces to estimating $r\,\discord(p)$ with the empirical frequency $\discord(\hat{p}_n)$, which has variance $\le \frac{1}{4n}$ (bounded cleanly by $\frac{2}{n}$ in the proof), giving MSE $\le \frac{2 r^2}{n} \le 8\,\rate(n, \mathrm{false}, r, \kappa)$.
+
+Under $s = \mathrm{true}$, the plug-in estimator $\hat{E}(x, k) = \edge(\mathrm{true}, r, \hat{p}_n, k)$ must estimate $\min/\max$ of the ratio $\freq(p, y) = \frac{p(y, \mathrm{true})}{\mass(p, y)}$. Two elementary Lipschitz and ratio inequalities handle this completely non-asymptotically, even when $\mass(\hat{p}_n, y) = 0$ (where Lean's division $0 / 0 = 0 \in [0, 1]$):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{1-Lipschitzness of $\min$ and $\max$ (\texttt{extSq}):} For all $a, b, c, d \in \R$,
+  \[
+    \bigl(\min(a, b) - \min(c, d)\bigr)^2 \;\le\; (a - c)^2 + (b - d)^2, \qquad \bigl(\max(a, b) - \max(c, d)\bigr)^2 \;\le\; (a - c)^2 + (b - d)^2.
+  \]
+  \item \textbf{Dual-Bound Ratio Risk (\texttt{ratio}, \texttt{freqRisk}):} For any $p, q \in \Law$ with $\mass(p, y) \ge \kappa > 0$,
+  \[
+    \bigl|\freq(q, y) - \freq(p, y)\bigr| \;\le\; 1, \quad \text{and} \quad \mass(p, y)\,\bigl|\freq(q, y) - \freq(p, y)\bigr| \;\le\; \bigl|q(y, \mathrm{true}) - p(y, \mathrm{true})\bigr| + \bigl|q(y, \mathrm{false}) - p(y, \mathrm{false})\bigr|
+  \]
+  (verified even when $\mass(q, y) = 0$, because then the left-hand side is $p(y, \mathrm{true})$ and the right-hand side is $p(y, \mathrm{true}) + p(y, \mathrm{false})$!). Squaring and taking expectations yields the sharp finite-sample bound $\E[(\freq(\hat{p}_n, y) - \freq(p, y))^2] \le 2 \min\!\bigl(1, \frac{1}{n\kappa}\bigr)$.
+\end{enumerate}
+
+\subsection{Pillar 3: Two-Regime Le Cam $\chi^2$ Lower Bound}
+
+To match both terms of $\rate(n, s, r, \kappa) = \frac{r^2}{n} + \1_s (1 - r)^2 \min\!\bigl(1, \frac{1}{n\kappa}\bigr)$, we introduce a two-parameter family of hard distributions $\mathrm{hard}(a, t) \in \Law$ for $a \in [\kappa, \frac{1}{2}]$ and $t \in [0, \frac{1}{8}]$:
+\[
+  \mathrm{hard}(a, t)(y, d) \;=\; \begin{cases} \dfrac{1 - a}{2} & \text{if } y = \mathrm{true}, \\[8pt] a\left(\dfrac{1}{2} + t\right) & \text{if } y = \mathrm{false},\; d = \mathrm{true}, \\[8pt] a\left(\dfrac{1}{2} - t\right) & \text{if } y = \mathrm{false},\; d = \mathrm{false}. \end{cases}
+\]
+This family has three remarkable properties:
+\begin{itemize}[leftmargin=1.5em]
+  \item Its outcome marginals are $\mass(\mathrm{hard}(a, t), \mathrm{false}) = a \ge \kappa$ and $\mass(\mathrm{hard}(a, t), \mathrm{true}) = 1 - a \ge \frac{1}{2} \ge \kappa$, so $\mathrm{hard}(a, t)$ satisfies $\design(\cdot, \kappa)$ for all $a \in [\kappa, \frac{1}{2}]$.
+  \item Its conditional discordances are $\freq(\mathrm{hard}(a,t), \mathrm{true}) = \frac{1}{2}$ and $\freq(\mathrm{hard}(a,t), \mathrm{false}) = \frac{1}{2} + t \ge \frac{1}{2}$, so $\max_y \freq = \frac{1}{2} + t$ and $\discord = \frac{1}{2} + a t$. Hence the lower endpoint shifts cleanly by
+  \[
+    \bigl|\edge(s, r, \mathrm{hard}(a, t), \mathrm{false}) - \edge(s, r, \mathrm{hard}(a, 0), \mathrm{false})\bigr| \;=\; t\,\bigl(r a + \1_s (1 - r)\bigr).
+  \]
+  \item The $\chi^2$-divergence between $\mathrm{hard}(a, t)$ and $\mathrm{hard}(a, 0)$ is \emph{identically} $4 a t^2$!
+\end{itemize}
+Evaluating the Le Cam two-point lower bound at two choices of $a$---first $a = \frac{1}{2}$ (which captures the $\frac{r^2}{n}$ term regardless of $s$) and second $a = \kappa$ (which, when $s = \mathrm{true}$, captures the $(1-r)^2 \min(1, \frac{1}{n\kappa})$ term because $4 \kappa t^2 \le \frac{1}{16 n}$ permits $t = \frac{1}{8}\min(1, \frac{1}{\sqrt{n\kappa}})$)---yields the exact matching lower bound $\frac{1}{5120}\,\rate(n, s, r, \kappa) \le B$.
+
+\section{Detailed Proofs and Intermediate Lemmas}
+
+\subsection{Part 1: Sharp Partial-Identification Bounds and Exact Contraction}
+
+\begin{lemma}[Valid-Law Bounds --- \texttt{bounds}]\label{lem:bounds}
+Suppose $\mathrm{prob}(p)$, $\mass(p, y) > 0$ for both $y \in \mathrm{Bool}$, $r \in [0, 1]$, and $\allows(s, p, q, u, v)$. Then
+\[
+  \edge(s, r, p, \mathrm{false}) \;\le\; r\,\benefit(p, u) + (1 - r)\,\benefit(q, v) \;\le\; \edge(s, r, p, \mathrm{true}).
+\]
+\end{lemma}
+
+\begin{proof}
+Since $u(o) \in [0, 1]$ and $\sum_o p(o) = 1$, we have $0 \le \sum_o p(o) u(o) \le 1$, hence
+\[
+  -\discord(p) \;\le\; \benefit(p, u) \;\le\; 1 - \discord(p).
+\]
+Similarly, since $\mathrm{prob}(q)$ and $v(o) \in [0, 1]$, we have $-\discord(q) \le \benefit(q, v) \le 1 - \discord(q)$. It therefore suffices to show that
+\begin{equation}\label{eq:discord-q-range}
+  \extreme(s, p, \mathrm{true}) \;\le\; \discord(q) \;\le\; \extreme(s, p, \mathrm{false}).
+\end{equation}
+If $s = \mathrm{false}$, then $\extreme(\mathrm{false}, p, \mathrm{true}) = 0 \le \discord(q) \le 1 = \extreme(\mathrm{false}, p, \mathrm{false})$ holds immediately from $\mathrm{prob}(q)$. If $s = \mathrm{true}$, the condition $q(y, \mathrm{true}) = \mass(q, y)\,\freq(p, y)$ gives
+\[
+  \discord(q) \;=\; \mass(q, \mathrm{false})\,\freq(p, \mathrm{false}) + \mass(q, \mathrm{true})\,\freq(p, \mathrm{true}).
+\]
+Because $\mass(q, \mathrm{false}) \ge 0$, $\mass(q, \mathrm{true}) \ge 0$, and $\mass(q, \mathrm{false}) + \mass(q, \mathrm{true}) = \sum_o q(o) = 1$, this convex combination lies between $\min(\freq(p, \mathrm{false}), \freq(p, \mathrm{true}))$ and $\max(\freq(p, \mathrm{false}), \freq(p, \mathrm{true}))$, establishing \eqref{eq:discord-q-range}. Taking the $r$-weighted combination of the $p$ and $q$ inequalities yields the claimed bounds.
+\end{proof}
+
+\begin{lemma}[Endpoint Attainment --- \texttt{ends}]\label{lem:ends}
+For any $s, k \in \mathrm{Bool}$, $r \in [0, 1]$, and $p \in \Law$ with $\mathrm{prob}(p)$ and $\mass(p, y) > 0$, we have $\edge(s, r, p, k) \in \effects(s, r, p)$.
+\end{lemma}
+
+\begin{proof}
+Set the completion functions identically to $u(o) = v(o) = \1[k = \mathrm{true}] \in \{0, 1\}$ (so $u = v$ holds automatically even when $s = \mathrm{true}$). Then $\benefit(p, u) = \1[k = \mathrm{true}] - \discord(p)$ and $\benefit(q, v) = \1[k = \mathrm{true}] - \discord(q)$. It remains to construct a valid law $q$ with $\allows(s, p, q, u, v)$ and $\discord(q) = \extreme(s, p, k)$.
+
+For any $y_0 \in \mathrm{Bool}$ and $\alpha \in [0, 1]$, define the single-outcome law $\mathrm{point}(y_0, \alpha) \in \Law$ placing mass $\alpha$ on $(y_0, \mathrm{true})$, mass $1 - \alpha$ on $(y_0, \mathrm{false})$, and $0$ on $(\neg y_0, \cdot)$. Clearly $\mathrm{prob}(\mathrm{point}(y_0, \alpha))$ and $\discord(\mathrm{point}(y_0, \alpha)) = \alpha$.
+\begin{itemize}[leftmargin=1.5em]
+  \item If $s = \mathrm{false}$, take $q = \mathrm{point}(\mathrm{false}, \extreme(\mathrm{false}, p, k))$, which has $\discord(q) = 0$ if $k = \mathrm{true}$ and $1$ if $k = \mathrm{false}$.
+  \item If $s = \mathrm{true}$, pick $y^* \in \mathrm{Bool}$ achieving $\freq(p, y^*) = \extreme(\mathrm{true}, p, k)$ (i.e., $y^*$ minimizes $\freq(p, \cdot)$ when $k = \mathrm{true}$ and maximizes it when $k = \mathrm{false}$), and set $q = \mathrm{point}(y^*, \freq(p, y^*))$. Since $\freq(p, y^*) \in [0, 1]$, $\mathrm{prob}(q)$ holds; moreover $\mass(q, y^*) = 1$, $\mass(q, \neg y^*) = 0$, so $q(y, \mathrm{true}) = \mass(q, y)\,\freq(p, y)$ holds for both $y \in \mathrm{Bool}$, and $\discord(q) = \freq(p, y^*) = \extreme(\mathrm{true}, p, k)$.
+\end{itemize}
+In both cases, $r\,\benefit(p, u) + (1 - r)\,\benefit(q, v) = \1[k = \mathrm{true}] - (r\,\discord(p) + (1 - r)\,\extreme(s, p, k)) = \edge(s, r, p, k)$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(1) --- \texttt{sharp}, \texttt{shrink}]
+By \Cref{lem:bounds}, $\effects(s, r, p) \subseteq [\edge(s, r, p, \mathrm{false}),\, \edge(s, r, p, \mathrm{true})]$. Conversely, let $t \in [\edge(s, r, p, \mathrm{false}),\, \edge(s, r, p, \mathrm{true})]$. By \Cref{lem:ends}, both endpoints $L = \edge(s, r, p, \mathrm{false})$ and $U = \edge(s, r, p, \mathrm{true})$ are realized by witnesses $(q_0, u_0, v_0)$ and $(q_1, u_1, v_1)$ with $u_0 \equiv 0$, $v_0 \equiv 0$, $u_1 \equiv 1$, and $v_1 \equiv 1$. Because $U - L = 1 + (1 - r)\,\spread(s, p) \ge 1 > 0$, set $\lambda = \frac{t - L}{U - L} \in [0, 1]$. Notice that $q_\lambda = (1 - \lambda) q_0 + \lambda q_1$ is a valid probability law satisfying $q_\lambda(y, \mathrm{true}) = \mass(q_\lambda, y)\,\freq(p, y)$ when $s = \mathrm{true}$, and the constant completions $u_\lambda \equiv \lambda$, $v_\lambda \equiv \lambda$ satisfy $u_\lambda = v_\lambda \in [0, 1]$. Moreover, because $\benefit(q_\lambda, v_\lambda) = \lambda - \discord(q_\lambda)$ is affine in $\lambda$,
+\[
+  r\,\benefit(p, u_\lambda) + (1 - r)\,\benefit(q_\lambda, v_\lambda) \;=\; (1 - \lambda) L + \lambda U \;=\; t.
+\]
+Hence $t \in \effects(s, r, p)$, proving sharpness. Finally, $\spread(s, p) \ge 0$ holds directly since $\max(a, b) \ge \min(a, b)$ and $1 \ge 0$, and subtracting the definitions of $\edge(s, r, p, \mathrm{true})$ and $\edge(s, r, p, \mathrm{false})$ gives
+\[
+  \edge(s, r, p, \mathrm{true}) - \edge(s, r, p, \mathrm{false}) \;=\; 1 + (1 - r)\bigl(\extreme(s, p, \mathrm{false}) - \extreme(s, p, \mathrm{true})\bigr) \;=\; 1 + (1 - r)\,\spread(s, p). \qedhere
+\]
+\end{proof}
+
+\subsection{Part 2a: Finite-Sample Plug-In Upper Bound}
+
+Let $\hat{p}_x(o) = \frac{1}{n}\sum_{i=0}^{n-1} \1[x_i = o]$ be the empirical law of a sample $x \in \mathrm{Fin}\;n \to \Obs$, and consider the plug-in estimator $E^*(x, k) = \edge(s, r, \hat{p}_x, k)$.
+
+\begin{lemma}[Empirical Cell and Conditional Frequency Risk --- \texttt{cell}, \texttt{pairBound}, \texttt{freqRisk}]\label{lem:freqrisk}
+For every $n \ge 1$, every $p \in \Law$ with $\design(p, \kappa)$ ($\kappa > 0$), every $o, o' \in \Obs$, and every $y \in \mathrm{Bool}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\E_p\bigl[(\hat{p}_x(o) - p(o))^2\bigr] = \dfrac{p(o)(1 - p(o))}{n} \le \dfrac{p(o)}{n}$;
+  \item $\E_p\bigl[\bigl((\hat{p}_x(o) + \hat{p}_x(o')) - (p(o) + p(o'))\bigr)^2\bigr] \le \dfrac{2(p(o) + p(o'))}{n}$;
+  \item $\E_p\bigl[(\freq(\hat{p}_x, y) - \freq(p, y))^2\bigr] \le 2 \min\!\left(1,\, \dfrac{1}{n\kappa}\right)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Clause (1) is the exact binomial variance identity (\texttt{variance}), proved cleanly by induction on $n$ over i.i.d.\ indicator variables. Clause (2) follows from $(a + b)^2 \le 2 a^2 + 2 b^2$ applied to (1).
+
+For Clause (3), first note that $\freq(\hat{p}_x, y) \in [0, 1]$ and $\freq(p, y) \in [0, 1]$ (including when $\mass(\hat{p}_x, y) = 0$, where $0/0 = 0 \in [0, 1]$), so $(\freq(\hat{p}_x, y) - \freq(p, y))^2 \le 1 \le 2$. Second, we verify the deterministic ratio inequality (\texttt{ratio}): for any two probability laws $p, q$ with $\mass(p, y) > 0$,
+\[
+  \mass(p, y)\,\bigl|\freq(q, y) - \freq(p, y)\bigr| \;\le\; \bigl|q(y, \mathrm{true}) - p(y, \mathrm{true})\bigr| + \bigl|q(y, \mathrm{false}) - p(y, \mathrm{false})\bigr|.
+\]
+Indeed, if $\mass(q, y) = 0$, then $\freq(q, y) = 0$, so the left-hand side is $p(y, \mathrm{true})$, whereas the right-hand side is $p(y, \mathrm{true}) + p(y, \mathrm{false}) \ge p(y, \mathrm{true})$. If $\mass(q, y) > 0$, writing $a = p(y, \mathrm{true})$, $b = p(y, \mathrm{false})$, $c = q(y, \mathrm{true})$, $d = q(y, \mathrm{false})$ yields the identity $\frac{c}{c+d} - \frac{a}{a+b} = \frac{\frac{d}{c+d}(c - a) - \frac{c}{c+d}(d - b)}{a + b}$, and hence
+\[
+  (a + b)\left|\frac{c}{c+d} - \frac{a}{a+b}\right| \;=\; \left|\frac{d}{c+d}(c - a) - \frac{c}{c+d}(d - b)\right| \;\le\; |c - a| + |d - b|,
+\]
+since $\frac{c}{c+d}, \frac{d}{c+d} \in [0, 1]$! Squaring and using $(u + v)^2 \le 2(u^2 + v^2)$ gives
+\[
+  \mass(p, y)^2\,\bigl(\freq(\hat{p}_x, y) - \freq(p, y)\bigr)^2 \;\le\; 2\bigl(\hat{p}_x(y,\mathrm{true}) - p(y,\mathrm{true})\bigr)^2 + 2\bigl(\hat{p}_x(y,\mathrm{false}) - p(y,\mathrm{false})\bigr)^2.
+\]
+Taking expectations via Clause (1) yields
+\[
+  \mass(p, y)^2\,\E_p\bigl[(\freq(\hat{p}_x, y) - \freq(p, y))^2\bigr] \;\le\; \frac{2 p(y,\mathrm{true}) + 2 p(y,\mathrm{false})}{n} \;=\; \frac{2\,\mass(p, y)}{n}.
+\]
+Dividing by $\mass(p, y)^2 > 0$ and using $\mass(p, y) \ge \kappa$ gives $\E_p[(\freq(\hat{p}_x, y) - \freq(p, y))^2] \le \frac{2}{n\,\mass(p,y)} \le \frac{2}{n\kappa}$. Combining with the trivial bound $2$ completes Clause (3).
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(2), Upper Bound --- \texttt{upper}]
+For any $p$ satisfying $\design(p, \kappa)$ and either $k \in \mathrm{Bool}$,
+\[
+  E^*(x, k) - \edge(s, r, p, k) \;=\; -r\bigl(\discord(\hat{p}_x) - \discord(p)\bigr) - (1 - r)\bigl(\extreme(s, \hat{p}_x, k) - \extreme(s, p, k)\bigr).
+\]
+By $(A + B)^2 \le 2 A^2 + 2 B^2$,
+\[
+  \risk(n, s, r, p, E^*, k) \;\le\; 2 r^2\,\E_p\bigl[(\discord(\hat{p}_x) - \discord(p))^2\bigr] + 2(1 - r)^2\,\E_p\bigl[(\extreme(s, \hat{p}_x, k) - \extreme(s, p, k))^2\bigr].
+\]
+By \Cref{lem:freqrisk}(2) applied to $o = (\mathrm{false}, \mathrm{true})$ and $o' = (\mathrm{true}, \mathrm{true})$, the first expectation is at most $\frac{2\,\discord(p)}{n} \le \frac{2}{n}$, contributing at most $\frac{4 r^2}{n} \le \frac{8 r^2}{n}$.
+
+For the second term, if $s = \mathrm{false}$, then $\extreme(\mathrm{false}, \hat{p}_x, k) = \extreme(\mathrm{false}, p, k)$, so the contribution is $0$. If $s = \mathrm{true}$, the elementary 1-Lipschitz inequality $(\min(a,b) - \min(c,d))^2 \le (a - c)^2 + (b - d)^2$ (and identically for $\max$, \texttt{extSq}) together with \Cref{lem:freqrisk}(3) gives
+\[
+  \E_p\bigl[(\extreme(\mathrm{true}, \hat{p}_x, k) - \extreme(\mathrm{true}, p, k))^2\bigr] \;\le\; \sum_{y \in \mathrm{Bool}} \E_p\bigl[(\freq(\hat{p}_x, y) - \freq(p, y))^2\bigr] \;\le\; 4 \min\!\left(1,\, \frac{1}{n\kappa}\right).
+\]
+Multiplying by $2(1 - r)^2$ contributes at most $8(1 - r)^2 \min\!\bigl(1, \frac{1}{n\kappa}\bigr)$. Adding the two bounds gives $\risk(n, s, r, p, E^*, k) \le 8\,\rate(n, s, r, \kappa)$.
+\end{proof}
+
+\subsection{Part 2b: Matching Minimax Lower Bound}
+
+\begin{lemma}[Product $\chi^2$ Overlap and Two-Point Testing Bound --- \texttt{productOverlap}, \texttt{testing}]\label{lem:testing}
+Let $p, q \in \Law$ satisfy $\design(p, \kappa)$ and $\design(q, \kappa)$, and suppose $q(o) = p(o) g(o)$ for all $o \in \Obs$ with
+\[
+  n \left(\sum_{o \in \Obs} p(o)\,g(o)^2 - 1\right) \;\le\; \frac{1}{16}.
+\]
+Then for every $B \in \R$ with $\uniform(n, s, r, \kappa, B)$,
+\[
+  3\,\bigl(\edge(s, r, p, \mathrm{false}) - \edge(s, r, q, \mathrm{false})\bigr)^2 \;\le\; 16 B.
+\]
+\end{lemma}
+
+\begin{proof}
+Let $P_n(x) = \mathrm{iid}(n, p, x)$ and $Q_n(x) = \mathrm{iid}(n, q, x)$, and let $\delta = \sum_o p(o) g(o)^2 - 1 \ge 0$, so $n \delta \le \frac{1}{16}$. By the elementary inequality $(1 + x)^n \le \frac{1}{1 - n x}$ for $x \ge 0$ and $n x < 1$ (\texttt{control}), the product $\chi^2$-divergence satisfies
+\[
+  \sum_{x} P_n(x) \left(\frac{Q_n(x)}{P_n(x)}\right)^2 \;=\; (1 + \delta)^n \;\le\; \frac{1}{1 - n\delta} \;\le\; \frac{1}{1 - 1/16} \;=\; \frac{16}{15}.
+\]
+By Cauchy--Schwarz on the total-variation distance (\texttt{jointOverlap}, \texttt{productOverlap}),
+\[
+  \sum_{x} \min(P_n(x), Q_n(x)) \;=\; 1 - \frac{1}{2} \sum_x |P_n(x) - Q_n(x)| \;\ge\; 1 - \frac{1}{2}\sqrt{(1 + \delta)^n - 1} \;\ge\; 1 - \frac{1}{2}\sqrt{\frac{1}{15}} \;>\; \frac{3}{4},
+\]
+verified directly without square roots via $\bigl(\sum_x |P_n(x) - Q_n(x)|\bigr)^2 \le (1 + \delta)^n - 1 \le \frac{1}{15} \le \frac{1}{4}$, so $\frac{1}{2}\sum_x |P_n(x) - Q_n(x)| \le \frac{1}{4}$ and hence $\sum_x \min(P_n(x), Q_n(x)) \ge \frac{3}{4}$.
+
+Now let $E$ be any estimator achieving uniform risk $\le B$, and write $\theta_p = \edge(s,r,p,\mathrm{false})$, $\theta_q = \edge(s,r,q,\mathrm{false})$. For every sample $x$, $(E(x,\mathrm{false}) - \theta_p)^2 + (E(x,\mathrm{false}) - \theta_q)^2 \ge \frac{1}{2}(\theta_p - \theta_q)^2$. Multiplying by $\min(P_n(x), Q_n(x))$ and summing over $x$ yields
+\[
+  2 B \;\ge\; \sum_x P_n(x)(E(x,\mathrm{false}) - \theta_p)^2 + \sum_x Q_n(x)(E(x,\mathrm{false}) - \theta_q)^2 \;\ge\; \frac{1}{2}(\theta_p - \theta_q)^2 \sum_x \min(P_n(x), Q_n(x)) \;\ge\; \frac{3}{8}(\theta_p - \theta_q)^2,
+\]
+which rearranges to $3(\theta_p - \theta_q)^2 \le 16 B$.
+\end{proof}
+
+\begin{lemma}[Parametric Hard-Family Lower Bound --- \texttt{hardTest}]\label{lem:hardtest}
+Suppose $\uniform(n, s, r, \kappa, B)$ holds for $n \ge 1$ and $\kappa \in (0, \frac{1}{2}]$. Then for every $a \in [\kappa, \frac{1}{2}]$,
+\[
+  \frac{3}{1024}\,(r a + \1_s (1 - r))^2 \min\!\left(1,\, \frac{1}{n a}\right) \;\le\; B.
+\]
+\end{lemma}
+
+\begin{proof}
+Fix $a \in [\kappa, \frac{1}{2}]$, and choose $t = \frac{1}{8}\min\!\bigl(1,\, \frac{1}{\sqrt{n a}}\bigr) \in [0, \frac{1}{8}]$. Let $p = \mathrm{hard}(a, 0)$ and $q = \mathrm{hard}(a, t)$. Both satisfy $\design(\cdot, \kappa)$ (\texttt{hardLaw}), and $q(o) = p(o) g(o)$ where $g(\mathrm{true}, \cdot) = 1$, $g(\mathrm{false}, \mathrm{true}) = 1 + 2 t$, and $g(\mathrm{false}, \mathrm{false}) = 1 - 2 t$. Direct algebra gives
+\[
+  \sum_{o \in \Obs} p(o)\,g(o)^2 - 1 \;=\; \frac{a}{2}(1 + 2t)^2 + \frac{a}{2}(1 - 2t)^2 - a \;=\; 4 a t^2.
+\]
+Since $t^2 \le \frac{1}{64 n a}$, we have $n \cdot 4 a t^2 \le \frac{1}{16}$, so \Cref{lem:testing} applies! Moreover, from \texttt{hardEdge},
+\[
+  \edge(s, r, p, \mathrm{false}) - \edge(s, r, q, \mathrm{false}) \;=\; t\,\bigl(r a + \1_s (1 - r)\bigr).
+\]
+Since $t^2 = \frac{1}{64}\min\!\bigl(1, \frac{1}{n a}\bigr)$, \Cref{lem:testing} yields
+\[
+  \frac{3}{64}\,\bigl(r a + \1_s (1 - r)\bigr)^2 \min\!\left(1,\, \frac{1}{n a}\right) \;\le\; 16 B,
+\]
+and dividing by $16$ gives $\frac{3}{1024}(r a + \1_s (1 - r))^2 \min(1, \frac{1}{n a}) \le B$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(2), Lower Bound --- \texttt{lower}]
+Apply \Cref{lem:hardtest} twice:
+\begin{enumerate}[leftmargin=1.5em]
+  \item At $a = \frac{1}{2}$ (valid since $\kappa \le \frac{1}{2}$): because $n \ge 1$, $\frac{1}{n} \le \min(1, \frac{2}{n})$, and $r/2 + \1_s(1-r) \ge r/2$, so
+  \[
+    B \;\ge\; \frac{3}{1024} \cdot \frac{r^2}{4} \cdot \frac{1}{n} \;=\; \frac{3}{4096}\,\frac{r^2}{n}.
+  \]
+  \item At $a = \kappa$ (when $s = \mathrm{true}$): since $r \kappa + (1 - r) \ge 1 - r$,
+  \[
+    B \;\ge\; \frac{3}{1024}\,(1 - r)^2 \min\!\left(1,\, \frac{1}{n\kappa}\right).
+  \]
+\end{enumerate}
+Averaging the two lower bounds (with weights $\frac{4}{5}$ and $\frac{1}{5}$, or simply noting $\max(X, Y) \ge \frac{1}{2}(X + Y)$) yields
+\[
+  B \;\ge\; \frac{1}{2}\left(\frac{3}{4096}\,\frac{r^2}{n} + \frac{3}{1024}\,\1_s (1 - r)^2 \min\!\left(1,\, \frac{1}{n\kappa}\right)\right) \;\ge\; \frac{1}{5120}\,\rate(n, s, r, \kappa),
+\]
+since $\frac{3}{8192} > \frac{1}{5120}$ (indeed $3 \times 5120 = 15360 > 8192$).
+\end{proof}
+
+\subsection{Worked Numerical Comparison Across Sampling and Outcome-Rarity Regimes}
+
+\Cref{tab:worked} illustrates the exact identified intervals, width contraction, and minimax endpoint MSE scaling across four concrete clinical/epidemiological settings.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked sharp causal risk difference intervals and minimax endpoint MSE rates across selection regimes ($s$), sampling fractions ($r$), and outcome-rarity floors ($\kappa$) at $n = 1000$.}
+\label{tab:worked}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Scenario & $s$ & $r$ & $(\freq_0, \freq_1)$ & Sharp $[L, U]$ & Width & $\rate(1000, s, r, \kappa)$ \\
+\midrule
+Rare case registry ($\kappa = 0.01$) & $\mathrm{true}$ & $0.20$ & $(0.10, 0.60)$ & $[-0.51,\, 0.89]$ & $1.40$ & $6.40 \times 10^{-2}$ \\
+Balanced registry ($\kappa = 0.50$) & $\mathrm{true}$ & $0.20$ & $(0.10, 0.60)$ & $[-0.55,\, 0.85]$ & $1.40$ & $1.32 \times 10^{-3}$ \\
+Homogeneous discordance ($\kappa = 0.01$) & $\mathrm{true}$ & $0.20$ & $(0.30, 0.30)$ & $[-0.30,\, 0.70]$ & $1.00$ & $6.40 \times 10^{-2}$ \\
+Latent selection ($\kappa = 0.01$) & $\mathrm{false}$ & $0.20$ & $(0.10, 0.60)$ & $[-0.83,\, 0.97]$ & $1.80$ & $4.00 \times 10^{-5}$ \\
+High coverage ($\kappa = 0.01$) & $\mathrm{true}$ & $0.80$ & $(0.10, 0.60)$ & $[-0.24,\, 0.86]$ & $1.10$ & $4.64 \times 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two striking practical phenomena stand out in \Cref{tab:worked}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Identification--Estimation Trade-Off:} Comparing Rows 1 and 4 at $r = 0.20$ and $\kappa = 0.01$, pure outcome-dependent selection ($s = \mathrm{true}$) tightens the identified interval from width $1.80$ down to $1.40$, but increases the minimax endpoint estimation MSE by a factor of $1600\times$ (from $4.0 \times 10^{-5}$ to $6.4 \times 10^{-2}$), because estimating $\min/\max$ of $\freq(p, y)$ suffers from the small effective sample size $n \kappa = 10$ in the rare outcome stratum!
+  \item \textbf{Zero-Spread Immunity:} In Row 3, when $\freq(p, \mathrm{false}) = \freq(p, \mathrm{true}) = 0.30$, we have $\spread(\mathrm{true}, p) = 0$, so even $80\%$ missingness ($r = 0.20$) causes \emph{zero} widening beyond the full-population Manski width of $1.00$. Yet the minimax estimation rate still carries the $(1 - r)^2 / (n\kappa)$ penalty because local perturbations around equal frequencies remain in $\design(p, \kappa)$.
+\end{enumerate}
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Implications for Epidemiological Study Design}
+
+Our results provide actionable quantitative guidance for designing case-control and registry studies under unmeasured confounding:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{When pure outcome-dependent selection pays off:} Pure outcome-dependent selection narrows the identified interval by $(1 - r)(1 - |\freq_0 - \freq_1|)$ relative to arbitrary latent selection. However, to estimate those sharper bounds reliably to precision $\varepsilon$, the sample size must satisfy $n \gtrsim \frac{r^2}{\varepsilon^2} + \frac{(1 - r)^2}{\kappa \varepsilon^2}$. In rare-disease registries where $\kappa \ll 1$ and $r \ll 1$, oversampling the rare outcome (increasing $\kappa$ in the sampled cohort) directly reduces the dominant $(1-r)^2/(n\kappa)$ estimation bottleneck while leaving the pure outcome-dependent selection assumption intact!
+  \item \textbf{Optimality of simple plug-in estimation:} Despite the non-differentiability of $\min(\freq_0, \freq_1)$ and $\max(\freq_0, \freq_1)$ along the diagonal $\freq_0 = \freq_1$, the unregularized empirical plug-in estimator $\edge(s, r, \hat{p}_n, k)$ is already minimax rate-optimal over the entire parameter space $(n, s, r, \kappa)$, without requiring sample splitting, debiasing, or smooth approximations of $\min/\max$.
+\end{itemize}
+
+\subsection{Open Directions}
+
+Three extensions merit further formal and statistical development:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Unknown or interval-bounded sampling fraction $r$:} In many observational registries, $r = \Prb(S = 1)$ is known only up to an interval $[r_{\min}, r_{\max}]$ or estimated from an external census sample. Incorporating uncertainty in $r$ into both the sharp identified set and the minimax endpoint MSE rate is a natural next step.
+  \item \textbf{Covariate-stratified selection and instrumental variables:} Extending the sharp interval and minimax rate analysis to settings where selection depends on $(Y, W)$ for observed covariates $W$, or where a valid binary instrument $Z$ is available (as in Balke--Pearl \cite{balke1997bounds} and GSS21 \cite{gabriel2021causal}), would bridge this finite-sample minimax theory with full linear-programming causal bounding.
+  \item \textbf{Confidence intervals for the identified set:} While MSE-optimal point estimation of $[\edge(s,r,p,\mathrm{false}),\, \edge(s,r,p,\mathrm{true})]$ is achieved by the plug-in estimator, constructing uniformly valid, non-conservative confidence intervals when $\freq_0 \approx \freq_1$ requires handling the non-Gaussian limit of $\min/\max$ functionals \cite{imbens2004confidence,chernozhukov2013intersection}.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \Cref{thm:main} is formally verified in Lean~4 using Mathlib, with zero \texttt{sorry} placeholders and zero custom axioms.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and Lean~4 proof module architecture for \texttt{CS-H-CI-0097}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID \& Track & \texttt{CS-H-CI-0097} (\texttt{whole}, status: \texttt{solved}) \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0097.OpenProblem} \\
+Solution File & \texttt{proofs/CS-H-CI-0097.whole.lean} (496 lines, 32 declarations) \\
+Library Imports & \texttt{Mathlib.Analysis.LocallyConvex.Separation}, \texttt{Linarith}, \texttt{Positivity} \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Verified Commit SHA & \texttt{ae1d7cef34e82ced96b867ddb6a1457344b105cf} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677340832}{GitHub Actions Run \#52677340832} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Lean~4 Proof Architecture.}
+Remarkably concise at 496 lines, the Lean~4 proof is organized into four crisp layers:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{masses}, \texttt{db}, \texttt{fb}, \texttt{bounds}, \texttt{point}, \texttt{ends}, \texttt{sharp}, \texttt{shrink}: establishes sharpness of $[\edge(s,r,p,\mathrm{false}),\, \edge(s,r,p,\mathrm{true})]$ and the exact contraction formula $1 + (1 - r)\,\spread(s, p)$.
+  \item \texttt{total}, \texttt{moment}, \texttt{variance}, \texttt{emp}, \texttt{empLaw}, \texttt{cell}, \texttt{splitMass}, \texttt{ratio}, \texttt{pairBound}, \texttt{freqRisk}, \texttt{extSq}, \texttt{upper}: builds the exact finite-sample i.i.d.\ variance calculus on $\mathrm{Fin}\;n \to \Obs$ and proves the uniform $8\,\rate(n, s, r, \kappa)$ MSE bound for the plug-in estimator.
+  \item \texttt{control}, \texttt{jointOverlap}, \texttt{productOverlap}, \texttt{testing}: derives the rationalized product-$\chi^2$ overlap lower bound $\sum_x \min(P_n(x), Q_n(x)) \ge \frac{3}{4}$ and the two-point risk inequality $3(\theta_p - \theta_q)^2 \le 16 B$.
+  \item \texttt{hard}, \texttt{hardMass}, \texttt{hardLaw}, \texttt{hardEdge}, \texttt{hardTest}, \texttt{lower}, \texttt{BR.solution}: constructs the two-parameter hard family $\mathrm{hard}(a, t)$, evaluates \texttt{hardTest} at $a = \frac{1}{2}$ and $a = \kappa$, and closes \texttt{Boundless.Curated.CS\_H\_CI\_0097.OpenProblem}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
