@@ -6,9 +6,9 @@ Can the unconditional external-memory I/O lower bounds of Goswami, Jacob, and Pa
 
 ## Known
 
-From the source abstract (arXiv:2002.04870):
+From Section 6 (Open Problems) of Goswami, Jacob, and Pagh (arXiv:2002.04870v2):
 
-> "- For the $\ell_\infty$ metric the lower bound holds even if we allow $c$-appoximate nearest neighbors to be returned, for $c \in (1, 3)$."
+> "The main open problem that we leave is whether our hardness result for Hamming distance can be extended to approximation factor $c = 1 + \Omega(1)$, where the constant in $\Omega(1)$ is independent of $k$."
 
 
 In the indexability model (with block size $B$), Goswami, Jacob, and Pagh (PODS 2020 / arXiv:2002.04870v2) prove that for $c < 1 + \frac{1}{4k}$ and dimension $d = \Omega(k \log(n/k))$, any indexing scheme for $(c,k)$-NN in Hamming space achieving $\lceil k/\alpha \rceil$ I/Os ($1 \le \alpha \le B$) requires $\Omega\!\left(\left(\frac{1}{2e}\sqrt{\frac{n\alpha}{kB}}\right)^{\alpha}\right)$ blocks of space—so any fixed polynomial space requires $\Omega(k)$ I/Os rather than $\lceil k/B \rceil$. In contrast, for the $\ell_\infty$ metric they obtain the tight threshold $c < 3$, matching a universal $3$-approximate indexing scheme using $n\lceil k/B \rceil$ blocks and $\lceil k/B \rceil$ I/Os.
