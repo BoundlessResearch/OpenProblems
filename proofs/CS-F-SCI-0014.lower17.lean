@@ -9,23 +9,38 @@ def rowMasks : List Nat :=
 
 def rmask (i : Fin 17) : Nat := rowMasks.getD i.val 0
 
-def pc17 (v : Nat) : Nat :=
+def rowPairs : List (Fin 17 × Nat) :=
+  [(1, 0x7F), (2, 0x787), (3, 0xBB8), (4, 0x15D9), (5, 0x1ACE),
+   (6, 0x1D62), (7, 0x1E35), (8, 0x26F2), (9, 0x29E5), (10, 0x2D1E),
+   (11, 0x2E49), (12, 0x332B), (13, 0x3354), (14, 0x34AC), (15, 0x3893)]
+
+def pc14 (v : Nat) : Nat :=
   (v.testBit 0).toNat + (v.testBit 1).toNat + (v.testBit 2).toNat + (v.testBit 3).toNat +
   (v.testBit 4).toNat + (v.testBit 5).toNat + (v.testBit 6).toNat + (v.testBit 7).toNat +
   (v.testBit 8).toNat + (v.testBit 9).toNat + (v.testBit 10).toNat + (v.testBit 11).toNat +
-  (v.testBit 12).toNat + (v.testBit 13).toNat + (v.testBit 14).toNat + (v.testBit 15).toNat +
-  (v.testBit 16).toNat
+  (v.testBit 12).toNat + (v.testBit 13).toNat
 
-def good (v : Nat) : Bool := Nat.ble (pc17 v) 5 || Nat.ble 12 (pc17 v)
+def goodSpan (mn mx : Nat) : Bool :=
+  Nat.ble mn 2 || Nat.ble 12 mx || (Nat.ble mn 5 && Nat.ble (mn + 6) mx)
 
-def check (m : Nat) : Bool := (List.finRange 17).any (fun i => good (m ^^^ rmask i))
+def scan (m : Nat) : List (Fin 17 × Nat) → Nat → Nat → Bool
+  | [], mn, mx => goodSpan mn mx
+  | (_, r) :: rest, mn, mx =>
+    let p := pc14 (m ^^^ r)
+    let mn' := min mn p
+    let mx' := max mx p
+    if goodSpan mn' mx' then true else scan m rest mn' mx'
+
+def checkLow (m : Nat) : Bool :=
+  let p0 := pc14 m
+  if goodSpan p0 p0 then true else scan m rowPairs p0 p0
 
 def chk (s : Nat) (len : Nat) : Bool :=
-  Nat.rec (motive := fun _ => Bool) true (fun k acc => check (s + k) && acc) len
+  Nat.rec (motive := fun _ => Bool) true (fun k acc => checkLow (s + k) && acc) len
 
-theorem chk_succ (s k : Nat) : chk s (k + 1) = (check (s + k) && chk s k) := rfl
+theorem chk_succ (s k : Nat) : chk s (k + 1) = (checkLow (s + k) && chk s k) := rfl
 
-theorem chk_spec (s : Nat) : ∀ len, chk s len = true → ∀ k < len, check (s + k) = true := by
+theorem chk_spec (s : Nat) : ∀ len, chk s len = true → ∀ k < len, checkLow (s + k) = true := by
   intro len
   induction len with
   | zero => intro _ k hk; omega
@@ -37,338 +52,100 @@ theorem chk_spec (s : Nat) : ∀ len, chk s len = true → ∀ k < len, check (s
     · subst hk; exact h.1
 
 set_option maxRecDepth 100000 in
-theorem c0 : chk 0 2048 = true := by decide +kernel
+theorem c0 : chk 0 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c1 : chk 2048 2048 = true := by decide +kernel
+theorem c1 : chk 1024 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c2 : chk 4096 2048 = true := by decide +kernel
+theorem c2 : chk 2048 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c3 : chk 6144 2048 = true := by decide +kernel
+theorem c3 : chk 3072 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c4 : chk 8192 2048 = true := by decide +kernel
+theorem c4 : chk 4096 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c5 : chk 10240 2048 = true := by decide +kernel
+theorem c5 : chk 5120 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c6 : chk 12288 2048 = true := by decide +kernel
+theorem c6 : chk 6144 1024 = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem c7 : chk 14336 2048 = true := by decide +kernel
+theorem c7 : chk 7168 1024 = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem c8 : chk 16384 2048 = true := by decide +kernel
+theorem fromChunk {s len m : Nat} (hc : chk s len = true) (hlo : s ≤ m) (hhi : m < s + len) :
+    checkLow m = true := by
+  have h := chk_spec s len hc (m - s) (by omega)
+  rwa [Nat.add_sub_cancel' hlo] at h
 
-set_option maxRecDepth 100000 in
-theorem c9 : chk 18432 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c10 : chk 20480 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c11 : chk 22528 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c12 : chk 24576 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c13 : chk 26624 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c14 : chk 28672 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c15 : chk 30720 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c16 : chk 32768 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c17 : chk 34816 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c18 : chk 36864 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c19 : chk 38912 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c20 : chk 40960 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c21 : chk 43008 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c22 : chk 45056 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c23 : chk 47104 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c24 : chk 49152 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c25 : chk 51200 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c26 : chk 53248 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c27 : chk 55296 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c28 : chk 57344 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c29 : chk 59392 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c30 : chk 61440 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c31 : chk 63488 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c32 : chk 65536 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c33 : chk 67584 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c34 : chk 69632 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c35 : chk 71680 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c36 : chk 73728 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c37 : chk 75776 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c38 : chk 77824 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c39 : chk 79872 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c40 : chk 81920 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c41 : chk 83968 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c42 : chk 86016 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c43 : chk 88064 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c44 : chk 90112 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c45 : chk 92160 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c46 : chk 94208 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c47 : chk 96256 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c48 : chk 98304 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c49 : chk 100352 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c50 : chk 102400 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c51 : chk 104448 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c52 : chk 106496 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c53 : chk 108544 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c54 : chk 110592 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c55 : chk 112640 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c56 : chk 114688 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c57 : chk 116736 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c58 : chk 118784 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c59 : chk 120832 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c60 : chk 122880 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c61 : chk 124928 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c62 : chk 126976 2048 = true := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem c63 : chk 129024 2048 = true := by decide +kernel
-
-theorem fromChunk {s : Nat} (h : chk s 2048 = true) {m : Nat} (h1 : s ≤ m)
-    (h2 : m < s + 2048) : check m = true := by
-  have := chk_spec s 2048 h (m - s) (by omega)
-  rwa [Nat.add_sub_cancel' h1] at this
-
-theorem check_all (m : Nat) (hm : m < 131072) : check m = true := by
-  by_cases a0 : m < 2048
+theorem checkLow_all (m : Nat) (hm : m < 8192) : checkLow m = true := by
+  by_cases a0 : m < 1024
   · exact fromChunk c0 (Nat.zero_le m) a0
-  by_cases a1 : m < 4096
+  by_cases a1 : m < 2048
   · exact fromChunk c1 (Nat.le_of_not_lt a0) a1
-  by_cases a2 : m < 6144
+  by_cases a2 : m < 3072
   · exact fromChunk c2 (Nat.le_of_not_lt a1) a2
-  by_cases a3 : m < 8192
+  by_cases a3 : m < 4096
   · exact fromChunk c3 (Nat.le_of_not_lt a2) a3
-  by_cases a4 : m < 10240
+  by_cases a4 : m < 5120
   · exact fromChunk c4 (Nat.le_of_not_lt a3) a4
-  by_cases a5 : m < 12288
+  by_cases a5 : m < 6144
   · exact fromChunk c5 (Nat.le_of_not_lt a4) a5
-  by_cases a6 : m < 14336
+  by_cases a6 : m < 7168
   · exact fromChunk c6 (Nat.le_of_not_lt a5) a6
-  by_cases a7 : m < 16384
-  · exact fromChunk c7 (Nat.le_of_not_lt a6) a7
-  by_cases a8 : m < 18432
-  · exact fromChunk c8 (Nat.le_of_not_lt a7) a8
-  by_cases a9 : m < 20480
-  · exact fromChunk c9 (Nat.le_of_not_lt a8) a9
-  by_cases a10 : m < 22528
-  · exact fromChunk c10 (Nat.le_of_not_lt a9) a10
-  by_cases a11 : m < 24576
-  · exact fromChunk c11 (Nat.le_of_not_lt a10) a11
-  by_cases a12 : m < 26624
-  · exact fromChunk c12 (Nat.le_of_not_lt a11) a12
-  by_cases a13 : m < 28672
-  · exact fromChunk c13 (Nat.le_of_not_lt a12) a13
-  by_cases a14 : m < 30720
-  · exact fromChunk c14 (Nat.le_of_not_lt a13) a14
-  by_cases a15 : m < 32768
-  · exact fromChunk c15 (Nat.le_of_not_lt a14) a15
-  by_cases a16 : m < 34816
-  · exact fromChunk c16 (Nat.le_of_not_lt a15) a16
-  by_cases a17 : m < 36864
-  · exact fromChunk c17 (Nat.le_of_not_lt a16) a17
-  by_cases a18 : m < 38912
-  · exact fromChunk c18 (Nat.le_of_not_lt a17) a18
-  by_cases a19 : m < 40960
-  · exact fromChunk c19 (Nat.le_of_not_lt a18) a19
-  by_cases a20 : m < 43008
-  · exact fromChunk c20 (Nat.le_of_not_lt a19) a20
-  by_cases a21 : m < 45056
-  · exact fromChunk c21 (Nat.le_of_not_lt a20) a21
-  by_cases a22 : m < 47104
-  · exact fromChunk c22 (Nat.le_of_not_lt a21) a22
-  by_cases a23 : m < 49152
-  · exact fromChunk c23 (Nat.le_of_not_lt a22) a23
-  by_cases a24 : m < 51200
-  · exact fromChunk c24 (Nat.le_of_not_lt a23) a24
-  by_cases a25 : m < 53248
-  · exact fromChunk c25 (Nat.le_of_not_lt a24) a25
-  by_cases a26 : m < 55296
-  · exact fromChunk c26 (Nat.le_of_not_lt a25) a26
-  by_cases a27 : m < 57344
-  · exact fromChunk c27 (Nat.le_of_not_lt a26) a27
-  by_cases a28 : m < 59392
-  · exact fromChunk c28 (Nat.le_of_not_lt a27) a28
-  by_cases a29 : m < 61440
-  · exact fromChunk c29 (Nat.le_of_not_lt a28) a29
-  by_cases a30 : m < 63488
-  · exact fromChunk c30 (Nat.le_of_not_lt a29) a30
-  by_cases a31 : m < 65536
-  · exact fromChunk c31 (Nat.le_of_not_lt a30) a31
-  by_cases a32 : m < 67584
-  · exact fromChunk c32 (Nat.le_of_not_lt a31) a32
-  by_cases a33 : m < 69632
-  · exact fromChunk c33 (Nat.le_of_not_lt a32) a33
-  by_cases a34 : m < 71680
-  · exact fromChunk c34 (Nat.le_of_not_lt a33) a34
-  by_cases a35 : m < 73728
-  · exact fromChunk c35 (Nat.le_of_not_lt a34) a35
-  by_cases a36 : m < 75776
-  · exact fromChunk c36 (Nat.le_of_not_lt a35) a36
-  by_cases a37 : m < 77824
-  · exact fromChunk c37 (Nat.le_of_not_lt a36) a37
-  by_cases a38 : m < 79872
-  · exact fromChunk c38 (Nat.le_of_not_lt a37) a38
-  by_cases a39 : m < 81920
-  · exact fromChunk c39 (Nat.le_of_not_lt a38) a39
-  by_cases a40 : m < 83968
-  · exact fromChunk c40 (Nat.le_of_not_lt a39) a40
-  by_cases a41 : m < 86016
-  · exact fromChunk c41 (Nat.le_of_not_lt a40) a41
-  by_cases a42 : m < 88064
-  · exact fromChunk c42 (Nat.le_of_not_lt a41) a42
-  by_cases a43 : m < 90112
-  · exact fromChunk c43 (Nat.le_of_not_lt a42) a43
-  by_cases a44 : m < 92160
-  · exact fromChunk c44 (Nat.le_of_not_lt a43) a44
-  by_cases a45 : m < 94208
-  · exact fromChunk c45 (Nat.le_of_not_lt a44) a45
-  by_cases a46 : m < 96256
-  · exact fromChunk c46 (Nat.le_of_not_lt a45) a46
-  by_cases a47 : m < 98304
-  · exact fromChunk c47 (Nat.le_of_not_lt a46) a47
-  by_cases a48 : m < 100352
-  · exact fromChunk c48 (Nat.le_of_not_lt a47) a48
-  by_cases a49 : m < 102400
-  · exact fromChunk c49 (Nat.le_of_not_lt a48) a49
-  by_cases a50 : m < 104448
-  · exact fromChunk c50 (Nat.le_of_not_lt a49) a50
-  by_cases a51 : m < 106496
-  · exact fromChunk c51 (Nat.le_of_not_lt a50) a51
-  by_cases a52 : m < 108544
-  · exact fromChunk c52 (Nat.le_of_not_lt a51) a52
-  by_cases a53 : m < 110592
-  · exact fromChunk c53 (Nat.le_of_not_lt a52) a53
-  by_cases a54 : m < 112640
-  · exact fromChunk c54 (Nat.le_of_not_lt a53) a54
-  by_cases a55 : m < 114688
-  · exact fromChunk c55 (Nat.le_of_not_lt a54) a55
-  by_cases a56 : m < 116736
-  · exact fromChunk c56 (Nat.le_of_not_lt a55) a56
-  by_cases a57 : m < 118784
-  · exact fromChunk c57 (Nat.le_of_not_lt a56) a57
-  by_cases a58 : m < 120832
-  · exact fromChunk c58 (Nat.le_of_not_lt a57) a58
-  by_cases a59 : m < 122880
-  · exact fromChunk c59 (Nat.le_of_not_lt a58) a59
-  by_cases a60 : m < 124928
-  · exact fromChunk c60 (Nat.le_of_not_lt a59) a60
-  by_cases a61 : m < 126976
-  · exact fromChunk c61 (Nat.le_of_not_lt a60) a61
-  by_cases a62 : m < 129024
-  · exact fromChunk c62 (Nat.le_of_not_lt a61) a62
-  · exact fromChunk c63 (Nat.le_of_not_lt a62) hm
+  · exact fromChunk c7 (Nat.le_of_not_lt a6) hm
 
-/-- `-1` for a set bit, `1` otherwise. -/
+theorem rowPairs_ok : ∀ p ∈ rowPairs, p.2 = rmask p.1 := by decide
+
+theorem scan_spec (m : Nat) :
+    ∀ (l : List (Fin 17 × Nat)) (mn mx : Nat),
+    (∀ p ∈ l, p.2 = rmask p.1) →
+    (∃ i_mn : Fin 17, pc14 (m ^^^ rmask i_mn) = mn) →
+    (∃ i_mx : Fin 17, pc14 (m ^^^ rmask i_mx) = mx) →
+    scan m l mn mx = true →
+    ∃ i_mn i_mx : Fin 17, goodSpan (pc14 (m ^^^ rmask i_mn)) (pc14 (m ^^^ rmask i_mx)) = true
+  | [], mn, mx, _, ⟨i_mn, hmn⟩, ⟨i_mx, hmx⟩, h => by
+    refine ⟨i_mn, i_mx, ?_⟩
+    rw [hmn, hmx]
+    exact h
+  | (i, r) :: rest, mn, mx, hl, ⟨i_mn, hmn⟩, ⟨i_mx, hmx⟩, h => by
+    have hr : r = rmask i := hl (i, r) (by simp)
+    have hrest : ∀ p ∈ rest, p.2 = rmask p.1 := fun p hp => hl p (by simp [hp])
+    have hmn' : ∃ j : Fin 17, pc14 (m ^^^ rmask j) = min mn (pc14 (m ^^^ r)) := by
+      rcases le_total mn (pc14 (m ^^^ r)) with hle | hle
+      · exact ⟨i_mn, by rw [hmn, min_eq_left hle]⟩
+      · exact ⟨i, by rw [← hr, min_eq_right hle]⟩
+    have hmx' : ∃ j : Fin 17, pc14 (m ^^^ rmask j) = max mx (pc14 (m ^^^ r)) := by
+      rcases le_total mx (pc14 (m ^^^ r)) with hle | hle
+      · exact ⟨i, by rw [← hr, max_eq_right hle]⟩
+      · exact ⟨i_mx, by rw [hmx, max_eq_left hle]⟩
+    unfold scan at h
+    dsimp only at h
+    split at h
+    · rename_i hgood
+      obtain ⟨j_mn, hj_mn⟩ := hmn'
+      obtain ⟨j_mx, hj_mx⟩ := hmx'
+      exact ⟨j_mn, j_mx, by rw [hj_mn, hj_mx]; exact hgood⟩
+    · exact scan_spec m rest _ _ hrest hmn' hmx' h
+
+theorem checkLow_spec (m : Nat) (h : checkLow m = true) :
+    ∃ i_mn i_mx : Fin 17, goodSpan (pc14 (m ^^^ rmask i_mn)) (pc14 (m ^^^ rmask i_mx)) = true := by
+  have h0 : pc14 (m ^^^ rmask 0) = pc14 m := by
+    have : rmask 0 = 0 := by decide
+    simp [this]
+  unfold checkLow at h
+  dsimp only at h
+  split at h
+  · rename_i hgood
+    exact ⟨0, 0, by rw [h0]; exact hgood⟩
+  · exact scan_spec m rowPairs (pc14 m) (pc14 m) rowPairs_ok ⟨0, h0⟩ ⟨0, h0⟩ h
+
 def sgn (b : Bool) : ℤ := if b then -1 else 1
 
-/-- Li's order-17 sign matrix: entry `(i, j)` is `-1` iff bit `j` of `rmask i` is set. -/
 def Amat : Matrix (Fin 17) (Fin 17) ℤ := fun i j => sgn ((rmask i).testBit j)
 
-/-- Bits `b 0, b 1, …` packed into a natural number (least significant first). -/
 def ofBits : (n : Nat) → (Fin n → Bool) → Nat
   | 0, _ => 0
   | n + 1, b => Nat.bit (b 0) (ofBits n (fun j => b j.succ))
@@ -390,17 +167,78 @@ theorem ofBits_lt : ∀ (n : Nat) (b : Fin n → Bool), ofBits n b < 2 ^ n
 theorem sgn_mul (a b : Bool) : sgn a * sgn b = 1 - 2 * ((b ^^ a).toNat : ℤ) := by
   cases a <;> cases b <;> simp [sgn]
 
-theorem pc17_eq (v : Nat) : (pc17 v : ℤ) = ∑ j : Fin 17, ((v.testBit j).toNat : ℤ) := by
-  simp [pc17, Fin.sum_univ_succ]
-  ring
+theorem rmask_hi14 (i : Fin 17) : (rmask i).testBit 14 = false := by fin_cases i <;> decide
+theorem rmask_hi15 (i : Fin 17) : (rmask i).testBit 15 = false := by fin_cases i <;> decide
+theorem rmask_hi16 (i : Fin 17) : (rmask i).testBit 16 = false := by fin_cases i <;> decide
 
-theorem rowsum (m : Nat) (i : Fin 17) :
-    ∑ j, Amat i j * sgn (m.testBit j) = 17 - 2 * (pc17 (m ^^^ rmask i) : ℤ) := by
-  have : ∀ j : Fin 17, Amat i j * sgn (m.testBit j) = 1 - 2 * (((m ^^^ rmask i).testBit j).toNat : ℤ) := by
+theorem amat_hi14 (i : Fin 17) : Amat i 14 = 1 := by simp [Amat, rmask_hi14, sgn]
+theorem amat_hi15 (i : Fin 17) : Amat i 15 = 1 := by simp [Amat, rmask_hi15, sgn]
+theorem amat_hi16 (i : Fin 17) : Amat i 16 = 1 := by simp [Amat, rmask_hi16, sgn]
+
+theorem rowsum14 (m : Nat) (b14 b15 b16 : Bool) (i : Fin 17) :
+    (∑ j : Fin 14, Amat i ⟨j.val, by omega⟩ * sgn (m.testBit j.val)) +
+      (Amat i 14 * sgn b14 + Amat i 15 * sgn b15 + Amat i 16 * sgn b16) =
+    17 - 2 * ((pc14 (m ^^^ rmask i) + (b14.toNat + b15.toNat + b16.toNat) : Nat) : ℤ) := by
+  have h14 : ∀ j : Fin 14,
+      Amat i ⟨j.val, by omega⟩ * sgn (m.testBit j.val) =
+      1 - 2 * (((m ^^^ rmask i).testBit j.val).toNat : ℤ) := by
     intro j
     simp only [Amat, sgn_mul, Nat.testBit_xor]
-  rw [Finset.sum_congr rfl (fun j _ => this j), pc17_eq, Finset.sum_sub_distrib, ← Finset.mul_sum]
-  simp
+  rw [Finset.sum_congr rfl (fun j _ => h14 j)]
+  rw [amat_hi14, amat_hi15, amat_hi16]
+  simp only [one_mul, Fin.sum_univ_succ, Fin.sum_univ_zero, pc14, Nat.cast_add]
+  cases b14 <;> cases b15 <;> cases b16 <;> simp [sgn] <;> ring
+
+theorem solvePos (x : Fin 17 → ℤ) (hx : ∀ j, x j = 1 ∨ x j = -1) (h13 : x 13 = 1) :
+    ∃ i : Fin 17, 7 ≤ |∑ j : Fin 17, Amat i j * x j| := by
+  let b : Fin 17 → Bool := fun j => decide (x j = -1)
+  have hxb : ∀ j : Fin 17, x j = sgn (b j) := by
+    intro j
+    rcases hx j with h | h <;> simp [b, sgn, h]
+  have hb13 : b 13 = false := by simp [b, h13]
+  let m : Nat := ofBits 13 (fun j => b ⟨j.val, by omega⟩)
+  have hm : m < 8192 := ofBits_lt 13 _
+  have hxm14 : ∀ j : Fin 14, x ⟨j.val, by omega⟩ = sgn (m.testBit j.val) := by
+    intro j
+    rw [hxb]
+    by_cases hj : j.val < 13
+    · have htb := testBit_ofBits 13 (fun k => b ⟨k.val, by omega⟩) ⟨j.val, hj⟩
+      simpa [m] using congrArg sgn htb.symm
+    · have hj13 : j.val = 13 := by omega
+      have htb : m.testBit 13 = false := Nat.testBit_lt_two_pow (by omega : m < 2 ^ 13)
+      have hfin : (⟨j.val, by omega⟩ : Fin 17) = 13 := Fin.ext hj13
+      rw [hfin, hb13, hj13, htb]
+  have hsum : ∀ i : Fin 17,
+      ∑ j : Fin 17, Amat i j * x j =
+      17 - 2 * ((pc14 (m ^^^ rmask i) + ((b 14).toNat + (b 15).toNat + (b 16).toNat) : Nat) : ℤ) := by
+    intro i
+    have hsplit : ∑ j : Fin 17, Amat i j * x j =
+        (∑ j : Fin 14, Amat i ⟨j.val, by omega⟩ * x ⟨j.val, by omega⟩) +
+        (Amat i 14 * x 14 + Amat i 15 * x 15 + Amat i 16 * x 16) := by
+      simp [Fin.sum_univ_succ]
+      ring
+    rw [hsplit]
+    simp_rw [hxm14, hxb 14, hxb 15, hxb 16]
+    exact rowsum14 m (b 14) (b 15) (b 16) i
+  obtain ⟨i_mn, i_mx, hgood⟩ := checkLow_spec m (checkLow_all m hm)
+  unfold goodSpan at hgood
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq] at hgood
+  set t : Nat := (b 14).toNat + (b 15).toNat + (b 16).toNat
+  have ht : t ≤ 3 := by dsimp [t]; cases b 14 <;> cases b 15 <;> cases b 16 <;> simp
+  rcases hgood with (hmn2 | hmx12) | ⟨hmn5, hgap⟩
+  · refine ⟨i_mn, ?_⟩
+    rw [hsum i_mn]
+    exact le_abs.mpr (Or.inl (by omega))
+  · refine ⟨i_mx, ?_⟩
+    rw [hsum i_mx]
+    exact le_abs.mpr (Or.inr (by omega))
+  · by_cases hle : pc14 (m ^^^ rmask i_mn) + t ≤ 5
+    · refine ⟨i_mn, ?_⟩
+      rw [hsum i_mn]
+      exact le_abs.mpr (Or.inl (by omega))
+    · refine ⟨i_mx, ?_⟩
+      rw [hsum i_mx]
+      exact le_abs.mpr (Or.inr (by omega))
 
 end BRL17
 
@@ -411,24 +249,15 @@ theorem BR.solution : Lower17 := by
     unfold BRL17.Amat BRL17.sgn
     split <;> simp
   · intro x hx
-    let b : Fin 17 → Bool := fun j => decide (x j = -1)
-    let m := BRL17.ofBits 17 b
-    have hxm : ∀ j, x j = BRL17.sgn (m.testBit j) := by
-      intro j
-      rw [BRL17.testBit_ofBits]
-      rcases hx j with h | h <;> simp [b, BRL17.sgn, h]
-    have hm : m < 131072 := BRL17.ofBits_lt 17 b
-    have hc := BRL17.check_all m hm
-    unfold BRL17.check at hc
-    rw [List.any_eq_true] at hc
-    obtain ⟨i, -, hi⟩ := hc
-    refine ⟨i, ?_⟩
-    have hs : ∑ j, BRL17.Amat i j * x j = 17 - 2 * (BRL17.pc17 (m ^^^ BRL17.rmask i) : ℤ) := by
-      simp_rw [hxm]
-      exact BRL17.rowsum m i
-    rw [hs]
-    unfold BRL17.good at hi
-    simp only [Bool.or_eq_true, Nat.ble_eq] at hi
-    rcases hi with h | h
-    · exact le_abs.mpr (Or.inl (by omega))
-    · exact le_abs.mpr (Or.inr (by omega))
+    rcases hx 13 with h13 | h13
+    · exact BRL17.solvePos x hx h13
+    · have hnx : ∀ j : Fin 17, (-x j) = 1 ∨ (-x j) = -1 := by
+        intro j
+        rcases hx j with h | h <;> simp [h]
+      have hn13 : (-x 13) = 1 := by simp [h13]
+      obtain ⟨i, hi⟩ := BRL17.solvePos (fun j => -x j) hnx hn13
+      refine ⟨i, ?_⟩
+      have heq : ∑ j : Fin 17, BRL17.Amat i j * (-x j) = -(∑ j : Fin 17, BRL17.Amat i j * x j) := by
+        simp [mul_neg, Finset.sum_neg_distrib]
+      rw [heq, abs_neg] at hi
+      exact hi
