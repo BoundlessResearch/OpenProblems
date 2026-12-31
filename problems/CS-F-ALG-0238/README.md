@@ -2,9 +2,9 @@
 
 ## Question
 
-An **oriented Euclidean graph** $G = (P, E)$ consists of $n$ points $P \subset \mathbb{R}^2$ and a set of directed edges $E$ containing at most one directed edge between any pair of distinct points (no anti-parallel edges), where each edge $(u, v) \in E$ has weight equal to the Euclidean distance $\|u - v\|_2$. The **oriented dilation** (or stretch factor) of $G$ is
-$$\max_{u, v \in P,\, u \neq v} \frac{d_G(u, v)}{\|u - v\|_2},$$
-where $d_G(u, v)$ is the shortest directed path length from $u$ to $v$ in $G$.
+An **oriented Euclidean graph** $G = (P, E)$ consists of $n$ points $P \subset \mathbb{R}^2$ and a set of directed edges $E$ containing at most one directed edge between any pair of distinct points (no anti-parallel edges), where each edge $(u, v) \in E$ has weight equal to the Euclidean distance $\|u - v\|_2$. The **oriented dilation** (or stretch factor) of $\vec{G}$ is
+$$\operatorname{odil}(\vec{G}) = \max_{p, q \in P,\, p \neq q} \frac{|C_{\vec{G}}(p, q)|}{|\Delta^*(p, q)|},$$
+where $|C_{\vec{G}}(p, q)|$ is the length of the shortest oriented closed walk in $\vec{G}$ containing $p$ and $q$, and $|\Delta^*(p, q)|$ is the perimeter of the minimum-perimeter triangle in $P$ containing $p$ and $q$.
 
 **Open Problem (Buchin, Kalb, Maheshwari, Odak, Rehs, Smid, and Wong, SoCG 2025, Section 6):** Is computing the exact oriented dilation of an $n$-vertex Euclidean graph strictly easier than for general metric graphs—specifically, does there exist a truly sub-cubic $O(n^{3 - \varepsilon})$-time algorithm (for some constant $\varepsilon > 0$), or is the problem APSP-hard even in the Euclidean plane?
 
