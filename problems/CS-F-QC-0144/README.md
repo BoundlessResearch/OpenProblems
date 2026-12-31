@@ -20,7 +20,7 @@ parameters $0 < \theta_0 < 1/2$ and $0 < \epsilon < \theta_0$, satisfying the ze
 
 In Appendix B.1, they extend the framework to general GSBMs (Definition 36, Assumption 37) via characteristic tensors $T^{(p)}$ (Definition 38) and marginal order $p_*$ (Definition 40, Equations 96–97), establishing classical low-coordinate-degree hardness (Theorem 41 via Kun24 Theorem 1.13) and analyzing $p_*$-marginal Bernoulli GSBMs (Definition 42, Lemma 43). Fully characterizing quartic quantum speedups across general GSBMs of marginal order $p_* \ge 3$ (including odd $p_*$ and general kernel structures beyond the even-$p$ HSBM construction) remains open.
 
-## mathematical formulation
+## Mathematical Formulation
 
 Unformalized (prose-only). Formalizing this problem faithfully requires quantum singular value transformation (QSVT) / quantum phase estimation (QPE) Hamiltonian norm estimation bounds together with planted GSBM probability-measure contiguity and low-coordinate-degree (`Kun24`) classical lower bounds, machinery that is currently absent from Mathlib; the original batch submission's formalization reduced the statement to a tautology and was therefore rejected in favor of a faithful prose-only import.
 
