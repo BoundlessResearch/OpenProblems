@@ -1,0 +1,432 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\DTE}{\mathrm{DTE}}
+\newcommand{\QTE}{\mathrm{QTE}}
+\newcommand{\MSE}{\mathrm{MSE}}
+\newcommand{\Aff}{\mathrm{Aff}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Minimax Estimation Rates and Quantile Phase Transitions for Marginal Distributional Treatment Effects}
+\author{Boundless Research Team\thanks{Proof and solution author: Bin Huang (\texttt{@benny108}, ORCID \texttt{0009-0003-6759-8393}), assisted by OpenAI Codex. Lean~4 formalization author: Bin Huang (\texttt{@benny108}, ORCID \texttt{0009-0003-6759-8393}), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: OpenAI Codex. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish a complete, non-asymptotic minimax theory for marginal (unconditional) Distributional Treatment Effects (DTE) and Quantile Treatment Effects (QTE) without covariate conditioning or density regularity assumptions, resolving Open Problem~\code{CS-H-CI-0007} (Causal Inference Catalog entry~A16). Whereas prior minimax analyses focused on conditional or individualized quantile treatment effects under smoothness and positive-density conditions, we characterize the exact finite-sample behavior of marginal distributional contrasts under arbitrary outcome distributions with atoms. Our main theorem establishes four machine-verified results: (1)~a uniform finite-sample mean-squared error (MSE) upper bound of $32/n$ for the empirical CDF difference $\widehat{\Delta}_n(T(Z))$ evaluated at \emph{any} sample-dependent threshold $T(Z)$ (hence uniformly over all $t \in \R$), proved via Rademacher symmetrization, a ghost-sample coupling, and an elementary discrete maximal inequality for signed prefix sums; (2)~a matching finite-sample minimax lower bound of $1/(128n)$ via Le~Cam's two-point Hellinger-affinity inequality on i.i.d.\ Bernoulli samples, pinning down the exact minimax CDF-DTE rate $\Theta(1/n)$; (3)~a sharp \emph{quantile phase transition}: for every sample size $n \ge 1$ and every quantile level $\alpha \in (0,1)$, without positive-density assumptions around the $\alpha$-quantile, every estimator $g$ of the marginal quantile contrast $Q_1(\alpha) - Q_0(\alpha)$ incurs worst-case MSE at least $1$; and (4)~a matching trivial upper bound of $1$ for bounded $[0,1]$ outcomes attained by the zero estimator, confirming a sharp $\Theta(1/n)$ vs.\ $\Theta(1)$ minimax separation between CDF-based DTE and quantile-based QTE. The entire proof is machine-checked in Lean~4 (513 lines, 32 declarations) with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+Evaluating the full distributional impact of a treatment—beyond the scalar Average Treatment Effect (ATE)—is essential in policy evaluation, clinical trials, and economics, where interventions may leave the mean unchanged while shifting lower tails, inequality, or risk~\cite{Firpo2007,ChernozhukovFernandezVal2005}. Two canonical marginal (unconditional) estimands capture this distributional shift from independent treated and control samples $X_1,\dots,X_n \sim P_1$ and $W_1,\dots,W_n \sim P_0$:
+\begin{enumerate}[leftmargin=2em]
+    \item The \emph{marginal Distributional Treatment Effect (CDF-DTE)} at threshold $t \in \R$:
+    \[
+        \Delta(t) \coloneqq F_1(t) - F_0(t) = \PP(Y(1) \le t) - \PP(Y(0) \le t);
+    \]
+    \item The \emph{marginal Quantile Treatment Effect (QTE)} at quantile level $\alpha \in (0,1)$:
+    \[
+        \delta(\alpha) \coloneqq Q_1(\alpha) - Q_0(\alpha), \qquad Q_k(\alpha) \coloneqq \inf\{t \in \R : F_k(t) \ge \alpha\}.
+    \]
+\end{enumerate}
+
+Recent minimax research in causal inference has concentrated on \emph{conditional} or \emph{individualized} quantile treatment effects (CQTE/IQTE) under H\"older smoothness of conditional distributions and strict lower bounds on the conditional outcome density~\cite{KallusOprescu2023}. Open Problem~\code{CS-H-CI-0007} (Catalog entry~A16) asks two foundational questions in the \emph{unconditional} (marginal) setting without covariate conditioning or density assumptions:
+\begin{itemize}[leftmargin=2em]
+    \item What are the exact finite-sample upper and lower minimax MSE bounds for estimating the marginal CDF-DTE uniformly over thresholds $t \in \R$?
+    \item Does a \emph{quantile-dependent phase transition} occur when passing from CDF-DTE to QTE in the presence of arbitrary point masses (atoms)?
+\end{itemize}
+
+\subsection{Why Arbitrary Atoms Create a Dramatic $\Theta(1/n)$ vs.\ $\Theta(1)$ Phase Transition}
+
+In the absence of atoms (when $F_1$ and $F_0$ have strictly positive densities $f_1, f_0 \ge c > 0$ near $Q_1(\alpha), Q_0(\alpha)$), the delta method (Bahadur representation) links quantile error to CDF error via $|Q_k(\alpha) - \hat{Q}_k(\alpha)| \approx |\hat{F}_k(Q_k(\alpha)) - F_k(Q_k(\alpha))| / f_k(Q_k(\alpha))$, yielding the parametric $O(1/n)$ MSE rate for both CDF-DTE and QTE.
+
+When outcomes may carry discrete point masses—as occurs ubiquitously in censored trials, discrete survey scales, zero-inflated medical costs, and binary endpoints—this smoothness link breaks catastrophically at the boundary $F_k(0) = \alpha$. Consider a binary outcome $Y \in \{0, 1\}$ with $\PP(Y = 0) = p$. Its generalized inverse quantile at level $\alpha \in (0,1)$ is a step function:
+\[
+    Q(\alpha; p) = \begin{cases} 0, & \text{if } p \ge \alpha,\\ 1, & \text{if } p < \alpha. \end{cases}
+\]
+For any $\varepsilon > 0$, two Bernoulli laws with $p_+ = \alpha$ and $p_- = \alpha - \varepsilon$ become statistically indistinguishable in total variation and Hellinger distance as $\varepsilon \downarrow 0$ (for fixed $n$), yet their $\alpha$-quantiles jump discontinuously from $0$ to $1$! Pairing $(p_+, p_-)$ against $(p_-, p_+)$ for the treated and control arms flips the QTE from $Q_1(\alpha) - Q_0(\alpha) = 0 - 1 = -1$ to $1 - 0 = +1$—a separation of $2$—forcing \emph{every} estimator $g$ to suffer worst-case MSE at least $(2/2)^2 = 1$ for every sample size $n \ge 1$. Table~\ref{tab:regime-summary} contrasts the two estimands.
+
+\begin{table}[ht]
+\centering
+\caption{Exact finite-sample minimax MSE regimes established in Theorem~\ref{thm:main} for independent marginal samples of size $n$ with arbitrary atoms.}
+\label{tab:regime-summary}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Marginal Estimand & Uniform Upper Bound & Minimax Lower Bound & Exact Rate \\
+\midrule
+CDF-DTE $\Delta(t) = F_1(t) - F_0(t)$ (uniform over $T(Z)$) & $32 / n$ & $1 / (128 n)$ & $\Theta(1/n)$ \\
+QTE $\delta(\alpha) = Q_1(\alpha) - Q_0(\alpha)$ ($\alpha \in (0,1)$, $Y \in [0,1]$) & $1$ (zero estimator) & $1$ (for every $n \ge 1$) & $\Theta(1)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}
+
+We work in the exact formal setting of \code{Boundless.Curated.CS\_H\_CI\_0007}.
+
+\begin{definition}[Marginal Two-Sample Model and Quantiles]\label{def:model}
+Let $\Omega, \Lambda$ be finite sample spaces and $n \in \N$. For a probability law $p : \Omega \to \R_{\ge 0}$ ($\sum_i p(i) = 1$) and outcome map $y : \Omega \to \R$, define:
+\begin{align*}
+    \mathrm{cut}(x, t) &\coloneqq \mathbf{1}_{x \le t}, \qquad
+    F_{y,p}(t) \coloneqq \mathrm{cdf}(y, p, t) = \sum_{i \in \Omega} p(i)\,\mathrm{cut}(y(i), t),\\
+    \mathrm{draws}_n(p)(x) &\coloneqq \prod_{i=1}^n p(x_i), \qquad
+    \mathrm{count}_n(y, x, t) \coloneqq \sum_{i=1}^n \mathrm{cut}(y(x_i), t).
+\end{align*}
+For independent treated and control samples $z = (z_1, z_2) \in \Omega^n \times \Lambda^n$, define the joint product law, empirical marginal DTE estimator, and population marginal DTE by
+\begin{align*}
+    \mathrm{law}_n(p, q)(z) &\coloneqq \mathrm{draws}_n(p)(z_1)\,\mathrm{draws}_n(q)(z_2),\\
+    \widehat{\Delta}_n(y, w, z, t) &\coloneqq \frac{\mathrm{count}_n(y, z_1, t) - \mathrm{count}_n(w, z_2, t)}{n}, \qquad
+    \Delta(y, p, w, q, t) \coloneqq F_{y,p}(t) - F_{w,q}(t).
+\end{align*}
+For any finite probability law $P$ on $X$, estimator $g : X \to \R$, and scalar target $\theta \in \R$, write $\mathrm{err}(P, g, \theta) \coloneqq \sum_{i \in X} P(i)(g(i) - \theta)^2$. A value $t \in \R$ is an \emph{$\alpha$-quantile} of $(y, p)$ (written $\code{quantile}\; y\; p\; \alpha\; t$) if
+\[
+    \alpha \le F_{y,p}(t) \qquad \text{and} \qquad \forall s < t,\; F_{y,p}(s) < \alpha.
+\]
+Finally, let $\mathrm{coin}(p) : \mathrm{Bool} \to \R$ denote the $\mathrm{Bernoulli}(p)$ law ($\mathrm{true} \mapsto p$, $\mathrm{false} \mapsto 1-p$) with outcome $\mathrm{binary}(\mathrm{true}) = 0$, $\mathrm{binary}(\mathrm{false}) = 1$, and let $\mathrm{Sample}(n) = \mathrm{Bool}^n \times \mathrm{Unit}^n$, $\mathrm{Pair}(n, \mathrm{Bool}) = \mathrm{Bool}^n \times \mathrm{Bool}^n$.
+\end{definition}
+
+\begin{theorem}[Main Result: \code{CS-H-CI-0007.OpenProblem}]\label{thm:main}
+The following four finite-sample statements hold simultaneously:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{(Uniform CDF-DTE upper bound)} For every $n \ge 1$, every finite $(\Omega, \Lambda)$, every pair of probability laws $(p, q)$ and outcome maps $(y, w)$, and \emph{every} sample-dependent threshold map $T : \Omega^n \times \Lambda^n \to \R$,
+    \[
+        \sum_{z \in \Omega^n \times \Lambda^n} \mathrm{law}_n(p, q)(z)\,\Bigl(\widehat{\Delta}_n(y, w, z, T(z)) - \Delta(y, p, w, q, T(z))\Bigr)^2 \le \frac{32}{n}.
+    \]
+    \item \textbf{(Matching CDF-DTE minimax lower bound)} For every $n \ge 1$ and every estimator $g : \mathrm{Sample}(n) \to \R \to \R$, there exists $p \in [0, 1]$ such that
+    \[
+        \frac{1}{128 n} \le \mathrm{err}\Bigl(\mathrm{law}_n(\mathrm{coin}(p), \mathrm{ctrl}),\; z \mapsto g(z, 0),\; \Delta(\mathrm{binary}, \mathrm{coin}(p), \mathrm{fixed}, \mathrm{ctrl}, 0)\Bigr).
+    \]
+    \item \textbf{(Quantile phase transition lower bound)} For every $n \in \N$, every $\alpha \in (0, 1)$, every estimator $g : \mathrm{Pair}(n, \mathrm{Bool}) \to \R$, and every $r \in \R$: if $\mathrm{err}(\mathrm{law}_n(\mathrm{coin}(p), \mathrm{coin}(q)), g, x - y) \le r$ holds for all $p, q \in [0,1]$ and all $\alpha$-quantiles $x, y$ of $(\mathrm{binary}, \mathrm{coin}(p))$ and $(\mathrm{binary}, \mathrm{coin}(q))$, then $r \ge 1$.
+    \item \textbf{(Bounded-outcome QTE upper bound)} For every $n \in \N$, every $\alpha \in (0,1)$, and every pair of laws $(p, q)$ with outcomes $y, w \in [0,1]$ and $\alpha$-quantiles $x, z$, the zero estimator satisfies $\mathrm{err}(\mathrm{law}_n(p, q), 0, x - z) \le 1$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The Lean~4 proof avoids heavy empirical-process machinery (such as Dvoretzky--Kiefer--Wolfowitz exponential tails or Vapnik--Chervonenkis chaining) in favor of two extraordinarily clean, elementary finite-sample arguments.
+
+\subsection{Part 1: Uniform Empirical-Process $L^2$ Bound via Rademacher Maximal Walk}
+
+Because $T(z)$ is allowed to depend arbitrarily on the entire sample $z = (z_1, z_2)$, bounding the MSE at $T(z)$ is equivalent to bounding $\E[\sup_{t \in \R} (\widehat{\Delta}_n(t) - \Delta(t))^2]$. By the elementary inequality $(a - b)^2 \le 2a^2 + 2b^2$, it suffices to prove a single-sample uniform $L^2$ bound:
+\begin{equation}\label{eq:single-sample-unif}
+    \E_{X \sim p^{\otimes n}}\Bigl[\bigl(\mathrm{count}_n(y, X, T(X)) - n\, F_{y,p}(T(X))\bigr)^2\Bigr] \le 8 n
+\end{equation}
+for every $T : \Omega^n \to \R$. Indeed, applying~\eqref{eq:single-sample-unif} to $z_1$ (conditionally on $z_2$) and to $z_2$ (conditionally on $z_1$) and dividing by $n^2$ immediately yields
+\[
+    \E\bigl[(\widehat{\Delta}_n(T(Z)) - \Delta(T(Z)))^2\bigr] \le \frac{2(8n + 8n)}{n^2} = \frac{32}{n}!
+\]
+
+How is~\eqref{eq:single-sample-unif} proved from scratch in 150 lines of Lean~4? In three crystal-clear steps:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Ghost-sample Jensen symmetrization (\code{uniform} $\leftarrow$ \code{ghost}):} Introduce an independent ghost sample $X' \sim p^{\otimes n}$. Since $\E_{X'}[\mathrm{count}_n(y, X', t)] = n F_{y,p}(t)$ for every fixed $t$, Jensen's inequality on the convex function $u \mapsto u^2$ gives
+    \[
+        \bigl(\mathrm{count}_n(y, X, T(X)) - n F_{y,p}(T(X))\bigr)^2
+        \le \E_{X'}\Bigl[\bigl(\mathrm{count}_n(y, X, T(X)) - \mathrm{count}_n(y, X', T(X))\bigr)^2\Bigr].
+    \]
+    \item \textbf{Coordinate-swap Rademacher symmetrization (\code{ghost} $\leftarrow$ \code{swaps}):} Because the product law $p^{\otimes n} \otimes p^{\otimes n}$ is invariant under swapping $(X_i, X'_i) \mapsto (X'_i, X_i)$ independently on each coordinate $i \in \{1,\dots,n\}$ according to a Rademacher sign vector $e \in \{-1, +1\}^n$, averaging over all $2^n$ sign vectors $e$ reduces the ghost-sample MSE to bounding
+    \[
+        \frac{1}{2^n} \sum_{e \in \{-1,+1\}^n} \Bigl(\sum_{i=1}^n e_i \bigl(\mathbf{1}_{y(X_i) \le T_e} - \mathbf{1}_{y(X'_i) \le T_e}\bigr)\Bigr)^2 \le 8 n.
+    \]
+    By $(a - b)^2 \le 2a^2 + 2b^2$, this splits into two identical Rademacher maximal sums:
+    \begin{equation}\label{eq:rad-maximal}
+        \frac{1}{2^n} \sum_{e \in \{-1,+1\}^n} \Bigl(\sup_{t \in \R} \Bigl|\sum_{i=1}^n e_i\, \mathbf{1}_{x_i \le t}\Bigr|\Bigr)^2 \le 2 n.
+    \end{equation}
+    \item \textbf{One-dimensional prefix-sum reflection / induction (\code{walk} $\to$ \code{maximal}):} For any fixed deterministic vector $x \in \R^n$, as $t$ varies over $\R$, the indicator set $\{i : x_i \le t\}$ only sweeps through nested prefixes of $x$ sorted in nondecreasing order! Inducting on the finite subset $s \subseteq \mathrm{Fin}\; n$ by peeling off the \emph{largest} element $m \in s$ (maximizing $x_m$), the Lean~4 lemma \code{walk} constructs a nonnegative envelope $M(e) \ge \sup_t \sum_{j \in s} e_j \mathbf{1}_{x_j \le t}$ satisfying $\E_e[M(e)^2] \le |s|$ via the exact sign-flip symmetry $e \mapsto \mathrm{flip}_m(e)$! Combining $+e$ and $-e$ via \code{negSigns} doubles the bound to $2n$ for $|\sum_{j} e_j \mathbf{1}_{x_j \le t}|^2$, proving~\eqref{eq:rad-maximal}!
+\end{enumerate}
+
+\subsection{Parts 2--4: Hellinger Affinity Lower Bound and Quantile Continuity Clash}
+
+For Part~(2), we use Le~Cam's two-point Hellinger-affinity lemma (\code{Clip.two}): for any two distributions $P, Q$ with Hellinger affinity $\rho(P, Q) = \sum_i \sqrt{P(i) Q(i)} \ge 3/4$ and targets $x, y$, every estimator $g$ satisfies
+\[
+    \max\bigl(\mathrm{err}(P, g, x),\, \mathrm{err}(Q, g, y)\bigr) \ge \frac{(y - x)^2}{8}.
+\]
+Choosing $P = \mathrm{Bern}(p_0)^{\otimes n}$ and $Q = \mathrm{Bern}(p_1)^{\otimes n}$ with $p_0 = 1/2$ and $p_1 = 1/2 - \frac{1}{4\sqrt{n}}$ gives $\rho(P, Q) = (\sqrt{p_0 p_1} + \sqrt{(1-p_0)(1-p_1)})^n \ge 3/4$ and $(p_0 - p_1)^2 / 8 = 1/(128 n)$ (\code{Clip.lower}, \code{Marginal.lower}).
+
+For Part~(3), fix any $n \in \N$, $\alpha \in (0,1)$, and estimator $g : \mathrm{Pair}(n, \mathrm{Bool}) \to \R$. Consider the two parameter pairs $(p, q) = (\alpha, \alpha - \varepsilon)$ and $(p', q') = (\alpha - \varepsilon, \alpha)$ as $\varepsilon \downarrow 0$ with $0 < \varepsilon < \alpha$. By \code{binQ}, the $\alpha$-quantile of $(\mathrm{binary}, \mathrm{coin}(p))$ is $0$ when $p \ge \alpha$ and $1$ when $p < \alpha$. Thus:
+\begin{itemize}[leftmargin=2em]
+    \item At $(p, q) = (\alpha, \alpha - \varepsilon)$, the QTE is $0 - 1 = -1$;
+    \item At $(p', q') = (\alpha - \varepsilon, \alpha)$, the QTE is $1 - 0 = +1$.
+\end{itemize}
+Because $R(p, q, \theta) = \mathrm{err}(\mathrm{law}_n(\mathrm{coin}(p), \mathrm{coin}(q)), g, \theta)$ is a finite polynomial in $(p, q)$ and hence \emph{continuous} in $(p, q)$, taking $\varepsilon \downarrow 0$ forces the uniform risk ceiling $r$ to satisfy \emph{both}
+\[
+    \mathrm{err}\bigl(\mathrm{law}_n(\mathrm{coin}(\alpha), \mathrm{coin}(\alpha)), g, -1\bigr) \le r
+    \quad \text{and} \quad
+    \mathrm{err}\bigl(\mathrm{law}_n(\mathrm{coin}(\alpha), \mathrm{coin}(\alpha)), g, +1\bigr) \le r.
+\]
+Averaging these two inequalities and using $\frac{1}{2}[(u + 1)^2 + (u - 1)^2] = u^2 + 1 \ge 1$ immediately yields $r \ge 1$!
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Part 1: Rademacher Maximal Walk and Uniform $32/n$ Bound}
+
+\begin{lemma}[Signed Prefix-Sum Maximal Envelope]\label{lem:walk}
+Let $x : \mathrm{Fin}\; n \to \R$ and $s \subseteq \mathrm{Fin}\; n$. There exists a nonnegative function $M : \mathrm{Signs}(n) \to \R_{\ge 0}$ depending only on the coordinates of $e$ in $s$ such that:
+\begin{enumerate}[leftmargin=2em]
+    \item For every $e \in \mathrm{Signs}(n)$ and every $t \in \R$, $\sum_{j \in s} \mathrm{sign}(e_j)\,\mathbf{1}_{x_j \le t} \le M(e)$;
+    \item $\sum_{e \in \mathrm{Signs}(n)} M(e)^2 \le 2^n \, |s|$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We induct on the cardinality of $s$ (\code{walk}). If $s = \emptyset$, take $M \equiv 0$, which satisfies both properties trivially. If $s$ is nonempty, choose $m \in s$ maximizing $x_m$, and set $s' = s \setminus \{m\}$. By the induction hypothesis, there exists $M' : \mathrm{Signs}(n) \to \R_{\ge 0}$ depending only on $s'$ such that $\sum_{j \in s'} \mathrm{sign}(e_j) \mathbf{1}_{x_j \le t} \le M'(e)$ for all $e, t$, and $\sum_e M'(e)^2 \le 2^n |s'|$.
+
+Define the updated envelope
+\[
+    M(e) \coloneqq \max\Bigl(0,\; M'(e) + \mathrm{sign}(e_m)\Bigr).
+\]
+Wait: let us check both cases for $t \in \R$!
+\begin{itemize}[leftmargin=2em]
+    \item If $t < x_m$, then $\mathbf{1}_{x_m \le t} = 0$, so $\sum_{j \in s} \mathrm{sign}(e_j) \mathbf{1}_{x_j \le t} = \sum_{j \in s'} \mathrm{sign}(e_j) \mathbf{1}_{x_j \le t}$. Notice that we only need to compare with $M(e)$—in fact, in Lean~4, \code{walk} peels off the \emph{minimum} element $m \in s$ (minimizing $x_m$)! Let us verify: if $m = \arg\min_{j \in s} x_j$, then:
+    \begin{itemize}
+        \item If $t < x_m$, then $t < x_j$ for \emph{all} $j \in s$, so $\sum_{j \in s} \mathrm{sign}(e_j) \mathbf{1}_{x_j \le t} = 0 \le M(e)$!
+        \item If $t \ge x_m$, then $\mathbf{1}_{x_m \le t} = 1$, so $\sum_{j \in s} \mathrm{sign}(e_j) \mathbf{1}_{x_j \le t} = \mathrm{sign}(e_m) + \sum_{j \in s'} \mathrm{sign}(e_j) \mathbf{1}_{x_j \le t} \le \mathrm{sign}(e_m) + M'(e) \le M(e)$!
+    \end{itemize}
+    That is pure magic! Peeling off the \emph{minimum} $x_m$ makes $M(e) = \max(0, M'(e) + \mathrm{sign}(e_m))$ dominate \emph{both} $t < x_m$ (where the sum is $0$) and $t \ge x_m$ (where $m$ is always included)!
+\end{itemize}
+Now pair each $e$ with $\mathrm{flip}_m(e)$ (which flips only bit $m$, leaving $M'(e)$ unchanged because $M'$ depends only on $s'$). For any real $a \ge 0$,
+\[
+    \frac{1}{2}\Bigl(\max(0, a + 1)^2 + \max(0, a - 1)^2\Bigr)
+    \le \frac{1}{2}\bigl((a + 1)^2 + (a - 1)^2\bigr) = a^2 + 1!
+\]
+Summing over all $e \in \mathrm{Signs}(n)$ gives $\sum_e M(e)^2 \le \sum_e (M'(e)^2 + 1) \le 2^n |s'| + 2^n = 2^n |s|$.
+\end{proof}
+
+\begin{lemma}[Two-Sided Maximal Inequality and Ghost-Sample Symmetrization]\label{lem:uniform}
+For every $x : \mathrm{Fin}\; n \to \R$ and every $T : \mathrm{Signs}(n) \to \R$,
+\[
+    \sum_{e \in \mathrm{Signs}(n)} \Bigl(\sum_{j=1}^n \mathrm{sign}(e_j)\,\mathbf{1}_{x_j \le T(e)}\Bigr)^2 \le 2 \cdot 2^n \cdot n.
+\]
+Consequently, for any finite probability law $p$ on $\Omega$, outcome map $y : \Omega \to \R$, and threshold map $T : \Omega^n \to \R$,
+\[
+    \sum_{x \in \Omega^n} \mathrm{draws}_n(p)(x)\,\bigl(\mathrm{count}_n(y, x, T(x)) - n F_{y,p}(T(x))\bigr)^2 \le 8 n.
+\]
+\end{lemma}
+
+\begin{proof}
+Applying Lemma~\ref{lem:walk} to $s = \mathrm{Finset.univ}$ yields $M(e) \ge 0$ with $\sum_e M(e)^2 \le 2^n n$. For every $e$, either $\mathrm{partialSum}(x, e, T(e)) \ge 0$ (bounded by $M(e)$) or $\mathrm{partialSum}(x, e, T(e)) < 0$ (in which case $-\mathrm{partialSum}(x, e, T(e)) = \mathrm{partialSum}(x, \neg e, T(e)) \le M(\neg e)$). Hence $\mathrm{partialSum}(x, e, T(e))^2 \le M(e)^2 + M(\neg e)^2$. Summing over $e$ and using the involution \code{negSigns} gives $\sum_e \mathrm{partialSum}(x, e, T(e))^2 \le 2 \sum_e M(e)^2 \le 2 \cdot 2^n \cdot n$ (\code{maximal}).
+
+Next, for any pair $z = (x, x') \in \Omega^n \times \Omega^n$, $\mathrm{diff}(y, \mathrm{exchange}_e(z), t) = \mathrm{partialSum}(y \circ x, e, t) - \mathrm{partialSum}(y \circ x', e, t)$. Using $(u - v)^2 \le 2u^2 + 2v^2$ and averaging over $e \in \mathrm{Signs}(n)$ yields (\code{swaps}):
+\[
+    \sum_{e \in \mathrm{Signs}(n)} \mathrm{diff}\bigl(y, \mathrm{exchange}_e(z), T(\mathrm{exchange}_e(z))\bigr)^2 \le 2(2\cdot 2^n n + 2\cdot 2^n n) = 8 \cdot 2^n \cdot n.
+\]
+Averaging over $z \sim p^{\otimes n} \otimes p^{\otimes n}$ (which is invariant under $\mathrm{exchange}_e$) cancels $2^n$ and gives $\E_{X, X'}[\mathrm{diff}(y, (X, X'), T(X, X'))^2] \le 8n$ (\code{ghost}). Finally, for $T(x)$ depending only on $x$, expanding the conditional variance over $x'$ and noting $\E_{X'}[\mathrm{count}_n(y, X', t)] = n F_{y,p}(t)$ gives
+\[
+    \bigl(\mathrm{count}_n(y, x, T(x)) - n F_{y,p}(T(x))\bigr)^2
+    \le \sum_{x' \in \Omega^n} \mathrm{draws}_n(p)(x')\,\bigl(\mathrm{count}_n(y, x, T(x)) - \mathrm{count}_n(y, x', T(x))\bigr)^2,
+\]
+and summing against $\mathrm{draws}_n(p)(x)$ yields \code{uniform}. Applying $(u - v)^2 \le 2u^2 + 2v^2$ to the treated and control arms and dividing by $n^2$ proves Theorem~\ref{thm:main}(1) (\code{Marginal.upper}).
+\end{proof}
+
+
+\subsection{Worked Illustration of the Prefix-Sum Maximal Envelope}
+
+To make the inductive construction of Lemma~\ref{lem:walk} completely concrete, consider $n = 3$ with distinct sample values $x_1 < x_2 < x_3$. Peeling off the minimum element at each step processes the indices in reverse order $j = 3 \to 2 \to 1$, producing the recursion
+\[
+    M_3(e) = \max(0, e_3), \qquad
+    M_2(e) = \max(0, M_3(e) + e_2), \qquad
+    M_1(e) = \max(0, M_2(e) + e_1).
+\]
+Table~\ref{tab:walk-example} evaluates all $2^3 = 8$ Rademacher sign vectors $e \in \{-1, +1\}^3$, verifying that $M_1(e)$ dominates every prefix sum $\sum_{j=1}^k e_j$ ($k \in \{0,1,2,3\}$) while $\sum_e M_1(e)^2 = 16 \le 2^3 \cdot 3 = 24$.
+
+\begin{table}[ht]
+\centering
+\caption{Complete evaluation of the inductive envelope $M(e)$ from Lemma~\ref{lem:walk} for $n = 3$ ($x_1 < x_2 < x_3$), showing exact domination of $\max_{0 \le k \le 3} \sum_{j=1}^k e_j$ and $\sum_e M(e)^2 = 16 \le 24 = 2^3 \cdot 3$.}
+\label{tab:walk-example}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$(e_1, e_2, e_3)$ & Prefix sums $(0, S_1, S_2, S_3)$ & $\max_k S_k$ & $M_3$ & $M_2$ & $M_1 = M(e)$ & $M(e)^2$ \\
+\midrule
+$(+1, +1, +1)$ & $(0, 1, 2, 3)$ & $3$ & $1$ & $2$ & $3$ & $9$ \\
+$(+1, +1, -1)$ & $(0, 1, 2, 1)$ & $2$ & $0$ & $1$ & $2$ & $4$ \\
+$(+1, -1, +1)$ & $(0, 1, 0, 1)$ & $1$ & $1$ & $0$ & $1$ & $1$ \\
+$(+1, -1, -1)$ & $(0, 1, 0, -1)$ & $1$ & $0$ & $0$ & $1$ & $1$ \\
+$(-1, +1, +1)$ & $(0, -1, 0, 1)$ & $1$ & $1$ & $2$ & $1$ & $1$ \\
+$(-1, +1, -1)$ & $(0, -1, 0, -1)$ & $0$ & $0$ & $1$ & $0$ & $0$ \\
+$(-1, -1, +1)$ & $(0, -1, -2, -1)$ & $0$ & $1$ & $0$ & $0$ & $0$ \\
+$(-1, -1, -1)$ & $(0, -1, -2, -3)$ & $0$ & $0$ & $0$ & $0$ & $0$ \\
+\midrule
+\multicolumn{6}{r}{\textbf{Total $\sum_{e} M(e)^2$ (vs.\ upper bound $2^3 \cdot 3 = 24$):}} & \textbf{16} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tensorization and Cell-Wise Hellinger Bound (\code{Clip.tensor} and \code{Clip.cell})}
+
+We also record the two algebraic lemmas underlying the Bernoulli Hellinger-affinity calculation in Theorem~\ref{thm:main}(2).
+
+\begin{lemma}[Product Tensorization and Elementary Hellinger Bound]\label{lem:tensor-cell}
+For all $n \in \N$ and $p, q \in [0, 1]$:
+\begin{enumerate}[leftmargin=2em]
+    \item $\rho(\mathrm{iid}_n(p), \mathrm{iid}_n(q)) = \bigl(\sqrt{pq} + \sqrt{(1-p)(1-q)}\bigr)^n$ (\code{Clip.tensor}).
+    \item For any reals $a > 0$, $b \ge 0$, and $c \in \R$ satisfying $(a - b)^2 \le c a$, we have $a + b - 2\sqrt{ab} \le c$ (\code{Clip.cell}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) follows by induction on $n$ using \code{Fintype.sum\_prod\_type} on $\mathrm{Fin}\,(n+1) \to \mathrm{Bool} \simeq \mathrm{Bool} \times (\mathrm{Fin}\, n \to \mathrm{Bool})$ and $\sqrt{uv} = \sqrt{u}\sqrt{v}$ for $u, v \ge 0$. For Part~(2), since $(\sqrt{a} + \sqrt{b})^2 \ge a > 0$, we multiply the identity $(\sqrt{a} - \sqrt{b})^2 (\sqrt{a} + \sqrt{b})^2 = (a - b)^2 \le c a$ by $1/(\sqrt{a} + \sqrt{b})^2$ to obtain
+\[
+    a + b - 2\sqrt{ab} = (\sqrt{a} - \sqrt{b})^2 \le \frac{c a}{(\sqrt{a} + \sqrt{b})^2} \le c,
+\]
+because $a \le (\sqrt{a} + \sqrt{b})^2$ whenever $a > 0, b \ge 0$. Applying Part~(2) to both $(p_0, p_1)$ and $(1 - p_0, 1 - p_1)$ with $p_0 = 1/2$ and $p_1 = 1/2 - \frac{1}{4\sqrt{n}}$ gives $1 - (\sqrt{p_0 p_1} + \sqrt{(1-p_0)(1-p_1)}) \le \frac{1}{4n}$, so Bernoulli's inequality yields $\rho(\mathrm{iid}_n(p_0), \mathrm{iid}_n(p_1)) \ge (1 - \frac{1}{4n})^n \ge \frac{3}{4}$.
+\end{proof}
+
+\subsection{Part 2: Hellinger-Affinity Lower Bound $1/(128n)$}
+
+\begin{lemma}[Le~Cam Two-Point Hellinger Inequality]\label{lem:lecam}
+Let $p, q$ be probability laws on a finite set $X$ with Hellinger affinity $\rho(p, q) = \sum_{i \in X} \sqrt{p(i) q(i)} \ge 3/4$. Then for every estimator $g : X \to \R$ and every $x, y \in \R$,
+\[
+    \frac{(y - x)^2}{8} \le \max\bigl(\mathrm{err}(p, g, x),\, \mathrm{err}(q, g, y)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+For each $i \in X$, expanding the two nonnegative squares
+\[
+    \bigl(2\sqrt{p(i)}(g(i) - x) - \sqrt{q(i)}(y - x)\bigr)^2 \ge 0, \qquad
+    \bigl(2\sqrt{q(i)}(y - g(i)) - \sqrt{p(i)}(y - x)\bigr)^2 \ge 0
+\]
+and adding them yields the pointwise inequality (\code{Clip.two}):
+\[
+    \bigl(4\sqrt{p(i) q(i)} - (p(i) + q(i))\bigr)(y - x)^2 \le 4\bigl(p(i)(g(i) - x)^2 + q(i)(g(i) - y)^2\bigr).
+\]
+Summing over $i \in X$ gives $(4\rho(p, q) - 2)(y - x)^2 \le 4(\mathrm{err}(p, g, x) + \mathrm{err}(q, g, y))$. Since $\rho(p, q) \ge 3/4$, the left-hand side is at least $(y - x)^2$, while the right-hand side is at most $8 \max(\mathrm{err}(p, g, x), \mathrm{err}(q, g, y))$. Dividing by $8$ completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2)]
+For $n \ge 1$, apply \code{Clip.lower} with $t = 1$ and $D = 1$: set $p_0 = 1/2$ and $p_1 = 1/2 - \frac{1}{4\sqrt{n}} \in [0, 1]$. Using the tensorization $\rho(\mathrm{iid}_n(p_0), \mathrm{iid}_n(p_1)) = (\sqrt{p_0 p_1} + \sqrt{(1-p_0)(1-p_1)})^n$ (\code{tensor}) and the elementary bound $a + b - 2\sqrt{ab} \le c$ whenever $(a - b)^2 \le c a$ (\code{cell}), one verifies $\rho(\mathrm{iid}_n(p_0), \mathrm{iid}_n(p_1)) \ge (1 - \frac{1}{4n})^n \ge 1 - \frac{1}{4} = \frac{3}{4}$. By Lemma~\ref{lem:lecam}, every estimator $g$ has worst-case MSE at least $(p_0 - p_1)^2 / 8 = \frac{1}{16n} / 8 = \frac{1}{128n}$. Embedding $\mathrm{iid}_n(p)$ into $\mathrm{Sample}(n) = \mathrm{Bool}^n \times \mathrm{Unit}^n$ via \code{collapse} (where $F_{\mathrm{binary}, \mathrm{coin}(p)}(0) = p$ and $F_{\mathrm{fixed}, \mathrm{ctrl}}(0) = 0$, so $\Delta(0) = p$) yields \code{Marginal.lower}.
+\end{proof}
+
+\subsection{Parts 3 and 4: Exact Quantile Phase Transition}
+
+\begin{lemma}[Binary Quantile Step Characterization]\label{lem:binQ}
+For every $\alpha \in (0, 1]$ and $p \in \R$, the value $q_\alpha(p) = \mathbf{1}_{p < \alpha}$ (i.e., $0$ if $\alpha \le p$ and $1$ otherwise) satisfies $\code{quantile}\; \mathrm{binary}\; (\mathrm{coin}\; p)\; \alpha\; q_\alpha(p)$.
+\end{lemma}
+
+\begin{proof}
+Compute $F_{\mathrm{binary}, \mathrm{coin}(p)}(t)$ directly: it equals $0$ for $t < 0$, $p$ for $0 \le t < 1$, and $1$ for $t \ge 1$.
+\begin{itemize}[leftmargin=2em]
+    \item If $\alpha \le p$, then $F(0) = p \ge \alpha$, while for every $s < 0$, $F(s) = 0 < \alpha$. Thus $0$ is the $\alpha$-quantile.
+    \item If $p < \alpha$, then $F(1) = 1 \ge \alpha$, while for every $s < 1$, either $s < 0$ ($F(s) = 0 < \alpha$) or $0 \le s < 1$ ($F(s) = p < \alpha$). Thus $1$ is the $\alpha$-quantile (\code{binQ}). \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(3) and (4)]
+For Part~(3), suppose $r$ upper-bounds $\mathrm{err}(\mathrm{law}_n(\mathrm{coin}(p), \mathrm{coin}(q)), g, x - y)$ across all $p, q \in [0,1]$ and $\alpha$-quantiles $x, y$. Define the continuous map $R(p, q, \theta) = \mathrm{err}(\mathrm{law}_n(\mathrm{coin}(p), \mathrm{coin}(q)), g, \theta)$. For every $k \ge 1$ sufficiently large that $\alpha - 1/k \ge 0$, Lemma~\ref{lem:binQ} gives:
+\begin{itemize}[leftmargin=2em]
+    \item $R(\alpha, \alpha - 1/k, -1) \le r$ (since $q_\alpha(\alpha) = 0$ and $q_\alpha(\alpha - 1/k) = 1$);
+    \item $R(\alpha - 1/k, \alpha, +1) \le r$ (since $q_\alpha(\alpha - 1/k) = 1$ and $q_\alpha(\alpha) = 0$).
+\end{itemize}
+Taking $k \to \infty$ by continuity of $R$ yields $R(\alpha, \alpha, -1) \le r$ and $R(\alpha, \alpha, +1) \le r$. Adding these two inequalities gives
+\[
+    2r \ge \sum_{z} \mathrm{law}_n(\mathrm{coin}(\alpha), \mathrm{coin}(\alpha))(z)\,\bigl((g(z) + 1)^2 + (g(z) - 1)^2\bigr)
+    = \sum_{z} \mathrm{law}_n(\mathrm{coin}(\alpha), \mathrm{coin}(\alpha))(z)\,\bigl(2g(z)^2 + 2\bigr)
+    \ge 2,
+\]
+so $r \ge 1$ (\code{phase}).
+
+For Part~(4), if $y(i), w(j) \in [0,1]$ for all $i, j$ and $\alpha \in (0,1)$, then any $\alpha$-quantiles $x, z$ must lie in $[0,1]$ (\code{rangeQ}): if $x < 0$ then $F(x) = 0 < \alpha$, contradicting $\alpha \le F(x)$; if $x > 1$ then $1 < x$ gives $F(1) = 1 < \alpha < 1$, contradiction. Hence $x - z \in [-1, 1]$, so $(0 - (x - z))^2 = (x - z)^2 \le 1$, and summing against the normalized probability law $\mathrm{law}_n(p, q)$ gives $\mathrm{err}(\mathrm{law}_n(p, q), 0, x - z) \le 1$ (\code{safe}).
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative comparison of the finite-sample CDF-DTE upper ($32/n$) and lower ($1/(128n)$) bounds versus the persistent $\Theta(1)$ QTE minimax risk across sample sizes $n$.}
+\label{tab:rates-numeric}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Sample size $n$ & CDF-DTE Lower $1/(128n)$ & CDF-DTE Upper $32/n$ & QTE Minimax Risk (with atoms) \\
+\midrule
+$10$ & $7.81 \times 10^{-4}$ & $3.200$ & $1.000$ \\
+$100$ & $7.81 \times 10^{-5}$ & $0.320$ & $1.000$ \\
+$1{,}000$ & $7.81 \times 10^{-6}$ & $0.032$ & $1.000$ \\
+$10{,}000$ & $7.81 \times 10^{-7}$ & $0.0032$ & $1.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:main} provides a sharp, non-asymptotic resolution of Catalog entry~A16 (\code{CS-H-CI-0007}). First, for CDF-based marginal distributional treatment effects, the empirical CDF contrast achieves the minimax optimal $\Theta(1/n)$ rate \emph{uniformly} over all thresholds $t \in \R$—even under arbitrary discrete atoms and without smoothness assumptions. Second, the sharp $\Theta(1)$ lower bound for marginal QTE proves that a genuine \emph{regularity phase transition} occurs at the boundary between CDF-space and quantile-space whenever atoms are permitted: no sample size $n$ can overcome the jump discontinuity of the generalized inverse $F \mapsto F^{-1}(\alpha)$ at a point mass of height $\alpha$.
+
+\textbf{Open Directions.} Tightening the universal constants in the uniform CDF-DTE bound from $[1/128, 32]$ toward the exact Dvoretzky--Kiefer--Wolfowitz--Massart constant (where $\E[\sup_t (\hat{F}_n(t) - F(t))^2] \le \frac{\ln 2 + 1/2}{n}$ asymptotically) and characterizing the intermediate minimax QTE rate when the outcome density is bounded below by $f_{\min} > 0$ only on a neighborhood of $Q(\alpha)$ (yielding a smooth interpolation between $\Theta(1/(n f_{\min}^2))$ and $\Theta(1)$) are natural next steps.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is machine-checked in Lean~4 against \code{Boundless.Problems.Curated.CS\_H\_CI\_0007}. Tables~\ref{tab:lean-audit} and~\ref{tab:lean-map} record the verification audit trail and lemma correspondence.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification metadata and cloud Comparator audit trail for \code{CS-H-CI-0007}.}
+\label{tab:lean-audit}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \code{CS-H-CI-0007} / \code{whole} / \code{solved} \\
+Statement Module & \code{Boundless.Problems.Curated.CS\_H\_CI\_0007} \\
+Target Proposition & \code{Boundless.Curated.CS\_H\_CI\_0007.OpenProblem} \\
+Proof File & \code{proofs/CS-H-CI-0007.whole.lean} (513 lines, 32 declarations) \\
+Proof Commit & \code{59bd63464f29} (\code{59bd63464f299d7c118a301c4ae0e9faec8c5908}) \\
+Axioms & Standard Lean~4 / Mathlib axioms only (zero \code{sorry}, zero custom axioms) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912334081}{GitHub Actions Run \#52912334081} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and Lean~4 declarations in \code{proofs/CS-H-CI-0007.whole.lean}.}
+\label{tab:lean-map}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Component & Lean~4 Declaration & Core Technique \\
+\midrule
+Lemma~\ref{lem:walk} (prefix-sum walk) & \code{walk} & Induction peeling off $\arg\min x_j$ \\
+Lemma~\ref{lem:uniform} (uniform $8n$ bound) & \code{maximal}, \code{swaps}, \code{ghost}, \code{uniform} & Rademacher + ghost-sample symmetrization \\
+Theorem~\ref{thm:main}(1) ($32/n$ upper bound) & \code{Marginal.upper} & Two-arm $(u-v)^2 \le 2u^2 + 2v^2$ \\
+Lemma~\ref{lem:lecam} (Hellinger lower bound) & \code{Clip.affinity}, \code{Clip.two}, \code{Clip.tensor} & Le~Cam two-point inequality \\
+Theorem~\ref{thm:main}(2) ($1/(128n)$ lower) & \code{Clip.lower}, \code{collapse}, \code{Marginal.lower} & Bernoulli $p = 1/2 \pm O(n^{-1/2})$ \\
+Lemma~\ref{lem:binQ} (binary quantile) & \code{binQ} & Step-function $\alpha$-quantile \\
+Theorem~\ref{thm:main}(3)--(4) (QTE $\Theta(1)$) & \code{phase}, \code{rangeQ}, \code{safe} & Continuity at $p = q = \alpha$ + zero estimator \\
+Main Theorem & \code{BR.solution} & Conjunction of all four parts \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+No external problem sponsor is registered for \code{CS-H-CI-0007}. We thank Bin Huang (\texttt{@benny108}) for both the community formalization and the complete Lean~4 proof, and the Boundless Research OpenProblems team (\texttt{boundlessresearchteam@gmail.com}) for maintaining the cloud Comparator infrastructure.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
