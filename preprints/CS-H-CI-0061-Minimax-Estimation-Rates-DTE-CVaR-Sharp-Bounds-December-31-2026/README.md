@@ -1,5 +1,7 @@
 # Minimax Estimation Rates and Width Convergence of Distributional Treatment Effect and Conditional Value-at-Risk Sharp Bounds
 
+**DOI:** [10.5281/zenodo.25825277](https://doi.org/10.5281/zenodo.25825277)
+
 - **Problem ID:** `CS-H-CI-0061` (track: `whole`, status: `solved`)
 - **Date:** December 31, 2026
 - **Pages:** 10
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-H-CI-0061, track: whole, solved)},
+  doi = {10.5281/zenodo.25825277},
+  url = {https://doi.org/10.5281/zenodo.25825277}
 }
 ```

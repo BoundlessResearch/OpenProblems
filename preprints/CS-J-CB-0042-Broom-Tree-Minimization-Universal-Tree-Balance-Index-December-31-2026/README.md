@@ -1,5 +1,7 @@
 # Broom-Tree Minimization of the Universal Phylogenetic Tree-Balance Index J¹ Among Leafy Trees Without Unary Nodes
 
+**DOI:** [10.5281/zenodo.25825253](https://doi.org/10.5281/zenodo.25825253)
+
 - **Problem ID:** `CS-J-CB-0042` (track: `whole`, status: `solved`)
 - **Date:** December 31, 2026
 - **Pages:** 11
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-J-CB-0042, track: whole, solved)},
+  doi = {10.5281/zenodo.25825253},
+  url = {https://doi.org/10.5281/zenodo.25825253}
 }
 ```

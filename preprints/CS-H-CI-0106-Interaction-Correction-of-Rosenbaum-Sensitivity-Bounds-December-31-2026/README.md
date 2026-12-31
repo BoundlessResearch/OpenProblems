@@ -1,5 +1,7 @@
 # Interaction Correction and Corner-Extremality of Conditional Rosenbaum Sensitivity Bounds
 
+**DOI:** [10.5281/zenodo.25825275](https://doi.org/10.5281/zenodo.25825275)
+
 - **Problem ID:** `CS-H-CI-0106` (track: `whole`, status: `solved`)
 - **Date:** December 31, 2026
 - **Pages:** 10
@@ -19,5 +21,7 @@
   year   = {2026},
   month  = {December},
   note   = {Boundless Research OpenProblems Technical Report (CS-H-CI-0106, track: whole, solved)},
+  doi = {10.5281/zenodo.25825275},
+  url = {https://doi.org/10.5281/zenodo.25825275}
 }
 ```
