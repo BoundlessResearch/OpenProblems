@@ -8,15 +8,17 @@ Consider an unknown undirected graph $G = (V, E, w)$ on $n \ge 2$ vertices with 
 
 ## Known
 
-From the source abstract (arXiv:2607.01216):
+From the source (arXiv:2607.01216v1, Section 1.1):
 
 > "We investigate the power of CUT queries to reveal the structure of unknown hypergraphs."
 
 
 - Mukhopadhyay and Nanongkai (`MN20`) gave a randomized $\tilde{O}(n)$-cut-query algorithm for global minimum cut in weighted graphs.
-- Apers, Ebrahimi, Gawrychowski, Lee, Mukhopadhyay, and Nanongkai (`ApersEGLMN22`) removed the $\log n$ factor for unweighted simple graphs, achieving $O(n)$ randomized cut queries via random contraction ideas, and Chakrabarty and Liao (`arXiv:2607.01216v1`) note that removing this $\log n$ factor in the weighted setting remains open.
+- Apers, Efron, Gawrychowski, Lee, Mukhopadhyay, and Nanongkai (`AEGLMN22`) removed the $\log n$ factor for unweighted simple graphs, achieving $O(n)$ randomized cut queries via random contraction ideas, and Chakrabarty and Liao (`arXiv:2607.01216v1`, Section 1.1) note that removing this $\log n$ factor in the weighted setting remains open.
+- Troy Lee (`arXiv:2611.03107`, Nov 2026) established an $O(n \log^2 n)$ cut-query certificate and a deterministic $\tilde{O}(n^{3/2})$ algorithm for weighted global min-cut, leaving randomized $O(n)$ cut-query complexity open.
 - For $s,t$-minimum cut in unweighted graphs, query bounds have progressed to deterministic $\tilde{O}(n^{5/3})$ (`AnandSW25`) and randomized $\tilde{O}(n^{8/5})$ (`JiangNS26`).
 
 ## Sources
 
 - Deeparnab Chakrabarty and Hang Liao, "Query Complexity of Hypergraph Connectivity and Learnability using CUT Oracles", [arXiv:2607.01216v1](https://arxiv.org/abs/2607.01216), Jul 2026.
+
