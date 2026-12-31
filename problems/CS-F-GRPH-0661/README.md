@@ -26,4 +26,4 @@ From the source abstract (arXiv:1812.09833):
 ## Sources
 
 - Daniel W. Cranston and Jiaao Li, *Circular Flows in Planar Graphs*, `arXiv:1812.09833v1` [math.CO], Dec 2018 (*SIAM J. Discrete Math.* 34(1), 2020, pp. 497–519), https://arxiv.org/abs/1812.09833.
-- Daniel W. Cranston and Jiaao Li, *Circular Flows in Planar Graphs with Large Odd-Girth*, `arXiv:2603.24292`, Mar 2026 (*J. Graph Theory*, 2026), https://arxiv.org/abs/2603.24292.
+- Daniel W. Cranston and Jiaao Li, *Orientations of 10-Edge-Connected Planar Multigraphs and Applications*, `arXiv:2603.24292`, Mar 2026 (*J. Graph Theory*, 2026), https://arxiv.org/abs/2603.24292.
