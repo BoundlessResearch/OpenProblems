@@ -883,7 +883,7 @@ private theorem treeToClauses_unsat (n d : Nat) (pref : List (Literal n))
         · simp [hav]
         · exact hpref lit hlit'
       rcases ihl (d + 1) ((v, false) :: pref) _ _ _ _ hpf with ⟨C, hC, hns⟩
-      exact ⟨C, by simp [treeToClauses, hC], hns⟩
+      exact ⟨C, by simp only [treeToClauses, List.mem_append]; exact Or.inl hC, hns⟩
     | false =>
       have hpt : ∀ lit ∈ ((v, true) :: pref), a lit.1 ≠ lit.2 := by
         intro lit hlit
@@ -891,7 +891,7 @@ private theorem treeToClauses_unsat (n d : Nat) (pref : List (Literal n))
         · simp [hav]
         · exact hpref lit hlit'
       rcases ihr (d + 1) ((v, true) :: pref) _ _ _ _ hpt with ⟨C, hC, hns⟩
-      exact ⟨C, by simp [treeToClauses, hC], hns⟩
+      exact ⟨C, by simp only [treeToClauses, List.mem_append]; exact Or.inr hC, hns⟩
 
 private theorem full_clause_uses_all_vars {n : Nat} (C : Clause n) (hlen : C.lits.length = n) :
     ∀ v : Fin n, ∃ b : Bool, (v, b) ∈ C.lits := by
