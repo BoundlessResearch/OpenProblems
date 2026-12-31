@@ -1,0 +1,339 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\MSE}{\operatorname{MSE}}
+
+\title{Minimax Lower Bounds for One-Dimensional Sharp and Fuzzy Regression Discontinuity Designs}
+\author{Boundless Research Team\thanks{Proof and solution author: Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini. Lean~4 formalization author: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}), community-contributed. Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Regression Discontinuity (RD) designs are among the most credible quasi-experimental tools in applied econometrics and causal inference \cite{hahn2001identification,imbens2008regression}. Under a second-order smoothness class for conditional outcome means on each side of the cutoff $x = 0$, local linear regression with MSE-optimal bandwidth $h \asymp n^{-1/5}$ achieves squared-error convergence rate $O(n^{-4/5})$ \cite{calonico2014robust,armstrong2018optimal}. Open Problem \code{CS-H-CI-0084} asks for a dedicated, non-asymptotic, rate-direction minimax lower bound holding uniformly across both \emph{sharp} RD ($d = 1$) and \emph{fuzzy} RD (compliance jump $d \in (0, 1]$) on arbitrary fixed design points $X_1, \dots, X_n$ obeying a local sample-count regularity condition. We present a complete, machine-checked proof establishing the exact minimax MSE lower bound $\frac{1}{128} n^{-4/5}$ (and explicitly scaling as $\frac{1}{128} n^{-4/5} / d^2$ prior to bounding $d \le 1$) for every measurable estimator $g$. The proof constructs a pair of admissible conditional outcome-treatment kernels $(K_0, K_1)$ sharing an identical compliance take-up function $\operatorname{takeup}(d, x)$ with jump $d$ at the cutoff, separated in outcome regression by a piecewise-quadratic $C^2$-admissible boundary bump $\frac{1}{4}\max(h - x, 0)^2 \mathbf{1}_{x \ge 0}$ of amplitude $h^2 / 4$. Using exact product $\chi^2$-divergence bounds and the discrete Le Cam inequality, we show that when the local sample count in $[0, h]$ satisfies $\operatorname{localCount}(X, h) \le 2 n h$ at $h = n^{-1/5}$, no estimator can achieve worst-case MSE below $n^{-4/5} / 128$. The entire proof is verified in Lean~4 (362 lines, 26 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Problem Significance}
+
+In a one-dimensional Regression Discontinuity (RD) design, treatment assignment is triggered---either deterministically (\emph{sharp} RD) or probabilistically (\emph{fuzzy} RD)---when a continuous running variable $X \in \R$ crosses a known cutoff normalized to $x = 0$ \cite{hahn2001identification,imbens2008regression}. Because units immediately above and below the threshold are comparable in baseline covariates, the local average treatment effect (LATE) at the cutoff is nonparametrically identified as the Wald ratio
+\[
+\tau_{\mathrm{RD}} = \frac{\lim_{x \downarrow 0} \E[Y \mid X = x] - \lim_{x \uparrow 0} \E[Y \mid X = x]}{\lim_{x \downarrow 0} \E[D \mid X = x] - \lim_{x \uparrow 0} \E[D \mid X = x]} = \frac{\mu_Y(0^+) - \mu_Y(0^-)}{\mu_D(0^+) - \mu_D(0^-)},
+\]
+where $D \in \{0, 1\}$ is treatment receipt and $d = \mu_D(0^+) - \mu_D(0^-) \in (0, 1]$ is the first-stage compliance jump ($d = 1$ in sharp RD).
+
+Because identification relies purely on one-sided boundary limits at $x = 0$, RD estimation is an inherently nonparametric boundary-regression problem. Under H\"older-2 ($C^2$) smoothness of $\mu_Y$ on $(-\infty, 0)$ and $[0, \infty)$ separately, Stone's classical minimax theory \cite{stone1980optimal} and finite-sample linear minimax theory \cite{armstrong2018optimal} imply that the optimal squared-error rate for point estimation at a boundary point is $\Theta(n^{-4/5})$ (corresponding to RMSE $\Theta(n^{-2/5})$), achieved by local linear regression with bandwidth $h \asymp n^{-1/5}$ \cite{calonico2014robust}. Yet formally verifying a clean, non-asymptotic minimax lower bound that works simultaneously for sharp ($d = 1$) and fuzzy ($d \in (0, 1]$) designs on fixed covariates $X_1, \dots, X_n$ requires constructing an explicit smooth boundary bump that preserves strict second-order Lipschitz regularity everywhere on $[0, \infty)$ while keeping the joint $\chi^2$-divergence bounded by a universal constant. Open Problem \code{CS-H-CI-0084} resolves this cleanly in Lean~4.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Fix sample size $n \ge 1$, deterministic design points $X : \mathrm{Fin}\;n \to \R$, and a first-stage compliance jump $d \in (0, 1]$. Each observation $i \in \{1,\dots,n\}$ produces a discrete cell outcome $(D_i, Y_i) \in \mathrm{Cell} = \mathrm{Bool} \times \mathrm{Bool}$ drawn independently from a conditional kernel $K(X_i)$ on $\mathrm{Cell}$. Let $\mu_D(K, x) = \Prob_{K(x)}(D = 1)$ and $\mu_Y(K, x) = \Prob_{K(x)}(Y = 1)$.
+
+\begin{definition}[Second-Order Smoothness and Admissible RD Kernel]
+A kernel $K$ with target causal parameter $t \in \R$ is \emph{admissible} at compliance jump $d \in (0, 1]$ (\code{admissible K d t}) if:
+\begin{enumerate}
+\item For every $x \in \R$, $K(x)$ is a valid probability distribution on $\mathrm{Cell}$;
+\item Both $\mu_D(K, \cdot)$ and $\mu_Y(K, \cdot)$ satisfy the one-sided second-order Taylor / Lipschitz-derivative bound $|f(y) - f(x) - f'(x)(y - x)| \le \frac{1}{2}(y - x)^2$ separately on $(-\infty, 0)$ and $[0, \infty)$;
+\item The compliance jump at the cutoff equals $d = \mu_D(K, 0^+) - \mu_D(K, 0^-)$, and the true RD estimand equals $t = \bigl(\mu_Y(K, 0^+) - \mu_Y(K, 0^-)\bigr) / d$.
+\end{enumerate}
+\end{definition}
+
+Let $\operatorname{localCount}(X, h) = |\{i \in \mathrm{Fin}\;n : 0 \le X_i \le h\}|$ count the number of design points falling inside the right-hand boundary window $[0, h]$. For any estimator $g : (\mathrm{Fin}\;n \to \mathrm{Cell}) \to \R$, let $\operatorname{Clip.err}(P, g, t) = \E_P[(g - t)^2]$ denote its mean-squared error under joint law $P$.
+
+\begin{theorem}[Main Result: Non-Asymptotic RD Minimax Lower Bound for \code{CS-H-CI-0084}]
+\label{thm:ci84-main}
+Let $n \ge 1$, $d \in (0, 1]$, and let $X : \mathrm{Fin}\;n \to \R$ satisfy the local density regularity condition at bandwidth $h_n = n^{-1/5}$:
+\[
+\operatorname{localCount}\bigl(X, n^{-1/5}\bigr) \le 2\, n \cdot n^{-1/5} = 2\, n^{4/5}.
+\]
+Then for every estimator $g : (\mathrm{Fin}\;n \to \mathrm{Cell}) \to \R$, there exists an admissible RD kernel $K$ and true RD estimand $t \in \R$ with $\mu_D(K, x) = \operatorname{takeup}(d, x)$ for all $x \in \R$ such that
+\[
+\operatorname{Clip.err}\!\left(\bigotimes_{i=1}^n K(X_i),\; g,\; t\right) \ge \frac{1}{128}\, n^{-4/5}.
+\]
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof proceeds via a four-step non-asymptotic Le Cam two-point construction tailored specifically to one-sided boundary regression:
+
+\paragraph{Step 1: Piecewise-Quadratic Boundary Bump.}
+Instead of using a $C^\infty$ bump function (which requires transcendental estimates to bound its second derivative), we introduce the elementary piecewise-quadratic boundary kernel
+\[
+\psi_h(x) = \max(h - x, 0)^2 \cdot \mathbf{1}_{x \ge 0}, \qquad h \in (0, 1].
+\]
+On $[0, \infty)$, $\psi_h$ is continuously differentiable with derivative $\psi_h'(x) = -2\max(h - x, 0)$, vanishes identically for $x \ge h$, and achieves maximum value $\psi_h(0^+) = h^2$ right at the cutoff! Crucially, its Taylor remainder satisfies the exact algebraic sandwich (\code{bump\_core}):
+\[
+0 \le \max(h - y, 0)^2 - \max(h - x, 0)^2 + 2\max(h - x, 0)(y - x) \le (y - x)^2 \qquad \forall x, y \ge 0.
+\]
+Rescaling by $1/4$ gives $m_Y(\sigma, h, x) = \frac{1}{2} + \sigma \cdot \frac{1}{4}\max(h - x, 0)^2 \mathbf{1}_{x \ge 0}$ for $\sigma \in \{0, 1\}$, which satisfies the second-order regularity bound with constant $\frac{1}{4} \le \frac{1}{2}$ (\code{bump\_reg}) and stays strictly inside $[1/2, 3/4] \subset (0, 1)$ for all $h \in (0, 1]$ (\code{mY\_bd}).
+
+\paragraph{Step 2: Coupled Fuzzy/Sharp Conditional Kernels.}
+We define the product conditional kernel $K_\sigma(x) = \mathrm{Bernoulli}(\operatorname{takeup}(d, x)) \otimes \mathrm{Bernoulli}(m_Y(\sigma, h, x))$ for $\sigma \in \{0, 1\}$, where $\operatorname{takeup}(d, x)$ steps cleanly by $d$ across $x = 0$ (\code{piece\_D}) and is constant on each half-line (hence trivially $C^2$-regular with zero derivative). Because $D_i$ and $Y_i$ are conditionally independent given $X_i$ and share the identical take-up law $\operatorname{takeup}(d, x)$ under both $\sigma = 0$ and $\sigma = 1$, the treatment indicator $D_i$ cancels completely from the likelihood ratio! The true RD parameters are $t_0 = 0$ and $t_1 = \frac{h^2 / 4}{d}$, giving squared separation
+\[
+(t_1 - t_0)^2 = \frac{h^4}{16 d^2} \ge \frac{h^4}{16} \qquad (\text{since } 0 < d \le 1).
+\]
+
+\paragraph{Step 3: Exact Local-Window $\chi^2$-Divergence Control.}
+For every design point $X_i \notin [0, h]$, we have $m_Y(1, h, X_i) = m_Y(0, h, X_i) = 1/2$, so observation $i$ contributes factor $1$ to the $\chi^2$-product. For each of the $M = \operatorname{localCount}(X, h)$ observations with $X_i \in [0, h]$, the outcome probability shifts by at most $h^2 / 4$ away from $1/2$, yielding single-sample $\chi^2$-factor
+\[
+\sum_{(b_D, b_Y) \in \mathrm{Cell}} \frac{K_1(X_i)(b_D, b_Y)^2}{K_0(X_i)(b_D, b_Y)} = 1 + 4\bigl(m_Y(1, h, X_i) - \tfrac{1}{2}\bigr)^2 \le 1 + \frac{h^4}{4}.
+\]
+Therefore, across all $n$ independent observations,
+\[
+1 + \chi^2\!\left(\bigotimes_{i=1}^n K_1(X_i) \,\Big\|\, \bigotimes_{i=1}^n K_0(X_i)\right) \le \left(1 + \frac{h^4}{4}\right)^{M}.
+\]
+Using the elementary inequality $(1 + u)^M \le 2$ whenever $M u \le 1/2$ (\code{prod\_le\_two}, proved cleanly via Bernoulli's inequality \code{one\_sub\_sum\_le\_prod}), the hypothesis $M \le 2 n h$ at $h = n^{-1/5}$ gives $M \cdot (h^4 / 4) \le 2 n h \cdot (h^4 / 4) = \frac{1}{2} n h^5 = \frac{1}{2}$, ensuring $\chi^2 \le 1$ (\code{chi\_total})!
+
+\paragraph{Step 4: Le Cam Reduction.}
+Applying the discrete $\chi^2$ Le Cam lemma (\code{lecam}) with $\kappa = 1$ yields
+\[
+\operatorname{Clip.err}(P_0, g, t_0) + \operatorname{Clip.err}(P_1, g, t_1) \ge \frac{(t_1 - t_0)^2}{2(2 + 1)} \ge \frac{h^4 / 16}{4} = \frac{h^4}{64} = \frac{n^{-4/5}}{64},
+\]
+so the larger of the two risks is at least $n^{-4/5} / 128$ (\code{main}).
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Exact Algebraic Verification of the Boundary Bump}
+
+\begin{lemma}[Quadratic Boundary Taylor Sandwich, \code{bump\_core}]
+For all $h \ge 0$ and all $x, y \ge 0$, let $\phi(z) = \max(h - z, 0)$. Then
+\[
+0 \le \phi(y)^2 - \phi(x)^2 + 2\phi(x)(y - x) \le (y - x)^2.
+\]
+\end{lemma}
+\begin{proof}
+We check the four cases determined by comparing $x, y$ against $h$:
+\begin{itemize}
+\item \textbf{Case 1 ($x \le h, y \le h$):} $\phi(x) = h - x$ and $\phi(y) = h - y$. Direct expansion yields $(h - y)^2 - (h - x)^2 + 2(h - x)(y - x) = (y - x)^2 \in [0, (y - x)^2]$.
+\item \textbf{Case 2 ($x \le h < y$):} $\phi(x) = h - x$ and $\phi(y) = 0$. The expression equals $-(h - x)^2 + 2(h - x)(y - x) = (h - x)(2y - x - h)$. Since $0 \le h - x < y - x$, we have $0 \le (h - x)(2y - x - h) = (y - x)^2 - (y - h)^2 \le (y - x)^2$.
+\item \textbf{Case 3 ($y \le h < x$):} $\phi(x) = 0$ and $\phi(y) = h - y$. The expression equals $(h - y)^2$, and $0 \le h - y < x - y$ implies $0 \le (h - y)^2 \le (y - x)^2$.
+\item \textbf{Case 4 ($x > h, y > h$):} $\phi(x) = \phi(y) = 0$, so the expression is identically $0 \in [0, (y - x)^2]$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Elementary Product Bound Without Exponential Transcendentals}
+
+\begin{lemma}[Rational Product Bound, \code{prod\_le\_two}]
+If $a_1, \dots, a_m \ge 0$ satisfy $\sum_{i=1}^m a_i \le 1/2$, then $\prod_{i=1}^m (1 + a_i) \le 2$.
+\end{lemma}
+\begin{proof}
+Since $1 - a_i \le (1 + a_i)^{-1}$ (equivalently $1 - a_i^2 \le 1$), taking products gives
+\[
+\prod_{i=1}^m (1 + a_i) \le \left(\prod_{i=1}^m (1 - a_i)\right)^{-1}.
+\]
+By induction (Bernoulli's inequality, \code{one\_sub\_sum\_le\_prod}), $\prod_{i=1}^m (1 - a_i) \ge 1 - \sum_{i=1}^m a_i \ge 1 - \frac{1}{2} = \frac{1}{2}$. Taking reciprocals yields $\prod_{i=1}^m (1 + a_i) \le 2$.
+\end{proof}
+
+This purely algebraic proof avoids invoking $\exp(x)$ or real-analytic power series in Lean~4 while delivering an explicit constant $2$ with zero slack loss.
+
+\subsection{Worked Quantitative Comparison Across Sample Sizes and Compliance Jumps}
+
+Table~\ref{tab:ci84-scaling} evaluates the exact optimal bandwidth $h_n = n^{-1/5}$, the allowed local window count $2 n^{4/5}$, the boundary bump amplitude $h_n^2 / 4$, the verified sharp RD MSE floor $n^{-4/5} / 128$, and the sharper fuzzy RD MSE floor $n^{-4/5} / (128 d^2)$ (which appears directly inside the proof of \code{main} before applying $d^2 \le 1$) for $d = 0.25$ across sample sizes $n \in [10^2, 10^6]$.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative scaling of optimal bandwidth $h_n = n^{-1/5}$, local sample count $2 n^{4/5}$, bump amplitude $h_n^2/4$, sharp RD MSE lower bound ($d=1$), and fuzzy RD MSE lower bound ($d=0.25$) across sample sizes.}
+\label{tab:ci84-scaling}
+\small
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+Sample Size $n$ & Bandwidth $h_n$ & Max Local $2 n^{4/5}$ & Bump $h_n^2/4$ & Sharp Floor ($d=1$) & Fuzzy Floor ($d=0.25$) \\
+\midrule
+$100$ & $0.3981$ & $79.6$ & $0.0396$ & $1.96 \times 10^{-4}$ & $3.14 \times 10^{-3}$ \\
+$1{,}000$ & $0.2512$ & $502.4$ & $0.0158$ & $3.11 \times 10^{-5}$ & $4.97 \times 10^{-4}$ \\
+$10{,}000$ & $0.1585$ & $3{,}169.8$ & $0.0063$ & $4.93 \times 10^{-6}$ & $7.89 \times 10^{-5}$ \\
+$100{,}000$ & $0.1000$ & $20{,}000.0$ & $0.0025$ & $7.81 \times 10^{-7}$ & $1.25 \times 10^{-5}$ \\
+$1{,}000{,}000$ & $0.0631$ & $126{,}191.5$ & $0.0010$ & $1.24 \times 10^{-7}$ & $1.98 \times 10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ci84-scaling} illustrates two core econometric lessons: first, even with $n = 100{,}000$ observations, the boundary rate $n^{-4/5}$ shrinks MSE $10\times$ more slowly than the parametric $n^{-1}$ rate; second, weak first-stage compliance ($d = 0.25$) inflates the minimax MSE by $1 / d^2 = 16\times$ (requiring $32\times$ more observations to match the precision of a sharp RD design).
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of minimax squared-error rates across smoothness orders $s$ and RD regimes.}
+\label{tab:ci84-regimes}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+RD Design Variant & Smoothness Class & Minimax MSE Rate & Formal Status in \code{CS-H-CI-0084} \\
+\midrule
+1D Sharp RD ($d = 1$) & Second-order ($s = 2$) & $\Theta(n^{-4/5})$ & Lower bound $n^{-4/5}/128$ verified \\
+1D Fuzzy RD ($d \in (0, 1]$) & Second-order ($s = 2$) & $\Theta(n^{-4/5} / d^2)$ & Lower bound verified ($d^{-2}$ explicit) \\
+General H\"older-$s$ RD & Smoothness order $s \ge 1$ & $\Theta(n^{-2s/(2s+1)} / d^2)$ & Open extension for $s \ge 3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exact Verification of Kernel Admissibility and Likelihood-Ratio Cancellation}
+\label{sec:ci84-admissible}
+
+We verify the two key structural properties of the coupled conditional kernels $K_\sigma(x) = \mathrm{Bernoulli}(\operatorname{takeup}(d, x)) \otimes \mathrm{Bernoulli}(m_Y(\sigma, h, x))$ for $\sigma \in \{0, 1\}$, $h \in (0, 1]$, and $d \in (0, 1]$:
+\begin{enumerate}
+\item \textbf{Second-order smoothness and boundary jump (\code{admissible\_Kc}):} On $(-\infty, 0)$, both $\operatorname{takeup}(d, x)$ and $m_Y(\sigma, h, x) \equiv 1/2$ are constant, so their one-sided derivatives and Taylor remainders vanish identically (\code{reg\_const}). On $[0, \infty)$, $\operatorname{takeup}(d, x)$ is constant (shifted upward by $d$ relative to $(-\infty, 0)$, giving exact compliance jump $\mu_D(0^+) - \mu_D(0^-) = d$), while $m_Y(\sigma, h, x) = \frac{1}{2} + \frac{\sigma}{4}\max(h - x, 0)^2$ satisfies the exact Taylor sandwich of Lemma~4.1 (\code{bump\_core}) scaled by $\sigma/4 \le 1/4 \le 1/2$, establishing \code{bump\_reg} and \code{piece\_Y}. At $x = 0^+$, $m_Y(\sigma, h, 0^+) - m_Y(\sigma, h, 0^-) = \sigma h^2 / 4$, so the true Wald RD estimand is $t_\sigma = \sigma h^2 / (4 d)$.
+\item \textbf{Exact cancellation of compliance take-up from $\chi^2$-divergence (\code{chi\_total}):} At any design point $x \in \R$, let $p_D = \operatorname{takeup}(d, x) \in [0, 1]$ and $p_Y = m_Y(1, h, x) \in [1/2, 3/4]$ (with $m_Y(0, h, x) = 1/2$). Because $K_\sigma(x)(b_D, b_Y) = \Prob(D = b_D \mid x) \cdot \Prob_\sigma(Y = b_Y \mid x)$ factors across $D$ and $Y$ with identical $D$-marginal, the single-observation $\chi^2$-factor simplifies algebraically:
+\[
+\sum_{(b_D, b_Y) \in \mathrm{Cell}} \frac{K_1(x)(b_D, b_Y)^2}{K_0(x)(b_D, b_Y)}
+= \bigl(p_D + (1 - p_D)\bigr)\left(\frac{p_Y^2}{1/2} + \frac{(1 - p_Y)^2}{1/2}\right)
+= 1 + 4\left(p_Y - \frac{1}{2}\right)^2.
+\]
+Crucially, even when $p_D = 0$ or $p_D = 1$ (as in sharp RD where $d = 1$), any cell with $K_0(x)(b_D, b_Y) = 0$ also satisfies $K_1(x)(b_D, b_Y) = 0$ because the zero comes solely from the shared $D$-factor, guaranteeing exact absolute continuity $P_0(z) = 0 \implies P_1(z) = 0$ for every $d \in (0, 1]$!
+\end{enumerate}
+
+\subsection{Worked Four-Cell Contingency Table at the Cutoff Boundary}
+\label{sec:ci84-cells}
+
+To illustrate the exact cell-level cancellation on a concrete fuzzy RD instance, Table~\ref{tab:ci84-cells} evaluates all four cell probabilities $(D, Y) \in \{0, 1\}^2$ at $h = 0.25$, compliance jump $d = 0.50$ (with right-hand take-up $p_D = 0.75$), and design point $x = 0.05 \in [0, h]$. At $x = 0.05$, we have $\max(h - x, 0)^2 = (0.20)^2 = 0.04$, so $m_Y(1, 0.25, 0.05) = 0.50 + \frac{1}{4}(0.04) = 0.51$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact four-cell probabilities $(D, Y) \in \{0, 1\}^2$ and $\chi^2$-divergence contributions for a single observation at $x = 0.05$ with bandwidth $h = 0.25$, fuzzy take-up $p_D = 0.75$ ($d = 0.50$), and bump shift $p_Y - 1/2 = 0.01$.}
+\label{tab:ci84-cells}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Cell $(D, Y)$ & Null $K_0(x)$ & Alternative $K_1(x)$ & Ratio $K_1/K_0$ & $K_1(x)^2 / K_0(x)$ \\
+\midrule
+$(1, 1)$ & $0.3750$ & $0.3825$ & $1.0200$ & $0.390150$ \\
+$(1, 0)$ & $0.3750$ & $0.3675$ & $0.9800$ & $0.360150$ \\
+$(0, 1)$ & $0.1250$ & $0.1275$ & $1.0200$ & $0.130050$ \\
+$(0, 0)$ & $0.1250$ & $0.1225$ & $0.9800$ & $0.120050$ \\
+\midrule
+\textbf{Sum} & $1.0000$ & $1.0000$ & --- & $1.000400 = 1 + 4(0.01)^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ci84-cells} confirms numerically that the single-observation $\chi^2$-divergence equals $4(0.01)^2 = 0.0004 \le h^4 / 4 = 0.000977$, completely independent of $p_D = 0.75$, while the Wald estimand separation is $\Delta = h^2 / (4 d) = 0.0625 / 2 = 0.03125$.
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:ci84-main} provides a clean, self-contained formalization of nonparametric minimax lower bounds for regression discontinuity:
+\begin{enumerate}
+\item \textbf{Tightness Against Local Linear Regression:} Local linear RD estimators with triangular kernel and bandwidth $h \asymp n^{-1/5}$ \cite{calonico2014robust} match the $n^{-4/5}$ rate verified here, confirming that local linear smoothing is rate-optimal among all linear and nonlinear estimators.
+\item \textbf{Explicit Weak-Instrument Amplification ($d \to 0^+$):} Inside the proof of \code{main}, the exact squared separation $(t_1 - t_0)^2 = h^4 / (16 d^2)$ tracks the $d^{-2}$ weak-compliance penalty explicitly before relaxing $d^2 \le 1$ to match the problem statement's uniform $n^{-4/5} / 128$ target.
+\item \textbf{Higher-Order Smoothness and Multi-Cutoff Designs:} Replacing $\max(h-x,0)^2$ with $\max(h-x,0)^s$ generalizes the exact algebraic Taylor sandwich to arbitrary integer H\"older smoothness $s \ge 3$, yielding the Stone boundary rate $n^{-2s/(2s+1)}$.
+\end{enumerate}
+
+\subsection{Bandwidth Balance, Local Sample Regularity, and Sharpness of the Exponent $-4/5$}
+\label{sec:ci84-bandwidth}
+
+To see why the bandwidth choice $h_n = n^{-1/5}$ is uniquely pinned down by the bias-variance trade-off in Theorem~\ref{thm:ci84-main}, let $h \in (0, 1]$ be an arbitrary candidate bandwidth and suppose the right-hand boundary window $[0, h]$ contains $M(h) = \operatorname{localCount}(X, h) \le c_0 n h$ design points (matching a bounded covariate density $f_X(0^+) \le c_0$). Under our piecewise-quadratic boundary bump $m_Y(\sigma, h, x) = \frac{1}{2} + \frac{\sigma}{4}\max(h - x, 0)^2 \mathbf{1}_{x \ge 0}$:
+\begin{itemize}
+\item The squared signal separation in the Wald RD estimand scales as $\Delta(h)^2 = \frac{h^4}{16 d^2} \propto h^4$, reflecting the $O(h^2)$ curvature bound of a second-order smooth regression function on an interval of width $h$.
+\item The total $n$-sample Pearson $\chi^2$-divergence satisfies
+\[
+\chi^2\!\left(P_1 \,\|\, P_0\right) \le \left(1 + \frac{h^4}{4}\right)^{M(h)} - 1 \le \exp\!\left(\frac{c_0 n h^5}{4}\right) - 1.
+\]
+\end{itemize}
+To keep $\chi^2(P_1 \| P_0) = O(1)$ so that Le Cam's testing lemma yields a non-vanishing constant factor $(2 + \kappa)^{-1}$, we must require $n h^5 = O(1)$, i.e., $h \lesssim n^{-1/5}$. Maximizing the signal separation $\Delta(h)^2 \propto h^4$ subject to $n h^5 \le 2$ uniquely selects $h_n = n^{-1/5}$, yielding the exact optimal lower bound $\Delta(h_n)^2 \propto n^{-4/5} / d^2$!
+
+\begin{table}[htbp]
+\centering
+\caption{Sensitivity of the two-point construction to bandwidth exponent $\gamma$ ($h = n^{-\gamma}$) assuming $M(h) \asymp n h$. Only $\gamma = 1/5$ simultaneously keeps $\chi^2 = O(1)$ and maximizes the separation $\Delta(h)^2 = h^4 / (16 d^2)$.}
+\label{tab:ci84-exponent}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Bandwidth $h = n^{-\gamma}$ & Local Count $M(h)$ & Exponent $n h^5$ & $\chi^2(P_1 \| P_0)$ & Separation $\Delta(h)^2$ \\
+\midrule
+$\gamma = 1/4$ (too narrow) & $\Theta(n^{3/4})$ & $n^{-1/4} \to 0$ & $o(1)$ (trivial) & $\Theta(n^{-1})$ (suboptimal) \\
+$\gamma = 1/5$ (\textbf{optimal}) & $\Theta(n^{4/5})$ & $\mathbf{1}$ & $\mathbf{\le 1}$ & $\mathbf{\Theta(n^{-4/5})}$ (\textbf{sharp}) \\
+$\gamma = 1/6$ (too wide) & $\Theta(n^{5/6})$ & $n^{1/6} \to \infty$ & $\exp(\Theta(n^{1/6}))$ & Distinguishable (fails) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Lean~4 Proof-Engineering Notes}
+\label{sec:ci84-lean}
+
+In \code{proofs/CS-H-CI-0084/Proof.lean}, every analytic obstacle that typically complicates nonparametric lower-bound formalizations is eliminated algebraically: (i) $C^2$ regularity is verified via the four-case piecewise inequality \code{bump\_core} rather than abstract Fr\'echet derivatives; (ii) the $n$-sample product $\chi^2$ bound uses \code{prod\_le\_two} via Bernoulli's inequality rather than $\log(1+x) \le x$ and $\exp$; and (iii) the discrete Le Cam bound \code{lecam} operates directly on finite sums over \code{Fin n -> Cell}, avoiding measure-theoretic Radon--Nikodym derivatives while preserving complete mathematical generality for discrete outcomes.
+
+\subsection{Implications for Practical Bandwidth Selection and Inference in RD Studies}
+\label{sec:ci84-practice}
+
+Theorem~\ref{thm:ci84-main} clarifies two widely debated operational practices in empirical regression discontinuity studies:
+\begin{enumerate}
+\item \textbf{Undersmoothing versus bias-corrected inference:} Because the minimax MSE-optimal bandwidth $h_n = n^{-1/5}$ balances squared boundary bias $O(h^4)$ against local variance $O((n h)^{-1})$, any estimator operating at $h_n = n^{-1/5}$ retains a non-vanishing asymptotic bias of the same order $O(n^{-2/5})$ as its standard error. Consequently, valid confidence intervals require either explicit bias correction with robust variance estimation \cite{calonico2014robust} or minimax-optimal critical values that explicitly account for worst-case second-derivative bias \cite{armstrong2018optimal}.
+\item \textbf{Weak first-stage compliance diagnostics:} In fuzzy RD designs where $d = \mu_D(0^+) - \mu_D(0^-)$ is small (for instance, partial encouragement designs or imperfect eligibility enforcement), the $1/d^2$ amplification factor in $(t_1 - t_0)^2 = h^4 / (16 d^2)$ degrades both point estimation and confidence-interval length quadratically in $1/d$, underscoring the necessity of reporting first-stage compliance jump estimates and effective sample counts $\operatorname{localCount}(X, h_n)$ alongside every fuzzy RD treatment effect.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Sample-size multiplier $d^{-5/2}$ required for a fuzzy RD design with compliance jump $d$ to achieve the same minimax MSE as a sharp RD design ($d = 1$) under $n^{-4/5} / d^2$ scaling.}
+\label{tab:ci84-fuzzy-mult}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Compliance Jump $d$ & Variance Inflation $1/d^2$ & Equivalent Sample Multiplier $d^{-5/2}$ & Fuzzy Regime \\
+\midrule
+$1.00$ & $1.00\times$ & $1.00\times$ & Sharp RD baseline \\
+$0.75$ & $1.78\times$ & $2.05\times$ & Strong fuzzy encouragement \\
+$0.50$ & $4.00\times$ & $5.66\times$ & Moderate fuzzy compliance \\
+$0.25$ & $16.00\times$ & $32.00\times$ & Weak first-stage compliance \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \code{CS-H-CI-0084} is machine-checked in Lean~4 in \code{proofs/CS-H-CI-0084/Proof.lean} (362 lines, 26 declarations, commit \code{70b0d8e03ce8}) targeting \code{Boundless.Curated.CS\_H\_CI\_0084.OpenProblem}. Cloud verification passed with zero \code{sorry}s and zero custom axioms; see \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52880285959}{GitHub Actions Run 52880285959}.
+
+\begin{table}[htbp]
+\centering
+\caption{Audit mapping between mathematical lemmas in this report and verified Lean~4 declarations in \code{proofs/CS-H-CI-0084/Proof.lean}.}
+\label{tab:ci84-audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Result & Lean~4 Declaration & Role in Proof \\
+\midrule
+Quadratic boundary Taylor sandwich & \code{BR0084.bump\_core}, \code{bump\_reg} & Proves $C^2$ admissibility of $m_Y$ \\
+Coupled sharp/fuzzy RD kernels & \code{BR0084.Kc}, \code{admissible\_Kc} & Identical take-up jump $d$ \\
+Bernoulli rational product bound & \code{BR0084.prod\_le\_two} & Avoids exponential transcendentals \\
+Local-window $\chi^2$ bound $\le 2$ & \code{BR0084.chi\_total} & Controls $n$-sample divergence \\
+Discrete $\chi^2$ Le Cam inequality & \code{BR0084.lecam} & Delivers minimax risk lower bound \\
+Main theorem ($n^{-4/5} / 128$) & \code{BR0084.main}, \code{BR.solution} & Resolves \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We acknowledge Shaowei Wang (\code{@ShaoweiWangGZHU}) for the proof and solution of \code{CS-H-CI-0084} (assisted by Google Gemini), and Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}) for the community-contributed Lean~4 formalization. No external problem sponsor is registered for this problem. This technical report was compiled and verified by Boundless Research (\code{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
