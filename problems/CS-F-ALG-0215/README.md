@@ -17,4 +17,4 @@ From the source abstract (arXiv:2612.12219):
 
 ## Sources
 
-- Xi Chen, Constantinos Daskalakis, Gabriele Farina, Noah Golowich, and Charilaos Platanos, "Sparse Approximate Equilibria in Normal-Form Games", [arXiv:2612.12219](https://arxiv.org/abs/2612.12219), Dec 2026, Section 7 (Conclusion).
+- Fan Chen, Constantinos Daskalakis, Gabriele Farina, Noah Golowich, and Charalampos Platanos, "On the Computation of Sparse Equilibria in Normal-Form Games", [arXiv:2612.12219](https://arxiv.org/abs/2612.12219), Dec 2026, Section 7 (Conclusion).

@@ -4,8 +4,8 @@ In two-player bimatrix games, can coarse correlated equilibria (CCE) of constant
 (mixtures of `k` product distributions) be computed in polynomial time at inverse-polynomial accuracy?
 
 Primary Source:
-- Xi Chen, Constantinos Daskalakis, Gabriele Farina, Noah Golowich, and Charilaos Platanos,
-  "Sparse Approximate Equilibria in Normal-Form Games", arXiv:2612.12219v1 [cs.GT], Dec 2026, Section 7 (Conclusion).
+- Fan Chen, Constantinos Daskalakis, Gabriele Farina, Noah Golowich, and Charalampos Platanos,
+  "On the Computation of Sparse Equilibria in Normal-Form Games", arXiv:2612.12219v1 [cs.GT], Dec 2026, Section 7 (Conclusion).
 -/
 
 namespace DriveCurated.Batch253.TC1269
