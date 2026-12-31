@@ -1,5 +1,7 @@
 # Existence of Non-Modularly-C-Finite Hereditary Graph Classes via Uncountable Encoding of Parity Speeds
 
+**DOI:** [10.5281/zenodo.25834987](https://doi.org/10.5281/zenodo.25834987)
+
 - **Problem ID**: `CS-F-LOG-0182` (`whole`)
 - **Status**: `solved`
 - **Date**: 2026-12-31
@@ -19,6 +21,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-F-LOG-0182 (whole, solved). Proof by @ShaoweiWangGZHU · Boundless Research platform formalization.}
+  note        = {Problem CS-F-LOG-0182 (whole, solved). Proof by @ShaoweiWangGZHU · Boundless Research platform formalization.},
+  doi = {10.5281/zenodo.25834987},
+  url = {https://doi.org/10.5281/zenodo.25834987}
 }
 ```

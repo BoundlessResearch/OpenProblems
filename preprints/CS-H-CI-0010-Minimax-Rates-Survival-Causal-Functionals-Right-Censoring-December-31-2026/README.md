@@ -1,5 +1,7 @@
 # Matched Minimax Rates and Positivity-Collapse Variance Bounds for Survival Causal Functionals Under Right Censoring
 
+**DOI:** [10.5281/zenodo.25834972](https://doi.org/10.5281/zenodo.25834972)
+
 - **Problem ID**: `CS-H-CI-0010` (`whole`)
 - **Status**: `solved`
 - **Date**: 2026-12-31
@@ -19,6 +21,8 @@
   institution = {Boundless Research OpenProblems},
   year        = {2026},
   month       = {December},
-  note        = {Problem CS-H-CI-0010 (whole, solved). Proof by @ShaoweiWangGZHU · Community formalization by Bin Huang (@benny108).}
+  note        = {Problem CS-H-CI-0010 (whole, solved). Proof by @ShaoweiWangGZHU · Community formalization by Bin Huang (@benny108).},
+  doi = {10.5281/zenodo.25834972},
+  url = {https://doi.org/10.5281/zenodo.25834972}
 }
 ```
