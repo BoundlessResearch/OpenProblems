@@ -1,0 +1,464 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Aff}{\mathrm{Aff}}
+\newcommand{\wt}{\mathrm{wt}}
+\newcommand{\distH}{d_{\mathrm{H}}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Refuting Carlet--Charpin--Zinoviev Invariance of the Minimum Hamming Distance from Vectorial Boolean Functions to Affine Maps}
+\author{Boundless Research Team\thanks{Proof and refutation author: \texttt{@ShaoweiWangGZHU}. Lean~4 formalization author: Boundless Research platform (contact email: \texttt{boundlessresearchteam@gmail.com}), curated from G.~P.~Nagy, \emph{On the minimum Hamming distance between vectorial Boolean and affine functions}, Cryptography and Communications 17 (2025), 1703--1720, Section~2, Problem~2. Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal disproof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve in the negative Problem~2 of Nagy~\cite{Nagy2025}, which asks whether the minimum Hamming distance $D(f) = \min_{a \in \Aff(\F_2^n, \F_2^m)} |\{x \in \F_2^n : f(x) \ne a(x)\}|$ from a vectorial Boolean function $f : \F_2^n \to \F_2^m$ to the space of affine maps is invariant under Carlet--Charpin--Zinoviev (CCZ) equivalence. Unlike the classical componentwise nonlinearity $\mathcal{NL}(f)$, which measures the minimum Hamming distance of nonzero scalar components $v \cdot f$ to Boolean affine functions and is well known to be CCZ-invariant, the vector-level Hamming distance $D(f)$ counts inputs whose entire output vector disagrees with an affine approximation. We construct an explicit permutation $f : \F_2^4 \to \F_2^4$ and its inverse $g = f^{-1} : \F_2^4 \to \F_2^4$, which are trivially CCZ-equivalent via the coordinate-swap involution $\tau(x,y) = (y,x)$ on $\F_2^4 \times \F_2^4$. We exhibit a linear map $a_F(x) = x \mathbin{\&} 7$ achieving $\distH(f, a_F) = 8$ (so $D(f) \le 8$), while establishing via an explicit affine witness $a_G$ and an exhaustive, algebraically factored search over all $16^5 = 1{,}048{,}576$ affine maps on $\F_2^4$ that $D(g) = 9$. Consequently $D(f) \ne D(g)$ despite $f \sim_{\mathrm{CCZ}} g$. The entire refutation is machine-checked in Lean~4 (454 lines, 79 declarations) with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+Vectorial Boolean functions $f : \F_2^n \to \F_2^m$, commonly known as $(n,m)$-S-boxes in symmetric cryptography, serve as the primary source of confusion in block ciphers, stream ciphers, and cryptographic permutations~\cite{Carlet2021}. To classify S-boxes up to transformations that preserve resistance against linear and differential cryptanalysis, Carlet, Charpin, and Zinoviev~\cite{CCZ1998} introduced \emph{CCZ-equivalence}: two functions $f, g : \F_2^n \to \F_2^m$ are CCZ-equivalent if there exists an affine permutation $\tau$ of the ambient product space $\F_2^n \times \F_2^m$ that maps the graph $\Gamma_f = \{(x, f(x)) : x \in \F_2^n\}$ bijectively onto the graph $\Gamma_g = \{(x, g(x)) : x \in \F_2^n\}$.
+
+CCZ-equivalence strictly generalizes \emph{extended affine (EA) equivalence}, which allows invertible affine transformations on the input and output separately plus the addition of an affine map: $g(x) = A_2(f(A_1(x))) + A_3(x)$. In particular, whenever $f : \F_2^n \to \F_2^n$ is a permutation, $f$ and its functional inverse $f^{-1}$ are always CCZ-equivalent via the linear coordinate swap $\tau(x,y) = (y,x)$, even when $f$ and $f^{-1}$ are not EA-equivalent~\cite{BPP2006}. Because CCZ-equivalence preserves the extended Walsh spectrum and the differential uniformity of $f$, two central cryptographic metrics are CCZ-invariants:
+\begin{enumerate}[leftmargin=2em]
+    \item The \emph{differential uniformity} $\delta(f) = \max_{a \ne 0,\, b} |\{x \in \F_2^n : f(x \oplus a) \oplus f(x) = b\}|$;
+    \item The \emph{scalar-component nonlinearity} $\mathcal{NL}(f) = \min_{v \in \F_2^m \setminus \{0\}} \min_{\ell \in \Aff(\F_2^n, \F_2)} |\{x \in \F_2^n : v \cdot f(x) \ne \ell(x)\}|$.
+\end{enumerate}
+
+In a 2025 paper in \emph{Cryptography and Communications}, Nagy~\cite{Nagy2025} studied a distinct, purely vectorial metric: the minimum Hamming distance from $f$ to the family of all \emph{vector-valued} affine maps $a : \F_2^n \to \F_2^m$,
+\begin{equation}\label{eq:def-D}
+    D(f) \coloneqq \min_{a \in \Aff(\F_2^n, \F_2^m)} \bigl|\{x \in \F_2^n : f(x) \ne a(x)\}\bigr|,
+\end{equation}
+where two output vectors $f(x), a(x) \in \F_2^m$ contribute $1$ to the distance whenever they differ in \emph{at least one} coordinate, and $0$ only when $f(x) = a(x)$ identically. Geometrically, $2^n - D(f)$ is the maximum size of the intersection $|\Gamma_f \cap \Gamma_a|$ between the graph of $f$ and the graph of an affine function $a : \F_2^n \to \F_2^m$.
+
+\subsection{Why Problem~2 of Nagy (2025) Is Subtle}
+
+It is immediate that $D(f)$ is an EA-invariant: if $g(x) = L_2(f(L_1(x) \oplus c_1)) \oplus L_3(x) \oplus c_2$ with $L_1, L_2$ invertible linear, then $a \mapsto L_2 \circ a \circ (L_1(\cdot) \oplus c_1) \oplus L_3 \oplus c_2$ is a bijection on $\Aff(\F_2^n, \F_2^m)$ that preserves the exact count of agreeing inputs. In Section~2 of~\cite{Nagy2025} (Problem~2, p.~1707), Nagy asked whether $D(f)$ is also invariant under the strictly coarser relation of CCZ-equivalence.
+
+At first glance, the graph-intersection characterization $2^n - D(f) = \max_{a \in \Aff} |\Gamma_f \cap \Gamma_a|$ might suggest that $D(f)$ could be CCZ-invariant, because an ambient affine permutation $\tau : \F_2^n \times \F_2^m \to \F_2^n \times \F_2^m$ maps every $n$-dimensional affine subspace $V \subset \F_2^n \times \F_2^m$ bijectively onto another $n$-dimensional affine subspace $\tau(V)$ while preserving the cardinality $|\Gamma_f \cap V| = |\Gamma_g \cap \tau(V)|$.
+
+However, there is a crucial geometric obstruction: \emph{not every $n$-dimensional affine subspace of $\F_2^n \times \F_2^m$ is the graph of a function $\F_2^n \to \F_2^m$}. Specifically, an $n$-dimensional affine subspace $V \subset \F_2^n \times \F_2^m$ is the graph of an affine map $a : \F_2^n \to \F_2^m$ if and only if the projection onto the first coordinate $\pi_1 : V \to \F_2^n$ is bijective (equivalently, $V$ contains no nonzero vertical vector $(0, y)$ with $y \ne 0$). Under the coordinate swap $\tau(x,y) = (y,x)$ corresponding to functional inversion $g = f^{-1}$ of a permutation $f : \F_2^n \to \F_2^n$:
+\begin{itemize}[leftmargin=2em]
+    \item The graph $\Gamma_a = \{(x, L(x) \oplus c) : x \in \F_2^n\}$ of an affine map $a$ is mapped to $\tau(\Gamma_a) = \{(L(x) \oplus c, x) : x \in \F_2^n\}$.
+    \item This image $\tau(\Gamma_a)$ is the graph of an affine map $b : \F_2^n \to \F_2^n$ \emph{if and only if $L$ is invertible} (i.e., $a$ is an affine permutation)!
+    \item If $a$ is a \emph{singular} (non-invertible) affine map whose graph intersects $\Gamma_f$ in many points, then $\tau(\Gamma_a)$ is a non-graphical $n$-dimensional affine subspace (it has a nontrivial vertical fiber over the image of $L$) that cannot be realized as $\Gamma_b$ for any affine map $b : \F_2^n \to \F_2^n$.
+\end{itemize}
+
+This observation immediately isolates the exact mechanism for a counterexample: to refute CCZ-invariance of $D$, one should construct a permutation $f : \F_2^n \to \F_2^n$ whose closest affine approximation $a_F$ is \emph{rank-deficient} (non-invertible), so that $\Gamma_f \cap \Gamma_{a_F}$ has large cardinality, while no affine map (invertible or singular) achieves as large an intersection with $\Gamma_{f^{-1}}$.
+
+\subsection{Contrast with Scalar Nonlinearity and Literature Context}
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of invariance properties for cryptographic metrics on vectorial Boolean functions $f : \F_2^n \to \F_2^m$.}
+\label{tab:invariance-comparison}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Metric & EA-Invariant & CCZ-Invariant & Reference / Status \\
+\midrule
+Differential uniformity $\delta(f)$ & Yes & Yes & \cite{CCZ1998} \\
+Scalar-component nonlinearity $\mathcal{NL}(f)$ & Yes & Yes & \cite{CCZ1998,Carlet2021} \\
+Algebraic degree $\deg(f)$ & Yes (for $\deg \ge 2$) & No & \cite{BPP2006} \\
+Graph-subspace distance $\min_{\dim V = n} (2^n - |\Gamma_f \cap V|)$ & Yes & Yes & Immediate from $\tau(V)$ \\
+Vectorial affine distance $D(f) = \min_{a \in \Aff} \distH(f, a)$ & Yes & \textbf{No} & \textbf{Refuted here ($n=m=4$)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:invariance-comparison} situates our result among standard S-box invariants. While $D(f)$ is preserved by EA-equivalence, it fails to be preserved even under functional inversion $f \mapsto f^{-1}$ on $\F_2^4$. Notably, $n = m = 4$ is the smallest dimension in which cryptographic 4-bit S-boxes live (as used in PRESENT, GIFT, and SKINNY); we also note that for $n = 1$ or $n = 2$ every function is either affine or at fixed distance, and for $n = 3$ the symmetry group of $\F_2^3$ severely constrains singular intersections, making $n = m = 4$ a remarkably compact and cryptographically natural counterexample dimension.
+
+\section{Formal Setting, Notation, and Main Result}
+
+We work in the exact formal setting of the Boundless Research module \code{Reserve.W18.CCZDistance} (\code{Boundless.Problems.ReserveLean.W18CryptoCczDistance}).
+
+\begin{definition}[Vectorial Boolean Maps and Affine Maps]
+For positive integers $n, m \in \N$, identify $\F_2^n$ with \code{BitVec n} under bitwise exclusive-or $\oplus$ (written \code{\textasciicircum\textasciicircum\textasciicircum} in Lean~4) and zero vector $0 \in \F_2^n$. Let $\mathrm{Map}(n,m)$ denote the set of all functions $f : \F_2^n \to \F_2^m$. A map $a \in \mathrm{Map}(n,m)$ is \emph{affine} (\code{Affine a}) if
+\begin{equation}\label{eq:affine-id}
+    \forall x, y \in \F_2^n, \qquad a(x \oplus y) = a(x) \oplus a(y) \oplus a(0).
+\end{equation}
+\end{definition}
+
+Equivalently, setting $c = a(0)$ and $L(x) = a(x) \oplus c$, condition~\eqref{eq:affine-id} holds if and only if $L : \F_2^n \to \F_2^m$ is $\F_2$-linear, i.e., $L(x \oplus y) = L(x) \oplus L(y)$. In particular, any affine map $a : \F_2^4 \to \F_2^4$ is uniquely determined by the five vectors
+\[
+    c = a(0), \qquad b_k = a(e_k) \oplus a(0) \quad (k = 0,1,2,3),
+\]
+where $e_0 = 1, e_1 = 2, e_2 = 4, e_3 = 8$ are the standard basis vectors of $\F_2^4$. Thus $|\Aff(\F_2^4, \F_2^4)| = 16^5 = 2^{20} = 1{,}048{,}576$.
+
+\begin{definition}[Vector-Level Hamming Distance and Minimum Distance]
+For $f, g \in \mathrm{Map}(n,m)$, the vector-level Hamming distance is
+\[
+    \distH(f, g) \coloneqq \bigl|\{x \in \F_2^n : f(x) \ne g(x)\}\bigr|.
+\]
+An integer $d \in \N$ is the \emph{minimum affine distance} of $f$ (written \code{IsMinimum f d}) if:
+\begin{enumerate}[leftmargin=2em]
+    \item There exists $a \in \Aff(\F_2^n, \F_2^m)$ such that $\distH(f, a) = d$; and
+    \item For every $a \in \Aff(\F_2^n, \F_2^m)$, $d \le \distH(f, a)$.
+\end{enumerate}
+\end{definition}
+
+By \code{minimum\_unique}, if \code{IsMinimum f d} and \code{IsMinimum f e} both hold, then $d = e$; we write this unique value as $D(f)$.
+
+\begin{definition}[CCZ-Equivalence]
+Let $\mathrm{Ambient}(n,m) = \F_2^n \times \F_2^m$ with componentwise addition $(x_1, y_1) \oplus (x_2, y_2) = (x_1 \oplus x_2, y_1 \oplus y_2)$. A map $\tau : \mathrm{Ambient}(n,m) \to \mathrm{Ambient}(n,m)$ is \emph{affine} (\code{AffineAmbient}) if $\tau(p \oplus q) = \tau(p) \oplus \tau(q) \oplus \tau(0,0)$ for all $p, q$. Two functions $f, g \in \mathrm{Map}(n,m)$ are \emph{CCZ-equivalent} (\code{CCZEquivalent f g}) if there exist $\tau, \upsilon : \mathrm{Ambient}(n,m) \to \mathrm{Ambient}(n,m)$ such that $\tau$ is affine, $\upsilon(\tau(p)) = p$ and $\tau(\upsilon(p)) = p$ for all $p$, and
+\[
+    \forall p = (x,y) \in \F_2^n \times \F_2^m, \qquad y = f(x) \iff (\tau(p))_2 = g\bigl((\tau(p))_1\bigr).
+\]
+\end{definition}
+
+The target open problem statement in \code{Reserve.W18.CCZDistance} is:
+\[
+    \code{DistanceIsCCZInvariant} \;\coloneqq\; \forall n, m > 0,\; \forall f, g \in \mathrm{Map}(n,m),\; \code{CCZEquivalent}\; f\; g \implies \forall d,\; (\code{IsMinimum}\; f\; d \iff \code{IsMinimum}\; g\; d).
+\]
+
+\begin{theorem}[Main Result: Refutation of Nagy's Problem~2]\label{thm:main}
+The proposition \code{DistanceIsCCZInvariant} is \textbf{false}. Specifically, there exist mutually inverse permutations $f, g : \F_2^4 \to \F_2^4$ (hence CCZ-equivalent via the coordinate swap $\tau(x,y) = (y,x)$) such that
+\[
+    D(f) \le 8 < 9 = D(g).
+\]
+In particular, $\code{IsMinimum}\; g\; 9$ holds whereas $\neg \code{IsMinimum}\; f\; 9$.
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Our refutation combines an explicit cryptographic construction on $\F_2^4$ with a structured, kernel-verified algebraic reduction that compresses the $2^{20}$-element space of affine maps $\Aff(\F_2^4, \F_2^4)$ into $16^3 = 4{,}096$ finite checks.
+
+\subsection{Step 1: Designing the Counterexample Permutation $f$ and Its Inverse $g$}
+
+Following the geometric insight from Section~1.1, we want a permutation $f : \F_2^4 \to \F_2^4$ that agrees on $8$ inputs with a \emph{rank-3} linear map, namely the coordinate projection $a_F(x) = x \mathbin{\&} 7$ (which zeroes the most significant bit $x_3$ and preserves the lower 3 bits $(x_0, x_1, x_2)$). Observe that the image of $a_F$ is the 3-dimensional subspace $\{0,1,2,3,4,5,6,7\} \subset \F_2^4$ of size $8$. Since $f$ must be a bijection on $\F_2^4$, $f$ can match $a_F(x)$ on at most $8$ points—at most one from each pair $\{x, x \oplus 8\}$ sharing the same lower 3 bits.
+
+To achieve the maximum possible agreement $|\{x : f(x) = a_F(x)\}| = 8$ (so $\distH(f, a_F) = 8$), we pick one input from each of the $8$ fibers $\{k, k \oplus 8\}$ ($0 \le k \le 7$) and set $f(x) = k$, then assign the remaining $8$ inputs bijectively to $\{8,9,10,11,12,13,14,15\}$ in a twisted, nonlinear pattern so that the inverse permutation $g = f^{-1}$ has no affine approximation matching $8$ or more inputs.
+
+Concretely, we define $f, g : \F_2^4 \to \F_2^4$ by the lookup tables in Table~\ref{tab:fg-table} (identifying $\F_2^4$ with $\{0,1,\dots,15\}$ via binary representation $x = x_0 + 2x_1 + 4x_2 + 8x_3$).
+
+\begin{table}[ht]
+\centering
+\caption{Complete truth table of the counterexample permutation $f : \F_2^4 \to \F_2^4$, its inverse $g = f^{-1}$, and their closest affine witnesses $a_F$ (distance $8$) and $a_G$ (distance $9$). Bold entries mark agreements $f(x) = a_F(x)$ (8 hits) and $g(x) = a_G(x)$ (7 hits).}
+\label{tab:fg-table}
+\small
+\begin{tabular}{@{}ccccccccccccccccc@{}}
+\toprule
+$x$ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 \\
+\midrule
+$f(x)$ & \textbf{0} & 12 & \textbf{2} & \textbf{3} & \textbf{4} & 14 & 10 & 15 & 9 & \textbf{1} & 8 & 13 & 11 & \textbf{5} & \textbf{6} & \textbf{7} \\
+$a_F(x) = x \mathbin{\&} 7$ & \textbf{0} & 1 & \textbf{2} & \textbf{3} & \textbf{4} & 5 & 6 & 7 & 0 & \textbf{1} & 2 & 3 & 4 & \textbf{5} & \textbf{6} & \textbf{7} \\
+\midrule
+$g(x) = f^{-1}(x)$ & \textbf{0} & 9 & \textbf{2} & \textbf{3} & 4 & \textbf{13} & \textbf{14} & \textbf{15} & 10 & 8 & \textbf{6} & 12 & 1 & 11 & 5 & 7 \\
+$a_G(x)$ & \textbf{0} & 1 & \textbf{2} & \textbf{3} & 12 & \textbf{13} & \textbf{14} & \textbf{15} & 4 & 5 & \textbf{6} & 7 & 8 & 9 & 10 & 11 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The closest affine witness for $g = f^{-1}$ is the linear map $a_G(x) = x_0 \cdot 1 \oplus x_1 \cdot 2 \oplus x_2 \cdot 12 \oplus x_3 \cdot 4$ (with $a_G(0) = 0$), which agrees with $g(x)$ on exactly $7$ inputs ($x \in \{0, 2, 3, 5, 6, 7, 10\}$) and disagrees on the remaining $9$ inputs, yielding $\distH(g, a_G) = 9$.
+
+\subsection{Step 2: Eliminating $b_3$ and $c$ via Coset-Split Max-Frequency Factorization}
+
+The heart of the proof is showing that $\distH(g, a) \ge 9$ for \emph{every} affine map $a : \F_2^4 \to \F_2^4$, equivalently that every affine map $a$ agrees with $g$ on at most $16 - 9 = 7$ inputs:
+\begin{equation}\label{eq:goal-agree}
+    \bigl|\{x \in \F_2^4 : g(x) = a(x)\}\bigr| \le 7.
+\end{equation}
+A naive enumeration over all $16^5 = 1{,}048{,}576$ affine maps inside Lean~4's kernel would be unnecessarily slow. Instead, we exploit the affine structure of $\F_2^4$ to factor the maximization over $(b_0, b_1, b_2, b_3, c) \in (\F_2^4)^5$ into two completely decoupled 8-element cosets!
+
+Write any affine map $a : \F_2^4 \to \F_2^4$ in basis form with $c = a(0)$ and $b_k = a(2^k) \oplus c$ ($k = 0,1,2,3$):
+\[
+    a(x_0 + 2x_1 + 4x_2 + 8x_3) = c \oplus x_0 b_0 \oplus x_1 b_1 \oplus x_2 b_2 \oplus x_3 b_3.
+\]
+Partition the domain $\F_2^4$ into the two hyperplanes:
+\[
+    H_0 = \{0,1,2,3,4,5,6,7\} \quad (x_3 = 0), \qquad H_1 = \{8,9,10,11,12,13,14,15\} \quad (x_3 = 1).
+\]
+For $x \in H_0$, the condition $g(x) = a(x)$ is equivalent to
+\[
+    g(x) \oplus x_0 b_0 \oplus x_1 b_1 \oplus x_2 b_2 = c.
+\]
+For $x \in H_1$ (writing $x = 8 + x'$ with $x' \in H_0$), the condition $g(x) = a(x)$ is equivalent to
+\[
+    g(8 + x') \oplus x'_0 b_0 \oplus x'_1 b_1 \oplus x'_2 b_2 = b_3 \oplus c.
+\]
+Define the two 8-element multisets (for fixed $b_0, b_1, b_2 \in \F_2^4$):
+\begin{align*}
+    \mathcal{M}_0(b_0, b_1, b_2) &\coloneqq \bigl\{ g(x) \oplus x_0 b_0 \oplus x_1 b_1 \oplus x_2 b_2 : x \in H_0 \bigr\}, \\
+    \mathcal{M}_1(b_0, b_1, b_2) &\coloneqq \bigl\{ g(8+x') \oplus x'_0 b_0 \oplus x'_1 b_1 \oplus x'_2 b_2 : x' \in H_0 \bigr\}.
+\end{align*}
+Let $\mathrm{cnt}_8(\mathcal{M}, v)$ denote the multiplicity of $v \in \F_2^4$ in an 8-element multiset $\mathcal{M}$, and let
+\[
+    \mathrm{maxF}_8(\mathcal{M}) \coloneqq \max_{v \in \F_2^4} \mathrm{cnt}_8(\mathcal{M}, v)
+\]
+be its maximum multiplicity. Then for \emph{every} choice of $c \in \F_2^4$ and $b_3 \in \F_2^4$, setting $d = b_3 \oplus c$, we have the immediate decoupling bound:
+\begin{equation}\label{eq:coset-decouple}
+    \bigl|\{x \in \F_2^4 : g(x) = a(x)\}\bigr|
+    = \mathrm{cnt}_8\bigl(\mathcal{M}_0(b_0,b_1,b_2),\, c\bigr) + \mathrm{cnt}_8\bigl(\mathcal{M}_1(b_0,b_1,b_2),\, d\bigr)
+    \le \mathrm{maxF}_8\bigl(\mathcal{M}_0(b_0,b_1,b_2)\bigr) + \mathrm{maxF}_8\bigl(\mathcal{M}_1(b_0,b_1,b_2)\bigr).
+\end{equation}
+Notice what just happened: both $c$ and $b_3$ have been \emph{completely eliminated}! Instead of checking $16^5 = 1{,}048{,}576$ maps, it suffices to verify the single inequality
+\begin{equation}\label{eq:chk-triple}
+    \mathrm{maxF}_8\bigl(\mathcal{M}_0(b_0,b_1,b_2)\bigr) + \mathrm{maxF}_8\bigl(\mathcal{M}_1(b_0,b_1,b_2)\bigr) \le 7
+\end{equation}
+over the $16^3 = 4{,}096$ triples $(b_0, b_1, b_2) \in (\F_2^4)^3$—a $256\times$ reduction in search space! Moreover, to make kernel reduction in Lean~4 even faster and structurally clean, we represent $\F_2^4$ as a 4-Boolean structure \code{B4} (avoiding \code{BitVec} arithmetic overhead), split the $4{,}096$ triples into $16$ independent theorems \code{c\_0} through \code{c\_15} (one per value of $b_0$, each checking $256$ pairs $(b_1, b_2)$), and prove \code{chkB0\_all} by a 16-way case split on the four Boolean fields of $b_0$.
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+We now present the complete, self-contained mathematical proof of Theorem~\ref{thm:main}, mirroring every logical step of the verified Lean~4 disproof.
+
+\subsection{Bijectivity and CCZ-Equivalence of $f$ and $g$}
+
+\begin{lemma}[Mutual Inverses and CCZ-Equivalence]\label{lem:ccz}
+Let $f, g : \F_2^4 \to \F_2^4$ be the maps defined in Table~\ref{tab:fg-table}. Then:
+\begin{enumerate}[leftmargin=2em]
+    \item $g(f(x)) = x$ and $f(g(y)) = y$ for all $x, y \in \F_2^4$.
+    \item $f$ and $g$ are CCZ-equivalent via the ambient involution $\tau(x,y) = (y,x)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) is checked directly from the 16 entries of Table~\ref{tab:fg-table}: the image of $f$ is $\{0,12,2,3,4,14,10,15,9,1,8,13,11,5,6,7\} = \{0,\dots,15\}$, and for each $x \in \{0,\dots,15\}$ we have $g(f(x)) = x$:
+\begin{align*}
+    &0 \leftrightarrow 0,\; 1 \to 12 \to 1,\; 2 \leftrightarrow 2,\; 3 \leftrightarrow 3,\; 4 \leftrightarrow 4,\; 5 \to 14 \to 5,\; 6 \to 10 \to 6,\; 7 \to 15 \to 7,\\
+    &8 \to 9 \to 8,\; 9 \to 1 \to 9,\; 10 \to 8 \to 10,\; 11 \to 13 \to 11,\; 12 \to 11 \to 12,\; 13 \to 5 \to 13,\; 14 \to 6 \to 14,\; 15 \to 7 \to 15.
+\end{align*}
+In cycle notation on $\{0,\dots,15\}$, $f$ decomposes into fixed points $\{0,2,3,4\}$ and disjoint cycles:
+\[
+    (1\;12\;11\;13\;5\;14\;6\;10\;8\;9)(7\;15),
+\]
+a 10-cycle and a 2-cycle, confirming that $f$ is a bijection with inverse $g = f^{-1}$.
+
+For Part~(2), set $\tau(x,y) = \upsilon(x,y) = (y,x)$. Clearly $\tau(\upsilon(p)) = \upsilon(\tau(p)) = p$ for all $p \in \F_2^4 \times \F_2^4$. Moreover, $\tau(0,0) = (0,0)$, and for all $p = (x_1, y_1)$ and $q = (x_2, y_2)$,
+\[
+    \tau(p \oplus q) = (y_1 \oplus y_2, x_1 \oplus x_2) = (y_1, x_1) \oplus (y_2, x_2) \oplus (0,0) = \tau(p) \oplus \tau(q) \oplus \tau(0,0),
+\]
+so $\tau$ is an ambient affine permutation. Finally, for any $p = (x,y)$,
+\[
+    y = f(x) \iff g(y) = g(f(x)) = x \iff x = g(y) \iff (\tau(p))_2 = g\bigl((\tau(p))_1\bigr),
+\]
+where the reverse implication uses $f(g(y)) = y$. Hence $\code{CCZEquivalent}\; f\; g$ holds.
+\end{proof}
+
+\subsection{Upper Bound $D(f) \le 8$ and Witness for $D(g) \le 9$}
+
+\begin{lemma}[Upper Bound for $f$]\label{lem:f-upper}
+The map $a_F(x) = x \mathbin{\&} 7$ is affine on $\F_2^4$ and satisfies $\distH(f, a_F) = 8$. Consequently, $D(f) \le 8$, and in particular $\neg \code{IsMinimum}\; f\; 9$.
+\end{lemma}
+
+\begin{proof}
+In coordinates $x = (x_0, x_1, x_2, x_3) \in \F_2^4$, we have $a_F(x) = (x_0, x_1, x_2, 0)$, which is $\F_2$-linear with $a_F(0) = 0$; hence $a_F(x \oplus y) = a_F(x) \oplus a_F(y) \oplus a_F(0)$ holds for all $x, y \in \F_2^4$. Comparing $f(x)$ and $a_F(x)$ across all $16$ inputs in Table~\ref{tab:fg-table}:
+\begin{itemize}[leftmargin=2em]
+    \item Agreements ($8$ inputs): $x \in \{0, 2, 3, 4, 9, 13, 14, 15\}$, where $f(x) = a_F(x) \in \{0, 2, 3, 4, 1, 5, 6, 7\}$ respectively.
+    \item Disagreements ($8$ inputs): $x \in \{1, 5, 6, 7, 8, 10, 11, 12\}$, where $f(x) \in \{12, 14, 10, 15, 9, 8, 13, 11\}$ all have MSB $1$ while $a_F(x)$ has MSB $0$.
+\end{itemize}
+Therefore $\distH(f, a_F) = 8$. If \code{IsMinimum f 9} held, then by definition $9 \le \distH(f, a)$ for every affine $a$, contradicting $9 \le \distH(f, a_F) = 8$.
+\end{proof}
+
+\begin{remark}
+In fact, $a_F$ has rank $3$, so $\tau(\Gamma_{a_F}) = \{((x_0,x_1,x_2,0), (x_0,x_1,x_2,x_3)) : x \in \F_2^4\}$ is a vertical 4-dimensional subspace whose projection onto the first coordinate is only the 8-element hyperplane $\{y_3 = 0\}$ with 2-element fibers $\{(x_0,x_1,x_2,0), (x_0,x_1,x_2,1)\}$. Thus $\tau(\Gamma_{a_F})$ is \emph{not} the graph of any function $\F_2^4 \to \F_2^4$.
+\end{remark}
+
+\begin{lemma}[Upper Bound for $g$]\label{lem:g-upper}
+There exists an explicit affine map $a_G \in \Aff(\F_2^4, \F_2^4)$ satisfying $\distH(g, a_G) = 9$.
+\end{lemma}
+
+\begin{proof}
+Define $a_G : \F_2^4 \to \F_2^4$ by $a_G(x) = x_0 \cdot 1 \oplus x_1 \cdot 2 \oplus x_2 \cdot 12 \oplus x_3 \cdot 4$ (mapping the basis vectors $1 \mapsto 1$, $2 \mapsto 2$, $4 \mapsto 12$, $8 \mapsto 4$ with $a_G(0) = 0$). Since $a_G$ is $\F_2$-linear, \code{Affine aG} holds (\code{affine\_aG}). Direct comparison in Table~\ref{tab:fg-table} shows $g(x) = a_G(x)$ at the $7$ inputs $x \in \{0, 2, 3, 5, 6, 7, 10\}$ (with common values $0, 2, 3, 13, 14, 15, 6$) and $g(x) \ne a_G(x)$ at the remaining $9$ inputs, giving $\distH(g, a_G) = 9$ (\code{hamming\_g\_aG}).
+\end{proof}
+
+\subsection{Algebraic Basis Decomposition and Lower Bound $D(g) \ge 9$}
+
+We now prove the core lower bound: for every affine map $a \in \Aff(\F_2^4, \F_2^4)$, $\distH(g, a) \ge 9$.
+
+\begin{lemma}[Basis Expansion of Affine Maps on $\F_2^4$]\label{lem:basis-exp}
+Let $a : \F_2^4 \to \F_2^4$ satisfy \code{Affine a}. Set $c = a(0)$, $b_0 = a(1) \oplus c$, $b_1 = a(2) \oplus c$, $b_2 = a(4) \oplus c$, and $b_3 = a(8) \oplus c$. Then for every $x = x_0 + 2x_1 + 4x_2 + 8x_3 \in \F_2^4$ ($x_k \in \{0,1\}$),
+\[
+    a(x) = x_0 b_0 \oplus x_1 b_1 \oplus x_2 b_2 \oplus x_3 b_3 \oplus c.
+\]
+\end{lemma}
+
+\begin{proof}
+We use the three elementary XOR cancellation identities over $\F_2^4$ (\code{xor\_alg1}, \code{xor\_alg2}, \code{xor\_alg3}):
+\begin{align*}
+    (u \oplus c) \oplus (v \oplus c) \oplus c &= u \oplus v \oplus c,\\
+    (u \oplus v \oplus c) \oplus (w \oplus c) \oplus c &= u \oplus v \oplus w \oplus c,\\
+    (b_3 \oplus c) \oplus u \oplus c &= u \oplus b_3.
+\end{align*}
+Applying \code{Affine a} recursively to the binary decomposition of each $x \in \{0,\dots,15\}$:
+\begin{itemize}[leftmargin=2em]
+    \item For $x \in \{0,1,2,4,8\}$, the formula holds by definition since $a(0) = c$ and $a(2^k) = b_k \oplus c$.
+    \item For weight-2 indices $x \in \{3,5,6\}$, e.g., $a(3) = a(1 \oplus 2) = a(1) \oplus a(2) \oplus a(0) = (b_0 \oplus c) \oplus (b_1 \oplus c) \oplus c = b_0 \oplus b_1 \oplus c$.
+    \item For $x = 7 = 3 \oplus 4$, $a(7) = a(3) \oplus a(4) \oplus a(0) = (b_0 \oplus b_1 \oplus c) \oplus (b_2 \oplus c) \oplus c = b_0 \oplus b_1 \oplus b_2 \oplus c$.
+    \item For every $x = 8 \oplus x'$ with $x' \in \{1,\dots,7\}$, $a(8 \oplus x') = a(8) \oplus a(x') \oplus c = (b_3 \oplus c) \oplus (L(x') \oplus c) \oplus c = L(x') \oplus b_3 \oplus c$, where $L(x') = x'_0 b_0 \oplus x'_1 b_1 \oplus x'_2 b_2$.
+\end{itemize}
+This verifies all $16$ values of $a(x)$.
+\end{proof}
+
+\begin{lemma}[Complement Counting and Coset Reduction]\label{lem:coset-red}
+For any $a \in \Aff(\F_2^4, \F_2^4)$ with parameters $(b_0, b_1, b_2, b_3, c)$,
+\[
+    \distH(g, a) = 16 - \Bigl(\mathrm{cnt}_8\bigl(\mathcal{M}_0(b_0,b_1,b_2),\, c\bigr) + \mathrm{cnt}_8\bigl(\mathcal{M}_1(b_0,b_1,b_2),\, b_3 \oplus c\bigr)\Bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+By \code{filter\_compl\_length}, for any finite list $L$ and Boolean predicate $P$, $|\{x \in L : \neg P(x)\}| + |\{x \in L : P(x)\}| = |L|$. Taking $L = \code{vectors 4}$ (of length $16$) and $P(x) \equiv (g(x) == a(x))$ gives
+\[
+    \distH(g, a) + \bigl|\{x \in \F_2^4 : g(x) = a(x)\}\bigr| = 16.
+\]
+Splitting $\code{vectors 4}$ into the two 8-element sublists $H_0 = [0,\dots,7]$ and $H_1 = [8,\dots,15]$ and applying the equivalence $(u = v \oplus c) \iff (u \oplus v = c)$ (\code{xor\_eq\_iff}) to each term using Lemma~\ref{lem:basis-exp}, we obtain:
+\begin{align*}
+    \bigl|\{x \in H_0 : g(x) = a(x)\}\bigr|
+    &= \mathrm{cnt}_8\bigl(0,\; 9 \oplus b_0,\; 2 \oplus b_1,\; 3 \oplus (b_0 \oplus b_1),\; 4 \oplus b_2,\; (13 \oplus b_0) \oplus b_2,\; (14 \oplus b_1) \oplus b_2,\; (15 \oplus (b_0 \oplus b_1)) \oplus b_2;\; c\bigr),\\
+    \bigl|\{x \in H_1 : g(x) = a(x)\}\bigr|
+    &= \mathrm{cnt}_8\bigl(10,\; 8 \oplus b_0,\; 6 \oplus b_1,\; 12 \oplus (b_0 \oplus b_1),\; 1 \oplus b_2,\; (11 \oplus b_0) \oplus b_2,\; (5 \oplus b_1) \oplus b_2,\; (7 \oplus (b_0 \oplus b_1)) \oplus b_2;\; b_3 \oplus c\bigr).
+\end{align*}
+Here the constants $(0,9,2,3,4,13,14,15)$ and $(10,8,6,12,1,11,5,7)$ are the exact values of $g(x)$ on $H_0$ and $H_1$ from Table~\ref{tab:fg-table}.
+\end{proof}
+
+\begin{lemma}[Coset Max-Frequency Upper Bound]\label{lem:maxf8}
+For every 8-tuple $(a_0,\dots,a_7) \in (\F_2^4)^8$ and every $v \in \F_2^4$,
+\[
+    \mathrm{cnt}_8(a_0,\dots,a_7;\, v) \le \mathrm{maxF}_8(a_0,\dots,a_7) \coloneqq \max_{u \in \{a_0,\dots,a_7\}} \mathrm{cnt}_8(a_0,\dots,a_7;\, u).
+\]
+\end{lemma}
+
+\begin{proof}
+If $v \in \{a_0,\dots,a_7\}$, then $\mathrm{cnt}_8(a_0,\dots,a_7;\, v)$ is one of the 8 terms over which the maximum is taken, so the inequality holds immediately. If $v \notin \{a_0,\dots,a_7\}$, then every indicator $(a_i == v)$ evaluates to $0$ (by \code{b4\_beq\_false}), so $\mathrm{cnt}_8(a_0,\dots,a_7;\, v) = 0 \le \mathrm{maxF}_8(a_0,\dots,a_7)$. Notice that taking the maximum over the 8 elements $\{a_0,\dots,a_7\}$ rather than all 16 elements of $\F_2^4$ cuts the evaluation work of $\mathrm{maxF}_8$ in half!
+\end{proof}
+
+\begin{lemma}[Exhaustive Triple Verification]\label{lem:triple-check}
+For all $b_0, b_1, b_2 \in \F_2^4$,
+\[
+    \mathrm{maxF}_8\bigl(\mathcal{M}_0(b_0, b_1, b_2)\bigr) + \mathrm{maxF}_8\bigl(\mathcal{M}_1(b_0, b_1, b_2)\bigr) \le 7.
+\]
+Consequently, for all $b_0, b_1, b_2, c, d \in \F_2^4$,
+\[
+    \mathrm{cnt}_8\bigl(\mathcal{M}_0(b_0,b_1,b_2),\, c\bigr) + \mathrm{cnt}_8\bigl(\mathcal{M}_1(b_0,b_1,b_2),\, d\bigr) \le 7.
+\]
+\end{lemma}
+
+\begin{proof}
+Using the isomorphism \code{toB4 : BV4 -> B4} satisfying \code{toB4\_xor} and \code{toB4\_eq\_iff}, we define the Boolean checker \code{chkTriple b0 b1 b2} that evaluates the left-hand side of~\eqref{eq:chk-triple} and tests $\le 7$. Aggregating over $b_2 \in \code{allB4}$ gives \code{chkPair b0 b1}, and aggregating over $b_1 \in \code{allB4}$ gives \code{chkB0 b0}. All 16 Boolean predicates \code{chkB0 b0\_0} through \code{chkB0 b0\_15} reduce to \code{true} by kernel evaluation (\code{decide}), and case analysis on the four Boolean bits of $b_0$ yields \code{chkB0\_all}. Unfolding \code{mem\_allB4} together with Lemma~\ref{lem:maxf8} proves \code{count\_sum\_le\_7}.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Distribution of maximum coset-sum agreement $\mathrm{maxF}_8(\mathcal{M}_0) + \mathrm{maxF}_8(\mathcal{M}_1)$ across illustrative triples $(b_0, b_1, b_2)$ for $g = f^{-1}$, confirming the sharp ceiling $7$ (hence $D(g) = 16 - 7 = 9$).}
+\label{tab:coset-examples}
+\begin{tabular}{@{}cccccl@{}}
+\toprule
+$(b_0, b_1, b_2)$ & $\mathcal{M}_0$ (8 values) & $\mathrm{maxF}_8(\mathcal{M}_0)$ & $\mathcal{M}_1$ (8 values) & $\mathrm{maxF}_8(\mathcal{M}_1)$ & Sum $\le 7$ \\
+\midrule
+$(0, 0, 0)$ & $\{0,9,2,3,4,13,14,15\}$ & $1$ & $\{10,8,6,12,1,11,5,7\}$ & $1$ & $2 \le 7$ \\
+$(1, 2, 4)$ & $\{0,8,0,0,0,8,8,8\}$ & $4$ & $\{10,9,4,15,5,14,3,0\}$ & $1$ & $5 \le 7$ \\
+$(9, 2, 4)$ & $\{0,0,0,8,0,0,8,0\}$ & $6$ & $\{10,1,4,7,5,6,3,8\}$ & $1$ & $7 \le 7$ \\
+$(1, 2, 12)$ & $\{0,8,0,0,8,0,0,0\}$ & $6$ & $\{10,9,4,15,13,6,11,8\}$ & $1$ & $7 \le 7$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:coset-examples} illustrates how the coset decomposition works on concrete triples $(b_0, b_1, b_2)$: when $(b_0, b_1, b_2)$ aligns tightly with $g$ on $H_0$ (reaching $\mathrm{maxF}_8(\mathcal{M}_0) = 6$, as for $(9,2,4)$ or $(1,2,12)$), the twisted assignment of $g$ on $H_1$ spreads $\mathcal{M}_1$ into 8 distinct values ($\mathrm{maxF}_8(\mathcal{M}_1) = 1$), capping the total agreement at $6 + 1 = 7$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Combining Lemma~\ref{lem:coset-red} and Lemma~\ref{lem:triple-check} gives $\distH(g, a) \ge 16 - 7 = 9$ for every affine map $a \in \Aff(\F_2^4, \F_2^4)$ (\code{hamming\_g\_ge\_9}). Together with Lemma~\ref{lem:g-upper}, this proves $\code{IsMinimum}\; g\; 9$ (\code{isMin\_g\_9}).
+
+Now suppose for contradiction that \code{DistanceIsCCZInvariant} holds. Instantiating it at $n = 4, m = 4$ with $f, g$ and the CCZ-equivalence of Lemma~\ref{lem:ccz} at $d = 9$ yields
+\[
+    \code{IsMinimum}\; f\; 9 \iff \code{IsMinimum}\; g\; 9.
+\]
+Since $\code{IsMinimum}\; g\; 9$ holds, we deduce $\code{IsMinimum}\; f\; 9$, which directly contradicts Lemma~\ref{lem:f-upper} ($\neg \code{IsMinimum}\; f\; 9$). Therefore $\neg \code{DistanceIsCCZInvariant}$.
+\end{proof}
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Why the Geometric Gap Occurs Only for Singular Approximations}
+
+Our refutation clarifies the exact relationship between CCZ-equivalence and affine approximation of vectorial Boolean functions. Define two distinct quantities for any $f : \F_2^n \to \F_2^m$:
+\begin{itemize}[leftmargin=2em]
+    \item The \emph{graphical affine distance} $D(f) = \min_{a \in \Aff(\F_2^n, \F_2^m)} (2^n - |\Gamma_f \cap \Gamma_a|)$;
+    \item The \emph{ambient subspace distance} $D_{\mathrm{sub}}(f) = \min_{V \in \mathrm{AG}(n, n+m)} (2^n - |\Gamma_f \cap V|)$, where $\mathrm{AG}(n, n+m)$ is the Grassmannian of all $n$-dimensional affine subspaces of $\F_2^n \times \F_2^m$.
+\end{itemize}
+Clearly $D_{\mathrm{sub}}(f) \le D(f)$ always, and $D_{\mathrm{sub}}(f)$ \emph{is} trivially CCZ-invariant because every ambient affine permutation $\tau$ acts bijectively on $\mathrm{AG}(n, n+m)$ and preserves $|\Gamma_f \cap V|$. Our counterexample demonstrates that the gap $D(f) - D_{\mathrm{sub}}(f)$ is not CCZ-invariant: for our permutation $f$ on $\F_2^4$, $D_{\mathrm{sub}}(f) = D_{\mathrm{sub}}(g) \le 8$, and this value is attained by a graphical subspace $\Gamma_{a_F}$ for $f$ (so $D(f) \le 8$), whereas for $g = f^{-1}$ the corresponding subspace $\tau(\Gamma_{a_F})$ becomes vertical and non-graphical, pushing $D(g)$ strictly up to $9$.
+
+\subsection{Implications for Restricted Cryptographic Classes and Open Problems}
+
+Several natural follow-up questions remain open after our refutation of Nagy's Problem~2:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Restriction to APN or bent functions.} Our counterexample $f : \F_2^4 \to \F_2^4$ is a permutation (not APN; note that APN permutations on $\F_2^4$ do not exist). Does CCZ-invariance of $D(f)$ also fail for \emph{almost perfect nonlinear (APN)} functions in dimension $n \ge 5$, or for \emph{quadratic APN} functions where every graph-subspace intersection is constrained by the Walsh spectrum?
+    \item \textbf{Maximum CCZ-distortion ratio.} How large can the gap $|D(f) - D(g)|$ or the ratio $D(g) / D(f)$ become among CCZ-equivalent functions $f, g : \F_2^n \to \F_2^n$ as $n \to \infty$? Since any affine map $a$ of rank $r < n$ can agree with a permutation on at most $2^r$ points, for permutations $D(f) \ge 2^n - 2^{n-1} = 2^{n-1}$ whenever the closest approximation is singular, whereas invertible affine approximations can achieve arbitrarily small distance $D(f) = 2$ (e.g., a transposition, which is self-inverse). Determining the supremum of $|D(f) - D(f^{-1})|$ over all permutations $f \in S(\F_2^n)$ is an appealing extremal combinatorics problem.
+    \item \textbf{Minimal counterexample dimension.} Is $n = m = 4$ the smallest dimension $(n,m)$ admitting a counterexample to CCZ-invariance of $D(f)$? A direct enumeration of CCZ-classes on $\F_2^3 \to \F_2^3$ would settle $n = m = 3$ completely.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The disproof is formally verified in Lean~4 against the problem statement module \code{Boundless.Problems.ReserveLean.W18CryptoCczDistance} in the Boundless Research OpenProblems repository. Table~\ref{tab:lean-audit} summarizes the repository provenance, target theorem, and cloud Comparator verification record, and Table~\ref{tab:lean-map} maps each mathematical component of this report to its exact Lean~4 declaration.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification metadata and cloud Comparator audit trail for \code{CS-C-CRYP-0049}.}
+\label{tab:lean-audit}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \code{CS-C-CRYP-0049} / \code{whole} / \code{refuted} \\
+Statement Module & \code{Boundless.Problems.ReserveLean.W18CryptoCczDistance} \\
+Target Proposition & \code{$\neg$ Reserve.W18.CCZDistance.DistanceIsCCZInvariant} \\
+Proof File & \code{proofs/CS-C-CRYP-0049/Disproof.lean} (454 lines, 79 declarations) \\
+Proof Commit & \code{a6eb4ee7d77b} (\code{a6eb4ee7d77bc0fd8b73774826e331507a9aa723}) \\
+Axioms & Standard Lean~4 kernel axioms only (zero \code{sorry}, zero custom axioms) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52915523351}{GitHub Actions Run \#52915523351} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical lemmas in this report and Lean~4 declarations in \code{proofs/CS-C-CRYP-0049/Disproof.lean}.}
+\label{tab:lean-map}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Component & Lean~4 Declaration & Verification Method \\
+\midrule
+Counterexample $f, g$ & \code{f}, \code{g}, \code{fNat}, \code{gNat} & Explicit 16-entry lookup tables \\
+Lemma~\ref{lem:ccz} (CCZ-equivalence) & \code{gf\_id}, \code{fg\_id}, \code{ccz\_fg} & \code{decide} + coordinate swap \code{swapAmb} \\
+Lemma~\ref{lem:f-upper} ($D(f) \le 8$) & \code{aF}, \code{affine\_aF}, \code{hamming\_f\_aF}, \code{not\_min\_f\_9} & \code{decide} + \code{omega} \\
+Lemma~\ref{lem:g-upper} ($D(g) \le 9$) & \code{aG}, \code{affine\_aG}, \code{hamming\_g\_aG} & Explicit witness + \code{decide} \\
+Lemma~\ref{lem:maxf8} (coset ceiling) & \code{cnt8\_le\_maxF8}, \code{b4\_xor\_cancel} & Structural case split on \code{B4} \\
+Lemma~\ref{lem:triple-check} ($4{,}096$ triples) & \code{c\_0}--\code{c\_15}, \code{chkB0\_all}, \code{count\_sum\_le\_7} & 16 kernel-checked \code{decide} blocks \\
+Lower bound $D(g) \ge 9$ & \code{hamming\_g\_ge\_9}, \code{isMin\_g\_9} & Basis expansion + coset sum $\le 7$ \\
+Theorem~\ref{thm:main} (Main refutation) & \code{BR.solution} & Contradiction with \code{not\_min\_f\_9} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+No external problem sponsor is registered for \code{CS-C-CRYP-0049}. We thank the Boundless Research OpenProblems infrastructure team (\texttt{boundlessresearchteam@gmail.com}) for maintaining the automated Lean~4 Comparator verification pipeline.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

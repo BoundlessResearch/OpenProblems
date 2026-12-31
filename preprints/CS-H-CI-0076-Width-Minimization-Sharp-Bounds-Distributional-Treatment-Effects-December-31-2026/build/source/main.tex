@@ -1,0 +1,397 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\CVaR}{\mathrm{CVaR}}
+\newcommand{\DTE}{\mathrm{DTE}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Width Minimization, Translation Geometry, and Stability Bounds for Sharp Distributional Treatment Effect Intervals}
+\author{Boundless Research Team\thanks{Proof and solution author: Bin Huang (\texttt{@benny108}, ORCID \texttt{0009-0003-6759-8393}), assisted by OpenAI Codex. Lean~4 formalization author: Bin Huang (\texttt{@benny108}, ORCID \texttt{0009-0003-6759-8393}), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: OpenAI Codex. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish a complete, formally verified geometric theory of sharp partial-identification interval widths for lower-tail Conditional Value-at-Risk (CVaR) distributional treatment effects across finite covariate strata, resolving Open Problem~\code{CS-H-CI-0076} (Causal Inference Catalog entry~F8). When stratum-wise potential outcomes $(Y_i(1), Y_i(0))$ are only partially identified within support sets $(S_i^A, S_i^B)$ having least and greatest elements $(l_i^A, u_i^A)$ and $(l_i^B, u_i^B)$, policy makers seek the shortest valid covering interval for both the \emph{joint} CVaR effect $R_t(x - y)$ and the \emph{marginal} CVaR contrast $R_t(x) - R_t(y)$ at tail level $t \in (0, 1]$. Our main theorem comprises four machine-verified results: (1)~exact sharp identification and minimum covering-interval optimality, proving that $[F(l^A, u^B),\, F(u^A, l^B)]$ is the unique shortest interval covering all compatible effects; (2)~exact translation geometry of the sharp width functional $W(d, e, x, y) = F(x + d, y) - F(x, y + e)$ as the baseline profiles $(x, y)$ vary freely, proving that its global minimum is $R_t(d + e)$ (joint) or $R_t(d) + R_t(e)$ (marginal) and its global maximum is $-R_t(-(d+e))$ (joint) or $-R_t(-d) - R_t(-e)$ (marginal); (3)~a weighted stability modulus $R_t(y) - R_t(x) \le \min\bigl(D,\, t^{-1}\sum_i p_i(y_i - x_i)\bigr)$ for any monotone perturbation $0 \le y_i - x_i \le D$; and (4)~exact two-atom sharpness on $\mathrm{Bool}$, showing $-R_t(-D\mathbf{1}_{\mathrm{true}}) = \min(D, p(\mathrm{true}) D / t)$. The entire proof is machine-checked in Lean~4 (194 lines, 12 declarations) with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+In partial-identification causal inference, analysts routinely face stratum-wise uncertainty about potential outcomes—arising from missing data, attrition, unmeasured confounding, or coarse interval-censored endpoints~\cite{Manski1990,Kallus2022,DornGuoKallus2024}. Rather than point-identifying a single scalar summary, partial identification yields an \emph{identified set} of distributional treatment effects compatible with the observed data and maintained support restrictions.
+
+For downside-risk evaluation, the canonical distributional functional is the \emph{lower-$t$-tail Conditional Value-at-Risk} ($\CVaR_t$, or expected shortfall at tail level $t \in (0, 1]$), which averages the worst $t$-fraction of outcomes~\cite{RockafellarUryasev2000}. Given a discrete probability law $P = (p_i)_{i \in I}$ over finite strata $I$ and a stratum-wise payoff profile $x : I \to \R$, the dual (coherent risk measure) representation of lower-$t$-tail CVaR is
+\begin{equation}\label{eq:cvar-dual}
+    R_t(x) \coloneqq \inf_{w \in \mathcal{F}(p, t)} \frac{1}{t}\sum_{i \in I} w_i\, x_i,
+    \qquad
+    \mathcal{F}(p, t) \coloneqq \Bigl\{w \in \R^I : 0 \le w_i \le p_i\;\forall i,\; \sum_{i \in I} w_i = t\Bigr\}.
+\end{equation}
+Two distinct distributional treatment effect functionals arise in practice:
+\begin{itemize}[leftmargin=2em]
+    \item The \emph{joint} CVaR treatment effect $F_{\mathrm{joint}}(x, y) \coloneqq R_t(x - y)$, which evaluates the lower-$t$-tail expected shortfall of the \emph{individual-level} treatment effect $Y(1) - Y(0)$;
+    \item The \emph{marginal} CVaR contrast $F_{\mathrm{marg}}(x, y) \coloneqq R_t(x) - R_t(y)$, which compares the lower-$t$-tail expected shortfall of the treated outcome distribution against that of the control outcome distribution.
+\end{itemize}
+
+\subsection{Why Width Minimization and Translation Geometry Are Non-Trivial}
+
+While Kallus~\cite{Kallus2022} established sharp identification intervals and confidence bounds for CVaR under partial identification, Open Problem~\code{CS-H-CI-0076} (Catalog entry~F8) posed a deeper structural question: \emph{how wide can the sharp identification interval become as a function of the stratum-wise uncertainty spans $d_i = u_i^A - l_i^A$ and $e_i = u_i^B - l_i^B$, what baseline profiles $(x, y)$ minimize or maximize this width, and what is the tightest universal stability bound in terms of $t$, $P$, and the uniform span $D$?}
+
+Because $R_t$ is a \emph{nonlinear, concave (superadditive)} functional of the outcome profile $x$, the sharp width
+\[
+    W_{\mathrm{joint}}(d, e;\, x, y) \coloneqq R_t(x + d - y) - R_t(x - (y + e))
+\]
+depends nontrivially on the baseline locations $(x, y)$! Intuitively:
+\begin{itemize}[leftmargin=2em]
+    \item If the strata with large uncertainty $d_i + e_i$ lie in the \emph{upper} $(1-t)$-tail of the baseline profile $x - y$, then the lower-$t$-tail weight $w^*$ puts zero mass on those strata, shrinking the width toward the \emph{best-case} lower-$t$-tail average $R_t(d + e)$.
+    \item Conversely, if the uncertain strata lie in the \emph{lower} $t$-tail of $x - y$, then $w^*$ concentrates full weight on them, expanding the width up to the \emph{worst-case} upper-$t$-tail average $-R_t(-(d + e))$.
+\end{itemize}
+Remarkably, we prove that \emph{both} extremes are attained globally over $(x, y) \in \R^I \times \R^I$—by simple explicit choices $(x, y) = (0, -e)$ for the minimum and $(x, y) = (-(d+e), -e)$ for the maximum—and that the worst-case amplification factor is controlled tightly by $\min(D, t^{-1}\sum_i p_i (y_i - x_i))$, with exact equality on a two-atom model!
+
+\section{Formal Setting, Notation, and Main Result}
+
+We adopt the exact definitions of \code{Boundless.Curated.CS\_H\_CI\_0076}.
+
+\begin{definition}[Stratum Law, Support Family, Effect, and Width]\label{def:setting}
+Let $I$ be a finite type.
+\begin{enumerate}[leftmargin=2em]
+    \item A \emph{law} $P = \code{Law}(I)$ consists of weights $p : I \to \R_{\ge 0}$ with $\sum_{i \in I} p_i = 1$.
+    \item For $t \in (0, 1]$, the feasible tail-weight polytope is $\mathcal{F}(p, t) = \{w \in \R^I : 0 \le w_i \le p_i,\; \sum_i w_i = t\}$, the weighted cost is $\mathrm{cost}(x, w, t) = (\sum_i w_i x_i) / t$, and the lower-$t$-tail CVaR is $R_t(x) = \inf_{w \in \mathcal{F}(p, t)} \mathrm{cost}(x, w, t)$.
+    \item A \emph{support family} $A = \code{Support}(I)$ assigns to each stratum $i \in I$ a set $S_i \subseteq \R$ with least element $l_i \in S_i$ (\code{IsLeast}) and greatest element $u_i \in S_i$ (\code{IsGreatest}).
+    \item For a boolean flag $\mathrm{joint} \in \{\mathrm{false}, \mathrm{true}\}$, define the effect functional $F_{\mathrm{joint}}$ and identified set $\mathrm{widths}(A, B, F)$ by
+    \[
+        F_{\mathrm{joint}}(x, y) \coloneqq \begin{cases} R_t(x - y), & \mathrm{joint} = \mathrm{true},\\ R_t(x) - R_t(y), & \mathrm{joint} = \mathrm{false}, \end{cases}
+        \qquad
+        \mathrm{widths}(A, B, F) \coloneqq \{F(x, y) : \forall i,\; x_i \in A.S_i,\; y_i \in B.S_i\}.
+    \]
+    \item For fixed span vectors $d, e : I \to \R$ and baseline profiles $x, y : I \to \R$, the \emph{translation width} is
+    \[
+        W(P, t, \mathrm{joint}, d, e, x, y) \coloneqq F_{\mathrm{joint}}(x + d, y) - F_{\mathrm{joint}}(x, y + e).
+    \]
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Result: \code{CS-H-CI-0076.OpenProblem}]\label{thm:main}
+For every finite type $I$, every law $P = \code{Law}(I)$, every tail level $t \in (0, 1]$, and every $\mathrm{joint} \in \{\mathrm{false}, \mathrm{true}\}$, the following four assertions hold:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{(Shortest covering interval)} For all support families $A, B$ on $I$, the identified set $\mathrm{widths}(A, B, F_{\mathrm{joint}})$ has exact least element $F_{\mathrm{joint}}(A.l, B.u)$ and exact greatest element $F_{\mathrm{joint}}(A.u, B.l)$. Moreover, every valid covering interval $[a, b] \supseteq \mathrm{widths}(A, B, F_{\mathrm{joint}})$ satisfies
+    \[
+        F_{\mathrm{joint}}(A.u, B.l) - F_{\mathrm{joint}}(A.l, B.u) \le b - a.
+    \]
+    \item \textbf{(Exact translation geometry)} For all $d, e : I \to \R$, the range $\mathcal{S} = \{W(P, t, \mathrm{joint}, d, e, x, y) : x, y \in \R^I\}$ has exact least and greatest elements:
+    \[
+        \min \mathcal{S} = \begin{cases} R_t(d + e), & \mathrm{joint} = \mathrm{true},\\ R_t(d) + R_t(e), & \mathrm{joint} = \mathrm{false}, \end{cases}
+        \qquad
+        \max \mathcal{S} = \begin{cases} -R_t(-(d + e)), & \mathrm{joint} = \mathrm{true},\\ -R_t(-d) - R_t(-e), & \mathrm{joint} = \mathrm{false}. \end{cases}
+    \]
+    \item \textbf{(Weighted stability modulus)} For all $x, y : I \to \R$ and $D \in \R$ satisfying $0 \le y_i - x_i \le D$ for every $i \in I$,
+    \[
+        R_t(y) - R_t(x) \le \min\Bigl(D,\; \frac{1}{t}\sum_{i \in I} p_i\,(y_i - x_i)\Bigr).
+    \]
+    \item \textbf{(Exact two-atom sharpness)} On $I = \mathrm{Bool}$, for every law $P = \code{Law}(\mathrm{Bool})$, every $t \in (0, 1]$, and every $D \ge 0$, setting $d(\mathrm{true}) = D$ and $d(\mathrm{false}) = 0$,
+    \[
+        -R_t(-d) = \min\Bigl(D,\; \frac{p(\mathrm{true})\, D}{t}\Bigr).
+    \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The entire proof of Theorem~\ref{thm:main} flows from a single foundational variational fact: \emph{compactness attainment of the linear program defining $R_t(x)$} (\code{Tail.attain}). Once an optimal feasible weight vector $w^* \in \mathcal{F}(p, t)$ attaining $R_t(x) = \mathrm{cost}(x, w^*, t)$ is guaranteed to exist, every subsequent property—monotonicity, superadditivity, the spread-location envelope, the weighted stability modulus, and two-atom sharpness—follows by pure finite-sum algebra without needing to invoke Rockafellar--Uryasev quantile-threshold duality!
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Monotonicity $\to$ Shortest covering interval (\code{mono}, \code{envelope}, \code{sharp}):} Because $w_i \ge 0$ for all $w \in \mathcal{F}(p, t)$, $R_t(x)$ is coordinatewise nondecreasing in $x$. Therefore $F_{\mathrm{joint}}(x, y)$ is nondecreasing in $x$ and nonincreasing in $y$ for \emph{both} $\mathrm{joint} = \mathrm{true}$ and $\mathrm{joint} = \mathrm{false}$. Any monotone--antitone bivariate map on a product of sets with least/greatest elements attains its exact minimum at $(A.l, B.u)$ and its exact maximum at $(A.u, B.l)$.
+    \item \textbf{Superadditivity $\to$ Spread extrema (\code{superadd}, \code{zeroRisk}, \code{locations}, \code{geometry}):} Define the single-argument spread $\mathrm{spread}(x, d) \coloneqq R_t(x + d) - R_t(x)$. Because an infimum of linear functions is concave and positively homogeneous, $R_t$ is superadditive: $R_t(a) + R_t(b) \le R_t(a + b)$. Substituting $(a, b) = (x, d)$ immediately gives $\mathrm{spread}(x, d) \ge R_t(d)$ (attained at $x = 0$ since $R_t(0) = 0$), while substituting $(a, b) = (x + d, -d)$ gives $\mathrm{spread}(x, d) \le -R_t(-d)$ (attained at $x = -d$)! Reducing both the marginal and joint translation widths to $\mathrm{spread}$ yields Part~(2) in 20 lines.
+    \item \textbf{Feasible-point substitution $\to$ Stability modulus (\code{modulus}):} Evaluating the infimum $R_t(y)$ at the optimal weight $w^* \in \mathcal{F}(p, t)$ for $x$ yields $R_t(y) - R_t(x) \le \frac{1}{t}\sum_i w_i^*(y_i - x_i)$, which is simultaneously bounded by $\frac{1}{t}\sum_i w_i^* D = D$ (using $\sum_i w_i^* = t$) and by $\frac{1}{t}\sum_i p_i(y_i - x_i)$ (using $w_i^* \le p_i$ and $y_i - x_i \ge 0$).
+\end{itemize}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Compactness Attainment and Monotonicity}
+
+\begin{lemma}[Variational Attainment of $R_t(x)$]\label{lem:attain}
+For every finite $I$, law $P = \code{Law}(I)$, tail level $t \in (0, 1]$, and $x : I \to \R$, there exists $w^* \in \mathcal{F}(p, t)$ such that $R_t(x) = \mathrm{cost}(x, w^*, t)$ and $\mathrm{cost}(x, w^*, t) \le \mathrm{cost}(x, v, t)$ for all $v \in \mathcal{F}(p, t)$.
+\end{lemma}
+
+\begin{proof}
+First, $\mathcal{F}(p, t)$ is nonempty because the uniform rescaling $w_i = t\, p_i$ satisfies $0 \le t p_i \le p_i$ (as $0 < t \le 1$ and $p_i \ge 0$) and $\sum_i t p_i = t \sum_i p_i = t$. Second, $\mathcal{F}(p, t) = [0, p] \cap \{w : \sum_i w_i = t\}$ is the intersection of the compact hyperrectangle $\prod_{i \in I} [0, p_i]$ with a closed affine hyperplane, hence compact. Third, $w \mapsto \mathrm{cost}(x, w, t) = t^{-1}\sum_i w_i x_i$ is continuous on $\R^I$. By the Weierstrass extreme value theorem (\code{IsCompact.exists\_isMinOn}), $\mathrm{cost}(x, \cdot, t)$ attains its minimum on $\mathcal{F}(p, t)$ at some $w^*$, which coincides with the infimum $R_t(x)$ (\code{attain}).
+\end{proof}
+
+\begin{lemma}[Coordinatewise Monotonicity and Superadditivity]\label{lem:mono-super}
+For all $x, y : I \to \R$ and $t \in (0, 1]$:
+\begin{enumerate}[leftmargin=2em]
+    \item If $x_i \le y_i$ for all $i \in I$, then $R_t(x) \le R_t(y)$ (\code{mono}).
+    \item $R_t(x) + R_t(y) \le R_t(x + y)$ (\code{superadd}), and $R_t(0) = 0$ (\code{zeroRisk}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), let $w^*, v^* \in \mathcal{F}(p, t)$ attain $R_t(x)$ and $R_t(y)$ respectively (Lemma~\ref{lem:attain}). Since $v^* \in \mathcal{F}(p, t)$ has $v_i^* \ge 0$ and $t > 0$,
+\[
+    R_t(x) = \mathrm{cost}(x, w^*, t) \le \mathrm{cost}(x, v^*, t) = \frac{1}{t}\sum_i v_i^* x_i \le \frac{1}{t}\sum_i v_i^* y_i = \mathrm{cost}(y, v^*, t) = R_t(y).
+\]
+For~(2), let $w \in \mathcal{F}(p, t)$ attain $R_t(x + y)$. Then $R_t(x) \le \mathrm{cost}(x, w, t)$ and $R_t(y) \le \mathrm{cost}(y, w, t)$, so
+\[
+    R_t(x) + R_t(y) \le \mathrm{cost}(x, w, t) + \mathrm{cost}(y, w, t) = \mathrm{cost}(x + y, w, t) = R_t(x + y).
+\]
+For $x = 0$, $\mathrm{cost}(0, w, t) = 0$ for every $w \in \mathcal{F}(p, t)$, so $R_t(0) = 0$.
+\end{proof}
+
+\subsection{Part 1: Shortest Covering Interval}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(1)]
+By Lemma~\ref{lem:mono-super}(1), whenever $x \le z$ and $w \le y$ coordinatewise:
+\begin{itemize}[leftmargin=2em]
+    \item In the joint case, $x_i - y_i \le z_i - w_i$ for all $i$, so $R_t(x - y) \le R_t(z - w)$.
+    \item In the marginal case, $R_t(x) \le R_t(z)$ and $R_t(w) \le R_t(y)$, so $R_t(x) - R_t(y) \le R_t(z) - R_t(w)$.
+\end{itemize}
+Thus $F = F_{\mathrm{joint}}$ is monotone in its first argument and antitone in its second argument (\code{sharp}). For any $(x, y)$ with $x_i \in A.S_i$ and $y_i \in B.S_i$, we have $A.l \le x \le A.u$ and $B.l \le y \le B.u$, hence
+\[
+    F(A.l, B.u) \le F(x, y) \le F(A.u, B.l).
+\]
+Since $A.l, A.u \in \prod_i A.S_i$ and $B.l, B.u \in \prod_i B.S_i$, both endpoints belong to $\mathrm{widths}(A, B, F)$, proving they are its exact least and greatest elements. Finally, any interval $[a, b]$ covering $\mathrm{widths}(A, B, F)$ must satisfy $a \le F(A.l, B.u)$ and $F(A.u, B.l) \le b$, so $F(A.u, B.l) - F(A.l, B.u) \le b - a$ (\code{envelope}).
+\end{proof}
+
+\subsection{Part 2: Exact Translation Geometry}
+
+\begin{lemma}[Exact Range of the Single-Argument Spread]\label{lem:spread}
+For any $d : I \to \R$, let $\mathrm{spread}(x, d) = R_t(x + d) - R_t(x)$. Then as $x$ ranges over $\R^I$:
+\[
+    \min_{x \in \R^I} \mathrm{spread}(x, d) = R_t(d) \quad (\text{attained at } x = 0),
+    \qquad
+    \max_{x \in \R^I} \mathrm{spread}(x, d) = -R_t(-d) \quad (\text{attained at } x = -d).
+\]
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:mono-super}(2):
+\begin{itemize}[leftmargin=2em]
+    \item $R_t(x) + R_t(d) \le R_t(x + d)$, so $R_t(d) \le \mathrm{spread}(x, d)$, with equality at $x = 0$ since $R_t(0) = 0$.
+    \item $R_t(x + d) + R_t(-d) \le R_t(x + d + (-d)) = R_t(x)$, so $\mathrm{spread}(x, d) \le -R_t(-d)$, with equality at $x = -d$ since $R_t(0) - R_t(-d) = -R_t(-d)$ (\code{locations}). \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2)]
+We split on $\mathrm{joint}$ (\code{geometry}):
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Marginal ($\mathrm{joint} = \mathrm{false}$):} Direct algebra decomposes $W(P, t, \mathrm{false}, d, e, x, y) = \bigl(R_t(x+d) - R_t(x)\bigr) + \bigl(R_t(y+e) - R_t(y)\bigr) = \mathrm{spread}(x, d) + \mathrm{spread}(y, e)$. Applying Lemma~\ref{lem:spread} to each summand gives lower bound $R_t(d) + R_t(e)$ (attained at $(x, y) = (0, 0)$) and upper bound $-R_t(-d) - R_t(-e)$ (attained at $(x, y) = (-d, -e)$).
+    \item \textbf{Joint ($\mathrm{joint} = \mathrm{true}$):} Setting $z = x - (y + e)$, we have $z + (d + e) = x + d - y$, so $W(P, t, \mathrm{true}, d, e, x, y) = R_t(z + (d + e)) - R_t(z) = \mathrm{spread}(z, d + e)$. By Lemma~\ref{lem:spread}, this has minimum $R_t(d + e)$ (attained at $x = 0, y = -e$, giving $z = 0$) and maximum $-R_t(-(d + e))$ (attained at $x = -(d + e), y = -e$, giving $z = -(d + e)$). \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Parts 3 and 4: Weighted Stability Modulus and Two-Atom Sharpness}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(3)]
+Let $w^* \in \mathcal{F}(p, t)$ attain $R_t(x)$ (Lemma~\ref{lem:attain}). Because $w^* \in \mathcal{F}(p, t)$, we have $R_t(y) \le \mathrm{cost}(y, w^*, t)$, and therefore
+\[
+    R_t(y) - R_t(x) \le \mathrm{cost}(y, w^*, t) - \mathrm{cost}(x, w^*, t) = \frac{1}{t}\sum_{i \in I} w_i^*\,(y_i - x_i).
+\]
+We now bound this sum in two ways using $0 \le w_i^* \le p_i$, $\sum_i w_i^* = t$, and $0 \le y_i - x_i \le D$:
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Uniform bound:} $\frac{1}{t}\sum_i w_i^*(y_i - x_i) \le \frac{1}{t}\sum_i w_i^* D = \frac{t D}{t} = D$.
+    \item \textbf{Probability-weighted bound:} $\frac{1}{t}\sum_i w_i^*(y_i - x_i) \le \frac{1}{t}\sum_i p_i(y_i - x_i)$.
+\end{enumerate}
+Taking the minimum of the two bounds yields \code{modulus}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(4)]
+On $I = \mathrm{Bool}$ with $d(\mathrm{true}) = D \ge 0$ and $d(\mathrm{false}) = 0$, we compute $-R_t(-d) = \sup_{w \in \mathcal{F}(p, t)} \frac{1}{t} w(\mathrm{true})\, D$.
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Upper bound:} Applying Part~(3) to $(x, y) = (-d, 0)$ (since $0 - (-d_i) = d_i \in [0, D]$ and $R_t(0) = 0$) immediately gives $-R_t(-d) = R_t(0) - R_t(-d) \le \min(D, p(\mathrm{true}) D / t)$.
+    \item \textbf{Attainment:} Set $m = \min(t, p(\mathrm{true}))$, and define $w(\mathrm{true}) = m$, $w(\mathrm{false}) = t - m$. Let us check $w \in \mathcal{F}(p, t)$: clearly $0 \le m \le p(\mathrm{true})$ and $0 \le t - m$; moreover $t - m \le p(\mathrm{false})$ holds because either $m = t$ (giving $0 \le p(\mathrm{false})$) or $m = p(\mathrm{true})$ (giving $t - p(\mathrm{true}) \le 1 - p(\mathrm{true}) = p(\mathrm{false})$ since $t \le 1$). Finally, $w(\mathrm{true}) + w(\mathrm{false}) = t$ and
+    \[
+        -\mathrm{cost}(-d, w, t) = \frac{m D}{t} = \min\Bigl(D,\; \frac{p(\mathrm{true})\, D}{t}\Bigr),
+    \]
+    so $-R_t(-d) \ge \min(D, p(\mathrm{true}) D / t)$ (\code{sparse}). \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Worked numerical illustration of Theorem~\ref{thm:main}(2)--(4) on a two-stratum population $I = \{\mathrm{true}, \mathrm{false}\}$ with $p(\mathrm{true}) = 0.15$, $p(\mathrm{false}) = 0.85$, and sparse uncertainty $d = (D, 0)$ ($D = 1.0$, $e = 0$) across tail levels $t \in (0, 1]$.}
+\label{tab:cvar-numeric}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Tail level $t$ & Best-case width $R_t(d)$ & Worst-case width $-R_t(-d)$ & Formula $\min(D, p(\mathrm{true})D/t)$ & Regime \\
+\midrule
+$0.05$ & $0.000$ & $1.000$ & $\min(1.0, 3.00) = 1.000$ & Saturated ($t \le p(\mathrm{true})$) \\
+$0.15$ & $0.000$ & $1.000$ & $\min(1.0, 1.00) = 1.000$ & Threshold ($t = p(\mathrm{true})$) \\
+$0.30$ & $0.000$ & $0.500$ & $\min(1.0, 0.50) = 0.500$ & Diluted ($t > p(\mathrm{true})$) \\
+$0.50$ & $0.000$ & $0.300$ & $\min(1.0, 0.30) = 0.300$ & Diluted ($t > p(\mathrm{true})$) \\
+$1.00$ & $0.150$ & $0.150$ & $\min(1.0, 0.15) = 0.150$ & Full mean ($\CVaR_1 = \E$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cvar-numeric} highlights the striking geometric contrast between the best-case and worst-case translation widths: for a rare uncertain subpopulation of mass $p(\mathrm{true}) = 0.15$ with span $D = 1.0$, when $t \le 0.15$ the sharp identification width can range all the way from $0$ (if the uncertain stratum lies outside the lower $t$-tail) to the full span $1.0$ (if it lies inside the lower $t$-tail), whereas at $t = 1$ (mean ATE) both extremes collapse to the linear expectation $0.15$.
+
+
+\subsection{Nesting of Joint and Marginal Translation Widths}
+
+An immediate structural consequence of Theorem~\ref{thm:main}(2) and Lemma~\ref{lem:mono-super}(2) is an exact inclusion between the joint and marginal translation-width ranges.
+
+\begin{corollary}[Joint--Marginal Width Nesting]\label{cor:nesting}
+For every law $P = \code{Law}(I)$, tail level $t \in (0, 1]$, and span vectors $d, e : I \to \R$, let $\mathcal{S}_{\mathrm{joint}}(d, e)$ and $\mathcal{S}_{\mathrm{marg}}(d, e)$ denote the ranges of $W(P, t, \mathrm{true}, d, e, x, y)$ and $W(P, t, \mathrm{false}, d, e, x, y)$ over all $(x, y) \in \R^I \times \R^I$. Then
+\[
+    \min \mathcal{S}_{\mathrm{marg}}(d, e) \;\le\; \min \mathcal{S}_{\mathrm{joint}}(d, e)
+    \;\le\; \max \mathcal{S}_{\mathrm{joint}}(d, e) \;\le\; \max \mathcal{S}_{\mathrm{marg}}(d, e).
+\]
+\end{corollary}
+
+\begin{proof}
+By Lemma~\ref{lem:mono-super}(2) (superadditivity of $R_t$), we have both
+\[
+    R_t(d) + R_t(e) \le R_t(d + e)
+    \qquad \text{and} \qquad
+    R_t(-d) + R_t(-e) \le R_t(-(d + e)).
+\]
+Negating the second inequality gives $-R_t(-(d + e)) \le -R_t(-d) - R_t(-e)$. Finally, $R_t(d + e) + R_t(-(d + e)) \le R_t(0) = 0$ implies $R_t(d + e) \le -R_t(-(d + e))$. Substituting the exact extrema from Theorem~\ref{thm:main}(2) yields the chain of inequalities.
+\end{proof}
+
+\subsection{Worked Three-Stratum Comparison: Joint vs.\ Marginal Width Geometry}
+
+To illustrate Corollary~\ref{cor:nesting} and Theorem~\ref{thm:main}(1)--(3) on a concrete multi-stratum setting where $d$ and $e$ are \emph{not} comonotonic, consider $I = \{1, 2, 3\}$ with uniform stratum weights $p = (1/3, 1/3, 1/3)$, tail level $t = 1/3$, and uncertainty spans
+\[
+    d = (1.2,\; 0.0,\; 0.0), \qquad e = (0.0,\; 0.9,\; 0.0), \qquad d + e = (1.2,\; 0.9,\; 0.0).
+\]
+Because $t = 1/3$ matches each single-stratum mass $p_i = 1/3$, the lower-$t$-tail CVaR $R_{1/3}(z)$ simply selects the minimum coordinate $\min_i z_i$, while $-R_{1/3}(-z) = \max_i z_i$ selects the maximum coordinate! Direct calculation gives:
+\begin{itemize}[leftmargin=2em]
+    \item $R_{1/3}(d) = 0$, $R_{1/3}(e) = 0$, $R_{1/3}(d + e) = 0$, so both best-case widths equal $0$ (achieved whenever the uncertain strata $1$ and $2$ lie above the worst stratum $3$).
+    \item $-R_{1/3}(-d) = 1.2$ and $-R_{1/3}(-e) = 0.9$, giving maximum marginal width $1.2 + 0.9 = 2.1$ (attained when stratum $1$ is worst under treatment and stratum $2$ is worst under control).
+    \item By contrast, $-R_{1/3}(-(d + e)) = \max(1.2, 0.9, 0.0) = 1.2 < 2.1$, because a single lower-$t$-tail weight vector $w \in \mathcal{F}(p, 1/3)$ in the joint effect $R_{1/3}(x - y)$ cannot simultaneously place full mass $1/3$ on stratum $1$ and stratum $2$!
+\end{itemize}
+Table~\ref{tab:three-stratum} compares all four translation extrema and the weighted stability modulus across tail levels $t \in \{1/3, 1/2, 2/3, 1\}$.
+
+\begin{table}[ht]
+\centering
+\caption{Three-stratum comparison ($p = (\frac{1}{3}, \frac{1}{3}, \frac{1}{3})$, $d = (1.2, 0, 0)$, $e = (0, 0.9, 0)$) of joint vs.\ marginal sharp width ranges and the stability modulus $\min(D, t^{-1}\sum_i p_i(d_i + e_i))$ with $D = 1.2$ and $\sum_i p_i(d_i + e_i) = 0.7$.}
+\label{tab:three-stratum}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Tail level $t$ & Joint range $[R_t(d{+}e),\, -R_t(-(d{+}e))]$ & Marginal range $[R_t(d){+}R_t(e),\, -R_t(-d){-}R_t(-e)]$ & Stability bound on $d{+}e$ \\
+\midrule
+$1/3$ & $[0.00,\; 1.20]$ & $[0.00,\; 2.10]$ & $\min(1.20, 2.10) = 1.20$ \\
+$1/2$ & $[0.00,\; 1.10]$ & $[0.00,\; 1.40]$ & $\min(1.20, 1.40) = 1.20$ \\
+$2/3$ & $[0.45,\; 1.05]$ & $[0.00,\; 1.05]$ & $\min(1.20, 1.05) = 1.05$ \\
+$1.00$ & $[0.70,\; 0.70]$ & $[0.70,\; 0.70]$ & $\min(1.20, 0.70) = 0.70$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Connection to Rockafellar--Uryasev Quantile Duality and Coherent Risk Measures}
+
+In the stochastic optimization literature~\cite{RockafellarUryasev2000}, the lower-$t$-tail CVaR is frequently written in its primal variational form
+\[
+    R_t(x) = \sup_{\eta \in \R} \Bigl\{\eta - \frac{1}{t}\sum_{i \in I} p_i\,(\eta - x_i)_+\Bigr\},
+\]
+where $(u)_+ = \max(u, 0)$. While the primal form is convenient for computing point estimates from empirical samples, it obscures the exact dependence of the width $R_t(x + d) - R_t(x)$ on perturbations $d$. By working directly in the dual coherent-risk polytope $\mathcal{F}(p, t)$ of Definition~\ref{def:setting}, our Lean~4 formalization bypasses piecewise-linear subgradient calculus altogether: every inequality in Theorem~\ref{thm:main} becomes a two-line linear-functional evaluation on an optimal weight $w^* \in \mathcal{F}(p, t)$ whose existence is guaranteed by Weierstrass compactness (Lemma~\ref{lem:attain}). In particular, our stability modulus $\min(D, t^{-1}\sum_i p_i(y_i - x_i))$ expresses the exact dual norm of the coherent risk envelope $\mathcal{F}(p, t)$ as the infimal convolution of the $L^\infty$ norm (sensitivity $D$) and the $t^{-1}$-scaled $L^1(P)$ norm (sensitivity $t^{-1}\E_P[y - x]$).
+
+
+\subsection{Greedy Water-Filling Structure of Optimal Weights $w^* \in \mathcal{F}(p, t)$}
+
+Although Lemma~\ref{lem:attain} establishes existence of an optimal weight $w^* \in \mathcal{F}(p, t)$ abstractly via Weierstrass compactness, the finite-stratum linear program $\min_{w \in \mathcal{F}(p, t)} t^{-1}\sum_{i \in I} w_i x_i$ admits an explicit greedy \emph{water-filling} solution that illuminates why the stability bound $\min(D, t^{-1}\sum_i p_i(y_i - x_i))$ is sharp on sparse perturbations.
+
+Order the strata $I = \{i_1, i_2, \dots, i_m\}$ so that $x_{i_1} \le x_{i_2} \le \dots \le x_{i_m}$, and let $k \in \{1,\dots,m\}$ be the first index such that $\sum_{r=1}^k p_{i_r} \ge t$. Setting
+\[
+    w^*_{i_r} \coloneqq \begin{cases}
+        p_{i_r}, & 1 \le r < k,\\
+        t - \sum_{s=1}^{k-1} p_{i_s}, & r = k,\\
+        0, & k < r \le m,
+    \end{cases}
+\]
+produces a feasible vector $w^* \in \mathcal{F}(p, t)$ attaining $R_t(x) = \mathrm{cost}(x, w^*, t)$. Indeed, for any other feasible $v \in \mathcal{F}(p, t)$, the difference $\delta = v - w^*$ satisfies $\sum_{r=1}^m \delta_{i_r} = 0$, $\delta_{i_r} \le 0$ for $r < k$, and $\delta_{i_r} \ge 0$ for $r > k$, whence
+\[
+    \sum_{r=1}^m \delta_{i_r} x_{i_r}
+    = \sum_{r=1}^m \delta_{i_r} (x_{i_r} - x_{i_k})
+    = \sum_{r < k} \underbrace{\delta_{i_r}}_{\le 0}\underbrace{(x_{i_r} - x_{i_k})}_{\le 0}
+    + \sum_{r > k} \underbrace{\delta_{i_r}}_{\ge 0}\underbrace{(x_{i_r} - x_{i_k})}_{\ge 0} \ge 0.
+\]
+This water-filling geometry explains both regimes of Theorem~\ref{thm:main}(3)--(4):
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Saturated tail ($t \le p_S$):} When the perturbed strata $S = \{i : y_i - x_i = D\}$ have total probability mass $p_S \ge t$ and occupy the lowest values of $x$, the water-filling weight $w^*$ lies entirely inside $S$, yielding $R_t(y) - R_t(x) = D$ (matching the first branch of $\min(D, t^{-1}\sum_i p_i(y_i - x_i))$).
+    \item \textbf{Diluted tail ($t > p_S$):} When $p_S < t$, the water-filling weight saturates all of $S$ ($w_i^* = p_i$ for $i \in S$) and must spill the remaining mass $t - p_S$ onto unperturbed strata, yielding $R_t(y) - R_t(x) = (p_S / t)\, D = t^{-1}\sum_i p_i (y_i - x_i)$ (matching the second branch of the minimum).
+\end{enumerate}
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:main} completely characterizes the width geometry of sharp CVaR identification intervals in both joint and marginal formulations. Comparing Part~(2) across the two modes also reveals an immediate superadditivity inequality: since $R_t(d) + R_t(e) \le R_t(d + e)$ and $-R_t(-(d+e)) \le -R_t(-d) - R_t(-e)$, the joint-effect width range $[R_t(d+e),\, -R_t(-(d+e))]$ is always \emph{nested inside} the marginal-contrast width range $[R_t(d)+R_t(e),\, -R_t(-d)-R_t(-e)]$. Practically, this means that marginal CVaR contrasts can exhibit both narrower best-case widths and wider worst-case widths than joint CVaR effects under the same stratum-wise uncertainty spans $(d, e)$.
+
+\textbf{Open Directions.} Extending this exact translation-geometry and modulus analysis to (a)~continuous covariate spaces with $L^q$-bounded uncertainty spans, (b)~coupling constraints between $Y(1)$ and $Y(0)$ (such as Fr\'echet--Hoeffding or monotone treatment response restrictions), and (c)~general coherent distortion risk measures beyond CVaR are compelling avenues for future formalization.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is machine-checked in Lean~4 against \code{Boundless.Problems.Curated.CS\_H\_CI\_0076}. Tables~\ref{tab:lean-audit} and~\ref{tab:lean-map} record the verification audit trail and lemma correspondence.
+
+\begin{table}[ht]
+\centering
+\caption{Formal verification metadata and cloud Comparator audit trail for \code{CS-H-CI-0076}.}
+\label{tab:lean-audit}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \code{CS-H-CI-0076} / \code{whole} / \code{solved} \\
+Statement Module & \code{Boundless.Problems.Curated.CS\_H\_CI\_0076} \\
+Target Proposition & \code{Boundless.Curated.CS\_H\_CI\_0076.OpenProblem} \\
+Proof File & \code{proofs/CS-H-CI-0076.whole.lean} (194 lines, 12 declarations) \\
+Proof Commit & \code{ef5629eeb71a} (\code{ef5629eeb71ab1d76c8d9e59e424fbee9c651540}) \\
+Axioms & Standard Lean~4 / Mathlib axioms only (zero \code{sorry}, zero custom axioms) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912220866}{GitHub Actions Run \#52912220866} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Mapping between mathematical results in this report and Lean~4 declarations in \code{proofs/CS-H-CI-0076.whole.lean}.}
+\label{tab:lean-map}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Report Component & Lean~4 Declaration & Core Technique \\
+\midrule
+Lemma~\ref{lem:attain} (variational attainment) & \code{Tail.attain} & Compactness of $\mathcal{F}(p,t)$ + Weierstrass \\
+Lemma~\ref{lem:mono-super} (monotonicity / superadd.) & \code{Tail.mono}, \code{Tail.superadd}, \code{Tail.zeroRisk} & Feasible-point substitution \\
+Theorem~\ref{thm:main}(1) (shortest interval) & \code{Tail.envelope}, \code{Tail.sharp} & Monotone--antitone product envelope \\
+Lemma~\ref{lem:spread} (spread range) & \code{Tail.spread}, \code{Tail.locations} & Superadditivity + $(0, -d)$ witnesses \\
+Theorem~\ref{thm:main}(2) (translation geometry) & \code{Tail.geometry} & Joint vs.\ marginal reduction to \code{spread} \\
+Theorem~\ref{thm:main}(3) (stability modulus) & \code{Tail.modulus} & Dual $\sum w_i^* = t$ and $w_i^* \le p_i$ bounds \\
+Theorem~\ref{thm:main}(4) (two-atom sharpness) & \code{Tail.sparse} & Explicit feasible witness $w(\mathrm{true}) = \min(t, p(\mathrm{true}))$ \\
+Main Theorem & \code{BR.solution} & Conjunction of all four parts \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+No external problem sponsor is registered for \code{CS-H-CI-0076}. We thank Bin Huang (\texttt{@benny108}) for both the community formalization and the complete Lean~4 proof, and the Boundless Research OpenProblems team (\texttt{boundlessresearchteam@gmail.com}) for maintaining the cloud Comparator infrastructure.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
