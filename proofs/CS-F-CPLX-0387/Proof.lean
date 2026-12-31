@@ -964,7 +964,7 @@ private theorem exists_uhit_eq_S2 {k m : Nat} (hk : 1 ≤ k) (hm : IsSmarandache
     let s := m + k - leafCount t0
     let t := splitIter s m t0
     have hspec := splitIter_spec s m t0 ht0_h (by omega)
-    have hh : 0 + treeHeight t ≤ m := by have := hspec.1; omega
+    have hh : 0 + treeHeight t ≤ m := by rw [Nat.zero_add]; exact hspec.1
     let cs := treeToClauses m 0 [] (by intro p hp; cases hp) List.nodup_nil rfl t hh
     have hnd_hit := treeToClauses_nodup_and_hitting m 0 [] (by intro p hp; cases hp) List.nodup_nil rfl t hh
     have hlen : cs.length = m + k := by
