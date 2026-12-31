@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 385"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 396"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 378"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,832 problems · 3,173 Lean 4 stated (54.4%) · 385 merged proofs · 378 preprints · 832 curated bundles · 564 `.lean` modules
+**Overall:** 5,833 problems · 3,174 Lean 4 stated (54.4%) · 396 merged proofs · 378 preprints · 833 curated bundles · 565 `.lean` modules
 
-**Status breakdown:** 5,248 open · 112 partial · 155 claimed · 46 known · 155 solved · 112 refuted · 4 retired
+**Status breakdown:** 5,238 open · 112 partial · 155 claimed · 46 known · 166 solved · 112 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,9 +53,9 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 478 | 455 | 219 | `█████░░░░░` 45.8% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 429 | 404 | 252 | `██████░░░░` 58.7% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 362 | 327 | 143 | `████░░░░░░` 39.5% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,970 | 1,820 | 1,096 | `██████░░░░` 55.6% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 1,971 | 1,821 | 1,097 | `██████░░░░` 55.7% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 626 | 526 | 228 | `████░░░░░░` 36.4% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 626 | 515 | 228 | `████░░░░░░` 36.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 265 | 193 | 153 | `██████░░░░` 57.7% |
 | `math.NT` Number theory | Mathematics | 2 | 213 | 188 | 191 | `█████████░` 89.7% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**385 community-verified proof(s) merged** · **155** solved · **112** partial · **112** refuted · **378** PDF preprint(s)
+**396 community-verified proof(s) merged** · **166** solved · **112** partial · **112** refuted · **378** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-J-CB-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0042) | Does a broom tree minimise the universal phylogenetic tree-balance index $J^1$ among leafy tre… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52898086704) |
-| [`CS-H-CI-0104`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0104) | Testing the balance and monotonicity assumptions of the generalized propensity score | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0104/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52888584991) |
-| [`CS-H-CI-0106`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0106) | Interaction correction of Rosenbaum bounds | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0106/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52886365625) |
-| [`CS-H-CI-0061`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0061) | Estimation rate and width convergence of DTE/CVaR sharp bounds | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0061/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52884838259) |
-| [`CS-H-CI-0010`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0010) | Minimax rate for survival causal functionals under censoring | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0010/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52881321507) |
-| [`CS-H-CI-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0084) | Minimax lower bound for sharp and fuzzy regression discontinuity | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0084/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52880285959) |
-| [`CS-F-LOG-0182`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-LOG-0182) | Non-MC-Finite Hereditary or Monotone Graph Classes | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-LOG-0182/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52878452932) |
-| [`CS-F-CG-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0086) | Is the simplexwise distance distribution $\mathrm{SDD}(C;h)$, for some $2\le h\le n$, a comple… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751681601) · [PDF](preprints/CS-F-CG-0086-Simplexwise-Distance-Distribution-Completeness-December-30-2026/article.pdf) |
-| [`CS-F-INFO-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0074) | Does the second-order Reed–Muller code $\mathrm{RM}(2,m)$ contain minimal linear codes of dime… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751283490) · [PDF](preprints/CS-F-INFO-0074-Minimal-Subcodes-Second-Order-Reed-Muller-Refutation-December-30-2026/article.pdf) |
-| [`CS-F-GRPH-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0084) | TxGraffiti Conjecture 3: independent domination versus saturation in regular graphs | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52691172461) · [PDF](preprints/CS-F-GRPH-0084-Refutation-TxGraffiti-Conjecture-3-Independent-Domination-Saturation-Regular-Graphs-December-30-2026/article.pdf) |
+| [`CS-H-CI-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0018) | Finite-sample sharp bounds for the ATE in the unconditional framework | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912312079) |
+| [`CS-H-CI-0007`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0007) | Minimax rate of marginal (unconditional) distributional treatment effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0007.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912334081) |
+| [`CS-H-CI-0076`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0076) | Width minimisation of sharp bounds for distributional effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0076.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912220866) |
+| [`CS-H-CI-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0040) | Minimax rate of the ATE with mismeasured covariates and no validation data | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0040.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912275974) |
+| [`CS-H-CI-0056`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0056) | Joint theory of trimming / overlap weighting: estimand drift, efficiency, inference | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0056.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912252764) |
+| [`CS-H-CI-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0074) | Data-driven validation of proxy validity and selection | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0074.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912169423) |
+| [`CS-H-CI-0080`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0080) | Unmeasured-confounding robustness for multiple treatments | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0080.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912193036) |
+| [`CS-H-CI-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0075) | Quantifying the identification cost of cross-world versus interventional effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912148172) |
+| [`CS-H-CI-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0038) | Type I error inflation of screen-then-estimate two-stage pipelines | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0038.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912107810) |
+| [`CS-H-CI-0085`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0085) | Rate and phase transition of DTE/QTE under heavy-tailed outcomes | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0085.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52911888857) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
