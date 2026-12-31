@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 384"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 385"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 374"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,799 problems · 3,156 Lean 4 stated (54.4%) · 384 merged proofs · 374 preprints · 799 curated bundles · 547 `.lean` modules
+**Overall:** 5,800 problems · 3,157 Lean 4 stated (54.4%) · 385 merged proofs · 374 preprints · 800 curated bundles · 548 `.lean` modules
 
-**Status breakdown:** 5,219 open · 112 partial · 153 claimed · 46 known · 154 solved · 111 refuted · 4 retired
+**Status breakdown:** 5,219 open · 112 partial · 153 claimed · 46 known · 155 solved · 111 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 626 | 526 | 228 | `████░░░░░░` 36.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 263 | 192 | 151 | `██████░░░░` 57.4% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 264 | 192 | 152 | `██████░░░░` 57.6% |
 | `math.NT` Number theory | Mathematics | 2 | 212 | 187 | 190 | `█████████░` 89.6% |
 | `math.CO` Combinatorics | Mathematics | 2 | 252 | 224 | 165 | `███████░░░` 65.5% |
 | `math.GE` Geometry | Mathematics | 1 | 146 | 131 | 109 | `███████░░░` 74.7% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**384 community-verified proof(s) merged** · **154** solved · **112** partial · **111** refuted · **374** PDF preprint(s)
+**385 community-verified proof(s) merged** · **155** solved · **112** partial · **111** refuted · **374** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-CB-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0042) | Does a broom tree minimise the universal phylogenetic tree-balance index $J^1$ among leafy tre… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52898086704) |
 | [`CS-H-CI-0104`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0104) | Testing the balance and monotonicity assumptions of the generalized propensity score | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0104/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52888584991) |
 | [`CS-H-CI-0106`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0106) | Interaction correction of Rosenbaum bounds | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0106/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52886365625) |
 | [`CS-H-CI-0061`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0061) | Estimation rate and width convergence of DTE/CVaR sharp bounds | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CI-0061/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52884838259) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-CG-0086`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CG-0086) | Is the simplexwise distance distribution $\mathrm{SDD}(C;h)$, for some $2\le h\le n$, a comple… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CG-0086/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751681601) · [PDF](preprints/CS-F-CG-0086-Simplexwise-Distance-Distribution-Completeness-December-30-2026/article.pdf) |
 | [`CS-F-INFO-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0074) | Does the second-order Reed–Muller code $\mathrm{RM}(2,m)$ contain minimal linear codes of dime… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0074/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52751283490) · [PDF](preprints/CS-F-INFO-0074-Minimal-Subcodes-Second-Order-Reed-Muller-Refutation-December-30-2026/article.pdf) |
 | [`CS-F-GRPH-0084`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0084) | TxGraffiti Conjecture 3: independent domination versus saturation in regular graphs | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0084/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52691172461) · [PDF](preprints/CS-F-GRPH-0084-Refutation-TxGraffiti-Conjecture-3-Independent-Domination-Saturation-Regular-Graphs-December-30-2026/article.pdf) |
-| [`CS-E-IR-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0047) | Can every MaxSim late-interaction similarity be closely approximated by a sparse infinite-dime… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-E-IR-0047.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52684083201) · [PDF](preprints/CS-E-IR-0047-Uniform-Sparse-Inner-Product-Approximation-MaxSim-Retrieval-December-30-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
