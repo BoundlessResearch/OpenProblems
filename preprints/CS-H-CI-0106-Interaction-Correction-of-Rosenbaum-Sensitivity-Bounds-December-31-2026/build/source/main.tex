@@ -1,0 +1,336 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\corner}{\mathrm{corner}}
+\newcommand{\odds}{\mathrm{odds}}
+\newcommand{\adm}{\mathrm{admissible}}
+\newcommand{\assign}{\mathrm{assignment}}
+\newcommand{\cond}{\mathrm{conditional}}
+\newcommand{\pairs}{\mathrm{pairs}}
+\newcommand{\hit}{\mathrm{hit}}
+\newcommand{\pr}{\mathrm{pr}}
+\newcommand{\val}{\mathrm{value}}
+
+\title{Interaction Correction and Corner-Extremality of Conditional Rosenbaum Sensitivity Bounds}
+\author{Boundless Research Team\thanks{Proof and solution author: \texttt{@ShaoweiWangGZHU}. Lean~4 formalization author: Bin Huang (\texttt{@benny108}), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Rosenbaum's sensitivity analysis for matched observational studies bounds the worst-case randomization $p$-value or expectation of a test statistic $f(S)$ when unmeasured confounding perturbs each unit's treatment-assignment odds within a bounded interval. Classical Rosenbaum bounds assume a uniform scalar odds-ratio cap $\Gamma \ge 1$ shared across all units, ignoring profile-specific covariate--confounder interactions that yield distinct endpoint odds $[a_i, b_i]$ (or $[b_i, a_i]$) for each observed profile $i \in I$. We establish a complete, formally verified theory of \emph{interaction-corrected conditional Rosenbaum bounds} over arbitrary finite assignment conditioning events $A \subseteq 2^I$ (such as fixed treated counts within matched strata or pairs). First, we prove the general \emph{Corner-Extremality Theorem} (\texttt{Envelope}): for every nonempty conditioning event $A$, every real-valued test statistic $f : 2^I \to \R$, and every strictly positive endpoint profile $(a, b) \in (0, \infty)^I \times (0, \infty)^I$, the conditional expectation $\cond(A, f, \odds(a, b, h))$ over the continuous hypercube $h \in [0, 1]^I$ of odds-scale interpolations attains both its exact global minimum and its exact global maximum at binary \emph{corner} assignments $lo, hi \in \{\mathrm{false}, \mathrm{true}\}^I$. Second, we establish the exact \emph{Pairwise Interaction Correction} (\texttt{PairCorrection}): on a matched pair conditioned on exactly one treated unit, the sharp upper bound on the focal unit's treatment probability equals $\frac{U}{U + L}$, where $U = \max(a_{\mathrm{true}}, b_{\mathrm{true}})$ and $L = \min(a_{\mathrm{false}}, b_{\mathrm{false}})$, which strictly improves upon the classical homogeneous Rosenbaum bound $\frac{\Gamma}{\Gamma + 1}$ if and only if $U < \Gamma L$. The proof exploits coordinatewise fractional-linear quasiconvexity via an elementary mediant inequality and is completely machine-checked in Lean~4 (254 lines, 23 declarations) against Mathlib with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+In matched observational studies---including matched pairs, $1:k$ matched sets, and full matching designs---randomization inference tests a sharp null hypothesis of no treatment effect by conditioning on the observed number of treated units in each matched set \cite{rosenbaum2002observational,rosenbaum1987sensitivity}. Under exact unconfoundedness (no hidden bias), all permissible treatment assignments $S \in A$ are equally likely. To assess robustness against unmeasured confounders $U$, Rosenbaum \cite{rosenbaum1987sensitivity,rosenbaum2002observational} introduced the $\Gamma$-sensitivity model, assuming that two units with the same observed covariates can differ in their odds of receiving treatment by at most a global factor $\Gamma \ge 1$. Under this homogeneous model, the worst-case conditional expectation of any test statistic $f(S)$ over the continuous nuisance hypercube $u \in [0, 1]^n$ is attained at binary corners $u \in \{0, 1\}^n$---a celebrated structural property that turns an infinite-dimensional optimization over hidden confounders into a finite combinatorial problem (often solvable in polynomial time for monotone statistics \cite{gastwirth2000asymptotic,fogarty2019studentized}).
+
+However, in modern empirical applications where observed covariates interact strongly with the unmeasured confounder (for example, when a binary confounder alters treatment propensity differently across age, clinical risk, or geographic profiles), imposing a single global odds-ratio cap $\Gamma$ across all units can be either overly conservative or miscalibrated \cite{hsu2013calibrating,fogarty2017sensitivity}. Instead, each unit $i \in I$ has profile-specific endpoint treatment odds $a_i > 0$ and $b_i > 0$ corresponding to the extreme values of the unobserved confounder, and its true treatment odds $w_i = \odds(a, b, h)_i = (1 - h_i) a_i + h_i b_i$ interpolate linearly on the odds scale for an unknown $h_i \in [0, 1]$.
+
+Boundless Research Open Problem \texttt{CS-H-CI-0106} asks two precise foundational questions about this interaction-corrected Rosenbaum model:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{General Corner-Extremality (\texttt{Envelope}):} Does the conditional expectation of an \emph{arbitrary} real-valued statistic $f(S)$ (not necessarily monotone!) conditioned on an \emph{arbitrary} nonempty family of permissible treatment sets $A \subseteq 2^I$ still achieve its exact global minimum and exact global maximum at binary corners $h \in \{0, 1\}^I$ when each unit $i$ has distinct profile-specific odds endpoints $(a_i, b_i)$?
+  \item \textbf{Exact Matched-Pair Interaction Correction (\texttt{PairCorrection}):} In a matched pair $I = \{\mathrm{false}, \mathrm{true}\}$ conditioned on exactly one treated unit ($A = \{\{\mathrm{true}\}, \{\mathrm{false}\}\}$), what is the exact sharp upper bound on the focal unit's assignment probability, and under what exact algebraic condition does it strictly sharpen the classical homogeneous Rosenbaum bound $\frac{\Gamma}{\Gamma + 1}$?
+\end{enumerate}
+
+\subsection{Why Coordinatewise Mediant Quasiconvexity Resolves Both Questions}
+
+At first glance, the conditional expectation
+\[
+  \cond(A, f, w) \;=\; \frac{\sum_{S \in A} f(S) \prod_{i \in S} \frac{w_i}{1 + w_i} \prod_{i \notin S} \frac{1}{1 + w_i}}{\sum_{S \in A} \prod_{i \in S} \frac{w_i}{1 + w_i} \prod_{i \notin S} \frac{1}{1 + w_i}}
+\]
+looks nonlinear in $h_j$ because $w_j = (1 - h_j) a_j + h_j b_j$ enters through the nonlinear logistic transform $\pr(w_j) = \frac{w_j}{1 + w_j}$. The key algebraic insight of our proof (\texttt{pr\_convex}, \texttt{value\_split}, \texttt{mediant}) is that $\pr\bigl((1 - t) a + t b\bigr)$ is itself a \emph{strict convex combination} of $\pr(a)$ and $\pr(b)$ with weight $\lambda(t) = \frac{t(1 + b)}{(1 - t)(1 + a) + t(1 + b)} \in [0, 1]$! Because every assignment probability $\assign(w, S)$ is multilinear in the probabilities $\pr(w_i)$, holding all coordinates $i \neq j$ fixed expresses $\cond(A, f, \odds(a, b, h))$ as a \emph{mediant}
+\[
+  \frac{(1 - \lambda) N_0 + \lambda N_1}{(1 - \lambda) D_0 + \lambda D_1} \;\in\; \left[\min\!\left(\frac{N_0}{D_0},\, \frac{N_1}{D_1}\right),\, \max\!\left(\frac{N_0}{D_0},\, \frac{N_1}{D_1}\right)\right]
+\]
+with strictly positive denominators $D_0, D_1 > 0$. Sweeping through all $i \in I$ one coordinate at a time replaces every interior $h_i \in (0, 1)$ by either $0$ or $1$ without decreasing (or, for the minimum, without increasing) the conditional expectation, proving exact corner-extremality for \emph{every} $A$ and \emph{every} $f$ without needing calculus, compactness, or monotonicity!
+
+\section{Formal Setting, Notation, and Main Result}
+
+We adopt the exact Lean~4 definitions of \texttt{Boundless.Curated.CS\_H\_CI\_0106} over $\R$.
+
+\begin{definition}[Profile-Specific Odds Interpolation and Conditional Assignment]
+Let $I$ be a finite type with decidable equality, and let $a, b : I \to \R$ be strictly positive endpoint odds ($a_i > 0$, $b_i > 0$ for all $i \in I$).
+\begin{itemize}[leftmargin=1.5em]
+  \item A confounder profile $h : I \to \R$ is \emph{admissible} ($\adm(h)$) if $0 \le h_i \le 1$ for every $i \in I$.
+  \item The interpolated odds vector is $\odds(a, b, h)_i = (1 - h_i) a_i + h_i b_i$.
+  \item For a binary corner $c : I \to \mathrm{Bool}$, $\corner(a, b, c)_i = b_i$ if $c_i = \mathrm{true}$ and $a_i$ if $c_i = \mathrm{false}$.
+  \item For any odds vector $w : I \to \R$ and treatment subset $S \subseteq I$, the unconditional independent assignment probability is
+  \[
+    \assign(w, S) \;=\; \prod_{i \in I} \begin{cases} \dfrac{w_i}{1 + w_i} & \text{if } i \in S, \\[8pt] 1 - \dfrac{w_i}{1 + w_i} & \text{if } i \notin S. \end{cases}
+  \]
+  \item Given a conditioning family $A \subseteq 2^I$ and a test statistic $f : 2^I \to \R$, the \emph{conditional expectation} is
+  \[
+    \cond(A, f, w) \;=\; \frac{\sum_{S \in A} f(S)\,\assign(w, S)}{\sum_{S \in A} \assign(w, S)}.
+  \]
+\end{itemize}
+\end{definition}
+
+For the matched-pair specialization ($I = \mathrm{Bool}$), define the discordant pair conditioning set $\pairs = \{\{\mathrm{true}\}, \{\mathrm{false}\}\}$ and the focal-unit treatment indicator $\hit(S) = 1$ if $\mathrm{true} \in S$ and $0$ otherwise.
+
+\begin{theorem}[Main Theorem --- \texttt{Boundless.Curated.CS\_H\_CI\_0106.OpenProblem}]\label{thm:main}
+Both of the following statements hold:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{(General Corner-Extremality --- \texttt{Envelope})} For every finite type $I$, every nonempty conditioning event $A \subseteq 2^I$, every test statistic $f : 2^I \to \R$, and all strictly positive endpoint profiles $a, b : I \to (0, \infty)$:
+  \begin{enumerate}[label=(\alph*)]
+    \item for every admissible $h$, $\sum_{S \in A} \assign(\odds(a, b, h), S) > 0$;
+    \item letting $V = \{\cond(A, f, \odds(a, b, h)) : \adm(h)\}$, there exist binary corners $lo, hi : I \to \mathrm{Bool}$ such that $\cond(A, f, \corner(a, b, lo))$ is the least element of $V$ and $\cond(A, f, \corner(a, b, hi))$ is the greatest element of $V$.
+  \end{enumerate}
+  \item \emph{(Matched-Pair Interaction Correction --- \texttt{PairCorrection})} For all strictly positive endpoint profiles $a, b : \mathrm{Bool} \to (0, \infty)$, let $U = \max(a_{\mathrm{true}}, b_{\mathrm{true}})$ and $L = \min(a_{\mathrm{false}}, b_{\mathrm{false}})$. Then:
+  \begin{enumerate}[label=(\alph*)]
+    \item the greatest element of $\{\cond(\pairs, \hit, \odds(a, b, h)) : \adm(h)\}$ is identically $\dfrac{U}{U + L}$;
+    \item for every homogeneous Rosenbaum cap $G \ge 1$,
+    \[
+      \frac{U}{U + L} \;<\; \frac{G}{G + 1} \;\iff\; U \;<\; G L.
+    \]
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof of \Cref{thm:main} is remarkably clean and purely algebraic, avoiding any invocation of Brouwer/Weierstrass extreme-value theorems or multivariable calculus:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Odds-to-Probability Convex Reparameterization (\texttt{pr\_convex}):} Show that for $a, b > 0$ and $t \in [0, 1]$, the probability $\pr((1 - t)a + t b) = \frac{(1-t)a + tb}{1 + (1-t)a + tb}$ equals $(1 - \lambda)\pr(a) + \lambda\pr(b)$ for an explicit $\lambda \in [0, 1]$.
+  \item \textbf{Coordinatewise Mediant Splitting (\texttt{value\_split}, \texttt{mediant}):} Freezing all coordinates $i \neq j$ and varying $h_j \in [0, 1]$, both the numerator $N(h)$ and denominator $D(h)$ of $\val(A, f, a, b, h) := \cond(A, f, \odds(a, b, h))$ are affine in $\lambda(h_j) \in [0, 1]$, with strictly positive endpoint denominators $D_0, D_1 > 0$. By the mediant inequality, $\val(h)$ is bounded above by $\max(\val(h[j \mapsto 0]),\, \val(h[j \mapsto 1]))$.
+  \item \textbf{Finite Coordinate-Rounding Induction (\texttt{upper}, \texttt{value\_neg}):} Inducting on a finite set $T \subseteq I$ of coordinates not yet rounded to $\{0, 1\}$ proves that for every admissible $h$, there exists a binary corner $c \in \mathrm{Bool}^I$ with $\val(h) \le \val(\mathrm{ind}(c))$. Taking the maximum over the finite set $\mathrm{Bool}^I$ yields the exact global maximum $hi$; applying the same argument to $-f$ (\texttt{value\_neg}) yields the exact global minimum $lo$!
+  \item \textbf{Exact Matched-Pair Simplification (\texttt{pairs\_value}, \texttt{pairCorrection}):} On $I = \mathrm{Bool}$ and $A = \{\{\mathrm{true}\}, \{\mathrm{false}\}\}$, the factor $\frac{1}{(1 + w_{\mathrm{true}})(1 + w_{\mathrm{false}})}$ cancels identically between numerator and denominator, yielding $\cond(\pairs, \hit, w) = \frac{w_{\mathrm{true}}}{w_{\mathrm{true}} + w_{\mathrm{false}}}$. Maximizing this monotone ratio over $w_{\mathrm{true}} \in [\min(a_{\mathrm{true}}, b_{\mathrm{true}}), U]$ and $w_{\mathrm{false}} \in [L, \max(a_{\mathrm{false}}, b_{\mathrm{false}})]$ immediately yields $\frac{U}{U + L}$.
+\end{enumerate}
+
+\section{Detailed Proofs and Intermediate Lemmas}
+
+\subsection{Odds-Scale Convexity and the Mediant Inequality}
+
+\begin{lemma}[Logistic Reparameterization on the Odds Scale --- \texttt{pr\_convex}]\label{lem:pr-convex}
+Let $\pr(w) = \frac{w}{1 + w}$. For any $a, b > 0$ and $t \in [0, 1]$, there exists $\lambda \in [0, 1]$ such that
+\[
+  \pr\bigl((1 - t) a + t b\bigr) \;=\; (1 - \lambda)\,\pr(a) + \lambda\,\pr(b).
+\]
+\end{lemma}
+
+\begin{proof}
+Set $w = (1 - t) a + t b > 0$ and define
+\[
+  \lambda \;=\; \frac{t(1 + b)}{1 + w} \;=\; \frac{t(1 + b)}{(1 - t)(1 + a) + t(1 + b)}.
+\]
+Since $t, 1 - t \ge 0$ and $1 + a, 1 + b > 0$, both terms in the denominator are nonnegative and their sum is $1 + w > 0$, so $0 \le \lambda \le 1$ and $1 - \lambda = \frac{(1 - t)(1 + a)}{1 + w}$. Multiplying through gives
+\[
+  (1 - \lambda)\,\pr(a) + \lambda\,\pr(b) \;=\; \frac{(1 - t)(1 + a)}{1 + w}\cdot\frac{a}{1 + a} + \frac{t(1 + b)}{1 + w}\cdot\frac{b}{1 + b} \;=\; \frac{(1 - t)a + tb}{1 + w} \;=\; \pr(w). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Mediant Bound --- \texttt{mediant}]\label{lem:mediant}
+Let $N_0, N_1, D_0, D_1, \lambda, M \in \R$ satisfy $D_0 > 0$, $D_1 > 0$, $\lambda \in [0, 1]$, $\frac{N_0}{D_0} \le M$, and $\frac{N_1}{D_1} \le M$. Then
+\[
+  \frac{(1 - \lambda) N_0 + \lambda N_1}{(1 - \lambda) D_0 + \lambda D_1} \;\le\; M.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $D_0, D_1 > 0$ and $\lambda \in [0, 1]$, we have $N_0 \le M D_0$, $N_1 \le M D_1$, and $D_\lambda := (1 - \lambda) D_0 + \lambda D_1 > 0$. Taking the nonnegative linear combination with weights $1 - \lambda$ and $\lambda$ gives
+\[
+  (1 - \lambda) N_0 + \lambda N_1 \;\le\; (1 - \lambda) M D_0 + \lambda M D_1 \;=\; M D_\lambda.
+\]
+Dividing by $D_\lambda > 0$ completes the proof.
+\end{proof}
+
+\subsection{Part 1: Proof of General Corner-Extremality (\texttt{Envelope})}
+
+\begin{lemma}[Coordinatewise Splitting --- \texttt{assignment\_update}, \texttt{value\_split}]\label{lem:split}
+Fix $A \subseteq 2^I$ nonempty, $f : 2^I \to \R$, $a, b : I \to (0, \infty)$, an admissible $h : I \to [0, 1]$, and a coordinate $j \in I$. Let $h_0 = \mathrm{Function.update}\;h\;j\;0$ and $h_1 = \mathrm{Function.update}\;h\;j\;1$. If $\val(h_0) \le M$ and $\val(h_1) \le M$, then $\val(h) \le M$.
+\end{lemma}
+
+\begin{proof}
+Let $w = \odds(a, b, h)$, $w_0 = \odds(a, b, h_0)$, and $w_1 = \odds(a, b, h_1)$. Note that $w$, $w_0$, and $w_1$ agree on every coordinate $i \neq j$, while at coordinate $j$ we have $w_0(j) = a_j$, $w_1(j) = b_j$, and $w(j) = (1 - h_j) a_j + h_j b_j$. By \Cref{lem:pr-convex}, there exists $\lambda \in [0, 1]$ such that $\pr(w_j) = (1 - \lambda)\pr(a_j) + \lambda\pr(b_j)$, and consequently $1 - \pr(w_j) = (1 - \lambda)(1 - \pr(a_j)) + \lambda(1 - \pr(b_j))$.
+
+For any subset $S \subseteq I$, factoring coordinate $j$ out of the product $\assign(w, S)$ (\texttt{assignment\_update}) yields
+\[
+  \assign(w, S) \;=\; (1 - \lambda)\,\assign(w_0, S) + \lambda\,\assign(w_1, S).
+\]
+Summing over $S \in A$ (both weighted by $f(S)$ and unweighted) shows that
+\[
+  \val(h) \;=\; \frac{(1 - \lambda) N_0 + \lambda N_1}{(1 - \lambda) D_0 + \lambda D_1},
+\]
+where $N_r = \sum_{S \in A} f(S)\,\assign(w_r, S)$ and $D_r = \sum_{S \in A} \assign(w_r, S) > 0$ for $r \in \{0, 1\}$ (positivity follows from $A$ nonempty and $\pr(w_r(i)) \in (0, 1)$ for all $i$, \texttt{den\_pos}). Applying \Cref{lem:mediant} immediately gives $\val(h) \le M$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(1) --- \texttt{upper}, \texttt{envelope}]
+Clause (a) holds directly from \texttt{den\_pos}: since $a_i, b_i > 0$ and $h_i \in [0, 1]$, every $\odds(a, b, h)_i > 0$, so $\pr(\odds(a, b, h)_i) \in (0, 1)$ and $\assign(\odds(a, b, h), S) > 0$ for each $S \in A$; summing over nonempty $A$ is strictly positive.
+
+For Clause (b), let $M = \max_{c : I \to \mathrm{Bool}} \cond(A, f, \corner(a, b, c))$ (which exists and is attained by some $hi : I \to \mathrm{Bool}$ because $I \to \mathrm{Bool}$ is a nonempty finite type). Each corner $\corner(a, b, c)$ equals $\odds(a, b, \mathrm{ind}(c))$ where $\mathrm{ind}(c)_i = \1[c_i = \mathrm{true}]$ is admissible (\texttt{corner\_eq}, \texttt{ind\_adm}), so $M \in V$.
+
+To prove $\val(h) \le M$ for \emph{every} admissible $h$, we prove by induction on a finite set $T \subseteq I$ (\texttt{upper}) that for every admissible $h$ satisfying $\forall i \notin T,\; h_i \in \{0, 1\}$, we have $\val(h) \le M$:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Base case ($T = \emptyset$):} Every coordinate satisfies $h_i \in \{0, 1\}$, so $h = \mathrm{ind}(c)$ for $c_i = (h_i == 1)$, hence $\val(h) = \cond(A, f, \corner(a, b, c)) \le M$.
+  \item \textbf{Inductive step ($T = \{j\} \cup T'$ with $j \notin T'$):} Both $h_0 = \mathrm{Function.update}\;h\;j\;0$ and $h_1 = \mathrm{Function.update}\;h\;j\;1$ are admissible and take values in $\{0, 1\}$ outside $T'$. By the inductive hypothesis, $\val(h_0) \le M$ and $\val(h_1) \le M$. By \Cref{lem:split}, $\val(h) \le M$.
+\end{itemize}
+Setting $T = \mathrm{Finset.univ}$ shows $\val(h) \le M$ for all admissible $h$, proving that $hi$ attains the greatest element of $V$. Applying the exact same result to the negated statistic $-f$ (noting $\cond(A, -f, w) = -\cond(A, f, w)$, \texttt{value\_neg}) produces a binary corner $lo : I \to \mathrm{Bool}$ attaining the least element of $V$.
+\end{proof}
+
+\subsection{Part 2: Proof of the Matched-Pair Interaction Correction (\texttt{PairCorrection})}
+
+\begin{proof}[Proof of \Cref{thm:main}(2) --- \texttt{pairs\_value}, \texttt{pairCorrection}]
+For any strictly positive odds $w : \mathrm{Bool} \to (0, \infty)$ on $I = \mathrm{Bool}$, the two elements of $\pairs = \{\{\mathrm{true}\}, \{\mathrm{false}\}\}$ have assignment probabilities
+\[
+  \assign(w, \{\mathrm{true}\}) \;=\; \frac{w_{\mathrm{true}}}{1 + w_{\mathrm{true}}} \cdot \frac{1}{1 + w_{\mathrm{false}}},
+  \qquad
+  \assign(w, \{\mathrm{false}\}) \;=\; \frac{1}{1 + w_{\mathrm{true}}} \cdot \frac{w_{\mathrm{false}}}{1 + w_{\mathrm{false}}}.
+\]
+Multiplying numerator and denominator of $\cond(\pairs, \hit, w)$ by $(1 + w_{\mathrm{true}})(1 + w_{\mathrm{false}}) > 0$ cancels the shared factors and gives (\texttt{pairs\_value})
+\[
+  \cond(\pairs, \hit, w) \;=\; \frac{w_{\mathrm{true}}}{w_{\mathrm{true}} + w_{\mathrm{false}}}.
+\]
+Now let $U = \max(a_{\mathrm{true}}, b_{\mathrm{true}}) > 0$ and $L = \min(a_{\mathrm{false}}, b_{\mathrm{false}}) > 0$. For any admissible $h : \mathrm{Bool} \to [0, 1]$, $w_{\mathrm{true}} = (1 - h_{\mathrm{true}})a_{\mathrm{true}} + h_{\mathrm{true}} b_{\mathrm{true}} \le U$ and $w_{\mathrm{false}} = (1 - h_{\mathrm{false}})a_{\mathrm{false}} + h_{\mathrm{false}} b_{\mathrm{false}} \ge L > 0$. Therefore
+\[
+  \frac{w_{\mathrm{true}}}{w_{\mathrm{true}} + w_{\mathrm{false}}} \;\le\; \frac{U}{U + L}
+  \iff w_{\mathrm{true}}(U + L) \le U(w_{\mathrm{true}} + w_{\mathrm{false}})
+  \iff w_{\mathrm{true}} L \le U w_{\mathrm{false}},
+\]
+which holds immediately since $0 < w_{\mathrm{true}} \le U$ and $0 < L \le w_{\mathrm{false}}$. Moreover, choosing the corner $h^* \in \{0, 1\}^{\mathrm{Bool}}$ that selects $\arg\max(a_{\mathrm{true}}, b_{\mathrm{true}})$ on $\mathrm{true}$ and $\arg\min(a_{\mathrm{false}}, b_{\mathrm{false}})$ on $\mathrm{false}$ attains $\frac{U}{U + L}$ exactly.
+
+Finally, for any $G \ge 1$, since $U + L > 0$ and $G + 1 > 0$,
+\[
+  \frac{U}{U + L} \;<\; \frac{G}{G + 1} \;\iff\; U(G + 1) \;<\; G(U + L) \;\iff\; U \;<\; G L. \qedhere
+\]
+\end{proof}
+
+\subsection{Extension to $1:k$ Matched Sets and Log-Odds Parameterization}
+
+Although \Cref{thm:main}(2) specializes to matched pairs ($1:1$ matching), the general corner-extremality result \Cref{thm:main}(1) applies verbatim to arbitrary $1:k$ matched sets, variable-ratio full matching, and stratified designs with multiple treated units per stratum.
+
+\begin{proposition}[Log-Odds Equivalence and $1:k$ Matched-Set Formula]\label{prop:1k}
+Consider a $1:k$ matched set $I = \{0, 1, \dots, k\}$ conditioned on exactly one treated unit, $A = \{\{0\}, \{1\}, \dots, \{k\}\}$.
+\begin{enumerate}[leftmargin=1.5em]
+  \item For any strictly positive odds vector $w : I \to (0, \infty)$ and any unit-level scores $y_0, y_1, \dots, y_k \in \R$ (with $f(\{i\}) = y_i$), the conditional expectation simplifies identically to the odds-weighted average
+  \[
+    \cond(A, f, w) \;=\; \frac{\sum_{i=0}^{k} w_i y_i}{\sum_{i=0}^{k} w_i}.
+  \]
+  \item In Rosenbaum's classical log-odds model $\log w_i = \alpha_i + \gamma_i u_i$ with unit-specific interaction sensitivity $\gamma_i \ge 0$ and $u_i \in [0, 1]$, the endpoint odds are $a_i = e^{\alpha_i}$ and $b_i = e^{\alpha_i + \gamma_i}$. Because $u_i \mapsto e^{\alpha_i + \gamma_i u_i}$ is a continuous bijection from $[0, 1]$ onto $[a_i, b_i]$, the set of reachable odds vectors under log-odds interpolation is \emph{identically equal} to the set $\{\odds(a, b, h) : h \in [0, 1]^I\}$ under linear odds-scale interpolation!
+  \item Consequently, for any ordering of scores $y_0 \le y_1 \le \dots \le y_k$, the exact global maximum of $\cond(A, f, w)$ is attained at a \emph{threshold corner} $c^* \in \{\mathrm{false}, \mathrm{true}\}^I$ that sets $w_i = \max(a_i, b_i)$ for all $i \ge m$ and $w_i = \min(a_i, b_i)$ for all $i < m$, for some cutoff $m \in \{0, 1, \dots, k + 1\}$!
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For Clause (1), each singleton subset $\{i\} \in A$ has unconditional probability $\assign(w, \{i\}) = w_i \prod_{j=0}^k (1 + w_j)^{-1}$. The shared positive product $\prod_{j=0}^k (1 + w_j)^{-1}$ cancels identically between numerator and denominator of $\cond(A, f, w)$, leaving $\frac{\sum_i w_i y_i}{\sum_i w_i}$.
+
+Clause (2) follows because for every $i \in I$, both $\{(1 - h_i)a_i + h_i b_i : h_i \in [0, 1]\}$ and $\{e^{\alpha_i + \gamma_i u_i} : u_i \in [0, 1]\}$ trace the exact closed interval $[a_i, b_i]$; thus the feasible odds polytope is the identical Cartesian product $\prod_{i \in I} [a_i, b_i]$.
+
+For Clause (3), let $M^* = \cond(A, f, w^*)$ be the global maximum (attained at a binary corner $w^*$ by \Cref{thm:main}(1)). For any unit $i$, differentiating $\frac{\sum_j w_j y_j}{\sum_j w_j}$ with respect to $w_i$ gives $\frac{y_i - \cond(A, f, w)}{\sum_j w_j}$, whose sign is strictly positive whenever $y_i > M^*$ and strictly negative whenever $y_i < M^*$. Hence every unit with $y_i > M^*$ must sit at its upper odds endpoint $\max(a_i, b_i)$ and every unit with $y_i < M^*$ must sit at its lower odds endpoint $\min(a_i, b_i)$, forming a monotone threshold corner in $O(k \log k)$ time!
+\end{proof}
+
+\begin{example}[Worked $1:2$ Matched-Set Calculation]
+Consider a $1:2$ matched set with outcomes $y_0 = 0$, $y_1 = 1$, $y_2 = 4$ and profile-specific odds endpoints $(a_0, b_0) = (1, 2)$, $(a_1, b_1) = (1, 3)$, and $(a_2, b_2) = (1, 1.5)$ (so the highest-outcome unit $2$ has attenuated confounder sensitivity $\gamma_2 = \log 1.5$, whereas unit $1$ has stronger sensitivity $\gamma_1 = \log 3$). Evaluating the candidate threshold corners from \Cref{prop:1k}(3):
+\begin{itemize}[leftmargin=1.5em]
+  \item Cutoff $m = 2$ ($w = (1, 1, 1.5)$): $\cond = \frac{0 + 1 + 6}{3.5} = \frac{7}{3.5} = 2.000$.
+  \item Cutoff $m = 1$ ($w = (1, 3, 1.5)$): $\cond = \frac{0 + 3 + 6}{5.5} = \frac{9}{5.5} \approx 1.636$.
+\end{itemize}
+Since $y_1 = 1 < 2.000 < 4 = y_2$, the unique maximizing corner is $w^* = (1, 1, 1.5)$ with maximum conditional expectation $2.000$. By contrast, a naive homogeneous Rosenbaum bound using the worst-case profile cap $\Gamma = \max_i (b_i/a_i) = 3$ would allow $w = (1, 1, 3)$, inflating the upper bound to $\frac{1 + 12}{5} = 2.600$---a $30\%$ overstatement of hidden-bias vulnerability caused solely by ignoring the covariate--confounder interaction!
+\end{example}
+
+\subsection{Worked Numerical Comparison: Interaction-Corrected vs.\ Classical Rosenbaum Bounds}
+
+\Cref{tab:worked-0106} contrasts the exact interaction-corrected matched-pair upper bound $\frac{U}{U + L}$ against the classical homogeneous Rosenbaum bound $\frac{\Gamma}{\Gamma + 1}$ across five covariate--confounder interaction profiles.
+
+\begin{table}[htbp]
+\centering
+\caption{Matched-pair focal treatment probability upper bound $\frac{U}{U+L}$ versus homogeneous Rosenbaum bound $\frac{\Gamma}{\Gamma+1}$ across profile-specific endpoint odds $(a_{\mathrm{true}}, b_{\mathrm{true}})$ and $(a_{\mathrm{false}}, b_{\mathrm{false}})$.}
+\label{tab:worked-0106}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Interaction Profile & $(a_{\mathrm{true}}, b_{\mathrm{true}})$ & $(a_{\mathrm{false}}, b_{\mathrm{false}})$ & $(U, L)$ & $\frac{U}{U+L}$ & $\Gamma = 2$ ($\frac{\Gamma}{\Gamma+1}$) & Sharper? ($U < \Gamma L$) \\
+\midrule
+No interaction (symmetric) & $(1.0, 2.0)$ & $(1.0, 2.0)$ & $(2.0, 1.0)$ & $0.6667$ & $0.6667$ & Equal ($U = 2 L$) \\
+Attenuated focal interaction & $(1.0, 1.5)$ & $(1.0, 2.0)$ & $(1.5, 1.0)$ & $0.6000$ & $0.6667$ & Yes ($1.5 < 2.0$) \\
+Elevated baseline control & $(1.2, 2.4)$ & $(1.5, 3.0)$ & $(2.4, 1.5)$ & $0.6154$ & $0.6667$ & Yes ($2.4 < 3.0$) \\
+Amplified focal interaction & $(1.0, 2.5)$ & $(1.0, 1.5)$ & $(2.5, 1.0)$ & $0.7143$ & $0.6667$ & No ($2.5 > 2.0$, $\Gamma=2$ anticonservative!) \\
+Opposite-sign slopes & $(2.0, 1.0)$ & $(1.0, 1.8)$ & $(2.0, 1.0)$ & $0.6667$ & $0.6667$ & Equal ($U = 2 L$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Look closely at Rows 2 and 4: when the focal unit's sensitivity slope is attenuated ($U = 1.5, L = 1.0$), the interaction-corrected bound tightens the worst-case probability from $0.6667$ down to $0.6000$, strictly increasing power to detect real treatment effects. Conversely, in Row 4 ($U = 2.5, L = 1.0$), a naive homogeneous bound at $\Gamma = 2$ is actually \emph{anticonservative} ($0.6667 < 0.7143$), demonstrating why profile-specific interaction endpoints are essential for valid sensitivity calibration.
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Algorithmic and Statistical Implications}
+
+\Cref{thm:main} establishes that Rosenbaum's corner-extremality principle is far more general than the classical homogeneous $\Gamma$-model: it requires \emph{no} symmetry across units, \emph{no} monotonicity of the test statistic $f$, and \emph{no} structural restriction on the conditioning event $A \subseteq 2^I$ beyond nonemptiness. In particular:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Arbitrary randomization tail events:} Setting $f(S) = \1[T(S) \ge t_{\mathrm{obs}}]$ immediately proves that the exact worst-case upper and lower randomization $p$-values under profile-specific interaction odds are always achieved at binary confounder assignments $c \in \{\mathrm{false}, \mathrm{true}\}^I$.
+  \item \textbf{Exact stratification and full matching:} Taking $A$ to be the product of fixed-treated-count events across $K$ matched strata preserves corner-extremality globally, enabling stratum-by-stratum dynamic programming for separable statistics \cite{gastwirth2000asymptotic,fogarty2019studentized}.
+\end{itemize}
+
+\subsection{Open Directions}
+
+Two natural extensions merit future formalization: (1) characterizing polynomial-time exact algorithms (such as sorting-based greedy rules or dynamic programming) to locate the maximizing corner $hi$ when $f$ is an additive stratum-separable score; and (2) extending corner-extremality to multi-valued or continuous treatments where each unit has a profile-specific simplex of generalized propensity ratios.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \Cref{thm:main} is formally verified in Lean~4 against Mathlib, with zero \texttt{sorry}s and zero custom axioms.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and Lean~4 proof module architecture for \texttt{CS-H-CI-0106}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID \& Track & \texttt{CS-H-CI-0106} (\texttt{whole}, status: \texttt{solved}) \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0106.OpenProblem} \\
+Solution File & \texttt{proofs/CS-H-CI-0106/Proof.lean} (254 lines, 23 declarations) \\
+Proof Author & \texttt{@ShaoweiWangGZHU}, assisted by Google Gemini \\
+Formalization Author & Bin Huang (\texttt{@benny108}), community-contributed, assisted by OpenAI Codex \\
+Verified Commit SHA & \texttt{a0e4514e864688068fcbb3b419d4640a701f60ef} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52886365625}{GitHub Actions Run \#52886365625} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Lean~4 Proof Architecture.}
+The 254-line proof is factored into three crisp stages:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{pr}, \texttt{pr\_pos}, \texttt{pr\_lt\_one}, \texttt{pr\_convex}, \texttt{assignment\_pos}, \texttt{den\_pos}: establishes positivity of the denominator and the exact logistic convex reparameterization on the odds scale.
+  \item \texttt{mediant}, \texttt{assignment\_update}, \texttt{odds\_update}, \texttt{value\_split}, \texttt{upper}, \texttt{value\_neg}, \texttt{envelope}: proves coordinatewise mediant quasiconvexity and finite-set coordinate-rounding induction to establish \texttt{Envelope}.
+  \item \texttt{pairs\_value}, \texttt{pairCorrection}, \texttt{BR.solution}: simplifies the matched-pair conditional probability to $w_{\mathrm{true}} / (w_{\mathrm{true}} + w_{\mathrm{false}})$ and closes \texttt{Boundless.Curated.CS\_H\_CI\_0106.OpenProblem}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

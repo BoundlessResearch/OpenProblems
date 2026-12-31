@@ -1,0 +1,365 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\avg}{\mathrm{avg}}
+\newcommand{\test}{\mathrm{test}}
+\newcommand{\rulep}{\mathrm{rule}}
+\newcommand{\reject}{\mathrm{reject}}
+\newcommand{\miss}{\mathrm{miss}}
+\newcommand{\loss}{\mathrm{loss}}
+\newcommand{\ovl}{\mathrm{overlap}}
+\newcommand{\orient}{\mathrm{orient}}
+\newcommand{\coin}{\mathrm{coin}}
+\newcommand{\signs}{\mathrm{signs}}
+\newcommand{\nullLaw}{\mathrm{nullLaw}}
+\newcommand{\revLaw}{\mathrm{reverseLaw}}
+
+\title{Minimax Specification Testing for Balance and Monotonicity of the Generalized Propensity Score}
+\author{Boundless Research Team\thanks{Proof and solution author: \texttt{@ShaoweiWangGZHU}. Lean~4 formalization author: Bin Huang (\texttt{@benny108}, ORCID 0009-0003-6759-8393), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When causal inference with continuous treatments relies on the generalized propensity score (GPS), valid dose--response estimation requires two structural properties: \emph{covariate balance} within matched dose pairs and \emph{monotonicity} (or sign coherence) of covariate-to-dose orientation across pairs. We establish a complete, formally verified finite-sample testing theory for matched dose indicators under a prespecified sign pattern or its global reversal. First, we characterize the paired conditional orientation probability $\orient(a, b) = \frac{a(1-b)}{a(1-b)+b(1-a)}$ arising from matching two units with marginal binary covariate probabilities $a, b \in (0, 1)$, proving strict positivity, symmetry $\orient(b, a) = 1 - \orient(a, b)$, and exact balance $\orient(a, b) = \frac{1}{2} \iff a = b$. Second, for any sign-probability vector $s \in [0, 1]^n$, we prove that the exact minimax sum of type-I error and worst-case type-II error against the two-sided reversal alternative $\{q = \signs(s),\, r = \revLaw(s)\}$ equals the $L^1$ overlap $\ovl(p, q, r) = \sum_x \min(p(x), \frac{q(x)+r(x)}{2})$, is attained by the global-flip-invariant likelihood-ratio test $\test(p, q, r)$, obeys the quantitative pairwise correlation lower bound $|(2 s_i - 1)(2 s_j - 1)| \le 2(1 - \ovl(p, q, r))$ for all $i \neq j$, and satisfies strict detectability $\ovl(p, q, r) < 1$ if and only if at least \emph{two} distinct matched pairs violate balance ($s_i \neq \frac{1}{2}$ and $s_j \neq \frac{1}{2}$). Third, for every nominal significance level $\alpha \in (0, 1)$, we prove that a strictly unbiased level-$\alpha$ test exists if and only if at least two distinct pairs have $a_i \neq b_i$. The entire proof is machine-checked in Lean~4 (350 lines, 26 declarations) against Mathlib with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+Extending Rosenbaum and Rubin's binary propensity score \cite{rosenbaum1983central} to continuous or multi-valued doses, Hirano and Imbens \cite{hirano2004propensity} and Imai and van Dyk \cite{imai2004causal} introduced the \emph{generalized propensity score} (GPS) for estimating dose--response functions under weak unconfoundedness. In applied work across environmental epidemiology, labor economics, and pharmacoepidemiology, researchers routinely match units that share similar estimated GPS values yet received different doses, and then audit whether observed covariates remain balanced across the higher-dose and lower-dose members of each matched pair \cite{wu2022matching,fong2018covariate}.
+
+A subtle statistical issue arises when testing whether covariate balance fails in a coherent, directional manner---for instance, whether a covariate systematically tilts toward the higher dose across matched pairs, \emph{without} knowing in advance the sign of the global tilt (a two-sided / sign-reversed alternative). Formally, consider $n$ independent matched dose pairs. In pair $i \in \{1, \dots, n\}$, conditioning on the discordant event that exactly one member of the pair exhibits a binary covariate (with marginal probabilities $a_i$ in the higher-dose unit and $b_i$ in the lower-dose unit) yields a Bernoulli indicator $X_i \in \{\mathrm{false}, \mathrm{true}\}$ with probability
+\[
+  s_i \;=\; \orient(a_i, b_i) \;=\; \frac{a_i(1 - b_i)}{a_i(1 - b_i) + b_i(1 - a_i)}.
+\]
+Under exact GPS balance ($a_i = b_i$ for all $i$), $s_i = \frac{1}{2}$ for every pair, so $X = (X_1, \dots, X_n)$ follows the uniform law $p = \nullLaw(n)$ on $\{\mathrm{false}, \mathrm{true}\}^n$. Under a directional imbalance with unknown global sign, $X$ follows either $q = \signs(s)$ or its global bit-reversal $r = \revLaw(s) = \signs(1 - s)$.
+
+Boundless Research Open Problem \texttt{CS-H-CI-0104} asks for a complete, exact finite-sample characterization of:
+\begin{enumerate}[leftmargin=1.5em]
+  \item the exact algebraic properties of the matched orientation map $\orient(a, b)$;
+  \item the exact minimax testing risk $\inf_{f} \bigl\{\Prb_p(\text{reject}) + \max(\Prb_q(\text{accept}), \Prb_r(\text{accept}))\bigr\}$, an explicit minimax-optimal test, a quantitative pairwise Fourier/Walsh separation bound, and necessary-and-sufficient conditions for non-trivial detectability ($\ovl < 1$);
+  \item the exact necessary-and-sufficient condition for the existence of a strictly unbiased level-$\alpha$ test ($\Prb_p(\text{reject}) \le \alpha$ and $\min(\Prb_q(\text{reject}), \Prb_r(\text{reject})) > \alpha$) for every $\alpha \in (0, 1)$.
+\end{enumerate}
+
+\subsection{Why Two Imbalanced Pairs Are Both Necessary and Sufficient}
+
+The central structural discovery of \Cref{thm:main} is a sharp \emph{two-pair threshold}: if only a \emph{single} matched pair $i$ violates balance ($a_i \neq b_i$, while $a_j = b_j$ for all $j \neq i$), then the average mixture $\frac{1}{2}(q + r)$ collapses \emph{identically} to the uniform null law $p$! Because the global sign of the imbalance is unknown, a single biased coin mixed equally with its mirror image $1 - s_i$ is statistically indistinguishable from a fair coin. As soon as \emph{two} distinct pairs $i \neq j$ violate balance ($s_i \neq \frac{1}{2}$ and $s_j \neq \frac{1}{2}$), however, their pairwise product correlation $\E_q[\chi(X_i)\chi(X_j)] = \E_r[\chi(X_i)\chi(X_j)] = (2 s_i - 1)(2 s_j - 1) \neq 0$ is strictly \emph{invariant} to global sign reversal, breaking the indistinguishability barrier and guaranteeing both $\ovl(p, q, r) < 1$ and the existence of a strictly unbiased level-$\alpha$ test for every $\alpha \in (0, 1)$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+We mirror the exact Lean~4 definitions of \texttt{Boundless.Curated.CS\_H\_CI\_0104} over $\R$.
+
+\begin{definition}[Generic Two-Sided Testing Risk and Overlap]
+Let $X$ be a finite type and $p, q, r : X \to \R$ be probability mass functions on $X$. Define:
+\begin{align*}
+  \avg(q, r)(x) &\;=\; \frac{q(x) + r(x)}{2}, \\
+  \test(p, q, r)(x) &\;=\; \begin{cases} 1 & \text{if } p(x) < \avg(q, r)(x), \\ 0 & \text{otherwise,} \end{cases} \\
+  \rulep(f) &\;\iff\; \forall x \in X,\; 0 \le f(x) \le 1, \\
+  \reject(p, f) &\;=\; \sum_{x \in X} p(x)\,f(x), \qquad \miss(p, f) \;=\; \sum_{x \in X} p(x)\,(1 - f(x)), \\
+  \loss(p, q, r, f) &\;=\; \reject(p, f) + \max\bigl(\miss(q, f),\, \miss(r, f)\bigr), \\
+  \ovl(p, q, r) &\;=\; \sum_{x \in X} \min\bigl(p(x),\, \avg(q, r)(x)\bigr).
+\end{align*}
+\end{definition}
+
+\begin{definition}[Matched Dose Orientation and Product Sign Laws]
+For $a, b \in (0, 1)$, define the matched conditional orientation probability
+\[
+  \orient(a, b) \;=\; \frac{a(1 - b)}{a(1 - b) + b(1 - a)}.
+\]
+For $n \in \N$ and $s : \mathrm{Fin}\;n \to \R$, define the single-bit law $\coin(s_i, u) = s_i$ if $u = \mathrm{true}$ and $1 - s_i$ if $u = \mathrm{false}$, and the product laws on $X_n = (\mathrm{Fin}\;n \to \mathrm{Bool})$:
+\[
+  \signs(s)(x) \;=\; \prod_{i=0}^{n-1} \coin(s_i, x_i), \qquad \nullLaw(n) \;=\; \signs\!\left(\tfrac{1}{2}\right), \qquad \revLaw(s) \;=\; \signs(1 - s).
+\]
+\end{definition}
+
+\begin{theorem}[Main Theorem --- \texttt{Boundless.Curated.CS\_H\_CI\_0104.OpenProblem}]\label{thm:main}
+All three parts hold:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{(Orientation properties)} For all $a, b \in (0, 1)$,
+  \[
+    0 < \orient(a, b) < 1, \qquad \orient(b, a) = 1 - \orient(a, b), \qquad \orient(a, b) = \frac{1}{2} \iff a = b.
+  \]
+  \item \emph{(Exact minimax testing and pairwise separation)} For every $n \in \N$ and every $s : \mathrm{Fin}\;n \to [0, 1]$, setting $p = \nullLaw(n)$, $q = \signs(s)$, and $r = \revLaw(s)$:
+  \begin{enumerate}[label=(\alph*)]
+    \item $q$ is a valid probability distribution ($\sum_x q(x) = 1$ and $\forall x,\, q(x) \ge 0$);
+    \item $\test(p, q, r)$ is a valid randomized rule and attains exact minimax loss:
+    \[
+      \loss(p, q, r, \test(p, q, r)) \;=\; \ovl(p, q, r), \qquad \forall f,\; \rulep(f) \implies \ovl(p, q, r) \le \loss(p, q, r, f);
+    \]
+    \item for every pair of distinct indices $i \neq j$,
+    \[
+      \bigl|(2 s_i - 1)(2 s_j - 1)\bigr| \;\le\; 2\bigl(1 - \ovl(p, q, r)\bigr);
+    \]
+    \item $\ovl(p, q, r) < 1 \iff \exists\, i \neq j,\; s_i \neq \frac{1}{2} \wedge s_j \neq \frac{1}{2}$.
+  \end{enumerate}
+  \item \emph{(Strictly unbiased level-$\alpha$ testing)} For every $n \in \N$, all $a, b : \mathrm{Fin}\;n \to (0, 1)$, and every $\alpha \in (0, 1)$, setting $s_i = \orient(a_i, b_i)$, there exists a valid rule $f$ satisfying
+  \[
+    \reject(\nullLaw(n), f) \le \alpha, \qquad \alpha < \reject(\signs(s), f), \qquad \alpha < \reject(\revLaw(s), f)
+  \]
+  if and only if there exist $i \neq j$ such that $a_i \neq b_i$ and $a_j \neq b_j$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof of \Cref{thm:main} rests on three clean mathematical tools:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Global Bit-Flip Symmetry (\texttt{flip}, \texttt{miss\_sym}):} The involution $\mathrm{flip}(x)_i = \neg x_i$ on $\mathrm{Fin}\;n \to \mathrm{Bool}$ swaps $q = \signs(s)$ and $r = \revLaw(s)$ while fixing $p = \nullLaw(n)$ and $\avg(q, r)$ pointwise! Consequently, the Neyman--Pearson likelihood-ratio test $f^*(x) = \1[p(x) < \avg(q, r)(x)]$ is strictly $\mathrm{flip}$-invariant, which forces $\miss(q, f^*) = \miss(r, f^*) = \miss(\avg(q, r), f^*)$. This eliminates the $\max(\miss(q, f), \miss(r, f))$ minimax penalty and closes the duality gap to zero: $\loss(p, q, r, f^*) = \ovl(p, q, r)$.
+  \item \textbf{Degree-2 Walsh--Fourier Witness (\texttt{chi2}, \texttt{signs\_chi2}, \texttt{tv\_bound}):} Define the Walsh character $\chi_2(i, j)(x) = \chi(x_i)\chi(x_j) \in \{-1, +1\}$ where $\chi(\mathrm{true}) = +1$ and $\chi(\mathrm{false}) = -1$. Under $p = \nullLaw(n)$, $\E_p[\chi_2(i, j)] = 0$; under both $q$ and $r$ (and hence under $m = \avg(q, r)$), $\E_m[\chi_2(i, j)] = (2 s_i - 1)(2 s_j - 1)$! Since $|\chi_2(i, j)(x)| = 1$ everywhere, the variational total-variation bound $|\E_m[g] - \E_p[g]| \le \sum_x |m(x) - p(x)| = 2(1 - \ovl(p, q, r))$ for $\|g\|_\infty \le 1$ immediately yields $|(2 s_i - 1)(2 s_j - 1)| \le 2(1 - \ovl(p, q, r))$.
+  \item \textbf{Exact Convex Interpolation for Level-$\alpha$ Unbiased Tests (\texttt{part3}):} When $i \neq j$ have $a_i \neq b_i$ and $a_j \neq b_j$, we have $\ovl(p, q, r) < 1$, so the minimax test $f^*$ satisfies $\reject(p, f^*) < \reject(m, f^*) = \reject(q, f^*) = \reject(r, f^*)$. Mixing $f^*$ with either the constant-$0$ test (when $\alpha \le \reject(p, f^*)$) or the constant-$1$ test (when $\alpha > \reject(p, f^*)$) constructs a randomized level-$\alpha$ rule $f_\alpha$ with exact size $\reject(p, f_\alpha) = \alpha$ and strictly larger power $\reject(q, f_\alpha) = \reject(r, f_\alpha) > \alpha$!
+\end{enumerate}
+
+\section{Detailed Proofs and Intermediate Lemmas}
+
+\subsection{Part 1: Algebraic Properties of $\orient(a, b)$}
+
+\begin{proof}[Proof of \Cref{thm:main}(1) --- \texttt{part1}]
+Let $a, b \in (0, 1)$, and set $u = a(1 - b) > 0$ and $v = b(1 - a) > 0$. Then $u + v > 0$, so $0 < \frac{u}{u + v} < 1$, giving $0 < \orient(a, b) < 1$. Next,
+\[
+  \orient(b, a) \;=\; \frac{v}{v + u} \;=\; 1 - \frac{u}{u + v} \;=\; 1 - \orient(a, b).
+\]
+Finally, $\orient(a, b) = \frac{1}{2} \iff 2 u = u + v \iff u = v \iff a(1 - b) = b(1 - a) \iff a - ab = b - ab \iff a = b$.
+\end{proof}
+
+\subsection{Part 2: Exact Minimax Risk, Walsh Separation, and Two-Pair Equivalence}
+
+\begin{lemma}[Product Distribution and Flip Symmetry --- \texttt{signs\_sum}, \texttt{signs\_flip}, \texttt{miss\_sym}]\label{lem:flip}
+For any $s : \mathrm{Fin}\;n \to [0, 1]$, let $p = \nullLaw(n)$, $q = \signs(s)$, and $r = \revLaw(s)$. Then:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $q(x) \ge 0$ for all $x$ and $\sum_x q(x) = 1$ (and similarly for $p$ and $r$).
+  \item For the involution $\mathrm{flip}(x)_i = \neg x_i$, we have $q(\mathrm{flip}(x)) = r(x)$, $r(\mathrm{flip}(x)) = q(x)$, and $p(\mathrm{flip}(x)) = p(x)$.
+  \item Consequently, $f^* = \test(p, q, r)$ satisfies $f^*(\mathrm{flip}(x)) = f^*(x)$ and $\miss(q, f^*) = \miss(r, f^*)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $0 \le s_i \le 1$, $\coin(s_i, u) \ge 0$ for all $u \in \mathrm{Bool}$, so $q(x) = \prod_i \coin(s_i, x_i) \ge 0$. By Fubini / distributivity of finite products over sums on $\mathrm{Fin}\;n \to \mathrm{Bool}$,
+\[
+  \sum_{x} \prod_{i=0}^{n-1} \coin(s_i, x_i) \;=\; \prod_{i=0}^{n-1} \bigl(\coin(s_i, \mathrm{false}) + \coin(s_i, \mathrm{true})\bigr) \;=\; \prod_{i=0}^{n-1} 1 \;=\; 1.
+\]
+For Clause (2), $\coin(s_i, \neg u) = \coin(1 - s_i, u)$ (\texttt{coin\_not}) immediately implies $q(\mathrm{flip}(x)) = r(x)$, $r(\mathrm{flip}(x)) = q(x)$, and $p(\mathrm{flip}(x)) = p(x)$. Thus $\avg(q, r)(\mathrm{flip}(x)) = \avg(r, q)(x) = \avg(q, r)(x)$, so $f^*(\mathrm{flip}(x)) = f^*(x)$. Reindexing the sum by the bijection $\mathrm{flip}$ yields
+\[
+  \miss(q, f^*) \;=\; \sum_x q(x)(1 - f^*(x)) \;=\; \sum_x q(\mathrm{flip}(x))(1 - f^*(\mathrm{flip}(x))) \;=\; \sum_x r(x)(1 - f^*(x)) \;=\; \miss(r, f^*). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Variational Total-Variation Bound and Pairwise Walsh Correlation --- \texttt{tv\_bound}, \texttt{signs\_chi2}]\label{lem:walsh}
+Let $m, p$ be probability laws on a finite type $X$, and let $g : X \to \R$ satisfy $|g(x)| \le 1$ for all $x \in X$. Then
+\[
+  \left|\sum_{x \in X} m(x) g(x) - \sum_{x \in X} p(x) g(x)\right| \;\le\; 2\left(1 - \sum_{x \in X} \min(p(x), m(x))\right).
+\]
+In particular, for $m = \avg(\signs(s), \revLaw(s))$, $p = \nullLaw(n)$, and $g(x) = \chi_2(i, j)(x) = \chi(x_i)\chi(x_j)$ with $i \neq j$,
+\[
+  \bigl|(2 s_i - 1)(2 s_j - 1)\bigr| \;\le\; 2\bigl(1 - \ovl(p, q, r)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+For every $x \in X$, $|m(x) - p(x)| = m(x) + p(x) - 2 \min(p(x), m(x))$. Summing over $x$ and using $\sum_x m(x) = \sum_x p(x) = 1$ gives $\sum_x |m(x) - p(x)| = 2(1 - \sum_x \min(p(x), m(x)))$. By the triangle inequality and $|g(x)| \le 1$,
+\[
+  \left|\sum_x (m(x) - p(x)) g(x)\right| \;\le\; \sum_x |m(x) - p(x)|\,|g(x)| \;\le\; \sum_x |m(x) - p(x)| \;=\; 2\left(1 - \sum_x \min(p(x), m(x))\right).
+\]
+Now evaluate $\sum_x \signs(s)(x)\,\chi_2(i, j)(x)$ for $i \neq j$. Writing $\chi_2(i, j)(x) = \prod_{k=0}^{n-1} (\text{if } k = i \vee k = j \text{ then } \chi(x_k) \text{ else } 1)$ and factoring the product over $k \in \mathrm{Fin}\;n$ (\texttt{prod\_pair\_ite}, \texttt{signs\_chi2}) yields
+\[
+  \sum_x \signs(s)(x)\,\chi_2(i, j)(x) \;=\; \left(\sum_{u \in \mathrm{Bool}} \coin(s_i, u)\chi(u)\right)\!\left(\sum_{v \in \mathrm{Bool}} \coin(s_j, v)\chi(v)\right) \;=\; (2 s_i - 1)(2 s_j - 1).
+\]
+For $r = \revLaw(s)$, replacing $s_k$ by $1 - s_k$ flips both factors to $-(2 s_i - 1)$ and $-(2 s_j - 1)$, leaving their product \emph{unchanged}! Hence $\sum_x m(x)\chi_2(i, j)(x) = (2 s_i - 1)(2 s_j - 1)$, whereas for $p = \nullLaw(n)$ ($s_k = \frac{1}{2}$), $\sum_x p(x)\chi_2(i, j)(x) = 0$. Applying the variational bound completes the proof.
+\end{proof}
+
+\begin{lemma}[Collapse Under At Most One Imbalanced Pair --- \texttt{fair\_avg}]\label{lem:fairavg}
+If at most one coordinate $k \in \mathrm{Fin}\;n$ satisfies $s_k \neq \frac{1}{2}$, then $\avg(\signs(s), \revLaw(s))(x) = \nullLaw(n)(x)$ for every $x \in \mathrm{Fin}\;n \to \mathrm{Bool}$.
+\end{lemma}
+
+\begin{proof}
+If $s_k = \frac{1}{2}$ for all $k$, then $q = r = p$ trivially. Otherwise, let $k_0$ be the unique index with $s_{k_0} \neq \frac{1}{2}$, so $s_j = 1 - s_j = \frac{1}{2}$ for every $j \neq k_0$. Factoring out coordinate $k_0$ from the product gives
+\[
+  \frac{q(x) + r(x)}{2} \;=\; \frac{\coin(s_{k_0}, x_{k_0}) + \coin(1 - s_{k_0}, x_{k_0})}{2} \prod_{j \neq k_0} \frac{1}{2} \;=\; \frac{1}{2} \prod_{j \neq k_0} \frac{1}{2} \;=\; p(x),
+\]
+since $\coin(s_{k_0}, u) + \coin(1 - s_{k_0}, u) = 1$ for both $u \in \mathrm{Bool}$ (\texttt{coin\_add}).
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(2) --- \texttt{part2}]
+Let $m = \avg(q, r)$ and $f^* = \test(p, q, r)$. Clearly $\rulep(f^*)$ holds since $f^*(x) \in \{0, 1\}$. By \Cref{lem:flip}(3), $\max(\miss(q, f^*), \miss(r, f^*)) = \miss(q, f^*) = \miss(m, f^*)$, so
+\[
+  \loss(p, q, r, f^*) \;=\; \sum_x \bigl(p(x) f^*(x) + m(x)(1 - f^*(x))\bigr) \;=\; \sum_x \min(p(x), m(x)) \;=\; \ovl(p, q, r),
+\]
+because $p(x) < m(x) \implies f^*(x) = 1$ picks $p(x) = \min(p(x), m(x))$, and $m(x) \le p(x) \implies f^*(x) = 0$ picks $m(x) = \min(p(x), m(x))$.
+
+For any valid rule $f$, $\max(\miss(q, f), \miss(r, f)) \ge \frac{1}{2}(\miss(q, f) + \miss(r, f)) = \miss(m, f)$, hence
+\[
+  \loss(p, q, r, f) \;\ge\; \sum_x \bigl(p(x) f(x) + m(x)(1 - f(x))\bigr) \;\ge\; \sum_x \min(p(x), m(x)) \;=\; \ovl(p, q, r),
+\]
+since $f(x) \in [0, 1]$ makes $p(x) f(x) + m(x)(1 - f(x))$ a convex combination of $p(x)$ and $m(x)$.
+
+Clause (c) is \Cref{lem:walsh}. For Clause (d): if $i \neq j$ satisfy $s_i \neq \frac{1}{2}$ and $s_j \neq \frac{1}{2}$, then $|(2 s_i - 1)(2 s_j - 1)| > 0$, so Clause (c) forces $2(1 - \ovl(p, q, r)) > 0$, i.e., $\ovl(p, q, r) < 1$. Conversely, if at most one index has $s_k \neq \frac{1}{2}$, \Cref{lem:fairavg} gives $m = p$, so $\ovl(p, q, r) = \sum_x p(x) = 1$.
+\end{proof}
+
+\subsection{Part 3: Necessary and Sufficient Condition for Unbiased Level-$\alpha$ Testing}
+
+\begin{proof}[Proof of \Cref{thm:main}(3) --- \texttt{part3}]
+Let $s_i = \orient(a_i, b_i)$, $p = \nullLaw(n)$, $q = \signs(s)$, $r = \revLaw(s)$, $m = \avg(q, r)$, and fix $\alpha \in (0, 1)$. By \Cref{thm:main}(1), $s_i \in (0, 1)$ and $s_i \neq \frac{1}{2} \iff a_i \neq b_i$.
+
+$(\Rightarrow)$ Suppose $f$ is a valid rule with $\reject(p, f) \le \alpha$, $\alpha < \reject(q, f)$, and $\alpha < \reject(r, f)$. Averaging the last two inequalities gives $\alpha < \reject(m, f)$. Hence $\reject(p, f) \le \alpha < \reject(m, f)$, which implies $m \neq p$. By the contrapositive of \Cref{lem:fairavg}, there must exist $i \neq j$ with $s_i \neq \frac{1}{2}$ and $s_j \neq \frac{1}{2}$, i.e., $a_i \neq b_i$ and $a_j \neq b_j$.
+
+$(\Leftarrow)$ Conversely, suppose there exist $i \neq j$ with $a_i \neq b_i$ and $a_j \neq b_j$. Then $s_i \neq \frac{1}{2}$ and $s_j \neq \frac{1}{2}$, so \Cref{thm:main}(2)(d) yields $\ovl(p, q, r) < 1$. For the minimax test $f^* = \test(p, q, r)$, let $A = \reject(p, f^*)$ and $B = \reject(q, f^*) = \reject(r, f^*)$ (equal by \Cref{lem:flip}(3)). Since $A + (1 - B) = \loss(p, q, r, f^*) = \ovl(p, q, r) < 1$, we have $0 \le A < B \le 1$. We construct $f_\alpha$ in two cases:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Case 1 ($\alpha \le A$):} Here $A > 0$; define $f_\alpha(x) = \frac{\alpha}{A}\,f^*(x) \in [0, 1]$. Then $\reject(p, f_\alpha) = \frac{\alpha}{A} A = \alpha$, while $\reject(q, f_\alpha) = \reject(r, f_\alpha) = \frac{\alpha}{A} B > \alpha$ because $B > A$ and $\alpha > 0$.
+  \item \textbf{Case 2 ($A < \alpha$):} Here $1 - A > 0$; define $f_\alpha(x) = 1 - \frac{1 - \alpha}{1 - A}(1 - f^*(x)) \in [0, 1]$. Then $\reject(p, f_\alpha) = 1 - \frac{1 - \alpha}{1 - A}(1 - A) = \alpha$, while
+  \[
+    \reject(q, f_\alpha) \;=\; \reject(r, f_\alpha) \;=\; 1 - \frac{1 - \alpha}{1 - A}(1 - B) \;>\; 1 - (1 - \alpha) \;=\; \alpha,
+  \]
+  because $1 - B < 1 - A$ and $1 - \alpha > 0$.
+\end{itemize}
+In both cases, $f_\alpha$ is a strictly unbiased level-$\alpha$ test.
+\end{proof}
+
+\subsection{Explicit Neyman--Pearson Structure and Worked $n = 3$ Construction}
+
+To make the geometry of \Cref{thm:main}(2)--(3) concrete beyond $n = 2$, consider a three-pair matched GPS design ($n = 3$) with homogeneous covariate imbalance $(a_i, b_i) = (0.7, 0.3)$ for $i \in \{1, 2, 3\}$. By \Cref{thm:main}(1), each matched pair has conditional orientation probability
+\[
+  s_i \;=\; \orient(0.7, 0.3) \;=\; \frac{0.7 \times 0.7}{0.7 \times 0.7 + 0.3 \times 0.3} \;=\; \frac{0.49}{0.58} \;=\; \frac{49}{58} \;\approx\; 0.84483,
+\]
+so $2 s_i - 1 = \frac{40}{58} = \frac{20}{29} \approx 0.68966$. There are $2^3 = 8$ binary outcomes $x \in \{\mathrm{false}, \mathrm{true}\}^3$, which partition into two flip-invariant orbits according to the number of agreeing bits:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Unanimous orbit} ($x \in \{(0,0,0), (1,1,1)\}$, 2 outcomes):
+  \[
+    \avg(q, r)(x) \;=\; \frac{s^3 + (1 - s)^3}{2} \;=\; \frac{0.84483^3 + 0.15517^3}{2} \;\approx\; 0.30334 \;>\; \frac{1}{8} = 0.125.
+  \]
+  \item \textbf{Split orbit} (the 6 outcomes with two $1$s and one $0$, or two $0$s and one $1$):
+  \[
+    \avg(q, r)(x) \;=\; \frac{s^2(1 - s) + s(1 - s)^2}{2} \;=\; \frac{s(1 - s)}{2} \;=\; \frac{49 \times 9}{2 \times 58^2} \;\approx\; 0.06555 \;<\; \frac{1}{8} = 0.125.
+  \]
+\end{itemize}
+Therefore, the minimax likelihood-ratio test $f^*(x) = \1[p(x) < \avg(q, r)(x)]$ rejects if and only if all three matched pairs agree in sign ($x = (0,0,0)$ or $x = (1,1,1)$)! Its exact operating characteristics are:
+\begin{align*}
+  A \;=\; \reject(p, f^*) &\;=\; 2 \times \frac{1}{8} \;=\; 0.2500, \\
+  B \;=\; \reject(q, f^*) \;=\; \reject(r, f^*) &\;=\; 2 \times 0.30334 \;=\; 0.60668, \\
+  \ovl(p, q, r) \;=\; A + (1 - B) &\;=\; 0.2500 + 0.39332 \;=\; 0.64332.
+\end{align*}
+Suppose now that a practitioner requests a strictly unbiased test at the standard nominal level $\alpha = 0.05 < A = 0.25$. Applying Case~1 of the proof of \Cref{thm:main}(3) constructs the randomized rule $f_{0.05}(x) = \frac{0.05}{0.25} f^*(x) = 0.20\,f^*(x)$, which rejects with probability $0.20$ when all three pairs agree and $0$ otherwise. Its exact type-I error is $\reject(p, f_{0.05}) = 0.05$, while its exact power under \emph{both} $q$ and $r$ is $0.20 \times 0.60668 = 0.12134 > 0.05$---more than $2.4\times$ the nominal size despite observing only $n = 3$ pairs and knowing neither the sign nor the nuisance baseline!
+
+\begin{proposition}[Monotonicity of Exact Minimax Separation in Pair Count and Signal Strength]\label{prop:monotone-sep}
+Let $s \in [0, 1]^n$ and let $\delta_i = 2 s_i - 1 \in [-1, 1]$ denote the centered orientation bias of pair $i$. Expanding $\avg(\signs(s), \revLaw(s))$ in the Walsh--Fourier basis $\{\chi_S(x) = \prod_{i \in S} \chi(x_i)\}_{S \subseteq [n]}$ yields the exact orthogonal decomposition
+\[
+  \avg(\signs(s), \revLaw(s))(x) \;=\; \frac{1}{2^n} \sum_{\substack{S \subseteq [n] \\ |S|\text{ even}}} \left(\prod_{i \in S} \delta_i\right) \chi_S(x).
+\]
+Consequently, all odd-degree Walsh coefficients vanish identically (explaining why a single nonzero $\delta_i$ yields $\avg(q, r) = p$!), while the $L^2$ distance to the uniform null obeys the exact Parseval identity
+\[
+  2^n \sum_{x} \bigl(\avg(q, r)(x) - p(x)\bigr)^2 \;=\; \sum_{\substack{S \subseteq [n] \\ |S| \ge 2\text{ even}}} \prod_{i \in S} \delta_i^2 \;=\; \frac{1}{2}\prod_{i=0}^{n-1}(1 + \delta_i^2) + \frac{1}{2}\prod_{i=0}^{n-1}(1 - \delta_i^2) - 1.
+\]
+\end{proposition}
+
+\begin{proof}
+For each coordinate $i$, $\coin(s_i, x_i) = \frac{1 + \delta_i \chi(x_i)}{2}$ and $\coin(1 - s_i, x_i) = \frac{1 - \delta_i \chi(x_i)}{2}$. Expanding both products over all subsets $S \subseteq [n]$ gives $\signs(s)(x) = 2^{-n}\sum_S (\prod_{i \in S}\delta_i)\chi_S(x)$ and $\revLaw(s)(x) = 2^{-n}\sum_S (-1)^{|S|}(\prod_{i \in S}\delta_i)\chi_S(x)$. Averaging cancels every odd-$|S|$ term and doubles every even-$|S|$ term. By orthogonality of the Walsh characters ($\sum_x \chi_S(x)\chi_T(x) = 2^n \1[S = T]$), the squared $L^2$ norm of $\avg(q, r) - p$ equals the sum of squared coefficients over all nonempty even subsets $S$, which sums identically to $\frac{1}{2}\prod_i(1 + \delta_i^2) + \frac{1}{2}\prod_i(1 - \delta_i^2) - 1$.
+\end{proof}
+
+\Cref{prop:monotone-sep} also illuminates why the pairwise Walsh witness $\chi_2(i, j)$ in \Cref{lem:walsh} is the lowest-degree non-vanishing harmonic of the global-reversal model: it directly extracts the degree-$2$ Fourier coefficient $\delta_i \delta_j = (2 s_i - 1)(2 s_j - 1)$ with zero interference from higher even harmonics.
+
+\subsection{Worked Numerical Examples}
+
+\Cref{tab:worked-0104} evaluates $\orient(a_i, b_i)$, the pairwise Walsh lower bound $\frac{1}{2}|(2 s_i - 1)(2 s_j - 1)|$, and the exact minimax error $\ovl(p, q, r)$ across four concrete matched-pair designs with $n = 2$ and $n = 3$.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked matched-dose GPS balance testing regimes illustrating the two-pair threshold and exact minimax error $\ovl(p, q, r)$.}
+\label{tab:worked-0104}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Design ($n$ pairs) & $(a_i, b_i)$ & $s_i = \orient(a_i, b_i)$ & Walsh LB on $1 - \ovl$ & Exact $\ovl(p, q, r)$ & Unbiased $\alpha$-test? \\
+\midrule
+Balanced ($n = 2$) & $(0.5, 0.5),\, (0.3, 0.3)$ & $(0.50, 0.50)$ & $0.000$ & $1.000$ & No \\
+1-pair violation ($n = 2$) & $(0.8, 0.2),\, (0.5, 0.5)$ & $(0.941, 0.50)$ & $0.000$ & $1.000$ & No \\
+2-pair mild ($n = 2$) & $(0.6, 0.4),\, (0.6, 0.4)$ & $(0.692, 0.692)$ & $0.074$ & $0.926$ & Yes ($\forall \alpha \in (0,1)$) \\
+2-pair strong ($n = 2$) & $(0.8, 0.2),\, (0.8, 0.2)$ & $(0.941, 0.941)$ & $0.389$ & $0.611$ & Yes ($\forall \alpha \in (0,1)$) \\
+3-pair mixed ($n = 3$) & $(0.7, 0.3) \times 3$ & $(0.845, 0.845, 0.845)$ & $0.238$ & $0.643$ & Yes ($\forall \alpha \in (0,1)$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice that in Rows 3 and 4 ($n = 2$), the Walsh lower bound $\frac{1}{2}|(2 s_1 - 1)(2 s_2 - 1)|$ is actually \emph{exact} for $1 - \ovl(p, q, r)$! Indeed, for $n = 2$, $\avg(q, r)$ places mass $\frac{1 + (2s_1-1)(2s_2-1)}{4}$ on $(0,0)$ and $(1,1)$ and $\frac{1 - (2s_1-1)(2s_2-1)}{4}$ on $(0,1)$ and $(1,0)$, so $1 - \ovl = \frac{1}{2}\sum_x |\avg(x) - \frac{1}{4}| = \frac{1}{2}|(2s_1-1)(2s_2-1)|$ with zero slack.
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Practical Implications for GPS Diagnostics}
+
+\Cref{thm:main} clarifies two common pitfalls in empirical GPS balance checks \cite{wu2022matching,fong2018covariate}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Single-stratum or single-pair two-sided blind spot:} When the direction of potential confounding is not known a priori, auditing only one discordant matched pair (or aggregating into a single coarse stratum) has identically zero power above $\alpha$ regardless of how severe the covariate imbalance $(a_1, b_1)$ is.
+  \item \textbf{Automatic sign-invariant detection via pairwise products:} Even with unknown global sign, comparing matched pairs through their pairwise agreement $\chi(X_i)\chi(X_j)$ detects imbalance whenever at least two pairs are imbalanced, with total-variation separation lower-bounded cleanly by $\frac{1}{2}\max_{i \neq j} |(2 s_i - 1)(2 s_j - 1)|$.
+\end{itemize}
+
+\subsection{Open Directions}
+
+Natural extensions include: (1) testing multi-block or piecewise-monotone GPS sign patterns where sign reversals occur across dose strata (connecting directly to the block-coherent $U$-statistic theory of \texttt{CS-H-CI-0102}); (2) continuous covariates within matched dose pairs using signed rank statistics; and (3) finite-sample power guarantees when the GPS itself is estimated from a first-stage regression rather than known exactly.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \Cref{thm:main} is formally verified in Lean~4 against Mathlib, with zero \texttt{sorry}s and zero custom axioms.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and Lean~4 proof module architecture for \texttt{CS-H-CI-0104}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID \& Track & \texttt{CS-H-CI-0104} (\texttt{whole}, status: \texttt{solved}) \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0104.OpenProblem} \\
+Solution File & \texttt{proofs/CS-H-CI-0104/Proof.lean} (350 lines, 26 declarations) \\
+Proof Author & \texttt{@ShaoweiWangGZHU}, assisted by Google Gemini \\
+Formalization Author & Bin Huang (\texttt{@benny108}, ORCID 0009-0003-6759-8393), assisted by OpenAI Codex \\
+Verified Commit SHA & \texttt{c7ef1558896a01df19672ad6c1d75b9b9f71acce} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52888584991}{GitHub Actions Run \#52888584991} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Lean~4 Proof Architecture.}
+The 350-line proof is factored into four concise modules:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{coin\_nonneg}, \texttt{coin\_sum}, \texttt{coin\_chi\_sum}, \texttt{coin\_not}, \texttt{coin\_add}, \texttt{signs\_nonneg}, \texttt{signs\_sum}: finite product-distribution calculus on $\mathrm{Fin}\;n \to \mathrm{Bool}$.
+  \item \texttt{chi}, \texttt{chi2}, \texttt{prod\_pair\_ite}, \texttt{signs\_chi2}, \texttt{tv\_bound}: degree-2 Walsh--Fourier character and variational total-variation lower bound.
+  \item \texttt{flip}, \texttt{signs\_flip}, \texttt{reverse\_flip}, \texttt{null\_flip}, \texttt{miss\_sym}, \texttt{fair\_avg}: global bit-flip symmetry and single-pair mixture collapse.
+  \item \texttt{part1}, \texttt{part2}, \texttt{part3}, \texttt{BR.solution}: closes all three clauses of \texttt{Boundless.Curated.CS\_H\_CI\_0104.OpenProblem}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
