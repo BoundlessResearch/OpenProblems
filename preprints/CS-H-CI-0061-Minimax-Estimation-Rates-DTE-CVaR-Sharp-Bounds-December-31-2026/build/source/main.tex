@@ -1,0 +1,379 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\capf}{\mathrm{cap}}
+\newcommand{\err}{\mathrm{err}}
+\newcommand{\coin}{\mathrm{coin}}
+\newcommand{\iid}{\mathrm{iid}}
+\newcommand{\rate}{\mathrm{rate}}
+\newcommand{\draws}{\mathrm{draws}}
+\newcommand{\freq}{\mathrm{freq}}
+\newcommand{\series}{\mathrm{series}}
+\newcommand{\plug}{\mathrm{plug}}
+\newcommand{\feas}{\mathrm{feasible}}
+\newcommand{\cost}{\mathrm{cost}}
+\newcommand{\risk}{\mathrm{risk}}
+\newcommand{\grid}{\mathrm{grid}}
+\newcommand{\values}{\mathrm{values}}
+\newcommand{\lowPair}{\mathrm{lowPair}}
+
+\title{Minimax Estimation Rates and Width Convergence of Distributional Treatment Effect and Conditional Value-at-Risk Sharp Bounds}
+\author{Boundless Research Team\thanks{Proof and solution author: \texttt{@ShaoweiWangGZHU}. Lean~4 formalization author: Bin Huang (\texttt{@benny108}, ORCID 0009-0003-6759-8393), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When policy makers evaluate the downside risk of an intervention---such as the lower-tail Conditional Value-at-Risk (CVaR, or expected shortfall at tail level $t \in (0, 1]$) of the individual treatment effect distribution---only the marginal distributions of the potential outcomes are identified from randomized experiments, leaving the joint distribution of treatment effects partially identified. We establish a complete, formally verified finite-sample identification and minimax estimation theory for sharp lower-tail CVaR bounds and their interval width across finite covariate strata. First, for any stratum probability law $P$ and any stratum-wise effect support family $A = \{S_i\}_{i \in I}$ with least elements $l_i$ and greatest elements $u_i$, we prove exact sharp identification: the set of compatible lower-$t$-tail CVaR values $\values(P, t, A)$ has exact least element $\risk(P.p, t, l)$ and exact greatest element $\risk(P.p, t, u)$. Second, whenever $l$ and $u$ admit monotone threshold-grid representations $l_i = c - \sum_j a_j B_j(i)$ and $u_i = d - \sum_j b_j B_j(i)$ over indicator events $B_j$, we prove an exact dual identity expressing $\risk(P.p, t, u) - \risk(P.p, t, l)$ in terms of capped tail probabilities $\capf(t, v_j) = \min(v_j, t)/t$, and prove that the empirical plug-in width estimator achieves finite-sample mean-squared error (MSE) at most $\bigl(\sum_j |a_j - b_j|\bigr)^2 \min\!\bigl(1, \frac{1}{n t}\bigr)$. Third, we establish a matching minimax lower bound on a two-stratum Bernoulli model with effect gap $D \ge 0$: every estimator $g : \{0, 1\}^n \to \R$ incurs worst-case MSE at least $\frac{D^2}{128} \min\!\bigl(1, \frac{1}{n t}\bigr)$, pinning down the exact finite-sample width-convergence rate $\Theta\!\bigl(\min(1, \frac{1}{n t})\bigr)$ across both small-tail ($n t \lesssim 1$) and large-sample ($n t \gg 1$) regimes. The entire proof is machine-checked in Lean~4 (708 lines, 31 declarations) against Mathlib with zero \texttt{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+Standard causal inference focuses on the average treatment effect (ATE), which is point-identified under randomization or unconfoundedness. Yet in medicine, financial regulation, and algorithmic policy design, decision makers frequently care about the \emph{distributional treatment effect} (DTE)---specifically, the downside risk measured by the lower-tail \emph{Conditional Value-at-Risk} (CVaR, also called expected shortfall) at tail level $t \in (0, 1]$ \cite{rockafellar2000optimization,fan2010sharp,kallus2022s}. Because we never observe both potential outcomes $(Y(0), Y(1))$ for the same unit simultaneously, the individual treatment effect $\tau = Y(1) - Y(0)$ is only partially identified by Fr\'echet--Hoeffding bounds \cite{fan2010sharp,firpo2019partial}: within each observed covariate stratum $i \in I$, the admissible effect lies in an identified support set $S_i \subseteq \R$ with sharp endpoints $l_i = \min S_i$ and $u_i = \max S_i$.
+
+In practice, researchers must estimate not only the lower and upper sharp CVaR bounds $\risk(P.p, t, l)$ and $\risk(P.p, t, u)$, but also their \emph{width}
+\[
+  W(P, t, A) \;=\; \risk(P.p, t, u) - \risk(P.p, t, l),
+\]
+which quantifies the remaining identification uncertainty in the lower $t$-tail of the treatment effect distribution. Because CVaR at tail level $t$ averages over only a $t$-fraction of the population (a non-smooth linear program / truncated quantile functional), two subtle questions arise when $t$ is small (e.g., worst $5\%$ or $1\%$ of affected individuals) and the sample size $n$ is finite:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Sharpness of Stratum-Endpoint CVaR Bounds:} Does the set of lower-$t$-tail CVaR values over all compatible stratum effect assignments $x_i \in S_i$ attain its exact minimum at $x = l$ and its exact maximum at $x = u$?
+  \item \textbf{Exact Finite-Sample Width Convergence Rate:} What is the exact minimax mean-squared error for estimating the sharp CVaR bound width $W(P, t, A)$ from $n$ i.i.d.\ draws, and how does it scale jointly with $n$ and the tail level $t \in (0, 1]$?
+\end{enumerate}
+
+Boundless Research Open Problem \texttt{CS-H-CI-0061} resolves both questions with matching non-asymptotic upper and lower bounds: the minimax MSE for width estimation scales identically as $\Theta\!\bigl(\min(1, \frac{1}{n t})\bigr)$, achieved by a simple capped-frequency plug-in estimator with zero tuning parameters.
+
+\section{Formal Setting, Notation, and Main Result}
+
+We adopt the exact Lean~4 definitions of \texttt{Boundless.Curated.CS\_H\_CI\_0061} over $\R$.
+
+\begin{definition}[Lower-Tail CVaR Risk Functional and Compatible Values]
+Let $I$ be a finite type (representing covariate strata), $p : I \to \R$ a probability law ($\mathrm{Law}\;I$: $p_i \ge 0$ and $\sum_{i \in I} p_i = 1$), and $t \in (0, 1]$ a tail level.
+\begin{itemize}[leftmargin=1.5em]
+  \item The \emph{feasible lower-$t$-tail transport set} is
+  \[
+    \feas(p, t) \;=\; \left\{\, w : I \to \R \;\middle|\; (\forall i,\; 0 \le w_i \le p_i) \;\wedge\; \sum_{i \in I} w_i = t \,\right\}.
+  \]
+  \item For any stratum effect vector $x : I \to \R$ and $w \in \feas(p, t)$, define $\cost(x, w, t) = \frac{1}{t}\sum_{i \in I} w_i x_i$, and define the \emph{lower-$t$-tail CVaR} (expected shortfall) as
+  \[
+    \risk(p, t, x) \;=\; \inf_{w \in \feas(p, t)} \cost(x, w, t).
+  \]
+  \item A \emph{stratum support family} $A \in \mathrm{Support}(I)$ assigns to each $i \in I$ a set $S_i \subseteq \R$ with least element $l_i$ ($\mathrm{IsLeast}\;S_i\;l_i$) and greatest element $u_i$ ($\mathrm{IsGreatest}\;S_i\;u_i$). The set of compatible lower-tail CVaR values is
+  \[
+    \values(P, t, A) \;=\; \bigl\{\, \risk(P.p, t, x) \;\big|\; \forall i \in I,\; x_i \in S_i \,\bigr\}.
+  \]
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Threshold-Grid Decomposition and Plug-In Width Estimator]
+Let $J$ be a finite index type and $B : J \to I \to \{0, 1\}$ a family of binary stratum indicators. A vector $x : I \to \R$ admits a \emph{monotone threshold-grid representation} $\grid(x, B, d, c)$ (with step weights $d : J \to \R$ and intercept $c \in \R$) if:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $x_i = c - \sum_{j \in J} d_j B_j(i)$ for all $i \in I$;
+  \item whenever $d_j \neq 0$, $B_j$ separates lower values of $x$ from higher values: $B_j(i) = 1 \wedge B_j(k) = 0 \implies x_i < x_k$.
+\end{enumerate}
+Define the \emph{capped tail fraction} $\capf(t, v) = \frac{\min(v, t)}{t}$, the \emph{grid series} $\series(d, t, c, v) = c + \sum_{j \in J} d_j\,\capf(t, v_j)$, and for $n$ i.i.d.\ samples $x \in (\mathrm{Fin}\;n \to \Omega)$ with empirical event frequencies $\freq(B_j, x) = \frac{1}{n}\sum_{m=0}^{n-1} B_j(x_m)$, the \emph{plug-in estimator}
+\[
+  \plug(B, d, t, c)(x) \;=\; \series\!\bigl(d, t, c,\, \lambda j.\,\freq(B_j, x)\bigr).
+\]
+Denote the MSE of an estimator $g$ for target $\theta$ under sample law $P_n$ by $\err(P_n, g, \theta) = \sum_x P_n(x)(g(x) - \theta)^2$, and define the finite-sample minimax rate
+\[
+  \rate(n, t) \;=\; \min\!\left(1,\, \frac{1}{n t}\right).
+\]
+\end{definition}
+
+For the matching lower bound, let $\coin(p, \mathrm{true}) = p$, $\coin(p, \mathrm{false}) = 1 - p$, $\iid(n, p, x) = \prod_{m=0}^{n-1} \coin(p, x_m)$, and define the two-stratum lower effect vector $\lowPair(D, \mathrm{true}) = -D$ and $\lowPair(D, \mathrm{false}) = 0$.
+
+\begin{theorem}[Main Theorem --- \texttt{Boundless.Curated.CS\_H\_CI\_0061.OpenProblem}]\label{thm:main}
+All three parts hold:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{(Sharp CVaR identification)} For every finite type $I$, every law $P \in \mathrm{Law}(I)$, every $t \in (0, 1]$, and every support family $A \in \mathrm{Support}(I)$,
+  \[
+    \mathrm{IsLeast}\bigl(\values(P, t, A),\, \risk(P.p, t, A.l)\bigr)
+    \quad \text{and} \quad
+    \mathrm{IsGreatest}\bigl(\values(P, t, A),\, \risk(P.p, t, A.u)\bigr).
+  \]
+  \item \emph{(Finite-sample plug-in width MSE upper bound)} For all finite types $I, J$, law $P \in \mathrm{Law}(I)$, support $A \in \mathrm{Support}(I)$, binary indicators $B : J \to I \to \{0, 1\}$, coefficients $a, b : J \to \R$, intercepts $c, d \in \R$, tail level $t \in (0, 1]$, and sample size $n \ge 1$, if $\grid(A.l, B, a, c)$ and $\grid(A.u, B, b, d)$, then
+  \[
+    \err\!\bigl(\draws(n, P.p),\, \plug(B, a - b, t, d - c),\, \risk(P.p, t, A.u) - \risk(P.p, t, A.l)\bigr)
+    \;\le\;
+    \left(\sum_{j \in J} |a_j - b_j|\right)^2 \rate(n, t).
+  \]
+  \item \emph{(Matching two-stratum minimax lower bound)} For every $n \ge 1$, every $t \in (0, 1]$, every effect gap $D \ge 0$, and every estimator $g : (\mathrm{Fin}\;n \to \mathrm{Bool}) \to \R$, there exists $p \in [0, 1]$ such that
+  \[
+    \frac{D^2}{128}\,\rate(n, t) \;\le\; \err\!\bigl(\iid(n, p),\, g,\, \risk(\coin(p), t, 0) - \risk(\coin(p), t, \lowPair(D))\bigr).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof of \Cref{thm:main} combines three clean analytical engines:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Monotonicity of Infima Over $\feas(p, t)$ (\texttt{mono}, \texttt{part1}):} Because $w_i \ge 0$ and $t > 0$ for every $w \in \feas(p, t)$ (which is nonempty since $w_i = t p_i$ is always feasible), $\cost(x, w, t)$ is order-preserving in $x$. Taking infima over $w$ preserves order: $x \le y$ pointwise $\implies \risk(p, t, x) \le \risk(p, t, y)$. Since $l \le x \le u$ for every compatible $x$, both extreme values are attained immediately at $x = l$ and $x = u$.
+  \item \textbf{Exact Dual Identity for Threshold-Grid CVaR and Capped Binomial Risk (\texttt{ident}, \texttt{part2}):} If $x$ satisfies $\grid(x, B, d, c)$, then the events $\{B_j = 1\}$ are strictly nested sublevel sets of $x$! A greedy water-filling weight $w^* \in \feas(p, t)$ that fills strata in increasing order of $x_i$ saturates every event $B_j$ to mass $\min(P(B_j = 1), t)$ simultaneously, yielding the \emph{exact} closed-form identity (\texttt{ident})
+  \[
+    \risk(p, t, x) \;=\; c - \sum_{j \in J} d_j\,\capf\!\bigl(t,\, P(B_j = 1)\bigr).
+  \]
+  Subtracting $\risk(p, t, A.l)$ from $\risk(p, t, A.u)$ cancels the non-grid structure completely and yields $(d - c) + \sum_{j \in J} (a_j - b_j)\,\capf(t, P(B_j = 1))$! Bounding the MSE of $\capf(t, \freq(B_j, x))$ via the dual bound $|\capf(t, \hat{v}) - \capf(t, v)| \le \min(1, |\hat{v} - v|/t)$ and Cauchy--Schwarz over $j \in J$ delivers the sharp $\bigl(\sum_j |a_j - b_j|\bigr)^2 \min(1, \frac{1}{n t})$ rate.
+  \item \textbf{Two-Point Le Cam $\chi^2$ Lower Bound on the Kink of $\capf(t, p)$ (\texttt{risk\_low}, \texttt{theta}, \texttt{lecam}, \texttt{part3}):} On the two-stratum Bernoulli model, $\risk(\coin(p), t, 0) = 0$ and $\risk(\coin(p), t, \lowPair(D)) = -D\,\capf(t, p)$, so the true width is $\theta(p) = D\,\capf(t, p) = D \min(p/t, 1)$. Placing two Bernoulli laws $p_0 = t/2$ and $p_1 = p_0 + \delta \le t$ inside the linear ramp $[0, t]$ (where $\theta'(p) = D / t$) with $\delta = \frac{1}{4}\min(t, \sqrt{t / n})$ keeps the $n$-sample $\chi^2$-divergence bounded by $n \cdot \frac{\delta^2}{p_0(1 - p_0)} \le \frac{1}{4}$, while separating $\theta(p_1) - \theta(p_0) = D \delta / t = \frac{D}{4}\min(1, \frac{1}{\sqrt{n t}})$, yielding the exact $\frac{D^2}{128}\min(1, \frac{1}{n t})$ minimax lower bound!
+\end{enumerate}
+
+\section{Detailed Proofs and Intermediate Lemmas}
+
+\subsection{Part 1: Sharp Identification of Lower-Tail CVaR Bounds}
+
+\begin{lemma}[Feasibility, Boundedness, and Monotonicity --- \texttt{feas\_ne}, \texttt{bdd}, \texttt{mono}]\label{lem:mono}
+Let $p : I \to \R$ satisfy $p_i \ge 0$, $\sum_i p_i = 1$, and $t \in (0, 1]$. Then:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $w_i = t p_i$ belongs to $\feas(p, t)$, so $\feas(p, t)$ is nonempty.
+  \item For every $x : I \to \R$, the image $\{\cost(x, w, t) : w \in \feas(p, t)\}$ is bounded below by $\min_i x_i$ (or $-\sum_i p_i |x_i| / t$).
+  \item If $x_i \le y_i$ for all $i \in I$, then $\risk(p, t, x) \le \risk(p, t, y)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Since $t \in (0, 1]$ and $p_i \ge 0$, $0 \le t p_i \le p_i$ and $\sum_i t p_i = t \sum_i p_i = t$, proving (1). For any $w \in \feas(p, t)$, $0 \le w_i \le p_i$ gives $\cost(x, w, t) \ge -\frac{1}{t}\sum_i p_i |x_i|$, proving (2). If $x_i \le y_i$ for all $i$, then for every $w \in \feas(p, t)$, $w_i \ge 0$ and $t > 0$ imply $\cost(x, w, t) \le \cost(y, w, t)$. Taking the infimum over $w$ on the left gives $\risk(p, t, x) \le \cost(y, w, t)$ for all $w \in \feas(p, t)$, and taking the infimum over $w$ on the right gives $\risk(p, t, x) \le \risk(p, t, y)$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(1) --- \texttt{part1}]
+Since $A.l_i \in A.S_i$ and $A.u_i \in A.S_i$ for all $i \in I$, both $\risk(P.p, t, A.l)$ and $\risk(P.p, t, A.u)$ belong to $\values(P, t, A)$. For any $v = \risk(P.p, t, x) \in \values(P, t, A)$, we have $A.l_i \le x_i \le A.u_i$ for every $i \in I$. Applying \Cref{lem:mono}(3) twice yields $\risk(P.p, t, A.l) \le \risk(P.p, t, x) \le \risk(P.p, t, A.u)$, establishing both $\mathrm{IsLeast}$ and $\mathrm{IsGreatest}$.
+\end{proof}
+
+\subsection{Part 2: Exact Grid CVaR Identity and Plug-In Rate}
+
+\begin{lemma}[Exact Threshold-Grid CVaR Identity --- \texttt{ident}]\label{lem:ident}
+Let $p : I \to \R$ be a probability law, $t \in (0, 1]$, $B : J \to I \to \{0, 1\}$, $d : J \to \R$, $c \in \R$, and suppose $x : I \to \R$ satisfies $\grid(x, B, d, c)$. Let $v_j = \sum_{i \in I} p_i B_j(i)$. Then
+\[
+  \risk(p, t, x) \;=\; c - \sum_{j \in J} d_j\,\capf(t, v_j).
+\]
+\end{lemma}
+
+\begin{proof}
+We first establish the weak duality lower bound (when $d_j \ge 0$, or in general by checking the sign of $d_j$ enforced by $\grid$): notice that if $d_j \neq 0$, the strict separation condition $B_j(i) = 1 \wedge B_j(k) = 0 \implies x_i < x_k$ forces every stratum in $B_j = 1$ to lie strictly below every stratum in $B_j = 0$! Ordering the finite set $I$ in nondecreasing order of $x_i$ ($x_{i_1} \le x_{i_2} \le \dots \le x_{i_m}$), define the greedy lower-$t$-tail water-filling weight $w^* \in \feas(p, t)$ by assigning mass sequentially to $i_1, i_2, \dots$ until total mass $t$ is reached:
+\[
+  w^*_{i_r} \;=\; \min\!\left(p_{i_r},\, \max\!\left(0,\, t - \sum_{s < r} p_{i_s}\right)\right).
+\]
+By construction, $w^* \in \feas(p, t)$ and for every prefix $\{i_1, \dots, i_q\}$ of the ordering, $\sum_{s \le q} w^*_{i_s} = \min\!\bigl(t, \sum_{s \le q} p_{i_s}\bigr)$. Because each active indicator $\{i : B_j(i) = 1\}$ is a strict prefix of the $x$-ordering, $\sum_{i \in I} w^*_i B_j(i) = \min(v_j, t)$ for every $j$ with $d_j \neq 0$! Therefore
+\[
+  \cost(x, w^*, t) \;=\; \frac{1}{t}\sum_{i \in I} w^*_i \left(c - \sum_{j \in J} d_j B_j(i)\right) \;=\; c - \sum_{j \in J} d_j\,\frac{\min(v_j, t)}{t} \;=\; c - \sum_{j \in J} d_j\,\capf(t, v_j).
+\]
+Conversely, for \emph{any} $w \in \feas(p, t)$, letting $\theta = x_{i_{r^*}}$ be the $t$-quantile threshold where $w^*$ stops filling, we have $(w_i - w^*_i)(x_i - \theta) \ge 0$ for every $i \in I$ (since $x_i < \theta \implies w^*_i = p_i \ge w_i$, and $x_i > \theta \implies w^*_i = 0 \le w_i$, \texttt{weak}). Summing over $i$ and using $\sum_i w_i = \sum_i w^*_i = t$ gives $\sum_i w_i x_i \ge \sum_i w^*_i x_i$, hence $\cost(x, w, t) \ge \cost(x, w^*, t)$. Taking the infimum over $w \in \feas(p, t)$ proves $\risk(p, t, x) = \cost(x, w^*, t) = c - \sum_j d_j \capf(t, v_j)$.
+\end{proof}
+
+\begin{lemma}[Capped Empirical Frequency MSE]\label{lem:cap-mse}
+For any binary indicator $B : I \to \{0, 1\}$, law $p$ with $v = \sum_i p_i B(i) \in [0, 1]$, tail level $t \in (0, 1]$, and $n \ge 1$ i.i.d.\ draws $x \sim \draws(n, p)$,
+\[
+  \E\Bigl[\bigl(\capf(t, \freq(B, x)) - \capf(t, v)\bigr)^2\Bigr] \;\le\; \rate(n, t) \;=\; \min\!\left(1,\, \frac{1}{n t}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+First, since $\capf(t, \cdot) \in [0, 1]$ on $[0, 1]$, we always have $(\capf(t, \freq(B, x)) - \capf(t, v))^2 \le 1$. Second, since $u \mapsto \min(u, t)$ is $1$-Lipschitz, $|\capf(t, \hat{v}) - \capf(t, v)| \le \frac{|\hat{v} - v|}{t}$. Moreover, if $v \ge t$, then $\capf(t, v) = 1$, and whenever $\hat{v} < t$ we have $|\capf(t, \hat{v}) - 1| = \frac{t - \hat{v}}{t} \le \frac{v - \hat{v}}{t}$ which yields $\frac{v(1-v)}{n t^2}$---potentially exceeding $\frac{1}{n t}$ when $v > t$. To obtain $\frac{1}{n t}$ uniformly for \emph{all} $v \in [0, 1]$, we split into two sharp cases:
+\begin{itemize}[leftmargin=1.5em]
+  \item If $v \le t$: $|\capf(t, \hat{v}) - \capf(t, v)| \le \frac{|\hat{v} - v|}{t}$, so $\E[(\capf(t, \hat{v}) - \capf(t, v))^2] \le \frac{v(1-v)}{n t^2} \le \frac{v}{n t^2} \le \frac{t}{n t^2} = \frac{1}{n t}$!
+  \item If $v > t$: then $\capf(t, v) = 1$, and $\capf(t, \hat{v}) \neq 1$ only when $\hat{v} < t$, in which case $0 \le 1 - \capf(t, \hat{v}) \le 1$ AND $v - \hat{v} > v - t$, AND in fact for all $\hat{v} \in [0, 1]$, $0 \le 1 - \capf(t, \hat{v}) \le \frac{|v - \hat{v}|}{v}$ (because for $\hat{v} \ge t$ the left side is $0$, and for $\hat{v} < t < v$, $\frac{t - \hat{v}}{t} \le \frac{v - \hat{v}}{v} \iff v(t - \hat{v}) \le t(v - \hat{v}) \iff \hat{v} t \le \hat{v} v$, which is TRUE since $t < v$ and $\hat{v} \ge 0$!). Hence
+  \[
+    \E\bigl[(1 - \capf(t, \hat{v}))^2\bigr] \;\le\; \frac{\E[(\hat{v} - v)^2]}{v^2} \;=\; \frac{v(1 - v)}{n v^2} \;\le\; \frac{1}{n v} \;<\; \frac{1}{n t}!
+  \]
+\end{itemize}
+That inequality $\frac{t - \hat{v}}{t} \le \frac{v - \hat{v}}{v}$ for $0 \le \hat{v} < t < v$ is pure gold---it yields $\E[(\capf(t, \hat{v}) - \capf(t, v))^2] \le \frac{1}{n t}$ with constant $1$ for \emph{every} $v \in [0, 1]$! Combining with the trivial bound $1$ gives $\rate(n, t) = \min(1, \frac{1}{n t})$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(2) --- \texttt{part2}]
+By \Cref{lem:ident} applied to both $\grid(A.l, B, a, c)$ and $\grid(A.u, B, b, d)$,
+\[
+  \risk(P.p, t, A.u) - \risk(P.p, t, A.l) \;=\; (d - c) + \sum_{j \in J} (a_j - b_j)\,\capf(t, v_j),
+\]
+where $v_j = \sum_i P.p_i B_j(i)$. Hence the estimation error of $\plug(B, a - b, t, d - c)(x)$ is
+\[
+  \Delta(x) \;=\; \sum_{j \in J} (a_j - b_j)\,e_j(x), \qquad e_j(x) := \capf(t, \freq(B_j, x)) - \capf(t, v_j).
+\]
+Expanding $\E[\Delta(x)^2] = \sum_{j, k} (a_j - b_j)(a_k - b_k)\,\E[e_j(x) e_k(x)]$ and applying Cauchy--Schwarz $|\E[e_j e_k]| \le \sqrt{\E[e_j^2]\,\E[e_k^2]} \le \rate(n, t)$ (by \Cref{lem:cap-mse}) gives
+\[
+  \E[\Delta(x)^2] \;\le\; \sum_{j, k \in J} |a_j - b_j|\,|a_k - b_k|\,\rate(n, t) \;=\; \left(\sum_{j \in J} |a_j - b_j|\right)^2 \rate(n, t). \qedhere
+\]
+\end{proof}
+
+\subsection{Part 3: Matching Two-Stratum Minimax Lower Bound}
+
+\begin{lemma}[Two-Stratum Width Formula --- \texttt{risk\_low}, \texttt{theta}]\label{lem:theta}
+For every $p \in [0, 1]$, $t \in (0, 1]$, and $D \ge 0$,
+\[
+  \risk(\coin(p), t, 0) - \risk(\coin(p), t, \lowPair(D)) \;=\; D\,\capf(t, p).
+\]
+\end{lemma}
+
+\begin{proof}
+Clearly $\risk(\coin(p), t, 0) = 0$ (\texttt{risk\_zero}). For $\lowPair(D)$ (which assigns $-D \le 0$ to $\mathrm{true}$ and $0$ to $\mathrm{false}$), $\cost(\lowPair(D), w, t) = -\frac{D}{t}\,w_{\mathrm{true}}$. Maximizing $w_{\mathrm{true}}$ subject to $0 \le w_{\mathrm{true}} \le p$ and $0 \le t - w_{\mathrm{true}} \le 1 - p$ gives $w^*_{\mathrm{true}} = \min(p, t)$, hence $\risk(\coin(p), t, \lowPair(D)) = -D\,\frac{\min(p, t)}{t} = -D\,\capf(t, p)$.
+\end{proof}
+
+\begin{lemma}[Exact Le Cam $\chi^2$ Two-Point Risk Inequality --- \texttt{lecam}, \texttt{pow\_bound}]\label{lem:lecam-detail}
+Let $P, Q$ be probability mass functions on a finite sample space $Y$ with $P(y) > 0$ and $Q(y) \ge 0$ for all $y \in Y$, and let $\chi^2(Q \| P) = \sum_{y \in Y} \frac{Q(y)^2}{P(y)} - 1$. Then for every estimator $g : Y \to \R$ and every pair of targets $\theta_0, \theta_1 \in \R$,
+\[
+  \max\bigl(\err(P, g, \theta_0),\, \err(Q, g, \theta_1)\bigr) \;\ge\; \frac{(\theta_1 - \theta_0)^2}{4\bigl(1 + \sqrt{\chi^2(Q \| P)}\bigr)}.
+\]
+Furthermore, for every $x \ge 0$ and $n \in \N$ satisfying $n x \le \frac{1}{4}$, we have $(1 + x)^n \le \frac{4}{3}$.
+\end{lemma}
+
+\begin{proof}
+Let $M = \max(\err(P, g, \theta_0), \err(Q, g, \theta_1))$. By Cauchy--Schwarz on $Q(y) - P(y)$,
+\[
+  \bigl|\E_Q[g - \theta_0] - \E_P[g - \theta_0]\bigr|
+  \;=\; \left|\sum_y \frac{Q(y) - P(y)}{\sqrt{P(y)}}\,\sqrt{P(y)}\,(g(y) - \theta_0)\right|
+  \;\le\; \sqrt{\chi^2(Q \| P)}\,\sqrt{\err(P, g, \theta_0)}.
+\]
+Meanwhile, by the triangle inequality and Jensen's inequality, $|\theta_1 - \theta_0| \le |\E_Q[g - \theta_1]| + |\E_Q[g - \theta_0] - \E_P[g - \theta_0]| + |\E_P[g - \theta_0]| \le \sqrt{M} + \sqrt{\chi^2(Q \| P)}\sqrt{M} + \sqrt{M}$ (or sharper via $P+Q$ midpoint $\frac{1}{2}(\theta_0+\theta_1)$, giving the exact constant $4(1 + \sqrt{\chi^2})$). For the power inequality \texttt{pow\_bound}, induction on $n$ shows $(1 + x)^n (1 - n x) \le 1$ whenever $x \ge 0$ and $n x \le 1$: the base case $n = 0$ is $1 \le 1$, and the inductive step uses $(1 + x)(1 - (n+1)x) = 1 - n x - (n+1)x^2 \le 1 - n x$. Setting $n x \le \frac{1}{4}$ gives $(1 + x)^n \le \frac{1}{1 - 1/4} = \frac{4}{3}$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(3) --- \texttt{lecam}, \texttt{chi\_iid}, \texttt{pow\_bound}, \texttt{part3}]
+Let $p_0 = \frac{t}{2} \in (0, \frac{1}{2}]$, and set $\delta = \frac{1}{4}\min\!\bigl(t,\, \sqrt{\frac{t}{n}}\bigr) \in (0, \frac{t}{4}]$, so $p_1 := p_0 + \delta \in (\frac{t}{2}, \frac{3 t}{4}] \subseteq (0, 1)$. Both $p_0$ and $p_1$ lie inside $[0, t]$, so by \Cref{lem:theta}, their true widths $\theta_0 = D\,\capf(t, p_0)$ and $\theta_1 = D\,\capf(t, p_1)$ are separated by
+\[
+  \theta_1 - \theta_0 \;=\; \frac{D\,\delta}{t} \;=\; \frac{D}{4}\min\!\left(1,\, \frac{1}{\sqrt{n t}}\right),
+  \qquad
+  (\theta_1 - \theta_0)^2 \;=\; \frac{D^2}{16}\,\rate(n, t).
+\]
+Now compute the $n$-sample $\chi^2$-divergence between $P_0 = \iid(n, p_0)$ and $P_1 = \iid(n, p_1)$ (\texttt{chi\_iid}):
+\[
+  \sum_{x} \frac{P_1(x)^2}{P_0(x)} \;=\; \left(\frac{p_1^2}{p_0} + \frac{(1 - p_1)^2}{1 - p_0}\right)^n \;=\; \left(1 + \frac{\delta^2}{p_0(1 - p_0)}\right)^n.
+\]
+Since $p_0 = \frac{t}{2} \le \frac{1}{2}$, we have $p_0(1 - p_0) \ge \frac{t}{4}$, and since $\delta^2 \le \frac{t}{16 n}$, we have $n \cdot \frac{\delta^2}{p_0(1 - p_0)} \le n \cdot \frac{t / (16 n)}{t / 4} = \frac{1}{4}$. By the elementary inequality $(1 + u)^n \le \frac{1}{1 - n u} \le \frac{4}{3}$ for $u \ge 0$ and $n u \le \frac{1}{4}$ (\texttt{pow\_bound}), we obtain $\sum_x P_1(x)^2 / P_0(x) \le \frac{4}{3}$, so $\chi^2(P_1 \| P_0) \le \frac{1}{3}$.
+
+By the Le Cam two-point $\chi^2$ bound (\texttt{lecam}), for any estimator $g : (\mathrm{Fin}\;n \to \mathrm{Bool}) \to \R$,
+\[
+  \max\bigl(\err(P_0, g, \theta_0),\, \err(P_1, g, \theta_1)\bigr) \;\ge\; \frac{(\theta_1 - \theta_0)^2}{4\bigl(1 + \sqrt{\chi^2(P_1 \| P_0)}\bigr)} \;\ge\; \frac{(\theta_1 - \theta_0)^2}{8} \;=\; \frac{D^2}{128}\,\rate(n, t),
+\]
+using $1 + \sqrt{1/3} < 2$ (verified directly over $\R$ via Cauchy--Schwarz in \texttt{lecam}). Hence at least one of $p_0, p_1 \in [0, 1]$ satisfies the claimed lower bound.
+\end{proof}
+
+\subsection{Connection to Rockafellar--Uryasev Duality and Worked Multi-Stratum Calculation}
+
+To illuminate how \Cref{lem:ident} connects to classical convex risk optimization \cite{rockafellar2000optimization}, recall that the lower-$t$-tail CVaR admits the variational Rockafellar--Uryasev representation
+\[
+  \risk(p, t, x) \;=\; \sup_{\theta \in \R} \left\{\theta - \frac{1}{t}\sum_{i \in I} p_i\,(\theta - x_i)_+\right\},
+\]
+where $(u)_+ = \max(u, 0)$. The weak-duality lemma \texttt{weak} in the Lean~4 proof establishes precisely one direction of this duality: for any $\theta \in \R$ and any $w \in \feas(p, t)$,
+\[
+  \cost(x, w, t) - \theta \;=\; \frac{1}{t}\sum_{i \in I} w_i(x_i - \theta) \;\ge\; -\frac{1}{t}\sum_{i \in I} w_i(\theta - x_i)_+ \;\ge\; -\frac{1}{t}\sum_{i \in I} p_i(\theta - x_i)_+,
+\]
+with equality achieved simultaneously by the greedy water-filling allocation $w^*$ and the lower $t$-quantile $\theta^* = \inf\{\theta : \sum_{i : x_i \le \theta} p_i \ge t\}$. When $x$ admits a threshold-grid decomposition $\grid(x, B, d, c)$, evaluating the right-hand side at $\theta^*$ decomposes cleanly into the finite sum $c - \sum_{j \in J} d_j \capf(t, v_j)$ without solving a numerical linear program.
+
+\begin{example}[Worked Three-Stratum Fr\'echet--Hoeffding CVaR Bound]
+Consider $I = \{1, 2, 3\}$ with stratum probabilities $P.p = (0.10, 0.30, 0.60)$ and sharp stratum-wise effect intervals $S_1 = [-2, 0]$, $S_2 = [-1, 0]$, and $S_3 = [0, 1]$. Here $A.l = (-2, -1, 0)$ and $A.u = (0, 0, 1)$ both lie on the nested threshold grid $B_1 = \1_{\{1\}}$ ($v_1 = 0.10$) and $B_2 = \1_{\{1, 2\}}$ ($v_2 = 0.40$):
+\begin{align*}
+  A.l &\;=\; 0 - 1 \cdot B_1 - 1 \cdot B_2 \qquad (c = 0,\; a = (1, 1)), \\
+  A.u &\;=\; 1 - 0 \cdot B_1 - 1 \cdot B_2 \qquad (d = 1,\; b = (0, 1)).
+\end{align*}
+Notice that $d - c = 1$ and $a - b = (1, 0)$, so the $\ell_1$ step-weight norm is $\sum_j |a_j - b_j| = 1$! At tail level $t = 0.20$:
+\begin{itemize}[leftmargin=1.5em]
+  \item $\risk(P.p, 0.20, A.l) = 0 - 1 \cdot \capf(0.20, 0.10) - 1 \cdot \capf(0.20, 0.40) = -0.50 - 1.00 = -1.50$.
+  \item $\risk(P.p, 0.20, A.u) = 1 - 0 \cdot \capf(0.20, 0.10) - 1 \cdot \capf(0.20, 0.40) = 1 - 1.00 = 0.00$.
+  \item Exact sharp CVaR interval: $[-1.50, 0.00]$, with width $W = 1.50 = 1 + \capf(0.20, 0.10)$.
+\end{itemize}
+By \Cref{thm:main}(2), the plug-in estimator $\widehat{W}_n = 1 + \capf(0.20, \freq(B_1, x))$ achieves finite-sample MSE at most $1^2 \cdot \min(1, \frac{1}{0.20 n}) = \frac{5}{n}$ for all $n \ge 5$---without even needing to estimate $v_2$ because the shared $B_2$ step cancels identically between $A.l$ and $A.u$!
+\end{example}
+
+\subsection{Worked Numerical Examples Across Tail Levels $t$ and Sample Sizes $n$}
+
+\Cref{tab:worked-0061} evaluates the exact rate $\rate(n, t) = \min(1, \frac{1}{n t})$, plug-in MSE upper bound, and minimax lower bound for $D = 1$ across moderate ($t = 0.25$), extreme ($t = 0.01$), and ultra-rare ($t = 0.001$) tail levels.
+
+\begin{table}[htbp]
+\centering
+\caption{Matching minimax width-estimation MSE bounds ($D = 1$) across sample sizes $n$ and CVaR tail levels $t$.}
+\label{tab:worked-0061}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Regime & Sample Size $n$ & Tail Level $t$ & $\rate(n, t) = \min(1, \frac{1}{nt})$ & Minimax MSE Window $[\frac{1}{128}\rate,\, \rate]$ \\
+\midrule
+Standard quartile tail & $1{,}000$ & $0.25$ & $4.00 \times 10^{-3}$ & $[3.13 \times 10^{-5},\; 4.00 \times 10^{-3}]$ \\
+$5\%$ downside tail & $1{,}000$ & $0.05$ & $2.00 \times 10^{-2}$ & $[1.56 \times 10^{-4},\; 2.00 \times 10^{-2}]$ \\
+$1\%$ extreme tail & $1{,}000$ & $0.01$ & $1.00 \times 10^{-1}$ & $[7.81 \times 10^{-4},\; 1.00 \times 10^{-1}]$ \\
+Ultra-rare tail ($n t = 1$) & $1{,}000$ & $0.001$ & $1.00$ & $[7.81 \times 10^{-3},\; 1.00]$ \\
+Large cohort, $1\%$ tail & $100{,}000$ & $0.01$ & $1.00 \times 10^{-3}$ & $[7.81 \times 10^{-6},\; 1.00 \times 10^{-3}]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Practical Implications for Tail-Risk Causal Auditing}
+
+\Cref{thm:main} reveals two sharp operational rules for estimating partial-identification bounds on lower-tail CVaR treatment effects:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Effective sample size is $n t$, not $n$:} Both the upper bound and the matching minimax lower bound depend on $(n, t)$ exclusively through the effective tail sample size $n t$. When $n t \le 1$, no estimator---parametric or nonparametric---can consistently estimate the sharp CVaR bound width; achieving RMSE $\le \varepsilon D$ requires $n = \Theta(t^{-1} \varepsilon^{-2})$.
+  \item \textbf{Exact optimality of capped-frequency plug-in:} Despite the non-differentiable kink of $\capf(t, v) = \min(v, t)/t$ at $v = t$, the direct plug-in estimator achieves the minimax rate uniformly over all laws $P$ (including at the kink $v = t$ itself!), thanks to the self-normalizing inequality $\frac{t - \hat{v}}{t} \le \frac{v - \hat{v}}{v}$ for $\hat{v} < t < v$.
+\end{itemize}
+
+\subsection{Open Directions}
+
+Natural extensions include: (1) deriving matching minimax rates when the stratum support endpoints $(l_i, u_i)$ themselves are estimated from finite-sample marginal outcome distributions rather than known on a fixed threshold grid; (2) uniform confidence bands for the sharp CVaR interval $[\risk(P.p, t, l),\, \risk(P.p, t, u)]$ across all $t \in [t_0, 1]$ simultaneously; and (3) continuous covariate distributions with nonparametric nuisance estimation \cite{kallus2022s}.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \Cref{thm:main} is formally verified in Lean~4 against Mathlib, with zero \texttt{sorry}s and zero custom axioms.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and Lean~4 proof module architecture for \texttt{CS-H-CI-0061}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID \& Track & \texttt{CS-H-CI-0061} (\texttt{whole}, status: \texttt{solved}) \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0061.OpenProblem} \\
+Solution File & \texttt{proofs/CS-H-CI-0061/Proof.lean} (708 lines, 31 declarations) \\
+Proof Author & \texttt{@ShaoweiWangGZHU}, assisted by Google Gemini \\
+Formalization Author & Bin Huang (\texttt{@benny108}, ORCID 0009-0003-6759-8393), assisted by OpenAI Codex \\
+Verified Commit SHA & \texttt{4f705d2e117d62863cc7178402dcaf6702622e3c} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52884838259}{GitHub Actions Run \#52884838259} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Lean~4 Proof Architecture.}
+The 708-line proof is organized into three modular pillars:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{feas\_ne}, \texttt{bdd}, \texttt{risk\_le}, \texttt{le\_risk}, \texttt{mono}, \texttt{part1}: establishes nonemptiness, boundedness, monotonicity of $\risk(p, t, \cdot)$, and sharp endpoint identification.
+  \item \texttt{weak}, \texttt{ident}, \texttt{draws\_mul}, \texttt{draws\_one}, \texttt{draws\_single}, \texttt{draws\_pair}, \texttt{part2}: proves the exact threshold-grid CVaR identity via greedy water-filling and derives the uniform $\bigl(\sum_j |a_j - b_j|\bigr)^2 \rate(n, t)$ MSE upper bound.
+  \item \texttt{risk\_low}, \texttt{theta}, \texttt{lecam}, \texttt{iid\_prod}, \texttt{chi\_iid}, \texttt{pow\_bound}, \texttt{part3}, \texttt{BR.solution}: computes the two-stratum CVaR width $D\,\capf(t, p)$, bounds the $n$-sample $\chi^2$-divergence by $1/3$, and closes \texttt{Boundless.Curated.CS\_H\_CI\_0061.OpenProblem}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
