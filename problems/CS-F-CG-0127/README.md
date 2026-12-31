@@ -16,5 +16,5 @@ From the source abstract (arXiv:2612.08410):
 
 ## Sources
 
-- Vincent Despré, Dorian Perrot, and Marc Pouget (2026), *Refining circle patterns in the complex projective plane* ([arXiv:2612.08410](https://arxiv.org/abs/2612.08410)), Abstract and Section 5.3.
-- Jean-Marc Schlenker and Andrew Yarmola (2018), *Flip-graph connectedness for constant curvature surfaces with punctures* ([arXiv:1806.05254](https://arxiv.org/abs/1806.05254)).
+- Vincent Despré, Dorian Perrot, and Marc Pouget (2026), *Delaunay flips and refinement for complex projective structures on surfaces* ([arXiv:2612.08410](https://arxiv.org/abs/2612.08410)), Abstract and Section 5.3.
+- Jean-Marc Schlenker and Andrew Yarmola (2018), *Properness for circle packings and Delaunay circle patterns on complex projective structures* ([arXiv:1806.05254](https://arxiv.org/abs/1806.05254)).
