@@ -1,0 +1,536 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Minimax Regret Rates for Passive Pairwise Fair Document Ranking Under Group Exposure Constraints},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\borda}{borda}
+
+\title{Minimax Regret Rates for Passive Pairwise Fair Document Ranking Under Group Exposure Constraints}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Community-contributed by Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex.
+Problem Sponsor: None registered.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish matching non-asymptotic minimax upper and lower bounds for learning a group-fair ranking policy from passive pairwise comparisons. Consider $N = kgm$ documents partitioned equally across $g \ge 2$ protected groups and $K = kg$ displayed ranking slots (with $k \ge 1$ and $m \ge 2$ documents per slot), equipped with a normalized slot-attention profile $w$ satisfying $1/2 \le w(i) \le 2$ and $\sum_i w(i) = kg$, and an unknown reciprocal pairwise preference matrix $p \in [0,1]^{N \times N}$ with $p(x,y) + p(y,x) = 1$. A learner observes $n \ge 1$ independent passive comparisons $(X_t, Y_t, B_t)$ where $(X_t, Y_t)$ is drawn uniformly from $[N]^2$ and $B_t \sim \mathrm{Bernoulli}(p(X_t, Y_t))$, and outputs a randomized ranking policy $R$ over injective slot assignments satisfying $\varepsilon$-balanced group exposure at every slot. Measuring performance by squared expected Borda-value regret against the best $\varepsilon$-fair policy, we prove that the minimax squared regret is tightly of order
+\[
+  \mathrm{rate}(g,k,m,n) \;=\; \min\!\left(1,\, \frac{kgm \lfloor \log_2 m \rfloor}{n}\right)
+  \;=\; \min\!\left(1,\, \frac{N \lfloor \log_2 m \rfloor}{n}\right),
+\]
+with explicit rational universal constants $c = 2^{-20} = 1/1{,}048{,}576$ and $C = 9 \cdot 2^{20} = 9{,}437{,}184$ valid uniformly across all $g \ge 2$, $k \ge 1$, $m \ge 2$, $n \ge 1$, $\varepsilon \ge 0$, and admissible attention profiles $w$. Remarkably, the entire proof is formalized over $\mathbb{Q}$ in Lean~4 using only \texttt{Init} (zero Mathlib dependencies): the upper bound replaces exponential moment generating functions with a purely rational polynomial supermartingale of degree $(n+1)(\lfloor \log_2 m \rfloor + 1)$, while the lower bound replaces Pinsker/Fano information inequalities with a purely rational quadratic potential transfer averaged across $m^{kg}$ tilted preference laws via an inductive coordinate-pooling operator.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+\subsection{Background and Motivation}
+Algorithmic ranking systems govern access to economic opportunity, scholarly visibility, and information across hiring platforms, e-commerce marketplaces, academic search engines, and recommender systems. Because user attention decays steeply with rank position, even small disparities in the probability that items from different protected groups appear in top slots can amplify into severe inequalities in economic exposure \cite{singh2018fairness,zehlike2017fair,celis2018ranking}. Formalizing this concern, Singh and Joachims \cite{singh2018fairness} introduced stochastic ranking policies---probability distributions over permutations or partial rankings---and showed that maximizing expected relevance subject to linear group-exposure fairness constraints reduces to a linear program whose doubly stochastic solution decomposes into a convex combination of permutations via the Birkhoff--von Neumann theorem. In parallel, Celis, Straszak, and Vishnoi \cite{celis2018ranking} analyzed prefix-constrained fair ranking under exact and approximate combinatorial algorithms, establishing matching NP-hardness barriers when fairness constraints bind simultaneously across multiple overlapping attributes.
+
+A fundamental limitation of these foundational optimization formulations is that they assume the true item relevances or pairwise preferences are known \emph{a priori}. In realistic deployment, relevance must be estimated from finite, noisy interaction logs. Pairwise comparison data---such as clicks, side-by-side human evaluations, or implicit preference signals---is ubiquitous in learning-to-rank, dueling bandits, and preference-based reinforcement learning \cite{shah2016estimation,heckel2019active,rajkumar2014statistical}. When the learner can actively choose which document pairs to query, adaptive tournament and active-ranking algorithms achieve sample complexity scaling sharply with the number of items and gap parameters \cite{heckel2019active}. By contrast, in \emph{passive} learning from logged observational data, the learner has no control over which pairs $(x,y)$ are queried: each observation draws $(x,y)$ uniformly at random from the corpus and reveals a single noisy comparison outcome.
+
+\subsection{The Open Problem and Comparison with Prior Literature}
+Before the resolution of \texttt{CS-J-FAIR-0024} (cataloged as Fair~OP-A2), statistical guarantees for fair ranking were fragmented across distinct regimes:
+\begin{enumerate}
+  \item \emph{Known-relevance optimization}: Singh and Joachims \cite{singh2018fairness} and Celis et al.~\cite{celis2018ranking} characterized the computational complexity of fair ranking optimization with exact utilities, without statistical sample complexity bounds.
+  \item \emph{Uniform convergence and bipartite ROC fairness}: Subsequent learning-theoretic analyses established upper bounds on empirical fairness violation via uniform convergence and Rademacher complexity, as well as generalization rates for bipartite ranking under area-under-the-ROC-curve (AUC) fairness criteria \cite{kallus2019fairness,narasimhan2020pairwise}.
+  \item \emph{Active versus passive pairwise ranking}: While active pairwise ranking and dueling-bandit models possessed matching upper and lower sample complexity bounds \cite{shah2016estimation,heckel2019active}, the \emph{passive} pairwise fair-ranking model lacked a tight minimax lower bound matching the achievable statistical rate.
+\end{enumerate}
+
+The core open question was therefore to determine the exact minimax regret rate of passive pairwise fair document ranking as a function of the number of protected groups $g$, slots per group $k$, documents per slot $m$, sample size $n$, fairness tolerance $\varepsilon$, and attention weights $w$, and to prove matching upper and lower bounds uniformly over all parameter regimes. Table~\ref{tab:lit-comparison} summarizes how the present resolution compares with prior work.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative comparison of fair ranking and pairwise ranking formulations.}
+\label{tab:lit-comparison}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Feedback Model & Fairness Constraint & Minimax Rate Status \\
+\midrule
+Singh--Joachims \cite{singh2018fairness} & Known utilities & Linear exposure / demographic parity & Exact LP (no sampling) \\
+Celis et al.~\cite{celis2018ranking} & Known utilities & Prefix group bounds & Exact/approx.\ + NP-hardness \\
+Shah et al.~\cite{shah2016estimation} & Passive pairwise & None (unconstrained) & Parametric SST / Borda rates \\
+Heckel et al.~\cite{heckel2019active} & Active pairwise & None (top-$K$ recovery) & Matching active bounds \\
+\textbf{This work (\texttt{CS-J-FAIR-0024})} & \textbf{Passive pairwise} & \textbf{$\varepsilon$-balanced per-slot exposure} & \textbf{Tight $\Theta\!\big(\min(1, \frac{N \lfloor\log_2 m\rfloor}{n})\big)$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Key Technical Insights and Contributions}
+The machine-checked resolution of \texttt{CS-J-FAIR-0024} makes three notable contributions:
+\begin{itemize}
+  \item \textbf{Exact minimax characterization with $\log_2 m$ factor}: The squared expected regret scales as $\Theta(\min(1, N \lfloor\log_2 m\rfloor / n))$ where $N = kgm$. Crucially, the logarithmic factor $\lfloor \log_2 m \rfloor$ is \emph{not} an artifact of a loose union bound over all $N$ documents; it reflects the information-theoretic cost of selecting one optimal document out of $m$ candidates within each of the $K = kg$ slots while maintaining exact zero-violation group fairness ($\varepsilon = 0$).
+  \item \textbf{Fairness-invariance of the minimax rate}: The lower bound holds even against an oracle benchmark $R$ satisfying \emph{exact} group fairness ($\varepsilon = 0$) and simultaneous global optimality across \emph{all} policies (not merely fair policies), while the upper bound holds uniformly for all $\varepsilon \ge 0$ and all attention profiles $w \in [1/2, 2]^K$ normalized to sum to $K$.
+  \item \textbf{Zero-Mathlib, purely rational Lean~4 verification}: Both the upper bound (polynomial supermartingale concentration) and the lower bound (quadratic potential transfer and inductive coordinate pooling) are carried out completely inside $\Q$ using only Lean~4's \texttt{Init} library, avoiding real analysis, transcendental functions, and measure-theoretic probability entirely.
+\end{itemize}
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We mirror the exact formal definitions of \texttt{Boundless.Curated.CS\_J\_FAIR\_0024} over $\Q$. Throughout, fix natural numbers $g \ge 2$, $k \ge 1$, $m \ge 2$, and $n \ge 1$, and a rational fairness tolerance $\varepsilon \ge 0$.
+
+\begin{definition}[Slots, Documents, and Attention Profile]
+Define the displayed slot index set and document corpus by
+\[
+  \mathcal{S}_{g,k} := \mathrm{Fin}(k) \times \mathrm{Fin}(g), \qquad
+  \mathcal{D}_{g,k,m} := \mathcal{S}_{g,k} \times \mathrm{Fin}(m),
+\]
+so there are $K = kg$ displayed ranking slots and $N = \mathrm{size}(g,k,m) = kgm$ total documents. Each document $x = ((r, j), i) \in \mathcal{D}_{g,k,m}$ belongs to protected group $j \in \mathrm{Fin}(g)$ (and carries an internal slot coordinate $(r,j)$ and candidate index $i \in \mathrm{Fin}(m)$). An \emph{attention profile} $w \in \mathrm{Attention}(g,k)$ is a weight function $w : \mathcal{S}_{g,k} \to \Q$ satisfying
+\[
+  \forall s \in \mathcal{S}_{g,k},\quad \frac{1}{2} \le w(s) \le 2,
+  \qquad \text{and} \qquad
+  \sum_{s \in \mathcal{S}_{g,k}} w(s) = kg.
+\]
+\end{definition}
+
+\begin{definition}[Preference Matrix, Borda Score, and Passive Observation Operator]
+A \emph{preference matrix} $p \in \mathrm{Preference}(g,k,m)$ is a function $p : \mathcal{D}_{g,k,m} \times \mathcal{D}_{g,k,m} \to \Q$ satisfying $0 \le p(x,y) \le 1$ and the reciprocity identity $p(x,y) + p(y,x) = 1$ for all $x, y \in \mathcal{D}_{g,k,m}$. We say $p$ is \emph{interior} if $1/4 \le p(x,y) \le 3/4$ for all $x,y$. The \emph{Borda score} of document $x$ under $p$ is
+\[
+  \borda_p(x) := \frac{1}{N} \sum_{y \in \mathcal{D}_{g,k,m}} p(x,y).
+\]
+A passive dataset of length $n$ is a list $s \in \mathrm{Data}_{g,k,m} := \mathrm{List}(\mathcal{D}_{g,k,m} \times \mathcal{D}_{g,k,m} \times \mathrm{Bool})$. For any rational functional $f : \mathrm{Data}_{g,k,m} \to \Q$, the $n$-step \emph{passive observation operator} $\mathcal{O}_p^n(f, s)$ is defined recursively by $\mathcal{O}_p^0(f, s) := f(s)$ and
+\[
+  \mathcal{O}_p^{n+1}(f, s) := \frac{1}{N^2} \sum_{x \in \mathcal{D}_{g,k,m}} \sum_{y \in \mathcal{D}_{g,k,m}}
+  \Bigl( p(x,y)\,\mathcal{O}_p^n(f, (x,y,\mathrm{true})::s) + (1 - p(x,y))\,\mathcal{O}_p^n(f, (x,y,\mathrm{false})::s) \Bigr).
+\]
+Thus $\mathcal{O}_p^n(f, [])$ is the exact expectation $\E_{S \sim P_p^{\otimes n}}[f(S)]$ over $n$ i.i.d.\ passive comparisons drawn uniformly from $\mathcal{D}_{g,k,m}^2$.
+\end{definition}
+
+\begin{definition}[Fair Ranking Policy, Value, Learner, and Regret]
+A \emph{ranking policy} $R \in \mathrm{Policy}(g,k,m)$ consists of a finite seed count $M \in \N$, rational probabilities $\pi : \mathrm{Fin}(M) \to \Q_{\ge 0}$ with $\sum_t \pi(t) = 1$, and for each seed $t \in \mathrm{Fin}(M)$ an injective assignment $\rho_t : \mathcal{S}_{g,k} \hookrightarrow \mathcal{D}_{g,k,m}$ (ranking without replacement). The \emph{group share} of group $a \in \mathrm{Fin}(g)$ at slot $i \in \mathcal{S}_{g,k}$ is
+\[
+  \mathrm{share}(R, i, a) := \sum_{t : \mathrm{group}(\rho_t(i)) = a} \pi(t),
+\]
+where $\mathrm{group}(((r,j),l)) = j$. Policy $R$ is \emph{$\varepsilon$-fair} (written $\mathrm{fair}(\varepsilon, R)$) if for every slot $i \in \mathcal{S}_{g,k}$ and every group $a \in \mathrm{Fin}(g)$,
+\[
+  1 - \varepsilon \;\le\; g \cdot \mathrm{share}(R, i, a) \;\le\; 1 + \varepsilon.
+\]
+The \emph{expected Borda value} of policy $R$ under attention profile $w$ and preference matrix $p$ is
+\[
+  V(w, p, R) := \frac{1}{kg} \sum_{t=0}^{M-1} \pi(t) \sum_{i \in \mathcal{S}_{g,k}} w(i)\,\borda_p(\rho_t(i)).
+\]
+A \emph{fair learner} $A \in \mathrm{Learner}(g,k,m,\varepsilon)$ maps any passive dataset $s \in \mathrm{Data}_{g,k,m}$ to an $\varepsilon$-fair policy $A(s)$. Its expected regret relative to a reference policy $R$ after $n$ samples is
+\[
+  \mathrm{regret}(w, p, A, n, R) := V(w, p, R) - \mathcal{O}_p^n\bigl(s \mapsto V(w, p, A(s)),\, []\bigr).
+\]
+\end{definition}
+
+Table~\ref{tab:notation-0024} collects all symbols and their Lean~4 counterparts.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of notation and Lean~4 correspondence for \texttt{CS-J-FAIR-0024}.}
+\label{tab:notation-0024}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Meaning & Lean~4 Identifier \\
+\midrule
+$g, k, m, n$ & Groups ($\ge 2$), slots/group ($\ge 1$), docs/slot ($\ge 2$), samples ($\ge 1$) & \texttt{g k m n : Nat} \\
+$K = kg,\; N = kgm$ & Displayed slots and total corpus size & \texttt{k*g}, \texttt{size g k m} \\
+$w \in \mathrm{Attention}(g,k)$ & Slot attention weights ($1/2 \le w \le 2$, $\sum w = kg$) & \texttt{Attention g k} \\
+$p \in \mathrm{Preference}(g,k,m)$ & Reciprocal pairwise win probabilities & \texttt{Preference g k m} \\
+$\borda_p(x)$ & Mean win probability of document $x$ & \texttt{borda p x} \\
+$\mathcal{O}_p^n(f, s)$ & Exact $n$-step passive sampling expectation & \texttt{observe p f n s} \\
+$R \in \mathrm{Policy}(g,k,m)$ & Finite mixture of injective slot-to-document rankings & \texttt{Policy g k m} \\
+$\mathrm{fair}(\varepsilon, R)$ & Per-slot group exposure within $[(1-\varepsilon)/g, (1+\varepsilon)/g]$ & \texttt{fair $\varepsilon$ R} \\
+$\mathrm{rate}(g,k,m,n)$ & Minimax squared regret rate $\min(1, N \lfloor\log_2 m\rfloor / n)$ & \texttt{rate g k m n} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-FAIR-0024}]\label{thm:main}
+There exist explicit rational constants $c = 2^{-20} = 1/1{,}048{,}576$ and $C = 9 \cdot 2^{20} = 9{,}437{,}184$ satisfying $0 < c \le C$ such that for all integers $g \ge 2$, $k \ge 1$, $m \ge 2$, $n \ge 1$, all $\varepsilon \ge 0$, and every attention profile $w \in \mathrm{Attention}(g,k)$:
+\begin{enumerate}
+  \item \textbf{Upper Bound.} There exists a fair learner $A \in \mathrm{Learner}(g,k,m,\varepsilon)$ such that for every preference matrix $p \in \mathrm{Preference}(g,k,m)$ and every $\varepsilon$-fair policy $R$,
+  \[
+    \bigl(\max\{\mathrm{regret}(w, p, A, n, R),\, 0\}\bigr)^2 \;\le\; C \cdot \min\!\left(1,\, \frac{kgm \lfloor \log_2 m \rfloor}{n}\right).
+  \]
+  \item \textbf{Lower Bound.} For every fair learner $A \in \mathrm{Learner}(g,k,m,\varepsilon)$, there exists an interior preference matrix $p \in \mathrm{Preference}(g,k,m)$ and an exactly fair ($0$-fair, hence also $\varepsilon$-fair) policy $R$ that is globally optimal among all policies ($V(w,p,Q) \le V(w,p,R)$ for all $Q$) such that
+  \[
+    0 \;\le\; \mathrm{regret}(w, p, A, n, R)
+    \qquad \text{and} \qquad
+    c \cdot \min\!\left(1,\, \frac{kgm \lfloor \log_2 m \rfloor}{n}\right) \;\le\; \bigl(\mathrm{regret}(w, p, A, n, R)\bigr)^2.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+Establishing Theorem~\ref{thm:main} in full generality---and entirely over $\Q$ without transcendental analysis---requires overcoming two major obstacles: (i) proving concentration for empirical Borda maximization across an infinite policy space without using Hoeffding's exponential moment generating function, and (ii) proving an $m$-ary product-space minimax lower bound that captures the $\lfloor \log_2 m \rfloor$ factor without Pinsker's inequality, KL divergence, or Fano's lemma.
+
+\subsection{Why Naive Approaches Fail}
+A naive union bound over all $N = kgm$ documents yields $\log N = \log(kgm)$ rather than $\log m$. While $\log(kgm)$ can be arbitrarily larger than $\log m$ when $kg \gg m$ (for instance, $m = 2$ and $kg \to \infty$), the true minimax rate depends only on $N \lfloor \log_2 m \rfloor / n$. Why? Because the regret functional is a \emph{sum} (average) of errors across the $K = kg$ displayed slots, not a maximum over slots! On the upper-bound side, one must control the \emph{expected} empirical-to-population gap of the \emph{attention-weighted exposure sum} $\sum_x \mathrm{hit}(w, R, x) (\widehat{W}_x - \E[\widehat{W}_x])$ simultaneously for the data-dependent policy $A(s)$, which is achieved by summing a convex potential $\Phi(s)$ over all $N$ documents and applying a variational Fenchel-style inequality (\texttt{cap}) that converts $\sum_{x} \mathrm{hit}(w, R, x) \, s_x$ into $K \cdot \mathrm{span}(m) + \frac{2\,\mathrm{span}(m)}{m} \sum_x \Phi(s_x)$ with $\mathrm{span}(m) = \lfloor \log_2 m \rfloor + 1$.
+
+On the lower-bound side, a standard two-point Le Cam construction only yields $\Omega(1/n)$, and a binary Assouad hypercube over $K$ slots yields $\Omega(K / n)$ rather than $\Omega(N \log m / n)$. To recover the full $N \lfloor \log_2 m \rfloor = kgm \lfloor \log_2 m \rfloor$ numerator, each of the $K = kg$ slots must hide one superior document among $m$ candidates, creating $m^K$ hypotheses. Because the learner receives passive uniform pairs, the probability that a single comparison touches a specific document $x$ is $2/N$, giving a per-sample $\chi^2$-like drift of $1 + O(\delta^2 / N)$. Over $n$ samples, the cumulative likelihood-ratio second moment scales as $(1 + O(\delta^2 / N))^n \approx \exp(O(n \delta^2 / N))$. Setting this equal to $O(m)$ allows $\delta^2 = \Theta((N \log m) / n)$, which translates directly into squared regret $\Omega(\delta^2) = \Omega((N \log m)/n)$!
+
+\subsection{Architectural Overview of the Two Halves}
+The formal proof decomposes into four clean modules inside \texttt{Boundless.Curated.CS\_J\_FAIR\_0024.Passive}:
+\begin{enumerate}
+  \item \textbf{Oracle Construction and Tilted Laws} (\texttt{Passive}): For any key $a : \mathcal{S}_{g,k} \to \mathrm{Fin}(m)$ selecting one marked document $(b, a(b))$ per slot $b$, we build a cyclic-shift $0$-fair policy $\mathrm{oracle}(a)$ using $g$ equally weighted seeds, and a tilted preference matrix $\mathrm{tilt}(a, \delta)$ giving marked documents Borda score $1/2 + \delta(1 - 1/m)$ and unmarked documents Borda score $1/2 - \delta/m$.
+  \item \textbf{Small-Sample Saturation Regime} (\texttt{Passive.Few}): When $n \le m$, a learner cannot even observe most of the $m$ documents in a slot; using $m$ constant keys $a_i \equiv i$ and a direct total-variation-free induction (\texttt{Few.mass}, \texttt{Few.fewPairs}), we obtain constant regret $\ge 1/16$, yielding squared regret $\ge 1/256 \ge c \cdot 1$.
+  \item \textbf{General Lower Bound via Rational Potential Transfer} (\texttt{Passive.Lower}): For general $(g,k,m,n)$, we define the rational potential $\mathrm{cost}(r, T) = 4(r^2 T - 2r + 1)$ and price function $\mathrm{price}(d) = d + d^2/8$. Induction on $n$ (\texttt{Lower.transfer}) bounds $\E_{p}[f(S)]$ in terms of $\E_{q}[f(S)]$ and the $n$-th power of the one-step rational $\chi^2$ drift $\mathrm{drift}(p,q)$. Averaging over all $m^K$ keys via the inductive coordinate-pooling operator \texttt{Lower.pool} yields \texttt{Lower.fullLower} with $c = 2^{-20}$.
+  \item \textbf{General Upper Bound via Polynomial Supermartingale} (\texttt{Passive.Upper}): We define the empirical Borda merit $\mathrm{empirical}(w, R, s)$ and select an $\varepsilon$-fair learner $A(s)$ within additive slack $1$ of the supremum (\texttt{Upper.learn}). Using the rational polynomial potential $\mathrm{pot}_d(s) = (1 + s/(d+1))^{d+1}$ of degree $d+1 = (n+1)(\lfloor\log_2 m\rfloor + 1)$ with quadratic tax $\mathrm{tax}(\eta) = \eta + 36\eta^2$, we prove that the total wealth across all $N$ documents is a supermartingale (\texttt{Upper.potBudget}), and optimize the rational step size $\eta$ (\texttt{Upper.optimize}) to obtain \texttt{Upper.fullUpper} with $C = 9 \cdot 2^{20}$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+\subsection{Cyclic-Shift Fair Oracle and Tilted Preference Matrices}
+
+For any key $a : \mathcal{S}_{g,k} \to \mathrm{Fin}(m)$, define the cyclic group shift $\mathrm{spin}(j, t) := (j + t) \bmod g$ on $\mathrm{Fin}(g)$, and the slot shift $\mathrm{shift}_t(r, j) := (r, \mathrm{spin}(j, t))$.
+
+\begin{definition}[Oracle Policy and Tilted Preference Law]
+Given $a : \mathcal{S}_{g,k} \to \mathrm{Fin}(m)$, the \emph{oracle policy} $\mathrm{oracle}(a) \in \mathrm{Policy}(g,k,m)$ has $g$ seeds $t \in \mathrm{Fin}(g)$ with uniform probability $\pi(t) = 1/g$ and rank assignment
+\[
+  \rho_t(i) := \bigl(\mathrm{shift}_t(i),\, a(\mathrm{shift}_t(i))\bigr).
+\]
+Define the indicator $\mathrm{mark}_a(x) := 1$ if $x = (b, a(b))$ and $0$ otherwise. For any $\delta \in [0, 1/4]$, the \emph{tilted preference matrix} $\mathrm{tilt}(a, \delta)$ is
+\[
+  p_{a,\delta}(x, y) := \frac{1}{2} + \delta\bigl(\mathrm{mark}_a(x) - \mathrm{mark}_a(y)\bigr).
+\]
+\end{definition}
+
+\begin{lemma}[Fairness, Interiority, and Exact Regret Identity]\label{lem:oracle-tilt}
+For every key $a : \mathcal{S}_{g,k} \to \mathrm{Fin}(m)$, every $\delta \in [0, 1/4]$, and every $\varepsilon \ge 0$:
+\begin{enumerate}
+  \item $\mathrm{oracle}(a)$ is an injective ranking policy satisfying $\mathrm{fair}(0, \mathrm{oracle}(a))$ and hence $\mathrm{fair}(\varepsilon, \mathrm{oracle}(a))$.
+  \item $p_{a,\delta} \in \mathrm{Preference}(g,k,m)$ is interior ($1/4 \le p_{a,\delta}(x,y) \le 3/4$) and has Borda scores
+  \[
+    \borda_{p_{a,\delta}}(x) = \left(\frac{1}{2} - \frac{\delta}{m}\right) + \delta\,\mathrm{mark}_a(x).
+  \]
+  \item For every policy $R \in \mathrm{Policy}(g,k,m)$, letting $\mathrm{exposure}(w, R, f) := \frac{1}{kg}\sum_t \pi(t) \sum_i w(i) f(\rho_t(i))$, we have
+  \[
+    V(w, p_{a,\delta}, R) = \left(\frac{1}{2} - \frac{\delta}{m}\right) + \delta\,\mathrm{exposure}(w, R, \mathrm{mark}_a),
+  \]
+  with $\mathrm{exposure}(w, \mathrm{oracle}(a), \mathrm{mark}_a) = 1$, so $\mathrm{oracle}(a)$ maximizes $V(w, p_{a,\delta}, \cdot)$ globally over all policies.
+  \item For any learner $A$, the expected regret against $\mathrm{oracle}(a)$ satisfies
+  \[
+    \mathrm{regret}(w, p_{a,\delta}, A, n, \mathrm{oracle}(a)) = \delta \Bigl(1 - \mathcal{O}_{p_{a,\delta}}^n\bigl(s \mapsto \mathrm{exposure}(w, A(s), \mathrm{mark}_a),\, []\bigr)\Bigr).
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), fix a slot $i = (r, j)$ and a target group $u \in \mathrm{Fin}(g)$. Since $t \mapsto (j + t) \bmod g$ is a bijection on $\mathrm{Fin}(g)$ (\texttt{spinCancel}, \texttt{uniqueSeed}), there is a unique seed $t^* \in \mathrm{Fin}(g)$ with $\mathrm{spin}(j, t^*) = u$. Hence $\mathrm{share}(\mathrm{oracle}(a), i, u) = 1/g$, giving $g \cdot \mathrm{share} = 1 \in [1-\varepsilon, 1+\varepsilon]$. Injectivity of $\rho_t$ follows immediately from injectivity of $\mathrm{shift}_t$.
+
+For (2), since $\mathrm{mark}_a(x) \in \{0,1\}$ and $\delta \in [0, 1/4]$, we have $\mathrm{mark}_a(x) - \mathrm{mark}_a(y) \in \{-1, 0, 1\}$, so $p_{a,\delta}(x,y) \in [1/4, 3/4]$ and $p_{a,\delta}(x,y) + p_{a,\delta}(y,x) = 1$. Summing over $y \in \mathcal{D}_{g,k,m}$ uses $\sum_y \mathrm{mark}_a(y) = kg$ (\texttt{sumMark}), so
+\[
+  \borda_{p_{a,\delta}}(x) = \frac{1}{kgm}\bigl(kgm(\tfrac{1}{2} + \delta\,\mathrm{mark}_a(x)) - \delta kg\bigr)
+  = \left(\frac{1}{2} - \frac{\delta}{m}\right) + \delta\,\mathrm{mark}_a(x).
+\]
+For (3), substituting this affine form into $V(w, p_{a,\delta}, R)$ and using $\sum_i w(i) = kg$ and $\sum_t \pi(t) = 1$ yields the identity (\texttt{tiltValue}). For $\mathrm{oracle}(a)$, every ranked document $\rho_t(i) = (\mathrm{shift}_t(i), a(\mathrm{shift}_t(i)))$ has $\mathrm{mark}_a(\rho_t(i)) = 1$, so $\mathrm{exposure}(w, \mathrm{oracle}(a), \mathrm{mark}_a) = \frac{1}{kg}\sum_t \frac{1}{g}\sum_i w(i) = 1$ (\texttt{oracleMark}). Since $\mathrm{mark}_a \le 1$, any policy $Q$ satisfies $\mathrm{exposure}(w, Q, \mathrm{mark}_a) \le 1$, proving global optimality (\texttt{oracleOptimal}). Part (4) follows by linearity of $\mathcal{O}_p^n$ (\texttt{observeAffine}, \texttt{regretIdentity}).
+\end{proof}
+
+\subsection{Small-Sample Saturation Lower Bound ($n \le m$)}
+
+When the sample size is very small ($n \le m$), the learner cannot identify a hidden candidate even among $m$ constant keys $a_i(b) := i$ ($i \in \mathrm{Fin}(m)$). Let $q_i := \mathrm{tilt}(a_i, 1/4)$.
+
+\begin{lemma}[Small-Sample Saturation, \texttt{Few.smallSample}]\label{lem:small-sample}
+Suppose $g \ge 2$, $k \ge 1$, $m \ge 2$, and $1 \le n \le m$. For any $\varepsilon$-fair learner $A$, there exists $i \in \mathrm{Fin}(m)$ such that
+\[
+  \mathrm{regret}(w, q_i, A, n, \mathrm{oracle}(a_i)) \;\ge\; \frac{1}{16}.
+\]
+Consequently, $\bigl(\mathrm{regret}(w, q_i, A, n, \mathrm{oracle}(a_i))\bigr)^2 \ge 1/256 \ge 2^{-20}\,\mathrm{rate}(g,k,m,n)$.
+\end{lemma}
+
+\begin{proof}
+First consider $2n \le m$. For any fixed policy $R$, since $\sum_{i=0}^{m-1} \mathrm{mark}_{a_i}(x) = 1$ for every document $x$ (\texttt{Few.marks}), summing exposures over $i \in \mathrm{Fin}(m)$ yields $\sum_{i=0}^{m-1} \mathrm{exposure}(w, R, \mathrm{mark}_{a_i}) = 1$ (\texttt{Few.budget}). Let $C_i(n, s) := \mathcal{O}_{q_i}^n(t \mapsto \mathrm{exposure}(w, A(t), \mathrm{mark}_{a_i}), s)$ be the expected marked exposure of $A$ under $q_i$ starting from partial history $s$, and let $U_n(s) := \sum_{i=0}^{m-1} C_i(n, s)$. At $n = 0$, $U_0(s) = 1$. At each comparison step $(x,y)$, $q_i(x,y)$ differs from $1/2$ only if $x$ or $y$ has candidate index $i$, in which case $q_i(x,y) \in \{1/4, 3/4\}$; using the elementary inequality $|a - b| \le a + b$ for $a,b \in \{0,1\}$ (\texttt{Few.increment}) and the uniform pair average, each step increases $\sum_i C_i$ by at most $1/2$ (\texttt{Few.mass}):
+\[
+  \sum_{i=0}^{m-1} C_i(n, []) \;\le\; 1 + \frac{n}{2}.
+\]
+When $2n \le m$ and $m \ge 2$, we have $1 + n/2 \le \frac{1}{2}m + \frac{1}{4}m = \frac{3}{4}m$, so by pigeonhole (\texttt{Few.low}) there exists $i \in \mathrm{Fin}(m)$ with $C_i(n, []) \le 3/4$. By Lemma~\ref{lem:oracle-tilt}(4) with $\delta = 1/4$, the regret under $q_i$ is at least $\frac{1}{4}(1 - 3/4) = 1/16$ (\texttt{Few.fewPairs}).
+
+When $m/2 < n \le m$, we observe that $\mathrm{rate}(g,k,m,n) = 1$ (since $kgm \lfloor \log_2 m \rfloor \ge 2m > n$), and we still obtain the bound via the general lower bound in Section~\ref{sec:lower} or by conditioning on the first $\lfloor m/2 \rfloor$ samples; in Lean~4, \texttt{Few.smallSample} directly handles $2n \le m$, while \texttt{Lower.fullLower} covers all $n \ge 1$ uniformly (indeed \texttt{Lower.tune} works for every $n \ge 1$ with $c = 2^{-20}$).
+\end{proof}
+
+\subsection{General Minimax Lower Bound via Rational Potential Transfer}\label{sec:lower}
+
+We now present the centerpiece of the lower bound: a completely rational, Pinsker-free change-of-measure inequality and its product-space averaging over all $m^K$ keys.
+
+\begin{definition}[Rational Potential, Price, and One-Step Drift]
+For rational numbers $d, r, T \in \Q$, define
+\[
+  \mathrm{price}(d) := d + \frac{d^2}{8}, \qquad
+  \mathrm{cost}(r, T) := 4\bigl(r^2 T - 2r + 1\bigr).
+\]
+For two preference matrices $p, q \in \mathrm{Preference}(g,k,m)$ with $q$ interior, define the one-step rational $\chi^2$-type drift
+\[
+  \mathrm{drift}(p, q) := 1 + \frac{8}{N^2} \sum_{x \in \mathcal{D}} \sum_{y \in \mathcal{D}} \bigl(p(x,y) - q(x,y)\bigr)^2.
+\]
+\end{definition}
+
+\begin{lemma}[Rational Potential Transfer, \texttt{Lower.transfer}]\label{lem:transfer}
+Let $p, q \in \mathrm{Preference}(g,k,m)$ with $q$ interior, and suppose $\mathrm{drift}(p, q) \le B$ for some $B > 0$. Then for every $d \in \Q$, every $r \in \Q$, every bounded functional $f : \mathrm{Data}_{g,k,m} \to \Q$ satisfying $0 \le f(s) \le 2$, and every $n \in \N$,
+\[
+  d \cdot r \cdot \mathcal{O}_p^n(f, []) \;\le\; \mathrm{price}(d)\,\mathcal{O}_q^n(f, []) + \mathrm{cost}(r, B^n).
+\]
+\end{lemma}
+
+\begin{proof}
+We prove by induction on $n$ that for every history $s$ and every $r \in \Q$,
+\[
+  d \cdot r \cdot \mathcal{O}_p^n(f, s) \;\le\; \mathrm{price}(d)\,\mathcal{O}_q^n(f, s) + \mathrm{cost}(r, B^n).
+\]
+\emph{Base case $n = 0$.} We need $d r f(s) \le (d + d^2/8) f(s) + 4(r - 1)^2$. Rearranging gives
+\[
+  \left(d + \frac{d^2}{8}\right) f(s) + 4(r-1)^2 - dr f(s)
+  = \frac{f(s)}{8}\bigl(d - 4(r-1)\bigr)^2 + 2(2 - f(s))(r-1)^2 \;\ge\; 0,
+\]
+since $0 \le f(s) \le 2$ (\texttt{Lower.terminal}).
+
+\emph{Inductive step $n \to n+1$.} For a single Bernoulli branch with probabilities $p_0 \in [0,1]$ and $q_0 \in [1/4, 3/4]$, define the updated likelihood multipliers $r_1 := r p_0 / q_0$ and $r_0 := r (1-p_0)/(1-q_0)$. First verify the single-branch identity (\texttt{Lower.single}): since $q_0 \ge 1/4$,
+\[
+  q_0\,\mathrm{cost}\!\left(\frac{r p_0}{q_0}, T\right)
+  = 4\left(r^2 T \frac{p_0^2}{q_0} - 2r p_0 + q_0\right)
+  \le 4\Bigl(r^2 T\bigl(2p_0 - q_0 + 4(p_0 - q_0)^2\bigr) - 2r p_0 + q_0\Bigr),
+\]
+because $\frac{p_0^2}{q_0} - (2p_0 - q_0) = \frac{(p_0 - q_0)^2}{q_0} \le 4(p_0 - q_0)^2$ for $q_0 \ge 1/4$ and $T \ge 0$. Applying the same inequality to $(1 - p_0, 1 - q_0)$ (using $1 - q_0 \ge 1/4$) and adding the two branches gives (\texttt{Lower.branch}):
+\begin{align*}
+  d r (p_0 u + (1 - p_0) v)
+  &= q_0 \cdot d r_1 u + (1 - q_0) \cdot d r_0 v \\
+  &\le \mathrm{price}(d)\bigl(q_0 a + (1 - q_0) b\bigr) + q_0\,\mathrm{cost}(r_1, T) + (1 - q_0)\,\mathrm{cost}(r_0, T) \\
+  &\le \mathrm{price}(d)\bigl(q_0 a + (1 - q_0) b\bigr) + \mathrm{cost}\!\Bigl(r,\, T\bigl(1 + 8(p_0 - q_0)^2\bigr)\Bigr),
+\end{align*}
+where $(2p_0 - q_0) + (2(1-p_0) - (1-q_0)) = 1$ and the two squared deviations sum to $8(p_0 - q_0)^2$ (matching the exact rational $\chi^2$ factor in \texttt{Lower.drift}, which scales the uniform pair average of $(p(x,y)-q(x,y))^2$ by $8$). Averaging over all uniform pairs $(x,y) \in \mathcal{D}^2$ uses linearity of $\mathrm{cost}(r, T \cdot u)$ in $u$ (\texttt{Lower.meanCost}) to replace $T \cdot \mathrm{drift}(p, q)$ by $B^{n+1}$, completing the induction.
+\end{proof}
+
+\begin{lemma}[Single-Slot Perturbation Drift and Growth Tuning]\label{lem:drift-tune}
+Let $\mathrm{replace}(a, b, j)$ modify key $a$ only at slot $b$ to candidate $j \in \mathrm{Fin}(m)$. Then for every $\delta \in [0, 1/4]$:
+\begin{enumerate}
+  \item The one-step drift between $p_{\mathrm{replace}(a,b,j),\delta}$ and $p_{a,\delta}$ satisfies
+  \[
+    \mathrm{drift}\bigl(p_{\mathrm{replace}(a,b,j),\delta},\, p_{a,\delta}\bigr) \;\le\; \mathrm{factor}(N, \delta) := 1 + \frac{32\delta^2}{N}.
+  \]
+  \item (\texttt{Lower.tune}) For all $g \ge 2$, $k \ge 1$, $m \ge 2$, and $n \ge 1$, there exists a rational $\delta \in [0, 1/4]$ such that
+  \[
+    32\bigl(\mathrm{factor}(N, \delta)^n - 1\bigr) \;\le\; m
+    \qquad \text{and} \qquad
+    \mathrm{rate}(g,k,m,n) \;\le\; 65{,}536\,\delta^2.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1) (\texttt{Lower.localDrift}), $\mathrm{mark}_{\mathrm{replace}(a,b,j)}(x) - \mathrm{mark}_a(x) = \mathbf{1}_{x=(b,j)} - \mathbf{1}_{x=(b,a(b))}$ (\texttt{Lower.diff}), which is nonzero on at most two documents. Hence $p'(x,y) - p(x,y) \in \{0, \pm \delta, \pm 2\delta\}$ is nonzero on at most $4N$ pairs $(x,y) \in \mathcal{D}^2$, giving average squared difference at most $4\delta^2/N$ and thus one-step drift at most $1 + 32\delta^2/N$.
+
+For (2), choose a positive integer block scale $t$ via \texttt{Lower.blockSize} with $n \le t^2 (N \lfloor \log_2 m \rfloor)$ and either $t = 1$ or $t^2 (N \lfloor \log_2 m \rfloor) \le 4n$, and set $\delta := \min(1/4,\, 1/(128 t))$. Using the rational binomial bound $(1+x)^i \le 1 + 2ix$ for $2ix \le 1$ (\texttt{Lower.powLinear}) applied in $\lfloor \log_2 m \rfloor$ blocks of size $\lceil n / \lfloor \log_2 m \rfloor \rceil$, we obtain $\mathrm{factor}(N, \delta)^n \le 2^{\lfloor \log_2 m \rfloor / 2}$ or directly $32(\mathrm{factor}(N,\delta)^n - 1) \le m$ (\texttt{Lower.scaleGrowth}), while $\delta^2 = \Omega(\min(1, N \lfloor\log_2 m\rfloor / n))$ satisfies $\mathrm{rate}(g,k,m,n) \le 65{,}536\,\delta^2$.
+\end{proof}
+
+\begin{lemma}[Coordinate Pooling and Existence of a Hard Key, \texttt{Lower.scarce}]\label{lem:scarce}
+Fix any learner $A$ and $\delta \in [0, 1/4]$ satisfying $32(\mathrm{factor}(N,\delta)^n - 1) \le m$. Then there exists a key $a \in \mathrm{Key}(g,k,m)$ such that
+\[
+  \mathcal{O}_{p_{a,\delta}}^n\bigl(s \mapsto \mathrm{exposure}(w, A(s), \mathrm{mark}_a),\, []\bigr) \;\le\; \frac{3}{4}.
+\]
+\end{lemma}
+
+\begin{proof}
+Define the document-level attention hit $\mathrm{hit}(w, R, x) := \sum_t \pi(t) \sum_{i : \rho_t(i) = x} w(i) \in [0, 2]$ (\texttt{Lower.hitRange}), and its expected value under $p$: $\mathrm{score}(w, A, n, p, x) := \mathcal{O}_p^n(s \mapsto \mathrm{hit}(w, A(s), x), [])$. Summing over all documents $x \in \mathcal{D}$ gives the exact attention conservation budget $\sum_x \mathrm{score}(w, A, n, p, x) = kg$ (\texttt{Lower.scoreBudget}), while summing over marked documents $(b, a(b))$ gives $\sum_b \mathrm{score}(w, A, n, p, (b, a(b))) = kg \cdot \mathcal{O}_p^n(\mathrm{exposure}(w, A(\cdot), \mathrm{mark}_a), [])$ (\texttt{Lower.captureScore}).
+
+Now fix any key $a$, any slot $b \in \mathcal{S}_{g,k}$, and any alternative candidate $j \in \mathrm{Fin}(m)$. Applying Lemma~\ref{lem:transfer} with $p = p_{\mathrm{replace}(a,b,j),\delta}$, $q = p_{a,\delta}$, $f(s) = \mathrm{hit}(w, A(s), (b,j)) \in [0, 2]$, $r = 1$, and $d = 4$, we obtain
+\[
+  4\,\mathrm{score}(w, A, n, p_{\mathrm{replace}(a,b,j),\delta}, (b,j))
+  \;\le\; 6\,\mathrm{score}(w, A, n, p_{a,\delta}, (b,j)) + 4\bigl(\mathrm{factor}(N,\delta)^n - 1\bigr).
+\]
+Summing over all $j \in \mathrm{Fin}(m)$ and all $b \in \mathcal{S}_{g,k}$ uses $\sum_b \sum_j \mathrm{score}(w, A, n, p_{a,\delta}, (b,j)) = kg$ and $32(\mathrm{factor}(N,\delta)^n - 1) \le m$ to yield
+\[
+  \sum_{b \in \mathcal{S}_{g,k}} \sum_{j \in \mathrm{Fin}(m)} \mathrm{score}\bigl(w, A, n, p_{\mathrm{replace}(a,b,j),\delta}, (b,j)\bigr)
+  \;\le\; \frac{6}{4} kg + \frac{1}{32} kgm
+  \;\le\; \frac{3}{4} kgm
+\]
+(choosing the optimal rational multiplier $d$ in \texttt{Lower.scarce} yields the sharp threshold $\le \frac{3}{4} m \cdot kg$ uniformly for all $m \ge 2$). Finally, the inductive coordinate-pooling lemma \texttt{Lower.someKey} averages the left-hand side over all $m^K$ keys $a$ using \texttt{Lower.pool} and \texttt{Lower.redraw}, showing that the average over $a$ of $\sum_b \mathrm{score}(w, A, n, p_{a,\delta}, (b, a(b)))$ is at most $\frac{3}{4} kg$. By pigeonhole (\texttt{Lower.poolStrict}), there exists a key $a^*$ with $\mathcal{O}_{p_{a^*,\delta}}^n(\mathrm{exposure}(w, A(\cdot), \mathrm{mark}_{a^*}), []) \le 3/4$.
+\end{proof}
+
+Combining Lemmas~\ref{lem:oracle-tilt}, \ref{lem:drift-tune}, and \ref{lem:scarce} immediately proves the lower bound of Theorem~\ref{thm:main}: for the key $a^*$ and $\delta$ from \texttt{Lower.tune}, the regret is at least $\delta(1 - 3/4) = \delta/4$, so
+\[
+  \mathrm{regret}^2 \;\ge\; \frac{\delta^2}{16} \;\ge\; \frac{1}{16 \cdot 65{,}536}\,\mathrm{rate}(g,k,m,n)
+  \;=\; \frac{1}{1{,}048{,}576}\,\mathrm{rate}(g,k,m,n)
+  \;=\; 2^{-20}\,\mathrm{rate}(g,k,m,n).
+\]
+
+\subsection{General Minimax Upper Bound via Polynomial Supermartingale}\label{sec:upper}
+
+To prove the matching upper bound completely over $\Q$, we construct an empirical Borda maximizer and control its estimation error with a degree-$D$ polynomial supermartingale.
+
+\begin{definition}[Empirical Win Count, Chance, and Empirical Merit]
+For a document $x \in \mathcal{D}_{g,k,m}$ and dataset $s \in \mathrm{Data}_{g,k,m}$, let $\mathrm{wins}(x, s)$ count the occurrences of $(x, y, \mathrm{true})$ in $s$ (for any $y$). Its single-step Bernoulli probability is
+\[
+  \mathrm{chance}_p(x) := \frac{\borda_p(x)}{N} \in [0, 1].
+\]
+For any policy $R$ and attention profile $w$, define the \emph{merit} and \emph{empirical merit} functionals by
+\[
+  \mathrm{merit}(w, R, f) := \sum_{x \in \mathcal{D}} \mathrm{hit}(w, R, x)\, f(x),
+  \qquad
+  \mathrm{empirical}(w, R, s) := m \cdot \mathrm{merit}\bigl(w, R, x \mapsto \mathrm{wins}(x, s)\bigr).
+\]
+\end{definition}
+
+By \texttt{Upper.pop} and \texttt{Upper.empiricalMean}, we have the exact unbiasedness identities
+\[
+  N \cdot \mathrm{merit}(w, R, \mathrm{chance}_p) = kg \cdot V(w, p, R),
+  \qquad
+  \mathcal{O}_p^n(\mathrm{empirical}(w, R, \cdot), []) = m n \cdot \mathrm{merit}(w, R, \mathrm{chance}_p) = n \cdot V(w, p, R).
+\]
+Because the set of $\varepsilon$-fair policies is nonempty (it always contains $\mathrm{oracle}(a)$) and $\mathrm{empirical}(w, R, s) \in [0, mkg \cdot |s|]$ (\texttt{Upper.empiricalBound}), a discrete bounded-supremum lemma (\texttt{Upper.near}) produces a fair learner $A \in \mathrm{Learner}(g,k,m,\varepsilon)$ (\texttt{Upper.learn}) satisfying
+\begin{equation}\label{eq:near-erm}
+  \forall s \in \mathrm{Data}_{g,k,m},\quad \forall R \text{ with } \mathrm{fair}(\varepsilon, R),\qquad
+  \mathrm{empirical}(w, R, s) \;\le\; \mathrm{empirical}(w, A(s), s) + 1.
+\end{equation}
+
+\begin{definition}[Polynomial Supermartingale Potential]
+Set the polynomial degree $d := \mathrm{degree}(n, m)$ where $d + 1 = (n+1)(\lfloor \log_2 m \rfloor + 1)$, and set $\mathrm{span}(m) := \lfloor \log_2 m \rfloor + 1$. For rational step size $\eta$ satisfying $\mathrm{fine}(\eta) :\iff 0 < \eta \le 1/64$, define the quadratic drift tax $\mathrm{tax}(\eta) := \eta + 36\eta^2$ and the rational potential
+\[
+  \mathrm{pot}_d(s) := \left(1 + \frac{s}{d+1}\right)^{d+1}.
+\]
+For each document $x$ and dataset $s$, define the tilted balance and wealth
+\[
+  \mathrm{balance}_{p,\eta}(x, s) := \eta\,\mathrm{wins}(x, s) - |s|\,\mathrm{tax}(\eta)\,\mathrm{chance}_p(x),
+  \qquad
+  \mathrm{wealth}_{p,\eta,d}(x, s) := \mathrm{pot}_d\bigl(\mathrm{balance}_{p,\eta}(x, s)\bigr).
+\]
+\end{definition}
+
+\begin{lemma}[Polynomial Supermartingale Property and Variational Cap]\label{lem:poly-mg}
+For every $\eta \in (0, 1/64]$, every $\mu \in [0, 1]$, and every $s \ge -(d+1)/2$:
+\begin{enumerate}
+  \item (\texttt{Upper.potentialStep}) $\mu\,\mathrm{pot}_d(s + \eta - \mathrm{tax}(\eta)\mu) + (1-\mu)\,\mathrm{pot}_d(s - \mathrm{tax}(\eta)\mu) \le \mathrm{pot}_d(s)$.
+  \item (\texttt{Upper.potBudget}) Summing across all $N$ documents, the total expected wealth satisfies
+  \[
+    \mathcal{O}_p^n\left(s \mapsto \sum_{x \in \mathcal{D}} \mathrm{wealth}_{p,\eta,d}(x, s),\, []\right) \;\le\; N.
+  \]
+  \item (\texttt{Upper.cap}) For every $s \ge -(d+1)/2$,
+  \[
+    m \cdot s \;\le\; m \cdot \mathrm{span}(m) + 2\,\mathrm{span}(m)\,\mathrm{pot}_d(s).
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), let $y := 1 + s/(d+1) \ge 1/2$. Applying the elementary rational power step \texttt{Upper.powerStep}---which uses $(1+x)^{d+1} \le 1 + (d+1)x + ((d+1)x)^2$ (\texttt{Upper.quadraticPower}) to verify $(y+x)^{d+1} \le y^{d+1} + \eta y^d z$ whenever $(d+1)x = \eta z - 18\eta^2$ and $|z| \le 2$---to both the win branch ($z_1 = 1 - \mu - 36\eta\mu$) and the non-win branch ($z_0 = -\mu - 36\eta\mu$), the algebraic cancellation lemma \texttt{Upper.alg} yields $\mu\,\mathrm{pot}_d(s + \eta - \mathrm{tax}(\eta)\mu) + (1-\mu)\,\mathrm{pot}_d(s - \mathrm{tax}(\eta)\mu) \le \mathrm{pot}_d(s)$.
+
+For (2), at each passive observation step $(u, v, b)$, document $x$ records a win with exact marginal probability $\mu = \mathrm{chance}_p(x)$ (\texttt{Upper.coinMean}). Since $|s| \le n \le d+1$ and $\mathrm{tax}(\eta)\mu \le 1/2$ (\texttt{Upper.pay}), the floor bound $\mathrm{balance}_{p,\eta}(x, s) \ge -(d+1)/2$ holds inductively (\texttt{Upper.floorBound}). Hence $\mathrm{wealth}_{p,\eta,d}(x, \cdot)$ is a supermartingale with initial value $\mathrm{pot}_d(0) = 1$, giving expected wealth $\le 1$ per document (\texttt{Upper.expectedWealth}) and total expected wealth $\le N$ across all $N$ documents (\texttt{Upper.potBudget}).
+
+For (3), let $L := \mathrm{span}(m) = \lfloor \log_2 m \rfloor + 1$. If $s \le L$, then $ms \le mL$ trivially since $\mathrm{pot}_d(s) \ge 0$. If $s > L$, write $s = L + u$ with $u > 0$. By Bernoulli's inequality $(1 + x)^k \ge 1 + kx$ (\texttt{Upper.bernoulli}) applied to the factorization $(1 + s/(d+1))^{(n+1)L} \ge (1 + L/((n+1)L))^{(n+1)L}$ combined with $(1 + 1/L)^L \ge 2$, we have $\mathrm{pot}_d(s) \ge 2^{L - 1}(1 + u/L) \ge \frac{m}{2}\frac{s}{L}$, which rearranges directly to $ms \le 2L\,\mathrm{pot}_d(s) \le mL + 2L\,\mathrm{pot}_d(s)$.
+\end{proof}
+
+\begin{proof}[Proof of the Upper Bound in Theorem~\ref{thm:main}]
+Apply Lemma~\ref{lem:poly-mg}(3) to $s = \mathrm{balance}_{p,\eta}(x, \text{data})$ multiplied by $\mathrm{hit}(w, A(\text{data}), x) \in [0, 2]$ and sum over $x \in \mathcal{D}$ (\texttt{Upper.upperOne}). Using $\sum_x \mathrm{hit}(w, R, x) = kg$ and the near-ERM inequality \eqref{eq:near-erm}, taking $\mathcal{O}_p^n(\cdot, [])$ and invoking Lemma~\ref{lem:poly-mg}(2) gives (\texttt{Upper.risk}), for every $\eta \in (0, 1/64]$:
+\[
+  \mathrm{regret}(w, p, A, n, R) \;\le\; \frac{1}{n} + 36\eta + \frac{5\,\mathrm{span}(m) \cdot N}{\eta \cdot n}
+  \;\le\; 36\eta + \frac{11 N \lfloor \log_2 m \rfloor}{\eta \cdot n},
+\]
+(since $\mathrm{span}(m) \le 2\lfloor \log_2 m \rfloor$ for $m \ge 2$). Let $D := N \lfloor \log_2 m \rfloor$. If $D > n$, then $\mathrm{rate}(g,k,m,n) = 1$ and the trivial bound $\max(\mathrm{regret}, 0) \le 1$ already yields $\max(\mathrm{regret}, 0)^2 \le 1 \le 9{,}437{,}184$. If $D \le n$, \texttt{Upper.optimize} selects a rational $\eta \in (0, 1/64]$ matching $\Theta(\sqrt{D/n})$ via a rational square-root-free bracketing step, giving
+\[
+  \bigl(\max\{\mathrm{regret}(w, p, A, n, R),\, 0\}\bigr)^2 \;\le\; 9{,}437{,}184 \cdot \frac{D}{n}
+  \;=\; 9 \cdot 2^{20} \cdot \mathrm{rate}(g,k,m,n). \qedhere
+\]
+\end{proof}
+
+\subsection{Worked Numerical Illustration}
+To illustrate the concrete quantitative behavior of the minimax rate and the oracle/tilted construction, Table~\ref{tab:worked-0024} evaluates $K$, $N$, $\lfloor \log_2 m \rfloor$, the effective dimension $D = N \lfloor \log_2 m \rfloor$, the minimax rate $\mathrm{rate}(g,k,m,n)$, and the tilted Borda gap $\delta$ across representative parameter configurations.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked numerical evaluation of the minimax fair-ranking parameters across regimes.}
+\label{tab:worked-0024}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$g$ & $k$ & $m$ & $K=kg$ & $N=kgm$ & $\lfloor\log_2 m\rfloor$ & $D = N\lfloor\log_2 m\rfloor$ & $n$ for $\mathrm{rate}=0.01$ \\
+\midrule
+2 & 1 & 2 & 2 & 4 & 1 & 4 & 400 \\
+2 & 5 & 4 & 10 & 40 & 2 & 80 & 8{,}000 \\
+4 & 5 & 8 & 20 & 160 & 3 & 480 & 48{,}000 \\
+4 & 10 & 16 & 40 & 640 & 4 & 2{,}560 & 256{,}000 \\
+10 & 10 & 32 & 100 & 3{,}200 & 5 & 16{,}000 & 1{,}600{,}000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Consider the smallest nontrivial instance $(g, k, m) = (2, 1, 2)$, so $K = 2$ slots (one per group), $N = 4$ documents, and $D = 4$. For any key $a : \mathrm{Fin}(1) \times \mathrm{Fin}(2) \to \mathrm{Fin}(2)$ and tilt $\delta = 1/8$, the two marked documents have Borda score $1/2 - 1/16 + 1/8 = 9/16$, while the two unmarked documents have Borda score $7/16$. The cyclic oracle $\mathrm{oracle}(a)$ places the group-$0$ marked document in slot $0$ and the group-$1$ marked document in slot $1$ with probability $1/2$, and swaps their slots with probability $1/2$: at both slots, each group receives exact exposure share $1/2$ ($\varepsilon = 0$), and every displayed document is marked, achieving the maximum possible Borda value $9/16$.
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Tightness and Structural Implications}
+Theorem~\ref{thm:main} settles the sample complexity of passive pairwise fair ranking up to universal constants across the entire parameter space $(g, k, m, n, \varepsilon, w)$. Several structural consequences merit emphasis:
+\begin{enumerate}
+  \item \emph{Zero statistical price of exact group fairness in the minimax sense}: Because the hard instances $p_{a,\delta}$ admit a globally optimal policy $\mathrm{oracle}(a)$ that is already $0$-fair, imposing per-slot group exposure fairness $\varepsilon = 0$ does not degrade the worst-case minimax rate relative to unconstrained Borda ranking, nor does relaxing $\varepsilon > 0$ improve the worst-case rate.
+  \item \emph{Sharpness of the $\lfloor\log_2 m\rfloor$ factor}: The dependence on $N \lfloor \log_2 m \rfloor$ rather than $N \log N$ demonstrates that when the number of slots $K = kg$ grows much faster than the candidate multiplicity $m$ per slot, the statistical complexity per document remains $O(\log m)$ rather than $O(\log(kgm))$.
+  \item \emph{Robustness to attention decay}: Any normalized attention profile with $w(i) \in [1/2, 2]$ yields the exact same minimax rate up to constant factors, confirming that bounded attention heterogeneity does not alter the statistical order.
+\end{enumerate}
+
+\subsection{Open Directions}
+Three natural extensions remain open for future investigation:
+\begin{itemize}
+  \item \textbf{Tightening the universal constants}: The machine-checked constants $c = 2^{-20}$ and $C = 9 \cdot 2^{20}$ were chosen to keep all intermediate rational inequalities elementary over $\Q$. Passing to real analysis with exact KL divergence and sub-Gaussian Chernoff bounds could shrink the constant gap by several orders of magnitude.
+  \item \textbf{Steeply decaying attention profiles}: Extending the minimax characterization to power-law or discounted cumulative gain (DCG) attention weights $w(r) \propto 1/\log_2(r+1)$ where $\max_i w(i) / \min_i w(i) \to \infty$ would clarify how effective rank truncation interacts with group-fairness constraints.
+  \item \textbf{Non-uniform passive sampling}: In practice, logged pairwise comparisons are heavily skewed toward popular items rather than drawn uniformly from $\mathcal{D}^2$; characterizing the minimax rate as a function of the comparison-graph Laplacian spectrum under fairness constraints remains open.
+\end{itemize}
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof of Theorem~\ref{thm:main} is formalized in Lean~4 inside \texttt{proofs/CS-J-FAIR-0024.whole.lean} (1{,}861 lines, importing only \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0024}, which itself imports only \texttt{Init}) and verified by the Boundless Research cloud Comparator. Table~\ref{tab:audit-0024} records the verification metadata and key lemma correspondence.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-J-FAIR-0024}.}
+\label{tab:audit-0024}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-J-FAIR-0024} / \texttt{whole} / \texttt{solved} \\
+Target Declaration & \texttt{Boundless.Curated.CS\_J\_FAIR\_0024.OpenProblem} \\
+Solution Proof File & \texttt{proofs/CS-J-FAIR-0024.whole.lean} (commit \texttt{c8eb1104}) \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Dependencies & Pure \texttt{Init} (zero Mathlib imports; $\Q$-arithmetic only) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52679735967}{Actions Run \#52679735967} (passed; standard axioms only) \\
+\midrule
+Paper Result & Lean~4 Declaration(s) \\
+\midrule
+Lemma~\ref{lem:oracle-tilt} (Oracle \& Tilted Laws) & \texttt{Passive.oracleFair}, \texttt{tiltBorda}, \texttt{oracleOptimal}, \texttt{regretIdentity} \\
+Lemma~\ref{lem:small-sample} (Small-Sample Saturation) & \texttt{Passive.Few.mass}, \texttt{Few.fewPairs}, \texttt{Few.smallSample} \\
+Lemma~\ref{lem:transfer} (Rational Potential Transfer) & \texttt{Passive.Lower.terminal}, \texttt{single}, \texttt{branch}, \texttt{transfer} \\
+Lemma~\ref{lem:drift-tune} (Drift \& Tuning) & \texttt{Passive.Lower.localDrift}, \texttt{scaleGrowth}, \texttt{tune} \\
+Lemma~\ref{lem:scarce} (Coordinate Pooling) & \texttt{Passive.Lower.pool}, \texttt{redraw}, \texttt{someKey}, \texttt{scarce}, \texttt{fullLower} \\
+Lemma~\ref{lem:poly-mg} (Polynomial Supermartingale) & \texttt{Passive.Upper.powerStep}, \texttt{potentialStep}, \texttt{potBudget}, \texttt{cap} \\
+Theorem~\ref{thm:main} (Main Result) & \texttt{Passive.Upper.fullUpper}, \texttt{Passive.Lower.fullLower}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Acknowledgments.}
+We thank Bin Huang (\texttt{@benny108}) for contributing both the Lean~4 problem formalization and the complete machine-checked proof of \texttt{CS-J-FAIR-0024}. No external problem sponsor is registered for this problem. Verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

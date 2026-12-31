@@ -1,0 +1,463 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Sharp Fairness Transfer Rates Under Covariate Shift and Label Shift},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+\DeclareMathOperator{\Var}{Var}
+
+\title{Sharp Fairness Transfer Rates Under Covariate Shift and Label Shift}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Community-contributed by Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex.
+Problem Sponsor: None registered.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish exact, matching upper and lower bounds characterizing how algorithmic fairness metrics degrade under both covariate shift and label shift. Consider a fixed classifier score $f : S \to [0,1]$ evaluated on a stratum $y : S \to [0,1]$ of source mass $m = \E_P[y] \in (0, 1]$ and source conditional rate $p = \E_P[yf]/m \in (0, 1)$, where $m = 1$ recovers demographic parity and $y = \mathbf{1}_{Y=1}$ recovers equal opportunity. Under a covariate shift with nonnegative likelihood ratio $w : S \to \R_{\ge 0}$ satisfying $\E_P[w] = 1$ and $\chi^2$-divergence (importance-weight variance) $\E_P[(w - 1)^2] \le B$, we prove that the target conditional rate $q = \E_P[wyf]/\E_P[wy]$ satisfies the exact quadratic transfer inequality
+\[
+  m (q - p)^2 \;\le\; B \Bigl(p(1-p) + (1-m)(q-p)^2\Bigr),
+\]
+and that for any hard stratum ($y(i) \in \{0,1\}$) and hard classifier ($f(i) \in \{0,1\}$), this inequality is \emph{both necessary and sufficient} for the existence of an admissible likelihood ratio $w$ realizing target rate $q$. For two balanced source groups ($p = 1/2$), the maximum achievable target fairness disparity $g = |q - t| \in [0, 1]$ satisfies the exact equivalence
+\[
+  \mathrm{spread}(m, B, g) \;\Longleftrightarrow\; m g^2 \;\le\; B\bigl(1 + (1-m)g^2\bigr).
+\]
+Under label shift where group positive prevalences move by at most $u, v \in [0, 1]$, we prove that demographic parity disparity grows by at most $u|a-b| + v|c-d|$, that when source disparity vanishes ($a = c$, $b = d$, $x = y$) the worst-case target disparity is \emph{exactly} $\min(1, u+v)|a - b|$, and that equalized odds (both true positive rate gap and false positive rate gap) is strictly invariant under arbitrary interior label shifts. All six clauses are machine-checked in Lean~4 using Mathlib.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+\subsection{Background: Fairness Transfer Under Distribution Shift}
+Machine learning models deployed in credit underwriting, clinical triage, hiring, and criminal justice rarely encounter test populations identical to their training distributions. Even when a classifier is rigorously audited and certified as fair on a source distribution $P$---achieving near-zero demographic parity (DP), equal opportunity (EO), or equalized odds (EOd) disparity---deployment on a shifted target distribution $Q$ can cause fairness guarantees to collapse \cite{chen2022fairness,singh2021fairness,schrouff2022diagnosing}. Understanding the exact worst-case degradation of fairness as a function of a quantitative shift radius is therefore essential both for reliability certification and for designing distributionally robust fair classifiers.
+
+Two canonical shift mechanisms dominate the literature:
+\begin{enumerate}
+  \item \emph{Covariate shift} \cite{shimodaira2000improving,chen2022fairness}: The conditional label distribution $P(Y \mid X, A)$ remains fixed while the feature distribution changes via a group-specific importance weight (likelihood ratio) $w(x) = dQ_a/dP_a(x)$ bounded in $\chi^2$-divergence $\Var_{P_a}(w) = \E_{P_a}[(w - 1)^2] \le B$.
+  \item \emph{Label shift} \cite{lipton2018detecting,chen2022fairness}: The class-conditional feature distributions $P(X \mid Y, A)$ remain fixed while the group-specific positive prevalences $x = P(Y=1 \mid A=0)$ and $y = P(Y=1 \mid A=1)$ shift to $s, t \in [0, 1]$ with $|s - x| \le u$ and $|t - y| \le v$.
+\end{enumerate}
+
+Chen, Raab, Wang, and Liu \cite{chen2022fairness} derived influential generic upper bounds on fairness transfer across both regimes: under covariate shift, demographic parity violation is controlled by the standard deviation of importance weights and equal opportunity obeys a geometric bound depending on stratum prevalence; under label shift, demographic parity violation scales linearly with the prevalence shifts $u, v$, whereas equalized odds is invariant.
+
+\subsection{The Open Problem and Exact Sharpness}
+Prior to \texttt{CS-J-FAIR-0008} (cataloged as Fair~OP-C4), a critical gap remained: there was no non-trivial \emph{matching lower bound} proving that the transfer rates are unimprovable, nor an exact necessary-and-sufficient algebraic characterization of the reachable target rates $(q, t)$ for a given shift radius $B$ (under covariate shift) or $(u, v)$ (under label shift). Specifically, standard Cauchy--Schwarz bounds on $\E[w(f - p)]$ lose sharpness when conditioned on a sub-stratum $y$ of mass $m < 1$ (such as the positive-label stratum $Y = 1$ in equal opportunity), because reweighting probability mass \emph{outside} the stratum ($y = 0$) can alter the conditional expectation inside the stratum at lower $\chi^2$ cost!
+
+Our resolution closes this gap completely. Rather than an approximate inequality with slack constants, we obtain an \emph{exact algebraic characterization} of the reachable region under $\chi^2$ covariate shift:
+\[
+  m(q - p)^2 \;\le\; B\bigl(p(1-p) + (1-m)(q-p)^2\bigr)
+  \quad\Longleftrightarrow\quad
+  \frac{m(q - p)^2}{p(1-p) + (1-m)(q-p)^2} \;\le\; B.
+\]
+Notice the remarkable denominator $\mathrm{den}(m, p, q) = p(1-p) + (1-m)(q-p)^2$:
+\begin{itemize}
+  \item When $m = 1$ (demographic parity), $\mathrm{den}(1, p, q) = p(1-p)$, recovering the classical $\chi^2$ variance bound $(q - p)^2 \le B\, p(1-p)$ and proving it is \emph{exact} for binary classifiers.
+  \item When $m < 1$ (equal opportunity on a positive stratum of mass $m$), the extra term $(1-m)(q-p)^2$ in the denominator strictly \emph{enlarges} the reachable shift region compared to naive $\sqrt{B/m}$ bounds! In fact, as soon as $B \ge m/(1-m)$, the coefficient of $(q-p)^2$ changes sign ($m - B(1-m) \le 0$) and \emph{every} target rate $q \in [0, 1]$ becomes reachable!
+\end{itemize}
+Table~\ref{tab:lit-0008} contrasts our exact characterization with prior work.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of fairness transfer bounds under covariate shift and label shift.}
+\label{tab:lit-0008}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Shift Model & Transfer Upper Bound & Matching Lower Bound \\
+\midrule
+Chen et al.~\cite{chen2022fairness} & Covariate ($\chi^2$) \& Label & Generic DP / EO / EOd bounds & Open \\
+Singh et al.~\cite{singh2021fairness} & Covariate shift & Feature-shift mitigation & No tight rate characterization \\
+Giguere et al.~\cite{giguere2022fairness} & Demographic subgroup shift & Test-time fairness certification & Empirical / no exact radius \\
+\textbf{This work (\texttt{CS-J-FAIR-0008})} & \textbf{Covariate ($\chi^2$) \& Label} & \textbf{Exact quadratic \& linear bounds} & \textbf{Exact iff characterization} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We adopt the exact definitions of \texttt{Boundless.Curated.CS\_J\_FAIR\_0008}. Let $S$ be a finite state space (\texttt{[Fintype S]}). Write $\mathrm{unit}(x) :\iff 0 \le x \le 1$, $\mathrm{interior}(x) :\iff 0 < x < 1$, $\mathrm{hard}(x) :\iff x \in \{0, 1\}$, and $\mathrm{law}(P) :\iff (\forall i,\, 0 \le P(i)) \wedge \sum_{i \in S} P(i) = 1$.
+
+\begin{definition}[Admissible Covariate Shift and Reachable Region]
+Given source law $P$, likelihood ratio $w$, stratum indicator/weight $y$, classifier score $f : S \to \R$, and real parameters $(m, p, q, B)$, we write $\mathrm{shift}(P, w, y, f, m, p, q, B)$ if:
+\begin{enumerate}
+  \item $\mathrm{law}(P)$, $w(i) \ge 0$ for all $i$, and $\sum_i P(i) w(i) = 1$;
+  \item $\mathrm{unit}(y(i))$ and $\mathrm{unit}(f(i))$ for all $i$;
+  \item $\sum_i P(i) y(i) = m$ and $\sum_i P(i) y(i) f(i) = m p$ (source stratum mass $m$ and source conditional mean $p$);
+  \item $\sum_i P(i) w(i) y(i) > 0$ and $\sum_i P(i) w(i) y(i)(f(i) - q) = 0$ (target conditional mean equals $q$);
+  \item $\sum_i P(i)(w(i) - 1)^2 \le B$ ($\chi^2$ shift budget at most $B$).
+\end{enumerate}
+Define the denominator $\mathrm{den}(m, p, q) := p(1-p) + (1-m)(q-p)^2$ and the algebraic region
+\[
+  \mathrm{inside}(m, p, q, B) \;:\Longleftrightarrow\; m(q - p)^2 \;\le\; B \cdot \mathrm{den}(m, p, q).
+\]
+\end{definition}
+
+\begin{definition}[Canonical Three-Atom Space and Balanced Spread]
+Let $\mathrm{Atom} := \mathrm{Option}\,\mathrm{Bool} = \{\mathrm{none}, \mathrm{some\,true}, \mathrm{some\,false}\}$. Define the canonical source law $\mathrm{src}(m, p)$ on $\mathrm{Atom}$ by
+\[
+  \mathrm{src}(m, p)(\mathrm{none}) = 1 - m, \qquad
+  \mathrm{src}(m, p)(\mathrm{some\,true}) = mp, \qquad
+  \mathrm{src}(m, p)(\mathrm{some\,false}) = m(1-p),
+\]
+with $\mathrm{stratum}(\mathrm{none}) = 0$, $\mathrm{stratum}(\mathrm{some}\,\cdot) = 1$, and $\mathrm{score}(\mathrm{some\,true}) = 1$, $\mathrm{score}(\cdot) = 0$ otherwise. Call $q$ \emph{reachable} ($\mathrm{reachable}(m,p,q,B)$) if there exists $w : \mathrm{Atom} \to \R$ satisfying $\mathrm{shift}(\mathrm{src}(m,p), w, \mathrm{stratum}, \mathrm{score}, m, p, q, B)$. Define the \emph{balanced spread predicate}
+\[
+  \mathrm{spread}(m, B, g) \;:\Longleftrightarrow\; \exists q, t \in [0,1],\quad \mathrm{reachable}(m, \tfrac{1}{2}, q, B) \;\wedge\; \mathrm{reachable}(m, \tfrac{1}{2}, t, B) \;\wedge\; |q - t| = g.
+\]
+\end{definition}
+
+\begin{definition}[Label-Shift Disparity and Equalized-Odds Conditional Gap]
+For group class-conditional positive prediction rates $(a, b)$ (for group 0 given $Y=1, 0$) and $(c, d)$ (for group 1 given $Y=1, 0$), and positive prevalences $(x, y)$, define the marginal positive prediction rate $\mathrm{labelMean}(a, b, x) := xa + (1-x)b$, the demographic parity disparity
+\[
+  \mathrm{disparity}(a, b, c, d, x, y) := \bigl|\mathrm{labelMean}(a, b, x) - \mathrm{labelMean}(c, d, y)\bigr|,
+\]
+the label-shift radius predicate $\mathrm{radius}(x, t, u) :\iff \mathrm{unit}(t) \wedge |t - x| \le u$, and the Bayes-rule conditional gap $\mathrm{conditionalGap}(x, y, a, b) := |xa/x - yb/y|$.
+\end{definition}
+
+Table~\ref{tab:notation-0008} records all symbols and their Lean~4 counterparts.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of notation and Lean~4 correspondence for \texttt{CS-J-FAIR-0008}.}
+\label{tab:notation-0008}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Meaning & Lean~4 Identifier \\
+\midrule
+$P, w, y, f$ & Source law, likelihood ratio, stratum weight, score & \texttt{P w y f : S $\to$ $\R$} \\
+$m, p, q, B$ & Stratum mass, source rate, target rate, $\chi^2$ budget & \texttt{m p q B : $\R$} \\
+$\mathrm{den}(m,p,q)$ & $p(1-p) + (1-m)(q-p)^2$ & \texttt{den m p q} \\
+$\mathrm{inside}(m,p,q,B)$ & $m(q-p)^2 \le B \cdot \mathrm{den}(m,p,q)$ & \texttt{inside m p q B} \\
+$\mathrm{Atom}, \mathrm{src}(m,p)$ & Canonical 3-atom quotient space and law & \texttt{Atom}, \texttt{src m p} \\
+$\mathrm{spread}(m, B, g)$ & Achievable target disparity $g = |q-t|$ from $p = 1/2$ & \texttt{spread m B g} \\
+$\mathrm{disparity}, \mathrm{radius}$ & Label-shift DP disparity and prevalence shift radius & \texttt{disparity}, \texttt{radius} \\
+$\mathrm{conditionalGap}$ & True/false positive rate gap under label shift & \texttt{conditionalGap} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-FAIR-0008}]\label{thm:main}
+The following six sharp fairness-transfer laws hold simultaneously:
+\begin{enumerate}
+  \item \textbf{Covariate-Shift Upper Bound (\texttt{need}).} For every finite space $S$, $P, w, y, f : S \to \R$, $m \in (0, 1]$, $p \in (0, 1)$, and $q, B \in \R$,
+  \[
+    \mathrm{shift}(P, w, y, f, m, p, q, B) \;\Longrightarrow\; m(q - p)^2 \;\le\; B\bigl(p(1-p) + (1-m)(q-p)^2\bigr).
+  \]
+  \item \textbf{Exact Necessity and Sufficiency for Hard Strata and Classifiers (\texttt{transport} + \texttt{attain}).} If $\mathrm{law}(P)$, $y(i) \in \{0,1\}$, $f(i) \in \{0,1\}$, $\sum_i P(i) y(i) = m \in (0,1]$, $\sum_i P(i) y(i) f(i) = mp$ with $p \in (0,1)$, and $q \in [0, 1]$, then
+  \[
+    \bigl(\exists w,\; \mathrm{shift}(P, w, y, f, m, p, q, B)\bigr) \;\Longleftrightarrow\; m(q - p)^2 \;\le\; B\bigl(p(1-p) + (1-m)(q-p)^2\bigr).
+  \]
+  \item \textbf{Exact Balanced Two-Group Disparity Characterization (\texttt{balanced}).} For all $m \in (0, 1]$, $B \ge 0$, and $g \in [0, 1]$,
+  \[
+    \mathrm{spread}(m, B, g) \;\Longleftrightarrow\; m g^2 \;\le\; B\bigl(1 + (1 - m) g^2\bigr).
+  \]
+  \item \textbf{Label-Shift Demographic Parity Upper Bound (\texttt{labelUpper}).} Whenever $\mathrm{radius}(x, s, u)$ and $\mathrm{radius}(y, t, v)$,
+  \[
+    \mathrm{disparity}(a, b, c, d, s, t) \;\le\; \mathrm{disparity}(a, b, c, d, x, y) + u|a - b| + v|c - d|.
+  \]
+  \item \textbf{Exact Label-Shift Sharpness with Saturation Ceiling (\texttt{ceiling} + \texttt{labelAll}).} For all $a, b, u, v \in [0, 1]$, every $x, s, t$ with $\mathrm{radius}(x, s, u)$ and $\mathrm{radius}(x, t, v)$ satisfies $\mathrm{disparity}(a, b, a, b, s, t) \le \min(1, u+v)|a - b|$, and there exist $x, s, t \in [0, 1]$ with $\mathrm{radius}(x, s, u)$, $\mathrm{radius}(x, t, v)$, zero source disparity ($\mathrm{disparity}(a,b,a,b,x,x) = 0$), and exact equality
+  \[
+    \mathrm{disparity}(a, b, a, b, s, t) \;=\; \min(1, u+v)|a - b|.
+  \]
+  \item \textbf{Exact Invariance of Equalized Odds Under Label Shift (\texttt{invariant}).} For all interior prevalences $x, y \in (0, 1)$ and all rates $a, b, c, d \in \R$,
+  \[
+    \mathrm{conditionalGap}(x, y, a, c) = |a - c| \qquad \text{and} \qquad \mathrm{conditionalGap}(1-x, 1-y, b, d) = |b - d|.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+The intellectual core of Theorem~\ref{thm:main} lies in a clean variational duality for $\chi^2$-bounded covariate shift on a sub-stratum $y$:
+\begin{itemize}
+  \item \textbf{Dual witness for the upper bound}: To minimize $\E_P[(w - 1)^2]$ subject to the two linear constraints $\E_P[w] = 1$ and $\E_P[wy(f - q)] = 0$, the Lagrange multiplier condition indicates that the optimal $w - 1$ must be proportional to the centered score $z(i) := y(i)(f(i) - q) + m(q - p)$. Applying Cauchy--Schwarz between $(w - 1)$ and $z$ under $P$ yields $\bigl(\E_P[(w - 1)z]\bigr)^2 \le \E_P[(w - 1)^2] \cdot \E_P[z^2]$. Direct algebra shows $\E_P[(w - 1)z] = m(q - p)$ identically, while $y(i), f(i) \in [0,1]$ yields the sharp second-moment upper bound $\E_P[z^2] \le m\,\mathrm{den}(m, p, q)$ with equality precisely when $y(i), f(i) \in \{0, 1\}$!
+  \item \textbf{Explicit three-atom extremal likelihood ratio and quotient transport}: On the canonical three-atom space $\mathrm{Atom} = \{\mathrm{none}, \mathrm{some\,true}, \mathrm{some\,false}\}$, solving the Lagrange equations explicitly produces the closed-form nonnegative likelihood ratio
+  \[
+    w^*(\mathrm{none}) = \frac{p(1-p) + (q-p)^2}{\mathrm{den}(m,p,q)}, \quad
+    w^*(\mathrm{some\,true}) = \frac{(1-p)q}{\mathrm{den}(m,p,q)}, \quad
+    w^*(\mathrm{some\,false}) = \frac{p(1-q)}{\mathrm{den}(m,p,q)},
+  \]
+  which achieves exact $\chi^2$ divergence $\E[(w^* - 1)^2] = m(q-p)^2 / \mathrm{den}(m,p,q)$. For any general finite space $S$ with hard $(y, f) \in \{0,1\}^2$, pulling $w^*$ back along the three-bucket partition $\mathrm{bucket}(y(i), f(i)) \in \mathrm{Atom}$ transports the exact extremal shift to $S$ with zero loss!
+  \item \textbf{Symmetry for balanced spread}: For $p = 1/2$, the worst-case pair $(q, t)$ maximizing $|q - t|$ is symmetric around $1/2$: $q = (1+g)/2$ and $t = (1-g)/2$. The necessity proof uses a clean sum-of-squares identity in $(q - t)^2$ and $(q + t - 1)^2$ that splits cleanly on the sign of $m - B(1-m)$!
+\end{itemize}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+\subsection{Covariate-Shift Upper Bound (\texttt{pos} and \texttt{need})}
+
+\begin{lemma}[Positivity of the Denominator, \texttt{pos}]\label{lem:pos}
+If $m \le 1$ and $p \in (0, 1)$, then $\mathrm{den}(m, p, q) = p(1-p) + (1-m)(q-p)^2 > 0$ for all $q \in \R$.
+\end{lemma}
+
+\begin{proof}
+Since $0 < p < 1$, we have $p(1-p) > 0$. Since $m \le 1$, we have $1 - m \ge 0$ and $(q - p)^2 \ge 0$, so $(1-m)(q-p)^2 \ge 0$. Their sum is strictly positive.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(1) (\texttt{need})]
+Assume $\mathrm{shift}(P, w, y, f, m, p, q, B)$ with $m \le 1$ and $p \in (0, 1)$. Define the centered auxiliary function
+\[
+  z(i) := y(i)(f(i) - q) + m(q - p).
+\]
+\emph{Step 1: Exact covariance identity.} Expanding $(w(i) - 1)z(i)$ pointwise gives
+\[
+  P(i)(w(i)-1)z(i) = P(i)w(i)y(i)(f(i)-q) - P(i)y(i)f(i) + P(i)y(i)q + P(i)w(i)\cdot m(q-p) - P(i)\cdot m(q-p).
+\]
+Summing over $i \in S$ and using $\sum P(i)w(i)y(i)(f(i)-q) = 0$, $\sum P(i)y(i)f(i) = mp$, $\sum P(i)y(i) = m$, and $\sum P(i)w(i) = \sum P(i) = 1$, the last two terms cancel and we obtain
+\begin{equation}\label{eq:cov-exact}
+  \sum_{i \in S} P(i)(w(i) - 1)z(i) \;=\; -mp + mq \;=\; m(q - p).
+\end{equation}
+
+\emph{Step 2: Sharp second-moment bound on $z$.} Because $y(i) \in [0, 1]$ and $f(i) \in [0, 1]$, we have $y(i)(1 - y(i))(f(i) - q)^2 \ge 0$ and $y(i) f(i)(1 - f(i)) \ge 0$. Hence $y(i)^2 (f(i) - q)^2 \le y(i)(f(i) - q)^2$ and $y(i) f(i)^2 \le y(i) f(i)$. Expanding $z(i)^2 = y(i)^2(f(i)-q)^2 + 2m(q-p)y(i)(f(i)-q) + m^2(q-p)^2$ and applying both inequalities pointwise yields
+\[
+  z(i)^2 \;\le\; y(i) f(i)\bigl(1 - 2q + 2m(q-p)\bigr) + y(i)\bigl(q^2 - 2qm(q-p)\bigr) + m^2(q-p)^2.
+\]
+Multiplying by $P(i) \ge 0$ and summing over $i \in S$ gives
+\begin{align}\label{eq:var-bound}
+  \sum_{i \in S} P(i) z(i)^2
+  &\le mp\bigl(1 - 2q + 2m(q-p)\bigr) + m\bigl(q^2 - 2qm(q-p)\bigr) + m^2(q-p)^2 \nonumber \\
+  &= m\bigl(p(1-p) + (1-m)(q-p)^2\bigr) \;=\; m\,\mathrm{den}(m, p, q).
+\end{align}
+
+\emph{Step 3: Cauchy--Schwarz completion.} Set $D := \mathrm{den}(m, p, q) > 0$ (by Lemma~\ref{lem:pos}) and $a := q - p$. From $P(i)(D(w(i) - 1) - a z(i))^2 \ge 0$, we have pointwise
+\[
+  2 D a\, P(i)(w(i) - 1) z(i) \;\le\; D^2 P(i)(w(i) - 1)^2 + a^2 P(i) z(i)^2.
+\]
+Summing over $i \in S$ and substituting \eqref{eq:cov-exact}, \eqref{eq:var-bound}, and $\sum P(i)(w(i) - 1)^2 \le B$ gives
+\[
+  2 D a \cdot m a \;\le\; D^2 B + a^2 m D
+  \;\Longleftrightarrow\;
+  m a^2 D \;\le\; B D^2.
+\]
+Dividing both sides by $D > 0$ yields $m(q - p)^2 \le B\,\mathrm{den}(m, p, q)$, i.e., $\mathrm{inside}(m, p, q, B)$.
+\end{proof}
+
+\subsection{Exact Attainment on the Three-Atom Space and Quotient Transport}
+
+\begin{lemma}[Extremal Likelihood Ratio on $\mathrm{Atom}$, \texttt{attain}]\label{lem:attain}
+Suppose $m \in (0, 1]$, $p \in (0, 1)$, $q \in [0, 1]$, and $\mathrm{inside}(m, p, q, B)$. Define $w^* = \mathrm{ratio}(m, p, q) : \mathrm{Atom} \to \R$ by
+\[
+  w^*(\mathrm{none}) := \frac{p(1-p) + (q-p)^2}{\mathrm{den}(m,p,q)}, \qquad
+  w^*(\mathrm{some\,true}) := \frac{(1-p)q}{\mathrm{den}(m,p,q)}, \qquad
+  w^*(\mathrm{some\,false}) := \frac{p(1-q)}{\mathrm{den}(m,p,q)}.
+\]
+Then $\mathrm{shift}(\mathrm{src}(m, p), w^*, \mathrm{stratum}, \mathrm{score}, m, p, q, B)$ holds.
+\end{lemma}
+
+\begin{proof}
+Since $D = \mathrm{den}(m,p,q) > 0$ (Lemma~\ref{lem:pos}), $p \in (0,1)$, and $q \in [0,1]$, all three weights $w^*$ are nonnegative. We verify the four aggregate identities by direct expansion over the three atoms:
+\begin{enumerate}
+  \item \emph{Normalization}:
+  \[
+    \sum_{j \in \mathrm{Atom}} \mathrm{src}(m,p)(j)\, w^*(j)
+    = \frac{(1-m)\bigl(p(1-p) + (q-p)^2\bigr) + mp(1-p)q + m(1-p)p(1-q)}{D}
+    = \frac{p(1-p) + (1-m)(q-p)^2}{D} = 1.
+  \]
+  \item \emph{Positive target stratum mass}:
+  \[
+    \sum_{j} \mathrm{src}(m,p)(j)\, w^*(j)\, \mathrm{stratum}(j)
+    = \frac{mp(1-p)q + m(1-p)p(1-q)}{D}
+    = \frac{mp(1-p)}{D} > 0.
+  \]
+  \item \emph{Exact target conditional rate $q$}:
+  \[
+    \sum_{j} \mathrm{src}(m,p)(j)\, w^*(j)\, \mathrm{stratum}(j)(\mathrm{score}(j) - q)
+    = \frac{mp(1-p)q(1-q) + m(1-p)p(1-q)(-q)}{D} = 0.
+  \]
+  \item \emph{Exact $\chi^2$ divergence}: Computing $w^*(j) - 1$ on each atom gives
+  \[
+    w^*(\mathrm{none}) - 1 = \frac{m(q-p)^2}{D}, \quad
+    w^*(\mathrm{some\,true}) - 1 = \frac{(q-p)(1-p-(1-m)(q-p))}{D}, \quad
+    w^*(\mathrm{some\,false}) - 1 = \frac{-(q-p)(p+(1-m)(q-p))}{D},
+  \]
+  and a direct polynomial identity verifies
+  \[
+    \sum_{j \in \mathrm{Atom}} \mathrm{src}(m,p)(j)\bigl(w^*(j) - 1\bigr)^2 \;=\; \frac{m(q - p)^2}{\mathrm{den}(m, p, q)} \;\le\; B,
+  \]
+  where the final inequality is precisely $\mathrm{inside}(m, p, q, B)$.
+\end{enumerate}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2) (\texttt{transport})]
+Necessity is Theorem~\ref{thm:main}(1). For sufficiency, define the three-bucket quotient map $\mathrm{bucket}(y, f) := \mathrm{none}$ if $y = 0$, $\mathrm{some\,true}$ if $y = 1 \wedge f = 1$, and $\mathrm{some\,false}$ if $y = 1 \wedge f = 0$. Because $y(i), f(i) \in \{0, 1\}$, for any function $g : \mathrm{Atom} \to \R$ we have the exact pushforward identity
+\[
+  \sum_{i \in S} P(i)\, g(\mathrm{bucket}(y(i), f(i)))
+  = (1 - m) g(\mathrm{none}) + m(1-p) g(\mathrm{some\,false}) + mp\, g(\mathrm{some\,true})
+  = \sum_{j \in \mathrm{Atom}} \mathrm{src}(m,p)(j)\, g(j).
+\]
+Setting $w(i) := w^*(\mathrm{bucket}(y(i), f(i)))$ where $w^* = \mathrm{ratio}(m, p, q)$ from Lemma~\ref{lem:attain} preserves nonnegativity, unit mean, positive target stratum mass, target conditional mean $q$, and $\chi^2$ divergence $\le B$ identically.
+\end{proof}
+
+\subsection{Balanced Two-Group Disparity (\texttt{balanced})}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(3)]
+Fix $m \in (0, 1]$, $B \ge 0$, and $g \in [0, 1]$.
+
+($\Rightarrow$) Suppose $\mathrm{spread}(m, B, g)$, so there exist $q, t \in [0, 1]$ with $|q - t| = g$ that are both reachable from $p = 1/2$. By Theorem~\ref{thm:main}(1), both $q$ and $t$ satisfy $\mathrm{inside}(m, 1/2, \cdot, B)$, i.e.,
+\[
+  \bigl(m - B(1-m)\bigr)\left(q - \tfrac{1}{2}\right)^2 \le \frac{B}{4},
+  \qquad
+  \bigl(m - B(1-m)\bigr)\left(t - \tfrac{1}{2}\right)^2 \le \frac{B}{4}.
+\]
+Let $c := m - B(1-m)$. If $c \le 0$, then $c g^2 \le 0 \le B$, which rearranges immediately to $m g^2 \le B(1 + (1-m)g^2)$. If $c > 0$, add the two inequalities and use the parallelogram identity
+\[
+  2\left(q - \tfrac{1}{2}\right)^2 + 2\left(t - \tfrac{1}{2}\right)^2 = (q - t)^2 + (q + t - 1)^2 \;\ge\; (q - t)^2 = g^2
+\]
+to obtain $c g^2 \le B$, i.e., $m g^2 \le B(1 + (1-m)g^2)$.
+
+($\Leftarrow$) Conversely, assume $m g^2 \le B(1 + (1-m)g^2)$, and set $q := (1+g)/2 \in [0,1]$ and $t := (1-g)/2 \in [0,1]$. Then $|q - t| = g$ and $(q - 1/2)^2 = (t - 1/2)^2 = g^2/4$, so
+\[
+  m(q - \tfrac{1}{2})^2 = \frac{m g^2}{4} \le \frac{B(1 + (1-m)g^2)}{4} = B\left(\frac{1}{4} + (1-m)\frac{g^2}{4}\right) = B\,\mathrm{den}(m, \tfrac{1}{2}, q),
+\]
+and identically for $t$. Lemma~\ref{lem:attain} certifies that both $q$ and $t$ are reachable from $p = 1/2$.
+\end{proof}
+
+\subsection{Label-Shift Upper Bound, Exact Sharpness, and Equalized-Odds Invariance}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(4)--(6)]
+For (4) (\texttt{labelUpper}), observe that $\mathrm{labelMean}(a,b,s) - \mathrm{labelMean}(a,b,x) = (s - x)(a - b)$, so by the triangle inequality,
+\begin{align*}
+  \mathrm{disparity}(a,b,c,d,s,t)
+  &= \bigl|(xa+(1-x)b - yc-(1-y)d) + (s-x)(a-b) - (t-y)(c-d)\bigr| \\
+  &\le \mathrm{disparity}(a,b,c,d,x,y) + u|a - b| + v|c - d|.
+\end{align*}
+For (5) (\texttt{ceiling} and \texttt{labelAll}), when $a = c$, $b = d$, and $x = y$, we have $\mathrm{disparity}(a,b,a,b,s,t) = |s - t|\,|a - b|$. Since $s, t \in [0, 1]$ gives $|s - t| \le 1$, and $|s - x| \le u$, $|t - x| \le v$ gives $|s - t| \le u + v$, we always have $\mathrm{disparity}(a,b,a,b,s,t) \le \min(1, u+v)|a - b|$. For attainment, if $u + v \le 1$, choose $(x, s, t) = (v, u+v, 0) \in [0,1]^3$, which satisfies $|s-x| = u$, $|t-x| = v$, and $|s-t| = u+v = \min(1, u+v)$ (\texttt{labelSharp}). If $u + v > 1$, choose $(x, s, t) = (v, 1, 0) \in [0,1]^3$, which satisfies $|1 - v| = 1 - v \le u$, $|0 - v| = v$, and $|1 - 0| = 1 = \min(1, u+v)$.
+
+For (6) (\texttt{invariant}), for any $x, y \in (0, 1)$, both $x, y > 0$ and $1-x, 1-y > 0$, so cancellation gives $|xa/x - yc/y| = |a - c|$ and $|(1-x)b/(1-x) - (1-y)d/(1-y)| = |b - d|$.
+\end{proof}
+
+\subsection{Worked Numerical Table: Exact Phase Transition Under Covariate Shift}
+Solving $m g^2 \le B(1 + (1-m)g^2)$ for the maximum achievable balanced disparity $g_{\max}(m, B)$ yields the closed-form law
+\[
+  g_{\max}(m, B) \;=\;
+  \begin{cases}
+    \sqrt{\dfrac{B}{m - B(1-m)}} & \text{if } B < \dfrac{m}{2 - m}, \\[10pt]
+    1 & \text{if } B \ge \dfrac{m}{2 - m}.
+  \end{cases}
+\]
+Table~\ref{tab:worked-0008} illustrates this sharp threshold across demographic parity ($m = 1$) and equal opportunity ($m \in \{0.5, 0.2, 0.1\}$).
+
+\begin{table}[htbp]
+\centering
+\caption{Maximum achievable target fairness disparity $g_{\max}(m, B)$ from balanced source groups ($p = 1/2$).}
+\label{tab:worked-0008}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Stratum mass $m$ & Saturation threshold $B^* = \frac{m}{2-m}$ & $B = 0.05$ & $B = 0.10$ & $B = 0.25$ & $B = 0.50$ \\
+\midrule
+1.00 (DP) & 1.0000 & 0.2236 & 0.3162 & 0.5000 & 0.7071 \\
+0.50 (EO) & 0.3333 & 0.3244 & 0.4714 & 0.8165 & 1.0000 \\
+0.20 (EO) & 0.1111 & 0.5590 & 0.9129 & 1.0000 & 1.0000 \\
+0.10 (EO) & 0.0526 & 0.9535 & 1.0000 & 1.0000 & 1.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Look at the dramatic phase transition for rare positive classes ($m = 0.10$): a modest $\chi^2$ covariate shift of $B = 0.0526$ (importance-weight standard deviation $\sqrt{B} \approx 0.229$) is already sufficient to drive equal opportunity disparity from $0$ all the way to the worst-case maximum $g = 1$! By contrast, for demographic parity ($m = 1$), the same shift radius $B = 0.05$ only permits disparity up to $\sqrt{0.05} \approx 0.2236$.
+
+
+\subsection{Explicit Worked Verification of the Three-Atom Extremal Likelihood Ratio}
+To make Lemma~\ref{lem:attain} concrete, consider an equal-opportunity setting with rare positive stratum mass $m = 0.20$, balanced source true positive rate $p = 0.50$, and target true positive rate $q = 0.80$ (so the shift is $q - p = 0.30$). Direct evaluation gives:
+\begin{align*}
+  \mathrm{den}(0.20, 0.50, 0.80) &= 0.50 \cdot 0.50 + (1 - 0.20)(0.30)^2 = 0.25 + 0.072 = 0.322, \\
+  B_{\min} &= \frac{m(q - p)^2}{\mathrm{den}(m, p, q)} = \frac{0.20 \cdot 0.09}{0.322} = \frac{0.018}{0.322} \approx 0.05590.
+\end{align*}
+The unique minimum-$\chi^2$ likelihood ratio $w^* = \mathrm{ratio}(0.20, 0.50, 0.80)$ assigns weights
+\[
+  w^*(\mathrm{none}) = \frac{0.25 + 0.09}{0.322} \approx 1.0559, \qquad
+  w^*(\mathrm{some\,true}) = \frac{0.50 \cdot 0.80}{0.322} \approx 1.2422, \qquad
+  w^*(\mathrm{some\,false}) = \frac{0.50 \cdot 0.20}{0.322} \approx 0.3106.
+\]
+We check every constraint directly:
+\begin{enumerate}
+  \item \emph{Unit mean}: $0.80(1.0559) + 0.10(1.2422) + 0.10(0.3106) = 0.8447 + 0.1242 + 0.0311 = 1.0000$.
+  \item \emph{Target stratum mass}: $0.10(1.2422) + 0.10(0.3106) = 0.1553 > 0$ (notice that the adversary \emph{shrinks} the positive stratum from $0.20$ to $0.1553$ while shifting mass into $\mathrm{none}$, which is precisely why the $(1-m)(q-p)^2$ term appears in $\mathrm{den}(m, p, q)$!).
+  \item \emph{Target true positive rate}: $\frac{0.10(1.2422)}{0.1553} = \frac{0.12422}{0.15528} = 0.8000 = q$.
+  \item \emph{Exact $\chi^2$ divergence}: $0.80(0.0559)^2 + 0.10(0.2422)^2 + 0.10(-0.6894)^2 = 0.00250 + 0.00587 + 0.04753 = 0.05590 = B_{\min}$.
+\end{enumerate}
+Crucially, if one ignored the ability to shift mass out of the positive stratum (forcing $w(\mathrm{none}) = 1$), achieving $q = 0.80$ would require $w(\mathrm{some\,true}) = 1.60$ and $w(\mathrm{some\,false}) = 0.40$, costing $\chi^2$ divergence $0.10(0.6)^2 + 0.10(-0.6)^2 = 0.0720 > 0.05590$. Thus, accounting for off-stratum mass redistribution reduces the minimum $\chi^2$ cost by $22.4\%$ in this example and is essential for achieving exact sharpness.
+
+\subsection{Lean~4 Formalization Engineering}
+The Lean~4 proof in \texttt{proofs/CS-J-FAIR-0008.whole.lean} (204 lines) demonstrates how variational inequalities on finite spaces can be verified cleanly without calculus or Lagrange multipliers:
+\begin{itemize}
+  \item \emph{Algebraic Cauchy--Schwarz witness}: In \texttt{need}, instead of invoking a general $L^2$ Cauchy--Schwarz theorem, the proof instantiates the pointwise nonnegative quadratic $P(i)(D(w(i)-1) - (q-p)z(i))^2 \ge 0$ and sums over $i \in S$, letting \texttt{linarith} close the proof after exact ring simplifications.
+  \item \emph{Canonical quotient pullback}: In \texttt{transport}, the three-valued map \texttt{bucket y f : Atom} collapses an arbitrary finite space $S$ with binary $(y, f)$ onto \texttt{Option Bool} via a single pushforward lemma \texttt{map}, reducing sufficiency for arbitrary $(S, P, y, f)$ directly to the explicit three-atom calculation \texttt{attain}.
+  \item \emph{Unified label-shift ceiling}: In \texttt{labelAll}, the saturation case $u + v \ge 1$ and interior case $u + v \le 1$ are split by \texttt{le\_total (u+v) 1}, yielding an exact equality witness for every $(a, b, u, v) \in [0, 1]^4$.
+\end{itemize}
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Operational Consequences for Fairness Auditing}
+Theorem~\ref{thm:main} provides exact, non-conservative formulas for stress-testing deployed classifiers against distribution shift:
+\begin{itemize}
+  \item \emph{Rare-event vulnerability of equal opportunity}: Because the saturation threshold $B^* = m/(2-m)$ shrinks linearly with the positive prevalence $m$, equal opportunity is fundamentally far more fragile to covariate shift than demographic parity whenever positive outcomes are rare (e.g., fraud detection, loan defaults, or rare disease screening).
+  \item \emph{Contrast with label shift}: Under pure label shift, the roles reverse completely: equalized odds (and hence equal opportunity) is \emph{strictly invariant} regardless of how dramatically prevalences shift, whereas demographic parity degrades at the exact sharp rate $\min(1, u+v)|a-b|$.
+  \item \emph{Diagnostic implication}: Auditing practitioners must therefore diagnose \emph{which} shift mechanism dominates in deployment before selecting a fairness constraint or post-processing mitigation.
+\end{itemize}
+
+\subsection{Open Directions}
+Natural extensions include characterizing exact reachable regions under alternative $f$-divergences (such as Kullback--Leibler divergence and total variation distance) and Wasserstein balls on continuous feature spaces, as well as coupling the covariate-shift and label-shift transfer bounds with finite-sample statistical estimation of $(p, m, B, u, v)$ from unlabeled target data.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof is formalized in Lean~4 inside \texttt{proofs/CS-J-FAIR-0008.whole.lean} (204 lines, importing \texttt{Boundless.Problems.Curated.CS\_J\_FAIR\_0008}) and verified by the Boundless Research cloud Comparator. Table~\ref{tab:audit-0008} lists the audit trail and declaration mapping.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-J-FAIR-0008}.}
+\label{tab:audit-0008}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-J-FAIR-0008} / \texttt{whole} / \texttt{solved} \\
+Target Declaration & \texttt{Boundless.Curated.CS\_J\_FAIR\_0008.OpenProblem} \\
+Solution Proof File & \texttt{proofs/CS-J-FAIR-0008.whole.lean} (commit \texttt{0d665045}) \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52678862606}{Actions Run \#52678862606} (passed; standard axioms only) \\
+\midrule
+Paper Result & Lean~4 Declaration(s) \\
+\midrule
+Lemma~\ref{lem:pos} (Denominator Positivity) & \texttt{pos} \\
+Theorem~\ref{thm:main}(1) (Covariate Upper Bound) & \texttt{need} \\
+Lemma~\ref{lem:attain} \& Theorem~\ref{thm:main}(2) & \texttt{ratio}, \texttt{attain}, \texttt{bucket}, \texttt{transport} \\
+Theorem~\ref{thm:main}(3) (Balanced Spread) & \texttt{balanced} \\
+Theorem~\ref{thm:main}(4)--(5) (Label Shift Sharpness) & \texttt{labelUpper}, \texttt{labelSharp}, \texttt{ceiling}, \texttt{labelAll} \\
+Theorem~\ref{thm:main}(6) (Equalized-Odds Invariance) & \texttt{invariant}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Acknowledgments.}
+We thank Bin Huang (\texttt{@benny108}) for contributing both the Lean~4 problem formalization and the complete machine-checked proof of \texttt{CS-J-FAIR-0008}. No external problem sponsor is registered for this problem. Verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
