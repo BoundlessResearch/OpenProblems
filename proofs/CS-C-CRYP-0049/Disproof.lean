@@ -445,7 +445,7 @@ theorem isMin_g_9 : IsMinimum g 9 :=
 
 end CS_C_CRYP_0049_Disproof
 
-theorem BR.disproof : ¬ Reserve.W18.CCZDistance.DistanceIsCCZInvariant := by
+theorem BR.solution : ¬ Reserve.W18.CCZDistance.DistanceIsCCZInvariant := by
   intro hinv
   have hf9 : Reserve.W18.CCZDistance.IsMinimum CS_C_CRYP_0049_Disproof.f 9 :=
     (hinv 4 4 (by omega) (by omega)
