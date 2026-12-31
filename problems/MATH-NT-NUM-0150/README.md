@@ -10,7 +10,7 @@ Every prime index $p$ with $F_p$ prime gives a Fibonacci prime (and conversely, 
 
 From the source abstract (arXiv:1406.5684):
 
-> "In this paper, we study the diophantine equation ${{\sigma }_{2}}(n)-{{n}^{2}}=An+B$."
+> "In this paper, we study the diophantine equation $\sigma_2(n)-n^2=An+B$. We prove that except for finitely many computable solutions, all the solutions to this equation with $(A,B)=(L_{2m},F_{2m}^{2}-1)$ are $n=F_{2k+1}F_{2k+2m+1}$, where both $F_{2k+1}$ and $F_{2k+2m+1}$ are Fibonacci primes."
 
 Formalized in Lean 4 (`Statement.lean`, adapted from Google DeepMind's `formal-conjectures` repository, indexed in `BoundlessResearch/Awesome-Open-Problem-Lists`).
 
