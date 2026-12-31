@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 397"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 398"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 390"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,886 problems · 3,209 Lean 4 stated (54.5%) · 397 merged proofs · 390 preprints · 886 curated bundles · 600 `.lean` modules
+**Overall:** 5,887 problems · 3,210 Lean 4 stated (54.5%) · 398 merged proofs · 390 preprints · 887 curated bundles · 601 `.lean` modules
 
-**Status breakdown:** 5,290 open · 112 partial · 155 claimed · 46 known · 166 solved · 113 refuted · 4 retired
+**Status breakdown:** 5,290 open · 112 partial · 155 claimed · 46 known · 166 solved · 114 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,11 +57,11 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 100 | 89 | 49 | `█████░░░░░` 49.0% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 626 | 515 | 228 | `████░░░░░░` 36.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 269 | 197 | 157 | `██████░░░░` 58.4% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 269 | 196 | 157 | `██████░░░░` 58.4% |
 | `math.NT` Number theory | Mathematics | 2 | 222 | 197 | 199 | `█████████░` 89.6% |
 | `math.CO` Combinatorics | Mathematics | 2 | 256 | 228 | 168 | `███████░░░` 65.6% |
 | `math.GE` Geometry | Mathematics | 1 | 149 | 134 | 109 | `███████░░░` 73.2% |
-| `math.AN` Analysis & probability | Mathematics | 2 | 216 | 189 | 144 | `███████░░░` 66.7% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 217 | 190 | 145 | `███████░░░` 66.8% |
 | `math.AL` Algebra | Mathematics | 1 | 150 | 133 | 101 | `███████░░░` 67.3% |
 
 </details>
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**397 community-verified proof(s) merged** · **166** solved · **112** partial · **113** refuted · **390** PDF preprint(s)
+**398 community-verified proof(s) merged** · **166** solved · **112** partial · **114** refuted · **390** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-MECH-0166`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0166) | Bid Monotonicity (MID <= 1) for Vickrey-Nearest Core-Selecting Auctions | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0166/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937855055) |
 | [`CS-C-CRYP-0049`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0049) | Is the distance of a vectorial Boolean function to affine maps a CCZ invariant? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0049/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52915523351) · [PDF](preprints/CS-C-CRYP-0049-Refuting-CCZ-Invariance-Affine-Distance-Vectorial-Boolean-Functions-December-31-2026/article.pdf) |
 | [`CS-H-CI-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0018) | Finite-sample sharp bounds for the ATE in the unconditional framework | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912312079) · [PDF](preprints/CS-H-CI-0018-Finite-Sample-Sharp-Bounds-Unconditional-Average-Treatment-Effect-December-31-2026/article.pdf) |
 | [`CS-H-CI-0007`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0007) | Minimax rate of marginal (unconditional) distributional treatment effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0007.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912334081) · [PDF](preprints/CS-H-CI-0007-Minimax-Rates-Marginal-Distributional-Treatment-Effects-December-31-2026/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-CI-0074`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0074) | Data-driven validation of proxy validity and selection | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0074.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912169423) · [PDF](preprints/CS-H-CI-0074-Data-Driven-Validation-Selection-Negative-Control-Proxies-December-31-2026/article.pdf) |
 | [`CS-H-CI-0080`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0080) | Unmeasured-confounding robustness for multiple treatments | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0080.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912193036) · [PDF](preprints/CS-H-CI-0080-Unmeasured-Confounding-Robustness-Multiple-Treatments-December-31-2026/article.pdf) |
 | [`CS-H-CI-0075`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0075) | Quantifying the identification cost of cross-world versus interventional effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0075.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912148172) |
-| [`CS-H-CI-0038`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0038) | Type I error inflation of screen-then-estimate two-stage pipelines | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0038.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912107810) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
