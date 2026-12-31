@@ -1,5 +1,7 @@
 # Refuting Completeness of the Ben-Amram, Doménech, and Genaim Algorithm for Monotone Polyhedral Recurrent Sets
 
+**DOI:** [10.5281/zenodo.25830269](https://doi.org/10.5281/zenodo.25830269)
+
 - **Problem ID**: `CS-D-VER-0103` (`whole`)
 - **Status**: `refuted`
 - **Date**: December 31, 2026
@@ -19,6 +21,7 @@
   year        = {2026},
   month       = dec,
   note        = {OpenProblems Technical Report for CS-D-VER-0103 (whole, refuted); refutation by Shaowei Wang (@ShaoweiWangGZHU)},
-  url         = {https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-D-VER-0103-Refuting-Completeness-Ben-Amram-Algorithm-Monotone-Polyhedral-Recurrent-Sets-December-31-2026/article.pdf}
+  url = {https://doi.org/10.5281/zenodo.25830269},
+  doi = {10.5281/zenodo.25830269},
 }
 ```

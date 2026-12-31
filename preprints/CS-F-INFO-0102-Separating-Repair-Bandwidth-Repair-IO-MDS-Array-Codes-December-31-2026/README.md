@@ -1,5 +1,7 @@
 # Separating Optimal Repair Bandwidth from Optimal Repair Input/Output in Maximum Distance Separable Array Codes Under the Incidence-Multiplicity Bound
 
+**DOI:** [10.5281/zenodo.25830249](https://doi.org/10.5281/zenodo.25830249)
+
 - **Problem ID**: `CS-F-INFO-0102` (`whole`)
 - **Status**: `solved`
 - **Date**: December 31, 2026
@@ -19,6 +21,7 @@
   year        = {2026},
   month       = dec,
   note        = {OpenProblems Technical Report for CS-F-INFO-0102 (whole, solved); proof and solution by Shaowei Wang (@ShaoweiWangGZHU)},
-  url         = {https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-INFO-0102-Separating-Repair-Bandwidth-Repair-IO-MDS-Array-Codes-December-31-2026/article.pdf}
+  url = {https://doi.org/10.5281/zenodo.25830249},
+  doi = {10.5281/zenodo.25830249},
 }
 ```

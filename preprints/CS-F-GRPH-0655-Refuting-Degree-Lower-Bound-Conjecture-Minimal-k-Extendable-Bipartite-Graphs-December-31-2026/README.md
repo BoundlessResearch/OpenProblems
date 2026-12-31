@@ -1,5 +1,7 @@
 # Refuting the Minimum-Degree Vertex Lower Bound Conjecture for Minimal k-Extendable Bipartite Graphs
 
+**DOI:** [10.5281/zenodo.25830274](https://doi.org/10.5281/zenodo.25830274)
+
 - **Problem ID**: `CS-F-GRPH-0655` (`whole`)
 - **Status**: `refuted`
 - **Date**: December 31, 2026
@@ -19,6 +21,7 @@
   year        = {2026},
   month       = dec,
   note        = {OpenProblems Technical Report for CS-F-GRPH-0655 (whole, refuted); refutation by Shaowei Wang (@ShaoweiWangGZHU)},
-  url         = {https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-F-GRPH-0655-Refuting-Degree-Lower-Bound-Conjecture-Minimal-k-Extendable-Bipartite-Graphs-December-31-2026/article.pdf}
+  url = {https://doi.org/10.5281/zenodo.25830274},
+  doi = {10.5281/zenodo.25830274},
 }
 ```

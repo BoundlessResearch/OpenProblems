@@ -1,5 +1,7 @@
 # Equality of the Wheel and Star God Numbers in Token-Swapping Transposition Puzzles for All Large Sizes
 
+**DOI:** [10.5281/zenodo.25830256](https://doi.org/10.5281/zenodo.25830256)
+
 - **Problem ID**: `CS-H-AI-0009` (`whole`)
 - **Status**: `solved`
 - **Date**: December 31, 2026
@@ -19,6 +21,7 @@
   year        = {2026},
   month       = dec,
   note        = {OpenProblems Technical Report for CS-H-AI-0009 (whole, solved); proof and solution by Shaowei Wang (@ShaoweiWangGZHU)},
-  url         = {https://github.com/BoundlessResearch/OpenProblems/blob/main/preprints/CS-H-AI-0009-Equality-Wheel-Star-God-Numbers-Transposition-Puzzle-December-31-2026/article.pdf}
+  url = {https://doi.org/10.5281/zenodo.25830256},
+  doi = {10.5281/zenodo.25830256},
 }
 ```
