@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 402"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 394"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 398"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 5,922 problems · 3,236 Lean 4 stated (54.6%) · 402 merged proofs · 394 preprints · 922 curated bundles · 627 `.lean` modules
+**Overall:** 5,922 problems · 3,236 Lean 4 stated (54.6%) · 402 merged proofs · 398 preprints · 922 curated bundles · 627 `.lean` modules
 
 **Status breakdown:** 5,321 open · 112 partial · 155 claimed · 46 known · 168 solved · 116 refuted · 4 retired
 
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**402 community-verified proof(s) merged** · **168** solved · **112** partial · **116** refuted · **394** PDF preprint(s)
+**402 community-verified proof(s) merged** · **168** solved · **112** partial · **116** refuted · **398** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -118,7 +118,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-AI-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0009) | Do the wheel and the star have the same God number in the transposition puzzle? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938036226) · [PDF](preprints/CS-H-AI-0009-Equality-Wheel-Star-God-Numbers-Transposition-Puzzle-December-31-2026/article.pdf) |
 | [`CS-D-VER-0103`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-VER-0103) | Completeness of the Ben-Amram et al. (2019) Algorithm for Monotone Polyhedral Recurrent Sets | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-VER-0103/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938139953) · [PDF](preprints/CS-D-VER-0103-Refuting-Completeness-Ben-Amram-Algorithm-Monotone-Polyhedral-Recurrent-Sets-December-31-2026/article.pdf) |
 | [`CS-F-GRPH-0655`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0655) | Main Degree-(k+1) Lower Bound Conjecture for Minimal k-Extendable Bipartite Graphs | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0655/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937914112) · [PDF](preprints/CS-F-GRPH-0655-Refuting-Degree-Lower-Bound-Conjecture-Minimal-k-Extendable-Bipartite-Graphs-December-31-2026/article.pdf) |
-| [`CS-J-MECH-0166`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0166) | Bid Monotonicity (MID <= 1) for Vickrey-Nearest Core-Selecting Auctions | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0166/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937855055) |
+| [`CS-J-MECH-0166`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0166) | Bid Monotonicity (MID <= 1) for Vickrey-Nearest Core-Selecting Auctions | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0166/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937855055) · [PDF](preprints/CS-J-MECH-0166-Refuting-Bid-Monotonicity-Vickrey-Nearest-Core-Selecting-Auctions-December-31-2026/article.pdf) |
 | [`CS-C-CRYP-0049`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0049) | Is the distance of a vectorial Boolean function to affine maps a CCZ invariant? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0049/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52915523351) · [PDF](preprints/CS-C-CRYP-0049-Refuting-CCZ-Invariance-Affine-Distance-Vectorial-Boolean-Functions-December-31-2026/article.pdf) |
 | [`CS-H-CI-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0018) | Finite-sample sharp bounds for the ATE in the unconditional framework | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912312079) · [PDF](preprints/CS-H-CI-0018-Finite-Sample-Sharp-Bounds-Unconditional-Average-Treatment-Effect-December-31-2026/article.pdf) |
 | [`CS-H-CI-0007`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0007) | Minimax rate of marginal (unconditional) distributional treatment effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0007.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912334081) · [PDF](preprints/CS-H-CI-0007-Minimax-Rates-Marginal-Distributional-Treatment-Effects-December-31-2026/article.pdf) |

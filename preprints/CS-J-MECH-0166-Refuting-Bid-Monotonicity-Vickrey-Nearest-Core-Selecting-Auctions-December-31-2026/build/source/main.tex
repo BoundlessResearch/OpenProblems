@@ -1,0 +1,346 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\VCG}{\mathrm{VCG}}
+\newcommand{\MID}{\mathrm{MID}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Refuting Bid Monotonicity of Vickrey-Nearest Core-Selecting Combinatorial Auctions}
+\author{Boundless Research Team\thanks{Refutation author: Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini. Lean~4 formalization author: Boundless Research platform formalization (contact email: \code{boundlessresearchteam@gmail.com}). Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal refutation in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Vickrey-nearest (quadratic) core-selecting payment rules~\cite{DayRaghavan2007,DayCramton2012} are the leading practical mechanism for high-stakes combinatorial spectrum auctions, selecting an efficient allocation $W$ and charging winners the unique $\ell_2$-projection $p(b)$ of the Vickrey--Clarke--Groves (VCG) payment vector $v(b)$ onto the bidder-optimal core polytope. A central incentive-regularity question in auction design asks whether Vickrey-nearest core-selecting auctions satisfy \emph{bid monotonicity with slope at most~$1$} ($\MID \le 1$): whenever a winning bidder $i \in W$ increases their bid by $\delta > 0$ (holding all other bids $b_{-i}$ fixed), must their payment increase by at most $\delta$ ($p_i(b_i + \delta, b_{-i}) - p_i(b) \le \delta$)? We \emph{refute} this conjecture (\code{CS-J-MECH-0166}) via a completely explicit single-minded combinatorial auction with $n = 10$ bidders ($6$ winners and $4$ losers) and $m = 6$ items. At the initial bid profile $b = (20, 20, 20, 20, 20, 20, 39, 65, 65, 65)$, the VCG vector is $v = (5, 5, 5, 5, 5, 5, 0, 0, 0, 0)$ and the unique Vickrey-nearest core payment vector is $p = (19, 10, 10, 18, 18, 10, 0, 0, 0, 0)$. When winning bidder~$0$ raises their bid by $\delta = 1$ to $b_0' = 21$, the other five winners' VCG payments drop from $5$ to $4$ while bidder~$0$'s VCG payment remains~$5$, causing the $\ell_2$-projection onto the core to shift to $p' = (\frac{301}{15}, \frac{142}{15}, \frac{142}{15}, \frac{266}{15}, \frac{266}{15}, \frac{142}{15}, 0, 0, 0, 0)$. Bidder~$0$'s payment increases by $\frac{301}{15} - 19 = \frac{16}{15} > 1 = \delta$, violating $\MID \le 1$ by $\frac{1}{15}$ and creating a strict incentive to \emph{underbid} even above the winning threshold. The entire refutation---including efficient allocation, exact VCG calculation, core feasibility, and sum-of-squares KKT optimality of both $p$ and $p'$---is machine-checked in Lean~4 (264 lines, 34 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\section{Introduction and Problem Significance}
+
+Combinatorial auctions allow bidders to submit bids on packages (bundles) of complementary items, playing a central role in national wireless spectrum allocations, electricity markets, and cloud-resource procurement~\cite{DayMilgrom2008,DayCramton2012}. While the classic Vickrey--Clarke--Groves (VCG) mechanism is dominant-strategy incentive compatible, it frequently produces payments outside the \emph{core}: losing coalitions of bidders may collectively offer more than the total VCG revenue collected from the winners, exposing the auctioneer to shill-bidding, collusion, and politically untenable low revenues~\cite{DayMilgrom2008}.
+
+To eliminate core violations while preserving proximity to VCG incentives, Day and Raghavan~\cite{DayRaghavan2007} and Day and Cramton~\cite{DayCramton2012} introduced the \emph{Vickrey-nearest} (also called \emph{quadratic core-selecting}) payment rule. Given a bid profile $b$ and an efficient winning coalition $W$, let $v(b)$ be the VCG payment vector and let $\mathrm{Core}(b, W)$ denote the set of individually rational core payment vectors $q$ (satisfying $0 \le q_j \le b_j$ for $j \in W$, $q_j = 0$ for $j \notin W$, and $\sum_{j \in W \setminus C} q_j \ge \mathrm{Val}(C) - \mathrm{Val}(W \cap C)$ for every feasible coalition $C$). The Vickrey-nearest payment vector is the unique Euclidean projection
+\begin{equation}
+\label{eq:vickrey-nearest}
+    p(b) \;=\; \arg\min_{q \in \mathrm{Core}(b, W)} \|q - v(b)\|_2^2.
+\end{equation}
+Because $p(b)$ is not truthful, understanding its exact incentive distortion---especially the \emph{bid-monotonicity slope} (or Marginal Incentive to Deviate, $\MID$)---is critical for equilibrium analysis~\cite{AusubelBaranov2020,Bosshard2020}. When a winning bidder $i \in W$ raises their bid from $b_i$ to $b_i + \delta$ ($\delta > 0$), $W$ remains an efficient allocation. If $p_i(b_i + \delta, b_{-i}) - p_i(b) \le \delta$ always held ($\MID \le 1$), then raising a winning bid would never increase payment faster than the bid itself, ensuring nonnegative marginal utility slope for overbidding relative to bid increments.
+
+We refute the conjecture that Vickrey-nearest core-selecting auctions always satisfy $\MID \le 1$ (\code{CS-J-MECH-0166}). Using an explicit $10$-bidder, $6$-item single-minded auction, we show that a $+1$ bid increase by a winning bidder triggers a $+16/15$ increase in their own Vickrey-nearest payment---strictly exceeding $1$!
+
+\section{Formal Setting, Notation, and Main Result}
+
+A single-minded combinatorial auction specification $A = (\mathrm{bnd})$ on $n$ bidders and $m$ items (\code{AuctionSpec n m}) assigns to each bidder $j \in \mathrm{Fin}(n)$ a desired item bundle $\mathrm{bnd}(j) \subseteq \mathrm{Fin}(m)$. A coalition $C \subseteq \mathrm{Fin}(n)$ is \emph{feasible} (\code{FeasibleCoalition}) if its members' bundles are pairwise disjoint. Given a nonnegative bid vector $b : \mathrm{Fin}(n) \to \R_{\ge 0}$, the \emph{coalition welfare} is $\mathrm{Val}_b(C) = \sum_{j \in C} b_j$, and $W$ is an \emph{efficient winning coalition} (\code{IsEfficientWinners}) if $W$ is feasible and $\mathrm{Val}_b(C) \le \mathrm{Val}_b(W)$ for all feasible $C$.
+
+\begin{definition}[VCG Payments, Core Polytope, and Vickrey-Nearest Payments]
+Fix an efficient winning coalition $W$ for bid profile $b \ge 0$.
+\begin{enumerate}[leftmargin=1.5em]
+    \item The \emph{VCG payment} of bidder $j \in W$ is $v_j(b) = \max_{C \text{ feas.},\, j \notin C} \mathrm{Val}_b(C) - \mathrm{Val}_b(W \setminus \{j\})$, and $v_j(b) = 0$ for $j \notin W$.
+    \item A payment vector $q : \mathrm{Fin}(n) \to \R$ lies in the \emph{core} $\mathrm{Core}(b, W)$ if: (a) $q_j = 0$ for all $j \notin W$; (b) $0 \le q_j \le b_j$ for all $j \in W$; and (c) for every feasible coalition $C$,
+    \[
+        \sum_{j \in W \setminus C} q_j \;\ge\; \mathrm{Val}_b(C) - \mathrm{Val}_b(W \cap C).
+    \]
+    \item A vector $p \in \mathrm{Core}(b, W)$ is \emph{Vickrey-nearest} if $\sum_{j \in W} (p_j - v_j(b))^2 \le \sum_{j \in W} (q_j - v_j(b))^2$ for all $q \in \mathrm{Core}(b, W)$.
+\end{enumerate}
+\end{definition}
+
+The bid-monotonicity conjecture (\code{VickreyNearestMIDLeOneConjecture}) asserts that for every $n, m$, auction $A$, nonnegative bid vector $b$, efficient winners $W$, winning bidder $i \in W$, increment $\delta > 0$, and Vickrey-nearest payment vectors $p$ at $b$ and $p'$ at $b' = (b_i + \delta, b_{-i})$, we have $p'_i - p_i \le \delta$.
+
+\begin{theorem}[Main Result: Refutation of $\MID \le 1$ for Vickrey-Nearest Core-Selecting Auctions]
+\label{thm:main}
+There exists an explicit single-minded combinatorial auction $A$ with $n = 10$ bidders and $m = 6$ items, a nonnegative bid profile $b = (20, 20, 20, 20, 20, 20, 39, 65, 65, 65)$, and efficient winning set $W = \{0, 1, 2, 3, 4, 5\}$ such that:
+\begin{enumerate}[leftmargin=1.5em]
+    \item At $b$, the unique Vickrey-nearest core payment vector is $p = (19, 10, 10, 18, 18, 10, 0, 0, 0, 0)$.
+    \item At $b' = (21, 20, 20, 20, 20, 20, 39, 65, 65, 65)$ (where winner~$0$ increases their bid by $\delta = 1$), the unique Vickrey-nearest core payment vector is $p' = (\frac{301}{15}, \frac{142}{15}, \frac{142}{15}, \frac{266}{15}, \frac{266}{15}, \frac{142}{15}, 0, 0, 0, 0)$.
+    \item Consequently,
+    \[
+        p'_0 - p_0 \;=\; \frac{301}{15} - 19 \;=\; \frac{16}{15} \;>\; 1 \;=\; \delta,
+    \]
+    refuting \code{VickreyNearestMIDLeOneConjecture}.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Why can increasing bidder~$0$'s bid by $+1$ increase bidder~$0$'s Vickrey-nearest payment by \emph{more} than $+1$? The geometric mechanism is an \emph{externality-mediated VCG shift} coupled with an asymmetric core-constraint incidence matrix!
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{How Bidder~$0$'s Bid Increase Shifts the VCG Reference Point:} When winner~$0$ raises $b_0$ from $20$ to $21$, the total winning welfare increases from $120$ to $121$. Every losing bidder $l \in \{6, 7, 8, 9\}$ demands a bundle containing item~$0$! Consequently:
+    \begin{itemize}[leftmargin=1.5em]
+        \item Bidder~$0$'s own VCG payment $v_0(b) = \max_{0 \notin C} \mathrm{Val}_b(C) - \mathrm{Val}_b(W \setminus \{0\})$ is \emph{unchanged}: $v_0(b') = v_0(b) = 5$.
+        \item By contrast, for every \emph{other} winner $j \in \{1, 2, 3, 4, 5\}$, the best coalition excluding $j$ uses a losing bidder containing item~$0$ (so it excludes bidder~$0$), whereas $W \setminus \{j\}$ \emph{includes} bidder~$0$! Raising $b_0$ by $+1$ increases $\mathrm{Val}(W \setminus \{j\})$ by $+1$ without changing $\max_{j \notin C} \mathrm{Val}(C)$, so every other winner's VCG payment drops by $-1$: $v_j(b') = 4$ for $j \in \{1, 2, 3, 4, 5\}$!
+    \end{itemize}
+    \item \textbf{Why the Core Polytope Does Not Change:} Because every losing coalition $S_6 = \{6, 3, 4, 5\}$, $S_7 = \{7, 2, 5\}$, $S_8 = \{8, 1, 5\}$, and $S_9 = \{9, 1, 2\}$ excludes bidder~$0$, their core inequalities depend \emph{only} on the fixed bids of the losing bidders:
+    \begin{align}
+        q_0 + q_1 + q_2 &\ge 39, \label{eq:c6} \\
+        q_0 + q_1 + q_3 + q_4 &\ge 65, \label{eq:c7} \\
+        q_0 + q_2 + q_3 + q_4 &\ge 65, \label{eq:c8} \\
+        q_0 + q_3 + q_4 + q_5 &\ge 65. \label{eq:c9}
+    \end{align}
+    \item \textbf{Super-Unit Projection Sensitivity:} Shifting the projection target $v$ by $\Delta v = (0, -1, -1, -1, -1, -1)$ while keeping the four active hyperplanes~\eqref{eq:c6}--\eqref{eq:c9} fixed forces the orthogonal projection onto their intersection to move along the affine subspace $A q = d$ so as to stay closest to the lower coordinates $(4, 4, 4, 4, 4)$ of winners $1, \dots, 5$! Because bidder~$0$ appears in \emph{all four} active core constraints while winners $1, 2, 5$ appear in fewer constraints, lowering the VCG target of winners $1, \dots, 5$ by $1$ causes the projection to dump $+16/15 > 1$ of additional payment onto bidder~$0$!
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Explicit Auction Specification and Complete Payment Table}
+
+Table~\ref{tab:mech-spec} records every bidder's desired bundle $\mathrm{bnd}(j)$, initial bid $b_j$, perturbed bid $b'_j$, VCG payments $v_j, v'_j$, and Vickrey-nearest core payments $p_j, p'_j$.
+
+\begin{table}[ht]
+\centering
+\caption{Complete specification and verified payments of the $10$-bidder, $6$-item single-minded auction $A$ refuting $\MID \le 1$. Raising $b_0$ by $\delta = 1$ raises $p_0$ by $16/15 = 1.0667 > 1$.}
+\label{tab:mech-spec}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+Bidder $j$ & Bundle $\mathrm{bnd}(j)$ & $b_j$ & $b'_j$ & $v_j$ & $v'_j$ & $p_j$ & $p'_j$ \\
+\midrule
+$0$ (Winner) & $\{0\}$           & $20$ & $21$ & $5$ & $5$ & $19$ & $301/15 \approx 20.0667$ \\
+$1$ (Winner) & $\{1\}$           & $20$ & $20$ & $5$ & $4$ & $10$ & $142/15 \approx 9.4667$ \\
+$2$ (Winner) & $\{2\}$           & $20$ & $20$ & $5$ & $4$ & $10$ & $142/15 \approx 9.4667$ \\
+$3$ (Winner) & $\{3\}$           & $20$ & $20$ & $5$ & $4$ & $18$ & $266/15 \approx 17.7333$ \\
+$4$ (Winner) & $\{4\}$           & $20$ & $20$ & $5$ & $4$ & $18$ & $266/15 \approx 17.7333$ \\
+$5$ (Winner) & $\{5\}$           & $20$ & $20$ & $5$ & $4$ & $10$ & $142/15 \approx 9.4667$ \\
+\midrule
+$6$ (Loser)  & $\{0, 1, 2\}$     & $39$ & $39$ & $0$ & $0$ & $0$  & $0$ \\
+$7$ (Loser)  & $\{0, 1, 3, 4\}$  & $65$ & $65$ & $0$ & $0$ & $0$  & $0$ \\
+$8$ (Loser)  & $\{0, 2, 3, 4\}$  & $65$ & $65$ & $0$ & $0$ & $0$  & $0$ \\
+$9$ (Loser)  & $\{0, 3, 4, 5\}$  & $65$ & $65$ & $0$ & $0$ & $0$  & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Efficient Allocation and Exact VCG Calculation}
+
+\begin{lemma}[Feasible Coalitions and Efficiency of $W$ (\code{feas\_cases}, \code{efficient})]
+\label{lem:mech-eff}
+Every feasible coalition $C \subseteq \mathrm{Fin}(10)$ satisfies either $C \subseteq W$, or $C \subseteq S_6 = \{6, 3, 4, 5\}$, or $C \subseteq S_7 = \{7, 2, 5\}$, or $C \subseteq S_8 = \{8, 1, 5\}$, or $C \subseteq S_9 = \{9, 1, 2\}$. Consequently, $W$ is the unique efficient winning coalition at both $b$ (welfare $120$) and $b'$ (welfare $121$).
+\end{lemma}
+
+\begin{proof}
+Because every losing bidder $6, 7, 8, 9$ demands item~$0$, no feasible coalition can contain two distinct losing bidders, nor both a losing bidder and winner~$0$. If $C$ contains loser~$6$ ($\{0, 1, 2\}$), the only remaining items are $\{3, 4, 5\}$, so $C \subseteq \{6, 3, 4, 5\} = S_6$ (welfare $\le 39 + 60 = 99$). If $C$ contains loser~$7$ ($\{0, 1, 3, 4\}$), the remaining items are $\{2, 5\}$, so $C \subseteq S_7$ (welfare $\le 65 + 40 = 105$). Symmetrically, $S_8$ and $S_9$ each have welfare $105$. Thus $\mathrm{Val}_b(W) = 120 > 105$ and $\mathrm{Val}_{b'}(W) = 121 > 105$, establishing efficiency.
+\end{proof}
+
+\begin{lemma}[Exact VCG Vectors $v$ and $v'$]
+\label{lem:mech-vcg}
+At $b$, $v_j(b) = 5$ for all $j \in W$; at $b'$, $v_0(b') = 5$ and $v_j(b') = 4$ for all $j \in \{1, 2, 3, 4, 5\}$.
+\end{lemma}
+
+\begin{proof}
+For every $j \in W$, excluding $j$ from $W$ yields welfare $100$ at $b$ (or $100$ for $j = 0$ and $101$ for $j \in \{1..5\}$ at $b'$). Meanwhile, for every $j \in W$ there exists a losing coalition among $\{S_7, S_8, S_9\}$ excluding $j$ with welfare $105$ (specifically: $S_7$ excludes $0, 1, 3, 4$; $S_8$ excludes $0, 2, 3, 4$; $S_9$ excludes $0, 3, 4, 5$). Hence $v_j(b) = 105 - 100 = 5$ for all $j \in W$, while at $b'$, $v_0(b') = 105 - 100 = 5$ and $v_j(b') = 105 - 101 = 4$ for $j \in \{1, 2, 3, 4, 5\}$.
+\end{proof}
+
+\subsection{Sum-of-Squares KKT Proof of Vickrey-Nearest Optimality}
+
+\begin{lemma}[Optimality of $p$ at $b$ (\code{nearest1}) and $p'$ at $b'$ (\code{nearest2})]
+\label{lem:mech-kkt}
+The vectors $p = (19, 10, 10, 18, 18, 10, 0, 0, 0, 0)$ and $p' = (\frac{301}{15}, \frac{142}{15}, \frac{142}{15}, \frac{266}{15}, \frac{266}{15}, \frac{142}{15}, 0, 0, 0, 0)$ are the unique Vickrey-nearest core payment vectors at $b$ and $b'$, respectively.
+\end{lemma}
+
+\begin{proof}
+Direct substitution verifies $0 \le p_j \le b_j$, $0 \le p'_j \le b'_j$, and exact equality on all four core constraints~\eqref{eq:c6}--\eqref{eq:c9}:
+\begin{align*}
+    \text{At } p:\quad & 19 + 10 + 10 = 39,\qquad 19 + 10 + 18 + 18 = 65; \\
+    \text{At } p':\quad & \frac{301 + 142 + 142}{15} = \frac{585}{15} = 39,\qquad \frac{301 + 142 + 266 + 266}{15} = \frac{975}{15} = 65.
+\end{align*}
+To prove global $\ell_2$-optimality over all $q \in \mathrm{Core}(b, W)$ without abstract convex-programming machinery, we exhibit explicit nonnegative KKT dual multipliers $(\mu_6, \mu_7, \mu_8, \mu_9) \ge 0$ for the four inequalities~\eqref{eq:c6}--\eqref{eq:c9} such that $p - v = A^\top \mu$ and $p' - v' = A^\top \mu'$:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{At $b$:} Solving $A^\top \mu = p - v = (14, 5, 5, 13, 13, 5)$ directly yields the linear system:
+    \[
+        \mu_9 = 5,\quad \mu_6 + \mu_7 = 5,\quad \mu_6 + \mu_8 = 5,\quad \mu_7 + \mu_8 + \mu_9 = 13,\quad \mu_6 + \mu_7 + \mu_8 + \mu_9 = 14.
+    \]
+    The unique solution is $\mu = (1, 4, 4, 5) > 0$! Indeed: $1 + 4 + 4 + 5 = 14$, $1 + 4 = 5$, $1 + 4 = 5$, $4 + 4 + 5 = 13$, $4 + 4 + 5 = 13$, and $5 = 5$!
+    For \emph{any} $q \in \mathrm{Core}(b, W)$, setting $s_6 = q_0 + q_1 + q_2 - 39 \ge 0$, $s_7 = q_0 + q_1 + q_3 + q_4 - 65 \ge 0$, $s_8 = q_0 + q_2 + q_3 + q_4 - 65 \ge 0$, and $s_9 = q_0 + q_3 + q_4 + q_5 - 65 \ge 0$, algebraic expansion gives the exact sum-of-squares identity
+    \[
+        \|q - v\|_2^2 - \|p - v\|_2^2 \;=\; \|q - p\|_2^2 + 2\bigl(1 \cdot s_6 + 4 \cdot s_7 + 4 \cdot s_8 + 5 \cdot s_9\bigr) \;\ge\; 0!
+    \]
+    \item \textbf{At $b'$:} Solve $A^\top \mu' = p' - v' = (\frac{226}{15}, \frac{82}{15}, \frac{82}{15}, \frac{206}{15}, \frac{206}{15}, \frac{82}{15})$:
+    \[
+        \mu'_9 = \frac{82}{15},\quad \mu'_7 = \mu'_8 = \frac{62}{15},\quad \mu'_6 = \frac{20}{15} = \frac{4}{3}.
+    \]
+    Check all six coordinates: $\frac{20+62+62+82}{15} = \frac{226}{15}$, $\frac{20+62}{15} = \frac{82}{15}$, $\frac{62+62+82}{15} = \frac{206}{15}$, and $\frac{82}{15} = \frac{82}{15}$! Every dual multiplier is strictly positive, yielding the exact sum-of-squares identity
+    \[
+        \|q - v'\|_2^2 - \|p' - v'\|_2^2 \;=\; \|q - p'\|_2^2 + 2\!\left(\frac{4}{3} s_6 + \frac{62}{15} s_7 + \frac{62}{15} s_8 + \frac{82}{15} s_9\right) \;\ge\; 0!
+    \]
+\end{itemize}
+Because $\|q - p\|_2^2 \ge 0$ and $\|q - p'\|_2^2 \ge 0$ with equality only at $q = p$ (resp.\ $q = p'$), both $p$ and $p'$ are the unique global minimizers (\code{nearest1}, \code{nearest2}).
+\end{proof}
+
+\subsection{Sensitivity Analysis of the Bid-Monotonicity Slope}
+
+Notice that the active core constraint set $\{S_6, S_7, S_8, S_9\}$ remains unchanged for every bid increment $\delta \in [0, \delta_{\max}]$ as long as $\mu'(\delta) > 0$ and $p'(\delta) \le b'(\delta)$. Linearizing the exact projection formula $p(\delta) = v(\delta) + A^\top (A A^\top)^{-1}(d - A v(\delta))$ along $\Delta v = (0, -1, -1, -1, -1, -1)$ shows that the derivative of bidder~$0$'s payment with respect to $b_0$ is identically
+\[
+    \frac{\partial p_0}{\partial b_0} \;=\; \frac{16}{15} \;>\; 1
+\]
+throughout an entire open interval of bids around $b_0 = 20$! Table~\ref{tab:mech-audit} maps the Lean~4 declarations in \code{proofs/CS-J-MECH-0166/Disproof.lean} to their exact verification roles.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration-level audit map for \code{proofs/CS-J-MECH-0166/Disproof.lean} (264 lines, 34 declarations, zero \code{sorry}s).}
+\label{tab:mech-audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Mathematical Role & Verification Method \\
+\midrule
+\code{bnd}, \code{A}, \code{W}, \code{S6}--\code{S9} & $10$-bidder, $6$-item auction and coalitions & \code{AuctionSpec 10 6} \\
+\code{feas\_cases}, \code{efficient} & Exhaustive feasible coalition classification & \code{decide}, \code{linarith} \\
+\code{v}, \code{v2}, \code{p}, \code{p2} & Exact VCG and Vickrey-nearest payment vectors & Explicit rational vectors \\
+\code{nearest1}, \code{nearest2} & Global $\ell_2$-optimality over $\mathrm{Core}(b, W)$ & Sum-of-squares \code{nlinarith} \\
+\code{BR.solution} & Evaluates $301/15 - 19 = 16/15 > 1$ & \code{norm\_num} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exact Projection-Matrix Derivation and Parametric Perturbation Sweep}
+\label{sec:mech166-projection}
+
+To illuminate the exact linear-algebraic mechanism driving the super-unitary payment slope $\Delta p_0 / \Delta b_0 = 16/15 > 1$, we express the Vickrey-nearest payment vector directly as the Euclidean projection of the VCG payoff vector $v(\delta)$ onto the active blocking-coalition affine subspace. Let the four binding blocking coalitions be indexed by $r \in \{1,2,3,4\}$, corresponding to losing bidders $6, 7, 8, 9$ with target bundles $S_1 = \{0,1,2\}$, $S_2 = \{0,1,3,4\}$, $S_3 = \{0,2,3,4\}$, and $S_4 = \{0,3,4,5\}$, and right-hand-side bids $c = (39, 65, 65, 65)^\top$. Their $4 \times 6$ winner-incidence matrix $A \in \{0,1\}^{4 \times 6}$ and its $4 \times 4$ Gram matrix $G = A A^\top$ are
+\[
+A = \begin{pmatrix}
+1 & 1 & 1 & 0 & 0 & 0 \\
+1 & 1 & 0 & 1 & 1 & 0 \\
+1 & 0 & 1 & 1 & 1 & 0 \\
+1 & 0 & 0 & 1 & 1 & 1
+\end{pmatrix},
+\qquad
+G = A A^\top = \begin{pmatrix}
+3 & 2 & 2 & 1 \\
+2 & 4 & 3 & 3 \\
+2 & 3 & 4 & 3 \\
+1 & 3 & 3 & 4
+\end{pmatrix}.
+\]
+Direct Gaussian elimination over $\mathbb{Q}$ shows $\det(G) = 15$ and yields the exact rational inverse
+\[
+G^{-1} = \frac{1}{15} \begin{pmatrix}
+10 & -5 & -5 & 5 \\
+-5 & 13 & -2 & -7 \\
+-5 & -2 & 13 & -7 \\
+5 & -7 & -7 & 13
+\end{pmatrix}.
+\]
+For any unilateral bid increment $\delta \in [0, 5]$ applied to winner $0$ (so $b_0(\delta) = 20 + \delta$ while $b_j = 20$ for $j \in \{1,\dots,5\}$), the efficient allocation remains $W = \{0,\dots,5\}$ with total welfare $120 + \delta$. Excluding winner $0$ leaves the maximum welfare unchanged at $105$, so $v_0(\delta) = (20+\delta) - ((120+\delta) - 105) = 5$ is invariant to $\delta$. By contrast, for every other winner $j \in \{1,\dots,5\}$, the best alternative allocation in $N \setminus \{j\}$ excludes winner $0$ as well (replacing $\{0,\dots,5\}$ by a combination of losers that does not pack with winner $0$), so $W(N \setminus \{j\}) = 105$ remains constant while $W(N) - b_j = 100 + \delta$ grows by $\delta$. Consequently,
+\[
+v(\delta) = (5,\, 5-\delta,\, 5-\delta,\, 5-\delta,\, 5-\delta,\, 5-\delta)^\top = v(0) - \delta\, e_{-0},
+\]
+where $e_{-0} = (0,1,1,1,1,1)^\top$.
+
+Because the active-set optimality conditions for minimizing $\tfrac{1}{2}\|p - v(\delta)\|_2^2$ subject to $A p = c$ are $p(\delta) = v(\delta) + A^\top \mu(\delta)$ with $A p(\delta) = c$, the exact Lagrange multipliers and payment vector are affine in $\delta$:
+\[
+\mu(\delta) = G^{-1}\bigl(c - A v(\delta)\bigr) = \mu(0) + \delta\, G^{-1}(A e_{-0}),
+\qquad
+A e_{-0} = (2, 3, 3, 3)^\top.
+\]
+Multiplying $G^{-1}$ by $(2,3,3,3)^\top$ gives the exact multiplier sensitivity vector
+\[
+\frac{d\mu}{d\delta} = \frac{1}{15}\begin{pmatrix}
+10(2) - 5(3) - 5(3) + 5(3) \\
+-5(2) + 13(3) - 2(3) - 7(3) \\
+-5(2) - 2(3) + 13(3) - 7(3) \\
+5(2) - 7(3) - 7(3) + 13(3)
+\end{pmatrix}
+= \frac{1}{15}\begin{pmatrix} 5 \\ 2 \\ 2 \\ 7 \end{pmatrix}
+= \begin{pmatrix} 1/3 \\ 2/15 \\ 2/15 \\ 7/15 \end{pmatrix}.
+\]
+Crucially, every entry of $d\mu/d\delta$ is strictly positive, so all four blocking constraints remain strictly active ($\mu_r(\delta) > 0$) across the entire interval $\delta \in [0, 5]$. Moreover, because winner $0$ belongs to every active blocking coalition ($A_{r,0} = 1$ for all $r \in \{1,2,3,4\}$) while $v_0(\delta) \equiv 5$ is constant, winner $0$'s payment derivative equals the sum of all four dual-multiplier derivatives:
+\[
+\frac{dp_0}{d\delta} = \frac{dv_0}{d\delta} + \sum_{r=1}^{4} A_{r,0}\frac{d\mu_r}{d\delta} = 0 + \frac{5 + 2 + 2 + 7}{15} = \frac{16}{15} > 1.
+\]
+Meanwhile, for the remaining winners, the direct drop $-1$ in $v_j(\delta)$ dominates the upward pull from $A^\top (d\mu/d\delta)$, yielding $dp_1/d\delta = dp_2/d\delta = dp_5/d\delta = -1 + \frac{7}{15} = -\frac{8}{15}$ and $dp_3/d\delta = dp_4/d\delta = -1 + \frac{11}{15} = -\frac{4}{15}$. Notice that $p_0(\delta) = 19 + \frac{16}{15}\delta \le 20 + \delta = b_0(\delta)$ holds throughout $\delta \in [0, 15]$, while $v_j(\delta) = 5 - \delta \ge 0$ holds for $\delta \in [0, 5]$, confirming that the super-unitary slope $16/15$ persists over a full non-degenerate continuum of perturbations rather than an isolated point.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact parametric sweep of VCG payoffs, active KKT multipliers, and Vickrey-nearest core payments for winner~$0$ bid perturbations $b_0(\delta) = 20 + \delta$ over $\delta \in [0, 2]$. Every entry is exact over $\mathbb{Q}$ and satisfies $p_0(\delta) - p_0(0) = \frac{16}{15}\delta > \delta$.}
+\label{tab:mech166-sweep}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\delta$ & $v(\delta)$ & $\mu(\delta) = (\mu_1,\mu_2,\mu_3,\mu_4)$ & $p_0(\delta)$ & $(p_1, p_3)(\delta)$ & $(p_0(\delta)-p_0(0))/\delta$ \\
+\midrule
+$0$ & $(5,5,5,5,5,5)$ & $(1,\; 4,\; 4,\; 5)$ & $19$ & $(10,\; 18)$ & --- \\
+$1/2$ & $(5,\tfrac{9}{2},\dots,\tfrac{9}{2})$ & $(\tfrac{7}{6},\; \tfrac{61}{15},\; \tfrac{61}{15},\; \tfrac{157}{30})$ & $\tfrac{293}{15} \approx 19.533$ & $(\tfrac{146}{15},\; \tfrac{268}{15})$ & $16/15 \approx 1.067$ \\
+$1$ & $(5,4,4,4,4,4)$ & $(\tfrac{4}{3},\; \tfrac{62}{15},\; \tfrac{62}{15},\; \tfrac{82}{15})$ & $\tfrac{301}{15} \approx 20.067$ & $(\tfrac{142}{15},\; \tfrac{266}{15})$ & $16/15 \approx 1.067$ \\
+$3/2$ & $(5,\tfrac{7}{2},\dots,\tfrac{7}{2})$ & $(\tfrac{3}{2},\; \tfrac{21}{5},\; \tfrac{21}{5},\; \tfrac{57}{10})$ & $\tfrac{103}{5} = 20.600$ & $(\tfrac{46}{5},\; \tfrac{88}{5})$ & $16/15 \approx 1.067$ \\
+$2$ & $(5,3,3,3,3,3)$ & $(\tfrac{5}{3},\; \tfrac{64}{15},\; \tfrac{64}{15},\; \tfrac{89}{15})$ & $\tfrac{317}{15} \approx 21.133$ & $(\tfrac{134}{15},\; \tfrac{262}{15})$ & $16/15 \approx 1.067$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Economic Geometry of Core-Constraint Coupling}
+\label{sec:mech166-geometry}
+
+The matrix derivation in Section~\ref{sec:mech166-projection} reveals a general geometric obstruction to bid monotonicity in quadratic core-selecting rules. Under VCG alone, increasing a winning bid $b_0$ by $\delta$ leaves $v_0$ invariant ($dv_0/d\delta = 0$) while pushing the VCG payments of complementary winners $j \ne 0$ downward ($dv_j/d\delta = -1$) because winner~$0$'s higher bid increases the surplus contributed by the winning coalition relative to outside allocations. In a core-selecting auction, however, the total payment collected from every blocking coalition $S_r$ must remain at least $c_r$. When $v_j$ drops by $\delta$ for every $j \in S_r \setminus \{0\}$, the Euclidean projection onto the core must redistribute the resulting deficit $(|S_r|-1)\delta$ across the members of $S_r$. Whenever winner~$0$ sits at the hub of multiple overlapping blocking coalitions while non-hub winners appear in fewer coalitions, the minimum-$\ell_2$-norm redistribution concentrates a disproportionate share of the combined deficit onto winner~$0$. Because the sum of coalition overlaps can exceed unity in the Gram inverse $G^{-1}(A e_{-0})$, the hub bidder's payment can jump strictly faster than her own bid increase, creating an immediate profitable misreporting deviation: shading $b_0$ downward from $21$ to $20$ reduces winner~$0$'s payment by $16/15$ while preserving her allocation, strictly improving her quasilinear utility even though her valuation exceeds $21$.
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:main} settles the bid-monotonicity question for Vickrey-nearest core-selecting auctions negatively, revealing a subtle incentive pathology: even though bidder~$0$'s own VCG payment is completely insensitive to $b_0$, bidder~$0$'s bid lowers the VCG payments of \emph{competing winners}, and the quadratic core projection over-compensates by pushing more than $100\%$ of the bid increment ($106.7\%$) back onto bidder~$0$'s own payment!
+
+\textbf{Open Directions.} Two natural questions arise: (1) What is the supremum of the bid-monotonicity slope $\sup \frac{p_i(b_i + \delta, b_{-i}) - p_i(b)}{\delta}$ over all $n$-bidder combinatorial auctions (is it bounded by a universal constant, or can it grow as $\Omega(n)$)? (2) Does the \emph{proxy-auction} or $\ell_1$-nearest core-selecting rule satisfy $\MID \le 1$, or do all Euclidean-like core-selecting payment rules exhibit super-unit bid slopes?
+
+\subsection{Comparison Across Core-Selecting and Near-Core Auction Payment Rules}
+\label{sec:mech166-rules}
+
+The counterexample in \code{CS-J-MECH-0166} sharpens the broader design landscape of combinatorial auction payment rules. In spectrum and procurement auctions, designers face a fundamental trilemma among \emph{dominant-strategy incentive compatibility} (DSIC), \emph{core stability} (preventing coalitional blocking and shill-bidding revenue collapse), and \emph{bid monotonicity} (ensuring that raising one's own bid never causes one's payment to jump by more than the bid increment). Table~\ref{tab:mech166-rules} summarizes how four canonical payment rules navigate these axioms on general single-minded combinatorial domains.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of canonical combinatorial auction payment rules on single-minded domains with complementary items. Bid monotonicity requires $p_i(b'_i, b_{-i}) - p_i(b) \le b'_i - b_i$ for every winning bidder $i$ whenever $b'_i > b_i$.}
+\label{tab:mech166-rules}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Payment Rule & Core-Selecting & DSIC & Bid Monotonic & Revenue Floor \\
+\midrule
+Vickrey--Clarke--Groves (VCG) & No & Yes & Yes ($\Delta p_i = 0$) & Can be zero \\
+Vickrey-Nearest Quadratic ($\ell_2$-Core) & Yes & No & \textbf{No} (Refuted here) & Bidder-optimal core \\
+Minimum-Revenue Core ($\ell_1$-Min) & Yes & No & No (tie-sensitive) & Minimum core sum \\
+First-Price Pay-as-Bid & Yes & No & Yes ($\Delta p_i = \Delta b_i$) & Full winning bids \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The contrast between the first and second rows of Table~\ref{tab:mech166-rules} is especially instructive. Under VCG, a winning bidder's payment is independent of her own bid as long as she remains a winner ($\Delta p_0 = 0$), trivially satisfying bid monotonicity. Under pay-as-bid pricing, $\Delta p_0 = \Delta b_0$, which saturates the monotonicity boundary with unit slope. The Vickrey-nearest quadratic rule was widely conjectured to interpolate smoothly between these two extremes, maintaining $0 \le \Delta p_0 / \Delta b_0 \le 1$. Our formally verified counterexample proves that the Euclidean projection onto the bidder-optimal core polytope can strictly overshoot unit slope ($\Delta p_0 / \Delta b_0 = 16/15$), showing that even mild local regularity properties cannot be inherited automatically from VCG once nonlinear core constraints couple overlapping winners.
+
+\section{Formal Verification and Audit Trail}
+
+The complete refutation is machine-checked in Lean~4 in \code{proofs/CS-J-MECH-0166/Disproof.lean} (264 lines, 34 declarations) against $\neg$\code{DriveCurated.Batch234.TC1196.VickreyNearestMIDLeOneConjecture} with zero \code{sorry}s and zero custom axioms:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Verified Commit:} \code{48a72128d1a4ab2e211c1010c511bffa1db9b0ea}
+    \item \textbf{Cloud Comparator Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937855055}
+\end{itemize}
+
+\section*{Acknowledgments}
+Refutation by Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini; platform formalization, verification, and report preparation by Boundless Research (\code{boundlessresearchteam@gmail.com}). No external problem sponsor is registered for this entry.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
