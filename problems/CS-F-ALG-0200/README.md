@@ -18,4 +18,4 @@ From the source abstract (arXiv:2612.09257):
 ## Sources
 
 - Amir Azarmehr, Avrim Blum, and Ali Vakilian (2026), *Stochastic Matchings and Maximality* ([arXiv:2612.09257v1](https://arxiv.org/abs/2612.09257)), Abstract and Section 1.
-- Soheil Behnezhad, Avrim Blum, and Mahsa Derakhshan (2022), *Stochastic Vertex Cover with Few Queries*, Proceedings of SODA 2022, pp. 1808–1846.
+- Soheil Behnezhad, Avrim Blum, and Mahsa Derakhshan (2022), *Stochastic Vertex Cover with Few Queries*, Proceedings of SODA 2022, pp. 1808–1846 ([arXiv:2112.05415](https://arxiv.org/abs/2112.05415)).
