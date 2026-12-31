@@ -185,5 +185,6 @@ theorem se1136_sanity_witness :
       | nil => rfl
       | cons a ws ih => simp only [List.map_cons, ih]; rfl
     rw [hmap, Nat.one_mul]
+    exact Nat.le_refl _
 
 end Boundless.Problems.Curated.SE1136
