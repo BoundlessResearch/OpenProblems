@@ -1,0 +1,290 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\MSE}{\operatorname{MSE}}
+
+\title{Sample-Size Lower Bounds for Testing the Width of Partially Identified Sets and Interval-Valued Causal Targets}
+\author{Boundless Research Team\thanks{Proof and solution author: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}), assisted by OpenAI Codex. Lean~4 formalization author: Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}), community-contributed, assisted by OpenAI Codex. Disclosed AI and computational tools: OpenAI Codex. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In partially identified causal and econometric models, the observable data distribution pins down a target parameter $\theta$ only to an \emph{identified set} $\mathcal{I}(w) = [l, r]$ rather than a single point \cite{manski1990nonparametric,imbens2004confidence}. Two sharply distinct hypothesis-testing problems arise in practice: (i) testing whether the true parameter $\theta$ lies inside a \emph{strict subset} $S(w) \subsetneq [l, r]$ of the identified set, and (ii) testing whether the \emph{width} $r - l$ of the identified set itself exceeds a threshold $\delta > 0$. Open Problem \code{CS-H-CI-0101} asks for exact finite-sample and oracle characterizations of both problems. We present a complete, machine-checked resolution establishing four theorems: (1) \textbf{Oracle Test Characterization (\code{oracle}):} even with an exact oracle for the observable law $\operatorname{obs}(w)$, a test with Type~I/II errors $(\alpha, \beta)$ for $\theta(w) \in S(\operatorname{obs}(w))$ exists if and only if $\alpha + \beta \ge 1$ or the membership predicate $\theta(u) \in S(\operatorname{obs}(u))$ is constant on every observationally equivalent fiber; (2) \textbf{Exact Minimax Obstruction Certificate (\code{certificate}):} for any $n$-step adaptive query-tree testing problem, infeasibility of $(\alpha, \beta)$ error control is equivalent to the existence of a finite Farkas/minimax obstruction distribution over states; (3) \textbf{Strict-Subset Impossibility (\code{strict}):} whenever $S(w)$ is a nonempty proper subset of the identified interval $[l, r]$, no $n$-sample adaptive test can achieve $\alpha + \beta < 1$; and (4) \textbf{Sharp Width-Testing Sample-Size Lower Bound (\code{Width.lower}):} testing whether the identified set has width $\ge \delta \in (0, 1]$ vs.\ $0$ with errors $(\alpha, \beta)$ obeys the exact non-asymptotic bound $(1 - \alpha)(1 - \delta)^n \le \beta$, forcing $n \ge \frac{\ln((1-\alpha)/\beta)}{-\ln(1-\delta)}$. The complete proof is verified in Lean~4 (492 lines, 39 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Problem Significance}
+
+Partial identification arises whenever unmeasured confounding, missing outcomes, selection bias, or non-compliance prevent the observed data distribution from uniquely determining a scalar causal effect $\theta$ \cite{manski1990nonparametric}. Instead of point identification, the observed law $\operatorname{obs}(w)$ determines a non-trivial identified interval $\mathcal{I}(w) = [l, r] \subset \R$ containing all parameter values compatible with the observable evidence \cite{imbens2004confidence,chernozhukov2007estimation}.
+
+When analysts formulate hypothesis tests in partially identified models, a fundamental conceptual boundary separates \emph{untestable intra-interval claims} from \emph{testable set-geometry claims}:
+\begin{enumerate}
+\item \textbf{Testing strict subsets of the identified set:} Can any adaptive experimental or observational testing procedure with $n$ samples distinguish whether the latent true parameter $\theta$ lies in a proper sub-interval $S(w) \subsetneq [l, r]$ (for example, testing $\theta > 0$ when $[l, r] = [-0.2, 0.5]$) with non-trivial power ($\alpha + \beta < 1$)?
+\item \textbf{Testing the width of the identified set itself:} Unlike membership in a strict subset, the width $W(w) = r - l$ of the identified set is a property of the \emph{observable} distribution. How many adaptive samples $n$ are necessary and sufficient to test whether $W(w) = 0$ (point identification) versus $W(w) \ge \delta$ (material partial identification) at error levels $(\alpha, \beta)$?
+\end{enumerate}
+
+Open Problem \code{CS-H-CI-0101} unifies both questions in a single sequential decision-tree framework, proving an exact impossibility theorem for strict subsets (\code{oracle}, \code{strict}), an exact minimax duality certificate for arbitrary $n$-round adaptive tests (\code{certificate}), and an exact non-asymptotic sample-size lower bound $(1 - \alpha)(1 - \delta)^n \le \beta$ for width testing (\code{Width.lower}).
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $W$ be a state space representing structural causal models, $Q$ a finite set of queries/interventions, and $Y$ a finite observation alphabet. A sequential model $M : \mathrm{Model}\;W\;Q\;Y$ assigns each state $w \in W$ a latent scalar parameter $\operatorname{param}(w) \in \R$ and conditional observation probabilities $\operatorname{prob}(w, h, q, y)$ given history $h$ and query $q$. Two states $u, v \in W$ are \emph{observationally equivalent} if they induce the same observable law across all query histories; the \emph{identified set} $\operatorname{identified}(M, w) \subseteq \R$ is the set of parameters $\operatorname{param}(v)$ over all states $v$ observationally equivalent to $w$.
+
+An $n$-round adaptive test is a decision tree $t : \mathrm{Tree}\;Q\;Y\;n$ that chooses a query $q \in Q$ at each internal node, branches on the observed outcome $y \in Y$, and outputs a binary decision at leaf depth $n$. A randomized test $\pi$ is a probability distribution over finite trees $\mathrm{Tree}\;Q\;Y\;n$. Given a binary hypothesis label $L : W \to \mathrm{Bool}$ and error targets $\alpha, \beta \in [0, 1]$, we say $(\alpha, \beta)$ is \emph{feasible in $n$ rounds} (\code{feasible M L alpha beta n}) if there exists a randomized $n$-round tree $\pi$ whose Type~I error is at most $\alpha$ on every null state ($L(w) = \mathrm{false}$) and whose Type~II error is at most $\beta$ on every alternative state ($L(w) = \mathrm{true}$).
+
+\begin{theorem}[Main Result: Subset Impossibility and Width-Testing Bounds for \code{CS-H-CI-0101}]
+\label{thm:ci101-main}
+Let $\alpha, \beta \in [0, 1]$ and $n \in \N$. Then:
+\begin{enumerate}
+\item \textbf{Oracle Test Dichotomy (\code{oracle}):} For any observation map $\operatorname{obs} : W \to D$, parameter $\theta : W \to \R$, and target family $S : D \to \mathrm{Set}\;\R$, an $(\alpha, \beta)$-valid oracle test exists if and only if
+\[
+1 \le \alpha + \beta \qquad\lor\qquad \forall u, v \in W,\; \operatorname{obs}(u) = \operatorname{obs}(v) \implies \bigl(\theta(u) \in S(\operatorname{obs}(u)) \implies \theta(v) \in S(\operatorname{obs}(v))\bigr).
+\]
+\item \textbf{Exact Minimax Obstruction Duality (\code{certificate}):} For every finite sequential model $M$ and label $L$,
+\[
+\neg \operatorname{feasible}(M, L, \alpha, \beta, n) \iff \operatorname{obstruction}(M, L, \alpha, \beta, n),
+\]
+where $\operatorname{obstruction}$ asserts the existence of a probability distribution $\nu$ over states $W$ whose Bayes excess risk is strictly positive against every deterministic $n$-round decision tree $t$.
+\item \textbf{Strict-Subset Impossibility (\code{strict}):} If $w \in W$ has identified interval $\operatorname{identified}(M, w) = [l, r]$ and $S(w)$ is a nonempty proper subset of $[l, r]$ ($S(w) \subsetneq [l, r]$), then for every horizon $n \in \N$,
+\[
+\operatorname{feasible}(M, \operatorname{inside}(M, S), \alpha, \beta, n) \iff 1 \le \alpha + \beta.
+\]
+\item \textbf{Exact Width-Testing Lower Bound (\code{Width.lower}):} In the sequential width-testing model $\operatorname{model}(\delta, r)$ with width gap $\delta \in (0, 1]$ (where null states have width $0$ and alternative states have width $w \ge \delta$, observed with detection rate $\operatorname{rate}(s, q) = s.w \cdot r(q) \le s.w$), every $(\alpha, \beta)$-feasible $n$-round adaptive test satisfies
+\[
+(1 - \alpha)(1 - \delta)^n \le \beta,
+\]
+and this bound is achieved identically by the optimal non-adaptive detector when $r(q) = 1$ (\code{detectCost}).
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof combines convex separation (von Neumann minimax duality on finite tree spaces) with an exact backward-induction analysis of adaptive query trees:
+
+\paragraph{1. Farkas / Minimax Obstruction Certificate (\code{alternative}, \code{certificate}).}
+Define the excess loss matrix $L(w, t) = \operatorname{loss}(M, L, \alpha, \beta, w, n, [], t)$, which equals $\Prob_w(t = \mathrm{true}) - \alpha$ for null states and $\Prob_w(t = \mathrm{false}) - \beta$ for alternative states. A randomized tree $\pi$ is $(\alpha, \beta)$-feasible iff $\sum_t \pi(t) L(w, t) \le 0$ for all $w \in W$. By finite-dimensional hyperplane separation on the convex hull of the columns of $L$ (\code{convexDown}, \code{downWitness}, \code{alternative}), no feasible $\pi$ exists iff there exists a probability distribution $\nu$ on $W$ such that $\sum_w \nu(w) L(w, t) > 0$ for every deterministic tree $t$ (\code{certificate}).
+
+\paragraph{2. Strict-Subset Impossibility via Two-Point Fiber Obstruction (\code{strict}).}
+When $S(w)$ is nonempty and strictly contained in $[l, r] = \operatorname{identified}(M, w)$, there exist two observationally equivalent states $u, v \in W$ such that $\operatorname{param}(u) \in S(w)$ (alternative) while $\operatorname{param}(v) \notin S(w)$ (null). Because $u$ and $v$ induce the exact same distribution over all $n$-round query histories, every decision tree $t$ satisfies $\Prob_u(t = \mathrm{true}) = \Prob_v(t = \mathrm{true})$. Placing equal weight $1/2$ on $u$ and $v$ gives Bayes excess risk $\frac{1}{2}(p - \alpha) + \frac{1}{2}((1 - p) - \beta) = \frac{1}{2}(1 - \alpha - \beta)$, which is strictly positive whenever $\alpha + \beta < 1$! By \code{certificate}, no $n$-round test can achieve $\alpha + \beta < 1$.
+
+\paragraph{3. Exact Adaptive Tree Induction for Width Testing (\code{step}, \code{detectCost}, \code{Width.lower}).}
+In the width-testing model, null state $s_0$ has $s_0.w = 0$ (so $\operatorname{rate}(s_0, q) = 0$ for every query $q$: every query deterministically returns $\mathrm{false}$!). Under an alternative state $s_1$ with $s_1.w = \delta$, each query returns $\mathrm{true}$ with probability $\delta \cdot r(q) \le \delta$ and $\mathrm{false}$ with probability at least $1 - \delta$. Therefore, along the all-$\mathrm{false}$ trajectory, any $n$-round adaptive tree reaches the exact same leaf $u$ under $s_0$ (with probability $1$) and under $s_1$ (with probability at least $(1 - \delta)^n$). If $u = \mathrm{false}$, then $s_1$ fails to reject with probability at least $(1 - \delta)^n$; if $u = \mathrm{true}$, then $s_0$ falsely rejects with probability $1$. Averaging over any randomized tree $\pi$ with null false-positive probability $p_0 \le \alpha$ forces Type~II error $\beta \ge (1 - p_0)(1 - \delta)^n \ge (1 - \alpha)(1 - \delta)^n$!
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Exact Sample-Size Lower Bound for Width Testing}
+
+\begin{proposition}[Sharp Sample-Size Lower Bound, \code{Width.lower}]
+Let $\delta \in (0, 1]$, $\alpha \in [0, 1)$, and $\beta \in (0, 1)$. Any $(\alpha, \beta)$-feasible $n$-round adaptive test in $\operatorname{model}(\delta, r)$ must satisfy
+\[
+(1 - \alpha)(1 - \delta)^n \le \beta,
+\qquad\text{and hence}\qquad
+n \ge \frac{\ln\bigl((1 - \alpha) / \beta\bigr)}{-\ln(1 - \delta)}.
+\]
+\end{proposition}
+\begin{proof}
+Let $s_0$ be a null state ($s_0.w = 0$) and $s_1$ an alternative state ($s_1.w = \delta$). For any deterministic $n$-round tree $t$, let $a(t) \in \{0, 1\}$ be the output of $t$ along the all-$\mathrm{false}$ observation history. Since $\operatorname{prob}(s_0, h, q, \mathrm{false}) = 1$ for every $h, q$, $\Prob_{s_0}(t = \mathrm{true}) = a(t)$. Under $s_1$, every step returns $\mathrm{false}$ with probability $1 - \delta r(q) \ge 1 - \delta$, so the all-$\mathrm{false}$ path has probability at least $(1 - \delta)^n$. Consequently, if $a(t) = 0$, then $\Prob_{s_1}(t = \mathrm{false}) \ge (1 - \delta)^n$; in general, $\Prob_{s_1}(t = \mathrm{false}) \ge (1 - a(t))(1 - \delta)^n$. Taking expectations over any randomized tree $\pi$ with $\E_\pi[a(t)] = \Prob_{s_0}(\pi = \mathrm{true}) \le \alpha$ yields
+\[
+\beta \ge \Prob_{s_1}(\pi = \mathrm{false}) \ge \bigl(1 - \E_\pi[a(t)]\bigr)(1 - \delta)^n \ge (1 - \alpha)(1 - \delta)^n.
+\]
+Taking logarithms (since $0 < 1 - \delta < 1$ when $\delta < 1$) gives $n \ge \frac{\ln((1-\alpha)/\beta)}{-\ln(1-\delta)}$. Moreover, when $\max_q r(q) = 1$, repeating the optimal query $q^*$ for $n$ steps and rejecting iff at least one $\mathrm{true}$ occurs (with randomized rejection probability $\alpha$ on the all-$\mathrm{false}$ path) achieves Type~I error $\alpha$ and Type~II error $(1 - \alpha)(1 - \delta)^n$ identically (\code{detectCost}).
+\end{proof}
+
+\subsection{Worked Quantitative Sample-Size Table Across Width Thresholds}
+
+Table~\ref{tab:ci101-samples} evaluates the exact minimal sample size $n_{\min} = \lceil \frac{\ln((1-\alpha)/\beta)}{-\ln(1-\delta)} \rceil$ across width thresholds $\delta \in \{0.20, 0.10, 0.05, 0.02, 0.01\}$ for standard testing levels $(\alpha, \beta) = (0.05, 0.20)$ (80\% power) and $(0.05, 0.05)$ (95\% power), confirming the sharp $\Theta(1/\delta)$ scaling.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact minimal sample size $n_{\min}$ required to test identified-set width $W \ge \delta$ versus $W = 0$ at $\alpha = 0.05$, derived from the verified bound $(1 - \alpha)(1 - \delta)^n \le \beta$.}
+\label{tab:ci101-samples}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Width Gap $\delta$ & $-\ln(1 - \delta)$ & $n_{\min}$ ($\beta = 0.20$, 80\% power) & $n_{\min}$ ($\beta = 0.05$, 95\% power) & Achieved $\beta$ at $n_{\min}$ (80\%) \\
+\midrule
+$0.20$ & $0.2231$ & $7$ & $14$ & $0.1992$ \\
+$0.10$ & $0.1054$ & $15$ & $28$ & $0.1956$ \\
+$0.05$ & $0.0513$ & $31$ & $58$ & $0.1937$ \\
+$0.02$ & $0.0202$ & $78$ & $146$ & $0.1966$ \\
+$0.01$ & $0.0101$ & $156$ & $293$ & $0.1981$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Sharp dichotomy between testable set-geometry hypotheses and untestable intra-interval hypotheses established by Theorem~\ref{thm:ci101-main}.}
+\label{tab:ci101-dichotomy}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Hypothesis Type & Formal Statement & Non-Trivial Power ($\alpha+\beta < 1$)? & Exact Sample Complexity \\
+\midrule
+Strict subset of identified set & $\theta \in S(w) \subsetneq [l, r]$ & \textbf{Impossible} (\code{strict}) & $\infty$ (even with oracle) \\
+Full identified set / outside & $S(w) \supseteq [l, r]$ or $S(w) \cap [l, r] = \emptyset$ & Possible (\code{oracle}) & Finite (problem-dependent) \\
+Width threshold test & $r - l = 0$ vs.\ $r - l \ge \delta$ & \textbf{Possible} (\code{Width.lower}) & Exact $n \ge \frac{\ln((1-\alpha)/\beta)}{-\ln(1-\delta)}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Complete Proof of Minimax Obstruction Duality (\code{certificate})}
+\label{sec:ci101-duality}
+
+The finite-horizon minimax duality theorem \code{certificate} is the algebraic engine powering both \code{strict} and \code{Width.lower}. Let $\mathcal{T}_n = \mathrm{Tree}\;Q\;Y\;n$ be the finite nonempty set of all deterministic $n$-round decision trees (\code{existsTree}), and let $L(w, t) = \operatorname{loss}(M, L, \alpha, \beta, w, n, [], t) \in \R$ be the excess error of tree $t$ on state $w$. Define the downward-shifted open convex set
+\[
+\mathcal{D} = \left\{x \in \R^W \;:\; \exists \pi \in \Delta(\mathcal{T}_n),\; \forall w \in W,\; \sum_{t \in \mathcal{T}_n} \pi(t) L(w, t) < x_w\right\}.
+\]
+Clearly $\mathcal{D}$ is open (\code{openDown}) and convex (\code{convexDown}), and the origin $0 \in \R^W$ lies in the closure $\overline{\mathcal{D}}$ if and only if there exists a feasible randomized tree $\pi \in \Delta(\mathcal{T}_n)$ with $\sum_t \pi(t) L(w, t) \le 0$ for all $w$ (\code{mixed}). When no feasible test exists ($0 \notin \overline{\mathcal{D}}$), the finite-dimensional Hahn--Banach separation theorem separates $\{0\}$ strictly from $\mathcal{D}$ via a nonzero linear functional $\nu \in \R^W$ satisfying $\langle \nu, x \rangle > 0$ for all $x \in \mathcal{D}$ (\code{downWitness}). Because $\mathcal{D}$ is closed under adding arbitrary nonnegative vectors $e_w \ge 0$, every coordinate $\nu_w$ must be nonnegative; normalizing $\sum_w \nu_w = 1$ yields a probability distribution $\nu \in \Delta(W)$ with $\sum_w \nu_w L(w, t) > 0$ for every deterministic tree $t \in \mathcal{T}_n$ (\code{alternative}, \code{certificate})!
+
+\subsection{Worked Numerical Example: Oracle vs.\ Finite-Sample Partial-Identification Testing}
+\label{sec:ci101-worked}
+
+Consider a binary treatment study with missing outcomes (Manski worst-case bounds \cite{manski1990nonparametric}) where $10\%$ of outcomes are missing in the treated arm ($\delta = 0.10$), yielding an observable identified interval $\mathcal{I}(w) = [0.15, 0.25]$ of width $W = 0.10$. Table~\ref{tab:ci101-worked} contrasts four concrete hypotheses on this exact model, illustrating how Theorem~\ref{thm:ci101-main} cleanly separates impossible intra-interval tests from feasible set-level and width tests.
+
+\begin{table}[htbp]
+\centering
+\caption{Concrete partial-identification testing scenarios on the Manski interval $\mathcal{I}(w) = [0.15, 0.25]$ (width $\delta = 0.10$) at $\alpha = 0.05$, $\beta = 0.20$.}
+\label{tab:ci101-worked}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Candidate Hypothesis $H_1$ & Relation to $\mathcal{I}(w)$ & Feasible? & Governing Clause of Theorem~\ref{thm:ci101-main} \\
+\midrule
+$\theta \in [0.20, 0.25]$ & Strict subset ($S \subsetneq [0.15, 0.25]$) & \textbf{No} ($\alpha + \beta \ge 1$) & \code{strict} \& \code{oracle} \\
+$\theta \in [0.15, 0.25]$ & Full identified set ($S = \mathcal{I}(w)$) & Yes & \code{oracle} (constant on fiber) \\
+$\theta > 0$ (sign test) & Superset ($[0.15, 0.25] \subset (0, \infty)$) & Yes & \code{oracle} (zero outside interval) \\
+Width $W \ge 0.10$ vs.\ $W = 0$ & Set-width geometry & Yes ($n \ge 15$) & \code{Width.lower} ($(0.95)(0.90)^{15} = 0.1956$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Backward-Induction Tree Risk Decomposition (\code{step})}
+\label{sec:ci101-recursion}
+
+In \code{Width.step}, the expected excess risk $\operatorname{cost}(r, \alpha, \beta, s, n+1, h, (q, d))$ of an $(n+1)$-round adaptive tree with root query $q$ and continuation subtrees $d(\mathrm{true}), d(\mathrm{false})$ decomposes linearly as
+\[
+\operatorname{cost}(s, n+1, h, (q, d)) = \operatorname{rate}(s, q)\,\operatorname{cost}(s, n, (q,\mathrm{true})::h, d(\mathrm{true})) + (1 - \operatorname{rate}(s, q))\,\operatorname{cost}(s, n, (q,\mathrm{false})::h, d(\mathrm{false})).
+\]
+This exact one-step Bellman recursion enables the Lean~4 proof to analyze arbitrary adaptive query strategies by straightforward structural induction on $n$ without measure-theoretic filtrations.
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:ci101-main} clarifies the exact information-theoretic limits of inference in partially identified models \cite{imbens2004confidence,canay2017practical}:
+\begin{enumerate}
+\item \textbf{Impossibility of Strengthening Claims Inside the Identified Interval:} No amount of adaptive querying or clever randomization can beat trivial coin-flipping ($\alpha + \beta \ge 1$) when testing whether the true causal effect lies in a strict subset of the identified set. Only additional identifying assumptions (that shrink the identified set itself) or testing properties of the set (such as its width or disjointness from zero) can yield statistical power.
+\item \textbf{Exact Optimality of Non-Adaptive Width Detection:} In the width-testing model $\operatorname{model}(\delta, r)$, adaptivity provides zero improvement over repeating the highest-sensitivity query $q^*$: both satisfy the exact floor $(1 - \alpha)(1 - \delta)^n \le \beta$.
+\item \textbf{Two-Sided Width Intervals and Continuous Noise:} Extending the exact finite-sample bound to testing $W \le \delta_0$ versus $W \ge \delta_1$ ($\delta_1 > \delta_0 > 0$) replaces $(1-\delta)^n$ by the exact Chernoff/Hellinger divergence between $\mathrm{Bern}(\delta_0)$ and $\mathrm{Bern}(\delta_1)$, scaling as $\Theta(\delta_0 / (\delta_1 - \delta_0)^2)$.
+\end{enumerate}
+
+\subsection{Point-Identified Versus Partially Identified Testing Regimes}
+\label{sec:ci0101-comparison}
+
+A recurring pitfall in empirical causal inference is applying sample-size formulas derived for point-identified parameters to hypotheses concerning the width of a partially identified set. In a classical point-identified model, two candidate parameters $\theta_0, \theta_1$ separated by $|\theta_1 - \theta_0| = \Delta$ induce distinct observable distributions $P_{\theta_0} \neq P_{\theta_1}$ whose Hellinger or total-variation separation scales smoothly with $\Delta$, yielding standard parametric sample complexities $n = \Theta(\Delta^{-2}\log(1/\beta))$. In partially identified models, however, the mapping from the structural model $M$ to the observable law $P_M$ is many-to-one, creating non-trivial observational fibers $\mathcal{F}(P) = \{M : P_M = P\}$.
+
+Whenever the null hypothesis $H_0$ (narrow identified set, $\mathrm{width}(\Theta_M) \le w_0$) and the alternative hypothesis $H_1$ (wide identified set, $\mathrm{width}(\Theta_M) \ge w_1$) admit a pair of models $(M_0, M_1)$ whose observable distributions agree on a high-probability event of mass $1-\delta$, any level-$\alpha$ test based on $n$ i.i.d.\ observations faces an unavoidable Type~II error floor governed by the coupling probability $(1-\delta)^n$:
+\[
+  \inf_{\phi \in \Phi_\alpha} \sup_{M \in H_1} \mathbb{P}_{M}^{\otimes n}(\phi = 0) \;\ge\; (1-\alpha)(1-\delta)^n.
+\]
+Crucially, this obstruction is purely information-theoretic: it holds uniformly over all measurable randomized tests $\phi$, regardless of computational complexity, bootstrap calibration, or subsampling schemes. Table~\ref{tab:ci0101-decay} evaluates the exact finite-sample Type~II error lower bound $(1-\alpha)(1-\delta)^n$ at significance level $\alpha = 0.05$ across sample sizes $n \in \{5, 10, 20, 50, 100\}$ and coupling discrepancy parameters $\delta \in \{0.05, 0.10, 0.20\}$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact finite-sample Type~II error lower bound $(1-\alpha)(1-\delta)^n$ at nominal level $\alpha = 0.05$ across sample sizes $n$ and observable-law discrepancy $\delta$, together with the minimum sample size $n_{\min}(\delta, \beta)$ required to achieve Type~II error $\beta \le 0.20$.}
+\label{tab:ci0101-decay}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Discrepancy $\delta$} & \textbf{$n=5$} & \textbf{$n=10$} & \textbf{$n=20$} & \textbf{$n=50$} & \textbf{$n=100$} & \textbf{$n_{\min}(\beta = 0.20)$} \\
+\midrule
+$\delta = 0.05$ & 0.7351 & 0.5688 & 0.3406 & 0.0731 & 0.0056 & 31 \\
+$\delta = 0.10$ & 0.5610 & 0.3312 & 0.1155 & 0.0049 & 0.0000 & 15 \\
+$\delta = 0.20$ & 0.3113 & 0.1020 & 0.0110 & 0.0000 & 0.0000 & 7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Asymptotic Inversion and Identification-Strengthening Strategies.}
+Inverting the bound $(1-\alpha)(1-\delta)^n \le \beta$ via the elementary inequality $\log(1-\delta) \le -\delta$ yields the necessary sample-size condition
+\[
+  n \;\ge\; \frac{\log\bigl((1-\alpha)/\beta\bigr)}{-\log(1-\delta)} \;=\; \frac{1}{\delta}\log\!\left(\frac{1-\alpha}{\beta}\right)\bigl(1 - O(\delta)\bigr).
+\]
+As $\delta \to 0$ (meaning that wide-interval alternatives can be camouflaged arbitrarily closely inside the observational neighborhood of narrow-interval nulls), the required sample size diverges as $\Omega(\delta^{-1})$ even when the target width separation $w_1 - w_0$ remains strictly bounded away from zero. To escape this impossibility regime in applied causal studies, analysts must restrict the structural class $\mathcal{M}$ so that the observational fiber $\mathcal{F}(P)$ cannot simultaneously intersect $H_0$ and $H_1$---for example, by imposing monotone treatment response, bounded selection bias, or instrumental-variable exclusion restrictions that force a positive Hellinger separation whenever $\mathrm{width}(\Theta_M)$ jumps across the decision threshold.
+
+\subsection{Extension to Composite Hypotheses, Covariate Stratification, and Sequential Audits}
+\label{sec:ci0101-extensions}
+
+The finite-sample Type~II error floor $(1-\alpha)(1-\delta)^n$ proved in Lean~4 extends naturally along three axes relevant to applied econometrics and biostatistics:
+
+\begin{enumerate}
+  \item \textbf{Composite width thresholds and uniform inference.} Suppose an analyst tests the composite null $H_0 : \mathrm{width}(\Theta_M) \le w_0$ against the separated composite alternative $H_1 : \mathrm{width}(\Theta_M) \ge w_0 + \Delta$. Whenever there exists even a single boundary pair $(M_0, M_1) \in H_0 \times H_1$ with total-variation distance $\mathrm{TV}(P_{M_0}, P_{M_1}) \le \delta$, the data-processing inequality for product measures yields $\mathrm{TV}(P_{M_0}^{\otimes n}, P_{M_1}^{\otimes n}) \le 1 - (1-\delta)^n$, so the minimax Type~II error over $H_1$ remains bounded below by $(1-\alpha)(1-\delta)^n$. In particular, widening the separation $\Delta$ does not improve the minimax sample complexity unless it simultaneously forces $\inf_{(M_0, M_1) \in H_0 \times H_1} \mathrm{TV}(P_{M_0}, P_{M_1})$ away from zero.
+  \item \textbf{Covariate-stratified partial identification.} When researchers condition on discrete covariates $X \in \{1,\dots,K\}$ to tighten Manski or instrumental-variable bounds, the joint observable law $P_M(X, Y, D)$ decomposes across strata. If the structural ambiguity concentrates in a rare stratum of probability $p_k$, then a perturbation inside stratum $k$ changes the overall observable law by at most $\delta = p_k$, forcing $n = \Omega(p_k^{-1}\log((1-\alpha)/\beta))$ observations before any test can reliably distinguish narrow from wide stratum-averaged intervals.
+  \item \textbf{Sequential and adaptive width testing.} Under optional stopping at a random sample size $\tau$, Wald's fundamental identity and the Bretagnolle--Huber inequality imply that any level-$\alpha$ anytime-valid test with power at least $1-\beta$ against $M_1$ must satisfy $\mathbb{E}_{M_0}[\tau] = \Omega(\delta^{-1}\log((1-\alpha)/\beta))$ whenever the Kullback--Leibler divergence $D_{\mathrm{KL}}(P_{M_0}\,\|\,P_{M_1})$ is $O(\delta)$. Thus, adaptive sampling cannot circumvent the observational-fiber barrier without collecting auxiliary experimental or instrumental variation that directly breaks fiber invariance.
+\end{enumerate}
+
+Together, these extensions underscore that reliable hypothesis testing for partial-identification width requires reporting both the nominal width gap $\Delta$ and the worst-case observational separation $\delta$ induced by the maintained identification assumptions.
+
+\paragraph{Worked Construction of a Fiber-Camouflaged Width-Testing Pair.}
+To see concretely how small observational discrepancy $\delta$ arises even under a large width jump $w_1 - w_0$, consider a binary-outcome selective-observation model with treatment $D \in \{0,1\}$, observation indicator $S \in \{0,1\}$, and bounded outcome $Y \in [0,1]$. Under $M_0$, the missingness rate is $\mathbb{P}_{M_0}(S=0) = 0$ on the primary stratum and the Manski identified set for $\mathbb{E}[Y(1)]$ collapses to a narrow interval of width $w_0 = 0.05$. Under $M_1$, a rare unmeasured-confounding component of total probability mass $\delta \in (0,1)$ is mixed into the joint law on which $S = 0$ occurs with conditional probability $1$, while the remaining $1-\delta$ mass coincides identically with $M_0$. On the observable $(S, S\cdot Y)$ distribution, the two models agree with probability $1-\delta$ per draw, so their $n$-fold product laws couple with probability $(1-\delta)^n$. Yet if the target causal functional is a ratio or tail quantile whose identified-set width expands discontinuously under missingness of mass $\delta$, the width jumps from $w_0$ to $w_1$ while the sample complexity remains locked at $\Omega(\delta^{-1}\log((1-\alpha)/\beta))$.
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof of \code{CS-H-CI-0101} is machine-checked in Lean~4 in \code{proofs/CS-H-CI-0101.whole.lean} (492 lines, 39 declarations, commit \code{38d8abc74e43}) targeting \code{Boundless.Curated.CS\_H\_CI\_0101.OpenProblem}. Cloud verification passed with zero \code{sorry}s and zero custom axioms; see \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677367085}{GitHub Actions Run 52677367085}.
+
+\begin{table}[htbp]
+\centering
+\caption{Audit mapping between mathematical theorems in this report and verified Lean~4 declarations in \code{proofs/CS-H-CI-0101.whole.lean}.}
+\label{tab:ci101-audit}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mathematical Result & Lean~4 Declaration & Verification Role \\
+\midrule
+Oracle testing dichotomy & \code{Proof.oracle} & Component 1 of \code{BR.solution} \\
+Minimax obstruction certificate & \code{Proof.alternative}, \code{Proof.certificate} & Component 2a of \code{BR.solution} \\
+Strict-subset impossibility ($\alpha+\beta \ge 1$) & \code{Proof.strict} & Component 2b of \code{BR.solution} \\
+Adaptive tree induction & \code{Width.step}, \code{Width.detectCost} & Exact all-false trajectory analysis \\
+Width-testing lower bound & \code{Width.lower} & Proves $(1-\alpha)(1-\delta)^n \le \beta$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We acknowledge Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}) for the proof, solution, and community-contributed Lean~4 formalization of \code{CS-H-CI-0101}, assisted by OpenAI Codex. No external problem sponsor is registered for this problem. This technical report was compiled and verified by Boundless Research (\code{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
