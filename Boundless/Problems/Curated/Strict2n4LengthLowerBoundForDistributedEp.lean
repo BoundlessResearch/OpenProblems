@@ -25,9 +25,10 @@ Formalization notes:
        preserving `a`'s known secrets after participating in the same call (`stepEq`).
        Batch 237 forced equal call-sequence lengths via synchronous list recursion.
     2. Component guards for caller `a` are restricted to sublanguage `L_a` (`InCallerGuard`):
-       non-nested modalities `K_a` only (`noK` inside `K_a`) and all atomic secret queries
-       restricted to `F_a b` (`tark19-final.tex` L515-516, L944). Batch 237 allowed
-       arbitrary formulas in `L` as guards.
+       bare atomic secret queries outside `K_a` are restricted to `F_a b`, and modalities
+       are restricted to non-nested `K_a φ` with arbitrary propositional `φ ∈ L_p` (`φ.noK`,
+       allowing `F_b c` for `b ≠ a` inside `K_a`; `tark19-final.tex` L515-516, L944).
+       Batch 237 allowed arbitrary formulas in `L` as guards.
 -/
 
 namespace DriveCurated.Batch237.SE1004
@@ -54,12 +55,13 @@ def GossipFormula.noK {n : Nat} : GossipFormula n → Prop
   | knows _ _ => False
 
 /-- Guard sublanguage constraint (`tark19-final.tex` L515-516, L944):
-`ψ ∈ L_a` (non-nested `K`, only `K_a` modality) and every atomic formula starts with `F_a`. -/
+`ψ ∈ L_a` — bare atomic formulas outside `K_a` must have the form `F_a b`, while inside
+`K_a φ` any propositional formula `φ ∈ L_p` (`φ.noK`, including `F_b c` for `b ≠ a`) is permitted. -/
 def GossipFormula.InCallerGuard {n : Nat} (a : Fin n) : GossipFormula n → Prop
   | knowsSecret x _ => x = a
   | neg φ => φ.InCallerGuard a
   | and φ ψ => φ.InCallerGuard a ∧ ψ.InCallerGuard a
-  | knows x φ => x = a ∧ φ.noK ∧ φ.InCallerGuard a
+  | knows x φ => x = a ∧ φ.noK
 
 /-- Secrets known by agent `a` after a call sequence `cs` (stored newest-first):
 initially `a` knows only its own secret; each call `(u, v)` merges the secret sets
@@ -199,5 +201,14 @@ theorem se1004_asynchronous_indist_witness :
   let c01 : GossipCall 3 := ⟨a0, a1, by decide⟩
   let c12 : GossipCall 3 := ⟨a1, a2, by decide⟩
   exact ⟨c01, c12, AgentIndist.skipL c12 (by decide) (by decide) (AgentIndist.refl [c01])⟩
+
+/-- Sanity witness 3: epistemic guard `¬ K_0 (F_1 2)` is permitted in `L_0` (`InCallerGuard 0`),
+matching Apt and Wojtczak's `F_i S ∧ ¬ K_i F_j S` protocol guards (`arXiv:1907.09097v1`, Section 6). -/
+theorem se1004_epistemic_guard_witness :
+    (GossipFormula.neg
+      (GossipFormula.knows (⟨0, by omega⟩ : Fin 3)
+        (GossipFormula.knowsSecret ⟨1, by omega⟩ ⟨2, by omega⟩))).InCallerGuard
+      ⟨0, by omega⟩ :=
+  ⟨rfl, True.intro⟩
 
 end DriveCurated.Batch237.SE1004
