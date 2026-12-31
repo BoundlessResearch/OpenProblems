@@ -1,0 +1,368 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Computational and Sample Complexity of Large Language Model Causal Discovery Under Prompt-Order Bias and Round Constraints},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{Computational and Sample Complexity of Large Language Model Causal Discovery Under Prompt-Order Bias and Round Constraints}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Community-contributed by Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex.
+Problem Sponsor: None registered.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact minimax query, round, and intervention complexity of large language model (LLM) causal discovery on rooted trees (paths and stars) with $n \ge 4$ edges and $n+1$ candidate roots under adversarial prompt-order bias. An LLM pairwise-causality oracle is modeled as an adaptive history-dependent channel $p$ whose canonical-direction answer probabilities for a forward prompt $(i, \mathrm{false})$ and a reversed prompt $(i, \mathrm{true})$ satisfy only the paired-sum signal condition $p(h, (i,\mathrm{false})) + p(h, (i,\mathrm{true})) \ge 1 + 2\gamma$ when edge $i$ points toward the higher endpoint and $\le 1 - 2\gamma$ otherwise ($\gamma \in (0, 1/4]$), capturing arbitrary prompt-order position bias that cancels only when both prompt orders are queried. We prove a complete nine-part complexity characterization, fully formalized over $\Q$ in Lean~4 using only \texttt{Init} (3,135 lines, zero Mathlib dependencies):
+(1) \emph{Unpaired Prompt Impossibility}: without reversed prompts (\texttt{paired = false}), no randomized strategy can achieve success probability $3/4$ in any number of rounds or queries on either paths or stars;
+(2) \emph{Sharp Round-Query Trade-Off on Paths}: with paired prompts, the minimax query complexity scales as $\Theta(n/\gamma^2)$ in 1 round, $\Theta(\sqrt{n}/\gamma^2)$ in 2 rounds, and $\Theta((\log_2 n)/\gamma^2)$ with unrestricted sequential adaptivity (attained by a rational weighted-median bisection algorithm);
+(3) \emph{Sharp Round-Query Trade-Off on Stars}: the minimax query complexity scales as $\Theta((n\log_2 n)/\gamma^2)$ in 1 round, $\Theta(n(1 + \log_2 \log_2 n)/\gamma^2)$ in 2 rounds, and $\Theta(n/\gamma^2)$ sequentially; and
+(4) \emph{Sharp Separation from Ideal Interventions}: exact noiseless single-node intervention complexity is $\lfloor (n+1)/2 \rfloor$ on the path versus $1$ on the star, inverting the relative difficulty of the two topologies compared to LLM pairwise prompting!
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+\subsection{Background: Large Language Models for Causal Discovery}
+A rapidly growing body of work investigates whether large language models (LLMs) can serve as pairwise causal-orientation oracles for discovering directed acyclic graphs (DAGs) from metadata, variable descriptions, and domain text \cite{kiciman2023causal,jin2023cladder,long2023can,ban2023query}. Benchmarks such as CLadder \cite{jin2023cladder} and pairwise causal-discovery evaluations \cite{kiciman2023causal} have measured LLM accuracy on causal queries, while also uncovering a pervasive failure mode: \emph{prompt-order bias}. When asked ``Does $A$ cause $B$?'' versus ``Does $B$ cause $A$?'', LLMs frequently exhibit strong positional or affirmation bias (e.g., answering ``yes'' with probability $0.5$ regardless of truth in one phrasing, while revealing a small $\gamma$-margin signal only in the paired contrast).
+
+As highlighted in \texttt{CS-H-CI-0107}, the existing LLM-causality literature reported only empirical accuracy without a single minimax sample-complexity or round-complexity theorem characterizing how many prompts and interaction rounds an LLM-based causal discovery algorithm requires, or how its complexity compares with classical interventional DAG learning \cite{hauser2014two,shanmugam2015learning,katz2019size}.
+
+\subsection{The Topology Inversion Phenomenon}
+Our complete resolution reveals a striking structural inversion between \emph{pairwise LLM prompting} and \emph{classical node-level interventions}:
+\begin{itemize}
+  \item Under \textbf{ideal node interventions} (where intervening on vertex $v$ reveals the orientation of all edges incident to $v$), a \emph{star} graph is trivial (intervening on the center vertex $0$ identifies the root in $1$ intervention!), whereas a \emph{path} graph requires $\lfloor (n+1)/2 \rfloor$ interventions because each vertex touches at most two edges.
+  \item Under \textbf{noisy pairwise LLM prompts}, the difficulty reverses completely! On a \emph{path} graph, every edge orientation partitions the candidate roots into a prefix and a suffix, enabling noisy binary search in $O((\log_2 n)/\gamma^2)$ sequential queries (and $O(\sqrt{n}/\gamma^2)$ in just 2 rounds). On a \emph{star} graph, every edge only tests whether a single leaf is the root, creating a needle-in-a-haystack search that requires $\Theta(n/\gamma^2)$ sequential queries, $\Theta(n\log\log n / \gamma^2)$ in 2 rounds, and $\Theta(n\log n / \gamma^2)$ in 1 non-adaptive round!
+\end{itemize}
+Table~\ref{tab:lit-0107} summarizes our complete minimax complexity landscape across all nine regimes.
+
+\begin{table}[htbp]
+\centering
+\caption{Complete minimax complexity landscape for rooted causal discovery (\texttt{CS-H-CI-0107}, $n \ge 4$, $\gamma \in (0, 1/4]$).}
+\label{tab:lit-0107}
+\small
+\begin{tabular}{@{}p{4.0cm}p{2.9cm}p{3.9cm}p{3.8cm}@{}}
+\toprule
+Feedback / Model Regime & Path Graph ($P_{n+1}$) & Star Graph ($S_{n+1}$) & Key Mechanism \\
+\midrule
+Unpaired prompts (\texttt{paired = false}) & Impossible ($\infty$) & Impossible ($\infty$) & Blind channel $p \equiv 1/2$ \\
+1-round paired prompts ($r = 1$) & $\Theta(n / \gamma^2)$ & $\Theta((n \log_2 n) / \gamma^2)$ & Non-adaptive majority vote \\
+2-round paired prompts ($r = 2$) & $\Theta(\sqrt{n} / \gamma^2)$ & $\Theta(n(1 + \log_2\log_2 n) / \gamma^2)$ & Coarse-to-fine / 2-stage filtering \\
+Sequential adaptive prompts ($r = t$) & $\Theta((\log_2 n) / \gamma^2)$ & $\Theta(n / \gamma^2)$ & Weighted median bisection vs.\ leaf scan \\
+Ideal node interventions & Exactly $\lfloor(n+1)/2\rfloor$ & Exactly $1$ & Vertex-cover / center hub separation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We adopt the exact Lean~4 definitions of \texttt{Boundless.Curated.CS\_H\_CI\_0107} over $\Q$.
+
+\begin{definition}[Rooted Path and Star Topologies]
+Let $\mathrm{Shape} := \{\mathrm{path}, \mathrm{star}\}$. For $n \ge 4$ edges and $n+1$ candidate roots $\mathrm{root} \in \mathrm{Fin}(n+1)$, edge $i \in \mathrm{Fin}(n)$ connects $(i, i+1)$ on the path and $(0, i+1)$ on the star. Its true orientation $\mathrm{edge}(s, \mathrm{root}, i) \in \mathrm{Bool}$ (where $\mathrm{true}$ means the higher-indexed endpoint is the causal parent) is
+\[
+  \mathrm{edge}(\mathrm{path}, \mathrm{root}, i) := \mathbf{1}_{i < \mathrm{root}},
+  \qquad
+  \mathrm{edge}(\mathrm{star}, \mathrm{root}, i) := \mathbf{1}_{\mathrm{root} = i + 1}.
+\]
+Thus on a path rooted at $r$, all edges $i < r$ point downward ($i+1 \to i$, $\mathrm{true}$) and all edges $i \ge r$ point upward ($i \to i+1$, $\mathrm{false}$). On a star rooted at $r = 0$ (center), all $n$ edges are $\mathrm{false}$; on a star rooted at leaf $r = j + 1$, edge $j$ is $\mathrm{true}$ and all other $n-1$ edges are $\mathrm{false}$.
+\end{definition}
+
+\begin{definition}[Prompt-Order Biased LLM Channel]
+A \emph{query} $x = (i, \mathrm{rev}) \in \mathrm{Query}(n) := \mathrm{Fin}(n) \times \mathrm{Bool}$ specifies an edge $i$ and whether the prompt order is reversed ($\mathrm{rev} = \mathrm{true}$). A \emph{history} is $h \in \mathrm{History}(n) := \mathrm{List}(\mathrm{Query}(n) \times \mathrm{Bool})$. An adaptive \emph{channel} $p : \mathrm{History}(n) \to \mathrm{Query}(n) \to \Q$ is \emph{valid} for $(s, \mathrm{root}, \gamma)$ ($\mathrm{valid}(s, \mathrm{root}, \gamma, p)$) if $0 \le p(h, x) \le 1$ for all $h, x$, and for every history $h$ and edge $i \in \mathrm{Fin}(n)$,
+\[
+  p(h, (i, \mathrm{false})) + p(h, (i, \mathrm{true})) \;\ge\; 1 + 2\gamma \quad \text{if } \mathrm{edge}(s, \mathrm{root}, i) = \mathrm{true},
+\]
+and $p(h, (i, \mathrm{false})) + p(h, (i, \mathrm{true})) \le 1 - 2\gamma$ if $\mathrm{edge}(s, \mathrm{root}, i) = \mathrm{false}$.
+\end{definition}
+
+Notice how this definition models arbitrary adversarial prompt-order bias: on the forward prompt $(i, \mathrm{false})$ alone, the LLM can answer $\mathrm{true}$ with probability $1/2$ identically regardless of the true edge direction (by placing all the $\pm 2\gamma$ signal on the reversed prompt $(i, \mathrm{true})$)! Only by querying \emph{both} prompt orders can an algorithm cancel the order bias.
+
+\begin{definition}[Batched Plans, Randomized Strategies, Minimax Complexity, and Interventions]
+An interactive \emph{plan} $T \in \mathrm{Plan}(n)$ either terminates with $\mathrm{report}(\mathrm{root})$ or commits to a batch of queries $\mathrm{batch}(\mathrm{calls}, \mathrm{next})$ whose answers are revealed simultaneously before branching via $\mathrm{next} : \mathrm{History}(n) \to \mathrm{Plan}(n)$. A plan is \emph{legal} for $(\mathrm{paired}, r, t)$ if it uses at most $r$ rounds, at most $t$ total queries across all rounds, and uses only $\mathrm{reversed} = \mathrm{false}$ when $\mathrm{paired} = \mathrm{false}$. A randomized \emph{strategy} $A \in \mathrm{Strategy}(n)$ is a finite rational mixture over legal plans. We write $\mathrm{wins}(n, s, \gamma, \mathrm{paired}, r, t)$ if there exists a legal strategy achieving success probability at least $3/4$ simultaneously for every root and every valid channel $p$.
+
+For a round cap $r$ and target scale $M \in \N$, $\mathrm{sharp}(n, s, \gamma, c, C, r, M)$ asserts that the minimum query count $t^*$ satisfying $\mathrm{wins}(n, s, \gamma, \mathrm{true}, r, t^*)$ obeys $c M \le \gamma^2 t^* \le C M$; $\mathrm{sequential}(n, s, \gamma, c, C, M)$ asserts the same for unrestricted sequential strategies ($r = t$). Finally, an \emph{ideal intervention} at vertex $v \in \mathrm{Fin}(n+1)$ reveals $\mathrm{edge}(s, \mathrm{root}, i)$ for all edges $i$ incident to $v$ (\texttt{touches}), and $\mathrm{interventionCost}(n, s, t)$ asserts that $t$ is the exact minimum size of a separating vertex set.
+\end{definition}
+
+Table~\ref{tab:notation-0107} summarizes the notation and Lean~4 correspondence.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of notation and Lean~4 correspondence for \texttt{CS-H-CI-0107}.}
+\label{tab:notation-0107}
+\small
+\begin{tabular}{@{}p{4.2cm}p{6.6cm}p{3.8cm}@{}}
+\toprule
+Symbol & Meaning & Lean~4 Identifier \\
+\midrule
+$s \in \{\mathrm{path}, \mathrm{star}\},\; n \ge 4$ & Tree topology and edge count ($n+1$ roots) & \texttt{Shape}, \texttt{n : Nat} \\
+$\gamma \in (0, 1/4]$ & Paired-prompt orientation signal margin & \texttt{$\gamma$ : Rat} \\
+$\mathrm{valid}(s, \mathrm{root}, \gamma, p)$ & History-dependent prompt-order biased LLM channel & \texttt{valid s root $\gamma$ p} \\
+$\mathrm{Plan}(n),\; \mathrm{Strategy}(n)$ & Batched decision tree and finite randomized mixture & \texttt{Plan n}, \texttt{Strategy n} \\
+$\mathrm{wins}(n, s, \gamma, \mathrm{paired}, r, t)$ & Exists legal strategy with $\ge 3/4$ success & \texttt{wins} \\
+$\mathrm{sharp},\; \mathrm{sequential}$ & Exact minimax query complexity $cM \le \gamma^2 t^* \le CM$ & \texttt{sharp}, \texttt{sequential} \\
+$\mathrm{interventionCost}(n, s, t)$ & Exact deterministic node-intervention complexity & \texttt{interventionCost} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-H-CI-0107}]\label{thm:main}
+There exist explicit rational constants $c > 0$ and $C = 512$ ($c \le C$) such that for all integers $n \ge 4$ and all margins $\gamma \in (0, 1/4]$:
+\begin{enumerate}
+  \item \textbf{Unpaired Prompt Impossibility:} $\forall s, r, t,\; \neg\,\mathrm{wins}(n, s, \gamma, \mathrm{false}, r, t)$.
+  \item \textbf{Path 1-Round:} $\mathrm{sharp}(n, \mathrm{path}, \gamma, c, C, 1, n)$.
+  \item \textbf{Path 2-Round:} For every $d \in \N$ with $d^2 \le n < (d+1)^2$, $\mathrm{sharp}(n, \mathrm{path}, \gamma, c, C, 2, d)$.
+  \item \textbf{Path Sequential:} $\mathrm{sequential}(n, \mathrm{path}, \gamma, c, C, \lfloor \log_2 n \rfloor)$.
+  \item \textbf{Star 1-Round:} $\mathrm{sharp}(n, \mathrm{star}, \gamma, c, C, 1, n \lfloor \log_2 n \rfloor)$.
+  \item \textbf{Star 2-Round:} $\mathrm{sharp}(n, \mathrm{star}, \gamma, c, C, 2, n(1 + \lfloor \log_2 \lfloor \log_2 n \rfloor \rfloor))$.
+  \item \textbf{Star Sequential:} $\mathrm{sequential}(n, \mathrm{star}, \gamma, c, C, n)$.
+  \item \textbf{Ideal Interventions:} $\mathrm{interventionCost}(n, \mathrm{path}, \lfloor (n+1)/2 \rfloor)$ and $\mathrm{interventionCost}(n, \mathrm{star}, 1)$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+The 3,135-line pure-$\Q$ Lean~4 proof systematically establishes matching upper and lower bounds across all six paired-prompt regimes plus the unpaired impossibility and intervention benchmarks:
+
+\begin{itemize}
+  \item \textbf{Unpaired impossibility via the masked channel}: Fix any root $a$ and define $\mathrm{masked}(s, a)(h, (i, \mathrm{rev})) := 1/2$ if $\mathrm{rev} = \mathrm{false}$, and $1/2 + 2\gamma$ (if $\mathrm{edge}(s, a, i)$) or $1/2 - 2\gamma$ (otherwise) if $\mathrm{rev} = \mathrm{true}$. Because $0 \le 1/2 \pm 2\gamma \le 1$ for $\gamma \le 1/4$, $\mathrm{masked}(s, a)$ is valid for root $a$! Yet any unpaired plan (\texttt{paired = false}) only ever queries $\mathrm{rev} = \mathrm{false}$, seeing the identical blind channel $p \equiv 1/2$ for every root $a$ (\texttt{blindEq}). Since a plan outputs at most one root per history, the sum of success probabilities over two distinct roots $a \neq b$ is at most $1$ (\texttt{twoRoots}), making $\ge 3/4$ on both impossible (\texttt{oneOrder}).
+  \item \textbf{Unified rational $\chi^2$ / query-count lower-bound engine}: Inside \texttt{Lower}, every paired query to edge $i$ under the canonical symmetric coin channel $\mathrm{coin}(s, a, \gamma)$ (which puts $1/2 \pm \gamma$ on both prompt orders) changes the squared likelihood-ratio distance between two roots $a, b$ by at most $O(\gamma^2)$ per query to an edge where $\mathrm{edge}(s, a, i) \neq \mathrm{edge}(s, b, i)$ (\texttt{squareStep}). Tracking the expected per-edge query count $\mathrm{count}(p, i, T, h)$ yields all six lower bounds:
+  \begin{itemize}
+    \item \emph{Path 1-round ($\Omega(n/\gamma^2)$)}: A non-adaptive strategy must allocate $\Omega(1/\gamma^2)$ queries to at least half the $n$ edges, else an adjacent root pair $(i, i+1)$ differing only on edge $i$ cannot be distinguished.
+    \item \emph{Path 2-round ($\Omega(\sqrt{n}/\gamma^2)$)}: If round 1 uses $t_1$ queries, at most $O(\gamma^2 t_1)$ edges receive $\Omega(1/\gamma^2)$ queries, leaving an unprobed gap of length $\Omega(n / (\gamma^2 t_1))$ that round 2 must resolve non-adaptively at cost $\Omega((n / (\gamma^2 t_1))/\gamma^2)$; balancing $t_1 + n/(\gamma^4 t_1)$ gives $\Omega(\sqrt{n}/\gamma^2)$!
+    \item \emph{Path sequential ($\Omega((\log_2 n)/\gamma^2)$)}: Information-theoretic tree-depth / Fano-style rational potential over $n+1$ roots with $O(\gamma^2)$ bits per query.
+    \item \emph{Star 1-round ($\Omega((n\log_2 n)/\gamma^2)$)}: Every leaf $i$ must simultaneously avoid false positives under root $0$ with failure probability $O(1/n)$, forcing $\Omega((\log_2 n)/\gamma^2)$ queries on each of the $n$ leaves.
+    \item \emph{Star 2-round ($\Omega(n \log_2\log_2 n / \gamma^2)$)}: Round 1 uses $t_1$ total queries (average $t_1/n$ per leaf), leaving at least $n \exp(-O(\gamma^2 t_1 / n))$ false-positive surviving leaves that round 2 must test non-adaptively to accuracy $O(1/(\text{survivors}))$, balancing at $t_1 / n = \Theta((\log\log n)/\gamma^2)$!
+    \item \emph{Star sequential ($\Omega(n/\gamma^2)$)}: Distinguishing root $0$ from a uniformly random leaf $i+1$ requires $\Omega(1/\gamma^2)$ queries on a constant fraction of the $n$ leaves.
+  \end{itemize}
+  \item \textbf{Matching rational upper-bound algorithms}: Inside \texttt{Upper}, every query is always issued in a balanced pair $\{(i, \mathrm{false}), (i, \mathrm{true})\}$ so that the sum of the two binary outcomes has conditional mean $\ge 1 + 2\gamma$ (for $\mathrm{true}$) or $\le 1 - 2\gamma$ (for $\mathrm{false}$) regardless of arbitrary adaptive prompt-order bias!
+  \begin{itemize}
+    \item \emph{Path 1-round \& 2-round}: Query every edge $O(1/\gamma^2)$ times (1-round) or query $d = \lfloor \sqrt{n} \rfloor$ evenly spaced strided edges in round 1 to localize the root to a block of size $O(\sqrt{n})$, then resolve that block in round 2 (\texttt{pathOneUpper}, \texttt{pathTwoUpper}).
+    \item \emph{Path sequential (Weighted-Median Noisy Bisection)}: Maintain multiplicative posterior weights on all $n+1$ roots updated by $(1 \pm \gamma)$ on each paired query, pick the weighted median root $m$ (\texttt{median}, \texttt{balance}), query its incident bracket edges (\texttt{bracket}), and track the rational error potential $\mathrm{potential}(\gamma, a, h) = \sum_{b \neq a} \mathrm{ratio}(\gamma, a, b, h)$. Every query shrinks the expected potential by a constant factor $(1 - c\gamma^2)$ (\texttt{pathDecay}), driving the error probability below $1/4$ in $O((\log_2 n)/\gamma^2)$ queries (\texttt{bisectRate}, \texttt{pathSeqUpper})!
+    \item \emph{Star 1-round, 2-round, \& sequential}: 1-round tests each edge $O((\log_2 n)/\gamma^2)$ times (\texttt{starOneUpper}); 2-round runs a coarse $O((\log_2\log_2 n)/\gamma^2)$-query filter per edge in round 1 to eliminate all but $O(n/\log_2 n)$ false positives, then verifies survivors at $O((\log_2 n)/\gamma^2)$ queries each in round 2 (\texttt{starTwoUpper}, total $O(n(1 + \log_2\log_2 n)/\gamma^2)$!); sequential uses adaptive sequential probability ratio testing (SPRT) per leaf (\texttt{starSeqUpper}).
+  \end{itemize}
+\end{itemize}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+\subsection{Unpaired Prompt-Order Impossibility and Ideal Intervention Separation}
+
+\begin{lemma}[Unpaired Impossibility, \texttt{maskedValid}, \texttt{blindEq}, \texttt{oneOrder}]\label{lem:unpaired}
+For every $n \ge 4$, $s \in \{\mathrm{path}, \mathrm{star}\}$, $\gamma \le 1/4$, and $r, t \in \N$, $\neg\,\mathrm{wins}(n, s, \gamma, \mathrm{false}, r, t)$.
+\end{lemma}
+
+\begin{proof}
+For each root $a \in \mathrm{Fin}(n+1)$, define $\mathrm{masked}(s, a)(h, (i, \mathrm{false})) := 1/2$ and $\mathrm{masked}(s, a)(h, (i, \mathrm{true})) := 1/2 + 2\gamma$ if $\mathrm{edge}(s, a, i)$ else $1/2 - 2\gamma$. Since $\gamma \le 1/4$, all probabilities lie in $[0, 1]$, and the paired sum is $1 \pm 2\gamma$, so $\mathrm{valid}(s, a, \gamma, \mathrm{masked}(s, a))$ holds (\texttt{maskedValid}). For any legal unpaired plan $T$ (\texttt{paired = false}), every queried call has $\mathrm{reversed} = \mathrm{false}$, so by structural induction on $T$, $\mathrm{success}(\mathrm{masked}(s, a), b, T, h) = \mathrm{success}(\mathrm{blind}, b, T, h)$ where $\mathrm{blind} \equiv 1/2$ (\texttt{blindEq}). For two distinct roots $a \neq b$ (e.g., $0$ and $1$), every leaf of $T$ reports at most one of $a$ or $b$, so $\mathrm{success}(\mathrm{blind}, a, T, []) + \mathrm{success}(\mathrm{blind}, b, T, []) \le 1$ (\texttt{twoRoots}). Averaging over the strategy's finite mixture weights $A.\mathrm{weight}$ gives $\mathrm{succ}(a) + \mathrm{succ}(b) \le 1$, contradicting $\mathrm{succ}(a) \ge 3/4$ and $\mathrm{succ}(b) \ge 3/4$ ($3/4 + 3/4 = 3/2 > 1$).
+\end{proof}
+
+\begin{lemma}[Exact Ideal Intervention Complexities, \texttt{starCost} and \texttt{pathCost}]\label{lem:interventions}
+For all $n \ge 4$, $\mathrm{interventionCost}(n, \mathrm{star}, 1)$ and $\mathrm{interventionCost}(n, \mathrm{path}, \lfloor (n+1)/2 \rfloor)$.
+\end{lemma}
+
+\begin{proof}
+On the star, intervening at the center vertex $v = 0$ touches every edge $i \in \mathrm{Fin}(n)$, immediately revealing $\mathrm{edge}(\mathrm{star}, \mathrm{root}, i)$ for all $i$ and uniquely identifying $\mathrm{root}$, whereas $0$ interventions cannot separate any two distinct roots (\texttt{starCost}).
+
+On the path, the alternating vertex set $V_{\mathrm{odd}} := \{1, 3, 5, \dots\} \cap \{0, \dots, n\}$ has size $\lfloor (n+1)/2 \rfloor$ and covers every edge $(i, i+1)$ (since one of $i, i+1$ is odd), hence separates all pairs of roots. Conversely, if a set $V$ of vertices separates all roots, consider the $\lfloor (n+1)/2 \rfloor$ disjoint adjacent pairs $(0, 1), (2, 3), \dots$; separating root $2j$ from root $2j+1$ requires revealing edge $2j = (2j, 2j+1)$, which is touched only by $\{2j, 2j+1\}$. Since these pairs are pairwise disjoint, $|V| \ge \lfloor (n+1)/2 \rfloor$ (\texttt{pathCost}).
+\end{proof}
+
+\subsection{Weighted-Median Noisy Bisection on the Path (\texttt{pathSeqUpper})}
+
+To illustrate the depth of the pure-$\Q$ algorithmic machinery in \texttt{Upper}, we detail the sequential path algorithm \texttt{bisect} achieving $O((\log_2 n)/\gamma^2)$ queries against arbitrary adaptive prompt-order biased channels.
+
+\begin{lemma}[Weighted-Median Potential Contraction, \texttt{balance}, \texttt{pathDecay}, \texttt{bisectRate}]\label{lem:bisect}
+Fix $n \ge 4$, $\gamma \in (0, 1/4]$, true root $a \in \mathrm{Fin}(n+1)$, and any valid adaptive channel $p$. Assign each root $b$ a positive multiplicative score updated on every paired query to edge $i$ by factor $(1 + \gamma)$ if the observed pair agrees with $\mathrm{edge}(\mathrm{path}, b, i)$ and $(1 - \gamma)$ otherwise, and define the error potential
+\[
+  \mathrm{potential}(\gamma, a, h) := \sum_{b \neq a} \frac{\mathrm{score}(\gamma, b, h)}{\mathrm{score}(\gamma, a, h)}.
+\]
+At each step, let $m = \mathrm{median}(\mathrm{score}(\gamma, \cdot, h))$ be the unique root where both left mass $\sum_{b < m}$ and right mass $\sum_{b > m}$ are at most $\frac{1}{2}\sum_b \mathrm{score}(\gamma, b, h)$ (\texttt{balance}), and query the bracket edges $\mathrm{bracket}(m)$ incident to $m$. Then:
+\begin{enumerate}
+  \item Every root $b \neq a$ on the opposite side of $m$ from $a$ disagrees with $a$ on at least one bracket edge (\texttt{uncut}), and its expected ratio contracts by at least $(1 - \gamma^2/2)$ under any valid channel $p$ (\texttt{ratioDecay}, \texttt{errDecay}).
+  \item Because $m$ is a weighted median, at least half of the non-$a$ error potential lies on the separated side (\texttt{sideCap}, \texttt{stayCap}), so a single round of at most $2$ paired queries contracts the expected total potential by a uniform multiplicative factor (\texttt{pathDecay}):
+  \[
+    \E_p\bigl[\mathrm{potential}(\gamma, a, h')\bigr] \;\le\; \left(1 - \frac{\gamma^2}{8}\right) \mathrm{potential}(\gamma, a, h).
+  \]
+  \item Starting from $\mathrm{potential}(\gamma, a, []) = n$, after $T = O((\log_2 n)/\gamma^2)$ queries, $\E_p[\mathrm{potential}(\gamma, a, h_T)] \le 1/4$. Reporting the maximum-score root (\texttt{potentialCert}) therefore fails only when $\mathrm{potential} \ge 1$, which occurs with probability at most $1/4$ by Markov's inequality, achieving success probability $\ge 3/4$ (\texttt{bisectRate}, \texttt{pathSeqUpper}).
+\end{enumerate}
+\end{lemma}
+
+\subsection{Paired-Order Bias Cancellation and Path 1-Round and 2-Round Algorithms}
+
+A core technical obstacle in \texttt{CS-H-CI-0107} is that the adversary's channel $p(h, x)$ may depend arbitrarily on the entire interaction history $h$ and may allocate the bias $\pm 2\gamma$ unevenly between the forward prompt $(i, \mathrm{false})$ and the reversed prompt $(i, \mathrm{true})$. Issuing queries strictly in balanced pairs neutralizes both effects simultaneously.
+
+\begin{lemma}[Paired-Order Martingale Bias Cancellation]\label{lem:pair-cancel}
+Fix any valid adaptive channel $p$ for $(s, \mathrm{root}, \gamma)$ and any edge $i \in \mathrm{Fin}(n)$. Suppose an algorithm issues the paired call $\{(i, \mathrm{false}), (i, \mathrm{true})\}$ from history $h$, receiving binary outcomes $(b_0, b_1) \in \{0, 1\}^2$, and defines the centered pair statistic $Z := b_0 + b_1 - 1 \in \{-1, 0, +1\}$. Then:
+\begin{enumerate}
+  \item If $\mathrm{edge}(s, \mathrm{root}, i) = \mathrm{true}$, then $\E_p[Z \mid h] \ge 2\gamma$.
+  \item If $\mathrm{edge}(s, \mathrm{root}, i) = \mathrm{false}$, then $\E_p[Z \mid h] \le -2\gamma$.
+  \item For any $\lambda \in (0, 1/2]$ and $\sigma = 2\cdot\mathbf{1}_{\mathrm{edge}(s,\mathrm{root},i)} - 1 \in \{-1, +1\}$, the multiplicative update $W := 1 - \lambda \sigma Z$ satisfies $\E_p[W \mid h] \le 1 - 2\lambda\gamma$ and $\E_p[\exp(-\lambda \sigma Z) \mid h] \le 1 - \lambda\gamma + \lambda^2$ (formalized purely over $\Q$ using rational exponential-surrogate factors $(1 \pm \gamma)$ on each bit).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Because both queries $(i, \mathrm{false})$ and $(i, \mathrm{true})$ are issued within the same batch from history $h$, their success probabilities $p_0 = p(h, (i, \mathrm{false}))$ and $p_1 = p(h, (i, \mathrm{true}))$ are evaluated at the same history $h$ and satisfy $p_0 + p_1 \ge 1 + 2\gamma$ when $\mathrm{edge}(s, \mathrm{root}, i) = \mathrm{true}$ and $p_0 + p_1 \le 1 - 2\gamma$ otherwise. Therefore
+\[
+  \E_p[Z \mid h] \;=\; p_0 + p_1 - 1 \;\in\; \begin{cases} [2\gamma, 1] & \text{if } \mathrm{edge}(s, \mathrm{root}, i) = \mathrm{true}, \\ [-1, -2\gamma] & \text{if } \mathrm{edge}(s, \mathrm{root}, i) = \mathrm{false}. \end{cases}
+\]
+Because $Z$ is bounded in $[-1, +1]$, repeating $k$ independent paired calls to edge $i$ and taking the majority vote of $\sum_{j=1}^k Z_j$ concentrates around its conditional drift $\pm 2k\gamma$ via a rational Azuma--Hoeffding / Chebyshev-variance martingale bound, driving the per-edge misclassification probability below $\delta$ in $k = O((\log(1/\delta))/\gamma^2)$ paired queries, completely independent of how $p$ splits $p_0$ and $p_1$.
+\end{proof}
+
+\begin{proposition}[Path 1-Round and 2-Round Upper Bounds, \texttt{pathOneUpper} and \texttt{pathTwoUpper}]\label{prop:path-12-upper}
+For every $n \ge 4$, $\gamma \in (0, 1/4]$, and $d \in \N$ with $d^2 \le n < (d+1)^2$:
+\begin{enumerate}
+  \item \textbf{1-Round Path ($O(n/\gamma^2)$):} Query every edge $i \in \mathrm{Fin}(n)$ with $k = \lceil C_1 / \gamma^2 \rceil$ paired calls in a single non-adaptive batch, and report the root $\hat{r} \in \mathrm{Fin}(n+1)$ maximizing the total agreement score $\sum_{i < \hat{r}} \bar{Z}_i - \sum_{i \ge \hat{r}} \bar{Z}_i$, where $\bar{Z}_i$ is the sum of the $k$ paired statistics on edge $i$. Even though individual edges have constant error probability (no $\log n$ union bound is needed!), a candidate root $b \neq a$ at distance $|b - a| = m \ge 1$ disagrees with the true root $a$ on $m$ distinct edges, so the error event $\mathrm{score}(b) \ge \mathrm{score}(a)$ has probability at most $\exp(-\Omega(m k \gamma^2)) \le 2^{-m-2}$. Summing the geometric series $\sum_{m \ge 1} 2 \cdot 2^{-m-2} \le 1/4$ achieves success probability $\ge 3/4$ in $O(n/\gamma^2)$ total queries!
+  \item \textbf{2-Round Path ($O(\sqrt{n}/\gamma^2)$):} Partition the $n$ edges into at most $d + 1$ contiguous blocks of length at most $d = \lfloor\sqrt{n}\rfloor$ using the $d$ strided landmark edges $e_j = j \cdot d$ ($j = 1, \dots, d$). In \textbf{Round 1}, run the 1-round path estimator on the $d$ landmark edges with $k = \lceil C_2 / \gamma^2 \rceil$ paired queries each (cost $O(d/\gamma^2)$) to identify a landmark bracket $[e_{j-1}, e_{j+1}]$ of width at most $2d$ containing the true root $a$ with probability at least $7/8$ (using the same geometric-tail sum over block distances $m \ge 1$). In \textbf{Round 2}, run the 1-round path estimator on the at most $2d$ edges inside the surviving bracket with $k = \lceil C_2 / \gamma^2 \rceil$ paired queries each (cost $O(d/\gamma^2)$), failing with probability at most $1/8$. By a union bound, the 2-round strategy succeeds with probability at least $3/4$ in $O(d/\gamma^2) = O(\sqrt{n}/\gamma^2)$ total queries.
+\end{enumerate}
+\end{proposition}
+
+\subsection{Unified Rational $\chi^2$ Lower-Bound Engine and Path Lower Bounds}
+
+To prove matching lower bounds across all six paired-prompt regimes without transcendental logarithms or Pinsker's inequality over $\R$, the Lean~4 proof develops a pure-$\Q$ squared-likelihood-ratio (chi-squared) accounting engine inside \texttt{Lower}.
+
+\begin{lemma}[Stepwise $\chi^2$ Divergence and Query-Count Accounting, \texttt{squareStep}]\label{lem:chi2-engine}
+Let $p_a = \mathrm{coin}(s, a, \gamma)$ and $p_b = \mathrm{coin}(s, b, \gamma)$ be the stationary symmetric paired channels for two roots $a, b \in \mathrm{Fin}(n+1)$, where every query to edge $i$ returns $\mathrm{true}$ with probability $\frac{1}{2} + \gamma$ if $\mathrm{edge}(s, r, i) = \mathrm{true}$ and $\frac{1}{2} - \gamma$ otherwise. Let $D(a, b) = \{i \in \mathrm{Fin}(n) : \mathrm{edge}(s, a, i) \neq \mathrm{edge}(s, b, i)\}$ be the set of distinguishing edges. For any single query to edge $i$:
+\begin{itemize}
+  \item If $i \notin D(a, b)$, the query distributions under $p_a$ and $p_b$ are identical, so the $\chi^2$-divergence is unchanged.
+  \item If $i \in D(a, b)$, the one-step likelihood-ratio second moment satisfies
+  \[
+    \E_{p_a}\!\left[\left(\frac{p_b(Y)}{p_a(Y)}\right)^2\right] \;=\; \frac{(\frac{1}{2} - \gamma)^2}{\frac{1}{2} + \gamma} + \frac{(\frac{1}{2} + \gamma)^2}{\frac{1}{2} - \gamma} \;=\; 1 + \frac{16\gamma^2}{1 - 4\gamma^2} \;\le\; 1 + \frac{64}{3}\gamma^2,
+  \]
+  since $\gamma \le 1/4 \implies 1 - 4\gamma^2 \ge 3/4$.
+\end{itemize}
+Consequently, for any interactive strategy $A$ whose expected number of queries to edges in $D(a, b)$ under $p_a$ is at most $N_{a,b} \le \frac{1}{64\gamma^2}$, the total-variation distance between the transcript laws under $p_a$ and $p_b$ is strictly less than $1/2$, making it impossible for $A$ to achieve success probability $\ge 3/4$ simultaneously on both $a$ and $b$.
+\end{lemma}
+
+\begin{proof}[Proof Sketch of Path 1-Round and 2-Round Lower Bounds]
+\textbf{Path 1-round ($\Omega(n/\gamma^2)$):} For any two adjacent roots $a = i$ and $b = i + 1$ ($0 \le i < n$), $D(i, i+1) = \{i\}$ is a singleton. By \Cref{lem:chi2-engine}, any strategy succeeding with probability $\ge 3/4$ on all roots must allocate expected query count at least $c_0 / \gamma^2$ to \emph{every} edge $i \in \mathrm{Fin}(n)$ under $p_i$. Because a 1-round strategy chooses its query counts non-adaptively before seeing any answers, the expected query count on edge $i$ is the same under every $p_i$; summing over all $n$ edges gives total query budget $t \ge c_0 n / \gamma^2$.
+
+\textbf{Path 2-round ($\Omega(\sqrt{n}/\gamma^2)$):} Let $A$ be a 2-round strategy with total query budget $t = t_1 + t_2$, where Round 1 allocates expected queries $q_i^{(1)}$ to edge $i$ ($\sum_{i=0}^{n-1} q_i^{(1)} \le t_1$). Mark an edge $i$ as \emph{heavy} if $q_i^{(1)} \ge \frac{1}{128\gamma^2}$. There are at most $H \le 128 \gamma^2 t_1$ heavy edges. By the pigeonhole principle, the $n$ edges of the path contain a contiguous block $B$ of at least $L \ge \lfloor n / (H + 1) \rfloor$ \emph{light} edges. Fix any root $a \in B$ and its adjacent neighbor $a + 1 \in B$. Because every edge in $B$ is light in Round 1, Round 1 reveals at most $O(1)$ bits of distinguishing information between $a$ and $a+1$; hence Round 2 must still allocate $\Omega(1/\gamma^2)$ expected queries to edge $a$ conditioned on the Round 1 transcript. Crucially, the Round 1 transcript distribution is nearly identical across all $L$ roots in $B$ (coupling via the masked/light edges), so Round 2 must simultaneously allocate $\Omega(1/\gamma^2)$ queries to a constant fraction of all $L$ edges in $B$, forcing $t_2 \ge \Omega(L / \gamma^2) = \Omega\!\bigl(\frac{n}{\gamma^2 (1 + \gamma^2 t_1)}\bigr)$. Optimizing $t = t_1 + t_2$ over $t_1 \ge 0$ yields $t = \Omega(\sqrt{n}/\gamma^2)$.
+\end{proof}
+
+\subsection{Star Topology: 1-Round, 2-Round $\log\log n$ Filtering, and Sequential Complexity}
+
+On the star graph $S_{n+1}$, root $0$ (the center) has $\mathrm{edge}(\mathrm{star}, 0, i) = \mathrm{false}$ for all $i \in \mathrm{Fin}(n)$, while each leaf root $j + 1$ flips only the single edge $j$ to $\mathrm{true}$. This turns causal discovery into a noisy best-arm / needle-in-a-haystack identification problem over $n$ independent binary hypotheses \cite{agarwal2017learning}.
+
+\begin{proposition}[Star 1-Round, 2-Round, and Sequential Matching Bounds]\label{prop:star-all}
+For all $n \ge 4$ and $\gamma \in (0, 1/4]$:
+\begin{enumerate}
+  \item \textbf{Star 1-Round ($\Theta((n \log_2 n)/\gamma^2)$):}
+  \begin{itemize}
+    \item \emph{Upper bound (\texttt{starOneUpper}):} Query every leaf edge $i \in \mathrm{Fin}(n)$ with $k = \Theta((\log_2 n)/\gamma^2)$ paired calls. By the rational concentration bound of \Cref{lem:pair-cancel}, each edge errs with probability at most $1/(4n)$. A union bound over all $n$ edges ensures that under root $0$ no leaf passes the threshold, and under leaf $j+1$ only leaf $j$ passes, achieving $\ge 3/4$ accuracy in $O((n\log_2 n)/\gamma^2)$ queries.
+    \item \emph{Lower bound:} Under root $0$, each of the $n$ leaves $i$ tested with $q_i$ queries produces an independent false positive with probability $\exp(-O(q_i \gamma^2))$ when tested against the same decision rule that must accept leaf $i+1$ with probability $\ge 3/4$. Avoiding a false positive across all $n$ leaves simultaneously forces $\sum_{i=0}^{n-1} \exp(-O(q_i \gamma^2)) \le O(1)$, which by Jensen's inequality forces $\frac{1}{n}\sum_i q_i = \Omega((\log_2 n)/\gamma^2)$, i.e., $t = \Omega((n \log_2 n)/\gamma^2)$.
+  \end{itemize}
+  \item \textbf{Star 2-Round ($\Theta(n(1 + \log_2\log_2 n)/\gamma^2)$):}
+  \begin{itemize}
+    \item \emph{Upper bound (\texttt{starTwoUpper}):} In \textbf{Round 1}, query every leaf edge $i \in \mathrm{Fin}(n)$ with $k_1 = \Theta((1 + \log_2\log_2 n)/\gamma^2)$ paired calls and retain every leaf whose empirical pair sum exceeds $0$ as a \emph{survivor}. Under root $0$, each leaf survives independently with probability at most $1 / (8 \log_2 n)$, so the expected number of survivors is at most $n / (8 \log_2 n)$; by Markov's inequality, at most $n / \log_2 n$ leaves survive with probability at least $7/8$, while under leaf $j+1$ the true leaf $j$ survives with probability at least $15/16$. In \textbf{Round 2}, allocate $k_2 = \Theta((\log_2 n)/\gamma^2)$ paired queries to each surviving leaf (capped at $n / \log_2 n$ survivors), spending at most $(n / \log_2 n) \cdot O((\log_2 n)/\gamma^2) = O(n/\gamma^2)$ total queries in Round 2! Total cost across both rounds is $O(n(1 + \log_2\log_2 n)/\gamma^2)$.
+    \item \emph{Lower bound:} If Round 1 uses $t_1$ queries in total, at least $n/2$ leaves receive at most $2 t_1 / n$ queries in Round 1. Under root $0$, each such lightly tested leaf must still be carried forward to Round 2 with probability at least $p_{\mathrm{surv}} \ge \exp(-O(\gamma^2 t_1 / n))$ (otherwise the strategy fails when that leaf is the true root). Thus Round 2 faces at least $S = \Omega(n\,p_{\mathrm{surv}})$ surviving false-positive leaves, which it must eliminate non-adaptively in 1 remaining round at cost $\Omega((S \log_2 S)/\gamma^2)$ by the 1-round star lower bound! Balancing $t_1 + \frac{n \exp(-O(\gamma^2 t_1/n)) \log_2 n}{\gamma^2}$ minimizes at $\gamma^2 t_1 / n = \Theta(\log_2\log_2 n)$, proving $t_1 + t_2 = \Omega(n(1 + \log_2\log_2 n)/\gamma^2)$.
+  \end{itemize}
+  \item \textbf{Star Sequential ($\Theta(n/\gamma^2)$):}
+  \begin{itemize}
+    \item \emph{Upper bound (\texttt{starSeqUpper}):} Iterate through the $n$ leaves sequentially, running a geometric-doubling sequential probability ratio test (SPRT) on each leaf $i$ with stage budgets $k_r = \Theta(2^r / \gamma^2)$: under root $0$, a false leaf is rejected at stage $1$ with probability $\ge 1 - 2^{-2}$ and survives to stage $r$ with probability $\le 2^{-2r}$, so the expected queries spent on each non-root leaf is $\sum_{r \ge 1} 2^{-2r} \cdot O(2^r/\gamma^2) = O(1/\gamma^2)$, while the true leaf $j$ survives all stages up to $\Theta((\log_2 n)/\gamma^2)$ and is certified with probability $\ge 7/8$. Truncating at total budget $O(n/\gamma^2)$ succeeds with probability $\ge 3/4$.
+    \item \emph{Lower bound:} Even with full sequential adaptivity, any strategy distinguishing root $0$ from every leaf $j + 1$ must allocate $\Omega(1/\gamma^2)$ expected queries under $p_0$ to each edge $j$ by \Cref{lem:chi2-engine} (since $D(0, j+1) = \{j\}$), summing to $\Omega(n/\gamma^2)$ total queries.
+  \end{itemize}
+\end{enumerate}
+\end{proposition}
+
+\subsection{Worked Numerical Comparison Across Graph Sizes}
+Table~\ref{tab:worked-0107} evaluates the exact asymptotic order of queries (at $\gamma = 0.1$, so $1/\gamma^2 = 100$) across all six paired-prompt regimes and ideal interventions for $n \in \{16, 256, 4096, 65536\}$.
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative comparison of scale factors ($M$) and ideal interventions across graph sizes $n$.}
+\label{tab:worked-0107}
+\small
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$n$ & Path 1-rd & Path 2-rd ($\lfloor\sqrt{n}\rfloor$) & Path Seq ($\lfloor\log_2 n\rfloor$) & Path Int & Star 1-rd & Star 2-rd & Star Seq & Star Int \\
+\midrule
+16 & 16 & 4 & 4 & 8 & 64 & 48 & 16 & 1 \\
+256 & 256 & 16 & 8 & 128 & 2{,}048 & 1{,}024 & 256 & 1 \\
+4{,}096 & 4{,}096 & 64 & 12 & 2{,}048 & 49{,}152 & 16{,}384 & 4{,}096 & 1 \\
+65{,}536 & 65{,}536 & 256 & 16 & 32{,}768 & 1{,}048{,}576 & 327{,}680 & 65{,}536 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Look at $n = 65{,}536$: going from 1 round to 2 rounds on the path slashes query complexity by $256\times$ (from $65{,}536$ to $256$), and full sequential adaptivity slashes it another $16\times$ (to $16$)! Meanwhile, on the star, 2 rounds already saves a factor of $3.2\times$ over 1 round ($1 + \log_2\log_2 n = 5$ vs.\ $\log_2 n = 16$), yet even full sequential adaptivity still requires $\Theta(n)$ queries---whereas a single ideal node intervention solves the star in $1$ step!
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Architectural Lessons for LLM-Assisted Causal Discovery}
+Theorem~\ref{thm:main} yields three sharp design rules for practitioners building LLM causal discovery pipelines:
+\begin{enumerate}
+  \item \textbf{Mandatory paired-order prompting}: Issuing single-order prompts (``Does $A$ cause $B$?'') is provably futile under worst-case prompt-order bias regardless of sample budget. Every pairwise query must be paired with its reversed prompt (``Does $B$ cause $A$?'') to cancel order bias.
+  \item \textbf{High leverage of even 2 interaction rounds}: Adding just a single adaptive round (2 rounds total) yields a quadratic speedup on paths ($n \to \sqrt{n}$) and an exponential reduction in the logarithmic overhead on stars ($\log n \to \log\log n$), capturing much of the benefit of sequential adaptivity while remaining compatible with batched API inference.
+  \item \textbf{Hybrid LLM + experimental intervention}: Because LLM pairwise prompting excels on long chains/paths ($O((\log n)/\gamma^2)$) while physical interventions excel on high-degree hubs/stars ($O(1)$), optimal hybrid causal discovery should allocate physical interventions to high-degree hubs and LLM prompts to low-degree backbone paths!
+\end{enumerate}
+
+\subsection{Open Directions}
+Extending this exact round-by-round minimax characterization to general bounded-degree trees, general chordal/Markov-equivalence-class DAGs (where classical intervention complexity scales with clique numbers \cite{hauser2014two}), and $r$-round hierarchies for arbitrary $r \ge 3$ (e.g., $\Theta(n^{1/r}/\gamma^2)$ on paths and iterated logarithms $\log^{(r)} n$ on stars) are compelling open directions.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof is formalized in Lean~4 inside \texttt{proofs/CS-H-CI-0107.whole.lean} (3,135 lines, pure \texttt{Init} with zero Mathlib dependencies) and verified by the Boundless Research cloud Comparator. Table~\ref{tab:audit-0107} records the audit trail and Lean~4 lemma correspondence.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-H-CI-0107}.}
+\label{tab:audit-0107}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-H-CI-0107} / \texttt{whole} / \texttt{solved} \\
+Target Declaration & \texttt{Boundless.Curated.CS\_H\_CI\_0107.OpenProblem} \\
+Solution Proof File & \texttt{proofs/CS-H-CI-0107.whole.lean} (commit \texttt{a1deaf2d}) \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Dependencies & Pure \texttt{Init} (zero Mathlib imports; $\Q$-arithmetic only) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677916941}{Actions Run \#52677916941} (passed; standard axioms only) \\
+\midrule
+Paper Result & Lean~4 Declaration(s) \\
+\midrule
+Lemma~\ref{lem:unpaired} (Unpaired Impossibility) & \texttt{masked}, \texttt{maskedValid}, \texttt{blindEq}, \texttt{twoRoots}, \texttt{oneOrder} \\
+Lemma~\ref{lem:interventions} (Ideal Interventions) & \texttt{starCost}, \texttt{pathCost} \\
+Lower Bounds (All 6 Regimes) & \texttt{Lower.squareStep}, \texttt{Lower.count}, \texttt{Lower.sufficient} \\
+Lemma~\ref{lem:bisect} (Path Sequential) & \texttt{Upper.median}, \texttt{balance}, \texttt{pathDecay}, \texttt{bisectRate}, \texttt{pathSeqUpper} \\
+All Upper Bounds & \texttt{pathOneUpper}, \texttt{pathTwoUpper}, \texttt{starOneUpper}, \texttt{starTwoUpper}, \texttt{starSeqUpper} \\
+Theorem~\ref{thm:main} (Main Result) & \texttt{Upper.solved}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Acknowledgments.}
+We thank Bin Huang (\texttt{@benny108}) for contributing both the Lean~4 problem formalization and the complete machine-checked proof of \texttt{CS-H-CI-0107}. No external problem sponsor is registered for this problem. Verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

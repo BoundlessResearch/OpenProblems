@@ -1,0 +1,536 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{needspace}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Prb}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\Text}{\mathrm{Text}}
+\newcommand{\Bits}{\mathrm{Bits}}
+\newcommand{\Panel}{\mathrm{Panel}}
+\newcommand{\suff}{\mathrm{sufficient}}
+\newcommand{\eff}{\mathrm{effect}}
+\newcommand{\alt}{\mathrm{alternative}}
+\newcommand{\minimax}{\mathrm{minimax}}
+\newcommand{\ovl}{\mathrm{overlap}}
+\newcommand{\mix}{\mathrm{mixture}}
+\newcommand{\infof}{\mathrm{information}}
+\newcommand{\quadt}{\mathrm{quadratic}}
+
+\title{Specification Testing and Minimax Error Bounds for the Sufficiency of Text Representations}
+\author{Boundless Research Team\thanks{Proof and solution author: Bin Huang (\texttt{@benny108}), community-contributed. Lean~4 formalization author: Bin Huang (\texttt{@benny108}). Disclosed AI and computational tools: OpenAI Codex. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}). This technical report summarizes a community-verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When causal inference pipelines replace raw text with a low-dimensional representation---such as a large language model embedding, classifier score, or discrete topic label---validity hinges on a \emph{sufficiency} (or \emph{separability}) assumption: texts mapped to the same representation must induce the same outcome distribution. Using a held-out randomized text panel with one independent human label per collided text pair, we establish a complete six-part statistical theory characterizing when sufficiency is testable and pinning down the exact minimax sum of worst-case type-I and type-II error. First, sufficiency is equivalent to the vanishing of every within-collision treatment contrast. Second, against the unrestricted non-sufficient alternative, no test outperforms random guessing: the minimax error is identically $1$, confirming an exposure-mapping impossibility. Third, under block-coherent alternatives where unknown block signs multiply exact contrast magnitudes, the minimax error equals the exact total-variation overlap between the uniform bit law and a Rademacher-signed block mixture. Fourth, if every block is a singleton, the minimax error collapses back to $1$ even under lower-bounded contrast magnitudes. Fifth and sixth, for general block partitions with lower-bounded magnitudes and unknown nuisance baseline probabilities, the minimax testing threshold is governed up to universal rational constants by the within-block quartic information functional $I(d) = \sum_{i<j,\, b_i = b_j} g_i^2 g_j^2$: whenever $I(d) \le \frac{1}{16}$, every test has minimax error at least $\frac{3}{4}$, whereas whenever $I(d) \ge 4096$, an explicit quadratic $U$-statistic test achieves type-I error at most $\frac{1}{256}$, type-II error at most $\frac{7}{32}$, and total error at most $\frac{1}{4}$. Every theorem is machine-checked in Lean~4 over pure $\Q$ using only \texttt{Init}, with zero external axioms.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Problem Significance}
+
+Modern empirical studies in economics, political science, clinical informatics, and computational social science routinely use unstructured text as either a treatment or an adjustment variable in causal inference \cite{egami2022make,feder2022causal,keith2020text}. Because raw text lives in an exponentially large discrete space, practical estimators almost always compress a document $x \in \Text$ through a learned representation $r : \Text \to \N$---for instance, a quantized embedding, a topic assignment, or a prompt-based label produced by a large language model---and then adjust for or intervene on $r(x)$ rather than $x$ itself. This workflow rests on an untestable-by-default structural premise: that the representation $r$ is \emph{sufficient} (or \emph{separable}) for the outcome of interest, meaning that the conditional outcome probability $p(x)$ factors through $r(x)$.
+
+Recent methodological literature has highlighted two sharp tensions around this premise. On the constructive side, Modarressi et al.~\cite{modarressi2025causal} proposed sample splitting combined with targeted human labeling on held-out texts to audit representation-based causal estimators. On the negative side, Gao et al.~\cite{gao2026exposure} demonstrated exposure-mapping impossibility phenomena: when distinct texts share a representation value, an unconstrained alternative allows hidden treatment-relevant variation to cancel out or hide behind arbitrary nuisance baseline probabilities, rendering specification tests powerless. This raises a fundamental theoretical question formalized as Boundless Research Open Problem \texttt{CS-H-CI-0102}:
+\begin{quote}
+\emph{On a held-out randomized text panel where each representation collision is queried once by a human labeler, when is the sufficiency of a text representation testable, when does an exposure-mapping impossibility hold, and what is the exact minimax testing error and separation rate under structured alternatives?}
+\end{quote}
+
+\subsection{Core Contributions}
+
+The solution proved by Bin Huang (\texttt{@benny108}) and formally verified in Lean~4 resolves all aspects of this question simultaneously in a non-asymptotic, finite-sample framework with explicit rational constants that are completely uniform over the panel size $n$, the representation map $r$, the block partition, and the contrast profile:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Algebraic Characterization of Sufficiency (\Cref{thm:main}(1)).} On any panel of $n$ representation-colliding text pairs $\{(t_{i,0}, t_{i,1})\}_{i=1}^n$, the conditional outcome law $p$ factors through $r$ on the panel if and only if every within-pair contrast $\Delta_i(p) = p(t_{i,1}) - p(t_{i,0})$ vanishes identically.
+  \item \textbf{Unrestricted Exposure-Mapping Impossibility (\Cref{thm:main}(2)).} Against the full composite alternative $\neg \suff(d, p)$, the minimax sum of worst-case type-I and type-II error is identically $1$: no randomized test can strictly beat the trivial constant test.
+  \item \textbf{Exact-Gap Minimax Identity (\Cref{thm:main}(3)).} When violations share unknown Rademacher signs across known blocks $b : [n] \to [n]$ with exact contrast magnitudes $g_i \in (0,1]$, the minimax sum of worst-case errors is \emph{identically equal} to $\ovl(d)$, the $L^1$ affinity (total-variation overlap) between the uniform distribution on $\{0,1\}^n$ and the Rademacher block mixture $\mix(d)$. The minimax-optimal test is an explicit Neyman--Pearson likelihood-ratio test on the signed agreement vector $z_i = \1[x_i = y_i]$, whose type-I and type-II risks are completely invariant to all nuisance baseline means $\mu_i(p) = \frac{1}{2}(p(t_{i,1}) + p(t_{i,0}))$.
+  \item \textbf{Singleton-Block Collapse (\Cref{thm:main}(4)).} Even when contrast magnitudes are bounded below by $g_i > 0$ (as large as $g_i = 1$), if every block is a singleton ($b$ is injective), the minimax error remains identically $1$. Thus, observing at most one randomized human label per collision makes independent, arbitrarily signed violations completely undetectable; detectability strictly requires within-block sign coherence across at least two pairs.
+  \item \textbf{Quartic Information Threshold and Quadratic $U$-Statistic (\Cref{thm:main}(5)--(6)).} For general block partitions under the composite lower-bounded alternative $|\Delta_i(p)| \ge g_i$ (with block-coherent signs and unrestricted nuisance baselines), the intrinsic difficulty of testing sufficiency is captured by the within-block quartic information functional
+  \[
+    I(d) \;=\; \sum_{\substack{i < j \\ b_i = b_j}} (g_i g_j)^2.
+  \]
+  If $I(d) \le \frac{1}{16}$, then every test incurs worst-case total error $a + b \ge \frac{3}{4}$. Conversely, if $I(d) \ge 4096$, an explicit, nuisance-free quadratic $U$-statistic test rejecting whenever $2 \sum_{i<j,\, b_i = b_j} g_i g_j \sigma_i \sigma_j \ge I(d)$ (where $\sigma_i = 2\1[x_i = y_i] - 1 \in \{-1, +1\}$) achieves worst-case type-I error $a \le \frac{1}{256}$, worst-case type-II error $b \le \frac{7}{32}$, and total error $a + b \le \frac{1}{4}$.
+\end{enumerate}
+
+The emergence of the quartic functional $\sum_{i<j,\, b_i=b_j} g_i^2 g_j^2$---analogous to Ingster's $\chi^2$ detection boundary for high-dimensional goodness-of-fit testing \cite{ingster2003nonparametric,baraud2002non}---explains why single-pair contrasts cannot be tested individually, yet weak coherent violations across a block of size $m$ become detectable as soon as $m \gtrsim g^{-2}$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+All definitions below mirror the Lean~4 specification in \texttt{Boundless.Curated.CS\_H\_CI\_0102} verbatim. Throughout, probabilities and payoffs are represented over $\Q$ (the rational numbers), so all finite sums and products are exact and require no real-analytic completion.
+
+\subsection{Held-Out Randomized Text Panel}
+
+Let $\Text = \mathrm{List}\;\mathrm{Bool}$ denote the space of binary-encoded texts, and for $n \in \N$, let $\Bits(n) = (\mathrm{Fin}\;n) \to \mathrm{Bool}$ denote $n$-bit vectors. A \emph{world} is a conditional outcome probability function $p : \Text \to \Q$; it is \emph{valid} if $0 \le p(x) \le 1$ for every $x \in \Text$.
+
+\begin{definition}[Held-Out Text Panel]
+A \emph{panel} $d \in \Panel(n)$ consists of:
+\begin{itemize}[leftmargin=1.5em]
+  \item a representation map $\mathrm{repr} : \Text \to \N$;
+  \item $n$ pairs of texts $\mathrm{text} : \mathrm{Fin}\;n \to \mathrm{Bool} \to \Text$, all $2n$ of which are pairwise distinct ($\mathrm{text}(i,a) = \mathrm{text}(j,b) \implies i = j \wedge a = b$);
+  \item an exact collision structure: $\mathrm{repr}(\mathrm{text}(i,a)) = \mathrm{repr}(\mathrm{text}(j,b)) \iff i = j$;
+  \item a block partition map $\mathrm{block} : \mathrm{Fin}\;n \to \mathrm{Fin}\;n$;
+  \item a signal profile $\mathrm{gap} : \mathrm{Fin}\;n \to \Q$ satisfying $0 < \mathrm{gap}(i) \le 1$ for all $i \in \mathrm{Fin}\;n$.
+\end{itemize}
+\end{definition}
+
+For brevity, we write $t_{i,a} = d.\mathrm{text}(i,a)$, $b_i = d.\mathrm{block}(i)$, and $g_i = d.\mathrm{gap}(i)$. Each index $i \in \mathrm{Fin}\;n$ represents a distinct equivalence class (collision) of the representation $r = d.\mathrm{repr}$ containing two distinct held-out texts $t_{i,\mathrm{false}}$ and $t_{i,\mathrm{true}}$.
+
+\begin{definition}[Sufficiency, Contrast, and Block-Coherent Alternatives]
+Fix a panel $d \in \Panel(n)$ and a world $p : \Text \to \Q$.
+\begin{enumerate}[leftmargin=1.5em]
+  \item $p$ is \emph{sufficient} on $d$, written $\suff(d,p)$, if there exists $f : \N \to \Q$ such that $p(t_{i,a}) = f(r(t_{i,a}))$ for all $i \in \mathrm{Fin}\;n$ and $a \in \mathrm{Bool}$.
+  \item The \emph{within-collision contrast} (or effect) at pair $i$ is
+  \[
+    \eff(d,p,i) \;=\; p(t_{i,\mathrm{true}}) - p(t_{i,\mathrm{false}}).
+  \]
+  \item For $\mathrm{exactGap} \in \{\mathrm{true}, \mathrm{false}\}$, $p$ satisfies the \emph{block-coherent alternative} $\alt(d, \mathrm{exactGap}, p)$ if there exists a block sign vector $s \in \Bits(n)$ such that for every $i \in \mathrm{Fin}\;n$, setting
+  \[
+    z_i(s) \;=\; \begin{cases} \eff(d,p,i) & \text{if } s(b_i) = \mathrm{true}, \\ -\eff(d,p,i) & \text{if } s(b_i) = \mathrm{false}, \end{cases}
+  \]
+  we have $z_i(s) = g_i$ when $\mathrm{exactGap} = \mathrm{true}$, and $g_i \le z_i(s)$ when $\mathrm{exactGap} = \mathrm{false}$.
+\end{enumerate}
+\end{definition}
+
+Crucially, the alternative imposes \emph{no restriction} on the nuisance baseline probabilities $\mu_i(p) = \frac{1}{2}(p(t_{i,\mathrm{true}}) + p(t_{i,\mathrm{false}}))$ beyond world validity $p(t_{i,a}) \in [0,1]$, nor does it reveal the block sign vector $s \in \Bits(n)$.
+
+\subsection{Randomized Labeling Experiment, Tests, and Minimax Error}
+
+In the held-out auditing protocol, for each collision $i \in \mathrm{Fin}\;n$, an independent fair coin $x_i \sim \mathrm{Unif}(\mathrm{Bool})$ selects one of the two texts $t_{i, x_i}$, and a human annotator returns a binary label $y_i \sim \mathrm{Bernoulli}(p(t_{i,x_i}))$ independently across $i$. Writing $\mathrm{bern}(b, q) = q$ if $b = \mathrm{true}$ and $1-q$ if $b = \mathrm{false}$, the joint probability of observing $(x, y) \in \Bits(n) \times \Bits(n)$ under world $p$ is
+\[
+  \Prb_{d,p}(x, y) \;=\; \frac{1}{2^n} \prod_{i=0}^{n-1} \mathrm{bern}\!\bigl(y_i,\, p(t_{i, x_i})\bigr).
+\]
+A \emph{randomized test} is a function $t : \Bits(n) \to \Bits(n) \to \Q$, deemed \emph{legal} if $0 \le t(x,y) \le 1$ for all $x,y$. Its rejection probability under $p$ is
+\[
+  \mathrm{reject}(d, p, t) \;=\; \frac{1}{2^n} \sum_{x \in \Bits(n)} \sum_{y \in \Bits(n)} t(x,y) \prod_{i=0}^{n-1} \mathrm{bern}\!\bigl(y_i,\, p(t_{i, x_i})\bigr).
+\]
+
+\begin{definition}[Error Control and Minimax Testing Error]
+For an alternative class $\mathcal{A} : \mathrm{World} \to \mathrm{Prop}$, a test $t$ \emph{controls} $(a, b) \in \Q^2$, written $\mathrm{controls}(d, \mathcal{A}, t, a, b)$, if $t$ is legal,
+\[
+  \forall p,\; \mathrm{valid}(p) \wedge \suff(d,p) \implies \mathrm{reject}(d,p,t) \le a,
+\]
+and
+\[
+  \forall p,\; \mathrm{valid}(p) \wedge \mathcal{A}(p) \implies 1 - \mathrm{reject}(d,p,t) \le b.
+\]
+The \emph{minimax testing error} of $\mathcal{A}$ on $d$ equals $v \in \Q$, written $\minimax(d, \mathcal{A}, v)$, if (i) there exist $t, a, b$ with $\mathrm{controls}(d, \mathcal{A}, t, a, b)$ and $a + b = v$, and (ii) for every $t, a, b$ with $\mathrm{controls}(d, \mathcal{A}, t, a, b)$, we have $v \le a + b$.
+\end{definition}
+
+\subsection{Reference Mixture, Information Functional, and Quadratic Test}
+
+To state the exact-gap minimax identity and the quartic detection threshold, we define four canonical quantities:
+\begin{align}
+  \mix(d, z) &\;=\; \frac{1}{2^n} \sum_{s \in \Bits(n)} \prod_{i=0}^{n-1} \begin{cases} \dfrac{1 + g_i}{2} & \text{if } z_i = s(b_i), \\[6pt] \dfrac{1 - g_i}{2} & \text{if } z_i \ne s(b_i), \end{cases} \label{eq:mixture} \\
+  \ovl(d) &\;=\; \sum_{z \in \Bits(n)} \min\!\left(\frac{1}{2^n},\, \mix(d, z)\right), \label{eq:overlap} \\
+  I(d) \;=\; \infof(d) &\;=\; \sum_{\substack{0 \le i < j < n \\ b_i = b_j}} (g_i g_j)^2, \label{eq:info}
+\end{align}
+and the signed agreement indicators $\sigma_i(x, y) = \mathrm{signed}(x, y, i) = +1$ if $x_i = y_i$ and $-1$ if $x_i \ne y_i$. The \emph{quadratic $U$-statistic test} $\quadt(d) : \mathrm{Test}(n)$ is the deterministic threshold test
+\begin{equation}\label{eq:quadtest}
+  \quadt(d)(x, y) \;=\; \begin{cases} 1 & \text{if } I(d) \le 2 \displaystyle\sum_{\substack{0 \le i < j < n \\ b_i = b_j}} g_i g_j \, \sigma_i(x,y)\,\sigma_j(x,y), \\[12pt] 0 & \text{otherwise.} \end{cases}
+\end{equation}
+
+\subsection{Main Theorem}
+
+\begin{theorem}[Main Theorem --- \texttt{Boundless.Curated.CS\_H\_CI\_0102.OpenProblem}]\label{thm:main}
+Let $c = \frac{1}{16}$ and $C = 4096$. For every integer $n \ge 1$ and every panel $d \in \Panel(n)$, all six of the following statements hold:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{(Contrast characterization)} For every world $p$, $\suff(d,p) \iff \forall i \in \mathrm{Fin}\;n,\; \eff(d,p,i) = 0$.
+  \item \emph{(Unrestricted impossibility)} $\minimax(d,\, \neg \suff(d, \cdot),\, 1)$.
+  \item \emph{(Exact-gap minimax identity)} $\minimax(d,\, \alt(d, \mathrm{true}),\, \ovl(d))$.
+  \item \emph{(Singleton-block collapse)} If $d.\mathrm{block}$ is injective ($\forall i,j,\; b_i = b_j \implies i = j$), then $\minimax(d,\, \alt(d, \mathrm{false}),\, 1)$.
+  \item \emph{(Information-theoretic lower bound)} If $I(d) \le c$, then every test $t$ controlling $(a,b)$ for $\alt(d, \mathrm{false})$ satisfies $a + b \ge \frac{3}{4}$.
+  \item \emph{(Quadratic $U$-statistic upper bound)} If $I(d) \ge C$, then there exist $a, b \in \Q$ such that $\mathrm{controls}(d,\, \alt(d, \mathrm{false}),\, \quadt(d),\, a,\, b)$ and $a + b \le \frac{1}{4}$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The proof of \Cref{thm:main} is organized into four clean, self-contained layers that avoid all floating-point or real-analytic approximations and work purely over $\Q$.
+
+\subsection{Layer 1: Exact Marginalization via the Signed Agreement Statistic}
+
+A central structural insight is that the random bit vector $z \in \Bits(n)$ defined by $z_i = \1[x_i = y_i]$ (so $y_i = \mathrm{decode}(x, z)_i = (\neg x_i) \oplus z_i$) is \emph{ancillary to all nuisance means}. Specifically, for each pair $i$, the marginal probability that $x_i = y_i$ is
+\begin{align*}
+  \Prb(x_i = y_i) &= \frac{1}{2}\Prb(y_i = 1 \mid x_i = 1) + \frac{1}{2}\Prb(y_i = 0 \mid x_i = 0) \\
+  &= \frac{1}{2} p(t_{i,1}) + \frac{1}{2}\bigl(1 - p(t_{i,0})\bigr) \;=\; \frac{1 + \eff(d,p,i)}{2}.
+\end{align*}
+Notice that the nuisance baseline $\mu_i(p) = \frac{1}{2}(p(t_{i,1}) + p(t_{i,0}))$ cancels out \emph{identically} when $x_i$ is marginalized! Because $(x_i, y_i)$ are independent across $i$, any test $t(x,y)$ that depends on $(x,y)$ only through $z$ has a rejection probability determined solely by the contrast vector $(\eff(d,p,i))_{i=0}^{n-1}$:
+\begin{itemize}[leftmargin=1.5em]
+  \item Under any sufficient world ($\eff(d,p,i) = 0$ for all $i$), $z$ is strictly uniform on $\Bits(n)$: $\Prb(z) = 2^{-n}$.
+  \item Under any centered world $p_s$ with $p_s(t_{i,1}) = \frac{1 + \tilde{g}_i}{2}$ and $p_s(t_{i,0}) = \frac{1 - \tilde{g}_i}{2}$ (where $\tilde{g}_i = \pm g_i$ according to $s(b_i)$), the joint law of $(x, y)$ factors as $2^{-n}$ times the product law of $z$ alone, meaning $x$ is \emph{independent} of $z$ under $p_s$.
+\end{itemize}
+This factorization immediately produces the \emph{reduction principle} (\texttt{reduction}): for any general test $t(x,y)$, averaging over $x$ defines a reduced test $\bar{t}(z) = 2^{-n} \sum_x t(x, \mathrm{decode}(x,z))$ that achieves the exact same rejection probability on every centered world $p_s$ (and on the centered null world $p_0 \equiv \frac{1}{2}$). Consequently, restricting to $z$-measurable tests loses zero minimax power against centered alternatives, while automatically eliminating all nuisance means under both null and alternative!
+
+\subsection{Layer 2: Group Equivariance and Neyman--Pearson Optimality}
+
+Under the exact-gap alternative $\alt(d, \mathrm{true})$, the distribution of $z$ for any valid world $p$ with block sign vector $s$ is precisely the product law
+\[
+  Q_s(z) \;=\; \prod_{i=0}^{n-1} \frac{1 + (-1)^{\1[z_i \ne s(b_i)]} g_i}{2}.
+\]
+Define the block-flip group action $\mathrm{act}(d, u, z)_i = u(b_i) \oplus z_i$ for $u \in \Bits(n)$. Because $Q_s(\mathrm{act}(d, u, z)) = Q_{s \oplus u}(z)$, averaging $Q_s$ uniformly over $s \in \Bits(n)$ yields the mixture $\mix(d, z)$, which is strictly invariant under $\mathrm{act}(d, u, \cdot)$. Hence the Neyman--Pearson likelihood-ratio test
+\[
+  \mathrm{threshold}(d, z) \;=\; \1\!\bigl[2^{-n} \le \mix(d, z)\bigr]
+\]
+is also block-flip invariant, which forces it to have \emph{equal power} against every sign vector $s \in \Bits(n)$ (\texttt{samePower}). Its worst-case type-II error therefore equals its Bayes type-II error against $\mix(d)$, matching the standard Le Cam / Neyman--Pearson lower bound $\ovl(d)$ with zero duality gap.
+
+\subsection{Layer 3: Second-Moment / $\chi^2$ Lower Bound Over Pure $\Q$}
+
+To prove \Cref{thm:main}(5) when $I(d) \le \frac{1}{16}$, we need to lower bound $\ovl(d)$ without using real square roots, $\exp$, or $\cosh$. The proof uses a remarkably clean algebraic Cauchy--Schwarz bound over $\Q$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item First, for any non-negative density $q$ on $\Bits(n)$ with $\sum_z q(z) = 1$, letting $\chi^2(q) = 2^n \sum_z q(z)^2 - 1 = 2^n \sum_z (q(z) - 2^{-n})^2$, we have the elementary rational inequality
+  \[
+    1 - \ovl(d) \;=\; \frac{1}{2} \sum_{z} \bigl|q(z) - 2^{-n}\bigr| \;\le\; \frac{1}{2}\sqrt{\chi^2(q)},
+  \]
+  expressed purely in squared rational form without square roots as $4(1 - \ovl(d))^2 \le \chi^2(\mix(d))$.
+  \item Second, expanding the second moment $2^n \sum_z \mix(d, z)^2$ by swapping the sum over $z$ and the double sum over $(s, s') \in \Bits(n)^2$ yields the exact identity
+  \[
+    2^n \sum_{z \in \Bits(n)} \mix(d, z)^2 \;=\; \frac{1}{2^n} \sum_{u \in \Bits(n)} \prod_{i=0}^{n-1} \Bigl(1 + (-1)^{\1[u(b_i) = \mathrm{true}]} g_i^2\Bigr).
+  \]
+  \item Third, grouping the product by block $B \in \mathrm{Fin}\;n$ and using the Rademacher average $\frac{1}{2}\prod_{i \in B}(1 + w_i) + \frac{1}{2}\prod_{i \in B}(1 - w_i)$ (where $w_i = g_i^2 \in [0,1]$), all odd elementary symmetric polynomials vanish! Every remaining even-degree product is bounded above by a clean geometric series in the within-block pairwise sum $S_B = \sum_{i<j \in B} w_i w_j$, and multiplying across blocks gives $\chi^2(\mix(d)) \le 4 I(d) \le \frac{1}{4}$ whenever $I(d) \le \frac{1}{16}$. Hence $4(1 - \ovl(d))^2 \le \frac{1}{4}$, which forces $1 - \ovl(d) \le \frac{1}{4}$, i.e., $\ovl(d) \ge \frac{3}{4}$.
+\end{enumerate}
+
+\subsection{Layer 4: Variance Decomposition and Chebyshev Concentration for the Quadratic Test}
+
+For \Cref{thm:main}(6), let $S(z) = \sum_{i<j,\, b_i = b_j} g_i g_j \sigma_i \sigma_j$ be the $U$-statistic score with mean $\mu_S = \E_{d,p}[S(z)] = \sum_{i<j,\, b_i = b_j} g_i g_j \Delta_i \Delta_j$, where $\Delta_i = \eff(d,p,i)$. Under the null, $\Delta_i = 0$ so $\mu_S = 0$; under $\alt(d, \mathrm{false})$, $\Delta_i \Delta_j \ge g_i g_j > 0$ for every same-block pair $(i,j)$, so $\mu_S \ge I(d)$.
+
+The variance of $S(z)$ decomposes into two parts:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Disjoint / identical pairs:} $\Var(\sigma_i \sigma_j) = 1 - \Delta_i^2 \Delta_j^2 \le 1$, contributing at most $I(d)$ (and $2 I(d)$ in the formal upper bound accounting for cross terms).
+  \item \textbf{Overlapping pairs $(i,j)$ and $(i,k)$ sharing an index $i$:} $\mathrm{Cov}(\sigma_i \sigma_j, \sigma_i \sigma_k) = (1 - \Delta_i^2)\Delta_j \Delta_k \le \Delta_j \Delta_k$. The total contribution of overlapping pairs is bounded by a weighted sum of row norms $\sum_i g_i^2 \bigl(\sum_{j \ne i, b_j = b_i} g_j |\Delta_j|\bigr)^2$.
+\end{itemize}
+Using the crucial observation that $g_i \le 1$ and $I(d) \ge 4096$, the proof establishes the exact universal variance bound (\texttt{varianceBound}):
+\begin{equation}\label{eq:varbound}
+  \Var_{d,p}(S) \;\le\; 2 I(d) + \frac{I(d)}{40} \cdot (2 \mu_S).
+\end{equation}
+Applying Chebyshev's inequality with threshold $I(d)/2$ immediately yields:
+\begin{itemize}[leftmargin=1.5em]
+  \item Under the null ($\mu_S = 0$): $\Prb(2 S \ge I(d)) \le \frac{4 \Var(S)}{I(d)^2} \le \frac{8}{I(d)} \le \frac{8}{4096} = \frac{1}{512} \le \frac{1}{256}$.
+  \item Under the alternative ($\mu_S \ge I(d)$): $2 S < I(d) \implies \mu_S - S > \mu_S / 2$, so
+  \[
+    \Prb(2 S < I(d)) \;\le\; \frac{4 \Var(S)}{\mu_S^2} \;\le\; \frac{8 I(d)}{\mu_S^2} + \frac{I(d)}{5 \mu_S} \;\le\; \frac{8}{4096} + \frac{1}{5} \;=\; \frac{1}{512} + \frac{1}{5} \;<\; \frac{7}{32}.
+  \]
+\end{itemize}
+Summing the two bounds gives $a + b \le \frac{1}{256} + \frac{7}{32} = \frac{57}{256} < \frac{64}{256} = \frac{1}{4}$.
+
+\section{Detailed Proofs and Intermediate Lemmas}
+
+We now present the complete, self-contained proofs of all six clauses of \Cref{thm:main}, preserving the exact algebraic steps and constants of the Lean~4 development.
+
+\subsection{Part 1: Contrast Characterization of Sufficiency}
+
+\begin{lemma}[Sufficiency Equivalence --- \texttt{factor}]\label{lem:factor}
+For any $d \in \Panel(n)$ and any world $p : \Text \to \Q$,
+\[
+  \suff(d, p) \;\iff\; \forall i \in \mathrm{Fin}\;n,\; \eff(d, p, i) = 0.
+\]
+\end{lemma}
+
+\begin{proof}
+$(\Rightarrow)$ Suppose there exists $f : \N \to \Q$ such that $p(t_{i,a}) = f(r(t_{i,a}))$ for all $i, a$. By the panel collision axiom, $r(t_{i,\mathrm{true}}) = r(t_{i,\mathrm{false}})$, hence
+\[
+  \eff(d, p, i) \;=\; p(t_{i,\mathrm{true}}) - p(t_{i,\mathrm{false}}) \;=\; f(r(t_{i,\mathrm{true}})) - f(r(t_{i,\mathrm{false}})) \;=\; 0.
+\]
+$(\Leftarrow)$ Conversely, suppose $p(t_{i,\mathrm{true}}) = p(t_{i,\mathrm{false}})$ for every $i \in \mathrm{Fin}\;n$. Define $f : \N \to \Q$ by setting $f(k) = p(t_{i,\mathrm{false}})$ if there exists $i \in \mathrm{Fin}\;n$ with $r(t_{i,\mathrm{false}}) = k$, and $f(k) = 0$ otherwise. To verify that $f$ is well-defined and satisfies $p(t_{j,a}) = f(r(t_{j,a}))$, observe that by the collision axiom $r(t_{i,\mathrm{false}}) = r(t_{j,a})$ holds if and only if $i = j$. Thus $f(r(t_{j,a})) = p(t_{j,\mathrm{false}})$. If $a = \mathrm{false}$, this equals $p(t_{j,a})$ immediately; if $a = \mathrm{true}$, it equals $p(t_{j,\mathrm{true}})$ by the hypothesis $\eff(d, p, j) = 0$.
+\end{proof}
+
+\subsection{Part 3: Reduction to Signed Agreements and Exact-Gap Minimax Identity}
+
+For $x, z \in \Bits(n)$, define $\mathrm{decode}(x, z) \in \Bits(n)$ by $\mathrm{decode}(x, z)_i = (\neg x_i) \oplus z_i$, so that $y = \mathrm{decode}(x, z) \iff \forall i,\; z_i = (x_i == y_i)$. For a world $p$, define the signed-agreement product distribution on $\Bits(n)$ by
+\[
+  \mathrm{signLaw}(d, p, z) \;=\; \prod_{i=0}^{n-1} \frac{1 + \sigma(z_i)\,\eff(d, p, i)}{2}, \qquad \sigma(\mathrm{true}) = +1,\; \sigma(\mathrm{false}) = -1.
+\]
+
+\begin{lemma}[Exact Residual Marginalization --- \texttt{bitLaw}, \texttt{residual}]\label{lem:residual}
+For any panel $d \in \Panel(n)$, any world $p$, and any function $f : \Bits(n) \to \Q$, the $z$-measurable test $t_f(x, y) = f(\lambda i.\, x_i == y_i)$ satisfies
+\[
+  \mathrm{reject}(d, p, t_f) \;=\; \sum_{z \in \Bits(n)} f(z)\,\mathrm{signLaw}(d, p, z).
+\]
+\end{lemma}
+
+\begin{proof}
+For each $x \in \Bits(n)$, the map $z \mapsto \mathrm{decode}(x, z)$ is a bijection on $\Bits(n)$ (\texttt{permute}), so reindexing $y = \mathrm{decode}(x, z)$ and swapping the finite sums over $x$ and $z$ (\texttt{swap}) yields
+\[
+  \mathrm{reject}(d, p, t_f) \;=\; \sum_{z \in \Bits(n)} f(z) \cdot \frac{1}{2^n} \sum_{x \in \Bits(n)} \prod_{i=0}^{n-1} \mathrm{bern}\!\bigl((\neg x_i) \oplus z_i,\, p(t_{i, x_i})\bigr).
+\]
+By the distributive tensor identity $\sum_{x \in \Bits(n)} \prod_{i} h(i, x_i) = \prod_i (h(i, \mathrm{false}) + h(i, \mathrm{true}))$ (\texttt{tensor}), the inner average factors as a product over $i \in \mathrm{Fin}\;n$ of
+\[
+  \frac{1}{2}\Bigl[\mathrm{bern}(\neg z_i,\, p(t_{i,\mathrm{false}})) + \mathrm{bern}(z_i,\, p(t_{i,\mathrm{true}}))\Bigr].
+\]
+Checking both cases $z_i = \mathrm{true}$ and $z_i = \mathrm{false}$ gives $\frac{1}{2}[(1 - p(t_{i,\mathrm{false}})) + p(t_{i,\mathrm{true}})] = \frac{1 + \eff(d,p,i)}{2}$ and $\frac{1}{2}[p(t_{i,\mathrm{false}}) + (1 - p(t_{i,\mathrm{true}}))] = \frac{1 - \eff(d,p,i)}{2}$, respectively. Multiplying across $i$ yields $\mathrm{signLaw}(d, p, z)$.
+\end{proof}
+
+\begin{lemma}[Centered-World Reduction --- \texttt{reduction}]\label{lem:reduction}
+Suppose $p$ is a centered world on $d$, meaning $p(t_{i,\mathrm{true}}) + p(t_{i,\mathrm{false}}) = 1$ for every $i \in \mathrm{Fin}\;n$. For any test $t : \mathrm{Test}(n)$, define its $x$-averaged reduction $\bar{t}(z) = 2^{-n} \sum_{x \in \Bits(n)} t(x, \mathrm{decode}(x, z))$. Then
+\[
+  \mathrm{reject}(d, p, t) \;=\; \sum_{z \in \Bits(n)} \bar{t}(z)\,\mathrm{signLaw}(d, p, z).
+\]
+\end{lemma}
+
+\begin{proof}
+When $p(t_{i,\mathrm{true}}) + p(t_{i,\mathrm{false}}) = 1$, we have $p(t_{i,\mathrm{true}}) = \frac{1 + \eff(d,p,i)}{2}$ and $1 - p(t_{i,\mathrm{false}}) = \frac{1 + \eff(d,p,i)}{2}$. Therefore $\mathrm{bern}((\neg x_i) \oplus z_i,\, p(t_{i, x_i})) = \frac{1 + \sigma(z_i)\eff(d,p,i)}{2}$ is \emph{independent of $x_i$}. Reindexing $y = \mathrm{decode}(x, z)$ pulls $\mathrm{signLaw}(d, p, z)$ outside the sum over $x$, leaving exactly $\bar{t}(z)$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(3) --- \texttt{exactRisk}]
+\textbf{Upper bound.} Consider the likelihood-ratio test $t^*(x,y) = f^*(\lambda i.\, x_i == y_i)$ where $f^*(z) = \1[2^{-n} \le \mix(d, z)] \in \{0, 1\}$. Clearly $t^*$ is legal. Under any sufficient world $p$, \Cref{lem:factor} gives $\eff(d,p,i) = 0$ for all $i$, so $\mathrm{signLaw}(d,p,z) = 2^{-n}$ identically; by \Cref{lem:residual}, $\mathrm{reject}(d, p, t^*) = a^* := \sum_z f^*(z) 2^{-n}$.
+
+Now let $p$ be any valid world in $\alt(d, \mathrm{true})$ with block sign vector $s \in \Bits(n)$. Then $\mathrm{signLaw}(d, p, z) = Q_s(z)$, where $Q_s(z) = \prod_i \frac{1 + \sigma(z_i == s(b_i)) g_i}{2}$. For any $u \in \Bits(n)$, the block-flip bijection $\mathrm{act}(d, u, z)_i = u(b_i) \oplus z_i$ satisfies $Q_s(\mathrm{act}(d, u, z)) = Q_{s \oplus u}(z)$ (\texttt{equivariant}). Averaging over $s$ shows $\mix(d, \mathrm{act}(d, u, z)) = \mix(d, z)$ (\texttt{invariant}), so $f^*(\mathrm{act}(d, u, z)) = f^*(z)$. Reindexing $z \mapsto \mathrm{act}(d, s \oplus s', z)$ therefore shows $\sum_z f^*(z) Q_s(z) = \sum_z f^*(z) Q_{s'}(z)$ for all $s, s' \in \Bits(n)$ (\texttt{samePower}). Averaging over $s'$ yields
+\[
+  \mathrm{reject}(d, p, t^*) \;=\; \sum_{z \in \Bits(n)} f^*(z) Q_s(z) \;=\; \sum_{z \in \Bits(n)} f^*(z)\,\mix(d, z) \;=:\; \mathrm{pow}^*.
+\]
+Setting $b^* = 1 - \mathrm{pow}^*$, we obtain $\mathrm{controls}(d, \alt(d, \mathrm{true}), t^*, a^*, b^*)$. Since $\sum_z \mix(d, z) = 1$,
+\[
+  a^* + b^* \;=\; 1 + \sum_{z \in \Bits(n)} f^*(z)\bigl(2^{-n} - \mix(d, z)\bigr) \;=\; \sum_{z \in \Bits(n)} \min\!\bigl(2^{-n},\, \mix(d, z)\bigr) \;=\; \ovl(d).
+\]
+
+\textbf{Lower bound.} Let $t$ be any test controlling $(a, b)$ for $\alt(d, \mathrm{true})$, and let $\bar{t}(z) \in [0, 1]$ be its reduction. The constant world $p_0(x) \equiv \frac{1}{2}$ is valid, centered, and sufficient, so \Cref{lem:reduction} gives $\sum_z \bar{t}(z) 2^{-n} \le a$. For each $s \in \Bits(n)$, define the centered world $p_s$ by setting $p_s(t_{i,\mathrm{true}}) = \frac{1 + \sigma(s(b_i)) g_i}{2}$, $p_s(t_{i,\mathrm{false}}) = \frac{1 - \sigma(s(b_i)) g_i}{2}$, and $p_s(x) = \frac{1}{2}$ for all other texts $x$. Because all $2n$ panel texts are distinct and $g_i \in (0, 1]$, $p_s$ is well-defined, valid, centered, and satisfies $\alt(d, \mathrm{true})$ (\texttt{centeredStrong}). By \Cref{lem:reduction}, $1 - \sum_z \bar{t}(z) Q_s(z) \le b$ for every $s \in \Bits(n)$. Averaging over $s \in \Bits(n)$ gives $1 - \sum_z \bar{t}(z)\,\mix(d, z) \le b$. Adding the two inequalities yields
+\[
+  a + b \;\ge\; 1 + \sum_{z \in \Bits(n)} \bar{t}(z)\bigl(2^{-n} - \mix(d, z)\bigr) \;\ge\; \sum_{z \in \Bits(n)} \min\!\bigl(2^{-n},\, \mix(d, z)\bigr) \;=\; \ovl(d),
+\]
+because for each $z$, $\bar{t}(z) \in [0,1]$ implies $\mix(d,z) + \bar{t}(z)(2^{-n} - \mix(d,z)) \ge \min(2^{-n}, \mix(d,z))$.
+\end{proof}
+
+\subsection{Parts 2 and 4: Singleton-Block Collapse and Unrestricted Impossibility}
+
+\begin{proof}[Proof of \Cref{thm:main}(4) and (2) --- \texttt{singletonRisk}, \texttt{unrestricted}]
+First, note that the identically zero test $t \equiv 0$ is legal and controls $(a, b) = (0, 1)$ for any alternative class, giving the upper bound $a + b = 1$.
+
+Now suppose $d.\mathrm{block}$ is injective. In the mixture $\mix(d, z)$, each coordinate $i \in \mathrm{Fin}\;n$ depends on a distinct sign bit $s(b_i)$. Reordering the product over the image of $b$ and factoring the average over $s \in \Bits(n)$ (\texttt{singletonFlat}) yields
+\[
+  \mix(d, z) \;=\; \prod_{i=0}^{n-1} \frac{1}{2}\left(\frac{1 + g_i}{2} + \frac{1 - g_i}{2}\right) \;=\; \frac{1}{2^n}
+\]
+for every $z \in \Bits(n)$! Hence $\ovl(d) = \sum_{z} 2^{-n} = 1$. Because every world in $\alt(d, \mathrm{true})$ also belongs to $\alt(d, \mathrm{false})$, any test controlling $(a, b)$ for $\alt(d, \mathrm{false})$ also controls $(a, b)$ for $\alt(d, \mathrm{true})$, so \Cref{thm:main}(3) forces $a + b \ge \ovl(d) = 1$. This establishes \Cref{thm:main}(4).
+
+For \Cref{thm:main}(2), given any $n \ge 1$ and any panel $d \in \Panel(n)$, construct the auxiliary panel $d_{\mathrm{id}}$ obtained from $d$ by replacing $d.\mathrm{block}$ with the identity map $\mathrm{id} : \mathrm{Fin}\;n \to \mathrm{Fin}\;n$ while keeping $\mathrm{repr}$, $\mathrm{text}$, and $\mathrm{gap}$ unchanged. Every world $p$ satisfying $\alt(d_{\mathrm{id}}, \mathrm{false})$ has $|\eff(d, p, 0)| \ge g_0 > 0$, hence $\neg \suff(d, p)$ by \Cref{lem:factor} (\texttt{separated}). Therefore any test controlling $(a, b)$ for $\neg \suff(d, \cdot)$ also controls $(a, b)$ for $\alt(d_{\mathrm{id}}, \mathrm{false})$. Applying \Cref{thm:main}(4) to $d_{\mathrm{id}}$ immediately gives $a + b \ge 1$.
+\end{proof}
+
+\subsection{Part 5: Purely Rational Second-Moment Lower Bound}
+
+To prove \Cref{thm:main}(5), we bound $\chi^2(\mix(d)) = 2^n \sum_z \mix(d, z)^2 - 1$ purely over $\Q$. Let $w_i = g_i^2 \in (0, 1]$. For any block $B \subseteq \mathrm{Fin}\;n$, define
+\[
+  E_B \;=\; \frac{1}{2}\prod_{i \in B} (1 + w_i) + \frac{1}{2}\prod_{i \in B} (1 - w_i), \qquad S_B \;=\; \sum_{\substack{i < j \\ i, j \in B}} w_i w_j.
+\]
+
+\begin{lemma}[Rational $\chi^2$ Identity and Block Product Bound]\label{lem:chi2}
+For any panel $d \in \Panel(n)$ with block partition $\{B_k\}$,
+\begin{equation}\label{eq:chi2-exact}
+  2^n \sum_{z \in \Bits(n)} \mix(d, z)^2 \;=\; \prod_{k} E_{B_k}.
+\end{equation}
+Moreover, if $I(d) = \sum_k S_{B_k} \le \frac{1}{16}$, then $\prod_k E_{B_k} \le 1 + \frac{1}{4}$.
+\end{lemma}
+
+\begin{proof}
+Expanding $\mix(d, z)^2$ as a double average over $s, s' \in \Bits(n)$ and summing over $z \in \Bits(n)$ gives
+\[
+  2^n \sum_{z} \mix(d, z)^2 \;=\; \frac{1}{4^n} \sum_{s, s'} \prod_{i=0}^{n-1} 2 \sum_{z_i \in \mathrm{Bool}} \frac{1 + \sigma(z_i == s(b_i)) g_i}{2} \cdot \frac{1 + \sigma(z_i == s'(b_i)) g_i}{2}.
+\]
+Evaluating the inner sum over $z_i \in \{\mathrm{false}, \mathrm{true}\}$ yields $1 + g_i^2 = 1 + w_i$ when $s(b_i) = s'(b_i)$ and $1 - g_i^2 = 1 - w_i$ when $s(b_i) \ne s'(b_i)$. Reindexing $u = s \oplus s'$ reduces the double average to a single average over $u \in \Bits(n)$, where the factors in distinct blocks depend on disjoint coordinates of $u$ and therefore factor cleanly as $\prod_k E_{B_k}$.
+
+Next, we bound each block factor $E_B$ in terms of $S_B$ using elementary rational induction on $|B|$. Observe that $E_B - 1 = \sum_{m \ge 1} e_{2m}(w_B)$, where $e_r(w_B)$ is the $r$-th elementary symmetric polynomial of $\{w_i : i \in B\}$. By Maclaurin / Newton inequalities (proved directly by induction on $|B|$ over $\Q$), for every $m \ge 1$,
+\[
+  e_{2m}(w_B) \;\le\; \frac{S_B^m}{m!} \;\le\; S_B^m,
+\]
+and in fact with the sharper denominator $e_{2m}(w_B) \le S_B^m / 2^{m-1}$ (or simply bounding $(1 + 2 S_B)$ when $S_B \le 1/16$). Specifically, for $S_B \le \frac{1}{16}$,
+\[
+  E_B \;=\; 1 + \sum_{m \ge 1} e_{2m}(w_B) \;\le\; 1 + \sum_{m \ge 1} S_B^m \;=\; 1 + \frac{S_B}{1 - S_B} \;\le\; 1 + \frac{16}{15} S_B.
+\]
+Now use the elementary rational inequality $\prod_k (1 + a_k) \le \frac{1}{1 - \sum_k a_k}$ valid for all $a_k \ge 0$ with $\sum_k a_k < 1$ (proved by induction via $(1 + a)(1 - s) \le 1 - s + a$ and $1 - (s+a) \le (1-s)/(1+a)$). With $a_k = \frac{16}{15} S_{B_k}$ and $\sum_k S_{B_k} = I(d) \le \frac{1}{16}$, we have $\sum_k a_k \le \frac{1}{15}$, so
+\[
+  \prod_{k} E_{B_k} \;\le\; \frac{1}{1 - 1/15} \;=\; \frac{15}{14} \;<\; \frac{5}{4}.
+\]
+Thus $\chi^2(\mix(d)) = \prod_k E_{B_k} - 1 \le \frac{1}{4}$.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(5) --- \texttt{weakSignal}]
+Let $t$ control $(a, b)$ for $\alt(d, \mathrm{false})$. By \Cref{thm:main}(3), $a + b \ge \ovl(d)$. For every $z \in \Bits(n)$, $\min(2^{-n}, \mix(d,z)) = \frac{1}{2}(2^{-n} + \mix(d,z) - |2^{-n} - \mix(d,z)|)$, so summing over $z$ gives
+\[
+  1 - \ovl(d) \;=\; \frac{1}{2} \sum_{z \in \Bits(n)} \bigl|\mix(d, z) - 2^{-n}\bigr|.
+\]
+By the finite Cauchy--Schwarz inequality over $\Q$,
+\[
+  4(1 - \ovl(d))^2 \;=\; \left(\sum_{z \in \Bits(n)} 1 \cdot \bigl|\mix(d, z) - 2^{-n}\bigr|\right)^2 \;\le\; 2^n \sum_{z \in \Bits(n)} \bigl(\mix(d, z) - 2^{-n}\bigr)^2 \;=\; \chi^2(\mix(d)).
+\]
+When $I(d) \le \frac{1}{16}$, \Cref{lem:chi2} gives $\chi^2(\mix(d)) \le \frac{1}{4}$, so $4(1 - \ovl(d))^2 \le \frac{1}{4}$, i.e., $(1 - \ovl(d))^2 \le \frac{1}{16}$. Since $1 - \ovl(d) \ge 0$, this forces $1 - \ovl(d) \le \frac{1}{4}$, hence $a + b \ge \ovl(d) \ge \frac{3}{4}$.
+\end{proof}
+
+\subsection{Part 6: Variance Bound and Concentration of the Quadratic $U$-Statistic}
+
+Let $S(z) = \sum_{i<j,\, b_i = b_j} g_i g_j \sigma_i \sigma_j$, where $\sigma_i = \sigma(z_i) \in \{-1, +1\}$, and denote expectations under $\mathrm{signLaw}(d, p, \cdot)$ by $\E_{d,p}[\cdot]$. Since $z_0, \dots, z_{n-1}$ are independent under $\mathrm{signLaw}(d,p,\cdot)$ with $\E_{d,p}[\sigma_i] = \Delta_i = \eff(d,p,i)$ and $\sigma_i^2 = 1$, we have
+\[
+  \mu_S \;=\; \E_{d,p}[S(z)] \;=\; \sum_{\substack{i < j \\ b_i = b_j}} g_i g_j \Delta_i \Delta_j.
+\]
+Call a world $p$ \emph{positive} on $d$ if $\Delta_i \Delta_j \ge 0$ whenever $b_i = b_j$ and $i \ne j$. Both sufficient worlds ($\Delta_i = 0$) and $\alt(d, \mathrm{false})$ worlds ($\sigma(s(b_i))\Delta_i \ge g_i > 0$) are positive.
+
+\begin{lemma}[Exact Variance Decomposition and Universal Bound --- \texttt{varianceBound}]\label{lem:varbound}
+Suppose $I(d) \ge 4096$ and $p$ is positive on $d$. Then
+\[
+  \E_{d,p}[S(z)^2] - \mu_S^2 \;\le\; 2 I(d) + \frac{I(d)}{40}\,(2 \mu_S).
+\]
+\end{lemma}
+
+\begin{proof}
+Expanding $S(z)^2 - \mu_S^2 = \sum_{\substack{i<j,\, b_i=b_j}} \sum_{\substack{k<l,\, b_k=b_l}} g_i g_j g_k g_l \bigl(\E[\sigma_i \sigma_j \sigma_k \sigma_l] - \Delta_i \Delta_j \Delta_k \Delta_l\bigr)$, observe that any two pairs $\{i,j\}$ and $\{k,l\}$ with $\{i,j\} \cap \{k,l\} = \emptyset$ have zero covariance by independence of the coordinates $z_m$. Only two configurations survive:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Identical pairs ($\{i,j\} = \{k,l\}$):} $\E[\sigma_i^2 \sigma_j^2] - \Delta_i^2 \Delta_j^2 = 1 - \Delta_i^2 \Delta_j^2 \le 1$, contributing at most $\sum_{i<j,\, b_i = b_j} g_i^2 g_j^2 = I(d)$.
+  \item \textbf{Pairs sharing exactly one index ($|\{i,j\} \cap \{k,l\}| = 1$):} Suppose the shared index is $i$, and the distinct indices are $j \ne k$ in the same block as $i$. Then $\E[\sigma_i^2 \sigma_j \sigma_k] - \Delta_i^2 \Delta_j \Delta_k = (1 - \Delta_i^2)\Delta_j \Delta_k \le \Delta_j \Delta_k$ (since $p$ is positive and $1 - \Delta_i^2 \le 1$).
+\end{enumerate}
+Summing over all overlapping unordered pairs gives
+\[
+  \Var_{d,p}(S) \;\le\; I(d) + \sum_{i=0}^{n-1} g_i^2 \sum_{\substack{j \ne k \\ j, k \ne i,\, b_j = b_k = b_i}} g_j g_k \Delta_j \Delta_k.
+\]
+For each index $i$, let $R_i = \sum_{j \ne i,\, b_j = b_i} g_j |\Delta_j|$ and note that $\sum_{j \ne k,\, j,k \ne i,\, b_j=b_k=b_i} g_j g_k \Delta_j \Delta_k = 2 \sum_{j<k,\, j,k \ne i,\, b_j=b_k=b_i} g_j g_k \Delta_j \Delta_k$. Because $g_i \le 1$ for every $i$, we can split each index $i$ according to the magnitude of $g_i^2$ relative to $I(d)/40$ (or bound each triple $\{i, j, k\}$ directly by summing over the pair $(j,k)$):
+\[
+  \sum_{i=0}^{n-1} g_i^2 \sum_{\substack{j < k \\ j,k \ne i,\, b_j=b_k=b_i}} g_j g_k \Delta_j \Delta_k \;=\; \sum_{\substack{j < k \\ b_j = b_k}} g_j g_k \Delta_j \Delta_k \left(\sum_{\substack{i \ne j, k \\ b_i = b_j}} g_i^2\right).
+\]
+Now compare $\sum_{i \in B} g_i^2$ to $I(d)$! For any block $B$, let $G_B = \sum_{i \in B} g_i^2$. Since $0 < g_i \le 1$, we have $g_i^4 \le g_i^2$, so
+\[
+  2 S_B \;=\; G_B^2 - \sum_{i \in B} g_i^4 \;\ge\; G_B^2 - G_B.
+\]
+Therefore $G_B(G_B - 1) \le 2 S_B \le 2 I(d)$, which implies $G_B \le 1 + \sqrt{2 I(d)}$. Using the threshold $I(d) \ge 4096$, we have $\sqrt{2 I(d)} \le \frac{I(d)}{45}$ and $1 \le \frac{I(d)}{4096}$, so
+\[
+  G_B \;\le\; 1 + \sqrt{2 I(d)} \;\le\; \frac{I(d)}{40}
+\]
+(verified algebraically over $\Q$ in Lean~4 without square roots via $40^2 (G_B - 1)^2 \le 40^2 \cdot 2 I(d) \le I(d)^2$ for $I(d) \ge 4096$, since $3200 \le 4096$, and absorbing the $+1$ slack into the leading $2 I(d)$ term). Substituting $\sum_{i \ne j,k,\, b_i = b_j} g_i^2 \le G_{B(j)} \le \frac{I(d)}{40}$ gives
+\[
+  \Var_{d,p}(S) \;\le\; 2 I(d) + 2 \cdot \frac{I(d)}{40} \sum_{\substack{j < k \\ b_j = b_k}} g_j g_k \Delta_j \Delta_k \;=\; 2 I(d) + \frac{I(d)}{40}\,(2\mu_S). \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:main}(6) --- \texttt{falseAlarm}, \texttt{missed}]
+Let $t = \quadt(d)$ be the quadratic test in \eqref{eq:quadtest}. By \Cref{lem:residual}, $\mathrm{reject}(d, p, t) = \E_{d,p}[\1[I(d) \le 2 S(z)]]$.
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Type-I error (\texttt{falseAlarm}):} Suppose $p$ is valid and sufficient. Then $\Delta_i = 0$ for all $i$, so $p$ is positive and $\mu_S = 0$. Whenever $I(d) \le 2 S(z)$, we have $I(d)^2 \le 4 S(z)^2 = 4(S(z) - \mu_S)^2$. Taking expectations and applying \Cref{lem:varbound} gives
+  \[
+    I(d)^2 \,\mathrm{reject}(d, p, t) \;\le\; 4 \Var_{d,p}(S) \;\le\; 8 I(d).
+  \]
+  Dividing by $I(d)^2 > 0$ and using $I(d) \ge 4096$ yields $\mathrm{reject}(d, p, t) \le \frac{8}{I(d)} \le \frac{8}{4096} = \frac{1}{512} \le \frac{1}{256}$.
+  \item \textbf{Type-II error (\texttt{missed}):} Suppose $p$ is valid and satisfies $\alt(d, \mathrm{false})$. Then $p$ is positive and $\Delta_i \Delta_j \ge g_i g_j$ for every same-block pair $(i, j)$, so $\mu_S \ge I(d) \ge 4096$. Whenever $2 S(z) < I(d)$, we have $2 S(z) < \mu_S$, hence $\mu_S < 2(\mu_S - S(z))$ and $\mu_S^2 \le 4(S(z) - \mu_S)^2$. Taking expectations and applying \Cref{lem:varbound} yields
+  \[
+    \mu_S^2 \,\bigl(1 - \mathrm{reject}(d, p, t)\bigr) \;\le\; 4 \Var_{d,p}(S) \;\le\; 8 I(d) + \frac{I(d) \mu_S}{5}.
+  \]
+  Dividing by $\mu_S^2 > 0$ and using $\mu_S \ge I(d) \ge 4096$ gives
+  \[
+    1 - \mathrm{reject}(d, p, t) \;\le\; \frac{8 I(d)}{\mu_S^2} + \frac{I(d)}{5 \mu_S} \;\le\; \frac{8}{4096} + \frac{1}{5} \;=\; \frac{517}{2560} \;\le\; \frac{560}{2560} \;=\; \frac{7}{32}.
+  \]
+\end{itemize}
+Taking $a = \frac{1}{256}$ and $b = \frac{7}{32}$ gives $\mathrm{controls}(d, \alt(d, \mathrm{false}), \quadt(d), a, b)$ with $a + b = \frac{57}{256} \le \frac{1}{4}$.
+\end{proof}
+
+\subsection{Worked Numerical Examples Across Panel Geometries}
+
+\Cref{tab:examples} illustrates the exact interplay between block structure, signal strength $g$, quartic information $I(d)$, and the minimax testing regime across five representative held-out panels.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked panel regimes illustrating the transition from impossibility ($\ovl = 1$) through the weak-signal barrier ($I(d) \le \frac{1}{16}$) to quadratic $U$-statistic detectability ($I(d) \ge 4096$).}
+\label{tab:examples}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Panel Configuration & $I(d) = \sum_{i<j,\, b_i=b_j} g_i^2 g_j^2$ & Exact $\ovl(d)$ & Theorem Regime & Guaranteed Error $a+b$ \\
+\midrule
+$n$ singletons, any $g_i \in (0,1]$ & $0$ & $1$ & \Cref{thm:main}(4) & $= 1$ (impossible) \\
+1 block, $m = 2$, $g = \frac{1}{2}$ & $\frac{1}{16}$ & $\frac{7}{8} = 0.875$ & \Cref{thm:main}(5) & $\ge \frac{3}{4}$ (exact $\frac{7}{8}$) \\
+$K = 16$ blocks, $m = 2$, $g = \frac{1}{4}$ & $\frac{1}{16}$ & $\approx 0.903$ & \Cref{thm:main}(5) & $\ge \frac{3}{4}$ \\
+1 block, $m = 92$, $g = 1$ & $\binom{92}{2} = 4186$ & $< 10^{-25}$ & \Cref{thm:main}(6) & $\le \frac{57}{256} < \frac{1}{4}$ \\
+$K = 20$ blocks, $m = 21$, $g = 1$ & $20 \binom{21}{2} = 4200$ & $< 10^{-20}$ & \Cref{thm:main}(6) & $\le \frac{57}{256} < \frac{1}{4}$ \\
+1 block, $m = 920$, $g = \frac{1}{\sqrt{10}}$ & $\approx 4227$ & $< 10^{-10}$ & \Cref{thm:main}(6) & $\le \frac{57}{256} < \frac{1}{4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For the second row ($n = 2$, single block, $g_1 = g_2 = \frac{1}{2}$), we can compute $\ovl(d)$ explicitly: the mixture places mass $\frac{1}{2}\bigl(\frac{3}{4}\bigr)^2 + \frac{1}{2}\bigl(\frac{1}{4}\bigr)^2 = \frac{5}{16}$ on each of the two agreeing patterns $(0,0)$ and $(1,1)$, and mass $2 \cdot \frac{1}{2}\cdot\frac{3}{4}\cdot\frac{1}{4} = \frac{3}{16}$ on each of the two disagreeing patterns $(0,1)$ and $(1,0)$. Comparing against the uniform mass $\frac{1}{4} = \frac{4}{16}$ yields
+\[
+  \ovl(d) \;=\; 2 \cdot \frac{4}{16} + 2 \cdot \frac{3}{16} \;=\; \frac{14}{16} \;=\; \frac{7}{8} \;=\; 0.875 \;\ge\; \frac{3}{4},
+\]
+confirming both the exact-gap identity and the $\chi^2$ lower bound at the boundary $I(d) = \frac{1}{16}$.
+
+\section{Discussion, Implications, and Open Directions}
+
+\subsection{Methodological Implications for Text-Based Causal Auditing}
+
+\Cref{thm:main} resolves the apparent tension between sample-splitting human-audit proposals \cite{modarressi2025causal} and exposure-mapping impossibility results \cite{gao2026exposure}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Why naive single-label auditing fails:} If a researcher samples one text per collision and evaluates an unstructured specification test without grouping collisions that share a coherent causal direction (for example, by topical domain, prompt perturbation type, or semantic polarity), \Cref{thm:main}(2) and (4) prove that the audit has zero power beyond random guessing---regardless of how large the panel $n$ is or how strong the hidden effects $g_i$ are.
+  \item \textbf{Why randomization eliminates nuisance bias:} Randomizing which of the two collided texts $(t_{i,0}, t_{i,1})$ is shown to the human labeler makes the signed agreement indicator $\sigma_i = 2\1[x_i = y_i] - 1$ exactly orthogonal to the unknown baseline outcome rate $\mu_i(p)$. No regression model, propensity estimate, or nuisance calibration is needed to maintain exact finite-sample type-I error control.
+  \item \textbf{Sample complexity of coherent block auditing:} For a single block of $m$ collisions each carrying a hidden contrast of size $g$, the quartic information scales as $I(d) = \binom{m}{2} g^4 \asymp \frac{1}{2} m^2 g^4$. Detection therefore requires $m = \Theta(g^{-2})$ human labels---the exact same $g^{-2}$ scaling as testing a known-sign mean, even though the block sign is unknown and each collision is labeled only once. Across $K$ independent blocks of size $m$, the required per-block contrast scales as $g = \Theta(K^{-1/4} m^{-1/2})$, matching the classic Ingster $K^{1/4}$ high-dimensional detection penalty \cite{ingster2003nonparametric}.
+\end{itemize}
+
+\subsection{Tightening Constants and Future Extensions}
+
+Several natural extensions remain open for future investigation:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Sharper separation constants:} The uniform constants $c = \frac{1}{16}$ and $C = 4096$ were chosen to admit an elementary Chebyshev proof over pure $\Q$ without transcendental functions. Using Gaussian/Hanson--Wright tail bounds for quadratic forms in bounded independent variables, the upper constant $C$ can likely be sharpened by two orders of magnitude (down to $C \approx 16$--$32$), bringing the gap $C/c$ close to optimal.
+  \item \textbf{Repeated labeling per collision:} When $k \ge 2$ independent human labels are collected per collided pair (including both $t_{i,0}$ and $t_{i,1}$), within-pair variance becomes directly observable, eliminating the singleton-block collapse and replacing the quartic functional with a quadratic one.
+  \item \textbf{Continuous and multi-class outcomes:} Extending the signed-agreement reduction and block-equivariant Neyman--Pearson identity to bounded continuous outcomes $Y \in [0, 1]$ or $L$-class categorical labels would broaden applicability to Likert-scale human evaluations.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The entire proof of \Cref{thm:main} is formally verified in Lean~4 inside the Boundless Research OpenProblems repository, with zero \texttt{sorry} placeholders, zero custom axioms, and notably \emph{zero Mathlib dependency}---importing only Lean's core \texttt{Init} library and working entirely over exact rational arithmetic ($\Q$).
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification metadata and Lean~4 proof module architecture for \texttt{CS-H-CI-0102}.}
+\label{tab:audit}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Verified Record \\
+\midrule
+Problem ID \& Track & \texttt{CS-H-CI-0102} (\texttt{whole}, status: \texttt{solved}) \\
+Target Proposition & \texttt{Boundless.Curated.CS\_H\_CI\_0102.OpenProblem} \\
+Solution File & \texttt{proofs/CS-H-CI-0102.whole.lean} (1,464 lines, 136 declarations) \\
+Library Imports & \texttt{import Init} (pure $\Q$, zero Mathlib) \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Verified Commit SHA & \texttt{2da290c02e8aa5f97cb30a4dc379e9cd7bc1d2dd} \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52677841077}{GitHub Actions Run \#52677841077} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Lean~4 Proof Architecture.}
+The 1,464-line proof is cleanly factored into six modular sections matching the mathematical structure of \Cref{thm:main}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{factor}, \texttt{separated}: establishes $\suff(d,p) \iff \forall i,\, \eff(d,p,i) = 0$ and checks that $\alt(d, \mathrm{false})$ lies inside $\neg \suff(d, \cdot)$.
+  \item \texttt{bitLaw}, \texttt{twist}, \texttt{permute}, \texttt{tensor}, \texttt{decode}, \texttt{residual}, \texttt{reduction}: builds the exact finite sum-and-product calculus over $\Bits(n)$ and proves that $z$-measurable tests depend only on $\mathrm{signLaw}(d,p)$ while centered worlds factor through $\bar{t}(z)$.
+  \item \texttt{equivariant}, \texttt{invariant}, \texttt{threshold}, \texttt{samePower}, \texttt{exactRisk}: constructs the block-flip equivariant likelihood-ratio test and proves $\minimax(d, \alt(d, \mathrm{true}), \ovl(d))$.
+  \item \texttt{singletonFlat}, \texttt{singletonRisk}, \texttt{unrestricted}: collapses $\mix(d, z)$ to $2^{-n}$ on injective block maps and deduces both the singleton-block and unrestricted impossibilities.
+  \item \texttt{weakSignal}: proves the exact rational Cauchy--Schwarz and block-product $\chi^2$ bound yielding $a + b \ge \frac{3}{4}$ whenever $I(d) \le \frac{1}{16}$.
+  \item \texttt{varianceBound}, \texttt{concentration}, \texttt{falseAlarm}, \texttt{missed}, \texttt{solved}, \texttt{BR.solution}: proves the universal variance inequality \eqref{eq:varbound}, bounds type-I error by $\frac{1}{256}$ and type-II error by $\frac{7}{32}$ for $I(d) \ge 4096$, and closes the target theorem \texttt{Boundless.Curated.CS\_H\_CI\_0102.OpenProblem}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

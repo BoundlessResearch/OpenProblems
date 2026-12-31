@@ -1,0 +1,359 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,allcolors=linkblue]{hyperref}
+\hypersetup{pdftitle={Formal Fairness Theory for Large Language Models Under Group-Blind Routing, Survey Nonresponse, and Population Shift},
+            pdfauthor={Boundless Research Team}}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pdftrailerid{}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\C}{\mathbb C}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Q}{\mathbb Q}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\pr}{pr}
+
+\title{Formal Fairness Theory for Large Language Models Under Group-Blind Routing, Survey Nonresponse, and Population Shift}
+\author{Boundless Research Team\thanks{%
+\textbf{Contributor Attribution \& Provenance (\texttt{AGENTS.txt}~\S8):}
+Proof / Solution Author(s): Bin Huang (\texttt{@benny108}).
+Formalization Author(s): Community-contributed by Bin Huang (\texttt{@benny108}).
+AI / Automated Prover Disclosure: OpenAI Codex.
+Problem Sponsor: None registered.
+Verification \& Report Compilation: Boundless Research (contact email: \texttt{boundlessresearchteam@gmail.com}).
+This automated technical report documents machine-checked verification under the \emph{Boundless Research Team} imprint and does not supersede or diminish any contributor's primary author, inventor, or creator standing across scholarly publications, patents, software copyrights, benchmarks, or derivative IP under \texttt{AGENTS.txt}~\S8.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We develop a formal, non-asymptotic statistical fairness theory for deploying a finite menu of $m \ge 2$ autoregressive language models via a group-blind randomized router across $g \ge 2$ demographic audit groups under survey nonresponse and distribution shift. Each language model is formalized as a prefix-dependent autoregressive binary decoder generating fixed-length completions graded on an ordinal $(k+1)$-level Likert scale ($k \ge 1$). Alignment with a demographic group's empirical opinion record---which may contain arbitrary missing/nonresponse entries---is measured by the worst-case normalized ordinal Wasserstein-$1$ distance over all possible completions of the missing responses, and population fairness is measured by worst-group expected risk under a shifted future prompt distribution within total variation radius $\delta \in [0, 1]$ of the audit sampling distribution. We prove three sharp, machine-checked theorems entirely over $\Q$ in Lean~4 using only \texttt{Init} (zero Mathlib dependencies):
+(1) \emph{Exact Extreme-Point Reduction for Survey Nonresponse}: the worst-case ordinal Wasserstein distance over all $(k+1)^M$ completions of $M$ missing responses is attained at one of the $k+1$ constant completions, reducing exponential nonresponse auditing to $O(k)$ evaluations;
+(2) \emph{Distribution-Free Minimax Upper Bound}: there exists a group-blind learner observing $n \ge 1$ audit records per group whose squared worst-group excess risk is at most $C \cdot \min\bigl(1,\, \delta^2 + (\lfloor\log_2 m\rfloor + \lfloor\log_2 g\rfloor)/n\bigr)$ with $C = 600{,}000$; and
+(3) \emph{Matching Worst-Case Lower Bounds}: on a genuinely stochastic three-token autoregressive subclass, every learner incurs squared worst-group excess risk at least $c \cdot \min\bigl(1,\, \delta^2 + (\lfloor\log_2 m\rfloor + \lfloor\log_2 g\rfloor)/n\bigr)$ with $c = 2^{-21} = 1/2{,}097{,}152$, and the $\Theta((\log g)/n)$ group-fairness penalty persists even with zero shift ($\delta = 0$), fixed prompt, and $m = 2$ models.
+\end{abstract}
+
+\section{Introduction and Problem Significance}\label{sec:introduction}
+
+\subsection{From Empirical Audits to Formal Fairness Theory for Language Models}
+Large language models (LLMs) are increasingly deployed as general-purpose conversational interfaces serving diverse global populations. Empirical audits have revealed substantial disparities in how well modern LLMs represent the perspectives, values, and preferences of different demographic groups. In a landmark study, Santurkar et al.~\cite{santurkar2023whose} introduced the OpinionQA benchmark and measured the ordinal Wasserstein-$1$ alignment between LLM response distributions and Pew Research survey responses across 60 US demographic groups, demonstrating that alignment gaps are large, sensitive to prompt phrasing, and heavily affected by post-training (RLHF) choices. Subsequent empirical benchmarks expanded demographic auditing across languages, cultures, and persona-steering setups \cite{durmus2024towards,gallegos2024bias}.
+
+Despite this rich empirical evidence, \texttt{CS-J-FAIR-0032} (cataloged as Fair~OP-C6) identified a foundational theoretical gap: \emph{existing LLM fairness work provides dataset-level measurements without formal mathematical definitions or minimax statistical guarantees}. In particular, deploying an LLM fairly across $g$ demographic groups involves four intertwined structural challenges that standard classification fairness theory does not capture:
+\begin{enumerate}
+  \item \textbf{Autoregressive generative structure}: An LLM does not output a static scalar label; it generates a token sequence $h = (h_1, \dots, h_d)$ sequentially where each next-token probability $d(x, h_{1:t-1})$ depends on both the prompt $x$ and the entire generated prefix $h_{1:t-1}$, and a grading rubric maps the full completion to an ordinal response scale $\{0, 1, \dots, k\}$.
+  \item \textbf{Group-blind deployment}: In most legal and operational settings, the deployed system cannot condition its routing or decoding on the user's protected demographic group $a \in \{0, \dots, g-1\}$ at inference time. Instead, the practitioner must learn a single \emph{shared} randomized routing distribution $w \in \Delta_m$ over a menu of $m$ candidate language models (e.g., models fine-tuned with different alignment weights or system prompts) that minimizes the \emph{worst-group} (minimax) risk across all $g$ groups \cite{martinez2020minimax,diana2021minimax}.
+  \item \textbf{Survey nonresponse (partial identification)}: Demographic opinion surveys inevitably suffer from item nonresponse (refusals or missing entries). Evaluating alignment solely on observed respondents introduces selection bias; a robust audit must bound the worst-case ordinal Wasserstein distance over \emph{all} plausible completions of the missing responses \cite{manski1990nonparametric}.
+  \item \textbf{Prompt and population shift}: The prompt distribution encountered in live deployment ($z.\mathrm{future}_a$) typically drifts from the static benchmark audit distribution ($z.\mathrm{source}_a$) by some total-variation radius $\delta \in [0, 1]$.
+\end{enumerate}
+
+Table~\ref{tab:lit-0032} contrasts our formal framework with prior empirical and theoretical work.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of LLM fairness auditing and minimax group-fairness literature.}
+\label{tab:lit-0032}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Work & Setting & Nonresponse / Shift & Statistical Guarantee \\
+\midrule
+Santurkar et al.~\cite{santurkar2023whose} & 60-group OpinionQA audit & Observed-only, static & Empirical measurements only \\
+Durmus et al.~\cite{durmus2024towards} & GlobalOpinionQA cross-cultural & Observed-only, static & Empirical measurements only \\
+Martinez et al.~\cite{martinez2020minimax} & Minimax Pareto fairness & No nonresponse / no shift & Optimization (known laws) \\
+Diana et al.~\cite{diana2021minimax} & Minimax group classification & Static i.i.d.\ binary labels & Upper bound $O(\sqrt{\log(g)/\text{samples}})$ \\
+\textbf{This work (\texttt{CS-J-FAIR-0032})} & \textbf{Autoregressive LLM routing} & \textbf{Robust nonresponse + TV $\delta$} & \textbf{Tight $\Theta\!\big(\min(1, \delta^2 + \frac{\log m + \log g}{n})\big)$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Result}\label{sec:setting}
+
+We follow the exact Lean~4 formalization in \texttt{Boundless.Curated.CS\_J\_FAIR\_0032} over $\Q$.
+
+\begin{definition}[Autoregressive Decoder, Library, and Cumulative Response Profile]
+Let $\mathrm{Text} := \mathrm{List}\,\mathrm{Bool}$ and $\mathrm{Decoder} := \mathrm{Text} \to \mathrm{Text} \to \Q$. For a decoder $d$, prompt $x \in \mathrm{Text}$, score function $\mathrm{score} : \mathrm{Text} \to \Q$, remaining depth $t \in \N$, and prefix $h \in \mathrm{Text}$, the autoregressive expectation is defined recursively by $\mathrm{expectation}(d, x, \mathrm{score}, 0, h) := \mathrm{score}(h)$ and
+\[
+  \mathrm{expectation}(d, x, \mathrm{score}, t+1, h) := (1 - p)\,\mathrm{expectation}(d, x, \mathrm{score}, t, h \mathbin{\Vert} [\mathrm{false}]) + p\,\mathrm{expectation}(d, x, \mathrm{score}, t, h \mathbin{\Vert} [\mathrm{true}]),
+\]
+where $p = d(x, h) \in [0, 1]$. A \emph{model library} $p \in \mathrm{Library}(m, k)$ consists of $m$ decoders $p.\mathrm{model}_i$ ($i \in \mathrm{Fin}(m)$) with valid probabilities in $[0, 1]$, an ordinal grading map $p.\mathrm{grade} : \mathrm{Text} \to \mathrm{Text} \to \mathrm{Fin}(k+1)$, and a generation depth $p.\mathrm{depth} \in \N$. The cumulative distribution value of model $i$ at threshold $r \in \mathrm{Fin}(k)$ is
+\[
+  \mathrm{response}(p, i, x, r) := \mathrm{expectation}\bigl(p.\mathrm{model}_i, x,\, h \mapsto \mathbf{1}_{p.\mathrm{grade}(x, h) \le r},\, p.\mathrm{depth},\, []\bigr).
+\]
+For a randomized router $w \in \mathrm{Router}(m) := \{w : \mathrm{Fin}(m) \to \Q_{\ge 0} : \sum_i w_i = 1\}$, the routed cumulative response is $\mathrm{output}(p, w, x, r) := \sum_{i=0}^{m-1} w_i\,\mathrm{response}(p, i, x, r)$.
+\end{definition}
+
+\begin{definition}[Survey Record, Ordinal Wasserstein Distance, and Robust Nonresponse Loss]
+A \emph{survey record} $b \in \mathrm{Record}(k)$ comprises a prompt $b.\mathrm{prompt} \in \mathrm{Text}$, a list of observed ordinal responses $b.\mathrm{observed} \in \mathrm{List}(\mathrm{Fin}(k+1))$, and a count of missing responses $b.\mathrm{missing} \in \N$ with total population $|b.\mathrm{observed}| + b.\mathrm{missing} > 0$. For any completion list $u \in \mathrm{List}(\mathrm{Fin}(k+1))$ of length $b.\mathrm{missing}$, let $y_s := b.\mathrm{observed} \mathbin{\Vert} u$. The \emph{normalized ordinal Wasserstein-$1$ distance} between router $w$ and completed record $y_s$ is
+\[
+  \mathrm{distance}(p, w, b, u) := \frac{1}{k} \sum_{r=0}^{k-1} \left|\mathrm{output}(p, w, b.\mathrm{prompt}, r) - \frac{\#\{y \in y_s : y \le r\}}{|y_s|}\right|.
+\]
+The \emph{robust nonresponse loss} $\mathrm{loss}(p, w, b)$ is defined as the maximum distance over the $k+1$ \emph{constant} completions $u_j := [j, j, \dots, j]$ ($j \in \mathrm{Fin}(k+1)$):
+\[
+  \mathrm{loss}(p, w, b) := \max_{j \in \{0, \dots, k\}} \mathrm{distance}\bigl(p, w, b, \mathrm{replicate}(b.\mathrm{missing}, j)\bigr).
+\]
+\end{definition}
+
+\begin{definition}[Multi-Group World, Total Variation Shift, Worst-Group Risk, and Sampling]
+A \emph{world} $z \in \mathrm{World}(g, k, q)$ specifies, for each group $a \in \mathrm{Fin}(g)$ and prompt slot $i \in \mathrm{Fin}(q)$, a record $z.\mathrm{record}(a, i) \in \mathrm{Record}(k)$, a source sampling law $z.\mathrm{source}(a, \cdot) \in \Delta_q$, and a future deployment law $z.\mathrm{future}(a, \cdot) \in \Delta_q$. It has \emph{shift at most $\delta$} ($\mathrm{shift}(z, \delta)$) if
+\[
+  \forall a \in \mathrm{Fin}(g),\qquad \sum_{i=0}^{q-1} \bigl|z.\mathrm{source}(a, i) - z.\mathrm{future}(a, i)\bigr| \;\le\; 2\delta.
+\]
+The \emph{worst-group population risk} of router $w$ is
+\[
+  \mathrm{risk}(p, z, w) := \max_{a \in \mathrm{Fin}(g)} \sum_{i=0}^{q-1} z.\mathrm{future}(a, i)\,\mathrm{loss}(p, w, z.\mathrm{record}(a, i)).
+\]
+A learner $A : \mathrm{Data}(g, k) \to \mathrm{Router}(m)$ observes $n$ independent records drawn from $z.\mathrm{source}(a, \cdot)$ for each group $a \in \mathrm{Fin}(g)$ (total $ng$ records) via the exact recursive sampling operator $\mathrm{draw}$, achieving expected test risk $\mathrm{testRisk}(n, p, z, A)$. Define the minimax squared-excess rate
+\[
+  \mathrm{rate}(n, m, g, \delta) := \min\!\left(1,\; \delta^2 + \frac{\lfloor \log_2 m \rfloor + \lfloor \log_2 g \rfloor}{n}\right).
+\]
+\end{definition}
+
+\begin{definition}[Genuinely Stochastic Three-Token Autoregressive Subclass]
+Define the three-token grading rubric $\mathrm{rubric}([a, b, c]) := 1$ if $c = \mathrm{true}$, $2$ if $c = \mathrm{false} \wedge a = b$, and $0$ if $c = \mathrm{false} \wedge a \neq b$ (and $1$ otherwise). A library $p \in \mathrm{Library}(m, 2)$ is \emph{restricted} ($\mathrm{restricted}(p)$) if $p.\mathrm{depth} = 3$, $p.\mathrm{grade}(x, h) = \mathrm{rubric}(h)$ identically, every next-token probability lies in $[1/4, 3/4]$, and every model exhibits genuine prefix dependence: $p.\mathrm{model}_i(x, [\mathrm{true}]) \neq p.\mathrm{model}_i(x, [\mathrm{false}])$.
+\end{definition}
+
+Table~\ref{tab:notation-0032} summarizes the notation and Lean~4 identifiers.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of notation and Lean~4 correspondence for \texttt{CS-J-FAIR-0032}.}
+\label{tab:notation-0032}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Meaning & Lean~4 Identifier \\
+\midrule
+$m, g, k, n$ & Models ($\ge 2$), groups ($\ge 2$), ordinal cutpoints ($\ge 1$), samples/group & \texttt{m g k n : Nat} \\
+$\mathrm{Library}(m, k)$ & Menu of $m$ prefix-dependent binary decoders + rubric & \texttt{Library m k} \\
+$\mathrm{distance}(p, w, b, u)$ & Normalized ordinal $W_1$ distance for completion $u$ & \texttt{distance p w b u} \\
+$\mathrm{loss}(p, w, b)$ & Max $W_1$ distance over the $k+1$ constant completions & \texttt{loss p w b} \\
+$\mathrm{World}(g, k, q),\; \mathrm{shift}(z, \delta)$ & Multi-group records with source/future TV shift $\le \delta$ & \texttt{World g k q}, \texttt{shift z $\delta$} \\
+$\mathrm{risk}(p, z, w),\; \mathrm{testRisk}$ & Worst-group future risk and expected learner risk & \texttt{risk}, \texttt{testRisk} \\
+$\mathrm{rate}(n, m, g, \delta)$ & $\min\bigl(1,\, \delta^2 + (\lfloor\log_2 m\rfloor + \lfloor\log_2 g\rfloor)/n\bigr)$ & \texttt{rate n m g $\delta$} \\
+$\mathrm{restricted}(p)$ & Genuine 3-token prefix-dependent stochastic subclass & \texttt{restricted p} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{8\baselineskip}
+\begin{theorem}[Main Result --- \texttt{CS-J-FAIR-0032}]\label{thm:main}
+The following three results hold over $\Q$:
+\begin{enumerate}
+  \item \textbf{Exact Robust Completion Reduction (\texttt{robustCompletion}).} For all $m, k \ge 1$, every library $p \in \mathrm{Library}(m, k)$, router $w \in \mathrm{Router}(m)$, record $b \in \mathrm{Record}(k)$, and \emph{arbitrary} completion $u \in \mathrm{List}(\mathrm{Fin}(k+1))$ of length $b.\mathrm{missing}$,
+  \[
+    \mathrm{distance}(p, w, b, u) \;\le\; \mathrm{loss}(p, w, b).
+  \]
+  \item \textbf{Distribution-Free Minimax Upper Bound (\texttt{populationUpper}).} There exists a universal constant $C = 600{,}000$ such that for all $n \ge 1$, $m \ge 2$, $g \ge 2$, $\delta \in [0, 1]$, $k \ge 1$, and every library $p \in \mathrm{Library}(m, k)$, there is a group-blind learner $A \in \mathrm{Learner}(m, g, k)$ such that for every world $z \in \mathrm{World}(g, k, q)$ with $\mathrm{shift}(z, \delta)$ and every router $w \in \mathrm{Router}(m)$,
+  \[
+    \bigl(\max\{\mathrm{testRisk}(n, p, z, A) - \mathrm{risk}(p, z, w),\, 0\}\bigr)^2 \;\le\; 600{,}000 \cdot \mathrm{rate}(n, m, g, \delta).
+  \]
+  \item \textbf{Matching Minimax Lower Bounds (\texttt{fullLower} and \texttt{groupLower}).} With universal constant $c = 2^{-21} = 1/2{,}097{,}152$, for all $n \ge 1$, $m \ge 2$, $g \ge 2$, and $\delta \in [0, 1]$:
+  \begin{enumerate}
+    \item There exists a genuinely stochastic restricted library $p \in \mathrm{Library}(m, 2)$ such that for every learner $A \in \mathrm{Learner}(m, g, 2)$, there is a zero-nonresponse world $z$ with $\mathrm{shift}(z, \delta)$ and router $w \in \mathrm{Router}(m)$ satisfying $e := \mathrm{testRisk}(n, p, z, A) - \mathrm{risk}(p, z, w) \ge 0$ and $e^2 \ge c \cdot \mathrm{rate}(n, m, g, \delta)$.
+    \item Moreover, isolating the group-fairness penalty with $m = 2$, $\delta = 0$, $z.\mathrm{source} = z.\mathrm{future}$, fixed empty prompt $[]$, and zero missing responses, there exists a restricted library $p \in \mathrm{Library}(2, 2)$ such that every learner $A \in \mathrm{Learner}(2, g, 2)$ incurs $e \ge 0$ and $e^2 \ge c \cdot \mathrm{rate}(n, 2, g, 0) = c \cdot \min(1, (1 + \lfloor \log_2 g \rfloor)/n)$.
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}\label{sec:strategy}
+
+The proof of Theorem~\ref{thm:main} (2,644 lines of pure-$\Q$ Lean~4) weaves together three distinct mathematical mechanisms:
+
+\begin{enumerate}
+  \item \textbf{Barycentric convexity of ordinal Wasserstein-$1$ distance}: Why does maximizing over all $(k+1)^M$ nonresponse completions collapse to just $k+1$ constant completions? Because the empirical cumulative distribution function (CDF) of $b.\mathrm{observed} \mathbin{\Vert} u$ at cutpoint $r$ is \emph{additive} across the individual missing entries $u_1, \dots, u_M$! Writing the CDF deviation of completion $u$ as the exact arithmetic average (\texttt{barycenter}) of the CDF deviations of the $M$ single-value constant completions $\mathrm{replicate}(M, u_t)$ ($t = 1, \dots, M$) and applying the triangle inequality to $|\cdot|$ (\texttt{magLe}, \texttt{mixtureBound}) immediately shows that $\mathrm{distance}(p, w, b, u)$ is bounded by the average---and hence the maximum---of the $k+1$ constant-completion distances!
+  \item \textbf{Two-player saddle-point online-to-batch conversion over $\Q$}: For the upper bound, we must minimize $\max_{a \in [g]} \E[\mathrm{loss}(p, w, b_a)]$ over $w \in \Delta_m$ using $n$ i.i.d.\ samples per group without using transcendental functions ($\exp$, $\log$). The proof treats the problem as a zero-sum game between a router player $w_t \in \Delta_m$ and a group-adversary player $q_t \in \Delta_g$ played sequentially over $n$ synchronized rounds (one fresh sample from every group per round, justified by permutation invariance of the sampling operator \texttt{scheduleStep}, \texttt{permute}). Both players update via rational polynomial multiplicative weights whose regret budget (\texttt{budget}) is $(\lfloor \log_2 m \rfloor + 1) + 2(\lfloor \log_2 g \rfloor + 1) + 54 n \eta^2$! Taking the Ces\`aro average of the router iterates yields a pathwise regret bound (\texttt{pathwise}), whose expectation under \texttt{draw} (\texttt{billMean}, \texttt{sourceUpper}) gives source excess risk $O(\sqrt{(\log m + \log g)/n})$. Finally, total-variation shift $\mathrm{shift}(z, \delta)$ Perturbs any bounded loss $\in [0, 1]$ by at most $2\delta$ (\texttt{scaledBound}), and optimizing the rational step size $\eta$ (\texttt{tune}, \texttt{finishBound}) produces the exact squared-risk bound $600{,}000 \cdot \mathrm{rate}(n, m, g, \delta)$.
+  \item \textbf{Three-regime minimax lower bound on a genuinely stochastic 3-token library}: Since $\mathrm{rate}(n, m, g, \delta) = \min(1, \delta^2 + (\lfloor\log_2 m\rfloor + \lfloor\log_2 g\rfloor)/n)$ is governed by three independent terms ($\delta^2$, $(\log m)/n$, and $(\log g)/n$), the lower bound constructs three families of hard worlds all supported on the same genuinely stochastic 3-token library class (\texttt{restricted}):
+  \begin{itemize}
+    \item A pure \emph{shift} lower bound ($\Omega(\delta^2)$) where two groups have identical source laws but opposite future shifts of TV distance $\delta$.
+    \item A \emph{model-selection} lower bound ($\Omega((\log m)/n)$) where $m$ distinct decoders embed $m$ distinguishable ordinal profiles and the learner must identify the unique optimal model from $n$ noisy samples.
+    \item A \emph{worst-group selection} lower bound (\texttt{groupLower}, $\Omega((\log g)/n)$) even for $m = 2$, $\delta = 0$, and fixed prompt $[]$, where $g$ groups each have a slightly biased coin between grade $0$ and grade $2$; one hidden group has opposite bias, forcing the minimax router to match the hidden group's exact mean!
+  \end{itemize}
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}\label{sec:proof}
+
+\subsection{Part 1: Exact Extreme-Point Reduction for Survey Nonresponse}
+
+\begin{lemma}[Barycenter Identity for Ordinal CDF Deviations, \texttt{barycenter}]\label{lem:barycenter}
+Fix $p \in \mathrm{Library}(m, k)$, $w : \mathrm{Fin}(m) \to \Q$, record $b \in \mathrm{Record}(k)$, and any completion $u \in \mathrm{List}(\mathrm{Fin}(k+1))$ with $|u| = b.\mathrm{missing} =: M$. Let $N_{\mathrm{pop}} := |b.\mathrm{observed}| + M > 0$, and for any completion $v$ of length $M$ and cutpoint $r \in \mathrm{Fin}(k)$, define the signed CDF deviation
+\[
+  \mathrm{deviation}(v, r) := \mathrm{output}(p, w, b.\mathrm{prompt}, r) - \frac{\#\{y \in b.\mathrm{observed} \mathbin{\Vert} v : y \le r\}}{N_{\mathrm{pop}}}.
+\]
+Then when $M > 0$,
+\[
+  \mathrm{deviation}(u, r) \;=\; \frac{1}{M} \sum_{t=1}^{M} \mathrm{deviation}\bigl(\mathrm{replicate}(M, u_t),\, r\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Let $c_{\mathrm{obs}}(r) := \#\{y \in b.\mathrm{observed} : y \le r\}$. For any completion $v$ of length $M$, $\#\{y \in b.\mathrm{observed} \mathbin{\Vert} v : y \le r\} = c_{\mathrm{obs}}(r) + \sum_{t=1}^M \mathbf{1}_{v_t \le r}$. For the constant completion $\mathrm{replicate}(M, u_t)$, this count is $c_{\mathrm{obs}}(r) + M \cdot \mathbf{1}_{u_t \le r}$. Averaging over $t = 1, \dots, M$ gives
+\[
+  \frac{1}{M} \sum_{t=1}^M \left(\mathrm{output}(p, w, b.\mathrm{prompt}, r) - \frac{c_{\mathrm{obs}}(r) + M \mathbf{1}_{u_t \le r}}{N_{\mathrm{pop}}}\right)
+  = \mathrm{output}(p, w, b.\mathrm{prompt}, r) - \frac{c_{\mathrm{obs}}(r) + \sum_{t=1}^M \mathbf{1}_{u_t \le r}}{N_{\mathrm{pop}}}
+  = \mathrm{deviation}(u, r). \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(1) (\texttt{magLe}, \texttt{mixtureBound}, \texttt{robustCompletion})]
+If $M = b.\mathrm{missing} = 0$, then $u = [] = \mathrm{replicate}(0, 0)$, so $\mathrm{distance}(p, w, b, u) \le \mathrm{loss}(p, w, b)$ trivially by \texttt{constantBound}. If $M > 0$, apply the triangle inequality to Lemma~\ref{lem:barycenter} at each cutpoint $r \in \mathrm{Fin}(k)$ (\texttt{magLe}):
+\[
+  |\mathrm{deviation}(u, r)| \;\le\; \frac{1}{M} \sum_{t=1}^{M} \bigl|\mathrm{deviation}(\mathrm{replicate}(M, u_t), r)\bigr|.
+\]
+Summing over $r \in \mathrm{Fin}(k)$, dividing by $k > 0$, and interchanging the sums over $r$ and $t$ (\texttt{swapOn}, \texttt{distanceSum}, \texttt{mixtureBound}) yields
+\[
+  \mathrm{distance}(p, w, b, u)
+  \;\le\; \frac{1}{M} \sum_{t=1}^{M} \mathrm{distance}\bigl(p, w, b, \mathrm{replicate}(M, u_t)\bigr)
+  \;\le\; \max_{j \in \mathrm{Fin}(k+1)} \mathrm{distance}\bigl(p, w, b, \mathrm{replicate}(M, j)\bigr)
+  \;=\; \mathrm{loss}(p, w, b). \qedhere
+\]
+\end{proof}
+
+\subsection{Part 2: Distribution-Free Minimax Upper Bound Over $\Q$}
+
+To avoid Mathlib's `Real.exp` and `Real.log`, the upper bound runs a two-player rational online saddle-point game across $n$ synchronized group batches. Let $L_t(w, a) := \mathrm{loss}(p, w, b_{t, a}) \in [0, 1]$ be the robust nonresponse loss on round $t \in \{1, \dots, n\}$ for group $a \in \mathrm{Fin}(g)$ (noting that $L_t(w, a)$ is convex in $w \in \Delta_m$ because $|\mathrm{output}(p, w, x, r) - \tau|$ is convex in the linear map $w \mapsto \mathrm{output}(p, w, x, r)$, and $\max$ preserves convexity!).
+
+\begin{lemma}[Online Two-Player Rational Regret Budget, \texttt{certificates} and \texttt{perGroup}]\label{lem:online-budget}
+Let $\eta \in \Q$ be a small positive rational step size. There exists a deterministic online saddle-point algorithm generating router iterates $w_1, \dots, w_n \in \Delta_m$ and group-weighting iterates $q_1, \dots, q_n \in \Delta_g$ such that for any fixed router $v \in \Delta_m$, any target group $i \in \mathrm{Fin}(g)$, and any sequence of $n$ group-batches $r = (b_{t, a})_{t \le n, a \in \mathrm{Fin}(g)}$,
+\[
+  \eta \sum_{t=1}^{n} \bigl(L_t(w_t, i) - L_t(v, \cdot) \cdot q_t\bigr)
+  \;\le\; (\lfloor \log_2 m \rfloor + 1) + 2(\lfloor \log_2 g \rfloor + 1) + 54 n \eta^2.
+\]
+\end{lemma}
+
+\begin{proof}[Proof overview (\texttt{trajectory}, \texttt{certificates}, \texttt{perGroup})]
+At each step $t$, the router player updates $w_t$ using a rational polynomial-potential mirror descent step against the linearized loss vector $g_t \in [0, 1]^m$ induced by $q_t$, while the group player updates $q_t$ using a dual rational polynomial-potential ascent step against the group loss vector $(L_t(w_t, a))_{a \in \mathrm{Fin}(g)} \in [0, 1]^g$. Using elementary rational power inequalities of the form $(1 + x)^D \le 1 + Dx + (Dx)^2$ (with $D = O(n(\log m + \log g))$), the combined potential telescope produces the exact rational regret budget
+\[
+  \mathrm{budget} := (\lfloor \log_2 m \rfloor + 1) + 2(\lfloor \log_2 g \rfloor + 1) + 54 n \eta^2,
+\]
+controlling both the router's regret against $v$ and the group player's regret against the indicator $e_i$ of any worst-case group $i \in \mathrm{Fin}(g)$.
+\end{proof}
+
+\begin{lemma}[Online-to-Batch Conversion and TV Shift Transfer, \texttt{sourceUpper} and \texttt{scaledBound}]\label{lem:o2b-shift}
+Let $\bar{w}(s) := \frac{1}{n} \sum_{t=1}^n w_t$ be the Ces\`aro average of the online router iterates on dataset $s$. Then:
+\begin{enumerate}
+  \item (\texttt{scheduleStep}, \texttt{permute}, \texttt{billMean}, \texttt{sourceUpper}) Because the $ng$ draws are mutually independent, permuting the sampling schedule from group-major order $(0^n, 1^n, \dots, (g-1)^n)$ to round-major order $(0, \dots, g-1)^n$ leaves the sampling expectation $\mathrm{draw}$ invariant. By convexity of $\mathrm{loss}(p, \cdot, b)$ and the martingale-difference property of fresh draws (\texttt{fresh}, \texttt{batchBill}), the source worst-group excess risk satisfies
+  \[
+    \E_s\bigl[\mathrm{risk}_{\mathrm{src}}(p, z, \bar{w}(s))\bigr] - \mathrm{risk}_{\mathrm{src}}(p, z, v)
+    \;\le\; \frac{(\lfloor \log_2 m \rfloor + 1) + 2(\lfloor \log_2 g \rfloor + 1)}{\eta n} + 54\eta.
+  \]
+  \item (\texttt{scaledBound}) Under $\mathrm{shift}(z, \delta)$, for every router $w \in \mathrm{Router}(m)$ and every group $a \in \mathrm{Fin}(g)$, since $\mathrm{loss}(p, w, b) \in [0, 1]$,
+  \[
+    \left|\sum_{i=0}^{q-1} z.\mathrm{future}(a, i)\,\mathrm{loss}(p, w, z.\mathrm{record}(a, i)) - \sum_{i=0}^{q-1} z.\mathrm{source}(a, i)\,\mathrm{loss}(p, w, z.\mathrm{record}(a, i))\right|
+    \;\le\; \sum_{i=0}^{q-1} |z.\mathrm{future}(a, i) - z.\mathrm{source}(a, i)| \;\le\; 2\delta.
+  \]
+  Applying this to both $\bar{w}(s)$ and $v$ adds at most $4\delta$ to the worst-group excess risk!
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(2) (\texttt{tune}, \texttt{finishBound}, \texttt{populationUpper})]
+Combining Lemma~\ref{lem:o2b-shift}(1)--(2) and optimizing the rational step size $\eta$ via \texttt{tune} against $L := (\lfloor \log_2 m \rfloor + 1) + 2(\lfloor \log_2 g \rfloor + 1) \le 4(\lfloor \log_2 m \rfloor + \lfloor \log_2 g \rfloor)$ gives
+\[
+  \max\bigl\{\mathrm{testRisk}(n, p, z, A) - \mathrm{risk}(p, z, v),\, 0\bigr\}
+  \;\le\; 4\delta + O\!\left(\sqrt{\frac{\lfloor \log_2 m \rfloor + \lfloor \log_2 g \rfloor}{n}}\right),
+\]
+and squaring both sides (using $(a + b)^2 \le 2a^2 + 2b^2$ together with the trivial unit cap $\mathrm{risk} \in [0, 1]$ from \texttt{riskUnit} and \texttt{easy}) yields \texttt{populationUpper} with explicit constant $C = 600{,}000$:
+\[
+  \bigl(\max\{\mathrm{testRisk}(n, p, z, A) - \mathrm{risk}(p, z, v),\, 0\}\bigr)^2 \;\le\; 600{,}000 \cdot \min\!\left(1,\; \delta^2 + \frac{\lfloor \log_2 m \rfloor + \lfloor \log_2 g \rfloor}{n}\right). \qedhere
+\]
+\end{proof}
+
+\subsection{Part 3: Matching Lower Bounds on the Three-Token Autoregressive Subclass}
+
+We verify first that the canonical two-model library \texttt{pairMenu} $\in \mathrm{Library}(2, 2)$ satisfies \texttt{restricted} (\texttt{genuine}): each model has depth $3$, uses \texttt{rubric}, keeps all next-token probabilities in $[1/4, 3/4]$, and has distinct second-token probabilities after $[\mathrm{true}]$ versus $[\mathrm{false}]$ (\texttt{pairModel}). Direct computation of the $2^3 = 8$ completion paths (\texttt{pairCuts}) shows that the two models induce distinct, well-separated cumulative distribution cutpoints on $\{0, 1, 2\}$, so varying the routing weight $w_0 \in [0, 1]$ continuously sweeps an interval of cumulative probabilities!
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}(3) (\texttt{fullLower} and \texttt{groupLower})]
+Because $\mathrm{rate}(n, m, g, \delta) = \min\bigl(1,\, \delta^2 + (\lfloor \log_2 m \rfloor + \lfloor \log_2 g \rfloor)/n\bigr) \le \min(1, \delta^2) + \min(1, \lfloor \log_2 m \rfloor / n) + \min(1, \lfloor \log_2 g \rfloor / n)$, it suffices to prove three separate lower bounds matching each term up to a constant factor and pick whichever term dominates:
+\begin{enumerate}
+  \item \emph{Shift lower bound}: Construct two worlds $z_+, z_-$ with identical source distributions $z_+.\mathrm{source} = z_-.\mathrm{source}$ (so every learner has the exact same output distribution on both worlds!) but opposite future shifts of TV distance $\delta$. On $z_+$ model $0$ is optimal; on $z_-$ model $1$ is optimal, forcing excess risk $\Omega(\delta)$ on at least one world and squared excess risk $\Omega(\delta^2)$.
+  \item \emph{Menu-size lower bound}: Embed $m$ distinct restricted decoders in $\mathrm{Library}(m, 2)$ whose response profiles separate across $m$ hypotheses. Using a rational $\chi^2$ potential transfer analogous to Assouad/Le Cam over $n$ samples, no learner can identify the optimal model with excess risk below $\Omega(\min(1, \sqrt{(\log_2 m)/n}))$.
+  \item \emph{Isolated worst-group lower bound (\texttt{groupLower})}: Fix $m = 2$, $\delta = 0$, $z.\mathrm{source} = z.\mathrm{future}$, prompt $[]$, and zero missing entries. Each group $a \in \mathrm{Fin}(g)$ outputs grade $0$ or grade $2$ according to a Bernoulli law. Under hypothesis $h_a$, group $a$ is perturbed by $+\varepsilon$ while all other $g - 1$ groups remain centered. To avoid excess risk $\Omega(\varepsilon)$ on group $a$, the learner must detect which of the $g$ groups is perturbed; by rational $\chi^2$ transfer over $n$ i.i.d.\ draws per group, the $g$-way hypothesis test fails whenever $n \varepsilon^2 \lesssim \log_2 g$, yielding squared excess risk $\ge 2^{-21} \cdot \min(1, (1 + \lfloor\log_2 g\rfloor)/n)$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{Worked Numerical Illustration}
+Table~\ref{tab:worked-0032} illustrates the scaling of the minimax squared-excess rate $\mathrm{rate}(n, m, g, \delta)$ across realistic LLM demographic-auditing regimes (including the 60-group OpinionQA scale of Santurkar et al.~\cite{santurkar2023whose}).
+
+\begin{table}[htbp]
+\centering
+\caption{Minimax rate scaling across LLM auditing regimes ($m$ models, $g$ groups, $n$ records/group, TV shift $\delta$).}
+\label{tab:worked-0032}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Models $m$ & Groups $g$ & $\lfloor\log_2 m\rfloor + \lfloor\log_2 g\rfloor$ & Samples/group $n$ & Shift $\delta$ & $\mathrm{rate}(n,m,g,\delta)$ & $\sqrt{\mathrm{rate}}$ \\
+\midrule
+2 & 60 & $1 + 5 = 6$ & 100 & 0.00 & 0.0600 & 0.2449 \\
+8 & 60 & $3 + 5 = 8$ & 1{,}000 & 0.00 & 0.0080 & 0.0894 \\
+16 & 60 & $4 + 5 = 9$ & 1{,}000 & 0.05 & 0.0115 & 0.1072 \\
+64 & 60 & $6 + 5 = 11$ & 10{,}000 & 0.02 & 0.0015 & 0.0387 \\
+2 & 1{,}024 & $1 + 10 = 11$ & 1{,}000 & 0.00 & 0.0110 & 0.1049 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Observe that the minimax rate scales only \emph{logarithmically} in both the number of candidate LLMs $m$ and the number of protected demographic groups $g$, while the distribution-shift radius $\delta$ introduces an irreducible additive floor $\delta^2$ on squared excess risk regardless of how large $n$ grows.
+
+\section{Discussion, Implications, and Open Directions}\label{sec:discussion}
+
+\subsection{Practical Implications for LLM Fairness Auditing}
+Theorem~\ref{thm:main} provides three actionable theoretical principles for LLM alignment and auditing:
+\begin{itemize}
+  \item \emph{Tractable nonresponse auditing}: Because the worst-case ordinal Wasserstein-$1$ distance over $(k+1)^M$ missing-response completions is always attained at one of the $k+1$ constant completions (Theorem~\ref{thm:main}(1)), auditors can compute exact partial-identification worst-case alignment intervals in $O(k)$ time instead of solving an exponential optimization problem.
+  \item \emph{Logarithmic scaling with demographic granularity}: Expanding an audit from $g = 2$ to $g = 60$ (or even $g = 1{,}024$) demographic groups only multiplies the required per-group sample size by $O(\log g)$, confirming that fine-grained intersectional group-blind routing is statistically tractable when trained via saddle-point minimax optimization.
+  \item \emph{Shift dominance}: Once $n \gg (\log m + \log g)/\delta^2$, collecting more static benchmark responses yields diminishing returns; reducing prompt/population shift $\delta$ between audit benchmarks and live user traffic becomes the binding bottleneck.
+\end{itemize}
+
+\subsection{Open Directions}
+Natural future directions include extending the routing model from finite menus of $m$ fixed decoders to continuous parameter fine-tuning (e.g., LoRA or RLHF reward-weight spaces with covering-number complexity), incorporating adaptive/active prompt selection during auditing, and tightening the purely rational universal constants $c = 2^{-21}$ and $C = 600{,}000$ via continuous-analysis concentration inequalities.
+
+\section{Formal Verification and Audit Trail}\label{sec:verification}
+
+The complete proof is formalized in Lean~4 inside \texttt{proofs/CS-J-FAIR-0032.whole.lean} (2,644 lines, pure \texttt{Init} with zero Mathlib dependencies) and verified by the Boundless Research cloud Comparator. Table~\ref{tab:audit-0032} records the verification metadata and Lean~4 lemma mapping.
+
+\begin{table}[htbp]
+\centering
+\caption{Formal verification audit trail and Lean~4 lemma mapping for \texttt{CS-J-FAIR-0032}.}
+\label{tab:audit-0032}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Audit Field & Verified Value \\
+\midrule
+Problem ID / Track / Status & \texttt{CS-J-FAIR-0032} / \texttt{whole} / \texttt{solved} \\
+Target Declaration & \texttt{Boundless.Curated.CS\_J\_FAIR\_0032.OpenProblem} \\
+Solution Proof File & \texttt{proofs/CS-J-FAIR-0032.whole.lean} (commit \texttt{f49177a3}) \\
+Proof \& Formalization Author & Bin Huang (\texttt{@benny108}), assisted by OpenAI Codex \\
+Dependencies & Pure \texttt{Init} (zero Mathlib imports; $\Q$-arithmetic only) \\
+Cloud Comparator Run & \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52678337065}{Actions Run \#52678337065} (passed; standard axioms only) \\
+\midrule
+Paper Result & Lean~4 Declaration(s) \\
+\midrule
+Lemma~\ref{lem:barycenter} \& Theorem~\ref{thm:main}(1) & \texttt{barycenter}, \texttt{magLe}, \texttt{mixtureBound}, \texttt{robustCompletion} \\
+Lemma~\ref{lem:online-budget} (Online Regret) & \texttt{trajectory}, \texttt{certificates}, \texttt{budget}, \texttt{perGroup} \\
+Lemma~\ref{lem:o2b-shift} (O2B \& Shift) & \texttt{scheduleStep}, \texttt{permute}, \texttt{billMean}, \texttt{sourceUpper}, \texttt{scaledBound} \\
+Theorem~\ref{thm:main}(2) (Upper Bound) & \texttt{tune}, \texttt{finishBound}, \texttt{populationUpper} \\
+Theorem~\ref{thm:main}(3) (Lower Bounds) & \texttt{pairMenu}, \texttt{genuine}, \texttt{fullLower}, \texttt{groupLower}, \texttt{BR.solution} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Acknowledgments.}
+We thank Bin Huang (\texttt{@benny108}) for contributing both the Lean~4 problem formalization and the complete machine-checked proof of \texttt{CS-J-FAIR-0032}. No external problem sponsor is registered for this problem. Verification and report compilation were performed by Boundless Research (\texttt{boundlessresearchteam@gmail.com}).
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
