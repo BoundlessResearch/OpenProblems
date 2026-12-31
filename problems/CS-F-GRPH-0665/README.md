@@ -18,4 +18,4 @@ From the source abstract (arXiv:2212.12317):
 ## Sources
 
 - Carl Feghali, Felicia Lucke, Daniël Paulusma, and Bernard Ries, "Matching Cuts in Graphs of High Girth and H-Free Graphs", [arXiv:2212.12317](https://arxiv.org/abs/2212.12317), Nov 2023, Section 4, Open Problem 1.
-- George Eagling-Vose, Barnaby Martin, Daniël Paulusma, and Siani Smith, "Matching Cut and Its Relatives for Subgraph-Free Graphs", [arXiv:2502.07769](https://arxiv.org/abs/2502.07769), Feb 2025.
+- George Eagling-Vose, Barnaby Martin, Daniël Paulusma, and Siani Smith, "Complexity Framework For Forbidden Subgraphs V: Beyond Simple Graphs", [arXiv:2502.07769](https://arxiv.org/abs/2502.07769), Feb 2025.
