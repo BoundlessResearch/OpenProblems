@@ -1,7 +1,7 @@
 /-!
 Open Problem DB1056 (`arXiv:1906.09226v4`, PODS 2019 / JACM 2021, Section 4.1 & Conclusions):
 Is `SAT-DNF` complete for the relation class `rNL` (and consequently `#DNF` complete for
-`SpanL`) under polynomial-time witness-equality reductions (`W_R(x) = W_{SAT-DNF}(f(x))`)?
+`SpanL`) under polynomial-time parsimonious reductions (`|W_R(x)| = |W_{SAT-DNF}(f(x))|`)?
 
 Primary Source:
 - Marcelo Arenas, Luis Alberto Croquevielle, Rajesh Jayaram, and Cristian Riveros,
@@ -310,17 +310,23 @@ def SatDNFRel (inp w : List Bool) : Prop :=
     w.length = φ.numVars ∧
     evalDNF φ w = true
 
-/-- Witness-equality reduction (`arXiv:1906.09226v4`, `cde.tex` l.12):
-    `W_R(x) = W_S(f(x))` for all `x`, via a polynomial-time computable function `f ∈ FP`. -/
-def WitnessEqReduces (R S : List Bool → List Bool → Prop) : Prop :=
-  ∃ f : List Bool → List Bool, InFP f ∧ ∀ x w : List Bool, R x w ↔ S (f x) w
+/-- Polynomial-time parsimonious reduction (`|W_R(x)| = |W_S(f(x))|` for all `x`):
+    there exists `f ∈ FP` such that for every input `x`, there is a bijection between
+    the witness set `{ w | R x w }` and `{ w | S (f x) w }`. -/
+def ParsimoniousReduces (R S : List Bool → List Bool → Prop) : Prop :=
+  ∃ f : List Bool → List Bool, InFP f ∧
+    ∀ x : List Bool,
+      ∃ (toFun : { w : List Bool // R x w } → { w : List Bool // S (f x) w })
+        (invFun : { w : List Bool // S (f x) w } → { w : List Bool // R x w }),
+        (∀ a, invFun (toFun a) = a) ∧ (∀ b, toFun (invFun b) = b)
 
 /--
 Open Problem DB1056 (`arXiv:1906.09226v4`, Section 4.1 & Section 6):
-Is `SAT-DNF` complete for `rNL` under polynomial-time witness-equality reductions?
+Is `SAT-DNF` complete for `rNL` (equivalently `#DNF` complete for `SpanL`) under
+polynomial-time parsimonious reductions (`|W_R(x)| = |W_{SAT-DNF}(f(x))|`)?
 -/
 def DB1056_DNFCompleteForRNL : Prop :=
-  ∀ R : List Bool → List Bool → Prop, InRNL R → WitnessEqReduces R SatDNFRel
+  ∀ R : List Bool → List Bool → Prop, InRNL R → ParsimoniousReduces R SatDNFRel
 
 -- =========================================================================
 -- Non-Vacuity & Exactness Sanity Checks
