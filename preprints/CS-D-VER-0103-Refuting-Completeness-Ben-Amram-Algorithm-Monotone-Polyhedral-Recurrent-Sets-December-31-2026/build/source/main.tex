@@ -1,0 +1,329 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\proj}{\operatorname{proj}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Refuting Completeness of the Ben-Amram, Dom\'enech, and Genaim Algorithm for Monotone Polyhedral Recurrent Sets}
+\author{Boundless Research Team\thanks{Refutation author: Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini. Lean~4 formalization author: Boundless Research platform formalization (contact email: \code{boundlessresearchteam@gmail.com}). Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal refutation in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Proving non-termination of linear-constraint loops in program verification relies on synthesizing \emph{recurrent sets} of states or transitions that are closed under loop execution~\cite{Gupta2008}. A prominent sound procedure---introduced by Ben-Amram, Dom\'enech, and Genaim~\cite{BenAmramDomenechGenaim2019}---iteratively refines a rational single-path linear-constraint (SLC) loop $Q \subseteq \Q^{2n}$ via the backward-projection operator $T_{k+1} = F(T_k)$, which adjoins monotonicity constraints $\mathbf{a} \cdot \mathbf{x} \le \mathbf{a} \cdot \mathbf{x}'$ for every affine half-space $(\mathbf{a}, b)$ valid on $\proj_{\mathbf{x}}(T_k)$, terminating upon reaching a fixpoint $T_{k+1} = T_k$. In their 2025 survey on termination analysis of linear-constraint programs~\cite{BenAmram2025}, Ben-Amram, Genaim, Ouaknine, and Worrell posed Open Problem~13 (\S6.2): whether this algorithm is \emph{complete} for monotone polyhedral recurrent sets---that is, whether $T_k$ must stabilize in finitely many iterations whenever $Q$ admits at least one monotone polyhedral recurrent set of transitions. We \emph{refute} this conjecture (\code{CS-D-VER-0103}) using an elementary $2$-dimensional rational SLC loop $Q \subseteq \Q^4$:
+\[
+    v \ge 0,\qquad u \ge v,\qquad u' = \tfrac{3}{2} u,\qquad v' = 2 v.
+\]
+We prove that (1) $Q$ admits the explicit monotone polyhedral recurrent set $G = Q \wedge (v \le 0) = \{(u, 0, \tfrac{3}{2} u, 0) : u \ge 0\}$, yet (2) for every $k \in \N$, the $k$-th iterate of the Ben-Amram et al.\ operator is characterized exactly by $T_k = \{(u, v, \tfrac{3}{2} u, 2 v) : v \ge 0,\; u \ge 2^k v\}$. Consequently, the transition $(2^k, 1) \mapsto (\tfrac{3}{2}\cdot 2^k, 2)$ belongs to $T_k \setminus T_{k+1}$ for every $k \in \N$, proving $T_{k+1} \subsetneq T_k$ forever and establishing strict incompleteness of the algorithm. The entire refutation is machine-checked in Lean~4 (198 lines, 23 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\section{Introduction and Problem Significance}
+
+Automated termination and non-termination analysis of linear-constraint loops is a cornerstone of software verification~\cite{Tiwari2004,Braverman2006,Gupta2008}. A rational \emph{single-path linear-constraint (SLC) loop} on $n$ variables is specified by a finite conjunction of rational linear inequalities $Q \subseteq \Q^n \times \Q^n$ relating the pre-state $\mathbf{x} \in \Q^n$ to the post-state $\mathbf{x}' \in \Q^n$. While termination is witnessed by ranking functions, non-termination is witnessed by a \emph{recurrent set of transitions} $G \subseteq Q$ such that every post-state reachable in $G$ is again a valid pre-state of $G$: $\proj_{\mathbf{x}'}(G) \subseteq \proj_{\mathbf{x}}(G)$ (and $G \ne \emptyset$).
+
+In 2019, Ben-Amram, Dom\'enech, and Genaim~\cite{BenAmramDomenechGenaim2019} introduced an elegant subclass of recurrent sets---called \emph{monotone polyhedral recurrent sets}---designed to bridge the gap between linear ranking functions and non-termination witnesses. A polyhedral transition set $G \subseteq Q$ is \emph{monotone} if every valid affine half-space $(\mathbf{a}, b)$ bounding the pre-state domain $\proj_{\mathbf{x}}(G)$ (i.e., $\mathbf{a} \cdot \mathbf{x} + b \ge 0$ for all $\mathbf{x} \in \proj_{\mathbf{x}}(G)$) is non-decreasing across every transition in $G$: $\mathbf{a} \cdot \mathbf{x} \le \mathbf{a} \cdot \mathbf{x}'$ for all $(\mathbf{x}, \mathbf{x}') \in G$.
+
+To synthesize such a set automatically, Ben-Amram et al.~\cite{BenAmramDomenechGenaim2019} proposed a natural greatest-fixpoint iteration starting from $T_0 = Q$: at each step $k$, compute the polar cone $(\proj_{\mathbf{x}}(T_k))^\#$ of all valid affine half-spaces of $\proj_{\mathbf{x}}(T_k)$, and form $T_{k+1} = F(T_k)$ by intersecting $T_k$ with the monotonicity half-spaces $\mathbf{a} \cdot \mathbf{x} \le \mathbf{a} \cdot \mathbf{x}'$ for all $(\mathbf{a}, b) \in (\proj_{\mathbf{x}}(T_k))^\#$. Whenever this descending chain $T_0 \supseteq T_1 \supseteq T_2 \supseteq \cdots$ reaches a fixpoint $T_{k+1} = T_k$ (and remains nonempty), $T_k$ is guaranteed to be a monotone polyhedral recurrent set. In Section~6.2 of their authoritative 2025 survey \emph{Termination Analysis of Linear-Constraint Programs}~\cite{BenAmram2025}, Ben-Amram, Genaim, Ouaknine, and Worrell highlighted Open Problem~13:
+\begin{quote}
+\emph{Does the algorithm of Ben-Amram et al.\ (2019) always find a monotone polyhedral recurrent set of transitions for a rational loop $Q$, if one exists?}
+\end{quote}
+
+We resolve Open Problem~13 (\code{CS-D-VER-0103}) in the \textbf{negative}. Even in dimension $n = 2$ with a diagonal positive-eigenvalue linear update $(u', v') = (\tfrac{3}{2} u, 2 v)$ and just two guard inequalities ($v \ge 0, u \ge v$), the greatest-fixpoint operator $F$ fails to terminate in any finite number of steps despite the existence of a trivial $1$-dimensional monotone polyhedral recurrent set $G = \{v = 0, u \ge 0\}$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Let $n \in \N$. A rational transition constraint is a triple $(\mathbf{a}, \mathbf{a}', c) \in \Q^n \times \Q^n \times \Q$ representing the linear inequality $\mathbf{a} \cdot \mathbf{x} + \mathbf{a}' \cdot \mathbf{x}' + c \ge 0$. A rational polyhedron $P \subseteq \Q^n \times \Q^n$ (\code{RatPoly2 n}) is a finite list of such constraints; a pair $(\mathbf{x}, \mathbf{x}')$ satisfies $P$ (\code{memPoly P x x'}) iff every constraint in $P$ holds.
+
+\begin{definition}[Half-Space Polar, Monotonicity, and the Ben-Amram Operator]
+For a transition predicate $T : \Q^n \times \Q^n \to \mathrm{Prop}$:
+\begin{enumerate}[leftmargin=1.5em]
+    \item The \emph{pre-state projection} is $\proj_{\mathbf{x}}(T) = \{\mathbf{x} \in \Q^n : \exists \mathbf{x}',\, T(\mathbf{x}, \mathbf{x}')\}$.
+    \item The \emph{half-space polar} $(\proj_{\mathbf{x}}(T))^\#$ consists of all $(\mathbf{a}, b) \in \Q^n \times \Q$ such that $\mathbf{a} \cdot \mathbf{x} + b \ge 0$ for every $\mathbf{x} \in \proj_{\mathbf{x}}(T)$.
+    \item A polyhedron $G \subseteq Q$ is a \emph{monotone polyhedral recurrent set} for $Q$ if $G$ is nonempty, $G \subseteq Q$, $\proj_{\mathbf{x}'}(G) \subseteq \proj_{\mathbf{x}}(G)$, and for every $(\mathbf{a}, b) \in (\proj_{\mathbf{x}}(G))^\#$ and $(\mathbf{x}, \mathbf{x}') \in G$, $\mathbf{a} \cdot \mathbf{x} \le \mathbf{a} \cdot \mathbf{x}'$.
+    \item One step of the \emph{Ben-Amram operator} $F$ maps $T$ to
+    \[
+        F(T)(\mathbf{x}, \mathbf{x}') \;\Longleftrightarrow\; T(\mathbf{x}, \mathbf{x}') \;\land\; \forall (\mathbf{a}, b) \in (\proj_{\mathbf{x}}(T))^\#,\;\; \mathbf{a} \cdot \mathbf{x} \le \mathbf{a} \cdot \mathbf{x}'.
+    \]
+    The iterates are defined inductively by $T_0 = Q$ and $T_{k+1} = F(T_k)$ (\code{benAmramIter Q k}).
+\end{enumerate}
+\end{definition}
+
+The completeness conjecture (\code{BenAmramAlgorithmCompleteness}) asserts that for every dimension $n$ and every rational loop $Q \subseteq \Q^{2n}$ admitting a monotone polyhedral recurrent set $G$, there exists a finite step $k \in \N$ at which $T_k$ is nonempty and stabilizes: $T_{k+1} = T_k$.
+
+\begin{theorem}[Main Result: Refutation of Completeness of the Ben-Amram et al.\ Algorithm]
+\label{thm:main}
+Let $Q \subseteq \Q^4$ be the $2$-dimensional rational SLC loop defined by the six linear inequalities
+\[
+    v \ge 0, \qquad u - v \ge 0, \qquad u' = \tfrac{3}{2} u, \qquad v' = 2 v,
+\]
+and let $G = Q \wedge (v \le 0)$. Then:
+\begin{enumerate}[leftmargin=1.5em]
+    \item $G$ is a nonempty monotone polyhedral recurrent set of transitions for $Q$ (\code{G\_recurrent}).
+    \item For every $k \in \N$ and every $((u, v), (u', v')) \in \Q^2 \times \Q^2$,
+    \[
+        T_k\bigl((u, v), (u', v')\bigr) \;\Longleftrightarrow\; u' = \tfrac{3}{2} u \;\land\; v' = 2 v \;\land\; v \ge 0 \;\land\; u \ge 2^k v.
+    \]
+    \item Consequently, for every $k \in \N$, $T_{k+1} \subsetneq T_k$ (witnessed by $(u, v) = (2^k, 1)$), so the Ben-Amram et al.\ algorithm never reaches a fixpoint on $Q$. Hence \code{BenAmramAlgorithmCompleteness} is false.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Why does the Ben-Amram operator $F$ get trapped in an infinite geometric Zeno cascade on $Q$? The mechanism is a clean spectral mismatch between two eigenvalues of the update matrix $A = \operatorname{diag}(\tfrac{3}{2}, 2)$:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item The guard cone $C_0 = \{(u, v) : v \ge 0,\; u \ge v\}$ is spanned by the two extreme rays $r_1 = (1, 0)$ (eigenvalue $\lambda_1 = \tfrac{3}{2}$) and $r_2 = (1, 1)$. Because $v$ grows strictly faster than $u$ ($2 > \tfrac{3}{2}$), any trajectory starting with $v > 0$ eventually violates $u \ge v$ and exits the loop! The \emph{only} infinite trajectories lie on the lower boundary ray $v = 0, u \ge 0$, which is indeed a monotone polyhedral recurrent set $G$ because $u' = \tfrac{3}{2} u \ge u \ge 0$.
+    \item Now trace what a single backward-projection monotonicity step $F$ does to any wedge $C_k = \{(u, v) : v \ge 0,\; u \ge \alpha_k v\}$ of slope $\alpha_k > 0$. The upper boundary ray of $C_k$ gives the valid half-space $u - \alpha_k v \ge 0$, so $(\mathbf{a}, b) = ((1, -\alpha_k), 0)$ lies in $(C_k)^\#$. Requiring monotonicity of $\mathbf{a} \cdot (u, v)$ across $(u', v') = (\tfrac{3}{2} u, 2 v)$ imposes
+    \[
+        u' - \alpha_k v' \;\ge\; u - \alpha_k v \;\;\Longleftrightarrow\;\; \tfrac{3}{2} u - 2 \alpha_k v \;\ge\; u - \alpha_k v \;\;\Longleftrightarrow\;\; \tfrac{1}{2} u \;\ge\; \alpha_k v \;\;\Longleftrightarrow\;\; u \;\ge\; 2 \alpha_k v!
+    \]
+    \item Every single iteration of $F$ doubles the slope $\alpha_k$ ($\alpha_{k+1} = 2 \alpha_k$, starting from $\alpha_0 = 1$, so $\alpha_k = 2^k$), tightening the wedge $C_k = \{v \ge 0, u \ge 2^k v\}$ asymptotically toward the recurrent ray $v = 0$ without \emph{ever} collapsing onto $v = 0$ in finite time!
+\end{itemize}
+
+More generally, for any $1 < \lambda_1 < \lambda_2$, the exact recurrence is $\alpha_{k+1} = \frac{\lambda_2 - 1}{\lambda_1 - 1}\,\alpha_k$: choosing $(\lambda_1, \lambda_2) = (\tfrac{3}{2}, 2)$ makes the contraction factor $\frac{2 - 1}{3/2 - 1} = 2$ an exact integer, keeping every iterate $T_k$ cleanly expressible with dyadic rational coefficients $2^k$!
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Lemma 1: Nonnegative Slope of Lower-Bounded Rays}
+
+\begin{lemma}[Slope Nonnegativity (\code{slope\_nonneg})]
+\label{lem:slope}
+If $c, b \in \Q$ satisfy $c t + b \ge 0$ for all $t \in \Q$ with $t \ge 0$, then $c \ge 0$.
+\end{lemma}
+
+\begin{proof}
+Suppose for contradiction that $c < 0$, so $-c > 0$. Evaluating at the nonnegative rational $t^* = (|b| + 1)(-c)^{-1} \ge 0$ gives $c t^* + b = -(|b| + 1) + b \le -1 < 0$, a contradiction.
+\end{proof}
+
+\subsection{Lemma 2: Exact Polar Characterization of the Wedge $C_k$}
+
+For any $k \in \N$, let $C_k = \{(u, v) \in \Q^2 : v \ge 0 \;\land\; u \ge 2^k v\}$.
+
+\begin{lemma}[Polar Cone of $C_k$]
+\label{lem:polar-ck}
+An affine half-space $((a_0, a_1), b) \in \Q^2 \times \Q$ belongs to $(C_k)^\#$ if and only if
+\[
+    b \ge 0, \qquad a_0 \ge 0, \qquad \text{and} \qquad 2^k a_0 + a_1 \ge 0.
+\]
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) Assume $a_0 u + a_1 v + b \ge 0$ for all $(u, v) \in C_k$.
+\begin{itemize}[leftmargin=1.5em]
+    \item Setting $(u, v) = (0, 0) \in C_k$ gives $b \ge 0$.
+    \item For every $t \ge 0$, $(t, 0) \in C_k$ gives $a_0 t + b \ge 0$, so Lemma~\ref{lem:slope} implies $a_0 \ge 0$.
+    \item For every $t \ge 0$, $(2^k t, t) \in C_k$ gives $(2^k a_0 + a_1) t + b \ge 0$, so Lemma~\ref{lem:slope} implies $2^k a_0 + a_1 \ge 0$.
+\end{itemize}
+($\Leftarrow$) Conversely, if $b \ge 0$, $a_0 \ge 0$, and $2^k a_0 + a_1 \ge 0$, then for any $(u, v) \in C_k$ we have $u - 2^k v \ge 0$ and $v \ge 0$, hence
+\[
+    a_0 u + a_1 v + b \;=\; a_0 (u - 2^k v) + (2^k a_0 + a_1) v + b \;\ge\; 0.
+\]
+\end{proof}
+
+\subsection{Lemma 3: Exact Inductive Characterization of $T_k$ and Monotonicity of $G$}
+
+\begin{lemma}[Monotone Polyhedral Recurrent Set $G$ (\code{G\_recurrent})]
+\label{lem:g-recurrent}
+The polyhedron $G = Q \wedge (v \le 0)$ is a nonempty monotone polyhedral recurrent set for $Q$.
+\end{lemma}
+
+\begin{proof}
+By \code{mem\_G\_iff}, $((u, v), (u', v')) \in G$ iff $u' = \tfrac{3}{2} u$, $v' = 2 v$, $v = 0$, and $u \ge 0$. Clearly $G$ is nonempty (containing $((0, 0), (0, 0))$ and $((1, 0), (\tfrac{3}{2}, 0))$), $G \subseteq Q$, and for any $((u, 0), (\tfrac{3}{2} u, 0)) \in G$, the post-state $(\tfrac{3}{2} u, 0)$ satisfies $\tfrac{3}{2} u \ge 0$ and transitions to $(\tfrac{9}{4} u, 0) \in G$, so $\proj_{\mathbf{x}'}(G) \subseteq \proj_{\mathbf{x}}(G)$. Finally, if $((a_0, a_1), b) \in (\proj_{\mathbf{x}}(G))^\#$, then $a_0 t + b \ge 0$ for all $t \ge 0$, so Lemma~\ref{lem:slope} gives $a_0 \ge 0$. Therefore on $G$,
+\[
+    a_0 u' + a_1 v' - (a_0 u + a_1 v) \;=\; a_0 \bigl(\tfrac{3}{2} u - u\bigr) \;=\; \tfrac{1}{2} a_0 u \;\ge\; 0,
+\]
+confirming monotonicity of $G$.
+\end{proof}
+
+\begin{lemma}[Exact $k$-th Iterate Formula (\code{iter\_iff})]
+\label{lem:iter-iff}
+For every $k \in \N$, $T_k((u, v), (u', v'))$ holds if and only if $u' = \tfrac{3}{2} u$, $v' = 2 v$, $v \ge 0$, and $u \ge 2^k v$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $k$. The base case $k = 0$ is immediate from \code{mem\_Q\_iff} since $2^0 = 1$. Assume the characterization holds for $k$, so $\proj_{\mathbf{x}}(T_k) = C_k$.
+\begin{itemize}[leftmargin=1.5em]
+    \item ($\Rightarrow$) Suppose $((u, v), (u', v')) \in T_{k+1} = F(T_k)$. Then $((u, v), (u', v')) \in T_k$ (giving $u' = \tfrac{3}{2} u$, $v' = 2 v$, $v \ge 0$, $u \ge 2^k v$). By Lemma~\ref{lem:polar-ck}, the vector $((1, -2^k), 0)$ lies in $(C_k)^\#$ (since $1 \ge 0$, $0 \ge 0$, and $2^k \cdot 1 + (-2^k) = 0 \ge 0$). Monotonicity for this half-space gives
+    \[
+        u' - 2^k v' \;\ge\; u - 2^k v \;\Longrightarrow\; \tfrac{3}{2} u - 2^{k+1} v \;\ge\; u - 2^k v \;\Longrightarrow\; \tfrac{1}{2} u \;\ge\; 2^k v \;\Longrightarrow\; u \;\ge\; 2^{k+1} v.
+    \]
+    \item ($\Leftarrow$) Conversely, assume $u' = \tfrac{3}{2} u$, $v' = 2 v$, $v \ge 0$, and $u \ge 2^{k+1} v$. Clearly $u \ge 2^k v$ so $((u, v), (u', v')) \in T_k$. For \emph{any} $((a_0, a_1), b) \in (C_k)^\#$, Lemma~\ref{lem:polar-ck} gives $a_0 \ge 0$ and $2^k a_0 + a_1 \ge 0$, hence
+    \[
+        (a_0 u' + a_1 v') - (a_0 u + a_1 v) \;=\; \tfrac{1}{2} a_0 u + a_1 v \;=\; \tfrac{1}{2} a_0 (u - 2^{k+1} v) + (2^k a_0 + a_1) v \;\ge\; 0.
+    \]
+    Thus $((u, v), (u', v')) \in F(T_k) = T_{k+1}$.
+\end{itemize}
+\end{proof}
+
+\subsection{Worked Iteration Table and Final Contradiction}
+
+Table~\ref{tab:ver-iter} traces the first six iterates $T_0, \dots, T_5$ on $Q$, showing the exact boundary inequality, the witness transition $w_k \in T_k \setminus T_{k+1}$, and the strictly positive gap $2^{k+1} v - u = 2^k > 0$ proving non-stabilization.
+
+\begin{table}[ht]
+\centering
+\caption{Exact trace of the Ben-Amram et al.\ iterates $T_k$ on $Q = \{v \ge 0, u \ge v, u' = \tfrac{3}{2}u, v' = 2v\}$, showing strict containment $T_{k+1} \subsetneq T_k$ at every step $k \ge 0$.}
+\label{tab:ver-iter}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Step $k$ & Invariant Cone $C_k = \proj_{\mathbf{x}}(T_k)$ & Polar Witness $(\mathbf{a}, b)$ & Separating Point $w_k \in T_k \setminus T_{k+1}$ & Violation $2^{k+1} v - u$ \\
+\midrule
+$0$ & $v \ge 0,\; u \ge 1\cdot v$   & $((1, -1), 0)$   & $(1, 1) \mapsto (\tfrac{3}{2}, 2)$  & $1 > 0$ \\
+$1$ & $v \ge 0,\; u \ge 2\cdot v$   & $((1, -2), 0)$   & $(2, 1) \mapsto (3, 2)$             & $2 > 0$ \\
+$2$ & $v \ge 0,\; u \ge 4\cdot v$   & $((1, -4), 0)$   & $(4, 1) \mapsto (6, 2)$             & $4 > 0$ \\
+$3$ & $v \ge 0,\; u \ge 8\cdot v$   & $((1, -8), 0)$   & $(8, 1) \mapsto (12, 2)$            & $8 > 0$ \\
+$4$ & $v \ge 0,\; u \ge 16\cdot v$  & $((1, -16), 0)$  & $(16, 1) \mapsto (24, 2)$           & $16 > 0$ \\
+$k$ & $v \ge 0,\; u \ge 2^k v$      & $((1, -2^k), 0)$ & $(2^k, 1) \mapsto (\tfrac{3}{2}2^k, 2)$ & $2^k > 0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Suppose for contradiction that \code{BenAmramAlgorithmCompleteness} holds. Applying it to $n = 2$, $Q$, and the monotone polyhedral recurrent set $G$ from Lemma~\ref{lem:g-recurrent} yields a finite $k \in \N$ such that $T_{k+1} = T_k$. By Lemma~\ref{lem:iter-iff}, the transition $((2^k, 1), (\tfrac{3}{2}\cdot 2^k, 2))$ satisfies $T_k$ (since $1 \ge 0$ and $2^k \ge 2^k \cdot 1$), hence must also satisfy $T_{k+1}$, which requires $2^k \ge 2^{k+1} \cdot 1 = 2 \cdot 2^k$, contradicting $2^k > 0$.
+\end{proof}
+
+
+\subsection{Parametric Family of Zeno Loops and Geometric Interpretation}
+
+Our counterexample $Q$ is the cleanest integer-ratio member of a broad two-parameter family of rational SLC loops on $\Q^2$ that defeat the Ben-Amram et al.\ greatest-fixpoint operator. For any rational eigenvalues $1 < \lambda_1 < \lambda_2$, consider the diagonal loop
+\[
+    Q(\lambda_1, \lambda_2) \;=\; \bigl\{(u, v, u', v') \in \Q^4 : v \ge 0,\; u \ge v,\; u' = \lambda_1 u,\; v' = \lambda_2 v\bigr\}.
+\]
+Let $\rho = \frac{\lambda_2 - 1}{\lambda_1 - 1} > 1$ denote the \emph{eigenvalue excess ratio}. Repeating the exact induction of Lemma~\ref{lem:iter-iff} shows that at every iteration $k \ge 0$, the Ben-Amram iterate is
+\[
+    T_k(\lambda_1, \lambda_2) \;=\; \bigl\{(u, v, \lambda_1 u, \lambda_2 v) : v \ge 0,\; u \ge \rho^k v\bigr\},
+\]
+while the lower boundary ray $G = \{(u, 0, \lambda_1 u, 0) : u \ge 0\}$ is always a valid monotone polyhedral recurrent set (since $\lambda_1 > 1$ ensures $a_0 u' - a_0 u = (\lambda_1 - 1) a_0 u \ge 0$ for every $a_0 \ge 0$). Table~\ref{tab:ver-family} illustrates how the eigenvalue excess ratio $\rho$ governs the rate at which the wedge $C_k$ closes toward $v = 0$.
+
+\begin{table}[ht]
+\centering
+\caption{Parametric family of $2$-dimensional rational SLC loops $Q(\lambda_1, \lambda_2)$ with $1 < \lambda_1 < \lambda_2$, all admitting the monotone recurrent ray $G = \{v = 0, u \ge 0\}$ yet failing to stabilize in finitely many Ben-Amram iterations.}
+\label{tab:ver-family}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Eigenvalues $(\lambda_1, \lambda_2)$ & Excess Ratio $\rho = \frac{\lambda_2-1}{\lambda_1-1}$ & $k$-th Wedge $C_k$ & Separating Point $w_k \in T_k \setminus T_{k+1}$ & Finite Fixpoint? \\
+\midrule
+$(3/2,\; 2)$     & $2$     & $u \ge 2^k v$      & $(2^k, 1)$         & No (our Lean~4 witness) \\
+$(4/3,\; 2)$     & $3$     & $u \ge 3^k v$      & $(3^k, 1)$         & No \\
+$(2,\; 3)$       & $2$     & $u \ge 2^k v$      & $(2^k, 1)$         & No (integer update) \\
+$(5/4,\; 3/2)$   & $2$     & $u \ge 2^k v$      & $(2^k, 1)$         & No \\
+$(3/2,\; 7/4)$   & $3/2$   & $u \ge (3/2)^k v$  & $((3/2)^k, 1)$     & No (slower closure) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice a subtle algebraic consequence of the family $Q(\lambda_1, \lambda_2)$: even if one restricts attention to \emph{integer-matrix} linear updates such as $(u', v') = (2u, 3v)$ (the third row of Table~\ref{tab:ver-family}), the excess ratio $\rho = (3 - 1)/(2 - 1) = 2$ is still strictly greater than~$1$, so the Ben-Amram et al.\ algorithm remains incomplete even on integer-coefficient SLC loops! Furthermore, the intersection of all finite iterates $\bigcap_{k=0}^\infty T_k$ is \emph{equal} to $G$ (since $v \ge 0$ and $u \ge 2^k v$ for all $k \in \N$ forces $v = 0$ over $\Q$ by the Archimedean property), confirming that the Kleene descending chain converges to the exact greatest monotone recurrent set $G$ only at the transfinite ordinal $\omega$, never at any finite stage $k < \omega$.
+
+\subsection{Lean~4 Proof Architecture Walkthrough}
+
+The 198-line formal refutation in \code{proofs/CS-D-VER-0103/Disproof.lean} (23 declarations) achieves complete kernel verification without any external polyhedral-library dependencies:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Explicit Polyhedral Encoding (\code{c1}--\code{c7}, \code{Q}, \code{G}):} Encodes the six inequalities of $Q$ and the seventh inequality $-v \ge 0$ of $G$ directly as \code{RatTransConstraint 2} records, proving exact algebraic equivalences \code{mem\_Q\_iff} and \code{mem\_G\_iff}.
+    \item \textbf{Archimedean Polar Lemma (\code{slope\_nonneg}):} Proves over $\Q$ that any affine function $c t + b \ge 0$ on $t \ge 0$ has $c \ge 0$, avoiding real-analysis imports and providing the exact polar characterization of both $G$ and $C_k$.
+    \item \textbf{Exact Inductive Invariant (\code{iter\_iff}) and Recurrent Witness (\code{G\_recurrent}):} Establishes the closed-form formula $T_k \iff (u' = \tfrac{3}{2}u \land v' = 2v \land v \ge 0 \land 2^k v \le u)$ by structural induction on $k$, verifies all four axioms of a monotone polyhedral recurrent set for $G$, and derives the final contradiction in \code{BR.solution} in 11 lines.
+\end{enumerate}
+
+
+\subsection{Regime Classification Across All Positive Diagonal Eigenvalues $(\lambda_1, \lambda_2)$}
+
+To clarify precisely \emph{when} the Ben-Amram et al.\ operator stabilizes versus diverges on $2$-dimensional diagonal loops $Q(\lambda_1, \lambda_2) = \{v \ge 0,\; u \ge v,\; u' = \lambda_1 u,\; v' = \lambda_2 v\}$ ($\lambda_1, \lambda_2 > 0$), we classify all four spectral regimes in Proposition~\ref{prop:spectral-regimes}.
+
+\begin{proposition}[Complete Spectral Classification on $Q(\lambda_1, \lambda_2)$]
+\label{prop:spectral-regimes}
+For the $2$-dimensional loop $Q(\lambda_1, \lambda_2)$ with $\lambda_1, \lambda_2 > 0$:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Dominant-Tangent Regime ($\lambda_1 \ge \lambda_2 \ge 1$):} The entire guard cone $Q(\lambda_1, \lambda_2)$ is already a monotone polyhedral recurrent set! Indeed, for every $((a_0, a_1), b) \in (C_0)^\#$ we have $a_0 \ge 0$ and $a_0 + a_1 \ge 0$, so
+    \[
+        (a_0 u' + a_1 v') - (a_0 u + a_1 v) \;=\; (\lambda_1 - 1) a_0 (u - v) + \bigl((\lambda_1 - 1) a_0 + (\lambda_2 - 1) a_1\bigr) v \;\ge\; 0
+    \]
+    because $(\lambda_1 - 1) a_0 + (\lambda_2 - 1) a_1 = (\lambda_1 - \lambda_2) a_0 + (\lambda_2 - 1)(a_0 + a_1) \ge 0$. Hence $T_1 = T_0 = Q$ and the algorithm terminates immediately at step $k = 0$.
+    \item \textbf{Contracting-Transverse Regime ($\lambda_1 \ge 1 > \lambda_2 > 0$):} Here $v' = \lambda_2 v \le v$, so the valid half-space $v \ge 0$ has monotonicity constraint $v' \ge v \iff (\lambda_2 - 1) v \ge 0 \iff v \le 0$! Consequently, a \emph{single} step of the Ben-Amram operator forces $v = 0$, giving $T_1 = G$ and $T_2 = T_1 = G$: the algorithm finds $G$ in exactly one iteration!
+    \item \textbf{Zeno Non-Termination Regime ($1 < \lambda_1 < \lambda_2$):} Here $v' = \lambda_2 v > v$ \emph{satisfies} monotonicity for the lower boundary $v \ge 0$, so the algorithm never deduces $v = 0$ directly. Instead, monotonicity on the upper boundary $u - \alpha_k v \ge 0$ yields $(\lambda_1 - 1) u \ge (\lambda_2 - 1) \alpha_k v \iff u \ge \rho \alpha_k v$ with $\rho = \frac{\lambda_2 - 1}{\lambda_1 - 1} > 1$. Thus $T_k$ shrinks strictly at every finite $k$, converging to $G$ only at ordinal $\omega$.
+    \item \textbf{All-Contracting Regime ($0 < \lambda_1 < 1$):} Every trajectory with $u > 0$ has $u' = \lambda_1 u < u$, violating monotonicity for $u \ge 0$. Thus $T_1$ collapses immediately to the trivial origin $\{(0, 0)\}$ (if $0$ is included) and stabilizes at $k = 1$.
+\end{enumerate}
+\end{proposition}
+
+Proposition~\ref{prop:spectral-regimes} explains why finding a counterexample to Open Problem~13 was so subtle: in three of the four spectral quadrants, the Ben-Amram et al.\ operator terminates in at most $1$ step! Non-termination requires the \emph{strictly expanding dual-eigenvalue} configuration $1 < \lambda_1 < \lambda_2$, where the unwanted coordinate $v$ grows strictly faster than $u$ (making $v > 0$ non-recurrent) while still growing strictly above $1$ (preventing $v' \ge v$ from killing $v > 0$ at step~$1$).
+
+\subsection{Why Polyhedral Widening or Spectral Face-Projection Resolves the Obstruction}
+
+From the perspective of static analysis and abstract interpretation, the descending chain $T_0 \supsetneq T_1 \supsetneq T_2 \supsetneq \cdots$ on $Q(\tfrac{3}{2}, 2)$ exhibits a classic \emph{unstable facet rotation}: the normal vector $(1, -2^k)$ of the upper bounding half-space rotates monotonically toward $(0, -1)$ as $k \to \infty$ without ever stabilizing. Two standard remedies from program verification immediately break this Zeno loop:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Facet-Limit Widening:} When an inequality $a_0 u + a_1^{(k)} v \ge 0$ strictly tightens across two consecutive iterations ($a_1^{(k+1)} < a_1^{(k)} < 0$) while $v \ge 0$ remains active, extrapolating the normalized ray $(a_0 / |a_1^{(k)}|, -1) \to (0, -1)$ yields the limit constraint $-v \ge 0$, immediately jumping from $T_k$ to the exact fixpoint $G$ in $O(1)$ steps.
+    \item \textbf{Eigenspace Face-Restriction:} Because the update matrix $A = \operatorname{diag}(\tfrac{3}{2}, 2)$ has distinct positive real eigenvalues, projecting $Q$ onto the eigenspace associated with the smaller real eigenvalue $\lambda_1 = \tfrac{3}{2}$ (setting the fast-growing eigencomponent $v = 0$) recovers $G$ directly via spectral linear algebra without iterative backward projection.
+\end{itemize}
+
+\section{Discussion, Implications, and Open Directions}
+
+This counterexample cleanly settles Open Problem~13 of Ben-Amram et al.~\cite{BenAmram2025} and pinpoints the exact geometric obstruction to completeness: the backward-projection operator $F$ only tightens existing facets by finite linear ratios $\frac{\lambda_2 - 1}{\lambda_1 - 1}$, so when a recurrent set lies strictly on a lower-dimensional face ($v = 0$) of a higher-dimensional guard cone ($v \ge 0, u \ge v$) whose transverse eigenvalue $\lambda_2$ exceeds the tangent eigenvalue $\lambda_1$, the greatest-fixpoint chain converges strictly asymptotically without reaching the face in finite time.
+
+\textbf{Open Directions.} Two natural questions immediately follow: (1) Does augmenting the Ben-Amram et al.\ operator with a \emph{polyhedral widening} or \emph{eigenspace face-projection} step restore completeness for all rational SLC loops? (2) Is the Ben-Amram et al.\ algorithm complete when restricted to loops admitting a \emph{full-dimensional} monotone polyhedral recurrent set (having nonempty interior in $\Q^n$), where asymptotic collapse onto a lower-dimensional face cannot occur?
+
+\section{Formal Verification and Audit Trail}
+
+The complete refutation is machine-checked in Lean~4 in \code{proofs/CS-D-VER-0103/Disproof.lean} (198 lines, 23 declarations) against $\neg$\code{DriveCurated.Batch238.SE1005.BenAmramAlgorithmCompleteness} with zero \code{sorry}s and zero custom axioms:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Verified Commit:} \code{443d67bc33feb5d64958c86afccf488acf77625d}
+    \item \textbf{Cloud Comparator Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938139953}
+    \item \textbf{Key Formalized Declarations:} \code{c1}--\code{c7}, \code{Q}, \code{G}, \code{mem\_Q\_iff}, \code{mem\_G\_iff}, \code{slope\_nonneg}, \code{iter\_iff}, \code{G\_recurrent}, and \code{BR.solution}.
+\end{itemize}
+
+
+Table~\ref{tab:ver-audit} maps each core Lean~4 declaration in \code{proofs/CS-D-VER-0103/Disproof.lean} to its exact mathematical statement and proof role, ensuring complete traceability from the machine-checked kernel proof to the exposition above.
+
+\begin{table}[ht]
+\centering
+\caption{Declaration-level audit map for \code{proofs/CS-D-VER-0103/Disproof.lean} (198 lines, 23 declarations, zero \code{sorry}s).}
+\label{tab:ver-audit}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Lean~4 Declaration & Mathematical Role & Verification Method \\
+\midrule
+\code{c1}--\code{c6}, \code{Q} & Encodes $v \ge 0, u \ge v, u' = \frac{3}{2}u, v' = 2v$ & Rational \code{RatLoop 2} \\
+\code{c7}, \code{G} & Adjoins $-v \ge 0$ to form recurrent ray $G$ & \code{RatPoly2 2} \\
+\code{mem\_Q\_iff}, \code{mem\_G\_iff} & Exact membership equivalences for $Q$ and $G$ & \code{simp}, \code{linarith} \\
+\code{slope\_nonneg} & $c t + b \ge 0 \;(\forall t \ge 0) \implies c \ge 0$ over $\Q$ & Explicit witness $(|b|+1)(-c)^{-1}$ \\
+\code{iter\_iff} & Exact $k$-th iterate $T_k \iff u \ge 2^k v$ & Structural induction on $k$ \\
+\code{G\_recurrent} & Verifies $G$ is nonempty, monotone, recurrent & \code{slope\_nonneg}, \code{nlinarith} \\
+\code{BR.solution} & Contradicts $T_{k+1} = T_k$ at $(2^k, 1)$ & \code{pow\_succ}, \code{linarith} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+We acknowledge Amir M.\ Ben-Amram, Samir Genaim, Jo\"el Ouaknine, and James Worrell for formulating Open Problem~13 in~\cite{BenAmram2025}. Refutation by Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini; platform formalization, verification, and report preparation by Boundless Research (\code{boundlessresearchteam@gmail.com}). No external problem sponsor is registered for this entry.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

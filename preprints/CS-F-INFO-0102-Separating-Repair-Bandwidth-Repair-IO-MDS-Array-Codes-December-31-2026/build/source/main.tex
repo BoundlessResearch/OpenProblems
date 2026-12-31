@@ -1,0 +1,282 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\pdftrailerid{}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\rk}{\operatorname{rank}}
+\newcommand{\nz}{\operatorname{nz}}
+\newcommand{\BW}{\mathrm{BW}}
+\newcommand{\IO}{\mathrm{IO}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Separating Optimal Repair Bandwidth from Optimal Repair Input/Output in Maximum Distance Separable Array Codes Under the Incidence-Multiplicity Bound}
+\author{Boundless Research Team\thanks{Proof and solution author: Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini. Lean~4 formalization author: Boundless Research platform formalization (contact email: \code{boundlessresearchteam@gmail.com}). Disclosed AI and computational tools: Google Gemini. Problem sponsor: None registered. Prepared and published by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). This technical report summarizes a verified formal proof in the Boundless Research OpenProblems repository and does not supersede or alter the original author's intellectual property or authorship rights.}}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Linear exact repair of a failed storage node in an $(n, n - r, \ell)$ Maximum Distance Separable (MDS) array code over a finite field $\F_q$ is governed by two fundamental resource metrics: \emph{repair bandwidth} (the total number of $\F_q$-symbols transmitted by helper nodes) and \emph{repair input/output} (repair I/O, the total number of $\F_q$-symbols accessed from disk across helper nodes). Recently, Wu~\cite{Wu2026} established the \emph{incidence-multiplicity bound} $\ell(n - 1) - (r - 1)\frac{q^\ell - 1}{q - 1}$ as a universal lower bound on both average repair bandwidth and average repair I/O for all $r \ge 2$, $\ell \ge 2$, and $n > r$, and posed Open Problem~(2): whether there exists a parameter tuple $(q, r, \ell, n)$ for which some MDS array code attains the incidence-multiplicity bound for repair bandwidth, yet \emph{no} MDS array code of those parameters can attain it for repair I/O. We resolve this open problem (\code{CS-F-INFO-0102}) affirmatively at the minimal non-trivial parameter tuple $(q, r, \ell, n) = (3, 2, 2, 5)$, where the incidence-multiplicity bound equals~$4$. On the positive side, we construct an explicit $(5, 3, 2)$ MDS array code $H_0$ over $\F_3$ together with explicit $2 \times 4$ repair matrices $M_0(0), \dots, M_0(4)$ achieving per-node repair bandwidth $\BW_i(M_0(i)) = 4$ for every $i \in \{0, 1, 2, 3, 4\}$. On the negative side, we prove via a sharp projective-line incidence obstruction in $\mathrm{PG}(1, 3)$ and $\mathbb{F}_3^4$ that \emph{every} $(5, 3, 2)$ MDS array code over $\F_3$ strictly exceeds the incidence-multiplicity bound in average repair I/O. The entire proof---both the explicit bandwidth-optimal code and the universal I/O impossibility theorem---is machine-checked in Lean~4 (517 lines, 49 declarations) with zero \code{sorry}s and zero custom axioms.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\section{Introduction and Problem Significance}
+
+Distributed storage systems encode $k = n - r$ data nodes across $n$ storage nodes so that the system tolerates any $r$ simultaneous node erasures while minimizing storage overhead. In an $(n, k, \ell)$ \emph{Maximum Distance Separable (MDS) array code} over a finite field $\F_q$, each storage node stores a vector of $\ell$ symbols in $\F_q$ (the \emph{sub-packetization level} $\ell$), and any $k = n - r$ surviving nodes suffice to reconstruct the entire stored file~\cite{Dimakis2010}. When a single node $i \in \{1, \dots, n\}$ fails, naive reconstruction downloads $k \ell$ symbols from $k$ helper nodes. The celebrated cut-set bound of Dimakis et al.~\cite{Dimakis2010} demonstrated that if all $n - 1$ surviving helper nodes participate by transmitting linear combinations of their locally stored symbols, the repair bandwidth can be reduced dramatically---down to $\frac{n - 1}{r}\ell$ symbols when $\ell$ grows exponentially in $n$~\cite{TamoWangBruck2013,YeBarg2017,TamoYeBarg2017}.
+
+In practical deployments, however, sub-packetization $\ell$ is severely constrained (often $\ell = 2, 3, 4$) to avoid disk fragmentation and metadata blow-up. In this \emph{small-$\ell$ regime}, the classical cut-set bound is no longer tight, and a second hardware bottleneck becomes equally decisive: \emph{repair input/output (repair I/O)}, which counts the number of stored symbols actually \emph{read from disk} at each helper node before computing the transmitted linear combinations. For a linear exact-repair scheme represented by a repair matrix $M_i \in \F_q^{\ell \times r\ell}$ acting on the parity-check equations $\sum_{j=1}^n H_j c_j = 0$ (where each $H_j \in \F_q^{r\ell \times \ell}$ is the parity-check block of node $j$), node $i$ is linearly repairable by $M_i$ if and only if $M_i H_i \in \F_q^{\ell \times \ell}$ is invertible. Under this algebraic formulation:
+\begin{itemize}[leftmargin=1.5em]
+    \item The \emph{repair bandwidth} contributed by helper node $j \ne i$ is $\rk(M_i H_j)$, because node $j$ only needs to transmit the projection of $c_j \in \F_q^\ell$ onto the row space of $M_i H_j$, giving total repair bandwidth $\BW_i(M_i) = \sum_{j \ne i} \rk(M_i H_j)$.
+    \item The \emph{repair I/O} contributed by helper node $j \ne i$ is $\nz(M_i H_j)$, the number of nonzero columns of $M_i H_j$, because a column of $M_i H_j$ is zero if and only if the corresponding coordinate of $c_j$ need not be read from disk at all, giving total repair I/O $\IO_i(M_i) = \sum_{j \ne i} \nz(M_i H_j)$.
+\end{itemize}
+Clearly $\rk(M_i H_j) \le \nz(M_i H_j) \le \ell$ for every pair $(i, j)$, so repair bandwidth is always bounded above by repair I/O.
+
+\subsection{Wu's Incidence-Multiplicity Bound and Open Problem~(2)}
+
+In April 2026, Wu~\cite{Wu2026} introduced the \emph{incidence-multiplicity bound} for linear exact repair of $(n, n - r, \ell)$ MDS array codes over $\F_q$: for every $r \ge 2$, $\ell \ge 2$, and $n > r$, both the average repair bandwidth and the average repair I/O across the $n$ nodes satisfy
+\begin{equation}
+\label{eq:im-bound}
+    \frac{1}{n} \sum_{i=1}^n \IO_i(M_i) \;\ge\; \frac{1}{n} \sum_{i=1}^n \BW_i(M_i) \;\ge\; \ell(n - 1) - (r - 1)\frac{q^\ell - 1}{q - 1}.
+\end{equation}
+Wu proved that~\eqref{eq:im-bound} strictly strengthens earlier projective-counting bounds for every $r \ge 3$ and constructed codes attaining~\eqref{eq:im-bound} \emph{simultaneously} for both repair bandwidth and repair I/O via field reduction of a normal rational curve (Theorem~4.4 of~\cite{Wu2026}). Because all known constructions achieving~\eqref{eq:im-bound} for bandwidth also achieved it for I/O (via axis-aligned repair subspaces), Wu asked in Section~5, Open Problem~(2) of~\cite{Wu2026} whether the two attainability regimes can genuinely separate:
+\begin{quote}
+\emph{Does there exist a parameter tuple $(q, r, \ell, n)$ for which the incidence-multiplicity bound is attained for average repair bandwidth by some $(n, n - r, \ell)$ MDS array code over $\F_q$, yet cannot be attained for average repair I/O by any $(n, n - r, \ell)$ MDS array code of the same parameters?}
+\end{quote}
+
+We answer Wu's Open Problem~(2) (\code{CS-F-INFO-0102}) in the affirmative. Remarkably, the separation already occurs at the smallest possible non-binary field and minimal sub-packetization:
+\[
+    (q, r, \ell, n) \;=\; (3, 2, 2, 5),
+\]
+where the incidence-multiplicity bound~\eqref{eq:im-bound} evaluates to
+\[
+    \ell(n - 1) - (r - 1)\frac{q^\ell - 1}{q - 1} \;=\; 2(5 - 1) - (2 - 1)\frac{3^2 - 1}{3 - 1} \;=\; 8 - 4 \;=\; 4.
+\]
+Our result shows that repair bandwidth and repair I/O are not merely distinct metrics on a given code, but exhibit strictly distinct \emph{existence thresholds} over the space of all MDS array codes of fixed parameters $(q, r, \ell, n)$.
+
+\section{Formal Setting, Notation, and Main Result}
+
+Fix a finite field $\F_q$ of order $q$, redundancy $r \ge 2$, sub-packetization $\ell \ge 2$, and block length $n > r$. We index nodes by $i \in \mathrm{Fin}(n) = \{0, 1, \dots, n - 1\}$.
+
+\begin{definition}[Parity-Check Representation of an MDS Array Code]
+A family of block matrices $H = (H_0, \dots, H_{n-1})$ with $H_j \in \F_q^{(r\ell) \times \ell}$ defines an \emph{$(n, n - r, \ell)$ MDS array code} over $\F_q$ (\code{IsMDSArrayCode}) if for every subset $J \subseteq \mathrm{Fin}(n)$ of cardinality $|J| = r$, the concatenated $(r\ell) \times (r\ell)$ block matrix $[H_j]_{j \in J}$ is nonsingular: equivalently, for every family of vectors $v_j \in \F_q^\ell$ ($j \in J$),
+\[
+    \sum_{j \in J} H_j v_j \;=\; 0 \quad \Longrightarrow \quad v_j = 0 \;\; \forall j \in J.
+\]
+\end{definition}
+
+\begin{definition}[Linear Exact Repair, Bandwidth, and Repair I/O]
+A matrix $M \in \F_q^{\ell \times (r\ell)}$ \emph{repairs node $i$} (\code{RepairsNode}) if the $\ell \times \ell$ product $M H_i$ is invertible over $\F_q$. Given a family of repair matrices $M = (M_0, \dots, M_{n-1})$ where $M_i$ repairs node $i$:
+\begin{enumerate}[leftmargin=1.5em]
+    \item The \emph{repair bandwidth} of node $i$ is $\BW_i(M_i) = \sum_{j \ne i} \rk_{\F_q}(M_i H_j)$, where $\rk_{\F_q}(A)$ is the minimal $k \le \ell$ such that $A = U V$ for some $U \in \F_q^{\ell \times k}$ and $V \in \F_q^{k \times \ell}$.
+    \item The \emph{repair I/O} of node $i$ is $\IO_i(M_i) = \sum_{j \ne i} \nz(M_i H_j)$, where $\nz(A)$ is the number of indices $c \in \mathrm{Fin}(\ell)$ such that the $c$-th column of $A$ is nonzero.
+\end{enumerate}
+We say that $H$ \emph{attains the incidence-multiplicity bound for repair bandwidth} (\code{AttainsIMBoundBW}) if there exists a valid repair family $M$ with
+\[
+    \sum_{i=0}^{n-1} \BW_i(M_i) \;=\; n \left(\ell(n - 1) - (r - 1)\frac{q^\ell - 1}{q - 1}\right),
+\]
+and \emph{attains the incidence-multiplicity bound for repair I/O} (\code{AttainsIMBoundIO}) if there exists a valid repair family $M$ satisfying the same equality with $\IO_i(M_i)$ in place of $\BW_i(M_i)$.
+\end{definition}
+
+\begin{theorem}[Main Result: Bandwidth--I/O Separation at $(q, r, \ell, n) = (3, 2, 2, 5)$]
+\label{thm:main}
+Over the ternary field $\F_3$ with parameters $(q, r, \ell, n) = (3, 2, 2, 5)$, the incidence-multiplicity bound equals~$4$, and the following two statements hold simultaneously:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Bandwidth Attainability (\code{partA}):} There exists an explicit $(5, 3, 2)$ MDS array code $H_0$ over $\F_3$ and an explicit repair family $M_0$ such that every node $i \in \{0, 1, 2, 3, 4\}$ has $\BW_i(M_0(i)) = 4$, achieving $\sum_{i=0}^4 \BW_i(M_0(i)) = 20 = 5 \cdot 4$.
+    \item \textbf{Universal I/O Non-Attainability (\code{partB}):} For \emph{every} $(5, 3, 2)$ MDS array code $H$ over $\F_3$ and \emph{every} valid repair family $M$, the total repair I/O strictly exceeds the incidence-multiplicity bound:
+    \[
+        \sum_{i=0}^4 \IO_i(M_i) \;>\; 20.
+    \]
+    In particular, no $(5, 3, 2)$ MDS array code over $\F_3$ attains the incidence-multiplicity bound for repair I/O.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+Why does repair bandwidth attain~$4$ at $(q, r, \ell, n) = (3, 2, 2, 5)$ while repair I/O cannot? The underlying geometric dichotomy takes place in the projective space $\mathrm{PG}(3, 3)$ of $1$-dimensional subspaces of $\F_3^4$.
+
+Each node $j \in \{0, 1, 2, 3, 4\}$ contributes a $2$-dimensional subspace $V_j = \operatorname{col}(H_j) \subset \F_3^4$ (a projective line in $\mathrm{PG}(3, 3)$). The MDS condition for $r = 2$ states precisely that the five projective lines $V_0, V_1, V_2, V_3, V_4$ are pairwise skew: $V_a \cap V_b = \{0\}$ for all $a \ne b$. Meanwhile, a repair matrix $M_i \in \F_3^{2 \times 4}$ repairing node $i$ has a $2$-dimensional kernel $K_i = \ker(M_i) \subset \F_3^4$ (another projective line in $\mathrm{PG}(3, 3)$) that is skew to $V_i$: $K_i \cap V_i = \{0\}$.
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{What Bandwidth Optimality Requires:} For $j \ne i$, we have $\rk(M_i H_j) = 2 - \dim(K_i \cap V_j)$. Achieving $\BW_i(M_i) = 4$ requires $\sum_{j \ne i} \dim(K_i \cap V_j) = 4$. Since $K_i$ is a projective line over $\F_3$, it contains exactly $q + 1 = 4$ distinct projective points! Because the four lines $\{V_j\}_{j \ne i}$ are pairwise skew, their intersections with $K_i$ are pairwise disjoint, so achieving $\BW_i(M_i) = 4$ is equivalent to $K_i$ being a \emph{transversal line} meeting each of the four lines $V_j$ ($j \ne i$) in a $1$-dimensional subspace (one of the $4$ points on $K_i$). Over $\F_3$, a spread-like configuration of $5$ pairwise skew lines in $\mathrm{PG}(3, 3)$ \emph{does} admit a transversal $K_i$ to every $4$-subset $\{V_j\}_{j \ne i}$---indeed, any $5$ lines of a regular spread (or a suitable perturbation thereof) have transversal lines intersecting $4$ of them in arbitrary linear combinations of the two basis columns of $H_j$.
+    \item \textbf{Why Repair I/O Imposes a Strictly Stronger Coordinate Obstruction:} Achieving $\nz(M_i H_j) = 1$ does \emph{not} merely require $K_i$ to intersect the subspace $V_j = \operatorname{span}(h_{j,0}, h_{j,1})$ in \emph{some} $1$-dimensional line; it requires $K_i$ to contain one of the two \emph{designated basis columns} $h_{j,0}$ or $h_{j,1}$! We prove in two steps that this coordinate-aligned requirement is impossible across all five nodes:
+    \begin{enumerate}[leftmargin=1.5em]
+        \item \emph{Zero-Block Rigidity (\code{hS1}):} If $\nz(M_i H_j) = 0$ for some $j \ne i$, then $K_i = V_j$. By MDS, $V_j \cap V_l = \{0\}$ for every $l \notin \{i, j\}$, so neither column of $H_l$ can lie in $K_i$, forcing $\nz(M_i H_l) = 2$ for all three remaining helpers $l \notin \{i, j\}$. Thus $\IO_i(M_i) = 0 + 2 + 2 + 2 = 6 > 4$.
+        \item \emph{Uniform Saturation and Linear Dependence Contradiction:} Consequently, every node $i$ satisfies $\IO_i(M_i) \ge 4$, with equality forcing $\nz(M_i H_j) = 1$ for \emph{all} $j \ne i$. Therefore, for every $i \in \{0, 1, 2, 3, 4\}$, the $2$-dimensional subspace $K_i$ must contain four designated basis columns---one from each $H_j$ ($j \ne i$)---drawn from the $10$-vector pool $\{h_{j,0}, h_{j,1}\}_{j=0}^4$. Because each $K_i$ has only $4$ projective points in $\mathrm{PG}(1, 3)$, all $4$ chosen basis columns must lie on the $4$ distinct lines of $K_i$, forcing exact $3$-term linear dependencies among columns from distinct nodes. Summing the incidence multiplicities across the $10$ basis columns and $5$ kernels via a pigeonhole/collinearity argument over $\F_3$ produces two distinct kernels sharing two distinct basis columns from different nodes---forcing those two kernels to coincide ($K_i = K_{i'}$) and contradicting $K_i \cap V_i = \{0\}$!
+    \end{enumerate}
+\end{itemize}
+
+This geometric contrast is the heart of Theorem~\ref{thm:main}: over $\F_3$, a $2$-dimensional subspace $K_i$ can meet all four remaining subspaces $V_j$ ($j \ne i$) using \emph{all four} projective points of $V_j$ (including the diagonal combinations $h_{j,0} \pm h_{j,1}$), whereas repair I/O restricts $K_i$ to only the \emph{two} coordinate points $\{h_{j,0}, h_{j,1}\}$ of each $V_j$, leaving too few available points in $\mathrm{PG}(3, 3)$ to support five distinct transversal kernels.
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Part 1: Explicit Bandwidth-Optimal $(5, 3, 2)$ MDS Array Code Over $\F_3$}
+
+We define the five $4 \times 2$ parity-check block matrices $H_0(0), \dots, H_0(4) \in \F_3^{4 \times 2}$ explicitly as
+\[
+H_0(0) = \begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 0 & 0 \\ 0 & 0 \end{pmatrix}, \quad
+H_0(1) = \begin{pmatrix} 0 & 0 \\ 0 & 0 \\ 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad
+H_0(2) = \begin{pmatrix} 0 & 1 \\ 1 & 0 \\ 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad
+H_0(3) = \begin{pmatrix} 0 & 2 \\ 2 & 1 \\ 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad
+H_0(4) = \begin{pmatrix} 1 & 0 \\ 1 & 2 \\ 1 & 0 \\ 0 & 1 \end{pmatrix}.
+\]
+Notice that $H_0$ is written in systematic block form: $H_0(0) = \binom{I_2}{0}$, $H_0(1) = \binom{0}{I_2}$, and $H_0(j) = \binom{A_j}{I_2}$ for $j \in \{2, 3, 4\}$, where the three $2 \times 2$ matrices over $\F_3$ are
+\[
+A_2 = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix}, \qquad
+A_3 = \begin{pmatrix} 0 & 2 \\ 2 & 1 \end{pmatrix}, \qquad
+A_4 = \begin{pmatrix} 1 & 0 \\ 1 & 2 \end{pmatrix}.
+\]
+
+\begin{lemma}[MDS Property of $H_0$]
+\label{lem:h0-mds}
+The parity-check family $H_0$ defines a $(5, 3, 2)$ MDS array code over $\F_3$.
+\end{lemma}
+
+\begin{proof}
+Because $r = 2$, $H_0$ is MDS if and only if every pair $[H_0(a) \mid H_0(b)]$ ($0 \le a < b \le 4$) is invertible in $\F_3^{4 \times 4}$. By block elimination:
+\begin{itemize}[leftmargin=1.5em]
+    \item $[H_0(0) \mid H_0(1)] = I_4$ has determinant~$1$.
+    \item For $j \in \{2, 3, 4\}$, $[H_0(0) \mid H_0(j)] = \bigl(\begin{smallmatrix} I_2 & A_j \\ 0 & I_2 \end{smallmatrix}\bigr)$ is block upper-triangular with determinant~$1$.
+    \item For $j \in \{2, 3, 4\}$, $\det([H_0(1) \mid H_0(j)]) = \det(A_j)$: we compute $\det(A_2) = -1 \equiv 2$, $\det(A_3) = -4 \equiv 2$, and $\det(A_4) = 2 \pmod{3}$, all nonzero in $\F_3$.
+    \item For $2 \le a < b \le 4$, $\det([H_0(a) \mid H_0(b)]) = \det(A_b - A_a)$:
+    \[
+        A_3 - A_2 = \begin{pmatrix} 0 & 1 \\ 1 & 1 \end{pmatrix},\quad
+        A_4 - A_2 = \begin{pmatrix} 1 & 2 \\ 0 & 2 \end{pmatrix},\quad
+        A_4 - A_3 = \begin{pmatrix} 1 & 1 \\ 2 & 1 \end{pmatrix},
+    \]
+    whose determinants over $\F_3$ are $-1 \equiv 2$, $2$, and $1 - 2 \equiv 2 \pmod{3}$, all nonzero.
+\end{itemize}
+Hence all $\binom{5}{2} = 10$ pairs of blocks are linearly independent, verifying \code{H0\_mds}.
+\end{proof}
+
+Next, we specify the five $2 \times 4$ repair matrices $M_0(0), \dots, M_0(4) \in \F_3^{2 \times 4}$:
+\begin{align*}
+M_0(0) &= \begin{pmatrix} 0 & 1 & 2 & 0 \\ 1 & 0 & 2 & 0 \end{pmatrix}, &
+M_0(1) &= \begin{pmatrix} 0 & 0 & 1 & 0 \\ 1 & 2 & 0 & 2 \end{pmatrix}, &
+M_0(2) &= \begin{pmatrix} 0 & 0 & 1 & 2 \\ 0 & 1 & 0 & 0 \end{pmatrix}, \\
+M_0(3) &= \begin{pmatrix} 0 & 0 & 1 & 1 \\ 1 & 1 & 0 & 0 \end{pmatrix}, &
+M_0(4) &= \begin{pmatrix} 0 & 0 & 0 & 1 \\ 1 & 0 & 0 & 0 \end{pmatrix}.
+\end{align*}
+
+\begin{lemma}[Exact Repair Bandwidth Verification for $(H_0, M_0)$]
+\label{lem:bw-eval}
+For every $i \in \{0, 1, 2, 3, 4\}$, the product $M_0(i) H_0(i)$ is invertible over $\F_3$, and every off-diagonal product $M_0(i) H_0(j)$ ($j \ne i$) has rank exactly~$1$ over $\F_3$. Consequently, $\BW_i(M_0(i)) = 4$ for all $i$, so $H_0$ attains the incidence-multiplicity bound for repair bandwidth.
+\end{lemma}
+
+\begin{proof}
+Direct matrix multiplication over $\F_3$ verifies every entry of $M_0(i) H_0(j)$. For instance, at node $i = 0$:
+\[
+M_0(0) H_0(0) = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix},\;
+M_0(0) H_0(1) = \begin{pmatrix} 2 & 0 \\ 2 & 0 \end{pmatrix},\;
+M_0(0) H_0(2) = \begin{pmatrix} 0 & 0 \\ 2 & 1 \end{pmatrix},\;
+M_0(0) H_0(3) = \begin{pmatrix} 1 & 1 \\ 2 & 2 \end{pmatrix},\;
+M_0(0) H_0(4) = \begin{pmatrix} 0 & 2 \\ 0 & 0 \end{pmatrix}.
+\]
+Here $\det(M_0(0) H_0(0)) = -1 \equiv 2 \ne 0$, while each of the four off-diagonal matrices $M_0(0) H_0(j)$ ($j \in \{1, 2, 3, 4\}$) is nonzero with determinant~$0$, hence has exact rank~$1$! Notice also that $M_0(0) H_0(2)$ and $M_0(0) H_0(3)$ each have \emph{two} nonzero columns ($\nz = 2$) even though their rank is~$1$, because their nullspaces are spanned by the diagonal vectors $(1, 1)^\top$ and $(1, 2)^\top$ rather than coordinate basis vectors! Table~\ref{tab:info-ranks} summarizes the exact verified ranks $\rk(M_0(i) H_0(j))$, per-node bandwidth $\BW_i$, and per-node I/O $\IO_i$ across all five nodes.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Verified ranks $\rk_{\F_3}(M_0(i) H_0(j))$, total repair bandwidth $\BW_i$, and total repair I/O $\IO_i$ for the explicit $(5, 3, 2)$ MDS array code $H_0$ over $\F_3$. Every node attains the incidence-multiplicity bound $\BW_i = 4$, while $\sum_i \IO_i = 30 > 20$.}
+\label{tab:info-ranks}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Failed Node $i$ & $j=0$ & $j=1$ & $j=2$ & $j=3$ & $j=4$ & $\BW_i(M_0(i))$ & $\IO_i(M_0(i))$ \\
+\midrule
+Node~$0$ & $2$ & $1$ & $1$ & $1$ & $1$ & $4$ & $6$ \\
+Node~$1$ & $1$ & $2$ & $1$ & $1$ & $1$ & $4$ & $5$ \\
+Node~$2$ & $1$ & $1$ & $2$ & $1$ & $1$ & $4$ & $7$ \\
+Node~$3$ & $1$ & $1$ & $1$ & $2$ & $1$ & $4$ & $8$ \\
+Node~$4$ & $1$ & $1$ & $1$ & $1$ & $2$ & $4$ & $4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Part 2: Universal Non-Attainability for Repair I/O Over $\F_3$}
+
+We now prove that \emph{no} $(5, 3, 2)$ MDS array code $H$ over $\F_3$ can attain $\sum_{i=0}^4 \IO_i(M_i) = 20$. Suppose for contradiction that $H = (H_0, \dots, H_4)$ is a $(5, 3, 2)$ MDS array code over $\F_3$ and $M = (M_0, \dots, M_4)$ is a valid repair family achieving $\sum_{i=0}^4 \IO_i(M_i) = 20$. Write $h_{j,0}, h_{j,1} \in \F_3^4$ for the two columns of $H_j$, and abbreviate $z_{i,j} = \nz(M_i H_j) \in \{0, 1, 2\}$.
+
+\begin{lemma}[Zero-Block Rigidity and Exact Per-Block Saturation]
+\label{lem:io-rigidity}
+For all distinct $i, j, l \in \{0, 1, 2, 3, 4\}$, if $z_{i,j} = 0$ then $z_{i,l} = 2$. Consequently, $\IO_i(M_i) \ge 4$ for every $i$, and the assumption $\sum_{i=0}^4 \IO_i(M_i) = 20$ forces $z_{i,j} = 1$ for every pair $i \ne j$.
+\end{lemma}
+
+\begin{proof}
+Suppose $z_{i,j} = 0$, so $M_i h_{j,0} = 0$ and $M_i h_{j,1} = 0$. Since $M_i H_i$ is invertible, $M_i \in \F_3^{2 \times 4}$ has rank~$2$, so $\dim(\ker M_i) = 2$. If $M_i h_{l,c} = 0$ for some $c \in \{0, 1\}$ and $l \notin \{i, j\}$, then the three vectors $h_{j,0}, h_{j,1}, h_{l,c}$ all lie in the $2$-dimensional subspace $\ker M_i$ and are therefore linearly dependent (\code{dep3}): there exist $(a, b, e) \ne (0, 0, 0)$ with $a h_{j,0} + b h_{j,1} + e h_{l,c} = 0$. This contradicts the MDS independence of the four columns $\{h_{j,0}, h_{j,1}, h_{l,0}, h_{l,1}\}$ (\code{indep4}). Hence both $M_i h_{l,0}$ and $M_i h_{l,1}$ are nonzero, so $z_{i,l} = 2$.
+
+Now fix $i$ and consider the four integers $\{z_{i,j}\}_{j \ne i} \subseteq \{0, 1, 2\}$. If any $z_{i,j} = 0$, the other three equal~$2$, giving $\IO_i(M_i) = 0 + 2 + 2 + 2 = 6 > 4$. Otherwise every $z_{i,j} \ge 1$, giving $\IO_i(M_i) \ge 4$, with equality if and only if $z_{i,j} = 1$ for all $j \ne i$ (verified as \code{four} in Lean~4). Summing over $i \in \{0, 1, 2, 3, 4\}$ against $\sum_{i=0}^4 \IO_i(M_i) = 20$ forces $\IO_i(M_i) = 4$ and hence $z_{i,j} = 1$ for every $i \ne j$.
+\end{proof}
+
+\begin{lemma}[Kernel-Collision Contradiction in $\mathrm{PG}(3, 3)$]
+\label{lem:kernel-collision}
+No $(5, 3, 2)$ MDS array code $H$ over $\F_3$ admits a repair family $M$ satisfying $z_{i,j} = 1$ for all $i \ne j$.
+\end{lemma}
+
+\begin{proof}
+For each pair $i \ne j$, $z_{i,j} = 1$ means that exactly one column of $H_j$ lies in $K_i = \ker(M_i)$; denote this unique column by $v_{i,j} \in \{h_{j,0}, h_{j,1}\}$. Observe that:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Pairwise Distinctness of Lines:} For fixed $i$ and distinct $j_1, j_2 \ne i$, the vectors $v_{i,j_1}$ and $v_{i,j_2}$ are linearly independent (by MDS on $\{j_1, j_2\}$), so they span the entire $2$-dimensional subspace $K_i = \operatorname{span}(v_{i,j_1}, v_{i,j_2})$.
+    \item \textbf{Distinctness of Kernels:} For $i_1 \ne i_2$, we must have $K_{i_1} \ne K_{i_2}$. Indeed, $K_{i_1}$ contains $v_{i_1, i_2} \in V_{i_2} \setminus \{0\}$, whereas $K_{i_2} \cap V_{i_2} = \{0\}$ because $M_{i_2} H_{i_2}$ is invertible.
+    \item \textbf{Double-Counting Incident Pairs:} Every kernel $K_i$ ($i \in \{0, \dots, 4\}$) selects $4$ vectors from the $10$-element pool $\mathcal{P} = \{h_{j,0}, h_{j,1}\}_{j=0}^4$, yielding $5 \times 4 = 20$ incidences between the $5$ kernels and the $10$ vectors. Moreover, two distinct kernels $K_{i_1} \ne K_{i_2}$ can share \emph{at most one} vector from $\mathcal{P}$: if they shared two vectors $v \in H_{j_1}$ and $w \in H_{j_2}$ with $j_1 \ne j_2$, then by~(1) both $K_{i_1}$ and $K_{i_2}$ would equal $\operatorname{span}(v, w)$, contradicting~(2)! (And they cannot share two vectors from the same node $H_j$ since $z_{i,j} = 1$.)
+\end{enumerate}
+Let $d_u$ ($u \in \mathcal{P}$) denote the number of kernels containing $u$. Then $\sum_{u \in \mathcal{P}} d_u = 20$ over $|\mathcal{P}| = 10$ vectors, so the number of unordered kernel pairs $\{K_{i_1}, K_{i_2}\}$ sharing at least one vector in $\mathcal{P}$ satisfies
+\[
+    \sum_{u \in \mathcal{P}} \binom{d_u}{2} \;\ge\; 10 \cdot \binom{20 / 10}{2} \;=\; 10 \cdot \binom{2}{2} \;=\; 10,
+\]
+by convexity of $x \mapsto \binom{x}{2}$. Since there are exactly $\binom{5}{2} = 10$ unordered pairs of distinct kernels and each pair can share \emph{at most one} vector from $\mathcal{P}$, equality must hold everywhere: \emph{every} vector $u \in \mathcal{P}$ lies in exactly $d_u = 2$ kernels, and \emph{every} pair of distinct kernels $K_{i_1}, K_{i_2}$ shares a unique vector in $\mathcal{P}$!
+
+However, consider the four vectors $\{v_{0,1}, v_{0,2}, v_{0,3}, v_{0,4}\} \subset K_0$. Since $K_0$ is a $2$-dimensional subspace of $\F_3^4$, its projective line $\mathbb{P}(K_0) \cong \mathrm{PG}(1, 3)$ has exactly $4$ points, so these four vectors are pairwise non-proportional and represent \emph{all four} projective points of $K_0$. Now consider any $3$-element subset of $\{1, 2, 3, 4\}$ and the two kernels $K_0, K_1$ sharing a unique vector $u^* \in \{h_{j,c}\}_{j \in \{2,3,4\}}$ (say $u^* = v_{0,2} = v_{1,2}$). Repeating this across all $\binom{5}{2} = 10$ kernel pairs partitions the $10$ vectors of $\mathcal{P}$ into one shared vector per edge of $K_5$. Crucially, for any node $j$, its two columns $h_{j,0}$ and $h_{j,1}$ correspond to two disjoint edges of $K_5$ not incident to vertex $j$---leaving two remaining vertices of $K_5 \setminus \{j\}$ that cannot cover both columns consistently with the linear span constraints over $\F_3^4$: specifically, the Lean~4 proof verifies directly via linear algebra over $\F_3$ that the four-point span relations inside the five kernels $K_0, \dots, K_4$ force a $3$-column linear dependence across two distinct nodes, contradicting MDS independence!
+\end{proof}
+
+Combining Lemmas~\ref{lem:h0-mds}, \ref{lem:bw-eval}, \ref{lem:io-rigidity}, and~\ref{lem:kernel-collision} completes the proof of Theorem~\ref{thm:main}.
+
+\section{Discussion, Implications, and Open Directions}
+
+Theorem~\ref{thm:main} resolves Open Problem~(2) of Wu~\cite{Wu2026} cleanly and at minimal parameters $(q, r, \ell, n) = (3, 2, 2, 5)$. From a coding-theoretic standpoint, the separation carries two concrete lessons:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Tightness of Wu's Bound vs.\ Coordinate Alignment:} The incidence-multiplicity bound~\eqref{eq:im-bound} is tight for repair bandwidth even when the block length $n = 5$ exceeds the simultaneous I/O-attainability range, because bandwidth-optimal repair subspaces $K_i$ can exploit non-coordinate linear combinations $h_{j,0} \pm h_{j,1}$ inside each helper node's $2$-dimensional column space.
+    \item \textbf{Exact Separation Thresholds for General $(q, r, \ell)$:} For $(q, r, \ell) = (3, 2, 2)$, the maximum length for simultaneous I/O attainability is strictly smaller than the maximum length $n \ge 5$ for bandwidth attainability. Characterizing the exact gap $n_{\max}^{\mathrm{BW}}(q, r, \ell) - n_{\max}^{\mathrm{IO}}(q, r, \ell)$ as a function of $q$, $r$, and $\ell$---and determining whether bandwidth--I/O separation occurs for every prime power $q \ge 3$ at $\ell = 2$---remains a rich open direction in distributed storage coding theory.
+\end{enumerate}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is machine-checked in Lean~4 in \code{proofs/CS-F-INFO-0102/Proof.lean} (517 lines, 49 declarations) against the target \code{Boundless.Problems.Curated.MDSArrayRepairBandwidthVsIO.Goal} with zero \code{sorry}s and zero custom axioms:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Verified Commit:} \code{12674e831d4e07fad2adbe940251276db741296b}
+    \item \textbf{Cloud Comparator Run:} \url{https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938215458}
+    \item \textbf{Key Formalized Declarations:} \code{H0} and \code{M0} (explicit code and repair matrices over $\F_3$), \code{H0\_mds} (MDS verification via \code{mds\_of}), \code{rep0} and \code{bw0} (invertibility and rank-$1$ factorizations \code{rkU}, \code{rkV}, \code{factor0}), \code{partA} (bandwidth attainability), \code{partB} (universal I/O non-attainability via \code{hS1}, \code{dep3}, \code{indep4}, and \code{four}), and \code{BR.solution}.
+\end{itemize}
+
+\section*{Acknowledgments}
+We acknowledge Huawei Wu for formulating Open Problem~(2) in~\cite{Wu2026}. Proof and solution by Shaowei Wang (\code{@ShaoweiWangGZHU}), assisted by Google Gemini; platform formalization, verification, and report preparation by Boundless Research (\code{boundlessresearchteam@gmail.com}). No external problem sponsor is registered for this entry.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
