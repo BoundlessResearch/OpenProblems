@@ -206,9 +206,9 @@ theorem se1004_asynchronous_indist_witness :
 matching Apt and Wojtczak's `F_i S ∧ ¬ K_i F_j S` protocol guards (`arXiv:1907.09097v1`, Section 6). -/
 theorem se1004_epistemic_guard_witness :
     (GossipFormula.neg
-      (GossipFormula.knows ⟨0, by omega⟩
+      (GossipFormula.knows (⟨0, by omega⟩ : Fin 3)
         (GossipFormula.knowsSecret ⟨1, by omega⟩ ⟨2, by omega⟩))).InCallerGuard
       ⟨0, by omega⟩ :=
-  ⟨rfl, trivial⟩
+  ⟨rfl, True.intro⟩
 
 end DriveCurated.Batch237.SE1004
