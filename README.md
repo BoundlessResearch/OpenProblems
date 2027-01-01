@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 411"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 412"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 435"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,17 +42,17 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,226 problems · 3,293 Lean 4 stated (52.9%) · 411 merged proofs · 435 preprints · 1,226 curated bundles · 684 `.lean` modules
+**Overall:** 6,227 problems · 3,293 Lean 4 stated (52.9%) · 412 merged proofs · 435 preprints · 1,227 curated bundles · 684 `.lean` modules
 
-**Status breakdown:** 5,616 open · 112 partial · 155 claimed · 46 known · 173 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,616 open · 112 partial · 155 claimed · 46 known · 174 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 285 | 259 | 148 | `█████░░░░░` 51.9% |
-| `cs.B` Computer Networks | Computer Science | 3 | 229 | 206 | 141 | `██████░░░░` 61.6% |
+| `cs.B` Computer Networks | Computer Science | 3 | 230 | 207 | 141 | `██████░░░░` 61.3% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 502 | 477 | 219 | `████░░░░░░` 43.6% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 460 | 434 | 263 | `██████░░░░` 57.2% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 396 | 360 | 154 | `████░░░░░░` 38.9% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 396 | 359 | 154 | `████░░░░░░` 38.9% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,099 | 1,942 | 1,160 | `██████░░░░` 55.3% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 107 | 96 | 49 | `█████░░░░░` 45.8% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 651 | 539 | 229 | `████░░░░░░` 35.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**411 community-verified proof(s) merged** · **173** solved · **112** partial · **120** refuted · **435** PDF preprint(s)
+**412 community-verified proof(s) merged** · **174** solved · **112** partial · **120** refuted · **435** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-E-STRM-0114`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0114) | Deterministic Streaming Space Lower Bound Omega(k log(n/k)) for Identity-Only Heavy Hitters | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-STRM-0114/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833) |
 | [`CS-F-CPLX-0450`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0450) | Strict Separation NC^2 o MONOTONE Strict Subset of P/poly | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0450/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608) · [PDF](preprints/CS-F-CPLX-0450-Equality-Composed-Circuit-Classes-NC2-MONOTONE-P-Poly-January-1-2027/article.pdf) |
 | [`MATH-AN-AN-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0148) | Convex Spaceability of Strict 1-p-Lipschitz Bivariate Copulas | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0148/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087037246) · [PDF](preprints/MATH-AN-AN-0148-Convex-Spaceability-Strict-1-p-Lipschitz-Bivariate-Copulas-January-1-2027/article.pdf) |
 | [`CS-F-ALG-0217`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0217) | Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0217/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635) · [PDF](preprints/CS-F-ALG-0217-Constant-Factor-Local-Approximation-Bipartite-Densest-Subgraph-January-1-2027/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-GRPH-0630`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0630) | Is every connected Laplacian $\{-1,1\}$-diagonalizable graph regular? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0630/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086972158) · [PDF](preprints/CS-F-GRPH-0630-Connected-Irregular-Graph-PmOne-Diagonalizable-Combinatorial-Laplacian-January-1-2027/article.pdf) |
 | [`CS-F-ALG-0194`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0194) | Strict Factor Bound m < 2z Relating Lyndon Runs and Overlapping LZ77 Factorizations | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0194/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086971633) · [PDF](preprints/CS-F-ALG-0194-Refutation-Strict-Factor-Two-Bound-Lyndon-Runs-Overlapping-LZ77-January-1-2027/article.pdf) |
 | [`CS-C-PRIV-0125`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0125) | Does learning $d$-dimensional parities under fully interactive local differential privacy requ… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0125/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086819381) · [PDF](preprints/CS-C-PRIV-0125-Exponential-Sample-Complexity-Learning-Parities-Interactive-LDP-January-1-2027/article.pdf) |
-| [`CS-F-INFO-0102`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0102) | Can the incidence-multiplicity bound be attainable for repair bandwidth but not repair I/O in… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0102/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938215458) · [PDF](preprints/CS-F-INFO-0102-Separating-Repair-Bandwidth-Repair-IO-MDS-Array-Codes-December-31-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
