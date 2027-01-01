@@ -183,3 +183,158 @@ theorem partitionIff (a : I → ℕ) (A : ℕ) (ha : ∀ i, 0 < a i) (tot : ∑ 
     exact (noOne vol ⟨none,rfl⟩ h).elim
   exact realize h
 end SplitWave
+
+namespace SplitProbe
+
+-- Long and short sequence split counts are encoded with offsets of one.
+abbrev Plan := Fin 19 × Fin 4
+
+def waves (n : ℕ) := (n+2)/3
+
+def profile (p : Plan) : ℕ × ℕ × ℕ :=
+  let k := p.1.val+1
+  let l := p.2.val+1
+  let h := (19+k-1)/k
+  let j := (4+l-1)/l
+  let w := waves (k+l)
+  let tiles := if j ≤ h then h*waves k+j*(w-waves k)
+    else j*waves l+h*(w-waves l)
+  (w,tiles,if max k l = 1 then 0 else max k l)
+
+def base (p : Plan) : ℕ :=
+  let f := profile p
+  f.1 + 2*f.2.1 + (if f.2.2 = 0 then 0 else 16 + f.2.2)
+
+theorem minCost : ∀ p : Plan, 39 ≤ base p := by decide
+
+theorem witnesses :
+    profile (0,0) = (1,19,0) ∧ profile (1,0) = (1,10,2) ∧
+    profile (4,0) = (2,8,5) ∧ profile (2,2) = (2,9,3) := by decide
+
+def slope (p : Plan) (x y z : ℚ) : ℚ :=
+  let f := profile p
+  f.1*x + f.2.1*y + f.2.2*z
+
+def good (c : Plan → ℚ) (v : ℚ) := ∀ p, 240*v ≤ 241*c p
+
+theorem narrow (x y z u v : ℚ) (huv : 78 ≤ u+v)
+    (hp : good (fun p => base p + slope p x y z) u)
+    (hm : good (fun p => base p - slope p x y z) v) :
+    -1/2 < x ∧ x < 1/2 ∧ -1/2 < y ∧ y < 1/2 ∧ -1/2 < z ∧ z < 1/2 := by
+  have bound (p q : Plan) (w : base q = 39) (b : base p = 39) :
+      -78 ≤ 241*(slope p x y z - slope q x y z) ∧
+      241*(slope p x y z - slope q x y z) ≤ 78 := by
+    have a := hp p
+    have c := hm p
+    have d := hp q
+    have e := hm q
+    dsimp only at a c d e
+    rw [b] at a c
+    rw [w] at d e
+    push_cast at a c d e
+    constructor <;> linarith
+  have a := bound (1,0) (0,0) (by decide) (by decide)
+  have b := bound (4,0) (0,0) (by decide) (by decide)
+  have c := bound (2,2) (0,0) (by decide) (by decide)
+  have h := bound (2,2) (1,0) (by decide) (by decide)
+  have j := bound (2,2) (4,0) (by decide) (by decide)
+  obtain ⟨d,e,f,g⟩ := witnesses
+  simp only [slope,d,e,f,g] at a b c h j
+  push_cast at a b c h j
+  constructor
+  · linarith
+  repeat' first | constructor | linarith
+
+structure Query where
+  a : ℚ
+  b : ℚ
+  c : ℚ
+  offset : ℚ
+  pos : 0 < a
+
+def readout (p : Query) (x y z : ℚ) := p.offset + (p.a*x + p.b*y + p.c*z)
+
+theorem blind (p q : Query) :
+    ∃ x y z : ℚ, p.a*x+p.b*y+p.c*z = 0 ∧ q.a*x+q.b*y+q.c*z = 0 ∧
+      max |x| (max |y| |z|) = 1/2 := by
+  let b := p.a*q.b-q.a*p.b
+  let c := p.a*q.c-q.a*p.c
+  obtain ⟨u,v,h,nz⟩ : ∃ u v : ℚ, b*u+c*v = 0 ∧ (u ≠ 0 ∨ v ≠ 0) := by
+    by_cases t : b = 0
+    · exact ⟨1,0,by simp [t],Or.inl one_ne_zero⟩
+    exact ⟨c,-b,by ring,Or.inr (neg_ne_zero.mpr t)⟩
+  let X := -(p.b*u+p.c*v)
+  let Y := p.a*u
+  let Z := p.a*v
+  let M := max |X| (max |Y| |Z|)
+  have m : 0 < M := by
+    unfold M
+    apply lt_of_lt_of_le _ (le_max_right _ _)
+    rcases nz with t|t
+    · exact lt_of_lt_of_le (abs_pos.mpr (mul_ne_zero p.pos.ne' t)) (le_max_left _ _)
+    · exact lt_of_lt_of_le (abs_pos.mpr (mul_ne_zero p.pos.ne' t)) (le_max_right _ _)
+  refine ⟨X/(2*M),Y/(2*M),Z/(2*M),?_,?_,?_⟩
+  · unfold X Y Z
+    ring
+  · rw [← mul_div_assoc,← mul_div_assoc,← mul_div_assoc,← add_div,← add_div]
+    have t : q.a*X+q.b*Y+q.c*Z = 0 := by
+      unfold X Y Z
+      unfold b c at h
+      linarith
+    rw [t,zero_div]
+  · have d : 0 < 2*M := by positivity
+    simp only [abs_div,abs_of_pos d]
+    have f (a b : ℚ) : max (a/(2*M)) (b/(2*M)) = max a b / (2*M) := by
+      rcases le_total a b with t|t
+      · rw [max_eq_right t,max_eq_right (div_le_div_of_nonneg_right t d.le)]
+      rw [max_eq_left t,max_eq_left (div_le_div_of_nonneg_right t d.le)]
+    rw [f,f]
+    change M/(2*M) = _
+    field_simp
+
+def price (x y z : ℚ) (p : Plan) := (base p : ℚ) + slope p x y z
+
+theorem twoInsufficient (first : Query) (second : ℚ → Query) (out : ℚ → ℚ → Plan) :
+    ¬ ∀ x y z : ℚ, 0 < 1+x → 0 < 2+y → 0 < 1+z →
+      let u := readout first x y z
+      let v := readout (second u) x y z
+      good (price x y z) (price x y z (out u v)) := by
+  intro h
+  obtain ⟨x,y,z,b,c,m⟩ := blind first (second first.offset)
+  have t : max |x| (max |y| |z|) ≤ 1/2 := m.le
+  simp only [max_le_iff,abs_le] at t
+  have a := h x y z (by linarith) (by linarith) (by linarith)
+  have d := h (-x) (-y) (-z) (by linarith) (by linarith) (by linarith)
+  have rev (p : Query) (s : p.a*x+p.b*y+p.c*z = 0) :
+      readout p (-x) (-y) (-z) = p.offset := by unfold readout;linarith
+  have fwd (p : Query) (s : p.a*x+p.b*y+p.c*z = 0) :
+      readout p x y z = p.offset := by simp [readout,s]
+  simp only [fwd first b,fwd _ c] at a
+  simp only [rev first b,rev _ c] at d
+  have eq : price (-x) (-y) (-z) = fun p => (base p : ℚ) - slope p x y z := by
+    funext p
+    unfold price slope
+    ring
+  rw [eq] at d
+  let j := out first.offset (second first.offset).offset
+  have floorCost : (39:ℚ) ≤ base j := by exact_mod_cast minCost j
+  have l : 78 ≤ price x y z j + ((base j:ℚ) - slope j x y z) := by
+    unfold price;linarith
+  obtain ⟨u,v,w,r,s,o⟩ := narrow x y z _ _ l a d
+  have bad : max |x| (max |y| |z|) < 1/2 := by
+    simp only [max_lt_iff,abs_lt]
+    constructor <;> repeat' first | constructor | linarith
+  exact m.not_lt bad
+
+-- Two unsplit singletons of lengths 1 and 2, then length 2 split twice.
+def calibrate (g w t₁ t₂ t₃ : ℚ) : ℚ × ℚ × ℚ :=
+  (2*t₁-t₂,t₂-t₁,(t₃-w*t₁-g)/2)
+
+theorem threeSuffice (a b g d w : ℚ) :
+    calibrate g w (a+b) (a+2*b) (w*(a+b)+g+2*d) = (a,b,d) := by
+  unfold calibrate
+  simp only [Prod.mk.injEq]
+  constructor
+  · ring
+  constructor <;> ring
+end SplitProbe

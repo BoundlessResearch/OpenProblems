@@ -3,7 +3,7 @@
 Bin Huang (@benny108), ORCID 0009-0003-6759-8393. Assisted by OpenAI Codex.
 
 Partial result for [CS-A-ARCH-0053](https://boundlessresearch.github.io/OpenProblems/data/p/CS-A-ARCH-0053.json),
-part 1. The GPU motivation is [Lai and Hsu, WaveFit](https://arxiv.org/abs/2612.48034).
+parts 1 and 2. The GPU motivation is [Lai and Hsu, WaveFit](https://arxiv.org/abs/2612.48034).
 The theorem concerns the mathematical model in the question, without
 hardware measurements. Use binary integer lengths and capacity, positive
 rational coefficients, synchronous waves of at most W blocks, and a single
@@ -15,7 +15,7 @@ sort lengths.
 deterministic polynomial-time ρ-approximation. This excludes a PTAS and
 an FPTAS for variable binary W. The reduction does not establish strong
 NP-hardness, address dynamic LPT or other reduction scheduling, or settle
-the profiling question.
+the profiling question by itself.
 
 ## Wave cost as a capacity certificate
 
@@ -80,3 +80,76 @@ including the full capacity-certificate equivalence to the input
 partition on the constructed instances. The scheduling interpretation,
 bit complexity, reduction-charge estimate and approximation consequence
 are proved in prose. This is an auxiliary theorem for an unstated problem.
+
+## Three exact scalar probes are necessary and sufficient at small error
+
+For part 2, fix the synchronous sorted-wave model, maximum reduction,
+known capacity and known positive γ₀. The three unknown coefficients
+α, β, γ₁ are arbitrary positive rationals. A probe chooses a legal
+batch and split vector and returns **one exact total time** at the
+same hardware parameters. Choices may be adaptive. The policy is
+deterministic and computation between probes is unrestricted.
+This specifies an oracle where the question leaves the interface open.
+
+For 0 ≤ ε ≤ 1/240, the worst-case minimum number of probes for a
+(1+ε)-optimal plan is **three**. The lower bound uses a single target
+batch and holds even with off-batch probes. Larger tolerances, noise,
+randomized guarantees and an unknown γ₀ are outside this claim.
+
+### Reconstruction
+
+Time a single sequence of length one unsplit, length two unsplit, then
+length two split into two blocks. Denote the times by t₁,t₂,t₃. With
+w = ceil(2/W), the answers are α+β, α+2β and w(α+β)+γ₀+2γ₁.
+Recover α = 2t₁−t₂, β = t₂−t₁, γ₁ = (t₃−wt₁−γ₀)/2. Evaluate
+the finite plan set and take a minimum. This bounds information cost,
+not computational time. If probes must use the target batch, subtract
+the known fixed charge for each split plan and probe any basis of the
+span of the plan feature rows (wave count, sum of maximum heights,
+charged maximum fan-in). At most three rows determine every plan cost
+by linear combination, even at deficient rank.
+
+### Two adaptive probes cannot suffice
+
+Use lengths (19,4), W = 3 and γ₀ = 16. At the center (α,β,γ₁) =
+(1,2,1), the minimum is 39. The table gives four tied plans. The last
+column is zero for no split. The fixed charge is applied once whenever
+that column is positive.
+
+| Splits | Waves | Sum of heights | Charged fan-in |
+|---|---:|---:|---:|
+| (1,1) | 1 | 19 | 0 |
+| (2,1) | 1 | 10 | 2 |
+| (5,1) | 2 | 8 | 5 |
+| (3,3) | 2 | 9 | 3 |
+
+For two sequence types the taller blocks occupy the first ceil(count/W)
+wave maxima. Remaining maxima have the shorter height. Lean verifies
+the minimum over all 76 plans by this formula. Rescaling all coefficients
+by γ₀/16 transfers the example to any specified positive rational γ₀.
+
+Follow the two probes on the center transcript. Each time is affine in
+the displacement from the center. The two rows share a rational null
+direction d = (x,y,z), normalized to maximum absolute coordinate 1/2.
+Both center ± d are positive and give identical answers, including to
+the adaptively chosen second probe. Hence the output plan is the same.
+Its two costs sum to at least 78, twice its center cost lower bound.
+
+If the plan were within 241/240 of optimum at both points, compare
+it at the plus point against any tied row and at the minus point
+against any other tied row. Adding shows that the absolute difference
+between their directional slopes is at most 78/241. Relative to the
+first row, the three differences are
+
+    a = −9y + 2z,   b = x − 11y + 5z,   c = x − 10y + 3z.
+
+Write R = 78/241. Since y = (b−c−a)/8, we have |y| ≤ R/4.
+From 2z = b−c+y we get |z| ≤ 5R/8. Also
+16x = 17(c−a) + 6(c−b) − b,
+giving |x| ≤ 24R/16 < 1/2. This contradicts normalization.
+Policies stopping earlier can pad with unused probes.
+
+SplitProbe.twoInsufficient checks the adaptive lower bound for even
+arbitrary rational affine queries with positive first coefficient.
+SplitProbe.threeSuffice verifies the reconstruction identities. The
+model interpretation, scaling and same-batch basis argument are in prose.
