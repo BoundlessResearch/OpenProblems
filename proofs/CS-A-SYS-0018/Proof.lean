@@ -72,3 +72,36 @@ theorem massBound {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ) (x : Fin k → ℝ)
   have h := mul_le_mul_of_nonneg_left (neg_le_abs (1 - ∑ i, x i)) (abs_nonneg A.det)
   linarith
 end Storage
+
+namespace Storage
+open Finset
+theorem prefixCut {I J : Type} [Fintype I] [Fintype J]
+    (a : I → J → ℝ) (g : J → ℝ) (c : I → ℝ)
+    (hg : ∀ j, 0 ≤ g j) (hc : ∀ i, 0 ≤ c i) (somePos : ∃ i, 0 < c i)
+    (cut : ∀ j, ∑ i, c i * a i j ≤ 0) :
+    ¬ ∀ i, 0 < c i → 0 < ∑ j, a i j * g j := by
+  intro wins
+  have pos : 0 < ∑ i, c i * (∑ j, a i j * g j) := by
+    apply sum_pos'
+    · intro i _
+      rcases (hc i).eq_or_lt with h|h
+      · simp [← h]
+      exact (mul_pos h (wins i h)).le
+    · obtain ⟨i,h⟩ := somePos
+      exact ⟨i,mem_univ _,mul_pos h (wins i h)⟩
+  simp_rw [mul_sum,← mul_assoc] at pos
+  rw [sum_comm] at pos
+  simp_rw [← sum_mul] at pos
+  exact pos.not_ge (sum_nonpos fun j _ => mul_nonpos_of_nonpos_of_nonneg (cut j) (hg j))
+
+theorem expansion {n : ℕ} (g : Fin n → ℝ) (s : Finset (Fin n)) (q : ℝ) :
+    (∑ i ∈ s, ∑ j : Fin n, if i ≤ j then g j else 0) -
+    q * (∑ i : Fin n, ∑ j : Fin n, if i ≤ j then g j else 0) =
+    ∑ j, (((s.filter fun i => i ≤ j).card : ℝ) -
+      q * ((univ.filter fun i => i ≤ j).card : ℝ)) * g j := by
+  rw [sum_comm,sum_comm (s := univ) (t := univ),mul_sum,← sum_sub_distrib]
+  apply sum_congr rfl
+  intro j _
+  simp_rw [← sum_filter,sum_const,nsmul_eq_mul]
+  ring
+end Storage

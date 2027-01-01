@@ -1,12 +1,62 @@
-# Fixed-size distributed storage recovery through nine nodes
+# Fixed-size distributed storage recovery through thirteen nodes
 
 Bin Huang (ORCID 0009-0003-6759-8393), assisted by OpenAI Codex.
 
 For [CS-A-SYS-0018](https://boundlessresearch.github.io/OpenProblems/data/p/CS-A-SYS-0018.json),
 the fixed-size sampling conjecture of [Leong, Dimakis and Ho, Section I.B](https://arxiv.org/abs/1011.5287),
 we obtain a computer-assisted result for every real budget and every
-1 ≤ r ≤ n ≤ 9. The unrestricted conjecture remains open here.
-Lean covers the minimum-coordinate reduction and the complement determinant argument.
+1 ≤ r ≤ n ≤ 13. The unrestricted conjecture remains open here.
+The Lean lemmas and the standalone certificate checker have distinct roles below.
+
+## Exact prefix certificates for n through 13
+
+In the [certificate directory](https://github.com/benny108/OpenProblems/tree/2c7c665a3aa039f75431d664dcc1065e7c46156c/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
+packages. The last line should be `13 226 33660 5973` (maximum n,
+threshold cases, search nodes and integer certificates). All r and
+all nonnegative real budgets are covered. This check is independent
+of the vertex argument and the C++ programs below.
+
+**Breakpoints.** Zero total storage is trivial. Otherwise normalize by
+the actual total B, and order the weights decreasingly. For each j from
+1 through choose(n,r), let q(j) be the largest j-th highest subset sum
+among all unit-total symmetric profiles, one for each possible support
+size. These fractions are computed by sorting exact intersection counts.
+If a normalized allocation has j-th highest sum at most q(j) and the
+original allocation has j successes, then the maximizing symmetric
+profile scaled by B has at least j successes. It suffices to rule out
+j strictly larger sums than q(j), checking only the first j of each
+plateau. The value 1 cannot be exceeded. When n=2r, singleton storage
+attains half the subsets at 1, and uniform storage attains all at 1/2.
+Complementary subsets cannot both exceed 1/2.
+
+**Search.** Let q=a/b and let g_i denote the nonnegative difference
+between sorted weight i and the next weight, with a final zero appended.
+For S the strict test is positivity of the dot product of g with
+the integer row whose i-th entry is b times the number of S elements
+in the first i positions minus ai. This follows by interchanging the
+finite sums. Storage.expansion checks the real-valued identity in Lean.
+A row without positive entries can be dropped.
+
+At each node the checker maintains forced winners and undecided rows.
+A winning pivot forces every coordinatewise larger row to win. Every
+row whose sum with the pivot is coordinatewise nonpositive must then
+lose. A losing pivot forces every smaller row to lose. Exploring both
+branches covers all nonnegative gap vectors. A node closes if too few
+possible winners remain, or if a positive integer combination of forced
+winners is coordinatewise nonpositive. The latter contradicts strict
+positivity by Storage.prefixCut. verify.py checks every coefficient,
+membership, coordinate and branch using exact arithmetic. It rejects
+an uncovered leaf. The search traversal and finite certificate checks
+are Python computations, not a kernel proof of the unrestricted Goal.
+
+**Regeneration.** In a scratch directory copy find.py, pack.py and
+verify.py. With NumPy and SciPy installed, run
+`for n in $(seq 2 13); do python3 find.py "$n"; done`, then
+`python3 pack.py` and `python3 verify.py`. Floating-point optimization
+only proposes certificates. The independent checker uses integer and
+rational arithmetic throughout and does not load the optimizer.
+
+## Earlier independent verification through nine nodes
 
 ## From arbitrary real weights to bounded integers
 
@@ -50,7 +100,7 @@ dominates the integer allocation. Its cost b/d is at most T and the
 vertex covered every original success. In practice one can simply
 maximize the symmetric count at the original budget T instead.
 
-Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/9ed4e54d2be6ed808615e8fda982ca1aada6fa34/research/CS-A-SYS-0018).
+Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/2c7c665a3aa039f75431d664dcc1065e7c46156c/research/CS-A-SYS-0018).
 
 ```sh
 c++ -std=c++17 -O3 search.cpp -o search
