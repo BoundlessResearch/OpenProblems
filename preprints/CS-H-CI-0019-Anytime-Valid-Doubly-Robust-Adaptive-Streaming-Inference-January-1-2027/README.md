@@ -1,5 +1,7 @@
 # Nonasymptotic Anytime-Valid Doubly Robust Confidence Sequences Under Adaptive Streaming
 
+**DOI:** [10.5281/zenodo.25871116](https://doi.org/10.5281/zenodo.25871116)
+
 - **Problem ID:** `CS-H-CI-0019` (`whole`)
 - **Status:** `solved`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CI-0019 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53160031925}
+  note        = {OpenProblems technical report for CS-H-CI-0019 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53160031925},
+  doi = {10.5281/zenodo.25871116},
+  url = {https://doi.org/10.5281/zenodo.25871116}
 }
 ```

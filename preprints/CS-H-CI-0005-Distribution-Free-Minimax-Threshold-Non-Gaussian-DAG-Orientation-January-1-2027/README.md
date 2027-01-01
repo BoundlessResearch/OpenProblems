@@ -1,5 +1,7 @@
 # Distribution-Free Minimax Impossibility and Exact Uniform Chance Threshold for Non-Gaussian Directed Acyclic Graph Orientation
 
+**DOI:** [10.5281/zenodo.25871136](https://doi.org/10.5281/zenodo.25871136)
+
 - **Problem ID:** `CS-H-CI-0005` (`whole`)
 - **Status:** `solved`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CI-0005 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53155086711}
+  note        = {OpenProblems technical report for CS-H-CI-0005 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53155086711},
+  doi = {10.5281/zenodo.25871136},
+  url = {https://doi.org/10.5281/zenodo.25871136}
 }
 ```
