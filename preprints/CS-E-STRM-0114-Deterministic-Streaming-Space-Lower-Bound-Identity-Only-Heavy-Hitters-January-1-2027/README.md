@@ -1,5 +1,7 @@
 # Deterministic Streaming Space Lower Bound Ω(k log(n/k)) for Identity-Only Heavy Hitters
 
+**DOI:** [10.5281/zenodo.25866319](https://doi.org/10.5281/zenodo.25866319)
+
 - **Problem ID:** `CS-E-STRM-0114` (`whole`)
 - **Status:** `solved`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-E-STRM-0114 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833}
+  note        = {OpenProblems technical report for CS-E-STRM-0114 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833},
+  doi = {10.5281/zenodo.25866319},
+  url = {https://doi.org/10.5281/zenodo.25866319}
 }
 ```
