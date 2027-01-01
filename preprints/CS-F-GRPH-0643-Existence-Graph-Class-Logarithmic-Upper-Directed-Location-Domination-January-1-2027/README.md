@@ -1,5 +1,7 @@
 # Existence of a Graph Class with Logarithmic Upper Directed Location-Domination Number
 
+**DOI:** [10.5281/zenodo.25862693](https://doi.org/10.5281/zenodo.25862693)
+
 - **Problem ID:** `CS-F-GRPH-0643` (`whole`)
 - **Status:** `solved`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-F-GRPH-0643 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087088163}
+  note        = {OpenProblems technical report for CS-F-GRPH-0643 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087088163},
+  doi = {10.5281/zenodo.25862693},
+  url = {https://doi.org/10.5281/zenodo.25862693}
 }
 ```

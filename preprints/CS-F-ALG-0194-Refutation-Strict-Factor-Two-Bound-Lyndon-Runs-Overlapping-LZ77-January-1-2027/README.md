@@ -1,5 +1,7 @@
 # Refutation of the Strict Factor-of-Two Bound Relating Lyndon Runs and Overlapping Lempel-Ziv 77 Factorizations
 
+**DOI:** [10.5281/zenodo.25862703](https://doi.org/10.5281/zenodo.25862703)
+
 - **Problem ID:** `CS-F-ALG-0194` (`whole`)
 - **Status:** `refuted`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-F-ALG-0194 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086971633}
+  note        = {OpenProblems technical report for CS-F-ALG-0194 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086971633},
+  doi = {10.5281/zenodo.25862703},
+  url = {https://doi.org/10.5281/zenodo.25862703}
 }
 ```

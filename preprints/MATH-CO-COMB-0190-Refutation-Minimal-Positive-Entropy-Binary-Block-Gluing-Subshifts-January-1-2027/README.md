@@ -1,5 +1,7 @@
 # Refutation of the Minimal Positive Entropy Conjecture for Binary c-Block-Gluing Subshifts
 
+**DOI:** [10.5281/zenodo.25862691](https://doi.org/10.5281/zenodo.25862691)
+
 - **Problem ID:** `MATH-CO-COMB-0190` (`whole`)
 - **Status:** `refuted`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for MATH-CO-COMB-0190 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086923987}
+  note        = {OpenProblems technical report for MATH-CO-COMB-0190 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086923987},
+  doi = {10.5281/zenodo.25862691},
+  url = {https://doi.org/10.5281/zenodo.25862691}
 }
 ```
