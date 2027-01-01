@@ -91,9 +91,8 @@ exact enumeration at M=2, L=3 for three Bernoulli drafts with probabilities
 
 ## Lean scope
 
-The reserve module is recorded in the portal JSON but absent from the
-main source tree at 9b1b552. Proof.lean reproduces the definitions from
-the JSON through HeterogeneousRegime. The portal target NearOptimalVerifier
+Proof.lean imports the official reserve module hydrated from leanSources
+by tools/prepare_comparator.py. The portal target NearOptimalVerifier
 takes arguments and does not by itself state a closed theorem.
 
 For a finite array sample space Ω, w(b) is the probability of array pair b

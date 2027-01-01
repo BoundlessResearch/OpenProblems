@@ -1,42 +1,6 @@
+import Boundless.Problems.ReserveLean.W49ArchMultidraftVerifier
 import Mathlib.Analysis.Real.Sqrt
--- Reserve definitions copied from site/data/p/CS-A-ARCH-0027.json leanSources.
 namespace BoundlessResearch.Round49.MultiDraft
-
-open scoped BigOperators
-
-/-- Exact finite rational probability distributions. -/
-structure Distribution (v : Nat) where
-  mass : Fin v → ℚ
-  nonnegative : ∀ a, 0 ≤ mass a
-  total : ∑ a, mass a = 1
-
-abbrev Draft (v n : Nat) := Fin n → Fin v
-
-def draftMass {v n : Nat} (q : Fin n → Distribution v) (x : Draft v n) : ℚ :=
-  ∏ j, (q j).mass (x j)
-
-/-- A verifier's joint law: draft tuple and its returned token. -/
-def Lossless {v n : Nat} (p : Distribution v) (q : Fin n → Distribution v)
-    (C : Draft v n → Fin v → ℚ) : Prop :=
-  (∀ x a, 0 ≤ C x a) ∧
-  (∀ x, ∑ a, C x a = draftMass q x) ∧
-  (∀ a, ∑ x, C x a = p.mass a)
-
-def acceptance {v n : Nat} (C : Draft v n → Fin v → ℚ) : ℚ :=
-  ∑ x, ∑ a, if (∃ j, x j = a) then C x a else 0
-
-/-- Concrete optimization contract, not an algorithm or an open existence claim. -/
-def NearOptimalVerifier {v n : Nat} (p : Distribution v)
-    (q : Fin n → Distribution v) (epsilon : ℚ)
-    (C : Draft v n → Fin v → ℚ) : Prop :=
-  0 ≤ epsilon ∧ Lossless p q C ∧
-    ∀ D : Draft v n → Fin v → ℚ,
-      Lossless p q D → acceptance D ≤ acceptance C + epsilon
-
-/-- The remaining general heterogeneous-draft regime singled out by the source. -/
-def HeterogeneousRegime {v n : Nat} (q : Fin n → Distribution v) : Prop :=
-  3 ≤ n ∧ ∃ i j a, (q i).mass a ≠ (q j).mass a
-
 -- Bin Huang (@benny108), assisted by OpenAI Codex.
 open Finset
 variable {Ω : Type} [Fintype Ω] {m v n : ℕ}
