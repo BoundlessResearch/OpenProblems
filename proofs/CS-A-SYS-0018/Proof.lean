@@ -1,3 +1,4 @@
+import Mathlib.Combinatorics.SetFamily.KruskalKatona
 import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Boundless.Problems.Curated.SymmetricStorageAllocation
 import Mathlib.Analysis.Real.Sqrt
@@ -174,4 +175,135 @@ theorem fourteen (cut : ∀ x : Fin 14 → ℝ, (∀ i, 0 ≤ x i) → above 5 x
   change (hits 5 x 1 : ℝ) / (Nat.choose 14 5 : ℝ) ≤ _
   rw [show Nat.choose 14 5 = 2002 by decide]
   linarith
+end Storage
+
+namespace Storage
+open Finset Boundless.Problems.Curated.SymmetricStorageAllocation
+variable {n r : ℕ} {T : ℝ} {x : Fin n → ℝ}
+
+def atom (i j : Fin n) : ℝ := if j = i then 1 else 0
+
+theorem atom_ok (i : Fin n) (ht : 1 ≤ T) :
+    Feasible T (atom i) ∧ Symmetric (atom i) := by
+  refine ⟨⟨fun j => ?_,by simpa [atom]⟩,1,fun j => ?_⟩
+  · unfold atom;split <;> norm_num
+  · unfold atom;split <;> simp
+
+theorem atom_count (i : Fin n) (hr : 1 ≤ r) :
+    (n-1).choose (r-1) ≤ hits r (atom i) 1 := by
+  classical
+  let U := powersetCard (r-1) (univ.erase i)
+  have eq : U.card = (n-1).choose (r-1) := by simp [U,card_powersetCard]
+  rw [← eq]
+  have e (s : Finset (Fin n)) (hs : s ∈ U) : i ∉ s :=
+    fun h => (mem_erase.mp ((mem_powersetCard.mp hs).1 h)).1 rfl
+  apply card_le_card_of_injOn (fun s => insert i s)
+  · intro s hs
+    have a := (mem_powersetCard.mp hs).2
+    simp [card_insert_of_notMem (e s hs),a,atom,Nat.sub_add_cancel hr]
+  · intro a ha b hb he
+    have g := congrArg (fun s : Finset (Fin n) => s.erase i) he
+    simpa [e a ha,e b hb] using g
+
+theorem lowHalf (hx : Feasible T x) (ht : 1 ≤ T) (lt : T < 2)
+    (hr : 1 ≤ r) (half : 2*r ≤ n) (i : Fin n) :
+    Feasible T (atom i) ∧ Symmetric (atom i) ∧ recovery r x ≤ recovery r (atom i) := by
+  classical
+  let W := univ.filter fun S : Finset (Fin n) => S.card = r ∧ 1 ≤ ∑ j ∈ S, x j
+  have inter : (W : Set (Finset (Fin n))).Intersecting := by
+    intro a ha b hb dis
+    have h := sum_le_sum_of_subset_of_nonneg (subset_univ (a ∪ b)) (fun j _ _ => hx.1 j)
+    rw [sum_union dis] at h
+    linarith [(mem_filter.mp ha).2.2,(mem_filter.mp hb).2.2,hx.2]
+  have sz : (W : Set (Finset (Fin n))).Sized r := fun _ h => (mem_filter.mp h).2.1
+  have bound := erdos_ko_rado inter sz (by omega)
+  exact ⟨(atom_ok i ht).1,(atom_ok i ht).2,div_le_div_of_nonneg_right
+    (Nat.cast_le.mpr (bound.trans (atom_count i hr))) (Nat.cast_nonneg _)⟩
+
+theorem smallExcess (hx : Feasible T x) (ht : 1 ≤ T) (hr : 1 ≤ r)
+    (hn : r ≤ n) (low : r*(T-1) < 1) :
+    ∃ i : Fin n, Feasible T (atom i) ∧ Symmetric (atom i) ∧ recovery r x ≤ recovery r (atom i) := by
+  classical
+  obtain ⟨i,_,hi⟩ := exists_max_image univ x ⟨⟨0,by omega⟩,mem_univ _⟩
+  refine ⟨i,(atom_ok i ht).1,(atom_ok i ht).2,div_le_div_of_nonneg_right
+    (Nat.cast_le.mpr (card_le_card ?_)) (Nat.cast_nonneg _)⟩
+  intro s hs
+  obtain ⟨_,sz,win⟩ := mem_filter.mp hs
+  have mem : i ∈ s := by
+    by_contra no
+    have h := sum_le_sum_of_subset_of_nonneg (subset_univ (insert i s))
+      (fun j _ _ => hx.1 j)
+    rw [sum_insert no] at h
+    have le : x i ≤ T-1 := by linarith [hx.2]
+    have b := sum_le_sum (s := s) fun j _ => (hi j (mem_univ j)).trans le
+    rw [sum_const,sz,nsmul_eq_mul] at b
+    linarith
+  simp [atom,sz,mem]
+
+theorem regimes (hx : Feasible T x) (hr : 1 ≤ r) (hn : r ≤ n)
+    (casesCovered : T < 1 ∨ r*T ≥ n ∨ (T < 2 ∧ 2*r ≤ n) ∨ r*(T-1) < 1) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  by_cases low : T < 1
+  · have ht := (sum_nonneg (s := univ) fun i _ => hx.1 i).trans hx.2
+    refine ⟨fun _ => 0,⟨fun _ => le_rfl,by simpa⟩,⟨0,fun _ => Or.inl rfl⟩,
+      div_le_div_of_nonneg_right (Nat.cast_le.mpr (card_le_card ?_)) (Nat.cast_nonneg _)⟩
+    intro s hs
+    have b := sum_le_sum_of_subset_of_nonneg (subset_univ s) (fun j _ _ => hx.1 j)
+    exact False.elim (low.not_ge (((mem_filter.mp hs).2.2.trans b).trans hx.2))
+  by_cases high : (n:ℝ) ≤ r*T
+  · refine ⟨fun _ => 1/(r:ℝ),⟨fun _ => by positivity,?_⟩,⟨1/r,fun _ => Or.inr rfl⟩,
+      div_le_div_of_nonneg_right (Nat.cast_le.mpr (card_le_card ?_)) (Nat.cast_nonneg _)⟩
+    · rw [sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul]
+      field_simp
+      linarith
+    · intro s hs
+      have sz := (mem_filter.mp hs).2.1
+      simp [sz,show (r:ℝ) ≠ 0 by positivity]
+  rcases casesCovered with h|h|⟨lt,half⟩|h
+  · contradiction
+  · contradiction
+  · let i : Fin n := ⟨0,by omega⟩
+    exact ⟨atom i,lowHalf hx (le_of_not_gt low) lt hr half i⟩
+  · obtain ⟨i,g⟩ := smallExcess hx (le_of_not_gt low) hr hn h
+    exact ⟨atom i,g⟩
+
+theorem singleRead (hx : Feasible T x) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery 1 x ≤ recovery 1 y := by
+  classical
+  let y := fun i => if 1 ≤ x i then (1:ℝ) else 0
+  refine ⟨y,⟨?_,?_⟩,⟨1,?_⟩,
+    div_le_div_of_nonneg_right (Nat.cast_le.mpr (card_le_card ?_)) (Nat.cast_nonneg _)⟩
+  · intro i; unfold y; split <;> norm_num
+  · apply le_trans _ hx.2
+    apply sum_le_sum
+    intro i _
+    unfold y
+    split
+    · assumption
+    · exact hx.1 i
+  · intro i; unfold y; split <;> simp
+  · intro s hs
+    obtain ⟨_,sz,g⟩ := mem_filter.mp hs
+    obtain ⟨i,rfl⟩ := card_eq_one.mp sz
+    simp only [sum_singleton] at g
+    simp [y]; exact ⟨i,mem_filter.mpr ⟨mem_singleton_self _,g⟩⟩
+
+theorem boundaryReads (hx : Feasible T x) (hr : 1 ≤ r) (hn : r ≤ n)
+    (boundary : r = 1 ∨ 2*r = n ∨ n ≤ r+1) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  rcases boundary with e|e|e
+  · subst r;exact singleRead hx
+  · apply regimes hx hr hn
+    by_cases t : T < 2
+    · exact Or.inr (Or.inr (Or.inl ⟨t,e.le⟩))
+    right;left
+    rw [← e]
+    push_cast
+    nlinarith [mul_le_mul_of_nonneg_left (le_of_not_gt t) (Nat.cast_nonneg (α := ℝ) r)]
+  · apply regimes hx hr hn
+    have b : (n:ℝ) ≤ r+1 := by exact_mod_cast e
+    by_cases t : (n:ℝ) ≤ r*T
+    · exact Or.inr (Or.inl t)
+    right;right;right;linarith
 end Storage
