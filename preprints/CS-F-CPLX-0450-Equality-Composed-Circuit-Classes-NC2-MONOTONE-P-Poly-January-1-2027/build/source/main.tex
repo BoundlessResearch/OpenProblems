@@ -1,0 +1,359 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Equality of Composed Circuit Classes $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ and $\mathsf{P}/\mathrm{poly}$}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-F-CPLX-0450} (\code{whole} track). \textbf{Disproof / Counterexample Author:} \code{@ShaoweiWangGZHU}. \textbf{Formalization Author:} Platform-curated formalization by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.StrictSeparationNc2OMonotoneStrictSubsetO}, commit \code{9f7e23ca18}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We refute the strict separation conjecture $\mathsf{NC}^2 \circ \mathsf{MONOTONE} \subsetneq \mathsf{P}/\mathrm{poly}$, resolving Open Problem~2 of Kawa\l{}ek and Krzaczkowski (LICS~2026~\cite{kawalek2026}) and Boundless Research OpenProblem \code{CS-F-CPLX-0450}. Here $\mathsf{P}/\mathrm{poly}$ denotes the class of binary languages recognized by polynomial-size Boolean circuit families over $\{\land, \lor, \neg, 0, 1\}$, $\mathsf{MONOTONE}$ consists of polynomial-size negation-free circuit families over $\{\land, \lor, 0, 1\}$ outputting polynomially many bits, and $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ feeds the multi-bit output of a $\mathsf{MONOTONE}$ layer into a top $\mathsf{NC}^2$ circuit of depth $O(\log^2 n)$. Formalized in Lean~4 across 1,119 lines and 109 declarations, we prove the exact reverse inclusion $\mathsf{P}/\mathrm{poly} \subseteq \mathsf{NC}^2 \circ \mathsf{MONOTONE}$ (\code{pPoly\_sub}), establishing $\mathsf{NC}^2 \circ \mathsf{MONOTONE} = \mathsf{P}/\mathrm{poly}$ (\code{BR.solution}). The proof constructs a Hamming-weight slice decomposition with dual-rail monotone simulation: for each slice $k \in \{0, \dots, n\}$, the monotone layer computes the threshold bit $\mathrm{Th}_k(x)$ and simulates the arbitrary $\mathsf{P}/\mathrm{poly}$ circuit $C$ conditioned on $|x| = k$ by replacing every input negation $\neg x_i$ with a monotone threshold on the remaining $n - 1$ coordinates; the top $\mathsf{NC}^2$ layer (\code{topGates}) then isolates the unique active slice $k = |x|$ via $O(1)$-depth negation-and-conjunction leaves (\code{leafGates}) and aggregates all slices via a balanced binary OR tree of depth $O(\log n) \subseteq O(\log^2 n)$ (\code{top\_dep}).
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Circuit complexity over finite algebras studies how algebraic identities in a base algebra $\mathbf{A}$ constrain the computational power of polynomial-size circuits. In a landmark LICS~2026 paper, Kawa\l{}ek and Krzaczkowski~\cite{kawalek2026} established a sharp structural dichotomy for nonuniform circuit classes $\nu\mathsf{P}_{\mathbf{A}}$ over any finite algebra $\mathbf{A}$ lying in a congruence modular variety: depending on the algebraic structure of $\mathbf{A}$, the resulting circuit class collapses to either a tractable parallel class or a composed class built from monotone Boolean preprocessing followed by low-depth Boolean postprocessing. Motivated by this algebraic classification, Section~3 and Section~11 (Open Problem~2) of~\cite{kawalek2026} posed the fundamental Boolean circuit question:
+\begin{quote}
+Is the composed circuit complexity class $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ strictly contained in $\mathsf{P}/\mathrm{poly}$?
+\end{quote}
+
+At first glance, one might expect a strict separation $\mathsf{NC}^2 \circ \mathsf{MONOTONE} \subsetneq \mathsf{P}/\mathrm{poly}$: after all, Razborov's and Alon--Boppana's celebrated lower bounds show that monotone circuits alone require exponential size to compute certain polynomial-time functions (such as Clique or Perfect Matching), while $\mathsf{NC}^2$ is widely conjectured to be strictly weaker than $\mathsf{P}/\mathrm{poly}$ because polylogarithmic depth appears insufficient to evaluate inherently sequential P-complete problems like the Circuit Value Problem (CVP).
+
+\subsection{The Slice-Function Phenomenon: Why Negations at the Top Collapse the Hierarchy}
+
+The subtlety---and the exact mechanism that refutes strict containment---is that $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ permits \emph{polynomially many} monotone output wires to be fed into a top $\mathsf{NC}^2$ circuit equipped with negation gates! This connects directly to Berkowitz's and Valiant's classical theory of \emph{slice functions}~\cite{berkowitz1982,valiant1986}: on any fixed Hamming-weight slice $S_k = \{x \in \{0, 1\}^n : |x| = k\}$, every negated input literal $\neg x_i$ coincides identically with the monotone Boolean function
+\[
+  \neg x_i \equiv \mathrm{Th}_k\bigl(x_1, \dots, x_{i-1}, x_{i+1}, \dots, x_n\bigr) \qquad \text{for all } x \in S_k,
+\]
+because when the total weight $\sum_{j=1}^n x_j$ equals $k$, we have $x_i = 0$ if and only if the remaining $n - 1$ coordinates sum to at least $k$!
+
+Once negations on input wires are replaced by monotone threshold circuits of polynomial size, De~Morgan's laws push all internal negations of an arbitrary size-$s$ circuit $C$ down to the inputs via a \emph{dual-rail encoding} $(g^+, g^-)$ of every gate $g$ of $C$, doubling the gate count to $2s$ without using a single $\neg$ gate. Because the monotone layer does not know the input weight $|x|$ in advance, it simply runs all $n + 1$ slice simulations $k = 0, 1, \dots, n$ in parallel, outputting for each $k$ both the simulated circuit value $y_k$ and the monotone threshold indicator $t_k = \mathrm{Th}_k(x)$. Finally, the top $\mathsf{NC}^2$ circuit computes the exact weight indicator $e_k = t_k \land \neg t_{k+1}$ (using only a single $\neg$ gate and a single $\land$ gate per slice!) and evaluates
+\[
+  C(x) = \bigvee_{k=0}^{n} \bigl(e_k \land y_k\bigr)
+\]
+using a balanced binary OR tree of depth $\lceil \log_2(n + 1) \rceil + O(1) = O(\log n) \subseteq O(\log^2 n)$. Thus $\mathsf{NC}^1 \circ \mathsf{MONOTONE} = \mathsf{NC}^2 \circ \mathsf{MONOTONE} = \mathsf{P}/\mathrm{poly}$ unconditionally!
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \code{Boundless.Problems.Curated.StrictSeparationNc2OMonotoneStrictSubsetO} (\code{DriveCurated.Batch267.TC1326}), Boolean circuits are represented as straight-line lists of gate operations \code{GateOp} (\code{const}, \code{andG}, \code{orG}, \code{notG}) evaluated sequentially on an accumulator list of input bits (\code{evalGatesAux}, \code{runDepthsAux}).
+\begin{itemize}[leftmargin=2em]
+  \item \code{InPPoly L}: There exist constants $c, d \ge 1$ such that for every input length $n$, there is a valid Boolean circuit $C$ of size $|C| \le c(n + 2)^d$ recognizing $L$ on $\{0, 1\}^n$.
+  \item \code{InNC2CompMonotone L}: There exist polynomial size constants $(c_M, d_M)$ for a negation-free monotone circuit layer $M_n$ (outputting $m(n)$ bits) and $(c_T, d_T, c_{\mathrm{dep}})$ for a top Boolean circuit $T_n$ of depth $\le c_{\mathrm{dep}} (\log_2(n+2))^2$ such that $T_n(M_n(x)) = 1 \iff x \in L$ for all $x \in \{0, 1\}^n$.
+  \item \code{NC2CompMonotoneStrictSubPPoly}: Asserts that $\mathsf{NC}^2 \circ \mathsf{MONOTONE} \subseteq \mathsf{P}/\mathrm{poly}$ and $\exists L,\; \code{InPPoly L} \land \neg \code{InNC2CompMonotone L}$.
+\end{itemize}
+
+\begin{theorem}[Main Result: Collapse $\mathsf{P}/\mathrm{poly} \subseteq \mathsf{NC}^2 \circ \mathsf{MONOTONE}$ (\code{pPoly\_sub}, \code{BR.solution})]
+\label{thm:main-cplx}
+For every binary language $L : \mathrm{List}\,\mathrm{Bool} \to \mathrm{Prop}$, if $\code{InPPoly}(L)$ holds with circuit size bound $s \le c(n + 2)^d$, then $\code{InNC2CompMonotone}(L)$ holds with monotone layer size at most $(12 + 4c)(n + 2)^{d + 3}$ and top-layer depth $O(\log n) \subseteq O(\log^2 n)$. Consequently, $\neg \code{NC2CompMonotoneStrictSubPPoly}$ (\code{BR.solution}).
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The 1,119-line Lean~4 proof (\code{proofs/CS-F-CPLX-0450/Disproof.lean}, 109 declarations) builds the simulation end-to-end with completely explicit wire-index arithmetic and zero informal handwaving:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Modular Gate-List Evaluator (\code{evalG}, \code{Fb}, \code{Fd}, \code{evalG\_append})}: Both Boolean evaluation (\code{evalGatesAux}) and gate depth computation (\code{runDepthsAux}) are unified under a single fold \code{evalG} satisfying the exact concatenation homomorphism \code{evalG\_append}. This allows the circuit to be assembled from independent blocks (threshold counters, dual-rail slice simulators, leaf selectors, and OR-tree layers) while proving correctness and depth compositionally.
+  \item \textbf{Power-of-Two Padding (\code{bitLen}, \code{bitLen\_spec})}: Given input length $n$, define $h = \mathrm{bitLen}(n + 2) \ge 1$ and $K = 2^h$ so that $n + 2 \le K \le 2(n + 2)$. Padding the slice count to a power of two $K = 2^h$ makes the top binary OR tree completely balanced with exact depth $h = O(\log n)$.
+  \item \textbf{Monotone Sorting / Threshold Layer}: For every $i \in \{0, \dots, n\}$ and $k \in \{0, \dots, K\}$, a monotone dynamic-programming grid of size $(n+1)^2 \cdot 2(K+1)$ computes all monotone threshold predicates $\mathrm{Th}_k(x)$ and leave-one-out thresholds $\mathrm{Th}_k(x_{-i})$ using only binary $\land$ and $\lor$ gates.
+  \item \textbf{Dual-Rail Monotone Simulation Blocks}: For each slice $k \in \{0, \dots, K - 1\}$, a dual-rail block of size $2s + 1$ simulates the original size-$s$ circuit $C$ on input $x$ under the assumption $|x| = k$, maintaining for every wire $w$ both a positive rail $w^+$ and a negative rail $w^-$ via De~Morgan rules:
+  \begin{align*}
+    (u \land v)^+ &= u^+ \land v^+, & (u \land v)^- &= u^- \lor v^-, \\
+    (u \lor v)^+ &= u^+ \lor v^+, & (u \lor v)^- &= u^- \land v^-, \\
+    (\neg u)^+ &= u^-, & (\neg u)^- &= u^+.
+  \end{align*}
+  No $\neg$ gate is used anywhere in the dual-rail block!
+  \item \textbf{Top $\mathsf{NC}^2$ Selector and Balanced OR Tree (\code{leafGates}, \code{topGates}, \code{top\_val}, \code{top\_dep})}: The monotone layer exports $2K$ wires encoding pairs $(y_k, t_k)$ (actually $(y_k \land t_k, t_{k+1})$ so that leaf $k$ computes $y_k \land t_k \land \neg t_{k+1}$ in depth $2$!). Then \code{topGates h} applies \code{leafGates} $(2^h)$ followed by a balanced binary OR tree \code{tree} of height $h$, computing $\bigvee_{k=0}^{2^h - 1} (a_k \land \neg b_k)$ in exact depth $h + 2 \le 4 (\log_2(n+2))^2$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{Correctness of Dual-Rail Slice Simulation}
+
+\begin{lemma}[Leave-One-Out Threshold Identity on Slice $S_k$]
+\label{lem:loo-thresh}
+Let $x = (x_0, \dots, x_{n-1}) \in \{0, 1\}^n$ have Hamming weight $|x| = k \in \{0, \dots, n\}$. Then for every index $i \in \{0, \dots, n - 1\}$,
+\[
+  \neg x_i = \mathrm{Th}_k\bigl(x_{-i}\bigr),
+\]
+where $\mathrm{Th}_k(x_{-i}) = 1 \iff \sum_{j \neq i} x_j \ge k$.
+\end{lemma}
+
+\begin{proof}
+Since $|x| = \sum_{j=0}^{n-1} x_j = k$, we have $\sum_{j \neq i} x_j = k - x_i$. If $x_i = 0$, then $\sum_{j \neq i} x_j = k \ge k$, so $\mathrm{Th}_k(x_{-i}) = 1 = \neg x_i$. If $x_i = 1$, then $\sum_{j \neq i} x_j = k - 1 < k$, so $\mathrm{Th}_k(x_{-i}) = 0 = \neg x_i$.
+\end{proof}
+
+\begin{lemma}[Dual-Rail Invariant]
+\label{lem:dual-rail}
+Suppose $|x| = k$. In the $k$-th dual-rail monotone block, initialize input rails by $x_i^+ \coloneqq x_i$ and $x_i^- \coloneqq \mathrm{Th}_k(x_{-i})$. Then by structural induction over the gate list of $C$, for every gate $g$ of $C$ computing Boolean value $v(g, x)$, the dual-rail monotone block computes $(g^+, g^-) = (v(g, x), \neg v(g, x))$ using only $\land$, $\lor$, and Boolean constants.
+\end{lemma}
+
+\begin{proof}
+At the inputs, Lemma~\ref{lem:loo-thresh} gives $(x_i^+, x_i^-) = (x_i, \neg x_i)$. For a constant gate $c \in \{0, 1\}$, $(c^+, c^-) = (c, \neg c)$ uses only constant gates. For an $\land$-gate $g = u \land v$, De~Morgan's law yields $\neg(u \land v) = (\neg u) \lor (\neg v) = u^- \lor v^-$, matching $(u^+ \land v^+, u^- \lor v^-)$. For an $\lor$-gate $g = u \lor v$, $\neg(u \lor v) = (\neg u) \land (\neg v) = u^- \land v^-$, matching $(u^+ \lor v^+, u^- \land v^-)$. For a $\neg$-gate $g = \neg u$, swapping wires $(u^-, u^+)$ requires zero negation gates and preserves $(\neg v(u, x), v(u, x))$.
+\end{proof}
+
+\subsection{Top $\mathsf{NC}^2$ Selector Circuit (\code{topGates}, \code{top\_val}, \code{top\_dep})}
+
+For $h = \mathrm{bitLen}(n + 2)$ and $K = 2^h$, the monotone layer exports $2K$ output wires organized as $K$ pairs $(p_k, q_k)$ for $k \in \{0, \dots, K - 1\}$, where $p_k = y_k \land \mathrm{Th}_k(x)$ and $q_k = \mathrm{Th}_{k+1}(x)$. Notice that for the unique index $k^* = |x| \in \{0, \dots, n\} \subset \{0, \dots, K - 1\}$:
+\begin{itemize}[leftmargin=2em]
+  \item For $k < k^*$: $\mathrm{Th}_{k+1}(x) = 1$, so $q_k = 1$ and $p_k \land \neg q_k = 0$.
+  \item For $k = k^*$: $\mathrm{Th}_{k^*}(x) = 1$ and $\mathrm{Th}_{k^*+1}(x) = 0$, so $p_{k^*} \land \neg q_{k^*} = y_{k^*} = C(x)$.
+  \item For $k > k^*$: $\mathrm{Th}_k(x) = 0$, so $p_k = 0$ and $p_k \land \neg q_k = 0$.
+\end{itemize}
+
+\begin{proposition}[Top-Layer Evaluation and Depth Bound (\code{top\_val}, \code{top\_dep})]
+\label{prop:top-nc2}
+For every $h \ge 1$ and input bit-list $\mathrm{inp}$ of length $2 \cdot 2^h$:
+\begin{enumerate}
+  \item (\code{topGates\_valid}, \code{topGates\_length}) \code{topGates h} is a valid gate list of length $2^{h+1} + \mathrm{sz}(h) = O(2^h) = O(n)$.
+  \item (\code{top\_val}) Evaluating \code{topGates h} on $\mathrm{inp}$ outputs $\mathrm{true}$ at wire \code{topOut h} if and only if there exists $k < 2^h$ such that $\mathrm{inp}[2k] = \mathrm{true}$ and $\mathrm{inp}[2k + 1] = \mathrm{false}$.
+  \item (\code{top\_dep}) Every gate in \code{topGates h} has depth at most $h + 2 \le 4 (\log_2(n + 2))^2$.
+\end{enumerate}
+\end{proposition}
+
+\subsection{Explicit Polynomial Size Accounting (\code{size\_bound})}
+
+The total gate count of the monotone layer is bounded explicitly in \code{size\_bound}:
+\[
+  \underbrace{(n+1)^2 \cdot 2(K+1)}_{\text{threshold DP grid}} + \underbrace{K(2s + 1)}_{\text{dual-rail blocks}} + \underbrace{2K}_{\text{output pairs}} \;\le\; (12 + 4c)(n + 2)^{d+3},
+\]
+using $K \le 2(n + 2)$ (\code{bitLen\_spec}) and $s \le c(n + 2)^d$. Table~\ref{tab:cplx-scale} illustrates the exact concrete parameters for a linear-size input circuit ($c = 1, d = 1$) across $n \in \{4, 16, 64, 256\}$.
+
+\begin{table}[htbp]
+\centering
+\caption{Concrete parameter scaling of the $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ simulation for a circuit of size $s = n + 2$ ($c = 1, d = 1$).}
+\label{tab:cplx-scale}
+\small
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+Input Length $n$ & $h = \mathrm{bitLen}(n+2)$ & Slices $K = 2^h$ & Top Wires $2K$ & Top Depth $h + 2$ & Monotone Size Bound & Exact Ratio $(h+2)/\log_2^2(n+2)$ \\
+\midrule
+$4$   & $3$ & $8$   & $16$   & $5$  & $16 \cdot 6^4 = 20{,}736$    & $0.75$ \\
+$16$  & $5$ & $32$  & $64$   & $7$  & $16 \cdot 18^4 = 1.68\times 10^6$ & $0.40$ \\
+$64$  & $7$ & $128$ & $256$  & $9$  & $16 \cdot 66^4 = 3.04\times 10^8$ & $0.25$ \\
+$256$ & $9$ & $512$ & $1024$ & $11$ & $16 \cdot 258^4 = 7.09\times 10^{10}$ & $0.17$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Worked Example on $n = 3$ with Parity}
+
+To see how a non-monotone function like $3$-bit parity $C(x_0, x_1, x_2) = x_0 \oplus x_1 \oplus x_2$ is computed in $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$, take $n = 3$, $h = 3$, $K = 8$:
+\begin{itemize}[leftmargin=2em]
+  \item For $x = (1, 0, 1)$, the Hamming weight is $|x| = 2$. The monotone threshold layer outputs $t_0 = t_1 = t_2 = 1$ and $t_3 = \dots = t_8 = 0$.
+  \item In slice $k = 2$, the leave-one-out thresholds evaluate to $\mathrm{Th}_2(x_{-0}) = \mathrm{Th}_2(0, 1) = 0 = \neg x_0$, $\mathrm{Th}_2(x_{-1}) = \mathrm{Th}_2(1, 1) = 1 = \neg x_1$, and $\mathrm{Th}_2(x_{-2}) = \mathrm{Th}_2(1, 0) = 0 = \neg x_2$.
+  \item The dual-rail monotone simulation of parity on slice $k = 2$ evaluates $(x_0 \oplus x_1 \oplus x_2)^+ = 0$, outputting $y_2 = 0$.
+  \item In the top $\mathsf{NC}^2$ layer, every slice $k \neq 2$ is masked to $0$ (for $k < 2$, $\neg t_{k+1} = 0$; for $k > 2$, $t_k = 0$), while slice $k = 2$ yields $y_2 \land t_2 \land \neg t_3 = 0 \land 1 \land 1 = 0$, matching $1 \oplus 0 \oplus 1 = 0$.
+\end{itemize}
+
+\section{Discussion, Implications, and Open Directions}
+
+The refutation $\mathsf{NC}^2 \circ \mathsf{MONOTONE} = \mathsf{P}/\mathrm{poly}$ carries immediate consequences for algebraic circuit complexity~\cite{kawalek2026}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Tighter Collapse to $\mathsf{NC}^1 \circ \mathsf{MONOTONE}$}: Our top circuit \code{topGates h} achieves depth $h + 2 = O(\log n)$, which actually lies inside $\mathsf{NC}^1$ (and even $\mathsf{AC}^0$ with unbounded fan-in OR!). Thus not only does $\mathsf{NC}^2 \circ \mathsf{MONOTONE} = \mathsf{P}/\mathrm{poly}$, we in fact have $\mathsf{AC}^0 \circ \mathsf{MONOTONE} = \mathsf{NC}^1 \circ \mathsf{MONOTONE} = \mathsf{NC}^2 \circ \mathsf{MONOTONE} = \mathsf{P}/\mathrm{poly}$.
+  \item \textbf{Impact on Congruence Modular Dichotomies}: For any finite algebra $\mathbf{A}$ in a congruence modular variety whose circuit class $\nu\mathsf{P}_{\mathbf{A}}$ was characterized as $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ in~\cite{kawalek2026}, our result immediately collapses that class all the way to $\mathsf{P}/\mathrm{poly}$, simplifying the algebraic dichotomy!
+  \item \textbf{Bounded-Output-Width Restrictions}: If the interface between the bottom $\mathsf{MONOTONE}$ layer and the top $\mathsf{NC}^2$ layer is restricted to $o(n)$ wires (or $O(\log n)$ wires), slice-by-slice parallel simulation can no longer transmit all $n + 1$ slice values simultaneously; determining the exact wire-bandwidth threshold at which $\mathsf{NC}^2 \circ \mathsf{MONOTONE}_{w(n)}$ separates from $\mathsf{P}/\mathrm{poly}$ remains an intriguing open question.
+\end{enumerate}
+
+\subsection{Compositional Semantics and Depth Accounting (\code{evalG}, \code{evalG\_append})}
+
+A central engineering strength of \code{CS-F-CPLX-0450/Disproof.lean} is that it avoids duplicating structural inductions for Boolean evaluation (\code{evalGatesAux}) and circuit depth (\code{runDepthsAux}). Both are instances of the single generic straight-line fold
+\[
+  \mathrm{evalG}(F, \mathrm{acc}, []) = \mathrm{acc}, \qquad \mathrm{evalG}(F, \mathrm{acc}, g :: gs) = \mathrm{evalG}\bigl(F,\; \mathrm{acc} \mathbin{+\!+} [F(\mathrm{acc}, g)],\; gs\bigr),
+\]
+where the Boolean step function \code{Fb} evaluates \code{const b}, \code{andG i j}, \code{orG i j}, \code{notG i} by indexing into \code{acc} via \code{List.getD}, and the depth step function \code{Fd} assigns depth $0$ to constants, $1 + \max(\mathrm{acc}[i], \mathrm{acc}[j])$ to binary $\land/\lor$ gates, and $1 + \mathrm{acc}[i]$ to unary $\neg$ gates.
+
+\begin{lemma}[Concatenation Homomorphism and Validity Preservation (\code{evalG\_append})]
+\label{lem:evalg-append}
+For any step function $F : \mathrm{List}\,\alpha \to \mathrm{GateOp} \to \alpha$, initial wire table $\mathrm{acc}$, and gate lists $a, b$:
+\[
+  \mathrm{evalG}(F, \mathrm{acc}, a \mathbin{+\!+} b) = \mathrm{evalG}\bigl(F,\; \mathrm{evalG}(F, \mathrm{acc}, a),\; b\bigr).
+\]
+Furthermore, if $a$ is valid relative to $|\mathrm{acc}|$ (\code{ValidGates |acc| a}) and $b$ is valid relative to $|\mathrm{acc}| + |a|$, then $a \mathbin{+\!+} b$ is valid relative to $|\mathrm{acc}|$, and every wire index $i < |\mathrm{acc}| + |a|$ retains its exact value after appending $b$.
+\end{lemma}
+
+\begin{proof}
+The concatenation identity follows directly by induction on $a$: for $a = []$ both sides equal $\mathrm{evalG}(F, \mathrm{acc}, b)$, and for $a = g :: a'$ the inductive hypothesis on $a'$ with accumulator $\mathrm{acc} \mathbin{+\!+} [F(\mathrm{acc}, g)]$ yields the result. Prefix preservation follows because \code{evalG} only appends new wire values to the right end of \code{acc}, never mutating earlier indices.
+\end{proof}
+
+\subsection{Monotone Dynamic-Programming Threshold Layer}
+
+To compute all threshold predicates $\mathrm{Th}_k(x)$ and leave-one-out thresholds $\mathrm{Th}_k(x_{-i})$ without any $\neg$ gates, the monotone layer builds a dynamic-programming table $T[r, j]$ for prefix length $r \in \{0, \dots, n\}$ and threshold $j \in \{0, \dots, K\}$ obeying the classical monotone recurrence:
+\[
+  T[0, 0] = 1, \qquad T[0, j] = 0 \;\;(j \ge 1), \qquad T[r + 1, j] = T[r, j] \lor \bigl(T[r, j - 1] \land x_r\bigr).
+\]
+Each cell uses at most one $\land$ gate and one $\lor$ gate (zero negations!). Repeating the identical recurrence on the $n$ leave-one-out input vectors $x_{-i}$ ($i \in \{0, \dots, n - 1\}$) uses at most $(n + 1) \cdot (n + 1) \cdot 2(K + 1)$ monotone gates in total.
+
+\begin{proposition}[Correctness of the Monotone Threshold Grid]
+For every $r \in \{0, \dots, n\}$ and $j \in \{0, \dots, K\}$, $T[r, j] = 1$ if and only if at least $j$ of the first $r$ input bits $x_0, \dots, x_{r-1}$ equal $1$.
+\end{proposition}
+
+\begin{proof}
+By induction on $r$. At $r = 0$, the empty prefix has Hamming weight $0$, matching $T[0, 0] = 1$ and $T[0, j] = 0$ for $j \ge 1$. For the step $r \to r + 1$, the prefix $(x_0, \dots, x_r)$ has weight $\ge j$ if and only if either $(x_0, \dots, x_{r-1})$ already has weight $\ge j$ (i.e., $T[r, j] = 1$) or $(x_0, \dots, x_{r-1})$ has weight $\ge j - 1$ and $x_r = 1$ (i.e., $T[r, j - 1] \land x_r = 1$). Both branches combine via a single monotone $\lor$ gate.
+\end{proof}
+
+\subsection{Detailed Structure of the Top $\mathsf{NC}^2$ Selector (\code{leafGates}, \code{tree}, \code{top\_dep})}
+
+Let $h = \mathrm{bitLen}(n + 2) \ge 1$ and $K = 2^h$. The top circuit \code{topGates h} receives $2K$ input wires $(p_0, q_0, p_1, q_1, \dots, p_{K-1}, q_{K-1})$ from the monotone layer (all starting at depth $0$ via \code{repZeroNat (2 * K)}). It executes in two phases:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Leaf Phase (\code{leafGates K})}: For each $k \in \{0, \dots, K - 1\}$, \code{leafGates K} emits two gates: first $\code{notG}(2k + 1)$ computing $\neg q_k$ at depth $1$, and second $\code{andG}(2k, 2K + 2k)$ computing $p_k \land \neg q_k$ at depth $2$. Thus all $K$ slice-selection wires finish at uniform depth $2$.
+  \item \textbf{Balanced Binary OR-Tree Phase (\code{tree})}: Starting from the $K = 2^h$ leaf outputs at depth $2$, \code{tree} pairs adjacent wires at each of $h$ levels using binary \code{orG} gates. Each level increases the maximum gate depth by exactly $1$ and halves the number of active wires from $2^r$ to $2^{r-1}$. After $h$ levels, the single output wire \code{topOut h} computes
+  \[
+    \bigvee_{k=0}^{2^h - 1} \bigl(p_k \land \neg q_k\bigr)
+  \]
+  at exact depth $h + 2$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Gate-count and depth breakdown across all five blocks of the $\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ simulation.}
+\label{tab:cplx-blocks}
+\small
+\begin{tabular}{@{}p{3.5cm}p{2.2cm}p{3.6cm}p{4.3cm}@{}}
+\toprule
+Circuit Block & Layer & Gate Count Bound & Depth / Role \\
+\midrule
+Threshold DP grid & \code{MONOTONE} & $(n+1)^2 \cdot 2(K+1)$ & Computes $\mathrm{Th}_k(x)$ and $\mathrm{Th}_k(x_{-i})$ \\
+Dual-rail blocks ($K$ slices) & \code{MONOTONE} & $K(2s + 1)$ & Negation-free simulation of $C$ on each slice \\
+Output pairing & \code{MONOTONE} & $2K$ & Exports $(y_k \land \mathrm{Th}_k(x),\; \mathrm{Th}_{k+1}(x))$ \\
+Leaf selectors (\code{leafGates}) & $\mathsf{NC}^2$ & $2K$ & Depth $2$; computes $p_k \land \neg q_k$ \\
+Balanced OR tree (\code{tree}) & $\mathsf{NC}^2$ & $K - 1 = \mathrm{sz}(h)$ & Depth $h$; aggregates all $K$ slices \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explicit Bit-Length Bounds (\code{bitLen\_spec}) and Depth Verification}
+
+Because Lean's \code{Nat.log2} is inconvenient to unroll directly inside recursive gate builders, the proof defines a fuel-bounded recursive function \code{bitLenFuel} and proves \code{bitLen\_spec}: for every $n \in \N$, setting $h = \mathrm{bitLen}(n + 2)$ satisfies
+\[
+  n + 2 \;\le\; 2^h \;\le\; 2(n + 2), \qquad h \ge 1.
+\]
+Consequently, $h \le \lfloor \log_2(n + 2) \rfloor + 1 \le 2 \log_2(n + 2)$, so the top-layer depth $h + 2 \le 4 (\log_2(n + 2))^2$ satisfies the $\mathsf{NC}^2$ depth constraint with explicit constant $c_{\mathrm{dep}} = 4$ (and in fact satisfies $\mathsf{NC}^1$ depth $O(\log n)$!). Combining \code{size\_bound}, \code{top\_val}, and \code{top\_dep} inside \code{pPoly\_sub} establishes $\mathsf{P}/\mathrm{poly} \subseteq \mathsf{NC}^2 \circ \mathsf{MONOTONE}$ with explicit universal constants $(c_M, d_M, c_T, d_T, c_{\mathrm{dep}}) = (12 + 4c, d + 3, 8, 1, 4)$, completing the refutation of \code{CS-F-CPLX-0450}.
+
+\subsection{Index-Arithmetic Correctness of the Dual-Rail Wire Remapping}
+
+A subtle source of bugs in straight-line circuit simulations is off-by-one wire indexing when concatenating multiple subcircuits. In \code{CS-F-CPLX-0450/Disproof.lean}, every gate in the original size-$s$ circuit $C$ has an index $r \in \{0, \dots, s - 1\}$ referencing either an input wire $j < n$ or an earlier gate wire $n + r' < n + r$. Inside the $k$-th dual-rail slice block (base offset $B_k$), each wire $w$ of $C$ is mapped to an explicit pair of indices $(\mathrm{pos}_k(w), \mathrm{neg}_k(w))$:
+\begin{itemize}[leftmargin=2em]
+  \item For input wires $j < n$: $\mathrm{pos}_k(j) = j$ (reading the original input wire directly) and $\mathrm{neg}_k(j) = \mathrm{thrIdx}(j, k)$ (reading the precomputed leave-one-out monotone threshold $\mathrm{Th}_k(x_{-j})$ from the dynamic-programming threshold grid).
+  \item For internal gate wires $n + r$ ($0 \le r < s$): $\mathrm{pos}_k(n + r) = B_k + 2r$ and $\mathrm{neg}_k(n + r) = B_k + 2r + 1$.
+\end{itemize}
+
+\begin{proposition}[Wire-Validity Preservation Across Dual-Rail Translation]
+For every valid gate list $C$ of length $s$ over $n$ input wires and every slice $k \in \{0, \dots, K - 1\}$, the translated dual-rail gate list $D_k(C)$ satisfies:
+\begin{enumerate}
+  \item $|D_k(C)| = 2s$ and every gate in $D_k(C)$ is a binary \code{andG}, binary \code{orG}, or \code{const} (strictly negation-free).
+  \item Every operand index referenced by the $r$-th pair of gates in $D_k(C)$ is strictly smaller than $B_k + 2r$, establishing \code{ValidGates} inductively.
+  \item Evaluating $D_k(C)$ on any input $x \in \{0, 1\}^n$ with $|x| = k$ yields $\mathrm{acc}[B_k + 2r] = v(n + r, x)$ and $\mathrm{acc}[B_k + 2r + 1] = \neg v(n + r, x)$ for all $0 \le r < s$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Because $C$ is valid, the $r$-th gate of $C$ references only indices $u, v < n + r$. If $u < n$, then $\mathrm{pos}_k(u) = u < B_k$ and $\mathrm{neg}_k(u) = \mathrm{thrIdx}(u, k) < B_k$ (since the entire threshold grid precedes all dual-rail blocks). If $u = n + r'$ with $r' < r$, then $\mathrm{pos}_k(u) = B_k + 2r' < B_k + 2r$ and $\mathrm{neg}_k(u) = B_k + 2r' + 1 < B_k + 2r$. Thus all wire indices are strictly backward-pointing, and Lemma~\ref{lem:dual-rail} yields the exact dual-rail semantic invariant by induction on $r$.
+\end{proof}
+
+\subsection{Boundary Behavior at $k = 0$, $k = n$, and Padding Slices $k > n$}
+
+A careful verification must also check all boundary slices:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Zero-weight slice ($k = 0$, $x = 0^n$)}: Here $\mathrm{Th}_0(x) = 1$, $\mathrm{Th}_1(x) = 0$, and for every coordinate $i$, $\mathrm{Th}_0(x_{-i}) = 1 = \neg x_i$. Thus the $k = 0$ dual-rail block initializes every negative input rail to $1$ and simulates $C(0^n)$ exactly, while the top leaf selector yields $p_0 \land \neg q_0 = y_0 \land 1 \land 1 = C(0^n)$.
+  \item \textbf{Full-weight slice ($k = n$, $x = 1^n$)}: Here $\mathrm{Th}_n(x) = 1$, $\mathrm{Th}_{n+1}(x) = 0$ (since $n + 1 \le K - 1$ by $K = 2^h \ge n + 2$!), and $\mathrm{Th}_n(x_{-i}) = 0 = \neg x_i$ because $x_{-i}$ has only $n - 1$ coordinates. Again the leaf selector isolates slice $k = n$ cleanly.
+  \item \textbf{Padding slices ($n + 1 \le k < K$)}: Because no $n$-bit input has Hamming weight $\ge n + 1$, $\mathrm{Th}_k(x) = 0$ identically for all $k \ge n + 1$, so $p_k = y_k \land \mathrm{Th}_k(x) = 0$ and every padding slice contributes $0$ to the top OR tree!
+\end{itemize}
+This explains why the proof sets $h = \mathrm{bitLen}(n + 2)$ rather than $\mathrm{bitLen}(n + 1)$: guaranteeing $K = 2^h \ge n + 2$ ensures that the sentinel threshold $\mathrm{Th}_{n+1}(x) \equiv 0$ is always well-defined inside the $K$-entry threshold table!
+
+\subsection{Explicit Algebraic Derivation of \code{size\_bound}}
+
+For completeness, we verify the exact polynomial inequality \code{size\_bound} proved in Lean~4 using $N = n + 2 \ge 2$, $K \le 2N$, and $s \le c N^d$ ($c, d \ge 1$):
+\begin{align*}
+  (n + 1)^2 \cdot 2(K + 1) + K(2s + 1) + 2K
+  &\le N^2 \cdot 2(2N + 1) + 2N(2c N^d + 1) + 4N \\
+  &\le 6 N^3 + 4 c N^{d+1} + 6 N \\
+  &\le (12 + 4c) N^{d+3},
+\end{align*}
+where the last step uses $N^3 \le N^{d+3}$, $N^{d+1} \le N^{d+3}$, and $N \le N^{d+3}$ (all valid since $N \ge 2$ and $d \ge 1$). Likewise, the top $\mathsf{NC}^2$ circuit has length $2K + (K - 1) < 3K \le 6N \le 8 N^1$, matching the explicit witness constants $(c_T, d_T) = (8, 1)$ in \code{pPoly\_sub}.
+
+\subsection{Comparison Across Composed Circuit Classes}
+
+Table~\ref{tab:cplx-classes} situates our collapse theorem $\mathsf{NC}^2 \circ \mathsf{MONOTONE} = \mathsf{P}/\mathrm{poly}$ alongside classical circuit classes, highlighting why permitting polynomial output width from the monotone preprocessing layer completely neutralizes the exponential monotone lower bounds of Razborov and Alon--Boppana.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of Boolean and composed circuit complexity classes relative to $\mathsf{P}/\mathrm{poly}$.}
+\label{tab:cplx-classes}
+\small
+\begin{tabular}{@{}p{3.4cm}p{2.6cm}p{3.2cm}p{4.2cm}@{}}
+\toprule
+Circuit Class & Negations Allowed? & Relation to $\mathsf{P}/\mathrm{poly}$ & Separating / Collapsing Mechanism \\
+\midrule
+$\mathsf{MONOTONE}$ & None & Strictly $\subsetneq \mathsf{P}/\mathrm{poly}$ & Cannot compute non-monotone functions \\
+$\mathsf{NC}^2$ & Unrestricted & Conjectured $\subsetneq \mathsf{P}/\mathrm{poly}$ & Polylog depth $O(\log^2 n)$ \\
+$\mathsf{NC}^1 \circ \mathsf{MONOTONE}$ & Top $O(\log n)$ layer & $= \mathsf{P}/\mathrm{poly}$ (this work) & Slice dual-rail simulation + OR tree \\
+$\mathsf{NC}^2 \circ \mathsf{MONOTONE}$ & Top $O(\log^2 n)$ layer & $= \mathsf{P}/\mathrm{poly}$ (\code{BR.solution}) & Refutes LICS~2026 Open Problem~2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Formal Verification and Audit Trail}
+
+The complete refutation is machine-checked in Lean~4 inside \code{proofs/CS-F-CPLX-0450/Disproof.lean} (1,119 lines, 109 declarations) against \code{DriveCurated.Batch267.TC1326.NC2CompMonotoneStrictSubPPoly} at commit \code{9f7e23ca1860b5e61a8ac89aa0da201681d1fbcb}; see the \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608}{Comparator CI run}.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \code{proofs/CS-F-CPLX-0450/Disproof.lean}.}
+\label{tab:cplx-audit}
+\small
+\begin{tabular}{@{}p{4.3cm}p{4.5cm}p{5.4cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Declaration & Formal Role \\
+\midrule
+Modular gate/depth fold & \code{evalG}, \code{Fb}, \code{Fd}, \code{evalG\_append} & Compositional semantics and depth accounting \\
+Power-of-two padding & \code{bitLen}, \code{bitLen\_spec} & Bounds $n + 2 \le 2^h \le 2(n+2)$ \\
+Top $\mathsf{NC}^2$ selector & \code{leafGates}, \code{topGates}, \code{top\_val} & Isolates unique active Hamming slice $k = |x|$ \\
+Top depth bound & \code{top\_dep} & Proves depth $O(\log n) \subseteq O(\log^2 n)$ \\
+Monotone size bound & \code{size\_bound} & Proves size $\le (12 + 4c)(n+2)^{d+3}$ \\
+Main collapse theorem & \code{pPoly\_sub}, \code{BR.solution} & Proves $\mathsf{P}/\mathrm{poly} \subseteq \mathsf{NC}^2 \circ \mathsf{MONOTONE}$ and refutes \code{Goal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+Proof and Lean~4 formalization were contributed by \code{@ShaoweiWangGZHU} (assisted by Google Gemini), verified against the platform-curated Lean~4 formalization by Boundless Research (\code{boundlessresearchteam@gmail.com}). No external problem sponsor is registered for \code{CS-F-CPLX-0450}.
+
+\begin{thebibliography}{9}
+\bibitem{kawalek2026}
+P.~Kawa\l{}ek and J.~Krzaczkowski, ``Circuit complexity over finite algebras,'' in \emph{41st Annual ACM/IEEE Symposium on Logic in Computer Science (LICS 2026)}, LIPIcs, doi:10.4230/LIPIcs.LICS.2026.61, 2026.
+\bibitem{berkowitz1982}
+S.~J.~Berkowitz, ``On some relationships between monotone and non-monotone circuit complexity,'' Technical Report, University of Toronto, 1982.
+\bibitem{valiant1986}
+L.~G.~Valiant, ``Negation is powerless for constant depth circuits,'' \emph{SIAM Journal on Computing}, vol.~15, no.~2, pp.~531--535, 1986.
+\end{thebibliography}
+\end{document}

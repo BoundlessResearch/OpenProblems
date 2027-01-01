@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 411"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 425"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 429"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,149 problems · 3,293 Lean 4 stated (53.6%) · 411 merged proofs · 425 preprints · 1,149 curated bundles · 684 `.lean` modules
+**Overall:** 6,149 problems · 3,293 Lean 4 stated (53.6%) · 411 merged proofs · 429 preprints · 1,149 curated bundles · 684 `.lean` modules
 
 **Status breakdown:** 5,539 open · 112 partial · 155 claimed · 46 known · 173 solved · 120 refuted · 4 retired
 
@@ -110,14 +110,14 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**411 community-verified proof(s) merged** · **173** solved · **112** partial · **120** refuted · **425** PDF preprint(s)
+**411 community-verified proof(s) merged** · **173** solved · **112** partial · **120** refuted · **429** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-F-CPLX-0450`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0450) | Strict Separation NC^2 o MONOTONE Strict Subset of P/poly | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0450/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608) |
-| [`MATH-AN-AN-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0148) | Convex Spaceability of Strict 1-p-Lipschitz Bivariate Copulas | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0148/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087037246) |
-| [`CS-F-ALG-0217`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0217) | Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0217/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635) |
-| [`CS-E-IR-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0051) | Strict Multi-Phrase LZ77 Improvement on Concatenated Substring Samples | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0051/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087160721) |
+| [`CS-F-CPLX-0450`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0450) | Strict Separation NC^2 o MONOTONE Strict Subset of P/poly | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0450/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608) · [PDF](preprints/CS-F-CPLX-0450-Equality-Composed-Circuit-Classes-NC2-MONOTONE-P-Poly-January-1-2027/article.pdf) |
+| [`MATH-AN-AN-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0148) | Convex Spaceability of Strict 1-p-Lipschitz Bivariate Copulas | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0148/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087037246) · [PDF](preprints/MATH-AN-AN-0148-Convex-Spaceability-Strict-1-p-Lipschitz-Bivariate-Copulas-January-1-2027/article.pdf) |
+| [`CS-F-ALG-0217`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0217) | Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0217/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635) · [PDF](preprints/CS-F-ALG-0217-Constant-Factor-Local-Approximation-Bipartite-Densest-Subgraph-January-1-2027/article.pdf) |
+| [`CS-E-IR-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0051) | Strict Multi-Phrase LZ77 Improvement on Concatenated Substring Samples | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0051/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087160721) · [PDF](preprints/CS-E-IR-0051-Strict-Multi-Phrase-Lempel-Ziv-77-Improvement-Concatenated-Substring-Samples-January-1-2027/article.pdf) |
 | [`MATH-CO-COMB-0190`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0190) | Is h(X_c) the Minimal Positive Entropy and an Isolated Point in the Entropy Spectrum R_c of Bi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0190/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086923987) |
 | [`CS-F-GRPH-0643`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0643) | Existence of a Graph Class with Logarithmic Upper Directed Location-Domination Number | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0643/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087088163) |
 | [`CS-F-GRPH-0630`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0630) | Is every connected Laplacian $\{-1,1\}$-diagonalizable graph regular? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0630/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086972158) |

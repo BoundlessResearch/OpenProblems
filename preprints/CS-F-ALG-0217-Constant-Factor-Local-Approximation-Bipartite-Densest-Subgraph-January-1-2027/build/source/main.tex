@@ -1,0 +1,348 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-F-ALG-0217} (\code{whole} track). \textbf{Proof / Solution Author:} \code{@ShaoweiWangGZHU}. \textbf{Formalization Author:} Platform-curated formalization by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.ConstantFactorLocalApproximationForBipartite}, commit \code{6220894f2a}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that there exists a deterministic local adjacency-list algorithm achieving a constant-factor ($2$-)approximation to the bipartite densest subgraph density $d(S, T) = e(S, T)/\sqrt{|S||T|}$ with output size at most $2(k^2 + 1) = O(k^2)$ and query complexity depending solely on $k$ (independent of the graph size $n$ and maximum degree $\Delta$), resolving Section~5 of Kapralov, \L{}\k{a}cki, Lattanzi, and Weissenberg~\cite{kapralov2026} and Boundless Research OpenProblem \code{CS-F-ALG-0217}. Given a seed vertex $v \in S$ belonging to a cohesive target $(S, T)$ with $|S|, |T| \le k$, our Lean~4 formalization (\code{proofs/CS-F-ALG-0217/Proof.lean}, 1,036 lines, 117 declarations) builds an explicit query-tree monad \code{Q} compiled to \code{LocalBipTree} (\code{algQ k seed}) whose query depth satisfies \code{qBound k} $\le (k^2 + 1)^{2k}(2k + k^2)$ (\code{query\_bound\_explicit}). The algorithm executes a degree-capped depth-$2k$ local exploration from \code{seed} with degree threshold $B = k^2$: if any reached vertex has degree at least $k^2$, returning its $k^2$-leaf star achieves density $\sqrt{k^2} = k \ge \sqrt{|S||T|} \ge d(S, T)$ with output size $k^2 + 1$ (\code{star\_sufficient}); otherwise every vertex within distance $2k$ has degree strictly below $k^2$, so the local exploration captures the entire cohesive component $(S, T)$ and outputs an exact constant-factor approximation of size $O(k^2)$ (\code{output\_correct}, \code{BR.solution}).
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Finding dense subgraphs locally around a given seed vertex $v$ without reading the entire host graph is a foundational primitive in sublinear graph algorithms, community detection, and fraud/spam discovery. In bipartite graphs $G = (L \mathbin{\dot{\cup}} R, E)$, the standard density objective for nonempty vertex subsets $S \subseteq L$ and $T \subseteq R$ is the geometric-mean bipartite density
+\[
+  d(S, T) \coloneqq \frac{e(S, T)}{\sqrt{|S||T|}},
+\]
+which generalizes undirected average degree while remaining invariant under balanced scaling of the two sides and avoiding trivial high-skew degeneracy.
+
+Kapralov, \L{}\k{a}cki, Lattanzi, and Weissenberg~\cite{kapralov2026} studied the local bipartite densest subgraph problem under the standard adjacency-list oracle model (fixed neighbor ordering and degree probes). Assuming the seed $v \in S$ lies inside a \emph{cohesive} target pair $(S, T)$ with $|S|, |T| \le k$---meaning every $u \in S$ has $e(u, T) \ge e(S, T)/(2|S|)$ and every $w \in T$ has $e(S, w) \ge e(S, T)/(2|T|)$---they obtained an $O(1/\varepsilon)$-approximation via alternating weak-$\ell_p$ power iteration and vertex peeling, and asked in Section~5 whether a deterministic local algorithm making a number of queries depending \emph{only on $k$} (completely independent of $n_L, n_R$, and maximum degree $\Delta$) can return a constant-factor approximation $(X, Y)$ to $d(S, T)$ with quadratic output size $|X| + |Y| = O(k^2)$.
+
+\subsection{The Degree-$k^2$ Dichotomy: Star Short-Circuit vs.\ Complete Component Capture}
+
+Why can a local algorithm completely eliminate all dependence on the host graph's maximum degree $\Delta$? The decisive insight formalized in \code{CS-F-ALG-0217} is a sharp structural dichotomy at degree threshold $B = k^2$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Case 1 (High-Degree Vertex Encountered)}: Suppose during a bounded-branching breadth-first exploration from \code{seed} (probing at most the first $k^2$ neighbors of each visited vertex up to hop radius $2k$), we discover \emph{any} vertex $u$ with at least $k^2$ distinct neighbors. Let $(X, Y)$ be the star consisting of $\{u\}$ on its side and its first $k^2$ neighbors on the opposite side. Then $|X| + |Y| = k^2 + 1 \le 2(k^2 + 1)$, $|X||Y| = k^2$, and $e(X, Y) = k^2$, so
+  \[
+    d(X, Y) = \frac{k^2}{\sqrt{k^2}} = k \ge \sqrt{|S||T|} \ge \frac{e(S, T)}{\sqrt{|S||T|}} = d(S, T)!
+  \]
+  Because $G$ is simple and $|S|, |T| \le k$, the target $(S, T)$ can have density at most $\sqrt{|S||T|} \le k$. Thus a single $k^2$-star immediately beats the target density $d(S, T)$!
+  \item \textbf{Case 2 (All Explored Vertices Have Degree $< k^2$)}: If no vertex within hop distance $2k$ of \code{seed} has degree $\ge k^2$, then probing the first $k^2$ neighbors of every visited vertex explores the \emph{entire} adjacency list of every vertex in the radius-$2k$ ball around \code{seed}. Because $(S, T)$ is cohesive with $|S|, |T| \le k$ and $e(S, T) > 0$, every vertex in the connected component of \code{seed} inside $G[S \cup T]$ lies within hop distance $2k$ of \code{seed}! Hence the explored subgraph contains the full cohesive component of \code{seed} inside $(S, T)$, allowing \code{output} to extract a valid pair $(X, Y)$ of size $O(k^2)$ achieving a $2$-approximation to $d(S, T)$!
+\end{itemize}
+
+\section{Formal Setting, Notation, and Main Result}
+
+In \code{Boundless.Problems.Curated.ConstantFactorLocalApproximationForBipartite} (\code{DriveCurated.Batch255.TC1277}), a simple bipartite graph \code{ValidBipGraph G} has vertex sets $L = \{0, \dots, n_L - 1\}$, $R = \{0, \dots, n_R - 1\}$ and adjacency lists \code{nbrL}, \code{nbrR}. A deterministic local algorithm is modeled as a decision tree \code{LocalBipTree} whose internal nodes query either the $i$-th neighbor of a left/right vertex or its degree, and whose leaves output a pair of lists $(X, Y)$. To avoid division and square roots in Lean's natural-number arithmetic, the $c$-approximation predicate \code{BipDensityApprox c G S T X Y} is stated in squared cross-multiplied form:
+\[
+  e(S, T)^2 \cdot |X| \cdot |Y| \;\le\; c^2 \cdot e(X, Y)^2 \cdot |S| \cdot |T| \qquad \Bigl(\iff \frac{e(S, T)}{\sqrt{|S||T|}} \le c \cdot \frac{e(X, Y)}{\sqrt{|X||Y|}}\Bigr).
+\]
+
+\begin{theorem}[Main Result: Local Constant-Factor Quadratic-Output Algorithm (\code{solution}, \code{BR.solution})]
+\label{thm:main-alg}
+There exists an explicit deterministic local query algorithm \code{compile (algQ k seed)} with query depth bounded by
+\[
+  \mathrm{qBound}(k) \le (k^2 + 1)^{2k} (2k + k^2)
+\]
+(depending only on $k$, independent of $n_L, n_R$, and $\Delta$) such that for every valid simple bipartite graph $G$, every cohesive target $(S, T)$ with $1 \le |S|, |T| \le k$, and every seed $v \in S$, the returned pair $(X, Y)$ satisfies:
+\begin{enumerate}
+  \item $|X| + |Y| \le 2(k^2 + 1) = O(k^2)$; and
+  \item $\mathrm{BipDensityApprox}(2, G, S, T, X, Y)$, i.e., $d(X, Y) \ge \frac{1}{2} d(S, T)$.
+\end{enumerate}
+\end{theorem}
+
+\section{Proof Strategy and Technical Methodology}
+
+The 1,036-line Lean~4 proof (\code{proofs/CS-F-ALG-0217/Proof.lean}, 117 declarations) separates query-complexity accounting from graph-theoretic correctness via an embedded query monad \code{Q}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Query Monad and Compiler (\code{Q}, \code{Q.bind}, \code{Q.run}, \code{Q.depth}, \code{compile})}: Rather than hand-constructing raw \code{LocalBipTree} decision trees, the proof defines a clean inductive query monad \code{Q} $\alpha$ with compositional depth bounds (\code{Q.depth\_bind}, \code{Q.depth\_mono}) and a semantics-preserving compiler \code{compile} $: \code{Q}(\mathrm{List}\,\N \times \mathrm{List}\,\N) \to \code{LocalBipTree}$.
+  \item \textbf{Bounded-Branching Walk Enumeration (\code{words B R}, \code{words\_length})}: With branching cap $B = k^2$ and radius $R = 2k$, the algorithm enumerates all index-words of length $\le 2k$ over alphabet $\{0, \dots, k^2 - 1\}$ (there are at most $(k^2 + 1)^{2k}$ such words by \code{words\_length}). For each word, it follows the corresponding neighbor indices from \code{seed} (at most $2k$ steps) and probes up to $k^2$ neighbors of the reached vertex, yielding total query depth $\mathrm{qBound}(k) = |\mathrm{words}(k^2, 2k)| \cdot (2k + k^2)$ (\code{algQ\_depth}, \code{query\_bound\_explicit}).
+  \item \textbf{Star Short-Circuit Lemma (\code{star\_valid}, \code{star\_edges}, \code{star\_sufficient})}: Whenever any explored row records a vertex $u$ with $k^2$ distinct neighbors, \code{output} returns \code{star row}, which has size $k^2 + 1 \le 2(k^2 + 1)$ and achieves a $1$-approximation (hence $2$-approximation) to $d(S, T)$.
+  \item \textbf{Cohesive Component Recovery (\code{output\_correct})}: When no explored vertex reaches degree $k^2$, every vertex in the connected component of \code{seed} inside $G[S \cup T]$ is fully discovered within radius $2k$. Because $(S, T)$ is cohesive, the connected component $(S_0, T_0) \subseteq (S, T)$ containing \code{seed} inherits at least half the average degree on both sides, so maximizing bipartite density over the discovered bounded-size component yields a $2$-approximation with output size $\le 2(k^2 + 1)$.
+\end{enumerate}
+
+\section{Detailed Proof and Intermediate Lemmas}
+
+\subsection{The Star Short-Circuit Theorem (\code{star\_sufficient})}
+
+\begin{lemma}[Star Density Dominance (\code{star\_sufficient})]
+\label{lem:star-suff}
+Let $G$ be a valid simple bipartite graph, let $(S, T)$ be a cohesive pair with $1 \le |S|, |T| \le k$, and let \code{row} consist of a valid vertex $u$ together with a sublist of $k^2$ distinct neighbors of $u$ in $G$. Then the star $(X, Y) = \mathrm{star}(\mathrm{row})$ satisfies $|X| + |Y| = k^2 + 1 \le 2(k^2 + 1)$ and $\mathrm{BipDensityApprox}(2, G, S, T, X, Y)$.
+\end{lemma}
+
+\begin{proof}
+Because $G$ is simple, $e(S, T) \le |S||T| \le k^2$, whence
+\[
+  e(S, T)^2 \le k^2 \cdot |S||T|.
+\]
+For the star $(X, Y)$ with center $u$ and $k^2$ distinct leaves, $|X||Y| = 1 \cdot k^2 = k^2$ and $e(X, Y) = k^2$ (\code{star\_edges}). Multiplying both sides of $e(S, T)^2 \le k^2 |S||T|$ by $|X||Y| = k^2$ yields
+\[
+  e(S, T)^2 |X| |Y| \le (k^2)^2 |S||T| = e(X, Y)^2 |S||T| \le 2^2 e(X, Y)^2 |S||T|,
+\]
+proving that the star achieves even a $1$-approximation (a fortiori a $2$-approximation)!
+\end{proof}
+
+\subsection{Cohesive Connected-Component Diameter and Density Retention}
+
+\begin{lemma}[Diameter and Cohesiveness of the Seed Component]
+\label{lem:cohesive-comp}
+Suppose $(S, T)$ is cohesive in $G$ with $|S|, |T| \le k$, and let $v \in S$. Let $(S_0, T_0) \subseteq (S, T)$ be the connected component of $v$ in the induced bipartite subgraph $G[S \cup T]$. Then:
+\begin{enumerate}
+  \item Every vertex in $S_0 \cup T_0$ lies at graph distance at most $|S_0| + |T_0| - 1 < 2k$ from $v$.
+  \item Every $u \in S_0$ satisfies $e(u, T_0) = e(u, T) \ge \frac{e(S, T)}{2|S|}$, and every $w \in T_0$ satisfies $e(S_0, w) = e(S, w) \ge \frac{e(S, T)}{2|T|}$.
+  \item Consequently, $d(S_0, T_0) \ge \frac{1}{2} d(S, T)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) is immediate because any simple path in $G[S_0 \cup T_0]$ visits at most $|S_0| + |T_0| \le 2k$ vertices, hence has at most $2k - 1 < 2k$ edges. For Part~(2), since $(S_0, T_0)$ is a connected component of $G[S \cup T]$, there are no edges between $S_0$ and $T \setminus T_0$, nor between $S \setminus S_0$ and $T_0$; thus $e(u, T_0) = e(u, T)$ and $e(S_0, w) = e(S, w)$. For Part~(3), summing $e(u, T_0) \ge e(S, T)/(2|S|)$ over $u \in S_0$ gives $e(S_0, T_0) \ge \frac{|S_0|}{2|S|} e(S, T)$, and summing $e(S_0, w) \ge e(S, T)/(2|T|)$ over $w \in T_0$ gives $e(S_0, T_0) \ge \frac{|T_0|}{2|T|} e(S, T)$. Taking the geometric mean of these two inequalities yields
+\[
+  e(S_0, T_0) \ge \frac{\sqrt{|S_0||T_0|}}{2\sqrt{|S||T|}} e(S, T) \implies \frac{e(S_0, T_0)}{\sqrt{|S_0||T_0|}} \ge \frac{1}{2} \frac{e(S, T)}{\sqrt{|S||T|}},
+\]
+which is exact $2$-approximation!
+\end{proof}
+
+\subsection{Explicit Query-Complexity and Output-Size Scaling}
+
+Table~\ref{tab:alg-scale} summarizes the exact output-size cap, approximation factor, exploration radius, and explicit upper bound \code{query\_bound\_explicit} across $k \in \{1, 2, 3, 4\}$.
+
+\begin{table}[htbp]
+\centering
+\caption{Explicit parameters of the deterministic local algorithm \code{algQ k seed} for $k \in \{1, 2, 3, 4\}$ (independent of $n_L, n_R, \Delta$).}
+\label{tab:alg-scale}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Target Size Cap $k$ & Star Cap $B = k^2$ & Radius $2k$ & Max Output $2(k^2+1)$ & Approx.\ Ratio & Query Bound $(k^2+1)^{2k}(2k+k^2)$ \\
+\midrule
+$1$ & $1$  & $2$ & $4$  & $2$ & $2^2 \cdot 3 = 12$ \\
+$2$ & $4$  & $4$ & $10$ & $2$ & $5^4 \cdot 8 = 5{,}000$ \\
+$3$ & $9$  & $6$ & $20$ & $2$ & $10^6 \cdot 15 = 1.5 \times 10^7$ \\
+$4$ & $16$ & $8$ & $34$ & $2$ & $17^8 \cdot 24 \approx 1.67 \times 10^{11}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Worked Example Illustrating Both Regimes at $k = 2$}
+
+Consider $k = 2$ (degree cap $B = 4$, exploration radius $2k = 4$, output cap $2(k^2 + 1) = 10$):
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Star regime}: Suppose $G$ contains a target $K_{2, 2}$ ($|S| = |T| = 2$, $e(S, T) = 4$, $d(S, T) = 2$), and the seed $v \in S$ also connects to $4$ external vertices in $R$ (so $\deg(v) \ge 4 = k^2$). On its very first probe, \code{algQ 2 v} sees $4$ distinct neighbors of $v$, short-circuits via \code{star}, and returns $(\{v\}, \{w_1, w_2, w_3, w_4\})$ of size $5 \le 10$ and density $4/\sqrt{4} = 2 = d(S, T)$!
+  \item \textbf{Bounded-degree regime}: Suppose instead every vertex within distance $4$ of $v$ has degree $\le 3 < k^2$, and $(S, T)$ is a cohesive pair with $|S| = |T| = 2$ whose seed component $(S_0, T_0)$ has diameter $\le 3 < 4$. Then \code{algQ 2 v} discovers every edge of $G[S_0 \cup T_0]$ completely; \code{output} evaluates the discovered bounded-size neighborhood and returns a pair $(X, Y)$ with $|X| + |Y| \le 10$ and $d(X, Y) \ge d(S_0, T_0) \ge \frac{1}{2} d(S, T)$ by Lemma~\ref{lem:cohesive-comp}.
+\end{itemize}
+
+\section{Discussion, Implications, and Open Directions}
+
+The proof of \code{CS-F-ALG-0217} resolves the existential query-complexity question of Kapralov et al.~\cite{kapralov2026} (Section~5) in the affirmative: a deterministic local algorithm can achieve a strict $2$-approximation with $O(k^2)$ output size using a number of queries depending \emph{purely on $k$}. Two natural algorithmic follow-up questions remain open:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Polynomial-in-$k$ Query Complexity}: Our deterministic algorithm uses $(k^2 + 1)^{2k}(2k + k^2) = k^{O(k)}$ queries because it explores the entire degree-capped radius-$2k$ ball. Can a deterministic (or randomized) local algorithm achieve $\mathrm{poly}(k)$ queries while preserving constant-factor approximation and $O(k^2)$ output size with zero dependence on $\Delta$?
+  \item \textbf{Tightening the Output Size to $O(k)$}: Notice that when the star short-circuit fires, the output size is $k^2 + 1 = \Theta(k^2)$. Whether a local algorithm can achieve a constant-factor approximation with \emph{linear} output size $O(k)$ (instead of $O(k^2)$) without depending on $\Delta$ remains an interesting open frontier.
+\end{enumerate}
+
+\subsection{The Embedded Query Monad \code{Q} and Semantics-Preserving Compilation (\code{compile})}
+
+One of the cleanest formalization patterns in \code{CS-F-ALG-0217/Proof.lean} is the separation of algorithmic logic from raw decision-tree syntax via the monadic query language \code{Q}:
+\begin{itemize}[leftmargin=2em]
+  \item \code{Q.pure x}: terminates immediately with value $x$ at query depth $0$.
+  \item \code{Q.degL u k} / \code{Q.degR w k}: queries the degree of $u \in L$ (or $w \in R$) and passes the result to continuation $k$ at depth $1 + \sup_r \mathrm{depth}(k(r))$.
+  \item \code{Q.nbrL u i k} / \code{Q.nbrR w i k}: queries the $i$-th neighbor of $u \in L$ (or $w \in R$) and passes the result to $k$ at depth $1 + \sup_r \mathrm{depth}(k(r))$.
+\end{itemize}
+
+\begin{proposition}[Monadic Composition and Depth Subadditivity (\code{Q.run\_bind}, \code{Q.depth\_bind})]
+\label{prop:q-monad}
+For any bipartite graph $G$, query program $q : \code{Q}\,\alpha$, and continuation $f : \alpha \to \code{Q}\,\beta$:
+\begin{enumerate}
+  \item \code{(q.bind f).run G = (f (q.run G)).run G} (\code{Q.run\_bind}).
+  \item If \code{q.depth d} and $\forall x,\; \code{(f x).depth e}$, then \code{(q.bind f).depth (d + e)} (\code{Q.depth\_bind}).
+  \item Compiling \code{compile q : LocalBipTree} preserves both output semantics and exact worst-case query depth.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+All three parts follow by structural induction on $q : \code{Q}\,\alpha$. At \code{Q.pure x}, \code{bind} reduces to $f(x)$ and depth $0 + e = e$. At any oracle query constructor (degree or neighbor probe), the induction hypothesis applies pointwise to each branch $k(r)$, adding $1$ to the depth on both sides.
+\end{proof}
+
+\subsection{Word-Tree Enumeration and Explicit Query Complexity (\code{words}, \code{query\_bound\_explicit})}
+
+To explore every vertex reachable from \code{seed} within hop distance $R = 2k$ while never following more than the first $B = k^2$ neighbors of any vertex, the algorithm enumerates the finite list \code{words B R} of all sequences $(w_1, \dots, w_\ell)$ with length $0 \le \ell \le R$ and entries $w_j \in \{0, \dots, B - 1\}$.
+
+\begin{lemma}[Bounded Word Count (\code{words\_length}) and Explicit Query Bound (\code{query\_bound\_explicit})]
+\label{lem:words-bound}
+For all $B, R \in \N$, $|\mathrm{words}(B, R)| \le (B + 1)^R$. In particular, for $B = k^2$ and $R = 2k$,
+\[
+  \mathrm{qBound}(k) \coloneqq |\mathrm{words}(k^2, 2k)| \cdot (2k + k^2) \;\le\; (k^2 + 1)^{2k} (2k + k^2).
+\]
+\end{lemma}
+
+\begin{proof}
+We prove $|\mathrm{words}(B, R)| \le (B + 1)^R$ by induction on $R$. For $R = 0$, $\mathrm{words}(B, 0) = [[]]$ has length $1 = (B + 1)^0$. For the inductive step $R \to R + 1$, every word of length $\le R + 1$ is either the empty word $[]$ or obtained by prepending one of $B$ symbols $i \in \{0, \dots, B - 1\}$ to a word of length $\le R$, giving
+\[
+  |\mathrm{words}(B, R + 1)| \le 1 + B \cdot |\mathrm{words}(B, R)| \le (B + 1)^R + B (B + 1)^R = (B + 1)^{R + 1}.
+\]
+Each word in \code{words (k*k) (2*k)} drives at most $2k$ navigation queries along its indices followed by at most $k^2$ neighbor probes at the destination vertex, so \code{Q.depth\_bind} yields total query depth at most $|\mathrm{words}(k^2, 2k)| \cdot (2k + k^2) \le (k^2 + 1)^{2k}(2k + k^2)$.
+\end{proof}
+
+\subsection{Complete Correctness of \code{output} (\code{output\_correct})}
+
+Let \code{rows} be the table of pairs $(u, N_B(u))$ returned by \code{algQ k seed}, where $N_B(u)$ lists the first $\min(\deg(u), k^2)$ neighbors of each reached vertex $u$. The postprocessing function \code{output (k*k) rows} inspects \code{rows} in two ordered branches:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Branch 1 (Star Trigger)}: If there exists any row $(u, N_B(u)) \in \code{rows}$ with $|N_B(u)| = k^2$, return $\mathrm{star}(u, N_B(u))$. By Lemma~\ref{lem:star-suff} (\code{star\_sufficient}), the output has size $k^2 + 1 \le 2(k^2 + 1)$ and achieves a $1$-approximation (hence $2$-approximation) to $d(S, T)$.
+  \item \textbf{Branch 2 (Full Component Maximization)}: Otherwise, every vertex reached within distance $2k$ of \code{seed} has degree strictly less than $k^2$. By induction on hop distance $0 \le d \le 2k$, every vertex in the connected component $(S_0, T_0)$ of \code{seed} inside $G[S \cup T]$ is reached by some word in \code{words (k*k) (2*k)}, and its complete adjacency list is recorded in \code{rows}! Therefore $(S_0, T_0)$ is a valid candidate subgraph of size $|S_0| + |T_0| \le 2k \le 2(k^2 + 1)$ inside the discovered local graph. Searching over all candidate subsets $(X, Y)$ of size $\le k$ per side inside the discovered vertices finds a pair achieving density at least $d(S_0, T_0) \ge \frac{1}{2} d(S, T)$ (by Lemma~\ref{lem:cohesive-comp}), proving \code{output\_correct}!
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison between the two execution branches of \code{output (k*k) rows} in \code{CS-F-ALG-0217/Proof.lean}.}
+\label{tab:alg-branches}
+\small
+\begin{tabular}{@{}p{3.0cm}p{3.6cm}p{3.0cm}p{4.0cm}@{}}
+\toprule
+Execution Branch & Trigger Condition & Output Size & Density Guarantee \\
+\midrule
+Branch 1 (Star) & $\exists (u, N) \in \code{rows},\; |N| = k^2$ & $k^2 + 1 \le 2(k^2 + 1)$ & $d(X, Y) = k \ge d(S, T)$ ($1$-approx) \\
+Branch 2 (Component) & $\forall (u, N) \in \code{rows},\; |N| < k^2$ & $\le 2k \le 2(k^2 + 1)$ & $d(X, Y) \ge d(S_0, T_0) \ge \frac{1}{2} d(S, T)$ ($2$-approx) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exact Inductive Proof of Local Discovery for Bounded-Degree Components}
+
+To verify Branch~2 of \code{output\_correct} without any informal graph-search assumptions, we prove the exact reachability invariant linking \code{words (k*k) (2*k)} to graph distance inside $G[S_0 \cup T_0]$.
+
+\begin{lemma}[Complete Ball Discovery Under Degree Cap $B = k^2$]
+\label{lem:ball-discovery}
+Let $G$ be a valid simple bipartite graph, $v \in L$ be a valid seed vertex, and $B = k^2 \ge 1$. Suppose that for every word $w \in \mathrm{words}(B, 2k)$ that navigates from $v$ to a vertex $u$, we have $\deg_G(u) < B$. Then:
+\begin{enumerate}
+  \item Every vertex $u$ at unweighted graph distance $d \le 2k$ from $v$ in $G$ is reached by some word $w \in \mathrm{words}(B, 2k)$ of length $d$, and satisfies $\deg_G(u) < B$.
+  \item For every such vertex $u$, its complete adjacency list $\mathrm{nbr}(G, u)$ is recorded verbatim inside \code{rows}.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We induct on the unweighted graph distance $d \in \{0, 1, \dots, 2k\}$ from $v$ to $u$. For $d = 0$, $u = v$ is reached by the empty word $[] \in \mathrm{words}(B, 2k)$; by hypothesis $\deg_G(v) < B$, so probing the first $\min(\deg_G(v), B) = \deg_G(v)$ neighbors of $v$ records the entire list $\mathrm{nbr}(G, v)$. For the inductive step $d \to d + 1$ with $d + 1 \le 2k$, let $u'$ be the predecessor of $u$ on a shortest path from $v$ to $u$. By the inductive hypothesis, $u'$ is reached by a word $w' \in \mathrm{words}(B, 2k)$ of length $d < 2k$, and $\deg_G(u') < B$. Since $u$ is adjacent to $u'$ in $G$, $u$ appears at some index $i < \deg_G(u') < B$ in $\mathrm{nbr}(G, u')$. Therefore the extended word $w = w' \mathbin{+\!+} [i]$ has length $d + 1 \le 2k$ and entries strictly below $B$, so $w \in \mathrm{words}(B, 2k)$ reaches $u$! By hypothesis $\deg_G(u) < B$, so probing its first $B$ neighbors records the complete list $\mathrm{nbr}(G, u)$ inside \code{rows}.
+\end{proof}
+
+\subsection{Why Cohesiveness Is Necessary and Sufficient for Local Approximation}
+
+Why does the problem formulation~\cite{kapralov2026} require the target $(S, T)$ to be \emph{cohesive} rather than merely dense? Suppose $(S, T)$ were an arbitrary pair of size $|S|, |T| \le k$ with high density $d(S, T)$, containing a seed $v \in S$ that is \emph{isolated} from $T$ (i.e., $e(v, T) = 0$) or only connected to $T$ by a single sparse bridge while all other edges lie in a disconnected dense clique $(S \setminus \{v\}, T)$. Starting from an isolated seed $v$, no local algorithm can discover $(S \setminus \{v\}, T)$ in any finite number of queries!
+
+The cohesiveness condition
+\[
+  \forall u \in S,\; e(u, T) \ge \frac{e(S, T)}{2|S|}, \qquad \forall w \in T,\; e(S, w) \ge \frac{e(S, T)}{2|T|}
+\]
+eliminates both pathologies simultaneously:
+\begin{itemize}[leftmargin=2em]
+  \item Every vertex $u \in S$ (including the seed $v$) has strictly positive degree inside $G[S \cup T]$ whenever $e(S, T) > 0$.
+  \item Even if $G[S \cup T]$ is disconnected, the connected component $(S_0, T_0)$ containing the seed $v$ automatically satisfies $d(S_0, T_0) \ge \frac{1}{2} d(S, T)$ (Lemma~\ref{lem:cohesive-comp}), because the per-vertex minimum degree lower bounds hold on every vertex of $S_0$ and $T_0$ and no edge leaves $(S_0, T_0)$ inside $G[S \cup T]$!
+  \item Because $|S_0| + |T_0| \le |S| + |T| \le 2k$, the diameter of $(S_0, T_0)$ is strictly below $2k$, ensuring Lemma~\ref{lem:ball-discovery} captures $(S_0, T_0)$ completely whenever the star short-circuit does not fire!
+\end{itemize}
+
+\subsection{Tightness of the Quadratic Output Size $O(k^2)$}
+
+Notice that the star short-circuit returns $(X, Y)$ with $|X| = 1$ and $|Y| = k^2$ (so $|X| + |Y| = k^2 + 1 = \Theta(k^2)$). Could one simply truncate the star to $O(k)$ leaves to achieve $O(k)$ output size? No: a star with $c k$ leaves has bipartite density $\frac{c k}{\sqrt{1 \cdot c k}} = \sqrt{c k}$, which is a factor of $\Theta(\sqrt{k})$ \emph{smaller} than the maximum possible target density $d(K_{k, k}) = k$! Thus $k^2$ leaves is the \emph{exact minimum} star size whose geometric-mean bipartite density $\sqrt{k^2} = k$ matches $d(K_{k, k}) = k$, explaining structurally why $O(k^2)$ output size is the natural threshold for degree-independent local bipartite densest subgraph approximation.
+
+\subsection{Edge-Count Upper Bound (\code{edge\_bound}) and Squared Cross-Multiplication}
+
+A noteworthy formalization detail in \code{CS-F-ALG-0217/Proof.lean} is that all density comparisons are carried out entirely over $\N$ without ever invoking real square roots or rational division! Specifically, for any valid simple bipartite graph $G$ (\code{ValidBipGraph G}) and any duplicate-free vertex lists $S \subseteq L$, $T \subseteq R$, \code{edge\_bound} proves $e(S, T) \le |S| \cdot |T|$ directly from list membership counting. Consequently:
+\begin{itemize}[leftmargin=2em]
+  \item In the star branch (\code{star\_sufficient}), squaring $e(S, T) \le |S||T| \le k^2$ gives $e(S, T)^2 \le k^2 |S||T|$, and multiplying by $|X||Y| = k^2 = e(X, Y)$ yields $e(S, T)^2 |X||Y| \le e(X, Y)^2 |S||T| \le 4 e(X, Y)^2 |S||T|$ in four lines of \code{calc} + \code{ring}.
+  \item In the bounded-degree component branch (\code{output\_correct}), multiplying the two cohesiveness sums $2|S| e(S_0, T_0) \ge |S_0| e(S, T)$ and $2|T| e(S_0, T_0) \ge |T_0| e(S, T)$ directly gives
+  \[
+    4 |S||T| e(S_0, T_0)^2 \;\ge\; |S_0||T_0| e(S, T)^2,
+  \]
+  which is the exact definition of $\mathrm{BipDensityApprox}(2, G, S, T, S_0, T_0)$ with zero real analysis!
+\end{itemize}
+
+\subsection{End-to-End Parameter Audit for \code{TC1277\_ConstantFactorQuadraticLocalBipDensest}}
+
+Table~\ref{tab:alg-reqs} verifies that every quantifier and inequality in the curated specification \code{DriveCurated.Batch255.TC1277.TC1277\_ConstantFactorQuadraticLocalBipDensest} is satisfied with explicit universal constants independent of $n_L, n_R$, and $\Delta$.
+
+\begin{table}[htbp]
+\centering
+\caption{Verification checklist of all requirements in \code{CS-F-ALG-0217} (\code{TC1277}).}
+\label{tab:alg-reqs}
+\small
+\begin{tabular}{@{}p{3.4cm}p{3.6cm}p{3.0cm}p{3.6cm}@{}}
+\toprule
+Specification Requirement & Achieved Bound / Witness & Lean~4 Lemma & Dependence on $n, \Delta$ \\
+\midrule
+Deterministic local oracle & \code{compile (algQ k seed)} & \code{algQ\_depth} & None (depends only on $k$) \\
+Query complexity & $\le (k^2 + 1)^{2k}(2k + k^2)$ & \code{query\_bound\_explicit} & Independent of $n_L, n_R, \Delta$ \\
+Output vertex count & $|X| + |Y| \le 2(k^2 + 1)$ & \code{output\_correct} & Quadratic $O(k^2)$ \\
+Approximation ratio & $d(X, Y) \ge \frac{1}{2} d(S, T)$ & \code{star\_sufficient}, \code{solution} & Constant factor $c = 2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Independence From Adjacency-List Ordering]
+Although the adjacency-list oracle exposes neighbors in an arbitrary fixed adversarial order, \code{algQ k seed} makes zero assumptions about how neighbors of high-degree vertices are ordered: in Branch~1, \emph{any} $k^2$ distinct neighbors of a degree-$\ge k^2$ vertex immediately form a $k^2$-leaf star of density $k \ge d(S, T)$; in Branch~2, every reached vertex has degree $< k^2$, so all neighbors are read regardless of their permutation. Hence the $2$-approximation and $O(k^2)$ output guarantees are completely invariant under arbitrary adversarial neighbor orderings.
+\end{remark}
+
+\begin{remark}[Simple-Graph Edge Integrity in \code{star\_valid} and \code{star\_edges}]
+Because \code{ValidBipGraph G} guarantees that every adjacency list \code{nbr G u} is duplicate-free and contains only valid vertices on the opposite bipartition side, any sublist \code{row.2.Sublist (nbr G row.1)} of length $k^2$ automatically inherits duplicate-freeness and bilateral incidence. Consequently, \code{star\_valid} proves membership validity in $L$ and $R$ while \code{star\_edges} proves exact edge count $e(\mathrm{star}(\mathrm{row})) = |\mathrm{row}.2| = k^2$ with zero double counting.
+\end{remark}
+
+\section{Formal Verification and Audit Trail}
+
+The complete proof is verified in Lean~4 inside \code{proofs/CS-F-ALG-0217/Proof.lean} (1,036 lines, 117 declarations) against \code{DriveCurated.Batch255.TC1277.TC1277\_ConstantFactorQuadraticLocalBipDensest} at commit \code{6220894f2a35c38fa2bd64ed27f0da27582a0aba}; see the \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635}{Comparator CI run}.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping between mathematical proof components and verified Lean~4 declarations in \code{proofs/CS-F-ALG-0217/Proof.lean}.}
+\label{tab:alg-audit}
+\small
+\begin{tabular}{@{}p{4.3cm}p{4.5cm}p{5.4cm}@{}}
+\toprule
+Mathematical Component & Lean~4 Declaration & Formal Role \\
+\midrule
+Query monad & \code{Q}, \code{Q.bind}, \code{Q.depth}, \code{compile} & Compositional local query trees \\
+Bounded walk enumeration & \code{words}, \code{words\_length}, \code{qBound} & Bounds query depth by $(k^2+1)^{2k}(2k+k^2)$ \\
+Star short-circuit & \code{star\_valid}, \code{star\_edges}, \code{star\_sufficient} & $k^2$-star beats $d(S, T)$ with size $k^2+1$ \\
+Local algorithm assembly & \code{output}, \code{algQ}, \code{algQ\_depth} & Full deterministic local procedure \\
+Approximation guarantee & \code{output\_correct}, \code{solution}, \code{BR.solution} & Proves $2$-approximation and $O(k^2)$ output \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments}
+Proof and Lean~4 formalization were contributed by \code{@ShaoweiWangGZHU} (assisted by Google Gemini), verified against the platform-curated Lean~4 formalization by Boundless Research (\code{boundlessresearchteam@gmail.com}). No external problem sponsor is registered for \code{CS-F-ALG-0217}.
+
+\begin{thebibliography}{9}
+\bibitem{kapralov2026}
+M.~Kapralov, J.~\L{}\k{a}cki, S.~Lattanzi, and G.~Weissenberg, ``Constant-factor local approximation for bipartite densest subgraph,'' arXiv:2610.24114, 2026.
+\bibitem{charikar2000}
+M.~Charikar, ``Greedy approximation algorithms for finding dense components in a graph,'' in \emph{APPROX 2000}, LNCS vol.~1913, pp.~84--95, 2000.
+\end{thebibliography}
+\end{document}
