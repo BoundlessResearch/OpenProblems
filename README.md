@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 415"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 416"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 438"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,13 +42,13 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,243 problems · 3,299 Lean 4 stated (52.8%) · 415 merged proofs · 438 preprints · 1,243 curated bundles · 690 `.lean` modules
+**Overall:** 6,243 problems · 3,300 Lean 4 stated (52.9%) · 416 merged proofs · 438 preprints · 1,243 curated bundles · 691 `.lean` modules
 
-**Status breakdown:** 5,629 open · 112 partial · 155 claimed · 46 known · 177 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,628 open · 112 partial · 155 claimed · 46 known · 178 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 289 | 262 | 151 | `█████░░░░░` 52.2% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 289 | 261 | 152 | `█████░░░░░` 52.6% |
 | `cs.B` Computer Networks | Computer Science | 3 | 232 | 209 | 141 | `██████░░░░` 60.8% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 505 | 480 | 219 | `████░░░░░░` 43.4% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 461 | 435 | 263 | `██████░░░░` 57.0% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**415 community-verified proof(s) merged** · **177** solved · **112** partial · **120** refuted · **438** PDF preprint(s)
+**416 community-verified proof(s) merged** · **178** solved · **112** partial · **120** refuted · **438** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-A-ARCH-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0043) | Optimal Checkpoint Memory and Rollback Time Trade-offs for Bit-Exact Speculative Decoding on H… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0043/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53210595649) |
 | [`CS-A-ARCH-0053`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0053) | Optimal Multi-Wave Split-KV Thread-Block Scheduling and Exact Makespan Lower Bounds for Hetero… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0053/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53207571583) |
 | [`CS-H-CI-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0019) | Full combination of anytime-valid, doubly robust and adaptive streaming inference | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53160031925) · [PDF](preprints/CS-H-CI-0019-Anytime-Valid-Doubly-Robust-Adaptive-Streaming-Inference-January-1-2027/article.pdf) |
 | [`CS-H-CI-0005`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0005) | Sample complexity of orienting non-Gaussian DAGs | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0005.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53155086711) · [PDF](preprints/CS-H-CI-0005-Distribution-Free-Minimax-Threshold-Non-Gaussian-DAG-Orientation-January-1-2027/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-ALG-0217`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0217) | Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0217/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635) · [PDF](preprints/CS-F-ALG-0217-Constant-Factor-Local-Approximation-Bipartite-Densest-Subgraph-January-1-2027/article.pdf) |
 | [`CS-E-IR-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0051) | Strict Multi-Phrase LZ77 Improvement on Concatenated Substring Samples | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0051/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087160721) · [PDF](preprints/CS-E-IR-0051-Strict-Multi-Phrase-Lempel-Ziv-77-Improvement-Concatenated-Substring-Samples-January-1-2027/article.pdf) |
 | [`MATH-CO-COMB-0190`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0190) | Is h(X_c) the Minimal Positive Entropy and an Isolated Point in the Entropy Spectrum R_c of Bi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0190/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086923987) · [PDF](preprints/MATH-CO-COMB-0190-Refutation-Minimal-Positive-Entropy-Binary-Block-Gluing-Subshifts-January-1-2027/article.pdf) |
-| [`CS-F-GRPH-0643`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0643) | Existence of a Graph Class with Logarithmic Upper Directed Location-Domination Number | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0643/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087088163) · [PDF](preprints/CS-F-GRPH-0643-Existence-Graph-Class-Logarithmic-Upper-Directed-Location-Domination-January-1-2027/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
