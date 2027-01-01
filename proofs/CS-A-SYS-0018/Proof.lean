@@ -591,4 +591,169 @@ theorem omitTwo (hx : Feasible T x) (hr : 1 ≤ r) (hn : n = r+2) :
       unfold y
       split <;> split <;> first | linarith | tauto
     linarith [sum_add_sum_compl s y]
+
+theorem permOfSize (s t : Finset (Fin n)) (h : s.card = t.card) :
+    ∃ e : Equiv.Perm (Fin n), s.image e = t := by
+  classical
+  let f : {i // i ∈ s} ≃ {i // i ∈ t} := Fintype.equivOfCardEq (by simpa)
+  let g : {i // i ∉ s} ≃ {i // i ∉ t} := Fintype.equivOfCardEq (by
+    rw [Fintype.card_subtype_compl,Fintype.card_subtype_compl];simp [h])
+  let e := Equiv.subtypeCongr f g
+  refine ⟨e,eq_of_subset_of_card_le ?_ (by rw [card_image_of_injective _ e.injective,h])⟩
+  intro i hi
+  obtain ⟨j,hj,rfl⟩ := mem_image.mp hi
+  have eq : e j = (f ⟨j,hj⟩).val := by
+    simp [e,Equiv.subtypeCongr,Equiv.sumCompl_symm_apply_of_pos hj]
+  rw [eq]
+  exact (f ⟨j,hj⟩).property
+
+theorem orbitCompare {k : ℕ} (hk : 0 < k) (B : Fin k → Finset (Fin n))
+    (sz : ∀ i, (B i).card = r) (W V : Finset (Finset (Fin n)))
+    (ws : ∀ s ∈ W, s.card = r) (vs : ∀ s ∈ V, s.card = r)
+    (cmp : ∀ e : Equiv.Perm (Fin n),
+       (univ.filter fun i => (B i).image e ∈ W).card ≤
+       (univ.filter fun i => (B i).image e ∈ V).card) : W.card ≤ V.card := by
+  classical
+  let F := fun s : Finset (Fin n) => ∑ e : Equiv.Perm (Fin n),
+    ∑ i, if (B i).image e = s then (1:ℕ) else 0
+  let a : Fin k := ⟨0,hk⟩
+  have pos : 0 < F (B a) := by
+    apply sum_pos' (fun _ _ => Nat.zero_le _)
+    refine ⟨1,mem_univ _,?_⟩
+    apply sum_pos' (fun _ _ => Nat.zero_le _)
+    exact ⟨a,mem_univ _,by simp⟩
+  have same (s : Finset (Fin n)) (h : s.card = r) : F s = F (B a) := by
+    obtain ⟨p,hp⟩ := permOfSize (B a) s ((sz a).trans h.symm)
+    unfold F
+    rw [← Equiv.sum_comp (Equiv.mulLeft p)]
+    apply sum_congr rfl
+    intro e _
+    apply sum_congr rfl
+    intro i _
+    have eq : (B i).image (⇑(Equiv.mulLeft p e)) = ((B i).image e).image p := by
+      rw [image_image];rfl
+    rw [eq,← hp]
+    simp [image_injective p.injective |>.eq_iff]
+  have count (U : Finset (Finset (Fin n))) (us : ∀ s ∈ U, s.card = r) :
+      U.card * F (B a) = ∑ e : Equiv.Perm (Fin n),
+        (univ.filter fun i => (B i).image e ∈ U).card := by
+    calc
+      _ = ∑ s ∈ U, F s := by
+        rw [sum_congr (rfl : U = U) (fun s hs => same s (us s hs))]
+        simp
+      _ = _ := by
+        unfold F
+        rw [sum_comm]
+        apply sum_congr rfl
+        intro e _
+        rw [sum_comm]
+        simp [sum_boole]
+  apply Nat.le_of_mul_le_mul_right _ pos
+  rw [count W ws,count V vs]
+  exact sum_le_sum fun e _ => cmp e
+
+theorem blockRemainder (hx : Feasible T x) {k q l : ℕ} (hk : 0 < k)
+    (eq : n = k*q+l) (nr : n = r+q) (hr : 1 ≤ r)
+    (budget : ((k:ℝ)+l-1)*(T-1) < 1) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  by_cases low : T < 1
+  · exact regimes hx hr (by omega) (Or.inl low)
+  by_cases large : ∃ i, T-1 < x i
+  · obtain ⟨i,g⟩ := large
+    have ok := atom_ok i (le_of_not_gt low)
+    refine ⟨atom i,ok.1,ok.2,div_le_div_of_nonneg_right (Nat.cast_le.mpr (card_le_card ?_)) (Nat.cast_nonneg _)⟩
+    intro s hs
+    obtain ⟨_,sz,h⟩ := mem_filter.mp hs
+    have mi : i ∈ s := by
+      by_contra no
+      have t := sum_le_sum_of_subset_of_nonneg (subset_univ (insert i s)) (fun j _ _ => hx.1 j)
+      rw [sum_insert no] at t
+      linarith [hx.2]
+    simp [atom,sz,mi]
+  push Not at large
+  let a : Fin n := ⟨0,by omega⟩
+  have ok := atom_ok a (le_of_not_gt low)
+  refine ⟨atom a,ok.1,ok.2,div_le_div_of_nonneg_right (Nat.cast_le.mpr ?_) (Nat.cast_nonneg _)⟩
+  let U (z : Fin n → ℝ) := univ.filter fun s : Finset (Fin n) => s.card = r ∧ 1 ≤ ∑ j ∈ s,z j
+  let E : Fin k × Fin q ↪ Fin n := Function.Embedding.nonempty_of_card_le
+    (by simp only [Fintype.card_prod,Fintype.card_fin];omega) |>.some
+  let R (i : Fin k) := univ.image fun j : Fin q => E (i,j)
+  let B (i : Fin k) := (R i)ᶜ
+  have sz (i) : (B i).card = r := by
+    have inj : Function.Injective (fun j : Fin q => E (i,j)) :=
+      fun _ _ h => congrArg Prod.snd (E.injective h)
+    unfold B R
+    rw [card_compl,card_image_of_injective _ inj,card_univ,Fintype.card_fin,Fintype.card_fin]
+    omega
+  apply orbitCompare hk B sz (U x) (U (atom a)) (fun _ h => (mem_filter.mp h).2.1)
+    (fun _ h => (mem_filter.mp h).2.1)
+  intro e
+  let P := E.trans e.toEmbedding
+  have row (i) : ((B i).image e)ᶜ = univ.image (fun j : Fin q => P (i,j)) := by
+    ext u
+    obtain ⟨v,rfl⟩ := e.surjective u
+    simp [B,R,P,e.injective.eq_iff]
+  let L := (univ.image P)ᶜ
+  have lc : L.card = l := by
+    unfold L
+    rw [card_compl,card_image_of_injective _ P.injective,card_univ,Fintype.card_prod,
+      Fintype.card_fin,Fintype.card_fin,Fintype.card_fin]
+    omega
+  have tailMass : ∑ j ∈ L,x j ≤ l*(T-1) := by
+    have t := sum_le_sum (s := L) fun j _ => large j
+    rwa [sum_const,lc,nsmul_eq_mul] at t
+  have total : (∑ z,x (P z)) + ∑ j ∈ L,x j = ∑ j,x j := by
+    have t := sum_add_sum_compl (univ.image P) x
+    rw [sum_image P.injective.injOn] at t
+    exact t
+  have fail : ∃ i ∈ (univ : Finset (Fin k)), (B i).image e ∉ U x := by
+    by_contra! h
+    have b (i : Fin k) : 1 + ∑ j : Fin q, x (P (i,j)) ≤ ∑ j,x j := by
+      have t := sum_add_sum_compl ((B i).image e) x
+      have inj : Function.Injective (fun j : Fin q => P (i,j)) :=
+        fun _ _ g => congrArg Prod.snd (P.injective g)
+      rw [row,sum_image inj.injOn] at t
+      exact (add_le_add_left (mem_filter.mp (h i (mem_univ _))).2.2 _).trans_eq t
+    have t := sum_le_sum (s := univ) fun i _ => b i
+    rw [sum_add_distrib,← Fintype.sum_prod_type (fun z => x (P z)),
+      sum_const,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul,nsmul_eq_mul] at t
+    have one : (1:ℝ) ≤ k := by exact_mod_cast hk
+    linarith [mul_le_mul_of_nonneg_left hx.2 (sub_nonneg.mpr one)]
+  have lt := card_lt_card (filter_ssubset.mpr fail)
+  rw [card_univ,Fintype.card_fin] at lt
+  have pick : ∃ v : Fin k, ∀ i j, P (i,j) = a → i = v := by
+    by_cases h : ∃ z, P z = a
+    · obtain ⟨⟨v,w⟩,hw⟩ := h
+      exact ⟨v,fun i j hj => congrArg Prod.fst (P.injective (hj.trans hw.symm))⟩
+    exact ⟨⟨0,hk⟩,fun i j hj => False.elim (h ⟨(i,j),hj⟩)⟩
+  obtain ⟨v,hv⟩ := pick
+  apply le_trans (b := (univ.erase v).card)
+  · rw [card_erase_of_mem (mem_univ _),card_univ,Fintype.card_fin];omega
+  apply card_le_card
+  intro i hi
+  have mem : a ∈ (B i).image e := by
+    by_contra no
+    have t := mem_compl.mpr no
+    rw [row] at t
+    obtain ⟨j,_,hj⟩ := mem_image.mp t
+    exact (mem_erase.mp hi).1 (hv i j hj)
+  simp [U,atom,-mem_image,mem,card_image_of_injective _ e.injective,sz]
+
+theorem equalBlocks (hx : Feasible T x) {k q : ℕ} (hk : 0 < k) (hq : 0 < q)
+    (eq : n = k*q) (nr : n = r+q) (hr : 1 ≤ r) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  by_cases low : T < 1
+  · exact regimes hx hr (by omega) (Or.inl low)
+  by_cases high : (n:ℝ) ≤ r*T
+  · exact regimes hx hr (by omega) (Or.inr (Or.inl high))
+  have budget : (k:ℝ) > (k-1:ℝ)*T := by
+    have f : (n:ℝ) = k*q := by exact_mod_cast eq
+    have g : (n:ℝ) = r+q := by exact_mod_cast nr
+    apply lt_of_mul_lt_mul_right _ (Nat.cast_nonneg (α:=ℝ) q)
+    linarith [congrArg (fun z : ℝ => z*T) f,congrArg (fun z : ℝ => z*T) g]
+  apply blockRemainder hx hk (l:=0) (by simpa using eq) nr hr
+  push_cast
+  linarith
 end Storage
