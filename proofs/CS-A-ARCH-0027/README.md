@@ -146,6 +146,18 @@ the two moments, and compares the single-row comparator acceptance to the
 batch mean under the price certificate. Auction.forget separately proves
 that projecting each row and evaluating any function of the visible batch
 has the same expectation as drawing the projected rows directly.
-The price certificate still needs to be derived from the queue dynamics,
-and the projection and random-slot lemmas still need to be connected to
-the final verifier contract.
+
+### From visible batches to the verifier contract
+
+Auction.exactLaw proves both marginals for every permutation rule on
+visible arrays. Auction.certified uses Auction.forget to eliminate the
+reference coupling's hidden outputs. It compares the resulting law to
+every lossless coupling in the reserve definition. Auction.verifier
+then proves NearOptimalVerifier for positive rational ε whenever
+M ε² ≥ 2V and L ε ≥ 2, given the normalized price certificate on
+each visible batch. These sufficient sizes apply to the direct proof,
+which uses additive slack 1/L.
+
+The outstanding Lean obligation is to construct the permutation and
+certificate from queue operations. The runtime analysis and the
+correspondence with the Python implementation remain informal.

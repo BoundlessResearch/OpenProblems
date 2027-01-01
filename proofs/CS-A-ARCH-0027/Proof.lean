@@ -381,3 +381,147 @@ theorem forget [DecidableEq S] (w : R → ℚ) (π : R → S) (p : S → ℚ)
   rw [sum_comm]
   simp [ite_mul]
 end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {m v n : ℕ}
+abbrev Batch (m v n : ℕ) := Fin m → Draft v n × Fin v
+
+theorem slotMean {R S : Type} [Fintype R] [DecidableEq S]
+    (hm : 0 < m) (w : R → ℚ) (hw : ∑ r, w r = 1) (f : R → S) (s : S) :
+    (∑ r : Fin m → R, ∑ i, if f (r i) = s then iid w r / (m:ℚ) else 0) =
+      ∑ a, if f a = s then w a else 0 := by
+  have h (i : Fin m) :
+      (∑ r : Fin m → R, if f (r i) = s then iid w r / (m:ℚ) else 0) =
+        (∑ a, if f a = s then w a else 0) / (m:ℚ) := by
+    have e := singleMean w (fun a => if f a = s then 1 else 0) hw i
+    simpa [mul_ite,div_eq_mul_inv,ite_mul,sum_mul] using
+      congrArg (fun x => x / (m:ℚ)) e
+  rw [sum_comm]
+  simp_rw [h]
+  simp only [sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul]
+  field_simp
+
+def law (p : Distribution v) (q : Fin n → Distribution v)
+    (σ : Batch m v n → Equiv.Perm (Fin m)) :=
+  slotLaw (fun r => iid (pairWeight (draftMass q) p) r / (m:ℚ))
+    (fun r i => (r i).1) (fun r i => (r i).2) σ
+
+theorem exactLaw (hm : 0 < m) (p : Distribution v) (q : Fin n → Distribution v)
+    (σ : Batch m v n → Equiv.Perm (Fin m)) : Lossless p q (law p q σ) := by
+  have d : ∑ x, draftMass q x = 1 := by
+    unfold draftMass
+    rw [← Fintype.prod_sum (κ := fun _ : Fin n => Fin v) (fun i => (q i).mass)]
+    simp [Distribution.total]
+  have norm : ∑ r, pairWeight (draftMass q) p r = 1 := by
+    simp [Fintype.sum_prod_type,pairWeight,← mul_sum,p.total,d]
+  apply slotLossless
+  · intro r
+    exact div_nonneg (prod_nonneg fun i _ =>
+      mul_nonneg (prod_nonneg fun j _ => (q j).nonnegative _) (p.nonnegative _))
+      (Nat.cast_nonneg _)
+  · intro x
+    rw [slotMean hm _ norm Prod.fst x]
+    simp [Fintype.sum_prod_type,pairWeight,← mul_sum,p.total]
+  · intro a
+    rw [slotMean hm _ norm Prod.snd a]
+    simp [Fintype.sum_prod_type,pairWeight,← sum_mul,d]
+
+def score (σ : Batch m v n → Equiv.Perm (Fin m)) (r : Batch m v n) :=
+  (∑ i, hit (r i).1 (r (σ r i)).2) / (m:ℚ)
+
+theorem scoreLaw (p : Distribution v) (q : Fin n → Distribution v)
+    (σ : Batch m v n → Equiv.Perm (Fin m)) :
+    acceptance (law p q σ) = ∑ r, iid (pairWeight (draftMass q) p) r * score σ r := by
+  unfold law score
+  rw [slotAcceptance]
+  apply sum_congr rfl
+  intro r _
+  rw [← mul_div_assoc,mul_sum,div_eq_mul_inv,div_eq_mul_inv,sum_mul]
+  simp [hit,mul_ite,ite_mul]
+end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {m v n : ℕ}
+theorem certified (hm : 0 < m) (p : Distribution v) (q : Fin n → Distribution v)
+    (σ : Batch m v n → Equiv.Perm (Fin m))
+    (P : Batch m v n → Fin v → ℚ) (u : Batch m v n → Fin m → ℚ)
+    (t δ ε : ℚ) (ht : 0 < t) (he : 0 ≤ ε)
+    (budget : δ + t*((m:ℚ)*(∑ j, 2*p.mass j*(1-p.mass j))/(m:ℚ)^2) +
+      v*(1/(16*t)) ≤ ε)
+    (hp : ∀ r j, 0 ≤ P r j ∧ P r j ≤ 1)
+    (cover : ∀ r i j, hit (r i).1 j ≤ u r i + P r j)
+    (tight : ∀ r i, u r i + P r (r (σ r i)).2 ≤ hit (r i).1 (r (σ r i)).2 + δ) :
+    NearOptimalVerifier p q ε (law p q σ) := by
+  refine ⟨he,exactLaw hm p q σ,?_⟩
+  intro D hD
+  let w : Draft v n × Fin v → ℚ := fun x => D x.1 x.2
+  let π : (Draft v n × Fin v) × Fin v → Draft v n × Fin v :=
+    fun x => (x.1.1,x.2)
+  have hn : ∑ x, w x = 1 := by
+    rw [Fintype.sum_prod_type]
+    unfold w
+    rw [sum_comm]
+    simp_rw [hD.2.2,p.total]
+  have ha (j : Fin v) : ∑ a, (if a.2 = j then w a else 0) = p.mass j := by
+    simp [Fintype.sum_prod_type,w,hD.2.2]
+  have proj (y : Draft v n × Fin v) :
+      ∑ x, (if π x = y then pairWeight w p x else 0) =
+        pairWeight (draftMass q) p y := by
+    rcases y with ⟨x,b⟩
+    simp [Fintype.sum_prod_type,π,pairWeight,w,ite_and,← sum_mul,hD.2.1]
+  have e := forget (pairWeight w p) π _ proj (score σ)
+  have h := sampledBound hm w p Prod.fst Prod.snd (fun a => hD.1 _ _) hn ha
+    (fun r => σ (π ∘ r)) (fun r => P (π ∘ r)) (fun r => u (π ∘ r)) t δ ht
+    (fun r => hp _) (fun r => cover _) (fun r => tight _)
+  have lhs : acceptance D = ∑ a, w a * hit a.1 a.2 := by
+    simp [acceptance,Fintype.sum_prod_type,w,hit,mul_ite]
+  rw [lhs,scoreLaw,← e]
+  apply h.trans
+  simp only [score,Function.comp_apply,π]
+  linarith
+end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {m v n : ℕ}
+theorem verifier (p : Distribution v) (q : Fin n → Distribution v)
+    (σ : Batch m v n → Equiv.Perm (Fin m))
+    (P : Batch m v n → Fin v → ℚ) (u : Batch m v n → Fin m → ℚ)
+    (L : ℕ) (ε : ℚ) (he : 0 < ε)
+    (size : 2*(v:ℚ) ≤ m*ε^2) (levels : 2 ≤ L*ε)
+    (hp : ∀ r j, 0 ≤ P r j ∧ P r j ≤ 1)
+    (cover : ∀ r i j, hit (r i).1 j ≤ u r i + P r j)
+    (tight : ∀ r i, u r i + P r (r (σ r i)).2 ≤ hit (r i).1 (r (σ r i)).2 + 1/L) :
+    NearOptimalVerifier p q ε (law p q σ) := by
+  have hv : 0 < v := by
+    by_contra! bad
+    have : IsEmpty (Fin v) := ⟨fun i => (Nat.not_lt_of_ge (bad.trans (Nat.zero_le i.val))) i.isLt⟩
+    have := p.total
+    simp at this
+  have hm : 0 < m := by
+    by_contra! bad
+    have h : 0 < (v:ℚ) := by positivity
+    rw [show m = 0 by omega] at size
+    push_cast at size
+    linarith
+  have hl : 0 < L := by
+    by_contra! bad
+    rw [show L = 0 by omega] at levels
+    norm_num at levels
+  let t : ℚ := v/(4*ε)
+  have ht : 0 < t := by unfold t; positivity
+  refine certified hm p q σ P u t (1/L) ε ht he.le ?_ hp cover tight
+  have h1 : (1:ℚ)/L ≤ ε/2 := by field_simp; linarith
+  have h2 : (∑ j, 2*p.mass j*(1-p.mass j)) ≤ 2 := by
+    calc
+      _ ≤ ∑ j, 2*p.mass j := sum_le_sum fun j _ => by nlinarith [sq_nonneg (p.mass j)]
+      _ = 2 := by rw [← mul_sum,p.total,mul_one]
+  have h3 : (v:ℚ)*(1/(16*t)) = ε/4 := by unfold t; field_simp; ring
+  have h4 : t*((m:ℚ)*(∑ j, 2*p.mass j*(1-p.mass j))/(m:ℚ)^2) ≤ ε/4 := by
+    unfold t
+    field_simp
+    nlinarith [mul_le_mul_of_nonneg_left h2 (Nat.cast_nonneg (α := ℚ) v)]
+  linarith
+end Auction
