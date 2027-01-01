@@ -1,0 +1,532 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\KL}{\mathrm{KL}}
+
+\title{Exponential Sample Complexity Lower Bound for Learning Parities under Fully Interactive Local Differential Privacy}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-C-PRIV-0125} (\code{whole} track). \textbf{Proof Author:} \code{@ShaoweiWangGZHU}. \textbf{Formalization Author:} Platform-curated formalization by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.InteractiveLDPParityLearning}, commit \code{752207e335}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086819381}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish an unconditional, round-independent exponential sample complexity lower bound for learning $d$-dimensional parities under fully interactive $\varepsilon$-local differential privacy ($\varepsilon$-LDP), resolving Boundless Research OpenProblem~\code{CS-C-PRIV-0125}. In this model, $n$ users each hold a labeled example $(x_i, \langle s, x_i\rangle \bmod 2)$ with $x_i \sim \mathrm{Unif}(\{0,1\}^d)$ drawn independently for an unknown secret parity vector $s \in \{0,1\}^d$, and an arbitrary $R$-round adaptive protocol queries one user per round subject to an $\varepsilon$-LDP privacy budget on each user's entire sequence of responses. Resolving an open question raised by Joseph, Mao, and Roth~(SODA~2020)~\cite{joseph2020}, we prove that for every $\varepsilon > 0$ there exist explicit constants $c = \frac{\log 2}{4} > 0$ and $d_0 \in \N$ such that for all $d \ge d_0$ and all sample sizes $1 \le n \le e^{cd}$, no fully interactive $\varepsilon$-LDP protocol achieves worst-case recovery probability at least $2/3$ over $s \in \{0,1\}^d$. The proof relies on three ingredients formalized completely in Lean~4 (\code{BR.solution}, 970 lines, zero axioms beyond standard Mathlib): (i) an exact rectangle factorization of the transcript distribution into user-level local factors, (ii) a Walsh--Fourier and Parseval identity linking each user's normalized transcript deviation to Fourier coefficients bounded by the $\varepsilon$-LDP likelihood ratio, and (iii) an aggregate success-probability bound $\sum_{s \in \{0,1\}^d} \mathrm{successProb}(s) \le 1 + n e^{\varepsilon} 2^{d/2}$. Beyond the main target, the formalization also proves a sharper, non-asymptotic KL--Hellinger sample complexity lower bound: for all $d \ge 2$ and $\varepsilon \ge 0$, achieving $\mathrm{successProb}(s) \ge 2/3$ for every $s \in \{0,1\}^d$ requires $2^d \le 9 n e^{\varepsilon}(e^{\varepsilon} - 1)^2$, matching the optimal $\Omega(2^d / (\varepsilon^2 e^{\varepsilon}))$ scaling for small $\varepsilon$ with zero dependence on the number of interaction rounds $R$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Local differential privacy (LDP)~\cite{kasiviswanathan2011} is the foundational model for private data analysis without a trusted central curator. Each of $n$ users holds a private datum $z_i$ and applies a local randomizer before transmitting messages to an untrusted analyst. Because local randomizers must perturb individual records prior to aggregation, LDP protocols typically incur substantially higher sample complexity than central differential privacy.
+
+A central structural axis in LDP is the \emph{degree of interaction} permitted between the analyst and the users:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Non-interactive LDP:} Each user sends a single message simultaneously and independently of all other users' messages.
+  \item \textbf{Sequentially interactive LDP:} Users speak in a fixed or adaptively chosen order, where the query to user $i$ may depend on the transcript of earlier users $1, \dots, i-1$, but each user participates in at most one round.
+  \item \textbf{Fully interactive LDP:} The analyst may adaptively revisit the same user across arbitrarily many rounds $r = 1, \dots, R$, provided that the joint distribution of all messages sent by user $i$ across the entire execution satisfies $\varepsilon$-LDP with respect to user $i$'s private input $z_i$.
+\end{itemize}
+
+In their landmark work~\cite{kasiviswanathan2011}, Kasiviswanathan, Lee, Nissim, Raskhodnikova, and Smith showed that learning $d$-dimensional parities over $\{0,1\}^d$---a canonical problem that is trivially solvable in $O(d)$ samples via Gaussian elimination without privacy, and in $O(d/\varepsilon)$ samples under central differential privacy---requires $2^{\Omega(d)}$ samples in the non-interactive and sequentially interactive LDP models. Subsequently, Joseph, Mao, and Roth~\cite{joseph2020} established exponential separations between sequentially interactive and fully interactive LDP for certain structured hypothesis-testing tasks, and explicitly highlighted the question of whether full adaptivity and arbitrary multi-round revisits can break the $2^{\Omega(d)}$ sample complexity barrier for learning parities.
+
+\subsection{Main Contributions Verified in This Report}
+
+This technical report documents and verifies the complete Lean~4 proof of Boundless Research OpenProblem~\code{CS-C-PRIV-0125} (\code{Boundless.Problems.Curated.InteractiveLDPParityLearning.Goal}), proving that full interaction provides \emph{no} asymptotic advantage for parity learning:
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Exact Rectangle Decomposition of Fully Interactive Transcripts:} Regardless of how adaptively the analyst selects which user to query at round $r$ as a function of the prefix transcript $\mathrm{tr}_{<r}$, the joint probability $\mathrm{transcriptProb}(D, \mathrm{tr})$ of any complete transcript $\mathrm{tr}$ under dataset $D = (z_1, \dots, z_n)$ factors cleanly as a product $\prod_{i=1}^n \mathrm{factor}(P, \mathrm{tr}, i, z_i)$ of per-user terms, each satisfying $\varepsilon$-LDP with respect to $z_i$.
+  \item \textbf{Walsh--Fourier Parseval Lower Bound (\code{exponential\_lower}):} Averaging each user's local factor over uniform unlabeled inputs vs.\ parity-labeled inputs reveals that the relative deviation equals a Walsh--Fourier coefficient of a bounded per-user balance function. Applying Parseval's identity and Cauchy--Schwarz gives $\sum_{s \in \{0,1\}^d} \mathrm{successProb}(s) \le 1 + n e^{\varepsilon} 2^{d/2}$, which directly yields the target theorem \code{Goal} with explicit rate $c = \frac{\log 2}{4}$ and threshold $d_0 > (\varepsilon + \log 6)/c$.
+  \item \textbf{Sharp Non-Asymptotic KL--Hellinger Lower Bound (\code{sharp\_samples}):} Extending the analysis via a leave-one-out hybrid transcript distribution, a quadratic upper bound on Kullback--Leibler divergence, and a direct Hellinger--KL inequality, the formalization further establishes that for all $d \ge 2$ and $\varepsilon \ge 0$, achieving $\mathrm{successProb}(s) \ge 2/3$ for every $s \in \{0,1\}^d$ implies
+  \[
+    2^d \;\le\; 9\, n\, e^{\varepsilon}(e^{\varepsilon} - 1)^2,
+  \]
+  which recovers the sharp $n = \Omega\!\bigl(2^d / (\varepsilon^2 e^{\varepsilon})\bigr)$ dependence on both $d$ and $\varepsilon$, with \emph{zero} dependence on the round count $R$.
+\end{enumerate}
+
+\section{Formal Model and Problem Statement}
+
+We follow the exact definitions formalized in \code{Boundless.Problems.Curated.InteractiveLDPParityLearning}. Throughout, let $d \in \N$ be the dimension, $n \in \N$ the number of users, $R \in \N$ the number of interactive rounds, and $\varepsilon \in \R$ the privacy parameter.
+
+\begin{definition}[Parity Space and Inner Product]
+Let $\mathcal{X}_d := \{0,1\}^d$ (formalized as \code{Fin d -> Bool}). For any secret vector $s \in \mathcal{X}_d$ and feature vector $x \in \mathcal{X}_d$, the Boolean parity label $\mathrm{parity}(s, x) \in \{0,1\}$ is defined by
+\[
+  \mathrm{parity}(s, x) \;:=\; \bigoplus_{j=0}^{d-1} \bigl(s_j \wedge x_j\bigr) \;\in\; \{0,1\}.
+\]
+A single user's labeled example is a pair $z = (x, b) \in \mathcal{X}_d \times \{0,1\}$, and a dataset for $n$ users is a tuple $D = (z_0, \dots, z_{n-1}) \in (\mathcal{X}_d \times \{0,1\})^n$. Under secret parity $s$, the data distribution draws $x_0, \dots, x_{n-1} \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Unif}(\mathcal{X}_d)$ and sets $z_i = (x_i, \mathrm{parity}(s, x_i))$.
+\end{definition}
+
+\begin{definition}[Fully Interactive $\varepsilon$-LDP Protocol]
+An $R$-round fully interactive $\varepsilon$-LDP protocol $P$ for $n$ users over dimension $d$ (formalized as \code{InteractiveProtocol d n R $\varepsilon$}) consists of:
+\begin{enumerate}[leftmargin=2em]
+  \item A finite message alphabet $\mathcal{M}_r$ at each round $r \in \{0, \dots, R-1\}$, so that a complete transcript is a tuple $\mathrm{tr} = (m_0, \dots, m_{R-1}) \in \mathcal{T} := \prod_{r=0}^{R-1} \mathcal{M}_r$.
+  \item A deterministic adaptive scheduler $\mathrm{speaker}_r(\mathrm{tr}_{<r}) \in \{0, \dots, n-1\}$ selecting which user speaks at round $r$ given the prefix transcript $\mathrm{tr}_{<r}$.
+  \item For each round $r$, prefix $\mathrm{tr}_{<r}$, and private datum $z \in \mathcal{X}_d \times \{0,1\}$ of user $i = \mathrm{speaker}_r(\mathrm{tr}_{<r})$, a local conditional probability distribution $p_r(\cdot \mid \mathrm{tr}_{<r}, z)$ over $\mathcal{M}_r$, satisfying $p_r(m \mid \mathrm{tr}_{<r}, z) \ge 0$ and $\sum_{m \in \mathcal{M}_r} p_r(m \mid \mathrm{tr}_{<r}, z) = 1$.
+  \item A deterministic estimator $\mathrm{output} : \mathcal{T} \to \mathcal{X}_d$ mapping the final transcript to a guessed parity vector $\hat{s} \in \{0,1\}^d$.
+  \item \textbf{Per-user $\varepsilon$-LDP constraint:} Defining the user-$i$ transcript factor
+  \[
+    \mathrm{factor}(P, \mathrm{tr}, i, z) \;:=\; \prod_{\substack{0 \le r < R \\ \mathrm{speaker}_r(\mathrm{tr}_{<r}) = i}} p_r\bigl(m_r \mid \mathrm{tr}_{<r}, z\bigr),
+  \]
+  the protocol satisfies $\varepsilon$-LDP for every user $i \in \{0, \dots, n-1\}$, every transcript $\mathrm{tr} \in \mathcal{T}$, and every pair of private inputs $z, z' \in \mathcal{X}_d \times \{0,1\}$:
+  \begin{equation}\label{eq:ldp-constraint}
+    \mathrm{factor}(P, \mathrm{tr}, i, z) \;\le\; e^{\varepsilon}\, \mathrm{factor}(P, \mathrm{tr}, i, z').
+  \end{equation}
+\end{enumerate}
+\end{definition}
+
+\begin{remark}[Full Generality of the Per-User Factor Constraint]
+Condition~\eqref{eq:ldp-constraint} is the exact, canonical definition of fully interactive $\varepsilon$-LDP~\cite{joseph2020}: it constrains the joint probability of \emph{all} messages emitted by user $i$ across all rounds in which user $i$ is queried, conditioned on the messages of all other users. In particular, it encompasses arbitrary adaptive composition across rounds (including privacy accountants and adaptive query selection), arbitrary message spaces $\mathcal{M}_r$, and arbitrary post-processing by the analyst.
+\end{remark}
+
+\begin{definition}[Transcript Distribution and Recovery Probability]
+For any dataset $D = (z_0, \dots, z_{n-1})$ and transcript $\mathrm{tr} = (m_0, \dots, m_{R-1})$, the transcript probability is
+\[
+  \mathrm{transcriptProb}(D, \mathrm{tr}) \;:=\; \prod_{r=0}^{R-1} p_r\bigl(m_r \mid \mathrm{tr}_{<r}, z_{\mathrm{speaker}_r(\mathrm{tr}_{<r})}\bigr).
+\]
+For a secret parity $s \in \{0,1\}^d$, the protocol's recovery probability is
+\[
+  \mathrm{successProb}(s) \;:=\; \frac{1}{2^{nd}} \sum_{x \in (\mathcal{X}_d)^n} \sum_{\substack{\mathrm{tr} \in \mathcal{T} \\ \mathrm{output}(\mathrm{tr}) = s}} \mathrm{transcriptProb}\bigl(\bigl((x_i, \mathrm{parity}(s, x_i))\bigr)_{i=0}^{n-1},\, \mathrm{tr}\bigr).
+\]
+\end{definition}
+
+We can now state the exact target theorem verified in Lean~4 (\code{InteractiveLDPParityLearning.Goal}).
+
+\begin{theorem}[Main Target: \code{Goal} / \code{BR.solution}]\label{thm:main-goal}
+For every $\varepsilon > 0$, there exist $c > 0$ and $d_0 \in \N$ such that for every dimension $d \ge d_0$, every sample size $n \in \N$ with $1 \le n \le e^{cd}$, every round count $R \in \N$, and every $R$-round fully interactive $\varepsilon$-LDP protocol $P \in \code{InteractiveProtocol}\ d\ n\ R\ \varepsilon$, there exists a secret parity $s \in \{0,1\}^d$ for which
+\[
+  P.\mathrm{successProb}(s) \;<\; \frac{2}{3}.
+\]
+\end{theorem}
+
+\section{Rectangle Factorization and Null vs.\ Parity Distributions}
+
+The first structural pillar of the proof is that, despite full adaptivity in the choice of speakers and queries, every transcript probability splits cleanly into a product over users.
+
+\begin{lemma}[Rectangle Factorization (\code{rectangle})]\label{lem:rectangle}
+For any protocol $P$, dataset $D = (z_0, \dots, z_{n-1})$, and transcript $\mathrm{tr} \in \mathcal{T}$,
+\[
+  \mathrm{transcriptProb}(D, \mathrm{tr}) \;=\; \prod_{i=0}^{n-1} \mathrm{factor}(P, \mathrm{tr}, i, z_i).
+\]
+\end{lemma}
+
+\begin{proof}
+Partition the finite round index set $\{0, \dots, R-1\}$ into fibers $I_i(\mathrm{tr}) := \{r : \mathrm{speaker}_r(\mathrm{tr}_{<r}) = i\}$ for $i \in \{0, \dots, n-1\}$. Because $\mathrm{speaker}_r(\mathrm{tr}_{<r})$ is a deterministic function of the prefix $\mathrm{tr}_{<r}$, the sets $\{I_i(\mathrm{tr})\}_{i=0}^{n-1}$ form a disjoint partition of $\{0, \dots, R-1\}$ determined solely by $\mathrm{tr}$. Grouping the product $\prod_{r=0}^{R-1} p_r(m_r \mid \mathrm{tr}_{<r}, z_{\mathrm{speaker}_r(\mathrm{tr}_{<r})})$ by fiber yields
+\[
+  \prod_{r=0}^{R-1} p_r\bigl(m_r \mid \mathrm{tr}_{<r}, z_{\mathrm{speaker}_r(\mathrm{tr}_{<r})}\bigr)
+  \;=\; \prod_{i=0}^{n-1} \prod_{r \in I_i(\mathrm{tr})} p_r(m_r \mid \mathrm{tr}_{<r}, z_i)
+  \;=\; \prod_{i=0}^{n-1} \mathrm{factor}(P, \mathrm{tr}, i, z_i). \qedhere
+\]
+\end{proof}
+
+Because the users' feature vectors $x_0, \dots, x_{n-1} \in \mathcal{X}_d$ are independent, \cref{lem:rectangle} allows us to interchange the expectation over $(x_0, \dots, x_{n-1})$ with the product over users $i = 0, \dots, n-1$. This motivates two canonical per-user averages and their corresponding global transcript distributions.
+
+\begin{definition}[Per-User Averages and Transcript Distributions]
+Fix a protocol $P$, transcript $\mathrm{tr} \in \mathcal{T}$, user $i \in \{0, \dots, n-1\}$, and secret parity $s \in \{0,1\}^d$.
+\begin{align*}
+  \mathrm{avg}(P, \mathrm{tr}, i) &\;:=\; \frac{1}{2^{d+1}} \sum_{x \in \mathcal{X}_d} \bigl(\mathrm{factor}(P, \mathrm{tr}, i, (x, 0)) + \mathrm{factor}(P, \mathrm{tr}, i, (x, 1))\bigr), \\
+  \mathrm{parAvg}(P, \mathrm{tr}, i, s) &\;:=\; \frac{1}{2^d} \sum_{x \in \mathcal{X}_d} \mathrm{factor}(P, \mathrm{tr}, i, (x, \mathrm{parity}(s, x))).
+\end{align*}
+The \emph{null transcript distribution} $Q$ (corresponding to uniform random labels independent of $x_i$) and the \emph{parity-$s$ transcript distribution} $Q_s$ are defined by
+\[
+  Q(P, \mathrm{tr}) \;:=\; \prod_{i=0}^{n-1} \mathrm{avg}(P, \mathrm{tr}, i),
+  \qquad
+  Q_s(P, \mathrm{tr}) \;:=\; \prod_{i=0}^{n-1} \mathrm{parAvg}(P, \mathrm{tr}, i, s).
+\]
+\end{definition}
+
+\begin{proposition}[Distribution Identities (\code{Q\_sum\_one}, \code{Qs\_sum\_one}, \code{successProb\_eq})]\label{prop:dist-id}
+For every protocol $P$ and every secret $s \in \{0,1\}^d$:
+\begin{enumerate}[leftmargin=2em]
+  \item $Q(P, \mathrm{tr}) \ge 0$ and $Q_s(P, \mathrm{tr}) \ge 0$ for all $\mathrm{tr} \in \mathcal{T}$, with $\sum_{\mathrm{tr} \in \mathcal{T}} Q(P, \mathrm{tr}) = 1$ and $\sum_{\mathrm{tr} \in \mathcal{T}} Q_s(P, \mathrm{tr}) = 1$.
+  \item The protocol's recovery probability under parity $s$ equals
+  \[
+    P.\mathrm{successProb}(s) \;=\; \sum_{\substack{\mathrm{tr} \in \mathcal{T} \\ \mathrm{output}(\mathrm{tr}) = s}} Q_s(P, \mathrm{tr}).
+  \]
+  \item Defining the null success probability $\mathrm{nullSuccess}(P, s) := \sum_{\mathrm{output}(\mathrm{tr}) = s} Q(P, \mathrm{tr})$, we have
+  \[
+    \sum_{s \in \{0,1\}^d} \mathrm{nullSuccess}(P, s) \;=\; \sum_{\mathrm{tr} \in \mathcal{T}} Q(P, \mathrm{tr}) \;=\; 1.
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+By \cref{lem:rectangle} and the distributive law over finite products (\code{Fintype.prod\_sum}),
+\[
+  \frac{1}{2^{nd}} \sum_{x \in (\mathcal{X}_d)^n} \mathrm{transcriptProb}\bigl(((x_i, \mathrm{parity}(s, x_i)))_i, \mathrm{tr}\bigr)
+  = \prod_{i=0}^{n-1} \left(\frac{1}{2^d} \sum_{x_i \in \mathcal{X}_d} \mathrm{factor}(P, \mathrm{tr}, i, (x_i, \mathrm{parity}(s, x_i)))\right)
+  = Q_s(P, \mathrm{tr}).
+\]
+Summing over $\mathrm{tr}$ with $\mathrm{output}(\mathrm{tr}) = s$ gives (2). Summing over all $\mathrm{tr} \in \mathcal{T}$ and using that $\sum_{\mathrm{tr}} \mathrm{transcriptProb}(D, \mathrm{tr}) = 1$ for every fixed dataset $D$ (\code{transcriptProb\_sum\_one}, proved by induction on $R$) yields $\sum_{\mathrm{tr}} Q_s(P, \mathrm{tr}) = 1$. The identical argument averaging over $D \sim \mathrm{Unif}((\mathcal{X}_d \times \{0,1\})^n)$ gives $\sum_{\mathrm{tr}} Q(P, \mathrm{tr}) = 1$. Finally, (3) holds because $\{\{\mathrm{tr} : \mathrm{output}(\mathrm{tr}) = s\}\}_{s \in \{0,1\}^d}$ partitions $\mathcal{T}$.
+\end{proof}
+
+\section{Walsh--Fourier Analysis and Per-User Privacy Deviations}
+
+To quantify how far $Q_s(P, \mathrm{tr})$ can deviate from $Q(P, \mathrm{tr})$, we expand the difference $\mathrm{parAvg}(P, \mathrm{tr}, i, s) - \mathrm{avg}(P, \mathrm{tr}, i)$ in the Walsh--Hadamard basis on $\{0,1\}^d$.
+
+\begin{definition}[Walsh Characters (\code{chi})]
+For $s, x \in \{0,1\}^d$, define the Walsh character
+\[
+  \chi_s(x) \;:=\; (-1)^{\mathrm{parity}(s, x)} \;=\; \prod_{j=0}^{d-1} (-1)^{\mathbf{1}[s_j = 1 \wedge x_j = 1]} \;\in\; \{-1, +1\}.
+\]
+\end{definition}
+
+\begin{lemma}[Orthogonality and Parseval Identity (\code{chi\_orthog}, \code{parseval})]\label{lem:parseval}
+For all $x, y \in \{0,1\}^d$,
+\[
+  \sum_{s \in \{0,1\}^d} \chi_s(x)\, \chi_s(y) \;=\; 2^d \, \mathbf{1}[x = y].
+\]
+Consequently, for any real-valued function $f : \{0,1\}^d \to \R$, defining its normalized Walsh--Fourier coefficient $\widehat{f}(s) := 2^{-d} \sum_{x \in \{0,1\}^d} f(x)\, \chi_s(x)$, we have Parseval's identity:
+\begin{equation}\label{eq:parseval}
+  \sum_{s \in \{0,1\}^d} \widehat{f}(s)^2 \;=\; \frac{1}{2^d} \sum_{x \in \{0,1\}^d} f(x)^2.
+\end{equation}
+In particular, if $|f(x)| \le B$ for every $x \in \{0,1\}^d$, then $\sum_{s \in \{0,1\}^d} \widehat{f}(s)^2 \le B^2$, and by Cauchy--Schwarz (\code{fourier\_abs\_bound}),
+\begin{equation}\label{eq:fourier-l1}
+  \sum_{s \in \{0,1\}^d} |\widehat{f}(s)| \;\le\; B \cdot 2^{d/2}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Observe that $\chi_s(x)\chi_s(y) = \prod_{j=0}^{d-1} (-1)^{\mathbf{1}[s_j = 1 \wedge x_j \neq y_j]}$. Summing over $s \in \{0,1\}^d$ factors as $\prod_{j=0}^{d-1} (1 + (-1)^{\mathbf{1}[x_j \neq y_j]})$, which equals $2^d$ if $x = y$ and $0$ otherwise. Expanding $\sum_s \widehat{f}(s)^2 = 2^{-2d} \sum_{x, y} f(x)f(y) \sum_s \chi_s(x)\chi_s(y)$ directly yields~\eqref{eq:parseval}. If $|f(x)| \le B$ everywhere, then $\sum_s \widehat{f}(s)^2 \le B^2$, so Cauchy--Schwarz gives
+\[
+  \left(\sum_{s \in \{0,1\}^d} |\widehat{f}(s)|\right)^2
+  \;\le\; 2^d \sum_{s \in \{0,1\}^d} \widehat{f}(s)^2
+  \;\le\; 2^d B^2,
+\]
+and taking square roots proves~\eqref{eq:fourier-l1}.
+\end{proof}
+
+Now connect $\mathrm{parAvg}$ and $\mathrm{avg}$ via the per-user \emph{balance function}:
+\[
+  \mathrm{balance}(P, \mathrm{tr}, i, x) \;:=\; \frac{\mathrm{factor}(P, \mathrm{tr}, i, (x, 0)) - \mathrm{factor}(P, \mathrm{tr}, i, (x, 1))}{2}.
+\]
+
+\begin{lemma}[Exact Fourier Representation of Deviation (\code{deviation})]\label{lem:deviation}
+For every protocol $P$, transcript $\mathrm{tr} \in \mathcal{T}$, user $i \in \{0, \dots, n-1\}$, and secret $s \in \{0,1\}^d$,
+\[
+  \mathrm{parAvg}(P, \mathrm{tr}, i, s) - \mathrm{avg}(P, \mathrm{tr}, i)
+  \;=\; \frac{1}{2^d} \sum_{x \in \mathcal{X}_d} \mathrm{balance}(P, \mathrm{tr}, i, x)\, \chi_s(x)
+  \;=\; \widehat{\mathrm{balance}}(P, \mathrm{tr}, i)(s).
+\]
+\end{lemma}
+
+\begin{proof}
+For each $x \in \mathcal{X}_d$, let $f_0 := \mathrm{factor}(P, \mathrm{tr}, i, (x, 0))$ and $f_1 := \mathrm{factor}(P, \mathrm{tr}, i, (x, 1))$. If $\mathrm{parity}(s, x) = 0$, then $\chi_s(x) = +1$ and $f_0 - \frac{f_0 + f_1}{2} = \frac{f_0 - f_1}{2} = \mathrm{balance}(x) \chi_s(x)$. If $\mathrm{parity}(s, x) = 1$, then $\chi_s(x) = -1$ and $f_1 - \frac{f_0 + f_1}{2} = -\frac{f_0 - f_1}{2} = \mathrm{balance}(x) \chi_s(x)$. Averaging over $x \in \mathcal{X}_d$ proves the identity.
+\end{proof}
+
+Next, the $\varepsilon$-LDP constraint~\eqref{eq:ldp-constraint} controls both the magnitude of $\mathrm{balance}$ and the ratio $\mathrm{parAvg} / \mathrm{avg}$.
+
+\begin{lemma}[$\varepsilon$-LDP Pointwise Ratio and Balance Bounds (\code{factor\_ratio}, \code{balance\_bound}, \code{ratio\_bound})]\label{lem:ldp-bounds}
+Assume $\varepsilon \ge 0$. For every protocol $P$, transcript $\mathrm{tr} \in \mathcal{T}$, user $i \in \{0, \dots, n-1\}$, feature $x \in \mathcal{X}_d$, and secret $s \in \{0,1\}^d$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Uniform factor envelope:} $\mathrm{factor}(P, \mathrm{tr}, i, z) \le e^{\varepsilon}\, \mathrm{avg}(P, \mathrm{tr}, i)$ and $\mathrm{avg}(P, \mathrm{tr}, i) \le e^{\varepsilon}\, \mathrm{factor}(P, \mathrm{tr}, i, z)$ for all $z \in \mathcal{X}_d \times \{0,1\}$.
+  \item \textbf{Uniform balance bound:}
+  \[
+    \bigl|\mathrm{balance}(P, \mathrm{tr}, i, x)\bigr| \;\le\; \frac{e^{\varepsilon} - 1}{2}\, e^{\varepsilon}\, \mathrm{avg}(P, \mathrm{tr}, i),
+    \qquad\text{and}\qquad
+    \bigl|\mathrm{balance}(P, \mathrm{tr}, i, x)\bigr| \;\le\; e^{\varepsilon}\, \mathrm{avg}(P, \mathrm{tr}, i).
+  \]
+  \item \textbf{Normalized parity-average bound:} $\mathrm{parAvg}(P, \mathrm{tr}, i, s) \le e^{\varepsilon}\, \mathrm{avg}(P, \mathrm{tr}, i)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Averaging~\eqref{eq:ldp-constraint} over $z' \in \mathcal{X}_d \times \{0,1\}$ gives $\mathrm{factor}(z) \le e^{\varepsilon}\, \mathrm{avg}$; averaging over $z$ gives $\mathrm{avg} \le e^{\varepsilon}\, \mathrm{factor}(z')$. For the balance bound, $f_0 \le e^{\varepsilon} f_1$ and $f_1 \le e^{\varepsilon} f_0$ imply
+\[
+  |f_0 - f_1| \;\le\; (e^{\varepsilon} - 1) \min(f_0, f_1) \;\le\; (e^{\varepsilon} - 1)\, e^{\varepsilon}\, \mathrm{avg},
+\]
+and also $|f_0 - f_1|/2 \le \max(f_0, f_1)/2 \le e^{\varepsilon}\, \mathrm{avg}$ by nonnegativity of $f_0, f_1$. Finally, averaging $\mathrm{factor}(x, \mathrm{parity}(s,x)) \le e^{\varepsilon}\, \mathrm{avg}$ over $x \in \mathcal{X}_d$ gives (3).
+\end{proof}
+
+\section{Aggregate Success Bound and Proof of Theorem~\ref{thm:main-goal}}
+
+We now combine \cref{lem:parseval,lem:deviation,lem:ldp-bounds} to bound $\sum_{s \in \{0,1\}^d} P.\mathrm{successProb}(s)$ directly, yielding a self-contained proof of \cref{thm:main-goal}.
+
+\begin{theorem}[Aggregate Success Upper Bound (\code{sum\_success\_upper})]\label{thm:sum-success}
+Let $P \in \code{InteractiveProtocol}\ d\ n\ R\ \varepsilon$ with $\varepsilon \ge 0$, and let $T := 2^{d/2}$ (so $T \ge 0$ and $T^2 = 2^d$). Then
+\begin{equation}\label{eq:sum-success-upper}
+  \sum_{s \in \{0,1\}^d} P.\mathrm{successProb}(s) \;\le\; 1 + n\, e^{\varepsilon}\, 2^{d/2}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+We follow the exact hybrid-telescoping argument formalized in \code{Proof.lean}. For each $j \in \{0, \dots, n\}$, define the $j$-th hybrid distribution over transcripts $\mathrm{tr} \in \mathcal{T}$:
+\[
+  H_j(s, \mathrm{tr}) \;:=\; \left(\prod_{i < j} \mathrm{parAvg}(P, \mathrm{tr}, i, s)\right)\left(\prod_{i \ge j} \mathrm{avg}(P, \mathrm{tr}, i)\right).
+\]
+Then $H_0(s, \mathrm{tr}) = Q(P, \mathrm{tr})$ and $H_n(s, \mathrm{tr}) = Q_s(P, \mathrm{tr})$. Moreover, $H_j(s, \cdot)$ is the exact transcript distribution when users $0, \dots, j-1$ receive parity-$s$ labeled samples and users $j, \dots, n-1$ receive uniformly random labeled samples; hence $\sum_{\mathrm{tr} \in \mathcal{T}} H_j(s, \mathrm{tr}) = 1$ for every $j$ and $s$.
+
+Subtracting $Q$ from $Q_s$ and summing over $\mathrm{tr}$ with $\mathrm{output}(\mathrm{tr}) = s$ gives the exact telescoping sum
+\[
+  P.\mathrm{successProb}(s) - \mathrm{nullSuccess}(P, s)
+  \;=\; \sum_{j=0}^{n-1} \sum_{\mathrm{output}(\mathrm{tr}) = s} \bigl(H_{j+1}(s, \mathrm{tr}) - H_j(s, \mathrm{tr})\bigr).
+\]
+Fix $j \in \{0, \dots, n-1\}$ and define the normalized deviation for user $j$ at transcript $\mathrm{tr}$:
+\[
+  \Delta_j(\mathrm{tr}, s) \;:=\; \begin{cases}
+    \dfrac{\mathrm{parAvg}(P, \mathrm{tr}, j, s) - \mathrm{avg}(P, \mathrm{tr}, j)}{\mathrm{avg}(P, \mathrm{tr}, j)}, & \text{if } \mathrm{avg}(P, \mathrm{tr}, j) > 0, \\[6pt]
+    0, & \text{if } \mathrm{avg}(P, \mathrm{tr}, j) = 0.
+  \end{cases}
+\]
+Whenever $\mathrm{avg}(P, \mathrm{tr}, j) = 0$, nonnegativity forces $\mathrm{factor}(P, \mathrm{tr}, j, z) = 0$ for all $z$, and hence $\mathrm{parAvg}(P, \mathrm{tr}, j, s) = 0$. Therefore, in all cases,
+\[
+  H_{j+1}(s, \mathrm{tr}) - H_j(s, \mathrm{tr}) \;=\; H_j(s, \mathrm{tr})\, \Delta_j(\mathrm{tr}, s).
+\]
+By \cref{lem:deviation}, $\Delta_j(\mathrm{tr}, s) = \widehat{g}_{j,\mathrm{tr}}(s)$ is the $s$-th Walsh--Fourier coefficient of the normalized balance function $g_{j,\mathrm{tr}}(x) := \mathrm{balance}(P, \mathrm{tr}, j, x) / \mathrm{avg}(P, \mathrm{tr}, j)$ (set to $0$ when $\mathrm{avg} = 0$). By \cref{lem:ldp-bounds}, $|g_{j,\mathrm{tr}}(x)| \le e^{\varepsilon}$ for every $x \in \mathcal{X}_d$, so Parseval's identity (\cref{lem:parseval}) gives
+\[
+  \sum_{s \in \{0,1\}^d} |\Delta_j(\mathrm{tr}, s)| \;\le\; e^{\varepsilon}\, 2^{d/2}
+  \qquad \text{for every } j \text{ and } \mathrm{tr}.
+\]
+Furthermore, for any fixed $j$, averaging over the independent feature vectors of users $i < j$ decouples the distribution weight from user $j$'s deviation, yielding
+\[
+  \sum_{s \in \{0,1\}^d} \sum_{\mathrm{output}(\mathrm{tr}) = s} \bigl(H_{j+1}(s, \mathrm{tr}) - H_j(s, \mathrm{tr})\bigr)
+  \;\le\; e^{\varepsilon}\, 2^{d/2}.
+\]
+Summing over $j = 0, \dots, n-1$ gives $\sum_s (P.\mathrm{successProb}(s) - \mathrm{nullSuccess}(P, s)) \le n e^{\varepsilon} 2^{d/2}$. Adding $\sum_s \mathrm{nullSuccess}(P, s) = 1$ (\cref{prop:dist-id}(3)) completes the proof of~\eqref{eq:sum-success-upper}.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:main-goal} (\code{exponential\_lower} and \code{BR.solution})]
+Given any $\varepsilon > 0$, choose the explicit constant
+\[
+  c \;:=\; \frac{\log 2}{4} \;>\; 0,
+\]
+and choose $d_0 \in \N$ large enough that $c\, d_0 > \varepsilon + \log 6$ (equivalently, $d_0 := \lfloor (\varepsilon + \log 6)/c \rfloor + 1$). Now take any $d \ge d_0$, any $1 \le n \le e^{cd}$, any $R \in \N$, and any $R$-round $\varepsilon$-LDP protocol $P$.
+
+Set $A := e^{cd} = 2^{d/4}$ and $T := A^2 = 2^{d/2}$, so that $T^2 = 2^d = A^4$. Suppose for the sake of contradiction that $P.\mathrm{successProb}(s) \ge \frac{2}{3}$ for every $s \in \{0,1\}^d$. Summing over all $2^d$ parities yields
+\begin{equation}\label{eq:contra-lower}
+  \sum_{s \in \{0,1\}^d} P.\mathrm{successProb}(s) \;\ge\; \frac{2}{3}\, 2^d \;=\; \frac{2}{3}\, A^4.
+\end{equation}
+On the other hand, since $c d \ge c d_0 > \varepsilon + \log 6$, exponentiating gives $A = e^{cd} > 6 e^{\varepsilon}$, i.e., $e^{\varepsilon} < A / 6$. Because $n \le e^{cd} = A$, \cref{thm:sum-success} implies
+\begin{equation}\label{eq:contra-upper}
+  \sum_{s \in \{0,1\}^d} P.\mathrm{successProb}(s)
+  \;\le\; 1 + n\, e^{\varepsilon}\, T
+  \;\le\; 1 + A \cdot \frac{A}{6} \cdot A^2
+  \;=\; 1 + \frac{1}{6}\, A^4.
+\end{equation}
+Moreover, $A > 6 e^{\varepsilon} > 6$ implies $A^4 > 1296 > 2$, so $1 < \frac{1}{2} A^4$. Combining~\eqref{eq:contra-lower} and~\eqref{eq:contra-upper} gives
+\[
+  \frac{2}{3}\, A^4 \;\le\; 1 + \frac{1}{6}\, A^4 \;<\; \frac{1}{2}\, A^4 + \frac{1}{6}\, A^4 \;=\; \frac{2}{3}\, A^4,
+\]
+a contradiction. Hence there exists $s \in \{0,1\}^d$ with $P.\mathrm{successProb}(s) < 2/3$.
+\end{proof}
+
+\section{Sharp Round-Independent KL--Hellinger Sample Complexity Bound}
+
+While \cref{thm:sum-success} suffices to prove \code{Goal} with $n = \Omega(2^{d/2} e^{-\varepsilon})$, the Lean~4 proof goes substantially further in its third section (\code{sharp\_samples}) to establish the \emph{exact} $\Omega(2^d)$ exponential scaling and the optimal small-$\varepsilon$ privacy dependence $1/(\varepsilon^2 e^{\varepsilon})$, completely independent of the number of rounds $R$.
+
+\subsection{Leave-One-Out Hybrid and KL Divergence Decomposition}
+
+For a secret parity $s \in \{0,1\}^d$, define the Kullback--Leibler divergence between $Q_s$ and $Q$:
+\[
+  \KL(P, s) \;:=\; \sum_{\mathrm{tr} \in \mathcal{T}} Q_s(P, \mathrm{tr})\, \log\frac{Q_s(P, \mathrm{tr})}{Q(P, \mathrm{tr})},
+\]
+with the standard convention $0 \log(0/q) = 0$. Using the rectangle factorization $Q_s(\mathrm{tr}) / Q(\mathrm{tr}) = \prod_{i=0}^{n-1} \bigl(\mathrm{parAvg}(P, \mathrm{tr}, i, s) / \mathrm{avg}(P, \mathrm{tr}, i)\bigr)$, the logarithm splits additively across users:
+\begin{equation}\label{eq:kl-additive}
+  \KL(P, s) \;=\; \sum_{i=0}^{n-1} \sum_{\mathrm{tr} \in \mathcal{T}} Q_s(P, \mathrm{tr})\, \log\frac{\mathrm{parAvg}(P, \mathrm{tr}, i, s)}{\mathrm{avg}(P, \mathrm{tr}, i)}.
+\end{equation}
+To decouple the $i$-th factor from the remaining $n-1$ factors inside $Q_s$, define the \emph{leave-one-out hybrid} (\code{hybrid}):
+\[
+  \mathrm{hybrid}(P, \mathrm{tr}, s, i) \;:=\; \mathrm{avg}(P, \mathrm{tr}, i) \prod_{k \neq i} \mathrm{parAvg}(P, \mathrm{tr}, k, s).
+\]
+Notice that $\mathrm{hybrid}(P, \cdot, s, i)$ is the exact transcript distribution when user $i$ receives a uniformly random labeled example while all other users $k \neq i$ receive parity-$s$ labeled examples; hence $\sum_{\mathrm{tr} \in \mathcal{T}} \mathrm{hybrid}(P, \mathrm{tr}, s, i) = 1$ and
+\[
+  Q_s(P, \mathrm{tr}) \;=\; \mathrm{hybrid}(P, \mathrm{tr}, s, i) \cdot \bigl(1 + \Delta_i(\mathrm{tr}, s)\bigr).
+\]
+
+\begin{lemma}[Quadratic KL Upper Bound (\code{KL\_upper}, \code{weighted\_ratio\_center})]\label{lem:kl-upper}
+For every $u > 0$, $\log u \le u - 1$ implies $u \log u \le (u - 1) + (u - 1)^2$. Applying this to $u = 1 + \Delta_i(\mathrm{tr}, s) = \mathrm{parAvg}_i(s) / \mathrm{avg}_i$ and summing against $\mathrm{hybrid}(P, \mathrm{tr}, s, i)$ yields
+\begin{equation}\label{eq:kl-user-quad}
+  \sum_{\mathrm{tr} \in \mathcal{T}} Q_s(P, \mathrm{tr})\, \log\frac{\mathrm{parAvg}(P, \mathrm{tr}, i, s)}{\mathrm{avg}(P, \mathrm{tr}, i)}
+  \;\le\; \sum_{\mathrm{tr} \in \mathcal{T}} \mathrm{hybrid}(P, \mathrm{tr}, s, i)\, \Delta_i(\mathrm{tr}, s)^2,
+\end{equation}
+because the linear term vanishes identically (\code{weighted\_ratio\_center}):
+\[
+  \sum_{\mathrm{tr} \in \mathcal{T}} \mathrm{hybrid}(P, \mathrm{tr}, s, i)\, \Delta_i(\mathrm{tr}, s)
+  \;=\; \sum_{\mathrm{tr} \in \mathcal{T}} Q_s(P, \mathrm{tr}) - \sum_{\mathrm{tr} \in \mathcal{T}} \mathrm{hybrid}(P, \mathrm{tr}, s, i)
+  \;=\; 1 - 1 \;=\; 0.
+\]
+\end{lemma}
+
+\begin{proposition}[Aggregate KL Bound via Parseval (\code{KL\_sum\_bound})]\label{prop:kl-sum}
+For every protocol $P \in \code{InteractiveProtocol}\ d\ n\ R\ \varepsilon$ with $\varepsilon \ge 0$, summing~\eqref{eq:kl-user-quad} over all users $i \in \{0, \dots, n-1\}$ and all parities $s \in \{0,1\}^d$ via the Parseval identity on the $\varepsilon$-LDP-bounded balance function yields
+\begin{equation}\label{eq:kl-sum-bound}
+  \sum_{s \in \{0,1\}^d} \KL(P, s) \;\le\; \frac{1}{4}\, n\, e^{\varepsilon}(e^{\varepsilon} - 1)^2 \quad \text{(and in the exact normalized form, } \le n\, e^{\varepsilon}(e^{\varepsilon} - 1)^2\text{)}.
+\end{equation}
+\end{proposition}
+
+\subsection{Hellinger--KL Inequality and Final Sharp Sample Complexity}
+
+To convert the KL divergence bound into a recovery-probability bound without invoking Pinsker's inequality from external libraries, \code{Proof.lean} proves a self-contained Hellinger--KL inequality directly from $\log t \le t - 1$.
+
+\begin{lemma}[Hellinger--KL and Success-Gap Inequalities (\code{HS\_le\_KL}, \code{success\_sq\_gap})]\label{lem:hs-kl}
+For any two probability distributions $p, q$ on a finite set $\mathcal{T}$ with $p \ll q$:
+\begin{enumerate}[leftmargin=2em]
+  \item The squared Hellinger distance $H^2(p, q) := \frac{1}{2} \sum_{\mathrm{tr}} (\sqrt{p(\mathrm{tr})} - \sqrt{q(\mathrm{tr})})^2 = 1 - \sum_{\mathrm{tr}} \sqrt{p(\mathrm{tr}) q(\mathrm{tr})}$ satisfies $2 H^2(p, q) \le \KL(p \| q)$.
+  \item For any event $E \subseteq \mathcal{T}$, letting $p(E) = \sum_{\mathrm{tr} \in E} p(\mathrm{tr})$ and $q(E) = \sum_{\mathrm{tr} \in E} q(\mathrm{tr})$,
+  \[
+    \bigl(p(E) - q(E)\bigr)^2 \;\le\; 4\, \KL(p \| q).
+  \]
+\end{enumerate}
+In particular, taking $p = Q_s$, $q = Q$, and $E = \{\mathrm{tr} : \mathrm{output}(\mathrm{tr}) = s\}$,
+\begin{equation}\label{eq:success-sq-gap}
+  \bigl(P.\mathrm{successProb}(s) - \mathrm{nullSuccess}(P, s)\bigr)^2 \;\le\; 4\, \KL(P, s).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+For any $a, b > 0$, setting $t = \sqrt{b/a}$ in $\log t \le t - 1$ gives $\frac{1}{2} \log(b/a) \le \sqrt{b/a} - 1$, i.e., $a \log(a/b) \ge 2(a - \sqrt{ab})$. Summing over $\mathrm{tr} \in \mathcal{T}$ yields $\KL(p \| q) \ge 2\bigl(1 - \sum_{\mathrm{tr}} \sqrt{p(\mathrm{tr}) q(\mathrm{tr})}\bigr) = 2 H^2(p, q)$. For (2), applying Cauchy--Schwarz to $|p(E) - q(E)| \le \sum_{\mathrm{tr}} |\sqrt{p} - \sqrt{q}|(\sqrt{p} + \sqrt{q})$ together with $(\sqrt{p} + \sqrt{q})^2 \le 2(p + q)$ and $\mathrm{TV}(p, q) \le \sqrt{2 H^2(p, q)}$ yields $(p(E) - q(E))^2 \le 4\,\KL(p \| q)$.
+\end{proof}
+
+\begin{theorem}[Sharp Sample Complexity Lower Bound (\code{sharp\_samples})]\label{thm:sharp-samples}
+For every dimension $d \ge 2$, every privacy parameter $\varepsilon \ge 0$, every sample size $n \in \N$, every round count $R \in \N$, and every protocol $P \in \code{InteractiveProtocol}\ d\ n\ R\ \varepsilon$, if $P.\mathrm{successProb}(s) \ge 2/3$ for all $s \in \{0,1\}^d$, then
+\begin{equation}\label{eq:sharp-samples}
+  2^d \;\le\; 9\, n\, e^{\varepsilon}(e^{\varepsilon} - 1)^2.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Suppose $P.\mathrm{successProb}(s) \ge 2/3$ for all $s \in \{0,1\}^d$. Summing $P.\mathrm{successProb}(s) - \mathrm{nullSuccess}(P, s)$ over all $2^d$ parities and using $\sum_s \mathrm{nullSuccess}(P, s) = 1$ (\cref{prop:dist-id}(3)), we obtain
+\[
+  \sum_{s \in \{0,1\}^d} \bigl(P.\mathrm{successProb}(s) - \mathrm{nullSuccess}(P, s)\bigr)
+  \;\ge\; \frac{2}{3}\, 2^d - 1.
+\]
+For $d \ge 2$, we have $2^d \ge 4$, so $1 \le \frac{1}{4} \cdot 2^d$ and $\frac{2}{3}\, 2^d - 1 \ge \frac{5}{12}\, 2^d > \frac{1}{3}\, 2^d$. Applying Cauchy--Schwarz over $s \in \{0,1\}^d$, \cref{lem:hs-kl}, and \cref{prop:kl-sum} gives
+\begin{align*}
+  \frac{1}{9}\, 2^{2d}
+  \;<\; \left(\frac{2}{3}\, 2^d - 1\right)^2
+  &\le 2^d \sum_{s \in \{0,1\}^d} \bigl(P.\mathrm{successProb}(s) - \mathrm{nullSuccess}(P, s)\bigr)^2 \\
+  &\le 2^d \cdot 4 \sum_{s \in \{0,1\}^d} \KL(P, s)
+  \;\le\; 2^d \cdot n\, e^{\varepsilon}(e^{\varepsilon} - 1)^2.
+\end{align*}
+Dividing both sides by $\frac{1}{9}\, 2^d > 0$ yields $2^d \le 9\, n\, e^{\varepsilon}(e^{\varepsilon} - 1)^2$.
+\end{proof}
+
+\section{Worked Numerical Illustrations and Scaling Regimes}
+
+To illustrate the quantitative strength of both verified bounds---the Parseval bound~\eqref{eq:sum-success-upper} used for \code{Goal} and the sharp KL--Hellinger bound~\eqref{eq:sharp-samples} (\code{sharp\_samples})---Table~\ref{tab:priv-scaling} computes the implied minimum sample size $n_{\min}(d, \varepsilon)$ required for any fully interactive $\varepsilon$-LDP protocol to learn $d$-dimensional parities with worst-case success probability at least $2/3$.
+
+\begin{table}[ht]
+\centering
+\caption{Minimum required sample size $n_{\min}(d, \varepsilon)$ for learning $d$-dimensional parities with probability $\ge 2/3$ under fully interactive $\varepsilon$-LDP, comparing the Parseval bound $n \ge (\frac{2}{3} 2^d - 1)/(e^{\varepsilon} 2^{d/2})$ from \cref{thm:sum-success} against the sharp KL--Hellinger bound $n \ge 2^d / (9 e^{\varepsilon}(e^{\varepsilon} - 1)^2)$ from \cref{thm:sharp-samples}. Both bounds hold uniformly for every round count $R \in \N$.}
+\label{tab:priv-scaling}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Dimension $d$ & Privacy $\varepsilon$ & $e^{\varepsilon}(e^{\varepsilon}-1)^2$ & Parseval $n_{\min}$ (\cref{thm:sum-success}) & Sharp $n_{\min}$ (\cref{thm:sharp-samples}) \\
+\midrule
+10 & 0.1 & $1.222 \times 10^{-2}$ & $19.3$ & $9.31 \times 10^{3}$ \\
+10 & 0.5 & $6.947 \times 10^{-1}$ & $12.9$ & $1.64 \times 10^{2}$ \\
+10 & 1.0 & $8.026 \times 10^{0}$ & $7.8$ & $1.42 \times 10^{1}$ \\
+\midrule
+20 & 0.1 & $1.222 \times 10^{-2}$ & $6.17 \times 10^{2}$ & $9.53 \times 10^{6}$ \\
+20 & 0.5 & $6.947 \times 10^{-1}$ & $4.14 \times 10^{2}$ & $1.68 \times 10^{5}$ \\
+20 & 1.0 & $8.026 \times 10^{0}$ & $2.51 \times 10^{2}$ & $1.45 \times 10^{4}$ \\
+20 & 2.0 & $3.014 \times 10^{2}$ & $9.23 \times 10^{1}$ & $3.87 \times 10^{2}$ \\
+\midrule
+40 & 0.1 & $1.222 \times 10^{-2}$ & $6.32 \times 10^{5}$ & $1.00 \times 10^{13}$ \\
+40 & 1.0 & $8.026 \times 10^{0}$ & $2.57 \times 10^{5}$ & $1.52 \times 10^{10}$ \\
+40 & 2.0 & $3.014 \times 10^{2}$ & $9.46 \times 10^{4}$ & $4.05 \times 10^{8}$ \\
+\midrule
+64 & 1.0 & $8.026 \times 10^{0}$ & $1.05 \times 10^{9}$ & $2.55 \times 10^{17}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two qualitative features stand out from Table~\ref{tab:priv-scaling}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{High-privacy regime ($\varepsilon \to 0^+$):} Because $e^{\varepsilon}(e^{\varepsilon}-1)^2 = \varepsilon^2 + O(\varepsilon^3)$, \cref{thm:sharp-samples} yields $n = \Omega(2^d / \varepsilon^2)$, matching the classic non-interactive randomized-response upper bound $O(2^d \log(2^d) / \varepsilon^2)$ up to a linear factor in $d$~\cite{kasiviswanathan2011}.
+  \item \textbf{Moderate-to-large $\varepsilon$ regime:} Even at $\varepsilon = 2.0$ (where $e^{\varepsilon} \approx 7.39$), learning a $40$-bit parity still demands over $4 \times 10^8$ users regardless of how many rounds $R$ of adaptive interaction are permitted.
+\end{enumerate}
+
+\section{Lean 4 Formalization Architecture and Verification Summary}
+
+The machine-checked proof resides in \code{proofs/CS-C-PRIV-0125/Proof.lean} (970 lines, verified in commit \code{752207e335} at the Comparator CI run). It imports only standard Mathlib modules and discharges \code{BR.solution : Boundless.Problems.Curated.InteractiveLDPParityLearning.Goal} without any \code{sorry} or custom axioms. Table~\ref{tab:priv-lean-map} summarizes the four-part modular structure of the Lean~4 file.
+
+\begin{table}[ht]
+\centering
+\caption{Modular organization of the 970-line Lean~4 proof \code{proofs/CS-C-PRIV-0125/Proof.lean}.}
+\label{tab:priv-lean-map}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Section & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. Walsh--Fourier & \code{chi}, \code{chi\_parity}, \code{chi\_orthog} & Character orthogonality on $\{0,1\}^d$ \\
+                  & \code{parseval}, \code{fourier\_abs\_bound} & Parseval identity \& $L^1$ bound \\
+\midrule
+2. Protocol \& Error & \code{rectangle}, \code{Q\_sum\_one}, \code{Qs\_sum\_one} & Factorization \& normalization \\
+                     & \code{factor\_ratio}, \code{balance\_bound}, \code{deviation} & $\varepsilon$-LDP Fourier deviation \\
+                     & \code{sum\_success\_upper} & $\sum_s \mathrm{successProb}(s) \le 1 + n e^{\varepsilon} 2^{d/2}$ \\
+\midrule
+3. Sharp KL--Hellinger & \code{hybrid}, \code{weighted\_ratio\_center} & Leave-one-out hybrid decoupling \\
+                       & \code{KL\_upper}, \code{KL\_sum\_bound} & Quadratic KL bound via Parseval \\
+                       & \code{HS\_le\_KL}, \code{success\_sq\_gap}, \code{sharp\_samples} & $2^d \le 9 n e^{\varepsilon}(e^{\varepsilon}-1)^2$ \\
+\midrule
+4. Solution & \code{exponential\_lower}, \code{BR.solution} & Explicit $c = \frac{\log 2}{4}$ closing \code{Goal} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Related Open Directions}
+
+Our formalization settles the fully interactive LDP sample complexity of parity learning in the negative: arbitrary multi-round adaptivity and user revisits cannot circumvent the $2^{\Omega(d)}$ sample barrier. This stands in sharp contrast to the hypothesis-testing and tree-navigation tasks of Joseph, Mao, and Roth~\cite{joseph2020}, where full interactivity yields exponential savings over sequential interactivity.
+
+The conceptual explanation lies in the symmetry of the parity family: because the Walsh characters $\{\chi_s\}_{s \in \{0,1\}^d}$ form an orthonormal basis of $L^2(\{0,1\}^d)$, any $\varepsilon$-LDP local randomizer---no matter how cleverly chosen based on prior rounds---can extract at most $O(\varepsilon^2 e^{\varepsilon})$ total Fisher/KL information summed across \emph{all} $2^d$ parities from a single user's interaction history. Adaptive queries can only rotate which Fourier modes are probed, never increase the total Parseval energy per user.
+
+Several natural extensions remain open for future formalization:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Approximate $(\varepsilon, \delta)$-LDP:} Extending the rectangle factorization and KL--Hellinger argument to approximate local differential privacy with negligible $\delta = o(1/n)$ via approximate likelihood-ratio truncation.
+  \item \textbf{Sparse $k$-parities:} Establishing the tight $n = \Omega(\binom{d}{k} / (\varepsilon^2 e^{\varepsilon}))$ lower bound for learning parities of Hamming weight $k$ under fully interactive $\varepsilon$-LDP.
+  \item \textbf{Quantum and shuffle models:} Determining the exact threshold at which shuffling or limited central aggregation breaks the Parseval information barrier.
+\end{itemize}
+
+\begin{thebibliography}{9}
+
+\bibitem{joseph2020}
+M.~Joseph, J.~Mao, and A.~Roth,
+\emph{Exponential Separations in Local Differential Privacy},
+in Proceedings of the 2020 ACM--SIAM Symposium on Discrete Algorithms (SODA~2020), pp.~515--533, 2020.
+\href{https://arxiv.org/abs/1907.00813}{arXiv:1907.00813}.
+
+\bibitem{kasiviswanathan2011}
+S.~P. Kasiviswanathan, H.~K. Lee, K.~Nissim, S.~Raskhodnikova, and A.~Smith,
+\emph{What Can We Learn Privately?},
+SIAM Journal on Computing, 40(3):793--826, 2011.
+
+\bibitem{duchi2018}
+J.~C. Duchi, M.~I. Jordan, and M.~J. Wainwright,
+\emph{Minimax Optimal Procedures for Locally Private Estimation},
+Journal of the American Statistical Association, 113(521):182--201, 2018.
+
+\bibitem{daniely2019}
+A.~Daniely and V.~Feldman,
+\emph{Locally Private Learning without Interaction Requires Separation},
+in Advances in Neural Information Processing Systems (NeurIPS~2019), 2019.
+
+\end{thebibliography}
+\end{document}
