@@ -525,3 +525,198 @@ theorem verifier (p : Distribution v) (q : Fin n → Distribution v)
     nlinarith [mul_le_mul_of_nonneg_left h2 (Nat.cast_nonneg (α := ℚ) v)]
   linarith
 end Auction
+
+namespace Auction
+open Finset
+variable {m v n : ℕ}
+def edge (r : Batch m v n) (i j : Fin m) := ∃ k, (r i).1 k = (r j).2
+
+def Good (r : Batch m v n) (L : ℕ) (s : Equiv.Perm (Fin m)) (c : Fin m → ℕ) :=
+  (∀ j, c j ≤ L) ∧ ∀ i, 0 < c (s i) →
+    edge r i (s i) ∧ ∀ j, edge r i j → c (s i) ≤ c j + 1
+
+def Stop (r : Batch m v n) (L : ℕ) (s : Equiv.Perm (Fin m)) (c : Fin m → ℕ) :=
+  ∀ i, c (s i) = 0 → ∀ j, edge r i j → L ≤ c j
+
+def bid (s : Equiv.Perm (Fin m)) (i j : Fin m) :=
+  s.trans (Equiv.swap (s i) j)
+
+def inc (c : Fin m → ℕ) (j l : Fin m) := c l + if l = j then 1 else 0
+
+theorem step {r : Batch m v n} {L : ℕ} {s : Equiv.Perm (Fin m)} {c : Fin m → ℕ}
+    (h : Good r L s c) (i j : Fin m) (free : c (s i) = 0) (cheap : c j < L)
+    (ok : edge r i j) (best : ∀ l, edge r i l → c j ≤ c l) :
+    Good r L (bid s i j) (inc c j) := by
+  constructor
+  · intro l
+    have := h.1 l
+    unfold inc
+    split <;> grind
+  intro a
+  simp only [bid,Equiv.trans_apply]
+  by_cases e : a = i
+  · subst a
+    rw [Equiv.swap_apply_left]
+    intro _
+    refine ⟨ok,fun l hl => ?_⟩
+    have := best l hl
+    unfold inc
+    rw [ite_eq_left rfl]
+    omega
+  by_cases f : s a = j
+  · rw [f,Equiv.swap_apply_right]
+    have ne : s i ≠ j := fun g => e (s.injective (f.trans g.symm))
+    simp [inc,free,ne]
+  rw [Equiv.swap_apply_of_ne_of_ne (s.injective.ne e) f]
+  have same : inc c j (s a) = c (s a) := by simp [inc,f]
+  rw [same]
+  intro ha
+  obtain ⟨he,hh⟩ := h.2 a ha
+  refine ⟨he,fun l hl => ?_⟩
+  have := hh l hl
+  unfold inc
+  omega
+
+inductive Run (r : Batch m v n) (L : ℕ) :
+    ℕ → Equiv.Perm (Fin m) → (Fin m → ℕ) → Prop where
+  | start : Run r L 0 (Equiv.refl _) (fun _ => 0)
+  | next {d s c} (prev : Run r L d s c) (i j : Fin m)
+      (free : c (s i) = 0) (cheap : c j < L) (ok : edge r i j)
+      (best : ∀ l, edge r i l → c j ≤ c l) :
+      Run r L (d+1) (bid s i j) (inc c j)
+
+theorem invariant {r : Batch m v n} {L d : ℕ} {s : Equiv.Perm (Fin m)} {c : Fin m → ℕ}
+    (h : Run r L d s c) : Good r L s c ∧ ∑ j, c j = d ∧ d ≤ m*L := by
+  have aux : Good r L s c ∧ ∑ j, c j = d := by
+    induction h with
+    | start => simp [Good]
+    | next prev i j free cheap ok best ih =>
+      exact ⟨step ih.1 i j free cheap ok best,by simp [inc,sum_add_distrib,ih.2]⟩
+  refine ⟨aux.1,aux.2,?_⟩
+  rw [← aux.2]
+  simpa using sum_le_sum (s := univ) (fun j _ => aux.1.1 j)
+
+theorem finish (r : Batch m v n) (L : ℕ) :
+    ∃ d s c, Run r L d s c ∧ Stop r L s c := by
+  classical
+  let T := (range (m*L+1)).filter fun d => ∃ s c, Run r L d s c
+  have h0 : 0 ∈ T := mem_filter.mpr ⟨mem_range.mpr (by omega),_,_,Run.start⟩
+  obtain ⟨d,hd,maxd⟩ := exists_max_image T id ⟨0,h0⟩
+  obtain ⟨s,c,h⟩ := (mem_filter.mp hd).2
+  refine ⟨d,s,c,h,?_⟩
+  intro i free j ok
+  by_contra! cheap
+  let E := univ.filter (edge r i)
+  obtain ⟨l,hl,best⟩ := exists_min_image E c ⟨j,by simp [E,ok]⟩
+  have low := (best j (by simp [E,ok])).trans_lt cheap
+  have g := Run.next h i l free low (mem_filter.mp hl).2
+    (fun t ht => best t (by simp [E,ht]))
+  have le := (invariant g).2.2
+  have bad : d+1 ≤ d := maxd _ (mem_filter.mpr ⟨mem_range.mpr (by omega),_,_,g⟩)
+  omega
+end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {m v n : ℕ}
+theorem minimum (c : Fin m → ℕ) (L : ℕ) (E : Fin m → Prop) :
+    ∃ b, b ≤ L ∧ (∀ j, E j → b ≤ c j) ∧ (b = L ∨ ∃ j, E j ∧ b = c j) := by
+  classical
+  by_cases e : ∃ j, E j ∧ c j < L
+  · obtain ⟨j,hj,lt⟩ := e
+    obtain ⟨k,hk,best⟩ := exists_min_image (univ.filter E) c ⟨j,by simp [hj]⟩
+    exact ⟨c k,(best j (by simp [hj])).trans lt.le,
+      fun x hx => best x (by simp [hx]),Or.inr ⟨k,(mem_filter.mp hk).2,rfl⟩⟩
+  exact ⟨L,le_rfl,fun j hj => not_lt.mp (fun h => e ⟨j,hj,h⟩),Or.inl rfl⟩
+
+theorem prices {r : Batch m v n} {L : ℕ} {s : Equiv.Perm (Fin m)} {c : Fin m → ℕ}
+    (hl : 0 < L) (h : Good r L s c) (stop : Stop r L s c) :
+    ∃ (P : Fin v → ℚ) (u : Fin m → ℚ),
+      (∀ j, 0 ≤ P j ∧ P j ≤ 1) ∧
+      (∀ i j, hit (r i).1 j ≤ u i + P j) ∧
+      (∀ i, u i + P (r (s i)).2 ≤ hit (r i).1 (r (s i)).2 + 1/L) := by
+  choose p hp lo atp using fun a : Fin v => minimum c L (fun j => (r j).2 = a)
+  choose b hb low atb using fun i => minimum c L (edge r i)
+  have pos : (0:ℚ) < L := by positivity
+  have le (x : ℕ) (hx : x ≤ L) : (x:ℚ)/L ≤ 1 := by
+    rw [div_le_iff₀ pos,one_mul];exact_mod_cast hx
+  refine ⟨fun a => p a / (L:ℚ),fun i => 1 - b i / (L:ℚ),
+    fun j => ⟨by positivity,le _ (hp j)⟩,?_,?_⟩
+  · intro i a
+    unfold hit
+    split
+    · rename_i e
+      have g : b i ≤ p a := by
+        rcases atp a with t|⟨j,hj,t⟩
+        · rw [t];exact hb i
+        rw [t]
+        apply low i j
+        unfold edge
+        rwa [hj]
+      have g' : (b i:ℚ)/L ≤ (p a:ℚ)/L :=
+        div_le_div_of_nonneg_right (by exact_mod_cast g) pos.le
+      linarith
+    · exact add_nonneg (sub_nonneg.mpr (le _ (hb i))) (by positivity)
+  intro i
+  dsimp only
+  have pc := lo (r (s i)).2 (s i) rfl
+  by_cases z : c (s i) = 0
+  · have eq : b i = L := by
+      rcases atb i with e|⟨j,hj,e⟩
+      · exact e
+      exact le_antisymm (hb i) (e.symm ▸ stop i z j hj)
+    have pp : p (r (s i)).2 = 0 := by omega
+    rw [eq,pp,Nat.cast_zero,zero_div,div_self pos.ne']
+    unfold hit
+    split <;> simp; positivity
+  have g := h.2 i (by omega)
+  have rel : p (r (s i)).2 ≤ b i + 1 := by
+    rcases atb i with e|⟨j,hj,e⟩
+    · rw [e];exact (hp _).trans (by omega)
+    rw [e];exact pc.trans (g.2 j hj)
+  have rr : (p (r (s i)).2:ℚ) ≤ b i + 1 := by exact_mod_cast rel
+  unfold hit
+  unfold edge at g
+  rw [ite_eq_left g.1]
+  field_simp
+  linarith
+end Auction
+
+namespace Auction
+open BoundlessResearch.Round49.MultiDraft
+variable {m v n : ℕ}
+def Terminal (L : ℕ) (r : Batch m v n) (s : Equiv.Perm (Fin m)) :=
+  ∃ d c, Run r L d s c ∧ Stop r L s c ∧ d ≤ m*L
+
+theorem available (L : ℕ) (r : Batch m v n) : ∃ s, Terminal L r s := by
+  obtain ⟨d,s,c,h,g⟩ := finish r L
+  exact ⟨s,d,c,h,g,(invariant h).2.2⟩
+
+noncomputable def select (L : ℕ) (r : Batch m v n) := (available L r).choose
+
+theorem allRuns (p : Distribution v) (q : Fin n → Distribution v)
+    (L : ℕ) (ε : ℚ) (he : 0 < ε)
+    (size : 2*(v:ℚ) ≤ m*ε^2) (levels : 2 ≤ L*ε)
+    (s : Batch m v n → Equiv.Perm (Fin m)) (hs : ∀ r, Terminal L r (s r)) :
+    NearOptimalVerifier p q ε (law p q s) := by
+  have hl : 0 < L := by
+    by_contra! bad
+    rw [show L = 0 by omega] at levels
+    norm_num at levels
+  choose d c h using hs
+  choose P u hp using fun r => prices hl (invariant (h r).1).1 (h r).2.1
+  exact verifier p q s P u L ε he size levels (fun r => (hp r).1)
+    (fun r => (hp r).2.1) (fun r => (hp r).2.2)
+end Auction
+
+open BoundlessResearch.Round49.MultiDraft
+
+theorem BR.solution {v n : ℕ} (p : Distribution v) (q : Fin n → Distribution v)
+    (ε : ℚ) (he : 0 < ε) :
+    NearOptimalVerifier p q ε
+      (Auction.law p q (m := ⌈2*(v:ℚ)/ε^2⌉₊) (Auction.select ⌈2/ε⌉₊)) := by
+  apply Auction.allRuns p q _ ε he
+  · exact (div_le_iff₀ (by positivity : 0 < ε^2)).mp (Nat.le_ceil _)
+  · exact (div_le_iff₀ he).mp (Nat.le_ceil _)
+  · intro r
+    exact (Auction.available _ r).choose_spec

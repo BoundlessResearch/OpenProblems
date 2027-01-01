@@ -158,6 +158,24 @@ M ε² ≥ 2V and L ε ≥ 2, given the normalized price certificate on
 each visible batch. These sufficient sizes apply to the direct proof,
 which uses additive slack 1/L.
 
-The outstanding Lean obligation is to construct the permutation and
-certificate from queue operations. The runtime analysis and the
-correspondence with the Python implementation remain informal.
+### Bounded auctions and the final theorem
+
+Auction.Run starts with the identity permutation and all prices zero.
+A zero-price slot is a placeholder for a free row. A bid swaps that
+placeholder with a cheapest eligible slot below L and raises the latter
+price by one. The displaced row now holds the placeholder. Each bid
+increases total price by one. Auction.invariant bounds total price by ML
+and shows that every positive-price owner hits and pays at most one
+more than every eligible slot. Auction.finish extends a longest reachable
+run to a contradiction if any bid is still possible. Auction.prices
+converts the terminal invariant to the normalized certificate above.
+
+Auction.allRuns works for every terminal schedule. BR.solution uses
+classical choice of one such schedule per visible batch and instantiates
+the reserve predicate at the resulting law for every positive rational
+tolerance. It requires no price assumptions. The bid bound is formal.
+The Python FIFO implementation realizes a particular tie-breaking rule:
+a retired row can never bid again since prices only rise, and unused
+zero-price placeholders can be permuted freely at completion. The FIFO
+refinement and word-operation cost are argued in prose, with no claim
+of mechanized Python equivalence.
