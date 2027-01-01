@@ -118,3 +118,125 @@ theorem compare (L : ℚ) (reward : Fin m → Fin m → ℚ)
         Equiv.sum_comp chosen price]
     _ ≤ _ := sum_le_sum fun i _ => tight i
 end Auction
+
+namespace Auction
+open Finset
+variable {Ω : Type} [Fintype Ω] {v : ℕ}
+
+theorem centered (t x p : ℚ) (ht : 0 < t) (hp : 0 ≤ p) (hq : p ≤ 1) :
+    x*p ≤ x/2 + t*x^2 + 1/(16*t) := by
+  have h := sq_nonneg (4*t*x - (2*p-1))
+  have k := mul_nonneg hp (sub_nonneg.mpr hq)
+  field_simp
+  nlinarith
+
+theorem batchBound (w a b : Ω → ℚ) (d price : Ω → Fin v → ℚ)
+    (t δ S : ℚ) (ht : 0 < t)
+    (hw : ∀ r, 0 ≤ w r) (hn : ∑ r, w r = 1)
+    (hp : ∀ r j, 0 ≤ price r j ∧ price r j ≤ 1)
+    (hz : ∀ r, ∑ j, d r j = 0)
+    (hs : ∑ r, w r * (∑ j, (d r j)^2) ≤ S)
+    (h : ∀ r, a r ≤ b r + δ + ∑ j, d r j * price r j) :
+    ∑ r, w r * a r ≤ (∑ r, w r * b r) + δ + t*S + v*(1/(16*t)) := by
+  have row (r : Ω) : a r ≤ b r + δ + t*(∑ j, (d r j)^2) + v*(1/(16*t)) := by
+    have c := sum_le_sum (s := univ) fun j _ =>
+      centered t (d r j) (price r j) ht (hp r j).1 (hp r j).2
+    rw [sum_add_distrib,sum_add_distrib,← mul_sum] at c
+    have half : ∑ j, d r j / 2 = 0 := by simp_rw [div_eq_mul_inv]; rw [← sum_mul,hz,zero_mul]
+    rw [half] at c
+    simp only [sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul] at c
+    linarith [h r]
+  have u := sum_le_sum (s := univ) fun r _ => mul_le_mul_of_nonneg_left (row r) (hw r)
+  simp only [mul_add,sum_add_distrib] at u
+  simp_rw [mul_left_comm (w _) t, ← mul_sum] at u
+  rw [← sum_mul,← sum_mul,hn] at u
+  linarith [mul_le_mul_of_nonneg_left hs ht.le]
+end Auction
+
+namespace Auction
+open Finset
+variable {Ω : Type} [Fintype Ω] {v m : ℕ}
+
+theorem variance (w : Ω → ℚ) (z : Ω → Fin m → Fin v → ℚ) (p : Fin v → ℚ)
+    (cross : ∀ i k j, i ≠ k → ∑ r, w r * (z r i j * z r k j) = 0)
+    (diag : ∀ i j, ∑ r, w r * (z r i j * z r i j) = 2*p j*(1-p j)) :
+    ∑ r, w r * (∑ j, ((∑ i, z r i j)/(m:ℚ))^2) =
+      (m:ℚ) * (∑ j, 2*p j*(1-p j)) / (m:ℚ)^2 := by
+  have col (j : Fin v) :
+      ∑ r, w r * (∑ i, z r i j)^2 = (m:ℚ)*(2*p j*(1-p j)) := by
+    simp_rw [sq,sum_mul,mul_sum]
+    rw [sum_comm]
+    conv => rhs; rw [← Fintype.card_fin m,← card_univ,← nsmul_eq_mul,← sum_const]
+    apply sum_congr rfl
+    intro i _
+    rw [sum_comm,sum_eq_single i]
+    · exact diag i j
+    · intro k _ h; exact cross i k j (Ne.symm h)
+    · simp
+  simp_rw [mul_sum,div_pow,← mul_div_assoc]
+  rw [sum_comm]
+  simp_rw [div_eq_mul_inv,← sum_mul,col]
+end Auction
+
+namespace Auction
+open Finset
+variable {v m : ℕ}
+def freq (Y : Fin m → Fin v) (j : Fin v) : ℚ :=
+  (∑ i, if Y i = j then (1:ℚ) else 0) / (m:ℚ)
+
+theorem cost (Y : Fin m → Fin v) (P : Fin v → ℚ) :
+    ∑ j, freq Y j * P j = (∑ i, P (Y i))/(m:ℚ) := by
+  unfold freq
+  simp_rw [div_mul_eq_mul_div,sum_mul,div_eq_mul_inv]
+  rw [← sum_mul,sum_comm]
+  simp
+
+theorem priceGap (hm : 0 < m) (A B : Fin m → Fin v) (σ : Equiv.Perm (Fin m))
+    (P : Fin v → ℚ) (u a b : Fin m → ℚ) (δ : ℚ)
+    (cover : ∀ i, a i ≤ u i + P (A i))
+    (tight : ∀ i, u i + P (B (σ i)) ≤ b i + δ) :
+    (∑ i, a i)/(m:ℚ) ≤ (∑ i, b i)/(m:ℚ) + δ +
+      ∑ j, (freq A j - freq B j) * P j := by
+  have h := sum_le_sum (s := univ) fun i _ => cover i
+  have g := sum_le_sum (s := univ) fun i _ => tight i
+  rw [sum_add_distrib] at h
+  rw [sum_add_distrib,sum_add_distrib,Equiv.sum_comp σ (fun i => P (B i))] at g
+  simp only [sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul] at g
+  simp_rw [sub_mul,sum_sub_distrib,cost]
+  field_simp
+  linarith
+end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {Ω : Type} [Fintype Ω] {v m n : ℕ}
+def hit (x : Draft v n) (a : Fin v) : ℚ := if ∃ j, x j = a then 1 else 0
+
+theorem population (hm : 0 < m) (w : Ω → ℚ) (X : Ω → Fin m → Draft v n)
+    (A B : Ω → Fin m → Fin v) (σ : Ω → Equiv.Perm (Fin m))
+    (P : Ω → Fin v → ℚ) (u : Ω → Fin m → ℚ) (p : Distribution v)
+    (t δ : ℚ) (ht : 0 < t) (hw : ∀ r, 0 ≤ w r) (hn : ∑ r, w r = 1)
+    (hp : ∀ r j, 0 ≤ P r j ∧ P r j ≤ 1)
+    (cover : ∀ r i j, hit (X r i) j ≤ u r i + P r j)
+    (tight : ∀ r i, u r i + P r (B r (σ r i)) ≤ hit (X r i) (B r (σ r i)) + δ)
+    (z : Ω → Fin m → Fin v → ℚ)
+    (hz : ∀ r i j, z r i j = (if A r i = j then 1 else 0) - (if B r i = j then 1 else 0))
+    (cross : ∀ i k j, i ≠ k → ∑ r, w r * (z r i j * z r k j) = 0)
+    (diag : ∀ i j, ∑ r, w r * (z r i j * z r i j) = 2*p.mass j*(1-p.mass j)) :
+    ∑ r, w r * ((∑ i, hit (X r i) (A r i))/(m:ℚ)) ≤
+      (∑ r, w r * ((∑ i, hit (X r i) (B r (σ r i)))/(m:ℚ))) + δ +
+      t*((m:ℚ)*(∑ j, 2*p.mass j*(1-p.mass j))/(m:ℚ)^2) + v*(1/(16*t)) := by
+  let d := fun r j => freq (A r) j - freq (B r) j
+  have eq (r : Ω) (j : Fin v) : d r j = (∑ i, z r i j)/(m:ℚ) := by
+    simp_rw [d,freq,hz,sum_sub_distrib,sub_div]
+  have zero (r : Ω) : ∑ j, d r j = 0 := by
+    have one (Y : Fin m → Fin v) : ∑ j, freq Y j = (m:ℚ)/m := by
+      simpa using cost Y (fun _ => 1)
+    simp only [d,sum_sub_distrib,one,sub_self]
+  refine batchBound w _ _ d P t δ _ ht hw hn hp zero ?_ ?_
+  · simp_rw [eq]
+    exact (variance w z p.mass cross diag).le
+  · intro r
+    exact priceGap hm (A r) (B r) (σ r) (P r) (u r) _ _ δ
+      (fun i => cover r i (A r i)) (tight r)
+end Auction

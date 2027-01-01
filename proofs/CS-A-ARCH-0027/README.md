@@ -104,5 +104,34 @@ the full arrays. slotLossless proves preservation of both marginals and
 slotAcceptance computes the hit probability. Auction.compare verifies
 the deterministic certificate for any competing permutation, with reward
 equal to the membership indicator and price set to the final token front
-price for each slot. The queue invariants, sampling construction, population
+price for each slot. The queue invariants, sampling construction, permutation-based population
 comparison and complexity analysis are proved in prose only.
+
+## Direct population comparison in Lean
+
+Auction.population gives a second route that avoids constructing the
+replacement permutation. Use the paired outputs A and independent targets
+B from the population argument. Divide all auction prices and utilities
+by L. The cover inequality holds even for absent tokens because their
+normalized price is one. The final-owner estimate gives the additive
+slack δ = 1/L per row, including the zero-price leftover slots.
+
+Auction.priceGap subtracts the two price sums. The extra term is the dot
+product of normalized prices P and frequency differences d. Their
+dependence on the same batch causes no independence assumption on P.
+The differences sum to zero, so subtract 1/2 from each price. For any
+positive rational t, the centered product is bounded by
+t d² + 1/(16t) per token. Auction.variance expands the square of the
+empirical mean. For each token j the difference of the two indicators
+has second moment 2 p(j)(1-p(j)), and different rows have zero cross
+moment by independence and zero means. These two moment identities
+are explicit hypotheses of the Lean result.
+
+Combining these facts gives the checked additive bound
+
+    δ + (2t/M) sum_j p(j)(1-p(j)) + V/(16t).
+
+For example, t = V/(4ε), M ≥ 2V/ε² and L ≥ 2/ε suffice by bounding
+the sum by one. This sufficient batch size differs slightly from the
+permutation argument. The Lean result is conditional on the certificate
+and moment identities. It does not verify the Python implementation.
