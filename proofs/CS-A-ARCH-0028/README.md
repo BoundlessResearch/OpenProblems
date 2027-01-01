@@ -91,7 +91,23 @@ for every positive batch size and any lossless baseline. Exchange.strictGain
 proves strict improvement when one positive-support batch admits a
 profitable permutation. Exchange.certificate instantiates the reserve
 contract with a posteriori slack from any additive upper cover of the
-tree-path reward matrix. This slack may be loose. The convergence argument,
-the example and access costs above remain outside the Lean proof.
+tree-path reward matrix. This slack may be loose. The numerical example, baseline implementation and access costs remain
+outside the Lean proof.
+
+Exchange.converge glues the baseline and any comparator over the same
+tree, explicitly handling zero-mass trees. Exchange.discrepancy aligns
+classes by a permutation minimizing mismatches. Exchange.fluctuations
+uses the second moment of the indicator differences and the inequality
+|z| ≤ t z² + 1/(4t). The resulting gap for any positive rational t is
+H/(2M) times (2Mt + K/(4t)). Here K is the size of the chosen finite
+label alphabet, possibly including unused labels. BR.solution chooses
+t = ε/(2(H+1)) and proves the imported NearOptimalGlobalCoupling
+contract whenever M > 0 and 2Mε² ≥ K(H+1)². Labels may always be
+the paths themselves, or equivalence classes with identical rewards.
+They are only used in analysis. No label computation is required by
+the assignment rule. The baseline is a lossless input coupling, so
+the theorem applies to the mixed Greedy setting without changing its
+law. Lean uses a maximizing permutation by choice. It does not certify
+runtime or the implementation of the underlying conditional verifier.
 
 [Reference code](https://github.com/benny108/OpenProblems/tree/46f5f2bbb09c0f18756be583ca8ecc4e64c4ec8e/research/CS-A-ARCH-0028)
