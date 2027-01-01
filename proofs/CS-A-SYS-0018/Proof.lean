@@ -105,3 +105,73 @@ theorem expansion {n : ℕ} (g : Fin n → ℝ) (s : Finset (Fin n)) (q : ℝ) :
   simp_rw [← sum_filter,sum_const,nsmul_eq_mul]
   ring
 end Storage
+
+namespace Storage
+open Finset Boundless.Problems.Curated.SymmetricStorageAllocation
+open Classical in
+noncomputable def hits {n : ℕ} (r : ℕ) (x : Fin n → ℝ) (a : ℝ) :=
+  (univ.filter fun S : Finset (Fin n) => S.card = r ∧ a ≤ ∑ i ∈ S, x i).card
+
+open Classical in
+noncomputable def above {n : ℕ} (r : ℕ) (x : Fin n → ℝ) (q : ℝ) :=
+  (univ.filter fun S : Finset (Fin n) =>
+    S.card = r ∧ q * (∑ i, x i) < ∑ i ∈ S, x i).card
+
+theorem thresholdReduction {n r : ℕ}
+    (envelope : ∀ j : ℕ, 1 ≤ j → j ≤ n.choose r →
+      ∃ (q : ℝ) (z : Fin n → ℝ), 0 ≤ q ∧ Feasible 1 z ∧ Symmetric z ∧
+        j ≤ hits r z q ∧ ∀ x : Fin n → ℝ, (∀ i, 0 ≤ x i) → above r x q < j)
+    {T : ℝ} (ht : 0 ≤ T) (x : Fin n → ℝ) (hx : Feasible T x) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  have mono (y : Fin n → ℝ) (h : hits r x 1 ≤ hits r y 1) :
+      recovery r x ≤ recovery r y := by
+    exact div_le_div_of_nonneg_right (Nat.cast_le.mpr h) (Nat.cast_nonneg _)
+  by_cases h : hits r x 1 = 0
+  · exact ⟨fun _ => 0,⟨fun _ => le_rfl,by simpa⟩,⟨0,fun _ => Or.inl rfl⟩,
+      mono _ (h ▸ Nat.zero_le _)⟩
+  obtain ⟨q,z,hq,hz,⟨c,hc⟩,hj,upper⟩ :=
+    envelope (hits r x 1) (by omega) (by
+      have sub : (univ.filter fun S : Finset (Fin n) => S.card = r ∧ 1 ≤ ∑ i ∈ S, x i) ⊆
+          powersetCard r (univ : Finset (Fin n)) := by
+        intro S hS
+        exact mem_powersetCard.mpr ⟨subset_univ _, (mem_filter.mp hS).2.1⟩
+      simpa [hits,card_powersetCard] using card_le_card sub)
+  have tq : 1 ≤ T*q := by
+    by_contra! bad
+    have lt : q * (∑ i, x i) < 1 := by
+      nlinarith [mul_le_mul_of_nonneg_left hx.2 hq]
+    apply (upper x hx.1).not_ge
+    apply card_le_card
+    intro S hS
+    simp only [mem_filter] at hS ⊢
+    exact ⟨hS.1,hS.2.1,lt.trans_le hS.2.2⟩
+  refine ⟨fun i => T*z i,⟨fun i => mul_nonneg ht (hz.1 i),?_⟩,⟨T*c,?_⟩,mono _ (hj.trans ?_)⟩
+  · rw [← mul_sum]
+    simpa using mul_le_mul_of_nonneg_left hz.2 ht
+  · intro i
+    rcases hc i with e|e <;> simp [e]
+  · apply card_le_card
+    intro S hS
+    simp only [mem_filter] at hS ⊢
+    refine ⟨hS.1,hS.2.1,?_⟩
+    rw [← mul_sum]
+    exact tq.trans (mul_le_mul_of_nonneg_left hS.2.2 ht)
+end Storage
+
+namespace Storage
+open Finset Boundless.Problems.Curated.SymmetricStorageAllocation
+theorem fourteen (cut : ∀ x : Fin 14 → ℝ, (∀ i, 0 ≤ x i) → above 5 x (4/11) < 1317)
+    (x : Fin 14 → ℝ) (hx : Feasible (8/3) x) : recovery 5 x ≤ 94/143 := by
+  classical
+  have le : hits 5 x 1 ≤ above 5 x (4/11) := by
+    apply card_le_card
+    intro S hS
+    simp only [mem_filter] at hS ⊢
+    exact ⟨hS.1,hS.2.1,by linarith [hS.2.2,hx.2]⟩
+  have b : hits 5 x 1 ≤ 1316 := Nat.lt_succ_iff.mp (le.trans_lt (cut x hx.1))
+  have c : (hits 5 x 1 : ℝ) ≤ 1316 := by exact_mod_cast b
+  change (hits 5 x 1 : ℝ) / (Nat.choose 14 5 : ℝ) ≤ _
+  rw [show Nat.choose 14 5 = 2002 by decide]
+  linarith
+end Storage

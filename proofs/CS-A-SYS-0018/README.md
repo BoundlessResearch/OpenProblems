@@ -1,17 +1,17 @@
-# Fixed-size distributed storage recovery through thirteen nodes
+# Fixed-size distributed storage recovery through fourteen nodes
 
 Bin Huang (ORCID 0009-0003-6759-8393), assisted by OpenAI Codex.
 
 For [CS-A-SYS-0018](https://boundlessresearch.github.io/OpenProblems/data/p/CS-A-SYS-0018.json),
 the fixed-size sampling conjecture of [Leong, Dimakis and Ho, Section I.B](https://arxiv.org/abs/1011.5287),
 we obtain a computer-assisted result for every real budget and every
-1 ≤ r ≤ n ≤ 13. The unrestricted conjecture remains open here.
+1 ≤ r ≤ n ≤ 14. The unrestricted conjecture remains open here.
 The Lean lemmas and the standalone certificate checker have distinct roles below.
 
-## Exact prefix certificates for n through 13
+## Exact prefix certificates for n through 14
 
-In the [certificate directory](https://github.com/benny108/OpenProblems/tree/2c7c665a3aa039f75431d664dcc1065e7c46156c/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
-packages. The last line should be `13 226 33660 5973` (maximum n,
+In the [certificate directory](https://github.com/benny108/OpenProblems/tree/c19e2ede170152b0e3c2ff0fe0a53869cfa265be/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
+packages. The last line should be `14 273 65959 12516` (maximum n,
 threshold cases, search nodes and integer certificates). All r and
 all nonnegative real budgets are covered. This check is independent
 of the vertex argument and the C++ programs below.
@@ -49,9 +49,22 @@ membership, coordinate and branch using exact arithmetic. It rejects
 an uncovered leaf. The search traversal and finite certificate checks
 are Python computations, not a kernel proof of the unrestricted Goal.
 
+Storage.thresholdReduction verifies the implication from the order-statistic
+bounds to the original recovery comparison, including threshold ties.
+The envelope inputs are checked by the separate Python traversal.
+
+**The motivating 14-node example.** For r = 5 and T = 8/3, store 1/3
+on eight nodes. At least three of them must be sampled. The count is
+56 × 15 + 70 × 6 + 56 = 1316 out of 2002. Case 14-5-1317 at q = 4/11
+excludes 1317 strict wins. Every successful subset is a strict win
+because (4/11)(8/3) = 32/33 < 1. Storage.fourteen proves the upper
+bound 94/143 given this cut. Thus the symmetric example in the source
+is optimal even against arbitrary feasible allocations by this
+computer-assisted argument.
+
 **Regeneration.** In a scratch directory copy find.py, pack.py and
 verify.py. With NumPy and SciPy installed, run
-`for n in $(seq 2 13); do python3 find.py "$n"; done`, then
+`for n in $(seq 2 14); do python3 find.py "$n"; done`, then
 `python3 pack.py` and `python3 verify.py`. Floating-point optimization
 only proposes certificates. The independent checker uses integer and
 rational arithmetic throughout and does not load the optimizer.
@@ -100,7 +113,7 @@ dominates the integer allocation. Its cost b/d is at most T and the
 vertex covered every original success. In practice one can simply
 maximize the symmetric count at the original budget T instead.
 
-Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/2c7c665a3aa039f75431d664dcc1065e7c46156c/research/CS-A-SYS-0018).
+Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/c19e2ede170152b0e3c2ff0fe0a53869cfa265be/research/CS-A-SYS-0018).
 
 ```sh
 c++ -std=c++17 -O3 search.cpp -o search
