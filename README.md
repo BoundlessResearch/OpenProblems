@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,238 problems · 3,293 Lean 4 stated (52.8%) · 412 merged proofs · 435 preprints · 1,238 curated bundles · 684 `.lean` modules
+**Overall:** 6,239 problems · 3,293 Lean 4 stated (52.8%) · 412 merged proofs · 435 preprints · 1,239 curated bundles · 684 `.lean` modules
 
-**Status breakdown:** 5,627 open · 112 partial · 155 claimed · 46 known · 174 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,628 open · 112 partial · 155 claimed · 46 known · 174 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,7 +57,7 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 107 | 96 | 49 | `█████░░░░░` 45.8% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 652 | 540 | 229 | `████░░░░░░` 35.1% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 163 | 156 | 37 | `██░░░░░░░░` 22.7% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 277 | 204 | 157 | `██████░░░░` 56.7% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 278 | 205 | 157 | `██████░░░░` 56.5% |
 | `math.NT` Number theory | Mathematics | 2 | 233 | 208 | 202 | `█████████░` 86.7% |
 | `math.CO` Combinatorics | Mathematics | 2 | 266 | 237 | 172 | `██████░░░░` 64.7% |
 | `math.GE` Geometry | Mathematics | 1 | 163 | 148 | 113 | `███████░░░` 69.3% |
