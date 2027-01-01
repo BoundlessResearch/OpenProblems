@@ -1,0 +1,511 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Deterministic Streaming Space Lower Bound $\Omega(k \log(n/k))$ for Identity-Only Heavy Hitters}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-E-STRM-0114} (\code{whole} track). \textbf{Proof Author:} \code{@ShaoweiWangGZHU}. \textbf{Formalization Author:} Platform-curated formalization by Boundless Research (contact email: \code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.DeterministicStreamingSpaceLowerBoundOmegaK}, commit \code{85f5e7cd50}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We resolve Open Problem~7.3 of Yichuan Wang's SODA~2025 Best Student Paper~\cite{wang2025} (\emph{Tight Streaming Lower Bounds for Deterministic Approximate Counting}), establishing an unconditional $\Omega(k \log(n/k))$-bit space lower bound for deterministic one-pass streaming algorithms solving \emph{identity-only} $\mathsf{HeavyHitters}[n, U, k]$ without outputting frequency estimates. In this problem, a deterministic read-once branching program (ROBP) reads a stream $\mathbf{x} \in [U]^n$ in one pass and outputs a candidate list of at most $k$ universe elements guaranteed to contain every element appearing at least $n/k$ times, with no requirement to report approximate frequencies or suppress false positives. While Wang~\cite{wang2025} obtained the tight $\Omega(k(\log(n/k) + \log(U/k)))$ lower bound when frequency estimates are required, the reduction to $k$-counter approximate counting broke down in the identity-only regime when $n \gg U$. We overcome this obstacle directly by combining Wang's $r$-dimensional interval-box potential framework with a new \emph{common-suffix deficit lemma} (\code{impossible\_deficits}): whenever $k+1$ distinct universe items admit prefixes landing in the same ROBP state whose cumulative deficit to the heavy-hitter threshold $H = \lfloor n/k \rfloor + 1$ fits inside the remaining stream budget $n - t$, a single shared suffix forces all $k+1$ items to appear simultaneously in a list of length at most $k$, yielding a contradiction. For $k \ge 3$, packing $r = \lfloor (k+1)/2 \rfloor$ disjoint symbol pairs into length-$r$ blocks translates this deficit bound directly into a sharp upper bound on the box-range sum $\mathrm{rangeSum}(R, N, v) < (k+1)H - n$, which contradicts the potential lower bound $63(N-B)(r-q+1) \le 64 M$. For the boundary case $k = 2$, a three-phase cyclic binary chaining argument over $\{a, b\}$, $\{b, c\}$, and $\{c, a\}$ yields the same $\Omega(\log n)$ bound. The entire proof is machine-checked in Lean~4 (\code{BR.solution}, 1{,}026 lines, zero axioms beyond standard Mathlib) with explicit universal constants $c = 128$ and $C = 2^{64}$, proving $128 s \ge k \cdot \mathrm{bitLen}(\lfloor n/k \rfloor)$ for all $k \ge 2$ and $\min\{n, U\} \ge 2^{64} k$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Finding frequent items---\emph{heavy hitters}---in a single pass over a massive data stream is one of the oldest and most influential problems in streaming algorithms~\cite{misra1982,karp2003,demaine2002}. Given a stream $\mathbf{x} = (x_1, \dots, x_n) \in [U]^n$ of length $n$ over a finite universe $[U] = \{0, 1, \dots, U - 1\}$ and an integer parameter $k \ge 2$, the classic deterministic Misra--Gries algorithm~\cite{misra1982} maintains $k - 1$ item-counter pairs and returns both:
+\begin{enumerate}[leftmargin=2em]
+  \item a candidate list $\{u_1, \dots, u_k\} \subseteq [U]$ containing every element $u$ with frequency $f_u(\mathbf{x}) \ge n/k$, and
+  \item additive-$(n/k)$ frequency estimates $\tilde{f}_1, \dots, \tilde{f}_k$ satisfying $f_{u_i}(\mathbf{x}) - n/k \le \tilde{f}_i \le f_{u_i}(\mathbf{x})$.
+\end{enumerate}
+Implementing Misra--Gries carefully uses $O(k(\log(n/k) + \log(U/k)))$ bits of space: $O(k \log(U/k))$ bits to encode the sorted set of $k - 1$ distinct element identities, and $O(k \log(n/k))$ bits to maintain their counts up to additive error $n/k$.
+
+For over four decades, determining whether the deterministic $\Omega(k \log(n/k))$ counter-space term is truly necessary---or whether clever deterministic state encoding could beat $O(k \log(n/k))$ when $n \gg U$---remained a major open problem in streaming complexity. In a breakthrough paper at SODA~2025 (winner of the Best Student Paper Award; journal version ACM~TALG~2026)~\cite{wang2025}, Yichuan Wang introduced a novel potential function over layered read-once branching programs (ROBPs) to prove a tight $\Omega(k \log(n/k))$-bit lower bound for deterministic $k$-counter approximate counting. As an immediate corollary, Wang deduced an optimal $\Omega(k(\log(n/k) + \log(U/k)))$ lower bound for the \emph{full} $\mathsf{HeavyHitters}[n, U, k]$ problem whenever the algorithm must output frequency estimates $\tilde{f}_1, \dots, \tilde{f}_k$.
+
+However, when the algorithm is only required to output the \emph{identities} of at most $k$ candidate elements---with no frequency estimates and no restriction on false positives---Wang's reduction from $k$-counter approximate counting fails. Indeed, the universe-identity term $\Omega(k \log(U/k))$ already holds for identity-only heavy hitters by a simple counting argument over subsets of size $\lfloor n / \lceil n/k \rceil \rfloor$, leaving open the regime $n \gg U$ where $\log(n/k) \gg \log(U/k)$. Wang explicitly posed this as Open Problem~7.3~\cite{wang2025}:
+\begin{quote}
+\emph{Does deterministic one-pass identity-only $\mathsf{HeavyHitters}[n, U, k]$ still require $\Omega(k \log(n/k))$ bits of space whenever $\min\{n, U\} \gg k \ge 2$?}
+\end{quote}
+
+\subsection{Main Contributions Verified in This Report}
+
+This technical report documents the complete, self-contained Lean~4 proof resolving Boundless Research OpenProblem~\code{CS-E-STRM-0114} (\code{DriveCurated.Batch251.DB1043.IdentityOnlyHeavyHittersLowerBound}) in the affirmative:
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Common-Suffix Deficit Contradiction (\code{impossible\_deficits}):} We bypass frequency-estimate reductions entirely. If a single ROBP state $v$ at layer $t$ can be reached by prefix streams achieving counts $a_j$ on $k+1$ distinct universe items $j \in A$ whose total deficit $\sum_{j \in A} (H - a_j)$ to the heavy-hitter threshold $H = \lfloor n/k \rfloor + 1$ is at most $n - t$, then appending one common suffix forces all $k+1$ items into the single output list $P.\mathrm{output}(v_{\mathrm{end}})$ of size at most $k$---an immediate pigeonhole contradiction.
+  \item \textbf{Abstract Interval-Box Potential Framework (\code{HHRect}):} We formalize Wang's $r$-dimensional interval-box system \code{System r w}, prove the single-step potential increment (\code{potential\_step}), bound the bad set of grid points hitting $\ge q$ lower boundaries (\code{badSet\_card}), and derive the master quantitative inequality $63(N - B)(r - q + 1) \le 64 M$ (\code{rectangle\_bound}) whenever $64 w 2^r \le (B+1)^q$.
+  \item \textbf{Exact Case Split $k \ge 3$ vs.\ $k = 2$:} For $k \ge 3$, packing $r = \lfloor (k+1)/2 \rfloor \ge 2$ complementary symbol pairs into length-$r$ blocks yields a tight box-range bound $\mathrm{rangeSum}(R, N, v) < (k+1)H - n$ (\code{range\_forced}), giving $(B+1)^q < 64 w 2^r$ (\code{large\_width}). For $k = 2$, where $r = 1$ would collapse the potential slack, a three-phase cyclic binary chaining construction over three distinct symbols $\{a, b, c\}$ (\code{binary\_phase}, \code{small\_width}) yields $((2\lfloor n/2 \rfloor)/5)/64 + 1 < 128 w$.
+  \item \textbf{Explicit Universal Constants (\code{exact\_goal}, \code{BR.solution}):} Combining both regimes with binary-length arithmetic (\code{large\_exp}, \code{small\_exp}) proves $128 s \ge k \cdot \mathrm{bitLen}(\lfloor n/k \rfloor)$ for all $k \ge 2$, $n \ge 2^{64} k$, and $U \ge 2^{64} k$, completely matching the Misra--Gries upper bound up to a constant factor.
+\end{enumerate}
+
+\section{Formal Setting, Streaming Model, and Main Theorem}
+
+We adopt the exact definitions from \code{Boundless.Problems.Curated.DeterministicStreamingSpaceLowerBoundOmegaK} (namespace \code{DriveCurated.Batch251.DB1043}).
+
+\begin{definition}[Binary Length and Powers of Two]
+For $n \in \N$, define $\mathrm{pow2}(s) := 2^s$ and let $\mathrm{bitLen}(n) \in \N$ be the binary length $\lceil \log_2(n + 1) \rceil$ (defined via structural fuel recursion \code{bitLenFuel}). By \code{bitLen\_bounds}, every $n \ge 1$ satisfies
+\[
+  1 \;\le\; \mathrm{bitLen}(n)
+  \qquad\text{and}\qquad
+  2^{\mathrm{bitLen}(n) - 1} \;\le\; n \;<\; 2^{\mathrm{bitLen}(n)}.
+\]
+\end{definition}
+
+\begin{definition}[Layered Read-Once Branching Program (\code{ROBP})]\label{def:robp}
+For integers $n, U, k \in \N$, a deterministic layered read-once branching program $P \in \code{ROBP}\ n\ U\ k$ of width $w := P.\mathrm{widthSucc} + 1 \ge 1$ consists of:
+\begin{enumerate}[leftmargin=2em]
+  \item a layer-indexed transition function $\mathrm{trans} : \mathrm{Fin}\ n \to \mathrm{Fin}\ w \to \mathrm{Fin}\ U \to \mathrm{Fin}\ w$,
+  \item an output map $\mathrm{output} : \mathrm{Fin}\ w \to \mathrm{List}(\mathrm{Fin}\ U)$,
+  \item a list-length invariant $\mathrm{outLen} : \forall v \in \mathrm{Fin}\ w,\, |P.\mathrm{output}(v)| \le k$.
+\end{enumerate}
+Starting from state $v_0 = 0 \in \mathrm{Fin}\ w$ at layer $t = 0$, the transition recursion \code{evalROBPGo} processes a stream $\mathbf{x} = (x_0, \dots, x_{n-1}) \in (\mathrm{Fin}\ U)^n$ one symbol per layer: $v_{t+1} = P.\mathrm{trans}(t, v_t, x_t)$, and returns $P.\mathrm{evalROBP}(\mathbf{x}) := P.\mathrm{output}(v_n)$. A program $P$ uses at most $s$ bits of space if $w = P.\mathrm{widthSucc} + 1 \le 2^s$.
+\end{definition}
+
+\begin{definition}[Identity-Only Heavy Hitters (\code{SolvesIdentityHH})]
+A program $P \in \code{ROBP}\ n\ U\ k$ solves identity-only $\mathsf{HeavyHitters}[n, U, k]$ if for every stream $\mathbf{x} \in (\mathrm{Fin}\ U)^n$ of length $n$ and every element $u \in \mathrm{Fin}\ U$,
+\[
+  n \;\le\; k \cdot \mathrm{count}(u, \mathbf{x}) \implies u \in P.\mathrm{evalROBP}(\mathbf{x}).
+\]
+\end{definition}
+
+\begin{remark}[Minimal Output Requirement]
+Notice how weak \code{SolvesIdentityHH} is compared to standard heavy-hitter specifications: the program need not output any frequency estimates, may output duplicate elements, and may include arbitrary low-frequency false positives as long as the list length is at most $k$ and every element with frequency $\ge n/k$ appears in the list. Proving a lower bound against \code{SolvesIdentityHH} is therefore strictly stronger than proving a lower bound against full heavy hitters.
+\end{remark}
+
+\begin{theorem}[Main Target: \code{IdentityOnlyHeavyHittersLowerBound} / \code{BR.solution}]\label{thm:main}
+There exist universal constants $c \ge 1$ and $C \ge 4$ (specifically $c = 128$ and $C = 2^{64}$) such that for all integers $k \ge 2$, $n \ge C k$, $U \ge C k$, and $s \in \N$, if there exists $P \in \code{ROBP}\ n\ U\ k$ of width $P.\mathrm{widthSucc} + 1 \le 2^s$ satisfying \code{SolvesIdentityHH P}, then
+\[
+  c \cdot s \;\ge\; k \cdot \mathrm{bitLen}\!\left(\left\lfloor \frac{n}{k} \right\rfloor\right).
+\]
+\end{theorem}
+
+\section{Abstract Interval-Box Potential Theory (\code{HHRect})}
+
+The engine of the lower bound is a purely combinatorial theorem about covering an $r$-dimensional integer lattice by $w$ axis-aligned boxes that evolve under coordinatewise $+1$ shifts.
+
+\subsection{Interval-Box Systems and Single-Step Potential Gain}
+
+Let $\mathrm{Point}(r) := \mathrm{Fin}\ r \to \N$ and $\mathrm{Cube}(r, B) := \mathrm{Fin}\ r \to \mathrm{Fin}(B + 1)$.
+
+\begin{definition}[Box System (\code{HHRect.System})]\label{def:system}
+An $r$-dimensional box system $R \in \code{System}\ r\ w$ of width $w$ consists of functions $\mathrm{lo}, \mathrm{hi} : \N \to \mathrm{Fin}\ w \to \mathrm{Point}(r)$ and a predicate $\mathrm{active} : \N \to \mathrm{Fin}\ w \to \mathrm{Prop}$ satisfying:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Ordering (\code{ordered}):} If $\mathrm{active}(t, v)$, then $\mathrm{lo}(t, v, j) \le \mathrm{hi}(t, v, j)$ for all $j \in \mathrm{Fin}\ r$.
+  \item \textbf{Coverage (\code{cover}):} For every $t \in \N$ and every $x \in \mathrm{Point}(r)$ with $\forall j,\, x_j \le t$, there exists $v \in \mathrm{Fin}\ w$ such that $\mathrm{Contains}(R, t, v, x)$, meaning $\mathrm{active}(t, v)$ and $\forall j,\, \mathrm{lo}(t, v, j) \le x_j \le \mathrm{hi}(t, v, j)$.
+  \item \textbf{Shift Enclosure (\code{shift}):} For every $t \in \N$, active $v \in \mathrm{Fin}\ w$, and binary increment $e : \mathrm{Fin}\ r \to \{0, 1\}$, there exists an active $v' \in \mathrm{Fin}\ w$ at layer $t + 1$ such that for all $j \in \mathrm{Fin}\ r$,
+  \[
+    \mathrm{lo}(t + 1, v', j) \;\le\; \mathrm{lo}(t, v, j) + e_j
+    \qquad\text{and}\qquad
+    \mathrm{hi}(t, v, j) + e_j \;\le\; \mathrm{hi}(t + 1, v', j).
+  \]
+\end{enumerate}
+\end{definition}
+
+For any $t \in \N$, $v \in \mathrm{Fin}\ w$, and $x \in \mathrm{Point}(r)$, define:
+\begin{align*}
+  \mathrm{score}(R, t, v, x) &\;:=\; \sum_{j=0}^{r-1} \bigl(\mathrm{hi}(t, v, j) - x_j\bigr), &
+  \mathrm{potential}(R, t, x) &\;:=\; \max_{v : \mathrm{Contains}(R, t, v, x)} \mathrm{score}(R, t, v, x), \\
+  \mathrm{rangeSum}(R, t, v) &\;:=\; \sum_{j=0}^{r-1} \bigl(\mathrm{hi}(t, v, j) - \mathrm{lo}(t, v, j)\bigr), &
+  \mathrm{minima}(R, t, v, x) &\;:=\; \{j \in \mathrm{Fin}\ r : x_j = \mathrm{lo}(t, v, j)\}.
+\end{align*}
+
+\begin{lemma}[Single-Step Potential Increment (\code{potential\_step})]\label{lem:pot-step}
+For any $R \in \code{System}\ r\ w$, layer $t \in \N$, and point $x \in \mathrm{Point}(r)$ with $\forall j,\, x_j \le t$, there exists $v \in \mathrm{Fin}\ w$ such that $\mathrm{Contains}(R, t, v, x)$ and
+\begin{equation}\label{eq:pot-step}
+  \mathrm{potential}(R, t, x) + \bigl(r - |\mathrm{minima}(R, t, v, x)|\bigr) \;\le\; \mathrm{potential}(R, t + 1, x).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+By \code{cover}, the set $\mathrm{coverage}(R, t, x) = \{v : \mathrm{Contains}(R, t, v, x)\}$ is nonempty, so we may pick $v \in \mathrm{coverage}(R, t, x)$ attaining $\mathrm{score}(R, t, v, x) = \mathrm{potential}(R, t, x)$. Define the binary shift vector $e : \mathrm{Fin}\ r \to \{0, 1\}$ by
+\[
+  e_j \;:=\; \mathbf{1}\bigl[\mathrm{lo}(t, v, j) < x_j\bigr].
+\]
+By \code{shift}, there exists an active $v'$ at layer $t + 1$ with $\mathrm{lo}(t + 1, v', j) \le \mathrm{lo}(t, v, j) + e_j$ and $\mathrm{hi}(t, v, j) + e_j \le \mathrm{hi}(t + 1, v', j)$ for all $j$. Observe that $v'$ \emph{still contains the same point $x$}:
+\begin{itemize}[leftmargin=2em]
+  \item If $\mathrm{lo}(t, v, j) < x_j$, then $e_j = 1$, so $\mathrm{lo}(t + 1, v', j) \le \mathrm{lo}(t, v, j) + 1 \le x_j \le \mathrm{hi}(t, v, j) + 1 \le \mathrm{hi}(t + 1, v', j)$.
+  \item If $\mathrm{lo}(t, v, j) = x_j$, then $e_j = 0$, so $\mathrm{lo}(t + 1, v', j) \le x_j \le \mathrm{hi}(t, v, j) \le \mathrm{hi}(t + 1, v', j)$.
+\end{itemize}
+Thus $v' \in \mathrm{coverage}(R, t + 1, x)$, whence $\mathrm{score}(R, t + 1, v', x) \le \mathrm{potential}(R, t + 1, x)$. Moreover, for every coordinate $j$,
+\[
+  \bigl(\mathrm{hi}(t, v, j) - x_j\bigr) + e_j \;\le\; \mathrm{hi}(t + 1, v', j) - x_j.
+\]
+Summing over $j \in \mathrm{Fin}\ r$ and noting that $\sum_{j=0}^{r-1} e_j = r - |\mathrm{minima}(R, t, v, x)|$ yields~\eqref{eq:pot-step}.
+\end{proof}
+
+\subsection{Counting Bad Grid Points and the Master Rectangle Inequality}
+
+To aggregate \cref{lem:pot-step} over a large grid, fix an integer $B \in \N$ and consider the cube $\mathrm{Cube}(r, B) = \{0, 1, \dots, B\}^r$ of cardinality $(B + 1)^r$ (\code{cube\_card}). Define the aggregate potential
+\[
+  \mathrm{total}(R, B, t) \;:=\; \sum_{x \in \mathrm{Cube}(r, B)} \mathrm{potential}(R, t, x),
+\]
+and call a grid point $x \in \mathrm{Cube}(r, B)$ \emph{$q$-bad at layer $t$} (\code{Bad R q t x}) if there exists some box $v \in \mathrm{Fin}\ w$ for which $|\mathrm{minima}(R, t, v, x)| \ge q$.
+
+\begin{lemma}[Bad-Set Cardinality Bound (\code{fixedSet\_card}, \code{badSet\_card})]\label{lem:bad-set}
+For any $R \in \code{System}\ r\ w$ and $q, t \in \N$, the set $\mathrm{badSet}(R, q, t) := \{x \in \mathrm{Cube}(r, B) : \mathrm{Bad}(R, q, t, x)\}$ satisfies
+\[
+  |\mathrm{badSet}(R, q, t)| \;\le\; w \cdot 2^r \cdot (B + 1)^{r - q}.
+\]
+\end{lemma}
+
+\begin{proof}
+Every $x \in \mathrm{badSet}(R, q, t)$ admits a box $v \in \mathrm{Fin}\ w$ and a $q$-element subset $I \subseteq \mathrm{Fin}\ r$ such that $x_j = \mathrm{lo}(t, v, j)$ for all $j \in I$. For each fixed pair $(v, I)$, the set $\mathrm{fixedSet}(\mathrm{lo}(t, v), I)$ fixes $q$ coordinates and leaves $r - q$ coordinates free in $\{0, \dots, B\}$, so $|\mathrm{fixedSet}(\mathrm{lo}(t, v), I)| \le (B + 1)^{r - q}$ (\code{fixedSet\_card}). Summing over $w$ choices of $v$ and $\binom{r}{q} \le 2^r$ subsets $I$ yields $|\mathrm{badSet}(R, q, t)| \le w \cdot 2^r \cdot (B + 1)^{r - q}$.
+\end{proof}
+
+\begin{theorem}[Master Rectangle Potential Bound (\code{step\_total}, \code{total\_lower}, \code{total\_upper}, \code{rectangle\_bound})]\label{thm:rect-bound}
+Let $R \in \code{System}\ r\ w$ and let $B, q, N, M \in \N$ satisfy $B \le N$, $q \le r$,
+\begin{equation}\label{eq:small-w}
+  64\, w\, 2^r \;\le\; (B + 1)^q,
+\end{equation}
+and $\mathrm{rangeSum}(R, N, v) \le M$ for every active $v$ at layer $N$. Then
+\begin{equation}\label{eq:rect-bound}
+  63\, (N - B)\, (r - q + 1) \;\le\; 64\, M.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Fix any layer $t \ge B$. Every $x \in \mathrm{Cube}(r, B)$ satisfies $\forall j,\, x_j \le B \le t$, so \cref{lem:pot-step} applies. For every $x \notin \mathrm{badSet}(R, q, t)$, the witness $v$ from \cref{lem:pot-step} has $|\mathrm{minima}(R, t, v, x)| \le q - 1$, giving a strict potential gain of at least $r - q + 1$:
+\[
+  \mathrm{potential}(R, t, x) + (r - q + 1) \;\le\; \mathrm{potential}(R, t + 1, x).
+\]
+For $x \in \mathrm{badSet}(R, q, t)$, \cref{lem:pot-step} still guarantees monotonicity $\mathrm{potential}(R, t, x) \le \mathrm{potential}(R, t + 1, x)$. By \cref{lem:bad-set} and~\eqref{eq:small-w},
+\[
+  64\, |\mathrm{badSet}(R, q, t)| \;\le\; 64\, w\, 2^r (B + 1)^{r - q} \;\le\; (B + 1)^q (B + 1)^{r - q} \;=\; (B + 1)^r,
+\]
+so at least $\frac{63}{64}(B + 1)^r$ points of $\mathrm{Cube}(r, B)$ are good. Summing over all $x \in \mathrm{Cube}(r, B)$ yields (\code{step\_total})
+\[
+  64\, \mathrm{total}(R, B, t) + 63\, (B + 1)^r (r - q + 1) \;\le\; 64\, \mathrm{total}(R, B, t + 1).
+\]
+Inducting from $t = B$ to $t = N$ gives (\code{total\_lower})
+\[
+  63\, (N - B)\, (B + 1)^r (r - q + 1) \;\le\; 64\, \mathrm{total}(R, B, N).
+\]
+On the other hand, at layer $N$, for every $x \in \mathrm{Cube}(r, B)$ and every $v$ containing $x$, we have $\mathrm{lo}(N, v, j) \le x_j$, so $\mathrm{score}(R, N, v, x) \le \mathrm{rangeSum}(R, N, v) \le M$. Taking the maximum over $v$ and summing over all $(B + 1)^r$ points of $\mathrm{Cube}(r, B)$ gives (\code{total\_upper}) $\mathrm{total}(R, B, N) \le (B + 1)^r M$. Combining the two inequalities and canceling $(B + 1)^r > 0$ proves~\eqref{eq:rect-bound}.
+\end{proof}
+
+\section{From ROBPs to Box Systems and the Common-Suffix Deficit Lemma}
+
+We now connect \cref{thm:rect-bound} to any deterministic ROBP $P \in \code{ROBP}\ n\ U\ k$ solving identity-only heavy hitters.
+
+\subsection{Bounding-Box Construction for Transition Machines (\code{Machine})}
+
+Given any layered transition machine $T : \N \to \mathrm{Fin}\ w \to (\mathrm{Fin}\ r \to \mathrm{Bool}) \to \mathrm{Fin}\ w$ and starting state $\mathrm{start} \in \mathrm{Fin}\ w$, define inductively the reachability relation $\mathrm{Reach}(T, \mathrm{start}, t, v, x)$:
+\begin{itemize}[leftmargin=2em]
+  \item $\mathrm{Reach}(T, \mathrm{start}, 0, \mathrm{start}, \mathbf{0})$;
+  \item if $\mathrm{Reach}(T, \mathrm{start}, t, v, x)$ and $e : \mathrm{Fin}\ r \to \mathrm{Bool}$, then $\mathrm{Reach}(T, \mathrm{start}, t + 1, T(t, v, e), x + e)$.
+\end{itemize}
+Clearly every reachable count vector $x$ at step $t$ satisfies $x_j \le t$ (\code{reach\_bound}), and every $x$ with $\forall j,\, x_j \le t$ is reachable at some state $v$ (\code{reach\_cover}). Calling $v$ \emph{active} at layer $t$ if $\exists x,\, \mathrm{Reach}(T, \mathrm{start}, t, v, x)$, define the coordinatewise extrema over all count vectors reaching $v$:
+\[
+  \mathrm{low}(t, v, j) \;:=\; \min\{x_j : \mathrm{Reach}(T, \mathrm{start}, t, v, x)\},
+  \qquad
+  \mathrm{high}(t, v, j) \;:=\; \max\{x_j : \mathrm{Reach}(T, \mathrm{start}, t, v, x)\}.
+\]
+Because the witness $x$ attaining $\mathrm{low}(t, v, j)$ (resp.\ $\mathrm{high}(t, v, j)$) transitions under $e$ to $x + e$ at state $v' = T(t, v, e)$ (\code{low\_witness}, \code{high\_witness}), the tuple $(\mathrm{low}, \mathrm{high}, \mathrm{Active})$ immediately satisfies all three axioms of \cref{def:system}, forming the canonical box system $\mathrm{rectSystem}(T, \mathrm{start}) \in \code{System}\ r\ w$.
+
+\subsection{Block-Encoded Streams and the Common-Suffix Deficit Lemma (\code{Stream})}
+
+Given an injective labeling $\mathrm{label} : \mathrm{Fin}\ r \times \mathrm{Bool} \to \mathrm{Fin}\ U$, each binary input vector $e : \mathrm{Fin}\ r \to \mathrm{Bool}$ is encoded as a length-$r$ stream block
+\[
+  \mathrm{block}(\mathrm{label}, e) \;:=\; \bigl[\mathrm{label}(0, e_0),\, \mathrm{label}(1, e_1),\, \dots,\, \mathrm{label}(r - 1, e_{r - 1})\bigr].
+\]
+Running $P$ on consecutive blocks starting from stream offset $\mathrm{offset}$ defines the induced transition machine $\mathrm{blockTrans}(P, \mathrm{offset}, \mathrm{label})(t, v, e) := \mathrm{evalROBPGo}(P, \mathrm{offset} + t r, v, \mathrm{block}(\mathrm{label}, e))$. By \code{reach\_stream}, if $\mathrm{Reach}(\mathrm{blockTrans}, \mathrm{start}, t, v, x)$ holds, then there exists a stream segment $\mathrm{xs}$ of length $t r$ steering $P$ from $\mathrm{start}$ at layer $\mathrm{offset}$ to $v$ at layer $\mathrm{offset} + t r$ such that for every coordinate $i \in \mathrm{Fin}\ r$:
+\[
+  \mathrm{count}\bigl(\mathrm{label}(i, \mathrm{true}),\, \mathrm{xs}\bigr) \;=\; x_i,
+  \qquad
+  \mathrm{count}\bigl(\mathrm{label}(i, \mathrm{false}),\, \mathrm{xs}\bigr) \;=\; t - x_i.
+\]
+
+We now state and prove the key identity-only contradiction lemma that replaces Wang's frequency-estimate reduction.
+
+\begin{lemma}[Common-Suffix Deficit Lemma (\code{impossible\_deficits})]\label{lem:impossible-deficits}
+Let $P \in \code{ROBP}\ n\ U\ k$ satisfy \code{SolvesIdentityHH P}. Let $A$ be a finite index type with $|A| > k$, equipped with an injective labeling $\mathrm{label} : A \to \mathrm{Fin}\ U$. Let $H \in \N$ satisfy $n \le k H$, let $t \le n$ be a layer, let $v \in \mathrm{Fin}\ w$ be a single ROBP state, and let $a : A \to \N$ satisfy $a_j \le H$ for all $j \in A$. Suppose:
+\begin{enumerate}[leftmargin=2em]
+  \item For every $j \in A$, there exists a prefix stream $\mathrm{xs}_j$ of length $t$ reaching state $v$ at layer $t$ with $\mathrm{count}(\mathrm{label}(j), \mathrm{xs}_j) \ge a_j$.
+  \item The total deficit satisfies
+  \[
+    \sum_{j \in A} (H - a_j) \;\le\; n - t.
+  \]
+\end{enumerate}
+Then we obtain a contradiction (\code{False}).
+\end{lemma}
+
+\begin{proof}
+Construct a \emph{single} common suffix stream $\mathrm{suffix}$ of length exactly $n - t$ by concatenating $H - a_j$ copies of $\mathrm{label}(j)$ for each $j \in A$, followed by $(n - t) - \sum_{j \in A}(H - a_j) \ge 0$ copies of an arbitrary filler symbol. For every $j \in A$:
+\begin{itemize}[leftmargin=2em]
+  \item The full stream $\mathbf{y}_j := \mathrm{xs}_j \Vert \mathrm{suffix}$ has length $t + (n - t) = n$.
+  \item Because every prefix $\mathrm{xs}_j$ lands in the \emph{same} state $v$ at layer $t$, appending the \emph{same} $\mathrm{suffix}$ drives $P$ to the \emph{same} final state $v_{\mathrm{end}} := \mathrm{evalROBPGo}(P, t, v, \mathrm{suffix})$, producing the single output list $L := P.\mathrm{output}(v_{\mathrm{end}})$ of length $|L| \le k$.
+  \item In $\mathbf{y}_j$, the element $\mathrm{label}(j)$ appears at least $a_j + (H - a_j) = H$ times, so $k \cdot \mathrm{count}(\mathrm{label}(j), \mathbf{y}_j) \ge k H \ge n$.
+\end{itemize}
+By \code{SolvesIdentityHH P}, we must have $\mathrm{label}(j) \in L$ for every $j \in A$. Since $\mathrm{label}$ is injective, the image $\mathrm{label}(A)$ is a subset of $L$ of cardinality $|A| > k$, contradicting $|L| \le k$.
+\end{proof}
+
+\section{Width Lower Bounds for Both Regimes ($k \ge 3$ and $k = 2$)}
+
+\subsection{General Regime $k \ge 3$ (\code{Large})}
+
+Fix $k \ge 3$, $U \ge k + 1$, and $n$ with $N := \lfloor n/k \rfloor \ge 128$. Set
+\[
+  H \;:=\; N + 1,
+  \qquad
+  r \;:=\; \left\lfloor \frac{k + 1}{2} \right\rfloor \ge 2,
+  \qquad
+  e \;:=\; (k + 1) - 2r \in \{0, 1\},
+  \qquad
+  q \;:=\; \left\lfloor \frac{r}{2} \right\rfloor,
+  \qquad
+  B \;:=\; \left\lfloor \frac{N}{64} \right\rfloor.
+\]
+Note that $n < k(N + 1) = k H$, $2r + e = k + 1 \le U$, and $N r \le N k \le n$.
+
+\begin{proposition}[Forced Range-Sum Upper Bound (\code{range\_forced})]\label{prop:range-forced}
+Let $T := \mathrm{blockTrans}(P, 0, \mathrm{labPair})$ and $R := \mathrm{rectSystem}(T, v_0)$. For every active state $v$ at block layer $N$ (stream layer $t = N r$),
+\begin{equation}\label{eq:range-forced}
+  \mathrm{rangeSum}(R, N, v) \;<\; (k + 1) H - n.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Suppose for contradiction that $\mathrm{rangeSum}(R, N, v) \ge (k + 1) H - n$. Let $A := (\mathrm{Fin}\ r \times \mathrm{Bool}) \oplus \mathrm{Fin}\ e$, so $|A| = 2r + e = k + 1 > k$, with the injective labeling $\mathrm{labAll} : A \to \mathrm{Fin}\ U$. Define the guaranteed prefix counts $a : A \to \N$ by:
+\[
+  a_j \;:=\; \begin{cases}
+    \mathrm{high}(N, v, i), & j = \mathrm{inl}(i, \mathrm{true}), \\
+    N - \mathrm{low}(N, v, i), & j = \mathrm{inl}(i, \mathrm{false}), \\
+    0, & j = \mathrm{inr}(\ell).
+  \end{cases}
+\]
+For each $i \in \mathrm{Fin}\ r$, the high-witness stream reaching $v$ attains count $\mathrm{high}(N, v, i)$ on $\mathrm{label}(i, \mathrm{true})$, while the low-witness stream reaching $v$ attains count $N - \mathrm{low}(N, v, i)$ on $\mathrm{label}(i, \mathrm{false})$; for the $e \in \{0,1\}$ extra index, any active prefix attaining $v$ has count $\ge 0$. Moreover, $a_j \le N \le H$ for all $j \in A$. Computing the total deficit:
+\begin{align*}
+  \sum_{j \in A} (H - a_j)
+  &= (k + 1) H - \sum_{i=0}^{r-1} \Bigl(\mathrm{high}(N, v, i) + N - \mathrm{low}(N, v, i)\Bigr) \\
+  &= (k + 1) H - N r - \mathrm{rangeSum}(R, N, v) \\
+  &\le (k + 1) H - N r - \bigl((k + 1) H - n\bigr) \;=\; n - N r.
+\end{align*}
+Applying \cref{lem:impossible-deficits} at layer $t = N r$ yields a contradiction. Hence~\eqref{eq:range-forced} holds.
+\end{proof}
+
+\begin{theorem}[Large-$k$ Width Lower Bound (\code{large\_width})]\label{thm:large-width}
+For every $k \ge 3$, $U \ge k + 1$, $N = \lfloor n/k \rfloor \ge 128$, and $P \in \code{ROBP}\ n\ U\ k$ solving \code{SolvesIdentityHH P},
+\begin{equation}\label{eq:large-width}
+  (B + 1)^q \;<\; 64\, w\, 2^r,
+  \qquad\text{where } w = P.\mathrm{widthSucc} + 1,\; r = \lfloor (k+1)/2 \rfloor,\; q = \lfloor r/2 \rfloor,\; B = \lfloor N/64 \rfloor.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Assume for contradiction that $64 w 2^r \le (B + 1)^q$. By \cref{prop:range-forced}, every active state $v$ at layer $N$ satisfies $\mathrm{rangeSum}(R, N, v) \le M := (k + 1) H - n - 1$. Applying \cref{thm:rect-bound} gives
+\[
+  63\, (N - B)\, (r - q + 1) \;\le\; 64\, M \;<\; 64\bigl((k + 1)(N + 1) - n\bigr).
+\]
+Since $n \ge k N$, we have $(k + 1)(N + 1) - n \le N + k + 1$, whereas $N - B \ge \frac{63}{64} N$ and $r - q + 1 = \lceil r/2 \rceil + 1 \ge 2$ (using $r = \lfloor (k+1)/2 \rfloor \ge 2$ for $k \ge 3$). Specifically:
+\[
+  63\, (N - B)\, (r - q + 1) \;\ge\; 126 \cdot \frac{63}{64}\, N \;>\; 124\, N,
+\]
+whereas $(k + 1)(N + 1) - n \le N + k + 1$ with $k + 1 \le 4(r - q + 1)$ and $N \ge 128$. Hence $63(N - B)(r - q + 1)$ strictly exceeds $64((k + 1)(N + 1) - n)$ uniformly for all $k \ge 3$ and $N \ge 128$ (discharged directly by linear arithmetic in Lean~4). This contradiction proves~\eqref{eq:large-width}.
+\end{proof}
+
+\subsection{Boundary Regime $k = 2$: Three-Phase Cyclic Binary Chaining (\code{Small})}
+
+When $k = 2$, the pairing construction above would give $r = \lfloor 3/2 \rfloor = 1$ and $q = 0$, vacating the width lower bound. Instead, \code{Proof.lean} applies \cref{thm:rect-bound} with $r = 1$, $q = 1$ sequentially across \emph{three} phases of length $L := \lfloor 2N / 5 \rfloor$ each (where $N = \lfloor n/2 \rfloor \ge 1024$ and $3L \le 6N/5 \le n$).
+
+\begin{lemma}[Single Binary Phase (\code{binary\_phase})]\label{lem:binary-phase}
+Let $a \neq b \in \mathrm{Fin}\ U$, $L \ge 128$, $\mathrm{offset} + L \le n$, and suppose $128 w \le \lfloor L/64 \rfloor + 1$. Then from any starting state $\mathrm{start}$ at layer $\mathrm{offset}$, there exist a state $v_1$ at layer $\mathrm{offset} + L$ and two length-$L$ stream segments $x_a, x_b$ both steering $\mathrm{start} \to v_1$ such that
+\[
+  \mathrm{count}(a, x_a) + \mathrm{count}(b, x_b) \;\ge\; L + \left\lfloor \frac{19 L}{20} \right\rfloor
+  \qquad\text{(i.e., } \mathrm{rangeSum} \ge \left\lfloor \frac{19 L}{20} \right\rfloor\text{)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Apply \cref{thm:rect-bound} with $r = 1$, $q = 1$, $N = L$, and $B = \lfloor L/64 \rfloor$ to $\mathrm{rectSystem}(\mathrm{blockTrans}(P, \mathrm{offset}, \mathrm{binLabel}(a, b)), \mathrm{start})$. Since $64 w \cdot 2^1 = 128 w \le B + 1$, \cref{thm:rect-bound} guarantees the existence of an active state $v_1$ at layer $L$ with
+\[
+  \mathrm{high}(L, v_1, 0) - \mathrm{low}(L, v_1, 0) \;=\; \mathrm{rangeSum}(R, L, v_1) \;\ge\; \frac{63}{64}(L - B) \;\ge\; \left\lfloor \frac{19 L}{20} \right\rfloor.
+\]
+Taking $x_b$ to be the high-witness segment ($\mathrm{count}(b, x_b) = \mathrm{high}$) and $x_a$ to be the low-witness segment ($\mathrm{count}(a, x_a) = L - \mathrm{low}$) gives $\mathrm{count}(a, x_a) + \mathrm{count}(b, x_b) = L + (\mathrm{high} - \mathrm{low}) \ge L + \lfloor 19L/20 \rfloor$.
+\end{proof}
+
+\begin{theorem}[Small-$k$ ($k = 2$) Width Lower Bound (\code{small\_width})]\label{thm:small-width}
+For every $U \ge 3$, $N = \lfloor n/2 \rfloor \ge 1024$, and $P \in \code{ROBP}\ n\ U\ 2$ solving \code{SolvesIdentityHH P},
+\[
+  \left\lfloor \frac{\lfloor 2N/5 \rfloor}{64} \right\rfloor + 1 \;<\; 128\, w.
+\]
+\end{theorem}
+
+\begin{proof}
+Assume $128 w \le \lfloor L/64 \rfloor + 1$ with $L = \lfloor 2N/5 \rfloor \ge 128$, and pick three distinct symbols $a, b, c \in \mathrm{Fin}\ U$. Chain \cref{lem:binary-phase} three times:
+\begin{enumerate}[leftmargin=2em]
+  \item Phase~1 (layers $0 \to L$, symbols $a, b$): produces state $v_1$ and segments $x_a, x_b$ from $v_0 \to v_1$.
+  \item Phase~2 (layers $L \to 2L$, symbols $b, c$): produces state $v_2$ and segments $y_b, y_c$ from $v_1 \to v_2$.
+  \item Phase~3 (layers $2L \to 3L$, symbols $c, a$): produces state $v_3$ and segments $z_c, z_a$ from $v_2 \to v_3$.
+\end{enumerate}
+Now form three length-$3L$ prefixes all landing in the \emph{same} state $v_3$ at layer $t = 3L$:
+\[
+  \mathrm{xs}_a := x_a \Vert y_b \Vert z_a,
+  \qquad
+  \mathrm{xs}_b := x_b \Vert y_b \Vert z_c,
+  \qquad
+  \mathrm{xs}_c := x_a \Vert y_c \Vert z_c.
+\]
+Summing their guaranteed counts on $a, b, c$ gives
+\[
+  \mathrm{count}(a, \mathrm{xs}_a) + \mathrm{count}(b, \mathrm{xs}_b) + \mathrm{count}(c, \mathrm{xs}_c)
+  \;\ge\; \bigl(\mathrm{count}(a, x_a) + \mathrm{count}(b, x_b)\bigr) + \bigl(\mathrm{count}(b, y_b) + \mathrm{count}(c, y_c)\bigr) + \bigl(\mathrm{count}(c, z_c) + \mathrm{count}(a, z_a)\bigr)
+  \;\ge\; 3 L + 3\left\lfloor \frac{19 L}{20} \right\rfloor.
+\]
+Hence the total deficit to $H = N + 1$ across $\{a, b, c\}$ is at most
+\[
+  3 H - \left(3 L + 3\left\lfloor \frac{19 L}{20} \right\rfloor\right)
+  \;\le\; 3 N + 3 - 3 L - \frac{57 L}{20} + 3.
+\]
+Since $L = \lfloor 2N/5 \rfloor$, we have $\frac{57 L}{20} \approx 1.14 N > N + 6$ for $N \ge 1024$, so the total deficit is at most $2N - 3L \le n - 3L$. Applying \cref{lem:impossible-deficits} to $A = \{a, b, c\}$ ($|A| = 3 > 2$) at layer $3L$ yields a contradiction.
+\end{proof}
+
+\section{Exponent Arithmetic and Proof of Theorem~\ref{thm:main}}
+
+To convert \cref{thm:large-width,thm:small-width} into the bit-space inequality $128 s \ge k \cdot \mathrm{bitLen}(\lfloor n/k \rfloor)$, \code{Proof.lean} establishes two clean integer-exponent inequalities in \code{Module Arithmetic}:
+
+\begin{lemma}[Exponential Comparisons (\code{large\_exp}, \code{small\_exp})]\label{lem:exp-arith}
+Let $N \ge 2^{64}$ and $s \in \N$.
+\begin{enumerate}[leftmargin=2em]
+  \item For $k \ge 3$, if $128 s < k \cdot \mathrm{bitLen}(N)$, then with $r = \lfloor (k+1)/2 \rfloor$, $q = \lfloor r/2 \rfloor$, and $B = \lfloor N/64 \rfloor$,
+  \[
+    64 \cdot 2^s \cdot 2^r \;\le\; (B + 1)^q.
+  \]
+  \item For $k = 2$, if $128 s < 2 \cdot \mathrm{bitLen}(N)$, then
+  \[
+    128 \cdot 2^s \;\le\; \left\lfloor \frac{\lfloor 2N/5 \rfloor}{64} \right\rfloor + 1.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof Sketch]
+Write $b := \mathrm{bitLen}(N) \ge 65$, so $2^{b - 1} \le N < 2^b$ (\code{bitLen\_bounds}).
+For (1), $B + 1 > N/64 \ge 2^{b - 7}$, so $(B + 1)^q \ge 2^{(b - 7) q}$. Meanwhile, $64 \cdot 2^s \cdot 2^r = 2^{s + r + 6}$. Because $r = \lfloor (k+1)/2 \rfloor \ge 2$ and $q = \lfloor r/2 \rfloor$, we have $k \le 6q$ uniformly for all $k \ge 3$ (checking $k \in \{3, 4\}$ where $q = 1$, and $k \le 4q + 2 \le 6q$ for $k \ge 5$). With $b \ge 65$ and $128 s < k b$, we get
+\[
+  s + r + 6 \;<\; \frac{k b}{128} + k + 6 \;\le\; \frac{6 q b}{128} + 6 q + 6 \;\le\; (b - 7) q,
+\]
+since $(b - 7) - \frac{6 b}{128} - 12 = \frac{122}{128} b - 19 > 0$ for all $b \ge 65$.
+For (2), $128 s < 2 b$ implies $s < b / 64$, so $s + 7 < b - 9$, whence $128 \cdot 2^s = 2^{s+7} \le 2^{b - 9} \le \frac{2}{5 \cdot 64} 2^{b - 1} \le \lfloor \lfloor 2N/5 \rfloor / 64 \rfloor + 1$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:main} (\code{exact\_goal} and \code{BR.solution})]
+Set $c := 128$ and $C := 2^{64}$. Given any $k \ge 2$, $n \ge 2^{64} k$, $U \ge 2^{64} k$, and $P \in \code{ROBP}\ n\ U\ k$ of width $w \le 2^s$ solving \code{SolvesIdentityHH P}, we have $N := \lfloor n/k \rfloor \ge 2^{64}$ and $U \ge k + 1$. Assume for contradiction that $128 s < k \cdot \mathrm{bitLen}(N)$.
+\begin{itemize}[leftmargin=2em]
+  \item If $k = 2$: \cref{lem:exp-arith}(2) gives $128 w \le 128 \cdot 2^s \le \lfloor \lfloor 2N/5 \rfloor / 64 \rfloor + 1$, directly contradicting \cref{thm:small-width}.
+  \item If $k \ge 3$: \cref{lem:exp-arith}(1) gives $64 w 2^r \le 64 \cdot 2^s \cdot 2^r \le (B + 1)^q$, directly contradicting \cref{thm:large-width}.
+\end{itemize}
+Therefore $128 s \ge k \cdot \mathrm{bitLen}(\lfloor n/k \rfloor)$.
+\end{proof}
+
+\section{Concrete Parameter Instantiations and Quantitative Comparison}
+
+Table~\ref{tab:strm-scaling} illustrates the concrete parameters of our proof across representative values of $k$ and $N = \lfloor n/k \rfloor$, comparing the Misra--Gries upper bound against the explicit verified lower bound $s \ge \lceil k \cdot \mathrm{bitLen}(N) / 128 \rceil$ from \cref{thm:main}.
+
+\begin{table}[ht]
+\centering
+\caption{Proof parameters and verified deterministic space lower bounds $s_{\min} = \lceil k \cdot \mathrm{bitLen}(N) / 128 \rceil$ bits across regimes ($N = \lfloor n/k \rfloor \ge 2^{64}$).}
+\label{tab:strm-scaling}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrrrl@{}}
+\toprule
+$k$ & $r = \lfloor(k+1)/2\rfloor$ & $q = \lfloor r/2 \rfloor$ & $\log_2 N$ & $k \cdot \mathrm{bitLen}(N)$ & Verified $s_{\min}$ (bits) & Proof Branch \\
+\midrule
+2   & 1  & 0  & 64  &    130 &     2 & \code{small\_width} (3-phase cyclic) \\
+2   & 1  & 0  & 256 &    514 &     5 & \code{small\_width} (3-phase cyclic) \\
+3   & 2  & 1  & 64  &    195 &     2 & \code{large\_width} (block pairing) \\
+10  & 5  & 2  & 64  &    650 &     6 & \code{large\_width} (block pairing) \\
+64  & 32 & 16 & 64  &   4160 &    33 & \code{large\_width} (block pairing) \\
+256 & 128 & 64 & 128 & 33024 &   258 & \code{large\_width} (block pairing) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Lean 4 Formalization Architecture and Verification Summary}
+
+The complete machine-checked proof resides in \code{proofs/CS-E-STRM-0114/Proof.lean} (1{,}026 lines, commit \code{85f5e7cd50}, verified at the Comparator CI run). It imports only standard Mathlib modules and proves \code{BR.solution : DriveCurated.Batch251.DB1043.IdentityOnlyHeavyHittersLowerBound} with zero \code{sorry} and zero custom axioms. Table~\ref{tab:strm-lean-map} maps all eight internal modules of \code{Proof.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Modular organization of the 1{,}026-line Lean~4 proof \code{proofs/CS-E-STRM-0114/Proof.lean}.}
+\label{tab:strm-lean-map}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Module & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. \code{Rectangle} & \code{System}, \code{score}, \code{potential}, \code{potential\_step} & Abstract $r$-D box potential increment \\
+2. \code{Bounds} & \code{fixedSet\_card}, \code{badSet\_card}, \code{rectangle\_bound} & Bad-set counting \& $63(N-B)(r-q+1) \le 64M$ \\
+3. \code{Machine} & \code{Reach}, \code{low\_witness}, \code{high\_witness}, \code{rectSystem} & Bounding-box extraction from ROBPs \\
+4. \code{Stream} & \code{block}, \code{blockTrans}, \code{impossible\_deficits} & Block encoding \& common-suffix deficit lemma \\
+5. \code{Large} & \code{labAll}, \code{range\_forced}, \code{large\_width} & Width lower bound for all $k \ge 3$ \\
+6. \code{Small} & \code{binary\_phase}, \code{small\_width} & 3-phase cyclic binary chaining for $k = 2$ \\
+7. \code{Arithmetic} & \code{bitLen\_bounds}, \code{large\_exp}, \code{small\_exp} & Explicit exponent inequalities ($C = 2^{64}$) \\
+8. \code{Solution} & \code{exact\_goal}, \code{BR.solution} & Final assembly ($c = 128$, $C = 2^{64}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+Resolving Wang's Open Problem~7.3 completes the deterministic streaming space complexity landscape for heavy hitters: whether or not frequency estimates are demanded, deterministic one-pass $\mathsf{HeavyHitters}[n, U, k]$ requires $\Theta(k(\log(n/k) + \log(U/k)))$ bits of space, proving the Misra--Gries algorithm~\cite{misra1982} asymptotically optimal even in the identity-only model when $n \gg U$.
+
+Two open directions remain particularly compelling:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Tightening the leading constant $c$:} Our formalization prioritizes conceptual modularity and clean integer arithmetic, yielding $c = 128$ and $C = 2^{64}$. Optimizing the bad-set threshold (from $1/64$ to $1/2 - \delta$) and pairing ratio $q / r$ should tighten $c$ to a small single-digit constant while lowering $C$ dramatically.
+  \item \textbf{Randomized and multi-pass extensions:} Determining whether the common-suffix deficit method can be combined with Yao's minimax principle to sharpen deterministic-vs-randomized separations for approximate heavy hitters and turnstile streams remains an active frontier~\cite{wang2025}.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{wang2025}
+Y.~Wang,
+\emph{Tight Streaming Lower Bounds for Deterministic Approximate Counting},
+in Proceedings of the 2025 ACM--SIAM Symposium on Discrete Algorithms (SODA~2025, Best Student Paper) / ACM Transactions on Algorithms (2026), Section~7.1, Open Problem~7.3.
+\href{https://arxiv.org/abs/2406.12149}{arXiv:2406.12149}.
+
+\bibitem{misra1982}
+J.~Misra and D.~Gries,
+\emph{Finding Repeated Elements},
+Science of Computer Programming, 2(2):143--152, 1982.
+
+\bibitem{karp2003}
+R.~M. Karp, S.~Shenker, and C.~H. Papadimitriou,
+\emph{A Simple Algorithm for Finding Frequent Elements in Streams and Bags},
+ACM Transactions on Database Systems, 28(1):51--55, 2003.
+
+\bibitem{demaine2002}
+E.~D. Demaine, A.~L\'{o}pez-Ortiz, and J.~I. Munro,
+\emph{Frequency Estimation of Internet Packet Streams with Limited Space},
+in 10th Annual European Symposium on Algorithms (ESA~2002), LNCS vol.~2461, pp.~348--360, 2002.
+
+\end{thebibliography}
+\end{document}
