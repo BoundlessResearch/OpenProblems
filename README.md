@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 402"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 411"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 425"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,26 +42,26 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,140 problems · 3,293 Lean 4 stated (53.6%) · 402 merged proofs · 425 preprints · 1,140 curated bundles · 684 `.lean` modules
+**Overall:** 6,141 problems · 3,293 Lean 4 stated (53.6%) · 411 merged proofs · 425 preprints · 1,141 curated bundles · 684 `.lean` modules
 
-**Status breakdown:** 5,539 open · 112 partial · 155 claimed · 46 known · 168 solved · 116 refuted · 4 retired
+**Status breakdown:** 5,531 open · 112 partial · 155 claimed · 46 known · 173 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 271 | 245 | 148 | `█████░░░░░` 54.6% |
 | `cs.B` Computer Networks | Computer Science | 3 | 221 | 198 | 141 | `██████░░░░` 63.8% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 493 | 469 | 219 | `████░░░░░░` 44.4% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 493 | 468 | 219 | `████░░░░░░` 44.4% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 457 | 431 | 263 | `██████░░░░` 57.5% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 391 | 356 | 154 | `████░░░░░░` 39.4% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,092 | 1,940 | 1,160 | `██████░░░░` 55.4% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 391 | 355 | 154 | `████░░░░░░` 39.4% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,092 | 1,935 | 1,160 | `██████░░░░` 55.4% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 103 | 92 | 49 | `█████░░░░░` 47.6% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 639 | 527 | 229 | `████░░░░░░` 35.8% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 157 | 150 | 37 | `██░░░░░░░░` 23.6% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 273 | 200 | 157 | `██████░░░░` 57.5% |
 | `math.NT` Number theory | Mathematics | 2 | 230 | 205 | 202 | `█████████░` 87.8% |
-| `math.CO` Combinatorics | Mathematics | 2 | 265 | 237 | 172 | `██████░░░░` 64.9% |
+| `math.CO` Combinatorics | Mathematics | 2 | 265 | 236 | 172 | `██████░░░░` 64.9% |
 | `math.GE` Geometry | Mathematics | 1 | 161 | 146 | 113 | `███████░░░` 70.2% |
-| `math.AN` Analysis & probability | Mathematics | 2 | 228 | 201 | 147 | `██████░░░░` 64.5% |
+| `math.AN` Analysis & probability | Mathematics | 2 | 229 | 201 | 147 | `██████░░░░` 64.2% |
 | `math.AL` Algebra | Mathematics | 1 | 159 | 142 | 102 | `██████░░░░` 64.2% |
 
 </details>
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**402 community-verified proof(s) merged** · **168** solved · **112** partial · **116** refuted · **425** PDF preprint(s)
+**411 community-verified proof(s) merged** · **173** solved · **112** partial · **120** refuted · **425** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-F-CPLX-0450`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0450) | Strict Separation NC^2 o MONOTONE Strict Subset of P/poly | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0450/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608) |
+| [`MATH-AN-AN-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0148) | Convex Spaceability of Strict 1-p-Lipschitz Bivariate Copulas | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0148/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087037246) |
+| [`CS-F-ALG-0217`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0217) | Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0217/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635) |
+| [`CS-E-IR-0051`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0051) | Strict Multi-Phrase LZ77 Improvement on Concatenated Substring Samples | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0051/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087160721) |
+| [`MATH-CO-COMB-0190`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0190) | Is h(X_c) the Minimal Positive Entropy and an Isolated Point in the Entropy Spectrum R_c of Bi… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0190/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086923987) |
+| [`CS-F-GRPH-0643`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0643) | Existence of a Graph Class with Logarithmic Upper Directed Location-Domination Number | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0643/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087088163) |
+| [`CS-F-GRPH-0630`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0630) | Is every connected Laplacian $\{-1,1\}$-diagonalizable graph regular? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0630/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086972158) |
+| [`CS-F-ALG-0194`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0194) | Strict Factor Bound m < 2z Relating Lyndon Runs and Overlapping LZ77 Factorizations | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0194/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086971633) |
+| [`CS-C-PRIV-0125`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0125) | Does learning $d$-dimensional parities under fully interactive local differential privacy requ… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0125/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086819381) |
 | [`CS-F-INFO-0102`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-INFO-0102) | Can the incidence-multiplicity bound be attainable for repair bandwidth but not repair I/O in… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-INFO-0102/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938215458) · [PDF](preprints/CS-F-INFO-0102-Separating-Repair-Bandwidth-Repair-IO-MDS-Array-Codes-December-31-2026/article.pdf) |
-| [`CS-H-AI-0009`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-AI-0009) | Do the wheel and the star have the same God number in the transposition puzzle? | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-AI-0009/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938036226) · [PDF](preprints/CS-H-AI-0009-Equality-Wheel-Star-God-Numbers-Transposition-Puzzle-December-31-2026/article.pdf) |
-| [`CS-D-VER-0103`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-VER-0103) | Completeness of the Ben-Amram et al. (2019) Algorithm for Monotone Polyhedral Recurrent Sets | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-VER-0103/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52938139953) · [PDF](preprints/CS-D-VER-0103-Refuting-Completeness-Ben-Amram-Algorithm-Monotone-Polyhedral-Recurrent-Sets-December-31-2026/article.pdf) |
-| [`CS-F-GRPH-0655`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0655) | Main Degree-(k+1) Lower Bound Conjecture for Minimal k-Extendable Bipartite Graphs | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0655/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937914112) · [PDF](preprints/CS-F-GRPH-0655-Refuting-Degree-Lower-Bound-Conjecture-Minimal-k-Extendable-Bipartite-Graphs-December-31-2026/article.pdf) |
-| [`CS-J-MECH-0166`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0166) | Bid Monotonicity (MID <= 1) for Vickrey-Nearest Core-Selecting Auctions | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0166/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52937855055) · [PDF](preprints/CS-J-MECH-0166-Refuting-Bid-Monotonicity-Vickrey-Nearest-Core-Selecting-Auctions-December-31-2026/article.pdf) |
-| [`CS-C-CRYP-0049`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-CRYP-0049) | Is the distance of a vectorial Boolean function to affine maps a CCZ invariant? | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-CRYP-0049/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52915523351) · [PDF](preprints/CS-C-CRYP-0049-Refuting-CCZ-Invariance-Affine-Distance-Vectorial-Boolean-Functions-December-31-2026/article.pdf) |
-| [`CS-H-CI-0018`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0018) | Finite-sample sharp bounds for the ATE in the unconditional framework | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0018.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912312079) · [PDF](preprints/CS-H-CI-0018-Finite-Sample-Sharp-Bounds-Unconditional-Average-Treatment-Effect-December-31-2026/article.pdf) |
-| [`CS-H-CI-0007`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0007) | Minimax rate of marginal (unconditional) distributional treatment effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0007.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912334081) · [PDF](preprints/CS-H-CI-0007-Minimax-Rates-Marginal-Distributional-Treatment-Effects-December-31-2026/article.pdf) |
-| [`CS-H-CI-0076`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0076) | Width minimisation of sharp bounds for distributional effects | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0076.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912220866) · [PDF](preprints/CS-H-CI-0076-Width-Minimization-Sharp-Bounds-Distributional-Treatment-Effects-December-31-2026/article.pdf) |
-| [`CS-H-CI-0040`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0040) | Minimax rate of the ATE with mismeasured covariates and no validation data | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0040.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/52912275974) · [PDF](preprints/CS-H-CI-0040-Minimax-Rate-Average-Treatment-Effect-Mismeasured-Covariates-December-31-2026/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
