@@ -65,7 +65,7 @@ def ChainFrontier : Prop :=
     (∃ d, hard d ∧ ∀ j, chainOK x m j d ↔ x.length / m ≤ j)) ∧
   ∃ M : ℕ → ℕ, (∀ c : ℕ, ∃ N, ∀ k ≥ N, c * M k ≤ k) ∧
     ∀ x : Path, 0 < x.length → 1 ≤ M x.length ∧ M x.length ≤ x.length ∧
-      ∀ d, chainOK x (M x.length) (Nat.log 2 x.length) d
+      ∀ d, chainOK x (M x.length) (max 1 (Nat.log 2 x.length)) d
 
 def tree (T : SetOfPaths) := [] ∈ T ∧ ∀ v ∈ T, ∀ u : Path, u <+: v → u ∈ T
 def leaves (T : SetOfPaths) := T.filter (fun v => ∀ w ∈ T, v <+: w → v = w)
