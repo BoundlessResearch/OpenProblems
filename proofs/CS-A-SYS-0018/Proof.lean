@@ -1,3 +1,4 @@
+import Mathlib.Data.Fin.Tuple.Sort
 import Mathlib.Combinatorics.SetFamily.KruskalKatona
 import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Boundless.Problems.Curated.SymmetricStorageAllocation
@@ -306,4 +307,176 @@ theorem boundaryReads (hx : Feasible T x) (hr : 1 ≤ r) (hn : r ≤ n)
     by_cases t : (n:ℝ) ≤ r*T
     · exact Or.inr (Or.inl t)
     right;right;right;linarith
+
+theorem pairCut (hx : Feasible T x) {k : ℕ} (kn : k < n) (ht : 2*T < k+1) :
+    ∃ a : ℕ, 2*a ≤ k ∧ ∃ H M : Finset (Fin n), H.card = a ∧ M.card = k-2*a ∧
+      ∀ u v, 1 ≤ x u + x v → u ∈ H ∨ v ∈ H ∨ (u ∈ M ∧ v ∈ M) := by
+  classical
+  let e := Tuple.sort (fun j => -x j)
+  have anti : Antitone (x ∘ e) := by
+    intro i j h
+    exact neg_le_neg_iff.mp (Tuple.monotone_sort (fun j => -x j) h)
+  let f : Fin (k+1) → Fin n := fun i => e ⟨i.val,by omega⟩
+  have inj : Function.Injective f := by
+    intro i j h
+    exact Fin.ext (congrArg (@Fin.val n) (e.injective h))
+  have total : ∑ i, x (f i) ≤ T := by
+    rw [← sum_image inj.injOn]
+    exact (sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun i _ _ => hx.1 i)).trans hx.2
+  have bad : ∃ i, x (f i) + x (f (Fin.revPerm i)) < 1 := by
+    by_contra! h
+    have c := sum_le_sum (s := univ) fun i _ => h i
+    rw [sum_add_distrib,Equiv.sum_comp Fin.revPerm (fun i => x (f i))] at c
+    simp at c
+    linarith
+  obtain ⟨i,hi⟩ := bad
+  let j := Fin.revPerm i
+  have ij : i.val+j.val = k := by change i.val+i.rev.val = k; rw [Fin.val_rev];omega
+  let a := min i.val j.val
+  let b := max i.val j.val
+  have ab : a+b = k := by unfold a b;omega
+  have al : a ≤ b := min_le_max
+  let pre (d : ℕ) := univ.filter fun u => (e.symm u).val < d
+  have card (d : ℕ) (hd : d ≤ n) : (pre d).card = d := by
+    let g : Fin d → Fin n := fun t => e ⟨t.val,by omega⟩
+    have gi : Function.Injective g := fun _ _ h => Fin.ext (congrArg (@Fin.val n) (e.injective h))
+    have eq : pre d = univ.image g := by
+      ext u
+      simp only [pre,mem_filter,mem_univ,true_and,mem_image]
+      constructor
+      · intro hu
+        exact ⟨⟨_,hu⟩,e.apply_symm_apply u⟩
+      · rintro ⟨t,rfl⟩
+        simp [g]
+    rw [eq,card_image_of_injective _ gi,card_univ,Fintype.card_fin]
+  have sub : pre a ⊆ pre b := fun _ h => mem_filter.mpr ⟨mem_univ _,lt_of_lt_of_le (mem_filter.mp h).2 al⟩
+  refine ⟨a,by omega,pre a,pre b \ pre a,card a (by omega),?_,?_⟩
+  · rw [card_sdiff_of_subset sub,card b (by omega),card a (by omega)];omega
+  intro u v win
+  by_cases hu : u ∈ pre a
+  · exact Or.inl hu
+  by_cases hv : v ∈ pre a
+  · exact Or.inr (Or.inl hv)
+  have loss (p q : Fin n) (hp : p ∉ pre a) (hq : q ∉ pre b) : x p + x q < 1 := by
+    simp [pre] at hp hq
+    have bound (t : Fin (k+1)) (z : Fin n) (h : t.val ≤ (e.symm z).val) : x z ≤ x (f t) := by
+      have w := anti (show (⟨t.val,by omega⟩ : Fin n) ≤ e.symm z from h)
+      simpa [Function.comp,f] using w
+    change x (f i) + x (f j) < 1 at hi
+    unfold a at hp
+    unfold b at hq
+    rcases le_total i.val j.val with h|h
+    · exact lt_of_le_of_lt (add_le_add (bound i p (by omega)) (bound j q (by omega))) hi
+    · rw [add_comm] at hi
+      exact lt_of_le_of_lt (add_le_add (bound j p (by omega)) (bound i q (by omega))) hi
+  exact Or.inr (Or.inr ⟨mem_sdiff.mpr ⟨Classical.byContradiction fun h => by linarith [loss v u hv h],hu⟩,
+    mem_sdiff.mpr ⟨Classical.byContradiction fun h => by linarith [loss u v hu h],hv⟩⟩)
+
+def hit (H : Finset (Fin n)) := powersetCard 2 (univ : Finset (Fin n)) \ powersetCard 2 (univ \ H)
+
+theorem hitCount (H : Finset (Fin n)) :
+    (hit H).card + (n-H.card).choose 2 = n.choose 2 := by
+  have sub : powersetCard 2 (univ \ H) ⊆ powersetCard 2 (univ : Finset (Fin n)) := by
+    intro s h
+    exact mem_powersetCard.mpr ⟨subset_univ _,(mem_powersetCard.mp h).2⟩
+  have h := card_sdiff_add_card_eq_card sub
+  rw [card_powersetCard,card_powersetCard,card_sdiff_of_subset (subset_univ H),
+    card_univ,Fintype.card_fin] at h
+  exact h
+
+theorem twiceChoose (d : ℕ) : 2*(d.choose 2) + d = d*d := by
+  induction d with
+  | zero => decide
+  | succ d ih =>
+    rw [Nat.choose_succ_succ,Nat.choose_one_right]
+    nlinarith
+
+theorem endpoints (k a m : ℕ) (kn : k ≤ n) (ha : 2*a ≤ k)
+    (hm : 2*m ≤ k) (hm' : k ≤ 2*m+1) :
+    n.choose 2 + (k-2*a).choose 2 ≤ (n-a).choose 2 + k.choose 2 ∨
+    (n-m).choose 2 + (k-2*a).choose 2 ≤ (n-a).choose 2 := by
+  have am : a ≤ m := by omega
+  have eq (d : ℕ) (hd : 2*d ≤ k) :
+      2*(n.choose 2) + 2*((k-2*d).choose 2) + 4*k*d =
+      2*((n-d).choose 2) + 2*(k.choose 2) + 2*n*d + 3*d*d + d := by
+    have p : n-d+d=n := by omega
+    have q : k-2*d+2*d=k := by omega
+    linarith only [p,q,congrArg (fun t : ℕ => t*d) p,congrArg (fun t : ℕ => t*d) q,twiceChoose n, twiceChoose k, twiceChoose (n-d), twiceChoose (k-2*d),
+      congrArg (fun t : ℕ => t*t) p,congrArg (fun t : ℕ => t*t) q]
+  have ea := eq a ha
+  have em := eq m hm
+  have z : (k-2*m).choose 2 = 0 := Nat.choose_eq_zero_of_lt (by omega)
+  rw [z] at em
+  by_cases h : 2*n+3*a+1 ≤ 4*k
+  · left
+    nlinarith [Nat.mul_le_mul_right a h]
+  · right
+    linarith only [ea,em,Nat.mul_le_mul_right (m-a) (le_of_not_ge h),
+      congrArg (fun t : ℕ => t*(2*n+3*a+1)) (Nat.sub_add_cancel am),
+      congrArg (fun t : ℕ => t*(4*k)) (Nat.sub_add_cancel am),Nat.mul_le_mul_left m am]
+
+theorem pairReads (hx : Feasible T x) (hn : 2 ≤ n) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery 2 x ≤ recovery 2 y := by
+  classical
+  by_cases hi : (n:ℝ) ≤ 2*T
+  · apply regimes hx (by decide) hn
+    right;left;simpa using hi
+  have pos : 0 ≤ T := (sum_nonneg fun j _ => hx.1 j).trans hx.2
+  have ex : ∃ d : ℕ, 2*T < d := ⟨n,lt_of_not_ge hi⟩
+  let k := Nat.find ex - 1
+  have h1 : 2*T < (Nat.find ex : ℝ) := Nat.find_spec ex
+  have h2 : Nat.find ex ≤ n := Nat.find_min' ex (lt_of_not_ge hi)
+  have h3 : Nat.find ex ≠ 0 := by intro h;rw [h] at h1;norm_num at h1;linarith
+  have h4 : k+1 = Nat.find ex := by unfold k;omega
+  have kl : (k:ℝ) ≤ 2*T := le_of_not_gt (Nat.find_min ex (show k < Nat.find ex by omega))
+  rw [← h4,Nat.cast_add,Nat.cast_one] at h1
+  obtain ⟨a,ha,H,M,ch,cm,cover⟩ := pairCut hx (by omega : k < n) h1
+  let W := univ.filter fun s : Finset (Fin n) => s.card = 2 ∧ 1 ≤ ∑ i ∈ s, x i
+  have ub : W.card ≤ (hit H).card + (k-2*a).choose 2 := by
+    have sub : W ⊆ hit H ∪ powersetCard 2 M := by
+      intro s hs
+      obtain ⟨_,sz,g⟩ := mem_filter.mp hs
+      obtain ⟨u,v,ne,rfl⟩ := card_eq_two.mp sz
+      rw [sum_pair ne] at g
+      simp [hit,ne,insert_subset_iff]
+      rcases cover u v g with h|h|h <;> simp [h]
+    have b := (card_le_card sub).trans (card_union_le _ _)
+    rwa [card_powersetCard,cm] at b
+  have hc := hitCount H
+  rw [ch] at hc
+  let m := k/2
+  have hm : 2*m ≤ k := by unfold m;omega
+  rcases endpoints (n:=n) k a m (by omega) ha hm (by unfold m;omega) with l|l
+  · obtain ⟨A,_,_,ca⟩ := exists_subsuperset_card_eq (empty_subset (univ : Finset (Fin n)))
+      (show (∅ : Finset (Fin n)).card ≤ k by simp) (by simp;omega)
+    let y := fun i => if i ∈ A then (1:ℝ)/2 else 0
+    refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,?_⟩,⟨1/2,fun i => by unfold y;split <;> simp⟩,
+      div_le_div_of_nonneg_right (Nat.cast_le.mpr (le_trans (b := (powersetCard 2 A).card) ?_ (card_le_card ?_))) (Nat.cast_nonneg _)⟩
+    · simp [y,ca];linarith
+    · rw [card_powersetCard,ca];change W.card ≤ _;omega
+    · intro s hs
+      obtain ⟨sub,sz⟩ := mem_powersetCard.mp hs
+      refine mem_filter.mpr ⟨mem_univ _,sz,?_⟩
+      rw [sum_congr (rfl : s = s) (g := fun _ => (1:ℝ)/2) (fun i h => by simp [y,sub h]),sum_const,sz]
+      norm_num
+  · obtain ⟨A,_,_,ca⟩ := exists_subsuperset_card_eq (empty_subset (univ : Finset (Fin n)))
+      (show (∅ : Finset (Fin n)).card ≤ m by simp) (by simp;omega)
+    let y := fun i => if i ∈ A then (1:ℝ) else 0
+    refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,?_⟩,⟨1,fun i => by unfold y;split <;> simp⟩,
+      div_le_div_of_nonneg_right (Nat.cast_le.mpr (le_trans (b := (hit A).card) ?_ (card_le_card ?_))) (Nat.cast_nonneg _)⟩
+    · have b : 2*(m:ℝ) ≤ k := by exact_mod_cast hm
+      simp [y,ca];linarith
+    · have t := hitCount A
+      rw [ca] at t
+      change W.card ≤ _
+      omega
+    · intro s hs
+      obtain ⟨p,q⟩ := mem_sdiff.mp hs
+      have sz := (mem_powersetCard.mp p).2
+      obtain ⟨u,v,ne,rfl⟩ := card_eq_two.mp sz
+      simp [ne,insert_subset_iff] at q
+      refine mem_filter.mpr ⟨mem_univ _,sz,?_⟩
+      rw [sum_pair ne]
+      unfold y
+      split <;> split <;> first | norm_num;done | tauto
 end Storage
