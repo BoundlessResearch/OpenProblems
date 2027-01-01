@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 412"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 435"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 436"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,240 problems · 3,293 Lean 4 stated (52.8%) · 412 merged proofs · 435 preprints · 1,240 curated bundles · 684 `.lean` modules
+**Overall:** 6,240 problems · 3,293 Lean 4 stated (52.8%) · 412 merged proofs · 436 preprints · 1,240 curated bundles · 684 `.lean` modules
 
 **Status breakdown:** 5,629 open · 112 partial · 155 claimed · 46 known · 174 solved · 120 refuted · 4 retired
 
@@ -110,11 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**412 community-verified proof(s) merged** · **174** solved · **112** partial · **120** refuted · **435** PDF preprint(s)
+**412 community-verified proof(s) merged** · **174** solved · **112** partial · **120** refuted · **436** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-E-STRM-0114`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0114) | Deterministic Streaming Space Lower Bound Omega(k log(n/k)) for Identity-Only Heavy Hitters | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-STRM-0114/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833) |
+| [`CS-E-STRM-0114`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0114) | Deterministic Streaming Space Lower Bound Omega(k log(n/k)) for Identity-Only Heavy Hitters | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-STRM-0114/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833) · [PDF](preprints/CS-E-STRM-0114-Deterministic-Streaming-Space-Lower-Bound-Identity-Only-Heavy-Hitters-January-1-2027/article.pdf) |
 | [`CS-F-CPLX-0450`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0450) | Strict Separation NC^2 o MONOTONE Strict Subset of P/poly | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0450/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608) · [PDF](preprints/CS-F-CPLX-0450-Equality-Composed-Circuit-Classes-NC2-MONOTONE-P-Poly-January-1-2027/article.pdf) |
 | [`MATH-AN-AN-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0148) | Convex Spaceability of Strict 1-p-Lipschitz Bivariate Copulas | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0148/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087037246) · [PDF](preprints/MATH-AN-AN-0148-Convex-Spaceability-Strict-1-p-Lipschitz-Bivariate-Copulas-January-1-2027/article.pdf) |
 | [`CS-F-ALG-0217`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0217) | Constant-Factor Local Approximation for Bipartite Densest Subgraph with Quadratic Output | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0217/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087124635) · [PDF](preprints/CS-F-ALG-0217-Constant-Factor-Local-Approximation-Bipartite-Densest-Subgraph-January-1-2027/article.pdf) |
