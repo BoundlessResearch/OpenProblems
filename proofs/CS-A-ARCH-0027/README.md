@@ -135,3 +135,17 @@ For example, t = V/(4ε), M ≥ 2V/ε² and L ≥ 2/ε suffice by bounding
 the sum by one. This sufficient batch size differs slightly from the
 permutation argument. The Lean result is conditional on the certificate
 and moment identities. It does not verify the Python implementation.
+
+### Independent batches
+
+Auction.sampledBound discharges both moment hypotheses of Auction.population.
+Take R to be the space of paired draft rows and comparator outputs with
+law w. The comparator output A has marginal p. Each row receives a fresh
+independent token from p. The theorem builds the product weights, derives
+the two moments, and compares the single-row comparator acceptance to the
+batch mean under the price certificate. Auction.forget separately proves
+that projecting each row and evaluating any function of the visible batch
+has the same expectation as drawing the projected rows directly.
+The price certificate still needs to be derived from the queue dynamics,
+and the projection and random-slot lemmas still need to be connected to
+the final verifier contract.

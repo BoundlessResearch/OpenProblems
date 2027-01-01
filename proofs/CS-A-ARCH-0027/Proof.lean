@@ -240,3 +240,144 @@ theorem population (hm : 0 < m) (w : Ω → ℚ) (X : Ω → Fin m → Draft v n
     exact priceGap hm (A r) (B r) (σ r) (P r) (u r) _ _ δ
       (fun i => cover r i (A r i)) (tight r)
 end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {R : Type} [Fintype R] {m v : ℕ}
+
+def iid (w : R → ℚ) (r : Fin m → R) := ∏ i, w (r i)
+
+theorem factor (w : R → ℚ) (f : Fin m → R → ℚ) :
+    ∑ r : Fin m → R, iid w r * ∏ i, f i (r i) =
+      ∏ i, ∑ a, w a * f i a := by
+  rw [Fintype.prod_sum (κ := fun _ : Fin m => R)]
+  simp [iid,prod_mul_distrib]
+
+theorem singleMean (w g : R → ℚ) (hw : ∑ a, w a = 1) (i : Fin m) :
+    ∑ r : Fin m → R, iid w r * g (r i) = ∑ a, w a * g a := by
+  have h := factor w (fun l : Fin m => fun a => if i = l then g a else 1)
+  simp only [prod_ite_eq,mem_univ,ite_true] at h
+  rw [h,prod_eq_single i]
+  · simp
+  · intro l _ hl; simp [Ne.symm hl,hw]
+  · simp
+
+theorem zeroCross (w g : R → ℚ) (hg : ∑ a, w a * g a = 0)
+    (i k : Fin m) (hik : i ≠ k) :
+    ∑ r : Fin m → R, iid w r * (g (r i) * g (r k)) = 0 := by
+  have h := factor w (fun l : Fin m => fun a =>
+    (if i = l then g a else 1) * (if k = l then g a else 1))
+  simp only [prod_mul_distrib,prod_ite_eq,mem_univ,ite_true] at h
+  rw [h]
+  apply prod_eq_zero (mem_univ i)
+  simp [hik.symm,hg]
+
+def pairWeight (w : R → ℚ) (p : Distribution v) (x : R × Fin v) :=
+  w x.1 * p.mass x.2
+
+def diff (A : R → Fin v) (j : Fin v) (x : R × Fin v) : ℚ :=
+  (if A x.1 = j then 1 else 0) - (if x.2 = j then 1 else 0)
+
+omit [Fintype R] in
+theorem first (w : R → ℚ) (p : Distribution v) (A : R → Fin v) (j : Fin v) (a : R) : ∑ b, pairWeight w p (a,b) * diff A j (a,b) =
+      (if A a = j then w a else 0) - w a * p.mass j := by
+    simp only [pairWeight,diff,mul_sub,sum_sub_distrib]
+    by_cases e : A a = j <;> simp [e,mul_ite,← mul_sum,p.total]
+omit [Fintype R] in
+theorem second (w : R → ℚ) (p : Distribution v) (A : R → Fin v) (j : Fin v) (a : R) : ∑ b, pairWeight w p (a,b) * (diff A j (a,b)*diff A j (a,b)) =
+      (if A a = j then w a else 0)*(1-2*p.mass j) + w a * p.mass j := by
+    by_cases e : A a = j
+    · have eq (b : Fin v) : diff A j (a,b)*diff A j (a,b) =
+          1 - (if j = b then (1:ℚ) else 0) := by
+        by_cases h : j = b <;> simp [diff,e,h,Ne.symm]
+      simp_rw [eq,pairWeight,mul_sub,sum_sub_distrib]
+      simp [e,mul_ite,← mul_sum,p.total]
+      ring
+    · simp [diff,e,pairWeight,mul_ite]
+theorem moments (w : R → ℚ) (p : Distribution v) (A : R → Fin v)
+    (hw : ∑ a, w a = 1) (ha : ∀ j, ∑ a, (if A a = j then w a else 0) = p.mass j)
+    (j : Fin v) :
+    (∑ x, pairWeight w p x * diff A j x = 0) ∧
+    (∑ x, pairWeight w p x * (diff A j x * diff A j x) = 2*p.mass j*(1-p.mass j)) := by
+  constructor
+  · rw [Fintype.sum_prod_type]
+    simp_rw [first,sum_sub_distrib,← sum_mul,hw,ha];ring
+  · rw [Fintype.sum_prod_type]
+    simp_rw [second,sum_add_distrib,← sum_mul,hw,ha];ring
+end Auction
+
+namespace Auction
+open Finset BoundlessResearch.Round49.MultiDraft
+variable {R : Type} [Fintype R] {m v n : ℕ}
+
+theorem sampledBound (hm : 0 < m) (w : R → ℚ) (p : Distribution v)
+    (X : R → Draft v n) (A : R → Fin v)
+    (hw : ∀ a, 0 ≤ w a) (hn : ∑ a, w a = 1)
+    (ha : ∀ j, ∑ a, (if A a = j then w a else 0) = p.mass j)
+    (σ : (Fin m → R × Fin v) → Equiv.Perm (Fin m))
+    (P : (Fin m → R × Fin v) → Fin v → ℚ)
+    (u : (Fin m → R × Fin v) → Fin m → ℚ)
+    (t δ : ℚ) (ht : 0 < t)
+    (hp : ∀ r j, 0 ≤ P r j ∧ P r j ≤ 1)
+    (cover : ∀ r i j, hit (X (r i).1) j ≤ u r i + P r j)
+    (tight : ∀ r i, u r i + P r (r (σ r i)).2 ≤ hit (X (r i).1) (r (σ r i)).2 + δ) :
+    ∑ a, w a * hit (X a) (A a) ≤
+      (∑ r, iid (pairWeight w p) r *
+        ((∑ i, hit (X (r i).1) (r (σ r i)).2)/(m:ℚ))) + δ +
+      t*((m:ℚ)*(∑ j, 2*p.mass j*(1-p.mass j))/(m:ℚ)^2) + v*(1/(16*t)) := by
+  have total : ∑ x, pairWeight w p x = 1 := by
+    simp [Fintype.sum_prod_type,pairWeight,← mul_sum,p.total,hn]
+  have norm : ∑ r : Fin m → R × Fin v, iid (pairWeight w p) r = 1 := by
+    unfold iid
+    rw [← Fintype.prod_sum (κ := fun _ : Fin m => R × Fin v)
+      (fun _ => pairWeight w p)]
+    simp [total]
+  have mean (i : Fin m) :
+      ∑ r : Fin m → R × Fin v, iid (pairWeight w p) r * hit (X (r i).1) (A (r i).1) =
+        ∑ a, w a * hit (X a) (A a) := by
+    rw [singleMean _ (fun x => hit (X x.1) (A x.1)) total i,Fintype.sum_prod_type]
+    apply sum_congr rfl
+    intro a _
+    simp only [pairWeight,← sum_mul,← mul_sum,p.total,mul_one]
+  have h := population hm (iid (pairWeight w p)) (fun r i => X (r i).1)
+    (fun r i => A (r i).1) (fun r i => (r i).2) σ P u p t δ ht
+    (fun r => prod_nonneg fun i _ => mul_nonneg (hw (r i).1) (p.nonnegative (r i).2))
+    norm hp cover tight (fun r i j => diff A j (r i)) (fun _ _ _ => rfl)
+    (fun i k j hik => zeroCross _ _ (moments w p A hn ha j).1 i k hik)
+    (fun i j => (singleMean _ (fun x => diff A j x * diff A j x) total i).trans
+      (moments w p A hn ha j).2)
+  apply le_trans _ h
+  simp_rw [← mul_div_assoc,mul_sum,div_eq_mul_inv,← sum_mul]
+  rw [sum_comm]
+  simp_rw [mean]
+  simp only [sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul]
+  exact le_of_eq (by field_simp)
+end Auction
+
+namespace Auction
+open Finset
+variable {R S : Type} [Fintype R] [Fintype S] {m : ℕ}
+
+theorem forget [DecidableEq S] (w : R → ℚ) (π : R → S) (p : S → ℚ)
+    (marg : ∀ y, ∑ x, (if π x = y then w x else 0) = p y)
+    (g : (Fin m → S) → ℚ) :
+    ∑ r : Fin m → R, iid w r * g (π ∘ r) = ∑ y, iid p y * g y := by
+  classical
+  have h (y : Fin m → S) : iid p y =
+      ∑ r : Fin m → R, if π ∘ r = y then iid w r else 0 := by
+    unfold iid
+    simp_rw [← marg]
+    rw [Fintype.prod_sum (κ := fun _ : Fin m => R)]
+    apply sum_congr rfl
+    intro r _
+    split
+    · rename_i e
+      subst y
+      simp
+    · rename_i e
+      obtain ⟨i,hi⟩ := Function.ne_iff.mp e
+      exact prod_eq_zero (mem_univ i) (ite_eq_right hi)
+  simp_rw [h,sum_mul]
+  rw [sum_comm]
+  simp [ite_mul]
+end Auction
