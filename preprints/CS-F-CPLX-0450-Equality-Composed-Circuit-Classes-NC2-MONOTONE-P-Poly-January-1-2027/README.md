@@ -1,5 +1,7 @@
 # Equality of Composed Circuit Classes NC² ∘ MONOTONE and P/poly
 
+**DOI:** [10.5281/zenodo.25858729](https://doi.org/10.5281/zenodo.25858729)
+
 - **Problem ID**: `CS-F-CPLX-0450` (`whole`)
 - **Status**: `refuted`
 - **Date**: January 1, 2027
@@ -15,6 +17,8 @@
   title  = {Equality of Composed Circuit Classes NC² ∘ MONOTONE and P/poly},
   author = {Boundless Research Team},
   year   = {2027},
-  note   = {Boundless Research OpenProblems technical report for CS-F-CPLX-0450 (whole); Disproof by @ShaoweiWangGZHU · Platform-curated formalization by Boundless Research}
+  note   = {Boundless Research OpenProblems technical report for CS-F-CPLX-0450 (whole); Disproof by @ShaoweiWangGZHU · Platform-curated formalization by Boundless Research},
+  doi = {10.5281/zenodo.25858729},
+  url = {https://doi.org/10.5281/zenodo.25858729}
 }
 ```
