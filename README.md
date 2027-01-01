@@ -42,13 +42,13 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,222 problems · 3,293 Lean 4 stated (52.9%) · 411 merged proofs · 435 preprints · 1,222 curated bundles · 684 `.lean` modules
+**Overall:** 6,223 problems · 3,293 Lean 4 stated (52.9%) · 411 merged proofs · 435 preprints · 1,223 curated bundles · 684 `.lean` modules
 
-**Status breakdown:** 5,612 open · 112 partial · 155 claimed · 46 known · 173 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,613 open · 112 partial · 155 claimed · 46 known · 173 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 283 | 257 | 148 | `█████░░░░░` 52.3% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 284 | 258 | 148 | `█████░░░░░` 52.1% |
 | `cs.B` Computer Networks | Computer Science | 3 | 228 | 205 | 141 | `██████░░░░` 61.8% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 501 | 476 | 219 | `████░░░░░░` 43.7% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 460 | 434 | 263 | `██████░░░░` 57.2% |
