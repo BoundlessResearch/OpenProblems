@@ -9,7 +9,7 @@
 
 Most fairness-aware learning methods either require sensitive attributes at inference time (e.g., group-specific thresholding) or require retraining a separate model for each fairness-accuracy operating point (e.g., reweighing or reductions). In `arXiv:2612.41119v1`, Pelegrina et al. introduce FairFront, which takes a single pre-trained random forest of $B$ trees, scores each individual tree on validation accuracy and a chosen group fairness metric, sorts trees into non-dominated Pareto fronts, and forms sub-ensembles from the top fronts in $1\%$ to $7\%$ extra compute without requiring sensitive attributes at prediction time. Across five datasets and seven fairness measures ($150$ splits each), FairFront outperforms equal-sized random tree subsets on $32/35$ dataset-measure pairs (and cuts violations by $10\%$ to $33\%$ on Adult and LSAC at $0.2$ to $0.6$ accuracy points), with gains concentrated when single-tree fairness scores generalize to unseen data.
 
-This post-hoc sub-ensemble paradigm exposes two fundamental open theoretical questions in algorithmic fairness:
+This post-hoc sub-ensemble paradigm exposes two fundamental open theoretical questions in algorithmic fairness, as formulated in the Question section above.
 
 ## Sources
 
