@@ -1,3 +1,4 @@
+import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Boundless.Problems.Curated.SymmetricStorageAllocation
 import Mathlib.Analysis.Real.Sqrt
 -- Bin Huang (@benny108), assisted by OpenAI Codex.
@@ -39,4 +40,35 @@ theorem reduce {n r : ℕ} {T : ℝ} {x : Fin n → ℝ}
   · intro h
     rw [eq,card_univ,Fintype.card_fin,div_lt_iff₀ d]
     nlinarith [mul_lt_mul_of_pos_right b (h i)]
+end Storage
+
+namespace Storage
+open Matrix
+theorem complement {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ) (x : Fin k → ℝ)
+    (hx : ∀ i, ∑ j, A i j * x j = 1) :
+    (A - Matrix.of (fun _ _ => (1:ℝ))).det = A.det * (1 - ∑ i, x i) := by
+  let U := replicateCol Unit x
+  let V := replicateRow Unit (fun _ : Fin k => (1:ℝ))
+  have prod : A * U = Matrix.of (fun _ _ => (1:ℝ)) := by
+    ext i j
+    simpa [U,Matrix.mul_apply] using hx i
+  have eq : A * (1 - U * V) = A - Matrix.of (fun _ _ => (1:ℝ)) := by
+    rw [Matrix.mul_sub,Matrix.mul_one,← Matrix.mul_assoc,prod]
+    congr 1
+    ext i j
+    simp [V,Matrix.mul_apply]
+  rw [← eq,Matrix.det_mul,Matrix.det_one_sub_mul_comm,Matrix.det_unique (1 - V * U)]
+  simp [U,V,Matrix.mul_apply]
+end Storage
+
+namespace Storage
+open Matrix
+theorem massBound {k : ℕ} (A : Matrix (Fin k) (Fin k) ℝ) (x : Fin k → ℝ)
+    (hx : ∀ i, ∑ j, A i j * x j = 1)
+    (M : ℝ) (ha : |A.det| ≤ M)
+    (hb : |(A - Matrix.of (fun _ _ => (1:ℝ))).det| ≤ M) :
+    |A.det| * (∑ i, x i) ≤ 2*M := by
+  rw [complement A x hx,abs_mul] at hb
+  have h := mul_le_mul_of_nonneg_left (neg_le_abs (1 - ∑ i, x i)) (abs_nonneg A.det)
+  linarith
 end Storage
