@@ -1,5 +1,7 @@
 # Exponential Sample Complexity Lower Bound for Learning Parities under Fully Interactive Local Differential Privacy
 
+**DOI:** [10.5281/zenodo.25864034](https://doi.org/10.5281/zenodo.25864034)
+
 - **Problem ID:** `CS-C-PRIV-0125` (`whole`)
 - **Status:** `solved`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-C-PRIV-0125 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086819381}
+  note        = {OpenProblems technical report for CS-C-PRIV-0125 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53086819381},
+  doi = {10.5281/zenodo.25864034},
+  url = {https://doi.org/10.5281/zenodo.25864034}
 }
 ```

@@ -1,5 +1,7 @@
 # Synchronizability and Exact 4n/3 State-Compression Threshold for Szykuła's Automaton Family
 
+**DOI:** [10.5281/zenodo.25864038](https://doi.org/10.5281/zenodo.25864038)
+
 - **Problem ID:** `CS-D-LANG-0018` (`whole`)
 - **Status:** `solved`
 - **Date:** January 1, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-D-LANG-0018 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/52256631408}
+  note        = {OpenProblems technical report for CS-D-LANG-0018 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/52256631408},
+  doi = {10.5281/zenodo.25864038},
+  url = {https://doi.org/10.5281/zenodo.25864038}
 }
 ```
