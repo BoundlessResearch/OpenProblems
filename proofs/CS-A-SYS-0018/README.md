@@ -8,6 +8,42 @@ we obtain a computer-assisted result for every real budget and every
 1 ≤ r ≤ n ≤ 14. The unrestricted conjecture remains open here.
 The Lean lemmas and the standalone certificate checker have distinct roles below.
 
+## Whole copies for sparse reads
+
+`Storage.sparseCopies` gives a sufficient test for the following rule.
+For r ≥ 2, let k = floor(T) ≥ 1 and L = (k+1)r. If L ≤ n and
+
+    C(L−k, 2) C(n−2, r−2) ≤ C(n−L, r−1),
+
+store a whole copy on each of any k nodes and leave the others empty.
+The optimal successful-read count is C(n,r) − C(n−k,r). Here C denotes
+the binomial coefficient. For fixed k and r the right side of the test
+has degree r−1 in n, versus r−2 on the left. For n = 64, r = 3 and
+2 ≤ T < 3, the test is 21 × 62 = 1302 ≤ 1485. Two copies recover
+C(64,3) − C(62,3) = 3844 triples. Failure of the test is inconclusive.
+
+**Comparison proof.** In a competitor, take the k largest entries H,
+extend to the L largest entries A, and choose a lightest node a in H.
+Copying onto H already wins if every success meets H. Otherwise fix
+a successful read S disjoint from H. For each j outside A, at least
+k(r−1) entries in A outside H and S weigh at least x[j]. Hence
+
+    1 + k x[a] + k(r−1) x[j] ≤ T < k+1.
+
+A successful read missing H therefore contains at least two nodes
+from A minus H. Counting pairs and their possible completions gives
+the left side of the test as an upper bound on losses. Every read
+containing a and r−1 nodes outside A fails under the competitor and
+succeeds with the copies. These gains give the right side. The Lean
+construction uses H for comparison. Relabeling does not affect the
+uniform success count.
+
+This gives a direct formal proof in a restricted range. For context,
+successful reads cannot contain k+1 disjoint members. Stronger bounds
+in the matching literature apply in many regimes, see [Frankl and
+Kupavskii](https://arxiv.org/abs/1806.08855). The Lean proof does not
+assume a matching conjecture or claim a new extremal threshold.
+
 ## Direct Lean proofs for arbitrary n
 
 For 1 ≤ r ≤ n, `Storage.regimes` constructs a symmetric allocation at
@@ -120,7 +156,7 @@ not decide [5/4, 17/13). No novelty claim is made for the bound.
 
 ## Exact prefix certificates for n through 14
 
-In the [certificate directory](https://github.com/benny108/OpenProblems/tree/185ef00aa74535d242263cac83bd4d0d38d017ca/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
+In the [certificate directory](https://github.com/benny108/OpenProblems/tree/2d888a2af8f6734762861e04c0c5b0cd37c9d1b1/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
 packages. The last line should be `14 273 65959 12516` (maximum n,
 threshold cases, search nodes and integer certificates). All r and
 all nonnegative real budgets are covered. This check is independent
@@ -223,7 +259,7 @@ dominates the integer allocation. Its cost b/d is at most T and the
 vertex covered every original success. In practice one can simply
 maximize the symmetric count at the original budget T instead.
 
-Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/185ef00aa74535d242263cac83bd4d0d38d017ca/research/CS-A-SYS-0018).
+Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/2d888a2af8f6734762861e04c0c5b0cd37c9d1b1/research/CS-A-SYS-0018).
 
 ```sh
 c++ -std=c++17 -O3 search.cpp -o search

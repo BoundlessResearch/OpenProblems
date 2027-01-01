@@ -756,4 +756,176 @@ theorem equalBlocks (hx : Feasible T x) {k q : ℕ} (hk : 0 < k) (hq : 0 < q)
   apply blockRemainder hx hk (l:=0) (by simpa using eq) nr hr
   push_cast
   linarith
+
+theorem topSets {k L : ℕ} (x : Fin n → ℝ) (kl : k ≤ L) (ln : L ≤ n) :
+    ∃ H A : Finset (Fin n), H.card = k ∧ A.card = L ∧ H ⊆ A ∧
+      (∀ i ∈ H, ∀ j ∉ H, x j ≤ x i) ∧ (∀ i ∈ A, ∀ j ∉ A, x j ≤ x i) := by
+  classical
+  let e := Tuple.sort (fun j => -x j)
+  let pre (d : ℕ) := univ.filter fun u => (e.symm u).val < d
+  have card (d : ℕ) (hd : d ≤ n) : (pre d).card = d := by
+    let g : Fin d → Fin n := fun t => e ⟨t.val,by omega⟩
+    have gi : Function.Injective g := fun _ _ h => Fin.ext (congrArg (@Fin.val n) (e.injective h))
+    have eq : pre d = univ.image g := by
+      ext u
+      simp only [pre,mem_filter,mem_univ,true_and,mem_image]
+      constructor
+      · intro hu
+        exact ⟨⟨_,hu⟩,e.apply_symm_apply u⟩
+      · rintro ⟨t,rfl⟩
+        simp [g]
+    rw [eq,card_image_of_injective _ gi,card_univ,Fintype.card_fin]
+  have ord (d) (i) (hi : i ∈ pre d) (j) (hj : j ∉ pre d) : x j ≤ x i := by
+    simp [pre] at hi hj
+    have h := Tuple.monotone_sort (fun j => -x j)
+      (show e.symm i ≤ e.symm j from (hi.trans_le hj).le)
+    change -x (e (e.symm i)) ≤ -x (e (e.symm j)) at h
+    simpa using h
+  exact ⟨pre k,pre L,card k (kl.trans ln),card L ln,
+    fun i h => mem_filter.mpr ⟨mem_univ _,lt_of_lt_of_le (mem_filter.mp h).2 kl⟩,ord k,ord L⟩
+
+theorem tailGap {k : ℕ} (hx : Feasible T x) (lt : T < k+1)
+    (hr : 2 ≤ r) {H A s : Finset (Fin n)} (ch : H.card = k)
+    (ca : A.card = (k+1)*r)
+    (ord : ∀ i ∈ A, ∀ j ∉ A, x j ≤ x i)
+    (cs : s.card = r) (win : 1 ≤ ∑ i ∈ s,x i) (dis : Disjoint H s)
+    {a : Fin n} (mn : ∀ i ∈ H, x a ≤ x i) (j) (hj : j ∉ A) :
+    x a + ((r:ℝ)-1)*x j < 1 := by
+  let D := A \ (H ∪ s)
+  have size : k*(r-1) ≤ D.card := by
+    have h := card_sdiff_add_card_inter A (H ∪ s)
+    have b := card_le_card (inter_subset_right (s₁:=A) (s₂:=H ∪ s))
+    rw [card_union_of_disjoint dis,ch,cs] at b
+    rw [ca,add_mul,one_mul] at h
+    unfold D
+    rw [Nat.mul_sub,Nat.mul_one];omega
+  have lower : (k:ℝ)*((r:ℝ)-1)*x j ≤ ∑ i ∈ D,x i := by
+    have b := sum_le_sum (s:=D) fun i hi => ord i (mem_sdiff.mp hi).1 j hj
+    rw [sum_const,nsmul_eq_mul] at b
+    have c : (k:ℝ)*((r:ℝ)-1) ≤ D.card := by
+      have t := Nat.cast_le (α:=ℝ) |>.mpr size
+      rwa [Nat.cast_mul,Nat.cast_sub (by omega : 1 ≤ r),Nat.cast_one] at t
+    exact (mul_le_mul_of_nonneg_right c (hx.1 j)).trans b
+  have base := sum_le_sum (s:=H) mn
+  rw [sum_const,ch,nsmul_eq_mul] at base
+  have u := sum_le_sum_of_subset_of_nonneg (subset_univ (D ∪ (H ∪ s))) (fun i _ _ => hx.1 i)
+  rw [sum_union (show Disjoint D (H ∪ s) from sdiff_disjoint),sum_union dis] at u
+  apply lt_of_mul_lt_mul_left _ (Nat.cast_nonneg (α:=ℝ) k)
+  linarith [hx.2]
+
+theorem pairCoverCount (F : Finset (Finset (Fin n))) (M : Finset (Fin n))
+    (cover : ∀ s ∈ F, s.card = r ∧ 2 ≤ (s ∩ M).card) :
+    F.card ≤ M.card.choose 2 * (n-2).choose (r-2) := by
+  classical
+  let G := fun p => F.filter fun s => p ⊆ s
+  have sub : F ⊆ (powersetCard 2 M).biUnion G := by
+    intro s h
+    obtain ⟨p,hp,c⟩ := exists_subset_card_eq (cover s h).2
+    exact mem_biUnion.mpr ⟨p,mem_powersetCard.mpr ⟨hp.trans inter_subset_right,c⟩,
+      mem_filter.mpr ⟨h,hp.trans inter_subset_left⟩⟩
+  have bound (p) (hp : p ∈ powersetCard 2 M) : (G p).card ≤ (n-2).choose (r-2) := by
+    have cp := (mem_powersetCard.mp hp).2
+    have eq : (powersetCard (r-2) pᶜ).card = (n-2).choose (r-2) := by
+      rw [card_powersetCard,card_compl,Fintype.card_fin,cp]
+    rw [← eq]
+    apply card_le_card_of_injOn (fun s => s \ p)
+    · intro s hs
+      obtain ⟨h,b⟩ := mem_filter.mp hs
+      exact mem_powersetCard.mpr ⟨fun _ ht => mem_compl.mpr (mem_sdiff.mp ht).2,
+        by rw [card_sdiff_of_subset b,(cover s h).1,cp]⟩
+    · intro s hs t ht he
+      have g := congrArg (fun u => u ∪ p) he
+      simpa [sdiff_union_of_subset (mem_filter.mp hs).2,sdiff_union_of_subset (mem_filter.mp ht).2] using g
+  apply le_trans ((card_le_card sub).trans card_biUnion_le)
+  simpa [card_powersetCard] using sum_le_sum (s:=powersetCard 2 M) bound
+
+theorem rareTail {A s : Finset (Fin n)} {a : Fin n} (hr : 2 ≤ r) (cs : s.card = r)
+    (gap : ∀ j ∉ A, x a + ((r:ℝ)-1)*x j < 1)
+    (one : (s ∩ A).card ≤ 1) (small : ∀ j ∈ s, x j ≤ x a) : ∑ j ∈ s,x j < 1 := by
+  classical
+  obtain ⟨i,hi,rest⟩ : ∃ i ∈ s, ∀ j ∈ s.erase i, j ∉ A := by
+    by_cases h : (s ∩ A).Nonempty
+    · obtain ⟨i,hi⟩ := h
+      exact ⟨i,(mem_inter.mp hi).1,fun j hj hA => (mem_erase.mp hj).1
+        (card_le_one.mp one _ (mem_inter.mpr ⟨(mem_erase.mp hj).2,hA⟩) _ hi)⟩
+    obtain ⟨i,hi⟩ := card_pos.mp (show 0 < s.card by omega)
+    exact ⟨i,hi,fun j hj hA => h ⟨j,mem_inter.mpr ⟨(mem_erase.mp hj).2,hA⟩⟩⟩
+  have ce := card_erase_of_mem hi
+  obtain ⟨j,hj,mx⟩ := exists_max_image (s.erase i) x (card_pos.mp (by omega))
+  have b := sum_le_sum (s:=s.erase i) mx
+  rw [sum_const,ce,cs,nsmul_eq_mul,Nat.cast_sub (by omega : 1 ≤ r),Nat.cast_one] at b
+  linarith [sum_erase_add s x hi,small i hi,gap j (rest j hj)]
+
+theorem sparseCopies (hx : Feasible T x) {k : ℕ} (hk : 1 ≤ k) (hr : 2 ≤ r)
+    (lo : (k:ℝ) ≤ T) (lt : T < k+1) (size : (k+1)*r ≤ n)
+    (room : ((k+1)*r-k).choose 2 * (n-2).choose (r-2) ≤ (n-(k+1)*r).choose (r-1)) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  have kl : k ≤ (k+1)*r := by nlinarith
+  obtain ⟨H,A,ch,ca,sub,oh,oa⟩ := topSets x kl size
+  let y := fun i => if i ∈ H then (1:ℝ) else 0
+  refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,by simpa [y,ch] using lo⟩,
+    ⟨1,fun i => by unfold y;split <;> simp⟩,div_le_div_of_nonneg_right (Nat.cast_le.mpr ?_) (Nat.cast_nonneg _)⟩
+  let U (z : Fin n → ℝ) := univ.filter fun s : Finset (Fin n) => s.card = r ∧ 1 ≤ ∑ j ∈ s,z j
+  change (U x).card ≤ (U y).card
+  have copy (s : Finset (Fin n)) (cs : s.card = r) (i) (hi : i ∈ H) (h : i ∈ s) :
+      s ∈ U y := by
+    refine mem_filter.mpr ⟨mem_univ _,cs,?_⟩
+    have b := sum_le_sum_of_subset_of_nonneg (singleton_subset_iff.mpr h)
+      (f:=y) (fun j _ _ => by unfold y;split <;> norm_num)
+    simpa [y,hi] using b
+  have avoid (s) (hs : s ∈ U x \ U y) : Disjoint H s := by
+    obtain ⟨h,g⟩ := mem_sdiff.mp hs
+    exact disjoint_left.mpr fun i hi h' => g (copy s (mem_filter.mp h).2.1 i hi h')
+  by_cases nil : U x ⊆ U y
+  · exact card_le_card nil
+  obtain ⟨s,hs,no⟩ := not_subset.mp nil
+  obtain ⟨a,ha,mn⟩ := exists_min_image H x (card_pos.mp (by omega))
+  obtain ⟨cs,win⟩ := (mem_filter.mp hs).2
+  have gap := tailGap hx lt hr ch ca oa cs win (avoid s (mem_sdiff.mpr ⟨hs,no⟩)) mn
+  have lost : (U x \ U y).card ≤ (n-(k+1)*r).choose (r-1) := by
+    apply le_trans _ room
+    rw [← ca,← ch,← card_sdiff_of_subset sub]
+    apply pairCoverCount
+    intro t ht
+    obtain ⟨ct,w⟩ := (mem_filter.mp (mem_sdiff.mp ht).1).2
+    have out (i) (hi : i ∈ t) : i ∉ H := fun h => disjoint_left.mp (avoid t ht) h hi
+    have eq : t ∩ (A \ H) = t ∩ A := by
+      ext i
+      simp only [mem_inter,mem_sdiff]
+      exact ⟨fun h => ⟨h.1,h.2.1⟩,fun h => ⟨h.1,h.2,out i h.1⟩⟩
+    rw [eq]
+    refine ⟨ct,?_⟩
+    by_contra q
+    exact w.not_gt (rareTail hr ct gap (by omega) (fun j h => oh a ha j (out j h)))
+  have gained : (n-(k+1)*r).choose (r-1) ≤ (U y \ U x).card := by
+    have eq : (powersetCard (r-1) Aᶜ).card = (n-(k+1)*r).choose (r-1) := by
+      rw [card_powersetCard,card_compl,Fintype.card_fin,ca]
+    rw [← eq]
+    have noA (t) (ht : t ∈ powersetCard (r-1) Aᶜ) : a ∉ t :=
+      fun h => mem_compl.mp ((mem_powersetCard.mp ht).1 h) (sub ha)
+    apply card_le_card_of_injOn (fun t => insert a t)
+    · intro t ht
+      obtain ⟨st,ct⟩ := mem_powersetCard.mp ht
+      have c : (insert a t).card = r := by rw [card_insert_of_notMem (noA t ht),ct];omega
+      refine mem_sdiff.mpr ⟨copy _ c a ha (mem_insert_self _ _),?_⟩
+      intro h
+      have one : (insert a t ∩ A).card ≤ 1 := by
+        apply card_le_one.mpr
+        have only (i) (hi : i ∈ insert a t ∩ A) : i = a := by
+          obtain ⟨p,q⟩ := mem_inter.mp hi
+          exact (mem_insert.mp p).resolve_right (fun g => mem_compl.mp (st g) q)
+        exact fun i hi j hj => (only i hi).trans (only j hj).symm
+      apply (mem_filter.mp h).2.2.not_gt
+      apply rareTail hr c gap one
+      intro j hj
+      rcases mem_insert.mp hj with e|e
+      · rw [e]
+      exact oh a ha j (fun g => mem_compl.mp (st e) (sub g))
+    · intro t ht u hu g
+      simpa [noA t ht,noA u hu] using congrArg (fun z : Finset (Fin n) => z.erase a) g
+  have p := card_sdiff_add_card_inter (U x) (U y)
+  have q := card_sdiff_add_card_inter (U y) (U x)
+  rw [inter_comm] at q
+  omega
 end Storage
