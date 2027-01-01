@@ -1,0 +1,517 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Nonasymptotic Anytime-Valid Doubly Robust Confidence Sequences Under Adaptive Streaming}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-H-CI-0019} (\code{whole} track). \textbf{Proof \& Formalization Author:} Bin Huang (\code{@benny108}, ORCID 0009-0003-6759-8393; community-contributed Lean~4 formalization). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_H\_CI\_0019}, commit \code{3274976de5}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53160031925}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish a complete, nonasymptotic framework uniting all three pillars of modern sequential causal inference---anytime-valid $e$-process confidence sequences, double robustness against nuisance misspecification, and adaptive streaming treatment assignment with propensities decaying over time---resolving Boundless Research OpenProblem~\code{CS-H-CI-0019}. While each pairwise combination has been developed in the literature, combining nonasymptotic betting martingales, orthogonal doubly robust scores, and vanishing adaptive propensities without asymptotic normality remained open~\cite{bibaut2024}. Our machine-checked Lean~4 proof (\code{BR.solution}, 300 lines, zero custom axioms) proves four coupled theorems: (1)~an overlap-weighted doubly robust score $\psi(q, u, v, a, y, t) = (a-q)(y - ((1-q)u+qv)) - q(1-q)t$ satisfies an exact factorization of its conditional drift $(p-q)((1-q)(b-u)+q(c-v))$, yielding a solvent, zero-mean martingale across multi-arm adaptive populations whenever \emph{either} the propensity model or both outcome regressions are exact, with finite-horizon two-sided Ville crossing probability at most $1/20$ ($95\%$ anytime-valid level); (2)~an explicit nonasymptotic confidence-sequence inversion showing that whenever both wealth processes remain below $40$, the target average treatment effect $t$ lies within $\bigl(\sum_i a_i \pm (4 + 2\sum_i v_i)\bigr) / \sum_i r_i$; (3)~an adaptive decaying-propensity betting rule $r = h^2 / D$, $s = r / (q(1-q))$ with envelope $D \ge 1$ satisfying $H + h^2 \le D^2$ that preserves solvency ($0 < s \le 1/4$, $|z| + r \le 1/2$) even as $h \le q(1-q) \to 0$; and (4)~a deterministic log-telescoping width-shrinkage guarantee showing $V \le 8\log(1+H)$, $H \le 2R\sqrt{1+H}$, and half-width $(4 + 2V)/R \le \varepsilon$ whenever $(272/\varepsilon)^4 \le 1 + H$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Sequential experimentation in digital platforms, clinical trials, and adaptive bandits requires estimating causal parameters such as the average treatment effect (ATE) continuously as data arrive, while simultaneously adapting treatment assignment probabilities (propensities) based on accrued outcomes. Three foundational statistical guarantees are individually desirable in this setting:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Anytime-valid inference:} Confidence sequences $\{C_n\}_{n \ge 1}$ satisfying $\mathbb{P}(\exists n \ge 1 : t \notin C_n) \le \alpha$ via nonnegative supermartingales ($e$-processes) and Ville's inequality~\cite{howard2021,waudby2024}, permitting arbitrary data-dependent stopping rules without Type-I error inflation.
+  \item \textbf{Double robustness (DR):} Orthogonal influence-function scores that remain conditionally unbiased for the causal parameter $t$ whenever \emph{either} the treatment propensity model $q$ \emph{or} the pair of outcome regression models $(u, v)$ is correctly specified~\cite{robins1994,chernozhukov2018}.
+  \item \textbf{Adaptive streaming with decaying propensities:} Sequential assignment policies whose propensities $q_t$ adapt to history $\mathcal{F}_{t-1}$ and may decay toward $0$ or $1$ over time (as occurs in bandit algorithms that concentrate mass on superior arms), causing standard inverse-propensity-weighted (IPW) scores $(A_t / q_t)$ to blow up in variance and violate boundedness assumptions.
+\end{enumerate}
+
+Prior work has solved each pairwise combination---anytime-valid adaptive inference without double robustness~\cite{waudby2024}, doubly robust adaptive inference via asymptotic martingale central limit theorems~\cite{hadad2021}, and anytime-valid double/debiased machine learning under uniform overlap $q_t \in [\eta, 1-\eta]$~\cite{bibaut2024}. However, combining \emph{all three} in a single \emph{nonasymptotic} procedure when propensities decay ($q_t(1-q_t) \to 0$) faces a fundamental structural obstruction: standard augmented IPW (AIPW) scores divide by $q_t$ and $1 - q_t$:
+\[
+  \psi_{\mathrm{AIPW}}(q, u, v, a, y, t)
+  \;:=\; u - v + \frac{a(y - u)}{q} - \frac{(1 - a)(y - v)}{1 - q} - t.
+\]
+When $q_t \to 0$ or $q_t \to 1$, the magnitude of $\psi_{\mathrm{AIPW}}$ diverges as $O(1/\min(q_t, 1 - q_t))$, which destroys the uniform boundedness ($|\text{increment}| \le 1$) required to form nonnegative multiplicative wealth processes $W_T = \prod_{t=1}^T (1 \pm \lambda_t \psi_t)$ without knowing a fixed positivity floor $\eta > 0$ in advance.
+
+\subsection{Key Conceptual Breakthrough Verified in This Report}
+
+The formalization and proof of \code{CS-H-CI-0019} resolve this obstruction via a clean algebraic and martingale reformulation:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Overlap-weighted score:} Multiplying the classical AIPW score by the overlap variance factor $q(1 - q)$ eliminates both denominators simultaneously. Indeed, for binary treatments $a \in \{0, 1\}$, direct algebraic expansion verifies
+  \begin{align*}
+    q(1 - q)\,\psi_{\mathrm{AIPW}}(q, u, v, a, y, t)
+    &= q(1 - q)(u - v) + (1 - q)a(y - u) - q(1 - a)(y - v) - q(1 - q)t \\
+    &= (a - q)\bigl(y - ((1 - q)u + qv)\bigr) - q(1 - q)t
+    \;=\; \psi(q, u, v, a, y, t).
+  \end{align*}
+  Crucially, $\psi$ is \emph{automatically bounded in $[-2, 2]$} for all $q, u, v, a, y \in [0, 1]$ and $t \in [-1, 1]$, even as $q \to 0$ or $q \to 1$, and its definition extends seamlessly to fractional treatment intensities $a \in [0, 1]$.
+  \item \textbf{Cross-arm rate equalization:} Across multiple strata/arms $j \in C$ with distinct propensities $q_j$, choosing arm-specific stakes $s_j$ that \emph{equalize} the effective information weight $s_j \cdot q_j(1 - q_j) = r_t$ ensures that the population-averaged score remains a zero-mean martingale targeting the exact unweighted population ATE $t = \sum_j m_j (b_j - c_j)$ rather than an overlap-tilted estimand.
+  \item \textbf{Self-normalized decaying-propensity betting:} Scaling the effective weight by $r_t = h_t^2 / D_t$, where $0 < h_t \le q_t(1-q_t)$ is a predictable overlap lower bound and $D_t \asymp \sqrt{1 + H_t}$ tracks the cumulative squared overlap $H_t = \sum_{\tau \le t} h_\tau^2$, simultaneously guarantees strict solvency ($|z_t| + r_t \le 1/2$), logarithmic cumulative quadratic variation $V_t \le 8\log(1 + H_t)$, and explicit nonasymptotic width shrinkage $(4 + 2V_t)/R_t \le \varepsilon$ as soon as $1 + H_t \ge (272/\varepsilon)^4$.
+\end{itemize}
+
+\section{Formal Setting, Notation, and Four-Part Main Theorem}
+
+We follow the exact Lean~4 specification in \code{Boundless.Problems.Curated.CS\_H\_CI\_0019} (namespace \code{Boundless.Curated.CS\_H\_CI\_0019.StreamDR}). Table~\ref{tab:ci0019-notation} summarizes all symbols and their exact Lean~4 counterparts.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_H\_CI\_0019.StreamDR}.}
+\label{tab:ci0019-notation}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Lean~4 Identifier & Domain and Mathematical Meaning \\
+\midrule
+$\mathrm{unit}(z)$ & \code{unit z} & Unit interval predicate $0 \le z \wedge z \le 1$ \\
+$q, p$ & \code{q}, \code{p} & Working propensity $q \in [0, 1]$ and true conditional propensity $p$ \\
+$u, v$ & \code{u}, \code{v} & Working outcome models for treated ($a=1$) and control ($a=0$) \\
+$b, c$ & \code{b}, \code{c} & True conditional outcome means $\E[Y \mid A=1, x]$, $\E[Y \mid A=0, x]$ \\
+$\mathrm{blend}(q, u, v)$ & \code{blend q u v} & Propensity-blended outcome baseline $(1-q)u + qv \in [0, 1]$ \\
+$\mathrm{score}(\dots)$ & \code{score q u v a y t} & Overlap-weighted DR score $(a-q)(y-\mathrm{blend}(q,u,v)) - q(1-q)t$ \\
+$A, P$ & \code{Adaptive S B}, \code{Population S B C} & Single-arm adaptive experiment and multi-arm equalized population \\
+$s_j(x), \mathrm{rate}(x)$ & \code{s x}, \code{rate x} & Arm stake ($|2s_j| \le 1$) and equalized rate $s_j q_j(1-q_j) = \mathrm{rate}(x)$ \\
+$\mathrm{inc}(P, t, x, (j,i))$ & \code{inc P t x i} & Single-step betting increment $s_j(x)\,\mathrm{score}(q_j, u_j, v_j, a_j, y_j, t)$ \\
+$\mathrm{cross}(P, t, n, x, w, v)$ & \code{cross P t n x w v} & Exact $n$-step probability that $+$/$-$ wealth process hits $40$ \\
+$H, R, V$ & \code{Run H R V} & Cumulative squared overlap, effective weight, and squared-bet budget \\
+$h, D, r, z$ & \code{h}, \code{D}, \code{r}, \code{z} & Step overlap bound, scale envelope, effective weight $h^2/D$, raw bet \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Blended Outcome and Overlap-Weighted Score]
+For propensity $q \in [0, 1]$, outcome regression working models $u, v \in [0, 1]$, realized treatment $a \in [0, 1]$, realized outcome $y \in [0, 1]$, and candidate treatment effect $t \in [-1, 1]$, define
+\[
+  \mathrm{blend}(q, u, v) \;:=\; (1 - q)u + qv,
+  \qquad
+  \mathrm{score}(q, u, v, a, y, t) \;:=\; (a - q)\bigl(y - \mathrm{blend}(q, u, v)\bigr) - q(1 - q) t.
+\]
+\end{definition}
+
+\begin{definition}[Adaptive Experiment and Equalized Population (\code{Adaptive}, \code{Population})]
+Let $S$ be a state/history space and $B, C$ finite outcome and stratum/arm types. An \emph{adaptive experiment} $A \in \code{Adaptive}\ S\ B$ specifies a state transition $\mathrm{next} : S \to B \to S$, conditional transition probabilities $\mathrm{prob}(x, \cdot) \ge 0$ summing to $1$, unit-bounded realizations $a(x, i), y(x, i) \in [0, 1]$, unit-bounded working models $q(x), u(x), v(x) \in [0, 1]$, true conditional propensity $p(x)$ and true arm means $b(x), c(x)$, and a stake $s(x)$ with $|2 s(x)| \le 1$, satisfying:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Moment identities:}
+  \[
+    \sum_{i \in B} \mathrm{prob}(x, i)\, a(x, i) = p(x),
+    \quad
+    \sum_{i \in B} \mathrm{prob}(x, i)\, a(x, i) y(x, i) = p(x) b(x),
+    \quad
+    \sum_{i \in B} \mathrm{prob}(x, i)\, y(x, i) = p(x) b(x) + (1 - p(x)) c(x).
+  \]
+  \item \textbf{Double-robustness condition (\code{either}):} For every history $x \in S$, either $p(x) = q(x)$ (exact propensity) or $u(x) = b(x) \wedge v(x) = c(x)$ (exact outcome regressions).
+\end{enumerate}
+A \emph{population} $P \in \code{Population}\ S\ B\ C$ combines arms $\{P.\mathrm{arm}(j)\}_{j \in C}$ with history-dependent probability weights $\mathrm{mass}(x, j) \ge 0$, $\sum_{j \in C} \mathrm{mass}(x, j) = 1$, and an \emph{equalized information rate} $\mathrm{rate}(x)$ satisfying
+\[
+  (P.\mathrm{arm}\ j).s(x) \cdot (P.\mathrm{arm}\ j).q(x)\bigl(1 - (P.\mathrm{arm}\ j).q(x)\bigr) \;=\; P.\mathrm{rate}(x)
+  \qquad \forall x \in S,\; \forall j \in C.
+\]
+The population target mean is $\mathrm{mean}(P, x) := \sum_{j \in C} P.\mathrm{mass}(x, j)\bigl((P.\mathrm{arm}\ j).b(x) - (P.\mathrm{arm}\ j).c(x)\bigr)$, and the single-step betting increment for $(j, i) \in C \times B$ is
+\[
+  \mathrm{inc}(P, t, x, (j, i)) \;:=\; (P.\mathrm{arm}\ j).s(x) \cdot \mathrm{score}\bigl(q_j(x), u_j(x), v_j(x), a_j(x, i), y_j(x, i), t\bigr).
+\]
+\end{definition}
+
+\begin{definition}[Abstract Betting Game and Finite-Horizon Two-Sided Crossing (\code{Game}, \code{eitherHit}, \code{cross})]
+A fair, solvent \emph{betting game} $G \in \code{Game}\ S\ B$ consists of a transition $\mathrm{step} : S \to B \to S$, transition probabilities $p(x, i) \ge 0$ summing to $1$, payoff increments $z(x, i)$, and stake $\mathrm{stake}(x)$ satisfying $\sum_{i \in B} p(x, i) z(x, i) = 0$ and $1 + \mathrm{stake}(x) z(x, i) \ge 0$. The exact $n$-step two-sided $40$-crossing probability $\mathrm{eitherHit}(G, n, x, w, v)$ is defined recursively on $n \in \N$:
+\begin{align*}
+  \mathrm{eitherHit}(G, 0, x, w, v) &\;:=\; \mathbf{1}_{\{w \ge 40 \,\vee\, v \ge 40\}}, \\
+  \mathrm{eitherHit}(G, n + 1, x, w, v) &\;:=\;
+  \begin{cases}
+    1 & \text{if } w \ge 40 \text{ or } v \ge 40, \\
+    \displaystyle \sum_{i \in B} G.p(x, i)\, \mathrm{eitherHit}\bigl(G, n, \mathrm{step}(x, i), w(1 + \mathrm{stake}(x) z(x, i)), v(1 - \mathrm{stake}(x) z(x, i))\bigr) & \text{otherwise.}
+  \end{cases}
+\end{align*}
+For a population $P$, $\mathrm{cross}(P, t, n, x, w, v)$ is defined identically with transition probabilities $P.\mathrm{mass}(x, j)\,(P.\mathrm{arm}\ j).\mathrm{prob}(x, i)$ and increment $\mathrm{inc}(P, t, x, (j, i))$.
+\end{definition}
+
+\begin{definition}[Inductive Adaptive Trajectory (\code{Run})]
+The inductive relation $\mathrm{Run} : \R \to \R \to \R \to \mathrm{Prop}$ is generated by:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Base (\code{Run.base}):} $\mathrm{Run}(0, 0, 0)$ holds.
+  \item \textbf{Step (\code{Run.step}):} Whenever $\mathrm{Run}(H, R, V)$ holds and real numbers $h, D, a$ satisfy
+  \[
+    D \ge 1, \qquad H + h^2 \le D^2, \qquad D \le 2\sqrt{1 + H + h^2}, \qquad \left(|a| + \frac{h^2}{D}\right)^2 \le \frac{4 h^2}{D^2},
+  \]
+  the updated triple satisfies $\mathrm{Run}\bigl(H + h^2,\; R + h^2/D,\; V + (|a| + h^2/D)^2\bigr)$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:ci0019-main}
+The following four nonasymptotic guarantees hold simultaneously:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Anytime-valid doubly robust martingale:} For any population $P$, any $t \in [-1, 1]$ with $\forall x,\, \mathrm{mean}(P, x) = t$, and every $x \in S$:
+  \[
+    \E[\mathrm{inc}(P, t, x, \cdot)] = 0,
+    \qquad
+    \forall i,\; |\mathrm{inc}(P, t, x, i)| \le 1,
+    \qquad
+    \forall n \in \N,\; \mathrm{cross}(P, t, n, x, 1, 1) \le \frac{1}{20}.
+  \]
+  \item \textbf{Closed-form confidence sequence inversion:} For any finite index set $I$, sequences $a, r, v : I \to \R$ with $\sum_i r_i > 0$, $|a_i - r_i t| \le 1/2$, $(a_i - r_i t)^2 \le v_i$, and $\prod_i (1 \pm (a_i - r_i t)) < 40$:
+  \[
+    \frac{\sum_i a_i - (4 + 2\sum_i v_i)}{\sum_i r_i} \;\le\; t \;\le\; \frac{\sum_i a_i + (4 + 2\sum_i v_i)}{\sum_i r_i}.
+  \]
+  \item \textbf{Adaptive decaying-propensity policy:} Given $\mathrm{Run}(H, R, V)$, any $h > 0$ with $h \le q(1-q)$, unit variables $q, u, v, a, y$, and $D \ge 1$ with $H + h^2 \le D^2$ and $D = 1 \vee (D/2)^2 < H + h^2$, setting $r := h^2/D$, $s := r/(q(1-q))$, and $z := s(a-q)(y - \mathrm{blend}(q, u, v))$ yields
+  \[
+    0 < s \le \frac{1}{4},
+    \qquad s\, q(1-q) = r,
+    \qquad |z| + r \le \frac{1}{2},
+    \qquad \mathrm{Run}\bigl(H + h^2,\, R + r,\, V + (|z| + r)^2\bigr).
+  \]
+  \item \textbf{Explicit width shrinkage:} For any $\mathrm{Run}(H, R, V)$ with $H \ge 1$ and any $\varepsilon > 0$ such that $(272/\varepsilon)^4 \le 1 + H$, we have $R > 0$ and $(4 + 2V)/R \le \varepsilon$.
+\end{enumerate}
+\end{theorem}
+
+\section{Detailed Proof of Parts 1 and 2: Martingale Validity and Inversion}
+
+\subsection{Exact Double-Robustness Drift Factorization}
+
+\begin{lemma}[Exact Drift Identity (\code{drift}, \code{robust})]\label{lem:drift}
+For all real numbers $p, q, u, v, b, c \in \R$,
+\[
+  p\,\mathrm{score}(q, u, v, 1, b, b - c) + (1 - p)\,\mathrm{score}(q, u, v, 0, c, b - c)
+  \;=\; (p - q)\bigl((1 - q)(b - u) + q(c - v)\bigr).
+\]
+In particular, the left-hand side equals $0$ whenever $p = q$ or $(u = b \wedge v = c)$.
+\end{lemma}
+
+\begin{proof}
+Write $m := \mathrm{blend}(q, u, v) = (1 - q)u + qv$. Directly evaluating the two boundary scores at $t = b - c$ gives
+\begin{align*}
+  \mathrm{score}(q, u, v, 1, b, b - c) &= (1 - q)(b - m) - q(1 - q)(b - c) = (1 - q)\bigl((1 - q)b + qc - m\bigr), \\
+  \mathrm{score}(q, u, v, 0, c, b - c) &= -q(c - m) - q(1 - q)(b - c) = -q\bigl((1 - q)b + qc - m\bigr).
+\end{align*}
+Note that $(1 - q)b + qc - m = (1 - q)(b - u) + q(c - v)$ is \emph{identical} in both branches! Multiplying the first line by $p$ and the second line by $1 - p$ and summing produces
+\[
+  \bigl(p(1 - q) - (1 - p)q\bigr)\bigl((1 - q)(b - u) + q(c - v)\bigr)
+  \;=\; (p - q)\bigl((1 - q)(b - u) + q(c - v)\bigr).
+\]
+If $p = q$, the first factor vanishes; if $u = b$ and $v = c$, the second factor vanishes.
+\end{proof}
+
+\begin{lemma}[Conditional Arm Expectation (\code{conditional})]\label{lem:conditional}
+For any $A \in \code{Adaptive}\ S\ B$, history $x \in S$, and $t \in \R$,
+\[
+  \sum_{i \in B} A.\mathrm{prob}(x, i)\, \mathrm{score}\bigl(q(x), u(x), v(x), a(x, i), y(x, i), t\bigr)
+  \;=\; q(x)\bigl(1 - q(x)\bigr)\bigl(b(x) - c(x) - t\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Writing $m := \mathrm{blend}(q, u, v)$, expand $\mathrm{score}(q, u, v, a, y, t) = a y - a m - q y + q m - q(1-q) t$. Summing against $\mathrm{prob}(x, i)$ and substituting the moment identities $\sum \mathrm{prob}\cdot a = p$, $\sum \mathrm{prob}\cdot a y = p b$, $\sum \mathrm{prob}\cdot y = p b + (1-p) c$, and $\sum \mathrm{prob} = 1$ gives
+\begin{align*}
+  \sum_{i \in B} \mathrm{prob}(x, i)\,\mathrm{score}(\dots)
+  &= p b - p m - q\bigl(p b + (1 - p)c\bigr) + q m - q(1 - q) t \\
+  &= p\,\mathrm{score}(q, u, v, 1, b, b - c) + (1 - p)\,\mathrm{score}(q, u, v, 0, c, b - c) + q(1 - q)(b - c - t).
+\end{align*}
+By \code{A.either} and \cref{lem:drift}, the first two terms sum to $0$, leaving $q(1 - q)(b - c - t)$.
+\end{proof}
+
+\subsection{Solvency, Population Marginalization, and Two-Sided Ville Inequality}
+
+\begin{lemma}[Product Bounds and Solvency (\code{prodBound}, \code{factor})]\label{lem:factor}
+If $|x| \le 1$ and $|y| \le 1$, then $|x y| \le 1$. Consequently, if $q, u, v, a, y \in [0, 1]$, $t \in [-1, 1]$, and $|2s| \le 1$, then
+\[
+  0 \;\le\; 1 + s\,\mathrm{score}(q, u, v, a, y, t)
+  \qquad\text{and}\qquad
+  \bigl|s\,\mathrm{score}(q, u, v, a, y, t)\bigr| \;\le\; 1.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $q, u, v \in [0, 1]$, the convex combination $m = (1-q)u + qv$ satisfies $0 \le m \le (1-q)\cdot 1 + q\cdot 1 = 1$. Hence $a - q \in [-1, 1]$ and $y - m \in [-1, 1]$, so their product lies in $[-1, 1]$. Similarly, $0 \le q(1-q) \le 1$ and $t \in [-1, 1]$ imply $q(1-q) t \in [-1, 1]$. Therefore $\mathrm{score}(q, u, v, a, y, t) \in [-2, 2]$, so $\frac{1}{2}\mathrm{score} \in [-1, 1]$. Applying the product bound to $2s \in [-1, 1]$ and $\frac{1}{2}\mathrm{score} \in [-1, 1]$ yields
+\[
+  \bigl|s\,\mathrm{score}\bigr| \;=\; \left|(2s)\left(\frac{1}{2}\mathrm{score}\right)\right| \;\le\; 1,
+\]
+whence both $1 + s\,\mathrm{score} \ge 0$ and $1 - s\,\mathrm{score} \ge 0$.
+\end{proof}
+
+\begin{proposition}[Equalized Population Martingale (\code{marginal})]\label{prop:marginal}
+Suppose $P \in \code{Population}\ S\ B\ C$ and $t \in [-1, 1]$ satisfy $\mathrm{mean}(P, x) = t$ for all $x \in S$. Define the product-space betting game $G := \mathrm{marginal}(P, t) \in \code{Game}\ S\ (C \times B)$ with transition probability $G.p(x, (j, i)) := P.\mathrm{mass}(x, j)\,(P.\mathrm{arm}\ j).\mathrm{prob}(x, i)$, payoff $G.z(x, (j, i)) := \mathrm{inc}(P, t, x, (j, i))$, and unit outer stake $G.\mathrm{stake}(x) := 1$. Then $G$ is well-defined, fair, and bilaterally solvent ($1 \pm G.z \ge 0$).
+\end{proposition}
+
+\begin{proof}
+First, $G.p(x, (j, i)) \ge 0$ and $\sum_{(j, i) \in C \times B} G.p(x, (j, i)) = \sum_{j \in C} P.\mathrm{mass}(x, j) \sum_{i \in B} \mathrm{prob}_j(x, i) = \sum_{j \in C} P.\mathrm{mass}(x, j) = 1$. Second, \cref{lem:factor} gives $|G.z(x, (j, i))| \le 1$, ensuring $1 \pm G.z \ge 0$. Third, for conditional fairness, applying \cref{lem:conditional} to each arm $j \in C$ and invoking the equalization identity $s_j(x)\, q_j(x)(1 - q_j(x)) = P.\mathrm{rate}(x)$ yields
+\begin{align*}
+  \sum_{(j, i) \in C \times B} G.p(x, (j, i))\, G.z(x, (j, i))
+  &= \sum_{j \in C} P.\mathrm{mass}(x, j)\, s_j(x) \sum_{i \in B} \mathrm{prob}_j(x, i)\, \mathrm{score}_j(x, i, t) \\
+  &= \sum_{j \in C} P.\mathrm{mass}(x, j)\, s_j(x)\, q_j(x)\bigl(1 - q_j(x)\bigr)\bigl(b_j(x) - c_j(x) - t\bigr) \\
+  &= P.\mathrm{rate}(x) \left(\sum_{j \in C} P.\mathrm{mass}(x, j)\bigl(b_j(x) - c_j(x)\bigr) - t \sum_{j \in C} P.\mathrm{mass}(x, j)\right) \\
+  &= P.\mathrm{rate}(x)\bigl(\mathrm{mean}(P, x) - t\bigr) \;=\; 0. \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proposition}[Two-Sided Finite-Horizon Ville Inequality (\code{paired}, \code{twoSided})]\label{prop:ville}
+For any solvent, fair game $G \in \code{Game}\ S\ B$ satisfying $1 - G.\mathrm{stake}(x) G.z(x, i) \ge 0$, every $n \in \N$, $x \in S$, and $w, v \ge 0$:
+\[
+  40 \cdot \mathrm{eitherHit}(G, n, x, w, v) \;\le\; w + v.
+\]
+In particular, starting at $w = v = 1$, $\mathrm{cross}(P, t, n, x, 1, 1) \le \frac{1 + 1}{40} = \frac{1}{20}$ for every $n \in \N$.
+\end{proposition}
+
+\begin{proof}
+Proceed by induction on $n$. If $w \ge 40$ or $v \ge 40$, then $\mathrm{eitherHit} = 1$ and $40 \le w + v$ since $w, v \ge 0$. At $n = 0$ when $w < 40$ and $v < 40$, $\mathrm{eitherHit} = 0$ and $0 \le w + v$. For the inductive step $n + 1$ when $w, v < 40$, both updated wealths $w' = w(1 + \mathrm{stake}(x) z(x, i))$ and $v' = v(1 - \mathrm{stake}(x) z(x, i))$ are nonnegative by bilateral solvency. Applying the induction hypothesis to each outcome $i \in B$ gives
+\begin{align*}
+  40 \cdot \mathrm{eitherHit}(G, n + 1, x, w, v)
+  &= \sum_{i \in B} G.p(x, i) \cdot 40\,\mathrm{eitherHit}\bigl(G, n, \mathrm{step}(x, i), w', v'\bigr) \\
+  &\le \sum_{i \in B} G.p(x, i)\Bigl(w\bigl(1 + \mathrm{stake}(x) z(x, i)\bigr) + v\bigl(1 - \mathrm{stake}(x) z(x, i)\bigr)\Bigr) \\
+  &= (w + v)\sum_{i \in B} G.p(x, i) + (w - v)\mathrm{stake}(x)\sum_{i \in B} G.p(x, i) z(x, i)
+  \;=\; w + v,
+\end{align*}
+using $\sum_i G.p(x, i) = 1$ and $\sum_i G.p(x, i) z(x, i) = 0$. Finally, structural induction on $n$ shows $\mathrm{cross}(P, t, n, x, w, v) = \mathrm{eitherHit}(\mathrm{marginal}(P, t), n, x, w, v)$, yielding $\mathrm{cross}(P, t, n, x, 1, 1) \le 2/40 = 1/20$.
+\end{proof}
+
+\subsection{Nonasymptotic Confidence-Sequence Inversion (\code{invert})}
+
+\begin{lemma}[Quadratic Log Lower Bound and Threshold (\code{logStep}, \code{cutoff})]\label{lem:logstep}
+For every $z \ge -1/2$, we have $z - 2z^2 \le \log(1 + z)$. Moreover, $\log 40 \le 4$.
+\end{lemma}
+
+\begin{proof}
+Since $1 + z \ge 1/2 > 0$, applying the elementary concavity bound $\log u \le u - 1$ to $u = (1 + z)^{-1} > 0$ gives $-\log(1 + z) \le (1 + z)^{-1} - 1$. Meanwhile, the polynomial identity
+\[
+  (1 + z)(1 - z + 2z^2) \;=\; 1 + z^2(1 + 2z) \;\ge\; 1
+\]
+holds because $1 + 2z \ge 0$ and $z^2 \ge 0$. Dividing by $1 + z > 0$ yields $(1 + z)^{-1} \le 1 - z + 2z^2$, whence $-\log(1 + z) \le -z + 2z^2$, i.e., $\log(1 + z) \ge z - 2z^2$. For the threshold, exact rational arithmetic (\code{norm\_num} in Lean~4) verifies $40 \le (9/8)^{32} \approx 43.297$, so monotonicity of $\log$ and $\log(9/8) \le 9/8 - 1 = 1/8$ give
+\[
+  \log 40 \;\le\; \log\bigl((9/8)^{32}\bigr) \;=\; 32 \log(9/8) \;\le\; 32 \cdot \frac{1}{8} \;=\; 4. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Part~2 (\code{oneSide}, \code{invert})]
+For any sequence $z : I \to \R$ with $z_i \ge -1/2$, $z_i^2 \le v_i$, and $\prod_{i \in I} (1 + z_i) < 40$, every factor $1 + z_i \ge 1/2 > 0$ is strictly positive, so the product logarithm splits as a sum. Applying \cref{lem:logstep} termwise yields
+\[
+  \sum_{i \in I} z_i - 2\sum_{i \in I} v_i
+  \;\le\; \sum_{i \in I} (z_i - 2z_i^2)
+  \;\le\; \sum_{i \in I} \log(1 + z_i)
+  \;=\; \log \prod_{i \in I} (1 + z_i)
+  \;<\; \log 40 \;\le\; 4,
+\]
+and therefore $\sum_{i \in I} z_i \le 4 + 2\sum_{i \in I} v_i$. Applying this one-sided bound twice---first to $z_i = a_i - r_i t$ (giving $\sum_i a_i - t \sum_i r_i \le 4 + 2\sum_i v_i$) and second to $z_i = -(a_i - r_i t) = r_i t - a_i$ (giving $t \sum_i r_i - \sum_i a_i \le 4 + 2\sum_i v_i$)---and dividing both inequalities by $\sum_{i \in I} r_i > 0$ yields the closed-form confidence interval
+\[
+  \frac{\sum_{i \in I} a_i - (4 + 2\sum_{i \in I} v_i)}{\sum_{i \in I} r_i}
+  \;\le\; t \;\le\;
+  \frac{\sum_{i \in I} a_i + (4 + 2\sum_{i \in I} v_i)}{\sum_{i \in I} r_i}. \qedhere
+\]
+\end{proof}
+
+\section{Detailed Proof of Parts 3 and 4: Adaptive Policy and Width Shrinkage}
+
+\subsection{Solvency Under Vanishing Propensities (\code{fromPolicy})}
+
+Suppose $\mathrm{Run}(H, R, V)$ holds, and at the next round the propensity $q \in [0, 1]$ satisfies $0 < h \le q(1-q)$. Because $q(1 - q) = \frac{1}{4} - (q - \frac{1}{2})^2 \le \frac{1}{4}$, we automatically have $0 < h \le \frac{1}{4}$. Choose an envelope scale $D \ge 1$ satisfying the two-sided bracket
+\[
+  H + h^2 \;\le\; D^2
+  \qquad\text{and}\qquad
+  D = 1 \;\vee\; (D/2)^2 < H + h^2.
+\]
+\begin{remark}[Constructive Realization of $D$]
+A simple deterministic choice is the dyadic scale $D := 1$ if $H + h^2 \le 1$, and $D := 2^{\lceil \frac{1}{2}\log_2(H + h^2) \rceil}$ if $H + h^2 > 1$. In both cases $D \ge 1$, $H + h^2 \le D^2$, and $D \le 2\sqrt{1 + H + h^2}$: when $D = 1$, $1 \le 2\sqrt{1 + H + h^2}$ since $H + h^2 \ge 0$; when $(D/2)^2 < H + h^2$, we have $(D/2)^2 \le 1 + H + h^2$, and taking square roots gives $D/2 \le \sqrt{1 + H + h^2}$.
+\end{remark}
+
+Setting $r := h^2 / D$, $s := r / (q(1-q))$, and $z := s(a - q)(y - \mathrm{blend}(q, u, v))$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Stake bounds:} Since $0 < h \le q(1-q)$ and $D \ge 1$, we have $q(1-q) > 0$, so $s\, q(1-q) = r$ identically and
+  \[
+    0 \;<\; s \;=\; \frac{h^2}{D\, q(1-q)} \;\le\; \frac{h}{D} \;\le\; \frac{1/4}{1} \;=\; \frac{1}{4}.
+  \]
+  \item \textbf{Effective-weight bound:} Since $h \le 1/4 \le 1$, $r = h^2 / D \le h / D \le 1/4$.
+  \item \textbf{Raw-bet bound:} Because $a - q \in [-1, 1]$ and $y - \mathrm{blend}(q, u, v) \in [-1, 1]$, \cref{lem:factor} gives $|(a-q)(y-\mathrm{blend})| \le 1$, whence $|z| \le s \le h/D \le 1/4$.
+  \item \textbf{Combined step bound and trajectory advance:} Adding the bounds yields $|z| + r \le 2(h/D) \le 1/2$, and squaring both sides gives $(|z| + r)^2 \le 4 h^2 / D^2$. Every hypothesis of \code{Run.step} is therefore satisfied, advancing the state to $\mathrm{Run}(H + h^2,\, R + r,\, V + (|z| + r)^2)$.
+\end{enumerate}
+
+Notice that $|z - r t| \le |z| + r |t| \le |z| + r \le 1/2$ for all $t \in [-1, 1]$, so every increment produced by this policy automatically meets both the $-1/2$ lower bound and the quadratic variance upper bound $(z - rt)^2 \le (|z| + r)^2$ required by Part~2 (\code{invert})!
+
+\subsection{Logarithmic Variance Accounting and Width Shrinkage (\code{charge}, \code{accounting}, \code{shrink})}
+
+\begin{lemma}[Log-Telescoping Step Bound (\code{charge})]\label{lem:charge}
+For any $H \ge 0$, $h \in \R$, and $D \ge 1$ with $H + h^2 \le D^2$,
+\[
+  \frac{4 h^2}{D^2} \;\le\; 8\bigl(\log(1 + H + h^2) - \log(1 + H)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Since $D \ge 1$, $1 \le D^2$; adding $H + h^2 \le D^2$ gives $1 + H + h^2 \le 2 D^2$, whence $4 h^2 / D^2 \le 8 h^2 / (1 + H + h^2)$. Applying $\log u \le u - 1$ to $u := (1 + H)/(1 + H + h^2) > 0$ yields
+\[
+  \log(1 + H) - \log(1 + H + h^2) \;=\; \log\!\left(\frac{1 + H}{1 + H + h^2}\right) \;\le\; \frac{1 + H}{1 + H + h^2} - 1 \;=\; -\frac{h^2}{1 + H + h^2}.
+\]
+Multiplying by $-8$ gives $8(\log(1 + H + h^2) - \log(1 + H)) \ge 8 h^2 / (1 + H + h^2) \ge 4 h^2 / D^2$.
+\end{proof}
+
+\begin{theorem}[Global Accounting and Shrinkage (\code{accounting}, \code{shrink})]\label{thm:accounting}
+For every valid trajectory $\mathrm{Run}(H, R, V)$:
+\[
+  0 \le H, \qquad 0 \le R, \qquad H \le 2 R \sqrt{1 + H}, \qquad V \le 8 \log(1 + H).
+\]
+Consequently, if $H \ge 1$ and $\varepsilon > 0$ satisfy $(272/\varepsilon)^4 \le 1 + H$, then $R > 0$ and $(4 + 2V)/R \le \varepsilon$.
+\end{theorem}
+
+\begin{proof}
+We first prove the four invariants by structural induction on $\mathrm{Run}(H, R, V)$. For \code{Run.base} $(0, 0, 0)$, all four inequalities reduce to $0 \le 0$. For \code{Run.step} with $(h, D, a)$, assume the four invariants for $(H, R, V)$. Clearly $H + h^2 \ge 0$ and $R + h^2/D \ge 0$. For the $V$-bound, combining $(|a| + h^2/D)^2 \le 4 h^2/D^2$ with \cref{lem:charge} telescopes cleanly:
+\[
+  V + \left(|a| + \frac{h^2}{D}\right)^2
+  \;\le\; 8\log(1 + H) + \frac{4 h^2}{D^2}
+  \;\le\; 8\log(1 + H + h^2).
+\]
+For the $R$-bound, monotonicity of $\sqrt{\cdot}$ gives $\sqrt{1 + H} \le \sqrt{1 + H + h^2}$, and the hypothesis $D \le 2\sqrt{1 + H + h^2}$ yields
+\[
+  H + h^2
+  \;\le\; R\cdot 2\sqrt{1 + H} + \frac{h^2}{D}\cdot D
+  \;\le\; \left(R + \frac{h^2}{D}\right) \cdot 2\sqrt{1 + H + h^2}.
+\]
+
+Now assume $H \ge 1$ and $(272/\varepsilon)^4 \le 1 + H$. Define $z := \sqrt{1 + H} \ge \sqrt{2} > 1$ and $u := \sqrt{z} = (1 + H)^{1/4} \ge 1$. Taking fourth roots (via monotonicity of $x \mapsto x^4$ on $[0, \infty)$) gives $272/\varepsilon \le u$, i.e., $272 \le \varepsilon u$. Because $H \ge 1$, we have $z^2 = 1 + H \le 2 H \le 4 R z$; cancelling $z > 0$ yields $u^2 = z \le 4 R$ (and hence $R \ge z/4 > 0$). Finally, $\log(1 + H) = \log(u^4) = 4 \log u \le 4(u - 1) \le 4 u$, so $V \le 8\log(1 + H) \le 32 u$. Combining these inequalities gives
+\[
+  4 + 2 V \;\le\; 4 + 64 u \;\le\; 68 u \;=\; \frac{272}{4}\, u \;\le\; \frac{\varepsilon u^2}{4} \;\le\; \varepsilon R.
+\]
+Dividing by $R > 0$ yields $(4 + 2V)/R \le \varepsilon$.
+\end{proof}
+
+\section{Worked Multi-Stratum Example and Quantitative Illustrations}
+
+\begin{example}[Two-Stratum Adaptive Streaming with Mixed Misspecification]\label{ex:two-stratum}
+Consider a population with two strata $C = \{1, 2\}$ of equal mass $m_1 = m_2 = 1/2$, true arm means $(b_1, c_1) = (0.7, 0.3)$ and $(b_2, c_2) = (0.6, 0.4)$ (so the true population ATE is $t = \frac{1}{2}(0.4) + \frac{1}{2}(0.2) = 0.3$). Suppose at round $\tau$ the adaptive algorithm assigns shrinking propensities with heterogeneous overlap:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Stratum 1 (exact propensity, misspecified outcomes):} $p_1 = q_1 = 0.2$ (so $q_1(1-q_1) = 0.16$), while the working outcome regressions are biased: $u_1 = 0.1 \neq 0.7$, $v_1 = 0.9 \neq 0.3$.
+  \item \textbf{Stratum 2 (misspecified propensity, exact outcomes):} $p_2 = 0.08 \neq q_2 = 0.05$ (so $q_2(1-q_2) = 0.0475$), while the working outcome regressions are exact: $u_2 = 0.6 = b_2$, $v_2 = 0.4 = c_2$.
+\end{itemize}
+Choose $h_\tau = 0.04 \le \min(0.16, 0.0475)$ and suppose the current envelope scale is $D_\tau = 1$, giving equalized information rate $r_\tau = h_\tau^2 / D_\tau = 0.0016$. The equalized arm stakes are
+\[
+  s_1 \;=\; \frac{0.0016}{0.16} \;=\; 0.01 \;\le\; \frac{1}{4},
+  \qquad
+  s_2 \;=\; \frac{0.0016}{0.0475} \;\approx\; 0.03368 \;\le\; \frac{1}{4}.
+\]
+By \cref{lem:conditional}, the conditional expected betting increments in the two strata are
+\[
+  \E[\mathrm{inc}_1] = s_1 q_1(1-q_1)(0.4 - 0.3) = 0.0016 \times 0.1,
+  \qquad
+  \E[\mathrm{inc}_2] = s_2 q_2(1-q_2)(0.2 - 0.3) = 0.0016 \times (-0.1),
+\]
+so the population-averaged drift is $\frac{1}{2}(0.00016) + \frac{1}{2}(-0.00016) = 0$ \emph{exactly}---even though stratum~1 has severely biased outcome models, stratum~2 has a $60\%$ relative propensity error, and the two strata have $3.37\times$ different overlap variances! Without cross-arm equalization (setting $s_1 = s_2$), stratum~1 would receive $3.37\times$ more weight than stratum~2 and the martingale would be biased toward $b_1 - c_1 = 0.4$ instead of $t = 0.3$.
+\end{example}
+
+Table~\ref{tab:ci0019-scaling} illustrates the concrete behavior of our nonasymptotic confidence-sequence half-width $(4 + 2V)/R$ as cumulative squared overlap $H = \sum_{\tau=1}^T h_\tau^2$ grows, under both constant overlap ($h_\tau = 1/4$) and polynomially decaying propensities ($h_\tau = \frac{1}{4}\tau^{-1/4}$, where $H_T \asymp T^{1/2}$ still diverges).
+
+\begin{table}[ht]
+\centering
+\caption{Nonasymptotic confidence-sequence quantities from \cref{thm:accounting} ($V_{\max} = 8\log(1+H)$, $R_{\min} = H/(2\sqrt{1+H})$, exact upper bound $(4+2V_{\max})/R_{\min}$) and the horizon $T$ required under decaying overlap $h_\tau = \frac{1}{4}\tau^{-1/4}$.}
+\label{tab:ci0019-scaling}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Cumulative $H$ & $V_{\max} = 8\log(1+H)$ & $R_{\min} = \frac{H}{2\sqrt{1+H}}$ & Half-Width $\frac{4 + 2V_{\max}}{R_{\min}}$ & Decay Regime ($h_\tau = \frac{1}{4}\tau^{-1/4}$): $T$ \\
+\midrule
+$10^{2}$ & $36.92$ & $4.98$ & $15.65$ & $2.56 \times 10^{6}$ \\
+$10^{4}$ & $73.68$ & $50.00$ & $3.03$ & $2.56 \times 10^{10}$ \\
+$10^{6}$ & $110.52$ & $500.00$ & $0.450$ & $2.56 \times 10^{14}$ \\
+$10^{8}$ & $147.37$ & $5000.00$ & $0.0597$ & $2.56 \times 10^{18}$ \\
+$10^{10}$ & $184.21$ & $50000.00$ & $0.00745$ & $2.56 \times 10^{22}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Literature Comparison and Lean 4 Verification Summary}
+
+Table~\ref{tab:ci0019-lit} situates our verified result relative to major milestones in doubly robust and anytime-valid causal inference, and Table~\ref{tab:ci0019-lean} maps the complete 300-line Lean~4 proof \code{proofs/CS-H-CI-0019.whole.lean} (commit \code{3274976de5}, verified with zero custom axioms via \code{\#print axioms BR.solution}).
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of sequential and doubly robust causal inference frameworks.}
+\label{tab:ci0019-lit}
+\vspace{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Framework & Nonasymptotic & Anytime-Valid & Doubly Robust & Decaying Propensities \\
+\midrule
+Classical AIPW / DML~\cite{robins1994,chernozhukov2018} & No & No & Yes & No (fixed overlap) \\
+Adaptive AIPW CLT~\cite{hadad2021} & No & No & Yes & Yes (asymptotic) \\
+Betting Mean CS~\cite{waudby2024} & Yes & Yes & No & N/A (bounded means) \\
+Anytime-Valid DML~\cite{bibaut2024} & Asymptotic / Bounded & Yes & Yes & Uniform overlap $\eta > 0$ \\
+\textbf{This Report (\code{CS-H-CI-0019})} & \textbf{Yes (exact)} & \textbf{Yes (Ville)} & \textbf{Yes (exact)} & \textbf{Yes ($H_T \to \infty$)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Modular map of \code{proofs/CS-H-CI-0019.whole.lean} (300 lines, namespace \code{Cert353}).}
+\label{tab:ci0019-lean}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. Double Robustness & \code{drift}, \code{robust}, \code{conditional} & Exact $(p-q)((1-q)(b-u)+q(c-v))$ drift \\
+2. Martingale & \code{prodBound}, \code{factor}, \code{marginal}, \code{paired}, \code{twoSided} & Solvency \& $40\cdot\mathrm{eitherHit} \le w+v$ \\
+3. Inversion & \code{logStep}, \code{cutoff}, \code{oneSide}, \code{invert} & Explicit $\pm(4 + 2\sum v_i)/\sum r_i$ CS \\
+4. Adaptive Policy & \code{fromPolicy}, \code{charge}, \code{accounting}, \code{shrink} & Decaying $h \le q(1-q)$ \& width $\le \varepsilon$ \\
+5. Assembly & \code{BR.solution} & Combines all 4 parts of \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+This result demonstrates that overlap-weighted doubly robust betting martingales completely eliminate the inverse-propensity explosion that previously obstructed nonasymptotic anytime-valid inference under decaying propensities. Whenever the cumulative squared overlap $H_T = \sum_{\tau=1}^T h_\tau^2$ diverges---which permits propensities decaying as fast as $q_\tau = \Omega(\tau^{-1/2})$ up to logarithmic factors---the confidence sequence shrinks deterministically to zero width while retaining exact $95\%$ anytime-valid coverage under either propensity or outcome-model correctness. Tightening the explicit constant $272$ in \code{shrink} via sharper sub-exponential concentration (such as predictable plug-in empirical Bernstein bounds) and extending the formalization to continuous infinite state spaces and approximate (rate-doubly-robust) nuisance estimation remain natural next steps.
+
+\begin{thebibliography}{9}
+
+\bibitem{bibaut2024}
+A.~Bibaut, N.~Kallus, M.~Lindon, and M.~Luedtke,
+\emph{Anytime-Valid Inference for Double/Debiased Machine Learning of Causal Parameters},
+arXiv preprint, 2024.
+\href{https://arxiv.org/abs/2408.09598}{arXiv:2408.09598}.
+
+\bibitem{howard2021}
+S.~R. Howard, A.~Ramdas, J.~McAuliffe, and J.~Sekhon,
+\emph{Time-Uniform, Nonparametric, Nonasymptotic Confidence Sequences},
+Annals of Statistics, 49(2):1055--1080, 2021.
+
+\bibitem{waudby2024}
+I.~Waudby-Smith and A.~Ramdas,
+\emph{Estimating Means of Bounded Random Variables by Betting},
+Journal of the Royal Statistical Society Series B, 86(1):1--27, 2024.
+
+\bibitem{robins1994}
+J.~M. Robins, A.~Rotnitzky, and L.~P. Zhao,
+\emph{Estimation of Regression Coefficients When Some Regressors Are Not Always Observed},
+Journal of the American Statistical Association, 89(427):846--866, 1994.
+
+\bibitem{chernozhukov2018}
+V.~Chernozhukov, D.~Chetverikov, M.~Demirer, E.~Duflo, C.~Hansen, W.~Newey, and J.~Robins,
+\emph{Double/Debiased Machine Learning for Treatment and Structural Parameters},
+The Econometrics Journal, 21(1):C1--C68, 2018.
+
+\bibitem{hadad2021}
+V.~Hadad, D.~A. Hirshberg, R.~Zhan, S.~Wager, and S.~Athey,
+\emph{Confidence Intervals for Policy Evaluation in Adaptive Experiments},
+Proceedings of the National Academy of Sciences, 118(15):e2014602118, 2021.
+
+\end{thebibliography}
+\end{document}
