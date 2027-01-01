@@ -62,9 +62,37 @@ The endpoints are exactly the two counts above, including odd k.
 This is a direct formal argument for the pair case. It does not rely
 on the finite search or claim priority for the underlying graph bound.
 
+## Omitting two nodes for arbitrary n and budget
+
+`Storage.omitTwo` proves the original comparison whenever n = r+2.
+The proof uses the **actual** mass S of the input. If S ≤ 1 or rS ≥ n,
+apply the preceding regimes. Otherwise write D = S−1. If any node holds
+more than D, every successful read includes it, so one full copy there
+suffices. In the remaining case define
+
+    z_i = 1 − x_i/D,     B = n − S/D.
+
+These entries are nonnegative, sum to B and satisfy 2B < n by rS < n.
+A read succeeds precisely when the omitted pair has total z at least
+one. The complement map is injective, so the two alternatives from
+`pairBound` give explicit constructions in the original coordinates.
+
+* At most C(k,2) successes for k < n. One full copy achieves C(n−1,2).
+* At most C(n,2) − C(n−m,2) successes for an integer m ≤ B. Leave m
+  nodes empty and store S/(n−m) on each remaining node. Each share
+  is at most D. Omitting any pair touching an empty node thus leaves
+  at least one unit available, attaining the required count or better.
+
+For a budget-only rule when 1 < T < n/r, compare one full copy with
+equal shares on ceil(T/(T−1)) nodes if this number is at most n.
+Indeed S ≤ T implies n−m ≥ S/(S−1) ≥ T/(T−1) in the second case.
+Reducing the support to the indicated ceiling and using the full
+budget therefore preserves the counting guarantee. The Lean theorem
+uses the input-dependent construction above.
+
 ## Exact prefix certificates for n through 14
 
-In the [certificate directory](https://github.com/benny108/OpenProblems/tree/7e4cad54013abb0a73a3867f21ed4ebd776f598f/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
+In the [certificate directory](https://github.com/benny108/OpenProblems/tree/476178bf0307a872d026fa4e9baaf83bcfbb66a4/research/CS-A-SYS-0018), run `python3 verify.py` alongside `cuts.json.gz` with no third-party
 packages. The last line should be `14 273 65959 12516` (maximum n,
 threshold cases, search nodes and integer certificates). All r and
 all nonnegative real budgets are covered. This check is independent
@@ -167,7 +195,7 @@ dominates the integer allocation. Its cost b/d is at most T and the
 vertex covered every original success. In practice one can simply
 maximize the symmetric count at the original budget T instead.
 
-Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/7e4cad54013abb0a73a3867f21ed4ebd776f598f/research/CS-A-SYS-0018).
+Run both C++17 programs from the [reference code directory](https://github.com/benny108/OpenProblems/tree/476178bf0307a872d026fa4e9baaf83bcfbb66a4/research/CS-A-SYS-0018).
 
 ```sh
 c++ -std=c++17 -O3 search.cpp -o search

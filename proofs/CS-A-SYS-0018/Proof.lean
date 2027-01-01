@@ -415,12 +415,10 @@ theorem endpoints (k a m : ℕ) (kn : k ≤ n) (ha : 2*a ≤ k)
       congrArg (fun t : ℕ => t*(2*n+3*a+1)) (Nat.sub_add_cancel am),
       congrArg (fun t : ℕ => t*(4*k)) (Nat.sub_add_cancel am),Nat.mul_le_mul_left m am]
 
-theorem pairReads (hx : Feasible T x) (hn : 2 ≤ n) :
-    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery 2 x ≤ recovery 2 y := by
+theorem pairBound (hx : Feasible T x) (hi : ¬ (n:ℝ) ≤ 2*T) :
+    (∃ k : ℕ, k < n ∧ (k:ℝ) ≤ 2*T ∧ hits 2 x 1 ≤ k.choose 2) ∨
+    (∃ m : ℕ, m ≤ n ∧ (m:ℝ) ≤ T ∧ hits 2 x 1 + (n-m).choose 2 ≤ n.choose 2) := by
   classical
-  by_cases hi : (n:ℝ) ≤ 2*T
-  · apply regimes hx (by decide) hn
-    right;left;simpa using hi
   have pos : 0 ≤ T := (sum_nonneg fun j _ => hx.1 j).trans hx.2
   have ex : ∃ d : ℕ, 2*T < d := ⟨n,lt_of_not_ge hi⟩
   let k := Nat.find ex - 1
@@ -447,13 +445,26 @@ theorem pairReads (hx : Feasible T x) (hn : 2 ≤ n) :
   let m := k/2
   have hm : 2*m ≤ k := by unfold m;omega
   rcases endpoints (n:=n) k a m (by omega) ha hm (by unfold m;omega) with l|l
+  · left
+    exact ⟨k,by omega,kl,by change W.card ≤ _;omega⟩
+  · right
+    have b : 2*(m:ℝ) ≤ k := by exact_mod_cast hm
+    exact ⟨m,by omega,by linarith,by change W.card + _ ≤ _;omega⟩
+
+theorem pairReads (hx : Feasible T x) (hn : 2 ≤ n) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery 2 x ≤ recovery 2 y := by
+  classical
+  by_cases hi : (n:ℝ) ≤ 2*T
+  · apply regimes hx (by decide) hn
+    right;left;simpa using hi
+  rcases pairBound hx hi with ⟨k,kn,kl,ub⟩|⟨m,mn,ml,ub⟩
   · obtain ⟨A,_,_,ca⟩ := exists_subsuperset_card_eq (empty_subset (univ : Finset (Fin n)))
       (show (∅ : Finset (Fin n)).card ≤ k by simp) (by simp;omega)
     let y := fun i => if i ∈ A then (1:ℝ)/2 else 0
     refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,?_⟩,⟨1/2,fun i => by unfold y;split <;> simp⟩,
       div_le_div_of_nonneg_right (Nat.cast_le.mpr (le_trans (b := (powersetCard 2 A).card) ?_ (card_le_card ?_))) (Nat.cast_nonneg _)⟩
     · simp [y,ca];linarith
-    · rw [card_powersetCard,ca];change W.card ≤ _;omega
+    · rw [card_powersetCard,ca];exact ub
     · intro s hs
       obtain ⟨sub,sz⟩ := mem_powersetCard.mp hs
       refine mem_filter.mpr ⟨mem_univ _,sz,?_⟩
@@ -464,11 +475,10 @@ theorem pairReads (hx : Feasible T x) (hn : 2 ≤ n) :
     let y := fun i => if i ∈ A then (1:ℝ) else 0
     refine ⟨y,⟨fun i => by unfold y;split <;> norm_num,?_⟩,⟨1,fun i => by unfold y;split <;> simp⟩,
       div_le_div_of_nonneg_right (Nat.cast_le.mpr (le_trans (b := (hit A).card) ?_ (card_le_card ?_))) (Nat.cast_nonneg _)⟩
-    · have b : 2*(m:ℝ) ≤ k := by exact_mod_cast hm
-      simp [y,ca];linarith
+    · simpa [y,ca] using ml
     · have t := hitCount A
       rw [ca] at t
-      change W.card ≤ _
+      change hits 2 x 1 ≤ _
       omega
     · intro s hs
       obtain ⟨p,q⟩ := mem_sdiff.mp hs
@@ -479,4 +489,106 @@ theorem pairReads (hx : Feasible T x) (hn : 2 ≤ n) :
       rw [sum_pair ne]
       unfold y
       split <;> split <;> first | norm_num;done | tauto
+
+theorem omitTwo (hx : Feasible T x) (hr : 1 ≤ r) (hn : n = r+2) :
+    ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y := by
+  classical
+  let S := ∑ i, x i
+  have st : S ≤ T := hx.2
+  have liftS (y : Fin n → ℝ) (hy : Feasible S y) (sy : Symmetric y)
+      (b : hits r x 1 ≤ hits r y 1) :
+      ∃ y : Fin n → ℝ, Feasible T y ∧ Symmetric y ∧ recovery r x ≤ recovery r y :=
+    ⟨y,⟨hy.1,hy.2.trans st⟩,sy,div_le_div_of_nonneg_right (Nat.cast_le.mpr b) (Nat.cast_nonneg _)⟩
+  by_cases high : (n:ℝ) ≤ r*S
+  · exact regimes hx hr (by omega) (Or.inr (Or.inl (high.trans
+      (mul_le_mul_of_nonneg_left st (Nat.cast_nonneg _)))))
+  by_cases low : S ≤ 1
+  · obtain ⟨y,h,s,b⟩ := regimes (show Feasible S x from ⟨hx.1,le_rfl⟩) hr (by omega)
+      (Or.inr (Or.inr (Or.inr (by nlinarith [Nat.cast_nonneg (α:=ℝ) r]))))
+    exact ⟨y,⟨h.1,h.2.trans st⟩,s,b⟩
+  have d : 0 < S-1 := by linarith
+  by_cases big : ∃ i, S-1 < x i
+  · obtain ⟨i,h⟩ := big
+    have ok := atom_ok i (show 1 ≤ S by linarith)
+    apply liftS _ ok.1 ok.2
+    apply card_le_card
+    intro s hs
+    obtain ⟨_,sz,g⟩ := mem_filter.mp hs
+    have mi : i ∈ s := by
+      by_contra no
+      have q := sum_le_sum_of_subset_of_nonneg (subset_univ (insert i s)) (fun j _ _ => hx.1 j)
+      rw [sum_insert no] at q
+      change _ ≤ S at q
+      linarith
+    simp [atom,sz,mi]
+  push Not at big
+  let z := fun i => 1-x i/(S-1)
+  let B := (n:ℝ)-S/(S-1)
+  have hz : Feasible B z := by
+    refine ⟨fun i => sub_nonneg.mpr ((div_le_one d).mpr (big i)),?_⟩
+    simp [z,sum_sub_distrib,div_eq_mul_inv,← sum_mul,B,S]
+  have small : ¬ (n:ℝ) ≤ 2*B := by
+    have eq : (n:ℝ) = r+2 := by exact_mod_cast hn
+    have l : (n:ℝ) < 2*S/(S-1) := (lt_div_iff₀ d).mpr (by nlinarith)
+    unfold B
+    rw [mul_div_assoc] at l
+    linarith
+  have ub : hits r x 1 ≤ hits 2 z 1 := by
+    apply card_le_card_of_injOn (fun s => sᶜ) _ compl_injective.injOn
+    intro s hs
+    obtain ⟨_,sz,g⟩ := mem_filter.mp hs
+    have c : sᶜ.card = 2 := by rw [card_compl,Fintype.card_fin,sz];omega
+    refine mem_filter.mpr ⟨mem_univ _,c,?_⟩
+    have eq := sum_add_sum_compl s x
+    change _ = S at eq
+    simp only [z,sum_sub_distrib,sum_const,c,nsmul_eq_mul,div_eq_mul_inv,← sum_mul]
+    have b : (∑ i ∈ sᶜ,x i)/(S-1) ≤ 1 := (div_le_one d).mpr (by linarith)
+    rw [div_eq_mul_inv] at b
+    push_cast
+    linarith
+  rcases pairBound hz small with ⟨k,kn,_,b⟩|⟨m,mn,ml,b⟩
+  · let i : Fin n := ⟨0,by omega⟩
+    have ok := atom_ok i (show 1 ≤ S by linarith)
+    apply liftS _ ok.1 ok.2
+    apply le_trans _ (atom_count i hr)
+    rw [show r-1 = (n-1)-2 by omega,Nat.choose_symm (by omega : 2 ≤ n-1)]
+    exact ub.trans (b.trans (Nat.choose_le_choose 2 (by omega)))
+  · obtain ⟨A,_,_,ca⟩ := exists_subsuperset_card_eq (empty_subset (univ : Finset (Fin n)))
+      (show (∅ : Finset (Fin n)).card ≤ m by simp) (by simp;omega)
+    have capacity : S ≤ ((n:ℝ)-m)*(S-1) := by
+      apply (div_le_iff₀ d).mp
+      unfold B at ml
+      linarith
+    have pos : 0 < (n:ℝ)-m := by
+      apply pos_of_mul_pos_left _ d.le
+      linarith
+    let c := S/((n:ℝ)-m)
+    have cp : 0 ≤ c := div_nonneg (by linarith) pos.le
+    have cap : c ≤ S-1 := (div_le_iff₀ pos).mpr (by linarith)
+    let y := fun i => if i ∈ A then 0 else c
+    have total : ∑ i, y i = S := by
+      have eq := sum_add_sum_compl A y
+      have zero : ∑ i ∈ A,y i = 0 := sum_eq_zero fun i h => by simp [y,h]
+      have rest : ∑ i ∈ Aᶜ,y i = S := by
+        rw [sum_congr (rfl : Aᶜ = Aᶜ) (g := fun _ => c) (fun i h => by simp [y,mem_compl.mp h]),
+          sum_const,card_compl,Fintype.card_fin,ca,nsmul_eq_mul,Nat.cast_sub mn]
+        exact mul_div_cancel₀ S pos.ne'
+      linarith
+    apply liftS y ⟨fun i => by unfold y;split <;> simp [cp],total.le⟩ ⟨c,fun i => by unfold y;split <;> simp⟩
+    apply le_trans (b := (hit A).card)
+    · have t := hitCount A
+      rw [ca] at t
+      omega
+    apply card_le_card_of_injOn (fun s => sᶜ) _ compl_injective.injOn
+    intro s hs
+    obtain ⟨p,q⟩ := mem_sdiff.mp hs
+    have sz := (mem_powersetCard.mp p).2
+    refine mem_filter.mpr ⟨mem_univ _,by rw [card_compl,Fintype.card_fin,sz];omega,?_⟩
+    have cost : ∑ i ∈ s,y i ≤ S-1 := by
+      obtain ⟨u,v,ne,rfl⟩ := card_eq_two.mp sz
+      simp [ne,insert_subset_iff] at q
+      rw [sum_pair ne]
+      unfold y
+      split <;> split <;> first | linarith | tauto
+    linarith [sum_add_sum_compl s y]
 end Storage
