@@ -572,12 +572,8 @@ theorem solution : OpenProblem := by
     exact ⟨realize z s,realize_consistent z s,realize_endpoint z s⟩
   · exact uniform_certificate z
 
-#print axioms solution
 end
 end Boundless.Curated.CS_H_CI_0075
 
-namespace BR
-theorem solution : Boundless.Curated.CS_H_CI_0075.OpenProblem :=
+theorem BR.solution : Boundless.Curated.CS_H_CI_0075.OpenProblem :=
   Boundless.Curated.CS_H_CI_0075.solution
-#print axioms solution
-end BR
