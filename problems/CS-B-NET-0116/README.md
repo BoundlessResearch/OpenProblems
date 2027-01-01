@@ -2,10 +2,9 @@
 
 ## Question
 
-In beam-hopping Low Earth Orbit (LEO) satellite networks, spectrum cartography reconstructs spatial propagation gains and uncertainty maps from sparse ground measurements to guide interference-aware resource allocation. In *CartoPower* (arXiv:2612.48873), Tao and Tan formulate a single-slot bilevel decision-focused optimization problem in which the upper level trains a neural spectrum cartography model $\theta$ while the lower level maximizes Weighted Sum Rate (WSR) over continuous transmit powers $p$ subject to cartography-dependent robust spatial interference constraints. Because the learned cartography parameterizes the lower-level *feasible set* rather than only the objective, they introduce a smooth conservative approximation of the robust max gauge, a feasibility-preserving fixed-point solver, and a bordered KKT adjoint system to compute implicit hypergradients without unrolling.
+In beam-hopping Low Earth Orbit (LEO) satellite networks, spectrum cartography reconstructs spatial propagation gains and uncertainty maps from sparse ground measurements to guide interference-aware resource allocation. While CartoPower (arXiv:2612.48873) establishes smooth bordered-KKT implicit differentiation for single-slot continuous power allocation, operational constellations evolve across multiple slots with orbital dynamics and discrete beam illumination.
 
-However, operational LEO beam-hopping constellations evolve rapidly across $T$ time slots due to orbital motion, discrete beam-illumination schedules $b_t \in \{0, 1\}^M$ (coupled with per-satellite illumination budgets and cross-slot queue/energy constraints), and time-varying measurement arrival. Extending CartoPower from single-slot continuous power control to coupled multi-slot cartography, discrete beam scheduling, and power control introduces mixed-integer nonconvex lower-level dynamics where classical smooth bordered-KKT implicit differentiation breaks down. As the authors explicitly state:
-> "Future work will extend CartoPower to joint multi-slot cartography, beam scheduling, and power control."
+Determine stationarity conditions and establish convergence guarantees for implicit hypergradient estimators in joint multi-slot spectrum cartography, discrete beam-hopping scheduling ($b_t \in \{0, 1\}^M$), and robust power control under time-varying satellite geometry and sparse measurement arrivals.
 
 ## Known
 
