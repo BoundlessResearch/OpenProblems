@@ -1,5 +1,7 @@
 # Equality of the Smarandache Primitive Number and Maximum Full-Clause Count in Unsatisfiable Hitting Clause-Sets of Fixed Deficiency
 
+**DOI:** [10.5281/zenodo.25898851](https://doi.org/10.5281/zenodo.25898851)
+
 - **Problem ID:** `CS-F-CPLX-0387` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-F-CPLX-0387 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299043752}
+  note        = {OpenProblems technical report for CS-F-CPLX-0387 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299043752},
+  doi = {10.5281/zenodo.25898851},
+  url = {https://doi.org/10.5281/zenodo.25898851}
 }
 ```

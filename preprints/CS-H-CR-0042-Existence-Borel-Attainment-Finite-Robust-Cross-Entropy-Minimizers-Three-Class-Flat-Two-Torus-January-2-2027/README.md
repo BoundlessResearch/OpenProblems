@@ -1,5 +1,7 @@
 # Existence and Borel Attainment of Finite Robust Cross-Entropy Minimizers for Three-Class Distributions on the Flat Two-Torus
 
+**DOI:** [10.5281/zenodo.25898847](https://doi.org/10.5281/zenodo.25898847)
+
 - **Problem ID:** `CS-H-CR-0042` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CR-0042 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299029493}
+  note        = {OpenProblems technical report for CS-H-CR-0042 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299029493},
+  doi = {10.5281/zenodo.25898847},
+  url = {https://doi.org/10.5281/zenodo.25898847}
 }
 ```
