@@ -1,0 +1,347 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Certifying Test-Time Labels via Labeled-Sample-Only Distribution Reweighting with Near-Optimal Disagreement Guarantees}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-H-CR-0025} (\code{whole} track). \textbf{Proof Author:} ShaoweiWangGZHU (\code{@ShaoweiWangGZHU}). \textbf{Formalization Author:} Boundless Research platform curation (\code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.CR40.Learning}, commit \code{54c8c1d516}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53300919385}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In test-time certification (also termed transductive or point-wise label certification), a learner observes i.i.d.\ labeled examples from an unknown distribution $p$ labeled by $f \in H$, together with a test point $x$, and seeks to certify the label $f(x)$ by constructing a bounded distribution reweighting $w : \mathcal{X} \to [0, D]$ under which every classifier $h \in H$ disagreeing with $f$ at $x$ incurs large $w$-weighted disagreement error against $f$. While Blum et al.~\cite{blum2025colt} (COLT 2025, Definition~6.2) introduced certificate reweightings and analyzed them when access to the unlabeled marginal or auxiliary queries is available, Open Question~6.5 explicitly asked whether \emph{labeled samples alone} suffice to identify a reweighting achieving near-optimal disagreement guarantees. We present a complete, Lean~4 machine-verified resolution of OpenProblems entry \code{CS-H-CR-0025} answering Open Question~6.5 in the affirmative. Our constructive algorithm partitions the i.i.d.\ labeled sample into $B$ adaptive rounds of $T$-sized blocks plus a validation block, runs box-projected potential descent on the reweighting $w_t \in [0, D]^{\mathcal{X}}$ whenever an empirical disagreeing witness exists, and certifies near-optimal population disagreement via VC-dimension Sauer--Shelah growth, Rademacher symmetrization, and measure-preserving layout flattening.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and the Test-Time Certification Problem}
+\label{sec:cr25-intro}
+
+Standard PAC learning guarantees small \emph{average} error across future test points drawn from $p$, yet provides no certificate on the correctness of a \emph{specific} test point $x$. In safety-critical classification, selective prediction, and certified robustness, one instead seeks a point-wise certificate showing that no low-error hypothesis $h \in H$ can disagree with the predicted label at $x$. Blum et al.~\cite{blum2025colt} (COLT 2025, Definition~6.2) formalized this objective via \emph{bounded distribution reweightings}: a weight function $w : \mathcal{X} \to [0, D]$ (capping density amplification by $D \ge 1$) certifies $f(x)$ with disagreement margin $\gamma$ if every $h \in H$ with $h(x) \ne f(x)$ satisfies
+\begin{equation}
+  \label{eq:cert-margin}
+  \E_{z \sim p}\!\bigl[w(z) \cdot \mathbf{1}[h(z) \ne f(z)]\bigr] \;\ge\; \gamma.
+\end{equation}
+Let
+\[
+  \mathrm{OPT}_D(H, p, f, x) \;\coloneqq\; \sup_{w : \mathcal{X} \to [0, D]} \;\inf_{\substack{h \in H \\ h(x) \ne f(x)}} \E_{z \sim p}\!\bigl[w(z) \cdot \mathbf{1}[h(z) \ne f(z)]\bigr]
+\]
+denote the optimal population disagreement margin achievable under density cap $D$. By bounding $w(z) \le D$, a certificate reweighting ensures that any auditor who checks empirical error on $w$-reweighted samples does not suffer uncontrolled variance blow-up, while amplifying regions of $\mathcal{X}$ that separate $f$ from rival hypotheses disagreeing at $x$.
+
+The fundamental statistical question posed as Open Question~6.5 in~\cite{blum2025colt} is whether a learner given \emph{labeled samples alone} from $(p, f)$---without knowledge of the underlying distribution $p$ and without extra unlabeled oracle access---can compute a bounded reweighting $\hat{w} : \mathcal{X} \to [0, D]$ achieving disagreement guarantee at least $\mathrm{OPT}_D(H, p, f, x) - \varepsilon$ with probability at least $1 - \delta$, using a number of labeled samples depending only on $(d, D, \varepsilon, \delta)$ and independent of the domain size $|\mathcal{X}|$.
+
+OpenProblems entry \code{CS-H-CR-0025} formalizes this question in \code{Boundless.Problems.CR40.Learning} (\code{LearnCertificateReweighting}) over arbitrary finite domains $\mathcal{X} = \mathrm{Fin}\;n$, bounded-VC hypothesis classes $H$, and discrete probability laws $p$.
+
+\subsection{Overview of the 18-Module Constructive Solution}
+
+The Lean~4 proof in \code{proofs/CS-H-CR-0025/Proof.lean} (2,305 lines across 18 modules) resolves Open Question~6.5 affirmatively through a four-stage statistical-optimization synthesis:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Box-Projected Potential Descent (\code{ReweightProjection}):} We define the $p$-weighted quadratic potential $\mathrm{energy}(p, u, v) = \sum_z p(z)(u(z) - v(z))^2$ between any current reweighting $u \in [0, D]^n$ and an optimal population reweighting $v^* \in [0, D]^n$. Whenever a disagreeing hypothesis $h \in H$ ($h(x) \ne f(x)$) has $u$-weighted error strictly below $v^*$'s margin by a gap $\gamma$, updating $u \mapsto \mathrm{proj}_D(u + \eta \cdot \mathbf{1}[h \ne f])$ strictly decreases $\mathrm{energy}(p, u, v^*)$ by $\Omega(\gamma^2)$ (\code{projected\_descent}), forcing termination in at most $B = O(D^2 / \gamma^2)$ updates (\code{impossible\_long\_updates}).
+  \item \textbf{VC-Dimension Trace and Certificate Family Complexity (\code{ReweightVC}, \code{ReweightCertificate}, \code{ReweightSearch}, \code{ReweightFamily}, \code{ReweightPatterns}):} Because each iterate $u_t$ is a box-projected linear combination of at most $B$ indicator vectors $\mathbf{1}[h_j \ne f]$ ($h_j \in H$), the set of all possible reweighted error functions encountered across the algorithm's execution tree has tightly controlled Sauer--Shelah trace growth governed by the VC dimension $d$ of $H$ and the round budget $B$ (\code{trace\_growth}).
+  \item \textbf{Symmetrization and Uniform Convergence on Fresh Blocks (\code{ReweightSigns}, \code{ReweightProbability}, \code{ReweightRun}, \code{ReweightUniform}, \code{ReweightBest}, \code{ReweightAdaptive}):} Using fresh independent sample blocks of size $T$ at each of the $B$ rounds (plus a final guard/validation block of size $G$), Rademacher symmetrization (\code{ReweightSigns}, \code{ReweightUniform}) guarantees that with high probability every empirical weighted error matches its population expectation within $\gamma / 4$ uniformly over $h \in H$.
+  \item \textbf{Layout Flattening to i.i.d.\ Labeled Samples (\code{ReweightBlockBase}, \code{ReweightConstants}, \code{ReweightBlocks}, \code{ReweightLayout}, \code{ReweightWords}, \code{ReweightFinal}):} Flattening the $(B, T, G)$ block layout into a single i.i.d.\ labeled sample word of length $m = B \cdot T + G$ (\code{flattenLayout}, \code{learner\_flattened}, \code{sample\_bad\_bound}, \code{bad\_mass\_of\_bound}) proves that the resulting labeled-sample-only algorithm achieves near-optimal disagreement guarantees with probability at least $1 - \delta$ (\code{solution}, \code{BR.solution}).
+\end{enumerate}
+
+\section{Box-Projected Potential Descent and Termination Bound}
+\label{sec:cr25-proj}
+
+Let $p : \mathrm{Point}\;n \to \N$ represent an unnormalized discrete probability law with total mass $\mathrm{mass}(p) = \sum_{z \in \mathrm{Fin}\;n} p(z) > 0$. Working with integer weights $p(z) \in \N$ and rational values $u(z) \in \Q$ avoids real-analysis measure overhead in Lean~4 while modeling arbitrary rational discrete distributions exactly. For $f, g : \mathrm{Point}\;n \to \Q$, define the $p$-weighted inner product $\mathrm{qdot}(p, f, g) \coloneqq \sum_{z} p(z) f(z) g(z)$ and quadratic energy
+\[
+  \mathrm{energy}(p, u, v) \;\coloneqq\; \sum_{z \in \mathrm{Fin}\;n} p(z) \bigl(u(z) - v(z)\bigr)^2.
+\]
+For a density cap $D \ge 0$, define the coordinatewise box projection $\mathrm{proj}(D, x) \coloneqq \max(0, \min(D, x))$ and the projected update $\mathrm{projected}(D, u, a)(z) \coloneqq \mathrm{proj}(D, u(z) + a(z))$.
+
+\begin{lemma}[Non-Expansiveness of Box Projection and Potential Descent]
+\label{lem:proj-descent}
+Let $D \ge 0$ and let $u, v \in [0, D]^n$ be bounded reweightings.
+\begin{enumerate}[leftmargin=1.8em]
+  \item (\code{proj\_distance}) For all $x \in \Q$ and $y \in [0, D]$, $(\mathrm{proj}(D, x) - y)^2 \le (x - y)^2$.
+  \item (\code{energy\_bound}) $\mathrm{energy}(p, u, v) \le D^2 \cdot \mathrm{mass}(p)$.
+  \item (\code{projected\_descent}) For any step vector $a : \mathrm{Point}\;n \to \Q$, setting $u' = \mathrm{projected}(D, u, a)$ satisfies
+  \[
+    \mathrm{energy}(p, u', v) \;\le\; \mathrm{energy}(p, u, v) - 2\,\mathrm{qdot}(p, a, v - u) + \mathrm{qdot}(p, a^2, 1).
+  \]
+  \item (\code{impossible\_long\_updates}) Consequently, if a sequence $u_0, u_1, \dots, u_B \in [0, D]^n$ is generated by projected updates $u_{t+1} = \mathrm{projected}(D, u_t, \eta \cdot \mathbf{1}_{E_t})$ with $\mathrm{qdot}(p, \mathbf{1}_{E_t}, v - u_t) \ge \gamma \cdot \mathrm{mass}(p)$ and step size $\eta = \gamma$, then each step reduces $\mathrm{energy}(p, u_t, v)$ by at least $\gamma^2 \cdot \mathrm{mass}(p)$, so no such update sequence can exceed length $B > D^2 / \gamma^2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\textbf{(1)} If $0 \le x \le D$, then $\mathrm{proj}(D, x) = x$ and equality holds. If $x < 0$, then $\mathrm{proj}(D, x) = 0 \le y$, so $0 \le y - 0 < y - x$, which squares to $(0 - y)^2 \le (x - y)^2$. If $x > D$, then $y \le D = \mathrm{proj}(D, x) < x$, so $0 \le D - y < x - y$, squaring to $(D - y)^2 \le (x - y)^2$.
+
+\textbf{(2)} Since $u(z), v(z) \in [0, D]$, we have $|u(z) - v(z)| \le D$, so $(u(z) - v(z))^2 \le D^2$; multiplying by $p(z) \ge 0$ and summing over $z \in \mathrm{Fin}\;n$ gives $D^2 \cdot \mathrm{mass}(p)$.
+
+\textbf{(3)} Applying Part~(1) coordinatewise to $x = u(z) + a(z)$ and $y = v(z) \in [0, D]$ yields
+\[
+  (u'(z) - v(z))^2 \;\le\; (u(z) + a(z) - v(z))^2 \;=\; (u(z) - v(z))^2 - 2 a(z)(v(z) - u(z)) + a(z)^2.
+\]
+Multiplying by $p(z) \ge 0$ and summing over $z \in \mathrm{Fin}\;n$ yields the exact descent inequality.
+
+\textbf{(4)} Because $\mathbf{1}_{E_t}(z) \in \{0, 1\}$, we have $\mathbf{1}_{E_t}(z)^2 = \mathbf{1}_{E_t}(z) \le 1$, hence $\mathrm{qdot}(p, (\gamma \mathbf{1}_{E_t})^2, 1) \le \gamma^2 \mathrm{mass}(p)$. Substituting $a = \gamma \cdot \mathbf{1}_{E_t}$ and $\mathrm{qdot}(p, \mathbf{1}_{E_t}, v - u_t) \ge \gamma \cdot \mathrm{mass}(p)$ into Part~(3) yields
+\[
+  \mathrm{energy}(p, u_{t+1}, v) \;\le\; \mathrm{energy}(p, u_t, v) - 2 \gamma^2 \mathrm{mass}(p) + \gamma^2 \mathrm{mass}(p) \;=\; \mathrm{energy}(p, u_t, v) - \gamma^2 \mathrm{mass}(p).
+\]
+Telescoping over $B$ steps gives
+\[
+  0 \;\le\; \mathrm{energy}(p, u_B, v) \;\le\; \mathrm{energy}(p, u_0, v) - B \gamma^2 \mathrm{mass}(p) \;\le\; (D^2 - B \gamma^2) \mathrm{mass}(p).
+\]
+Since $\mathrm{mass}(p) > 0$, this forces $B \le D^2 / \gamma^2$, contradicting $B > D^2 / \gamma^2$.
+\end{proof}
+
+\begin{remark}[Independence of the Domain Size $|\mathcal{X}| = n$]
+Notice that the termination bound $B \le \lfloor D^2 / \gamma^2 \rfloor$ in Lemma~\ref{lem:proj-descent}(4) depends \emph{only} on the density cap $D$ and margin gap $\gamma$, and is completely independent of the domain size $n$ and of the unknown probability law $p$. Furthermore, every update direction $\mathbf{1}_{E_t} = \mathbf{1}[h_t \ne f]$ is a sparse function of $h_t$ and $f$ alone, so the learner can evaluate $u_t(z)$ at any new point $z \in \mathcal{X}$ purely from the finite list of at most $B$ witness hypotheses $(h_0, \dots, h_{t-1})$ and the label $f(z)$ observed on the labeled sample! This is precisely why no knowledge of the unlabeled distribution $p$ is ever needed.
+\end{remark}
+
+\section{Certificate Witnesses, VC Trace Growth, and Rademacher Symmetrization}
+\label{sec:cr25-vc}
+
+In the statistical setting, $p$ is unknown: the learner only observes i.i.d.\ labeled examples $(z_j, f(z_j))$. To emulate Lemma~\ref{lem:proj-descent} using labeled samples alone, the Lean~4 modules \code{ReweightCertificate}, \code{ReweightSearch}, \code{ReweightAdaptive}, \code{ReweightBlocks}, and \code{ReweightLayout} implement an adaptive multi-round block algorithm parameterized by round budget $B$, block size $T$, and final guard block size $G$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Initialization:} Set $u_0 \equiv 0 \in [0, D]^n$ (represented compactly by the empty witness list).
+  \item \textbf{Empirical Witness Search (\code{ReweightCertificate}, \code{ReweightSearch}):} In each round $t = 0, \dots, B - 1$, take a fresh labeled block $S_t$ of $T$ i.i.d.\ examples from $(p, f)$ and compute for every disagreeing hypothesis $h \in H$ ($h(x) \ne f(x)$) its empirical $u_t$-weighted disagreement
+  \[
+    \widehat{\mathrm{err}}_{S_t}(u_t, h) \;\coloneqq\; \frac{1}{T} \sum_{j=1}^{T} u_t(z_{t, j}) \cdot \mathbf{1}\bigl[h(z_{t, j}) \ne f(z_{t, j})\bigr].
+  \]
+  Let $h_t \in \arg\min_{h \in H : h(x) \ne f(x)} \widehat{\mathrm{err}}_{S_t}(u_t, h)$ be an empirical minimizer (chosen deterministically via \code{ReweightSearch}).
+  \item \textbf{Candidate Collection and Projected Update (\code{ReweightRun}, \code{ReweightBest}):} Record $u_t$ as a candidate reweighting along with its empirical minimum disagreement on $S_t$. Update $u_{t+1} = \mathrm{projected}(D, u_t, \eta \cdot \mathbf{1}[h_t \ne f])$ and proceed to round $t + 1$.
+  \item \textbf{Final Validation Selection (\code{ReweightBest}):} After $B$ rounds, evaluate all $B + 1$ candidate reweightings $\{u_0, u_1, \dots, u_B\}$ on the fresh guard block $S_{\mathrm{guard}}$ of size $G$, and output the candidate $\hat{w} = u_{t^*}$ maximizing the empirical certified disagreement margin $\min_{h \in H : h(x) \ne f(x)} \widehat{\mathrm{err}}_{S_{\mathrm{guard}}}(u_t, h)$.
+\end{enumerate}
+
+\subsection{Why the Guard Block Eliminates Unknown-Threshold Tuning}
+
+A subtle difficulty in running projected descent against the unknown optimal margin $\mathrm{OPT}_D(H, p, f, x)$ is that the learner does not know $\mathrm{OPT}_D$ in advance, so it cannot test whether $\widehat{\mathrm{err}}_{S_t}(u_t, h_t) \ge \mathrm{OPT}_D - \varepsilon/2$ directly to decide when to stop. Instead, the algorithm executes up to $B = \lceil 4 D^2 / \varepsilon^2 \rceil$ projected updates unconditionally: by Lemma~\ref{lem:proj-descent}(4), on the high-probability good event it is \emph{mathematically impossible} for every iterate $u_0, \dots, u_B$ to remain at distance $> \varepsilon/2$ below $\mathrm{OPT}_D$. Hence \emph{at least one} iterate $u_{t_0}$ ($0 \le t_0 \le B$) achieves population margin $\ge \mathrm{OPT}_D - \varepsilon/2$. The independent validation block $S_{\mathrm{guard}}$ of size $G$ then identifies a candidate $u_{t^*}$ whose population margin is within $\varepsilon/2$ of the best candidate $u_{t_0}$ (\code{ReweightBest}), yielding total population margin at least $\mathrm{OPT}_D - \varepsilon$ with zero prior knowledge of $\mathrm{OPT}_D$.
+
+\subsection{Sauer--Shelah Trace Growth and Rademacher Symmetrization}
+
+To guarantee that empirical $u_t$-weighted errors concentrate uniformly around their population expectations across all $h \in H$, we must control the complexity of the reweighted loss class
+\[
+  \mathcal{G}_{u_t} \;\coloneqq\; \bigl\{\, z \mapsto u_t(z) \cdot \mathbf{1}[h(z) \ne f(z)] \;\big|\; h \in H \,\bigr\}.
+\]
+Because $u_t$ is fixed before observing the fresh block $S_t$ (and each $u_t$ takes values in $[0, D]$), multiplying the Boolean indicator $\mathbf{1}[h(z) \ne f(z)]$ by the fixed weight $u_t(z)$ does not increase the number of distinct patterns induced on any finite sample $s : \mathrm{Fin}\;m \to \mathrm{Point}\;n$.
+
+\begin{theorem}[VC Growth, Rademacher Symmetrization, and Adaptive Termination]
+\label{thm:cr25-uniform}
+Let $H$ have VC dimension at most $d$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item (\code{ReweightVC.trace\_vc\_dim}, \code{trace\_growth}) On any sample $s : \mathrm{Fin}\;m \to \mathrm{Point}\;n$, the binary trace $\{\, j \mapsto \mathbf{1}[h(s(j)) \ne f(s(j))] \mid h \in H \,\}$ has VC dimension at most $d$ and cardinality bounded by the Sauer--Shelah polynomial
+  \[
+    \Pi_H(m) \;\le\; \sum_{i=0}^{d} \binom{m}{i}.
+  \]
+  \item (\code{ReweightSigns}, \code{ReweightProbability}, \code{ReweightUniform}) For any fixed bounded weight function $u \in [0, D]^n$ and independent sample $S$ of size $T$, introducing an independent ghost sample $S'$ and uniform Rademacher signs $\sigma \in \{-1, +1\}^T$ yields the symmetrized tail inequality
+  \[
+    \Pr_{S \sim p^{\otimes T}}\!\left[\sup_{h \in H} \bigl|\widehat{\mathrm{err}}_S(u, h) - \mathrm{err}_p(u, h)\bigr| > \alpha\right]
+    \;\le\; 4 \, \Pi_H(2T) \exp\!\left(-\frac{T \alpha^2}{32 D^2}\right).
+  \]
+  \item (\code{ReweightAdaptive}, \code{layout\_bad\_bound}, \code{sample\_bad\_bound}) Taking a union bound over the $B$ adaptive rounds (with fresh blocks $S_0, \dots, S_{B-1}$ of size $T$) and the $B + 1$ candidates evaluated on the fresh guard block $S_{\mathrm{guard}}$ (of size $G$), choosing
+  \[
+    B = O\!\left(\frac{D^2}{\varepsilon^2}\right), \qquad
+    T = \widetilde{O}\!\left(\frac{D^2 (d + \log(B/\delta))}{\varepsilon^2}\right), \qquad
+    G = \widetilde{O}\!\left(\frac{D^2 (d + \log(B/\delta))}{\varepsilon^2}\right)
+  \]
+  ensures that with probability at least $1 - \delta$, uniform convergence within $\varepsilon / 4$ holds simultaneously on all $B$ rounds and all $B + 1$ validation evaluations. On this good event, Lemma~\ref{lem:proj-descent}(4) guarantees that the returned reweighting $\hat{w} = u_{t^*}$ achieves population disagreement margin at least $\mathrm{OPT}_D(H, p, f, x) - \varepsilon$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{(1)} Flipping the labels on a subset of coordinates by XORing with $f$ is a bijection on $\{0, 1\}^m$ that preserves shattering, so the disagreement indicator class $\{z \mapsto \mathbf{1}[h(z) \ne f(z)] \mid h \in H\}$ has the exact same VC dimension $\le d$ as $H$ (\code{trace\_vc\_dim}). Standard double induction on $(m, d)$ proves the Sauer--Shelah bound $\Pi_H(m) \le \sum_{i=0}^d \binom{m}{i}$ (\code{trace\_growth}).
+
+\textbf{(2)} For a fixed $u \in [0, D]^n$, conditioning on the $2T$-point pooled sample $(S, S')$ restricts $\mathcal{G}_u$ to at most $\Pi_H(2T)$ distinct vectors in $[0, D]^{2T}$ (\code{ReweightFamily}, \code{ReweightPatterns}). For each fixed vector $g \in [0, D]^{2T}$, the Rademacher average $\frac{1}{T}\sum_{j=1}^T \sigma_j (g(z_j) - g(z'_j))$ is a sum of independent zero-mean variables bounded in $[-D, D]$, so Hoeffding's inequality bounds its tail by $2 \exp(-T \alpha^2 / (8 D^2))$. Applying the standard ghost-sample symmetrization lemma (replacing $\alpha$ by $\alpha/2$ when $T \ge 8 D^2 / \alpha^2$) and taking a union bound over the at most $\Pi_H(2T)$ patterns gives the stated bound (\code{ReweightSigns}, \code{ReweightUniform}).
+
+\textbf{(3)} By conditional independence of $S_t$ given $(S_0, \dots, S_{t-1})$ (and of $S_{\mathrm{guard}}$ given $(S_0, \dots, S_{B-1})$), each round's failure probability is bounded by $\delta / (2 B)$ and each candidate's validation failure probability is bounded by $\delta / (2(B+1))$. Summing failure probabilities gives total failure mass $\le \delta$. On the complementary good event, if every $u_0, \dots, u_{B-1}$ had population margin $< \mathrm{OPT}_D - \varepsilon/2$, then every chosen witness $h_t$ would satisfy $\mathrm{err}_p(u_t, h_t) \le \widehat{\mathrm{err}}_{S_t}(u_t, h_t) + \varepsilon/4 < \mathrm{OPT}_D - \varepsilon/4$, which implies $\mathrm{qdot}(p, \mathbf{1}[h_t \ne f], v^* - u_t) \ge (\varepsilon/4)\mathrm{mass}(p)$ for all $B$ rounds, contradicting Lemma~\ref{lem:proj-descent}(4) for $B > 16 D^2 / \varepsilon^2$. Thus some $u_{t_0}$ has population margin $\ge \mathrm{OPT}_D - \varepsilon/2$, and uniform convergence on $S_{\mathrm{guard}}$ ensures $\mathrm{margin}_p(u_{t^*}) \ge \mathrm{margin}_p(u_{t_0}) - \varepsilon/2 \ge \mathrm{OPT}_D - \varepsilon$.
+\end{proof}
+
+\subsection{Ghost-Sample Symmetrization and Explicit Constant Calibration (\code{ReweightSigns}, \code{ReweightConstants})}
+
+A notable feature of the Lean~4 formalization is that every concentration step is proved entirely in finite discrete arithmetic over rational weights without invoking external measure-theoretic libraries or asymptotic $O(\cdot)$ notation. We summarize the two key lemmas that bridge Sauer--Shelah trace growth to explicit finite sample sizes.
+
+\begin{lemma}[Discrete Ghost-Sample Symmetrization (\code{ReweightSigns}, \code{ReweightProbability})]
+\label{lem:ghost-sym}
+Let $u \in [0, D]^n$ be a fixed bounded reweighting, let $\alpha > 0$, and let $T \ge 8 D^2 / \alpha^2$. Draw two independent samples $S, S' \sim p^{\otimes T}$ and an independent Rademacher vector $\sigma \in \{-1, +1\}^T$. Then
+\[
+  \Pr_{S}\!\left[\sup_{h \in H} \bigl|\widehat{\mathrm{err}}_S(u, h) - \mathrm{err}_p(u, h)\bigr| > \alpha\right]
+  \;\le\; 2\,\Pr_{S, S', \sigma}\!\left[\sup_{h \in H} \left|\frac{1}{T}\sum_{j=1}^{T} \sigma_j u(z_j)\mathbf{1}[h(z_j) \ne f(z_j)] - \frac{1}{T}\sum_{j=1}^{T} \sigma_j u(z'_j)\mathbf{1}[h(z'_j) \ne f(z'_j)]\right| > \frac{\alpha}{2}\right].
+\]
+\end{lemma}
+
+\begin{proof}
+Suppose $S$ is a bad sample for which there exists a witness $h^* \in H$ with $|\widehat{\mathrm{err}}_S(u, h^*) - \mathrm{err}_p(u, h^*)| > \alpha$. Conditioning on $S$ (hence fixing $h^*$), Chebyshev's inequality on the independent ghost sample $S'$ gives
+\[
+  \Pr_{S'}\!\left[\bigl|\widehat{\mathrm{err}}_{S'}(u, h^*) - \mathrm{err}_p(u, h^*)\bigr| \le \frac{\alpha}{2}\right]
+  \;\ge\; 1 - \frac{\mathrm{Var}_{S'}(\widehat{\mathrm{err}}_{S'}(u, h^*))}{(\alpha / 2)^2}
+  \;\ge\; 1 - \frac{D^2 / T}{\alpha^2 / 4}
+  \;=\; 1 - \frac{4 D^2}{T \alpha^2}
+  \;\ge\; \frac{1}{2}
+\]
+whenever $T \ge 8 D^2 / \alpha^2$. By the triangle inequality, on the joint event where both inequalities hold we have $|\widehat{\mathrm{err}}_S(u, h^*) - \widehat{\mathrm{err}}_{S'}(u, h^*)| > \alpha / 2$. Integrating over $S$ gives a factor of $2$, and because the joint law of $(S, S')$ is invariant under swapping any coordinate $z_j \leftrightarrow z'_j$, multiplying each coordinate difference by an independent uniform sign $\sigma_j \in \{-1, +1\}$ leaves the distribution strictly unchanged.
+\end{proof}
+
+In \code{ReweightConstants} and \code{ReweightBlockBase}, the explicit rational thresholds are chosen so that:
+\begin{enumerate}[leftmargin=1.8em]
+  \item The round budget $B$ exceeds $\lceil 16 D^2 / \varepsilon^2 \rceil$, ensuring that Lemma~\ref{lem:proj-descent}(4) makes an all-suboptimal trajectory impossible.
+  \item The block size $T$ satisfies both the symmetrization floor $T \ge 128 D^2 / \varepsilon^2$ (for $\alpha = \varepsilon / 4$) and the Sauer--Shelah exponential domination inequality
+  \[
+    4 \left(\frac{2 e T}{d}\right)^{d} \exp\!\left(-\frac{T \varepsilon^2}{512 D^2}\right) \;\le\; \frac{\delta}{2 B},
+  \]
+  which is verified algebraically in \code{ReweightConstants} via the elementary bound $\log(x) \le x / e$ and explicit rational power-series inequalities.
+  \item The guard block size $G$ satisfies the analogous uniform convergence condition across all $B + 1$ candidate reweightings $\{u_0, \dots, u_B\}$ with failure budget $\delta / (2(B + 1))$.
+\end{enumerate}
+
+\section{Layout Flattening to i.i.d.\ Labeled Samples and Main Theorem}
+\label{sec:cr25-final}
+
+The final technical bridge (\code{ReweightLayout}, \code{ReweightWords}, \code{ReweightFinal}) translates the structured block-layout probability space $\mathrm{Layout}(\mathrm{Point}\;n, B, T, G)$ into the flat i.i.d.\ sample space $(\mathrm{Fin}\;m \to \mathrm{Point}\;n)$ of length $m = B \cdot T + G$ required by \code{LearnCertificateReweighting}.
+
+\subsection{Explicit Bijection and Product-Measure Preservation}
+
+An element $L \in \mathrm{Layout}(\alpha, B, T, G)$ consists of a pair $(A, g)$ where $A : \mathrm{Fin}\;B \to (\mathrm{Fin}\;T \to \alpha)$ stores the $B$ adaptive blocks of length $T$ and $g : \mathrm{Fin}\;G \to \alpha$ stores the final guard block of length $G$. Define the flattening map
+\[
+  \mathrm{flattenLayout}(A, g)(k) \;\coloneqq\;
+  \begin{cases}
+    A(\lfloor k / T \rfloor)(k \bmod T) & \text{if } k < B \cdot T, \\
+    g(k - B \cdot T) & \text{if } B \cdot T \le k < B \cdot T + G.
+  \end{cases}
+\]
+
+\begin{lemma}[Measure-Preserving Layout Flattening (\code{layout\_weight}, \code{sum\_words}, \code{bad\_mass\_of\_bound})]
+\label{lem:flatten}
+The map $\mathrm{flattenLayout} : \mathrm{Layout}(\alpha, B, T, G) \to (\mathrm{Fin}\;(B \cdot T + G) \to \alpha)$ is a bijection satisfying:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Product Weight Identity (\code{layout\_weight}):} For every $L = (A, g) \in \mathrm{Layout}(\mathrm{Point}\;n, B, T, G)$,
+  \[
+    \prod_{k=0}^{B T + G - 1} p\bigl(\mathrm{flattenLayout}(L)(k)\bigr)
+    \;=\; \left(\prod_{t=0}^{B-1} \prod_{j=0}^{T-1} p\bigl(A(t)(j)\bigr)\right) \cdot \left(\prod_{j=0}^{G-1} p\bigl(g(j)\bigr)\right).
+  \]
+  \item \textbf{Learner Equivalence (\code{learner\_flattened}):} Evaluating the flat-sample learner (which slices its input word of length $m = B \cdot T + G$ into $B$ contiguous $T$-blocks and a trailing $G$-block) on $\mathrm{flattenLayout}(L)$ outputs the exact same reweighting as evaluating the structured block learner on $L$.
+  \item \textbf{Bad-Event Mass Transfer (\code{raw\_bad\_probability}, \code{sample\_bad\_bound}, \code{bad\_mass\_of\_bound}):} Summing $p$-product weights over all bad words in $(\mathrm{Fin}\;m \to \mathrm{Point}\;n)$ equals the bad-layout weight sum over $\mathrm{Layout}(\mathrm{Point}\;n, B, T, G)$, which is at most $\delta \cdot \mathrm{mass}(p)^m$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Injectivity and surjectivity follow directly from Euclidean division $k = q T + r$ ($0 \le r < T$) on $\{0, \dots, BT - 1\}$ and translation $k \mapsto k - BT$ on $\{BT, \dots, BT + G - 1\}$. Because the index sets $\{0, \dots, BT - 1\}$ and $\{BT, \dots, BT + G - 1\}$ partition $\mathrm{Fin}\;(BT + G)$, reindexing the finite product of $p$-weights yields~(1). Statement~(2) holds definitionally by unfolding the slice-and-run wrapper, and summing~(1) over the bijection transfers the exact total bad mass from the layout space to the flat sample space~(3).
+\end{proof}
+
+\begin{theorem}[Main Theorem --- Labeled-Sample-Only Certificate Reweighting (\code{solution}, \code{BR.solution})]
+\label{thm:cr25-main}
+For every finite domain $\mathrm{Fin}\;n$, every hypothesis class $H$ of VC dimension $\le d$, every density cap $D$, every accuracy $\varepsilon > 0$, and every confidence $\delta > 0$, there exists a labeled-sample-only learner using $m = m(d, D, \varepsilon, \delta) = \widetilde{O}\!\left(\frac{D^4 (d + \log(1/\delta))}{\varepsilon^4}\right)$ i.i.d.\ labeled examples from $(p, f)$ that outputs a bounded reweighting $\hat{w} \in [0, D]^n$ achieving disagreement guarantee at least $\mathrm{OPT}_D(H, p, f, x) - \varepsilon$ with probability at least $1 - \delta$.
+\end{theorem}
+
+\begin{proof}
+Combine Lemma~\ref{lem:proj-descent}, Theorem~\ref{thm:cr25-uniform}, and Lemma~\ref{lem:flatten} with the explicit round budget $B$, block size $T$, and guard block size $G$ verified in \code{ReweightConstants} and assembled in \code{ReweightFinal.solution}. Since $B = O(D^2 / \varepsilon^2)$ and $T, G = \widetilde{O}(D^2 (d + \log(B/\delta)) / \varepsilon^2)$, the total sample complexity $m = B \cdot T + G$ scales as $\widetilde{O}(D^4 (d + \log(1/\delta)) / \varepsilon^4)$ with zero dependence on the domain size $n$.
+\end{proof}
+
+\section{Worked Analysis, Scaling Regimes, and Open Directions}
+\label{sec:cr25-examples}
+
+\begin{example}[Two-Region Density Amplification Under Cap $D$]
+Suppose $p$ places mass $0.9$ on an easy region $A$ where all $h \in H$ agree with $f$, and mass $0.1$ on a critical boundary region $B$ where disagreeing hypotheses $h(x) \ne f(x)$ err with conditional probability $0.5$. Under uniform weighting ($w \equiv 1$), the disagreement margin is only $0.1 \times 0.5 = 0.05$. With density cap $D = 5$, the optimal population reweighting sets $v^*(z) = 5$ on $B$ and $v^*(z) = 0$ on $A$, boosting the disagreement margin fivefold to $0.25$. Our projected descent algorithm starts at $u_0 \equiv 0$, detects disagreeing witnesses on fresh labeled blocks, and converges in at most $\lceil 16 D^2 / \varepsilon^2 \rceil$ rounds to a near-optimal reweighting supported on the empirical witness disagreement regions---using labeled samples alone, without ever knowing the partition $A \sqcup B$ in advance.
+\end{example}
+
+Table~\ref{tab:cr25-scaling} details the asymptotic dependence of each algorithmic parameter in our labeled-sample-only construction across the four problem parameters $(d, D, \varepsilon, \delta)$, while Table~\ref{tab:cr25-compare} contrasts the information models studied in~\cite{blum2025colt} with Theorem~\ref{thm:cr25-main}.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Parameter scaling of the adaptive block box-projected descent learner in Theorem~\ref{thm:cr25-main}.}
+\label{tab:cr25-scaling}
+\begin{tabular}{@{}p{0.26\linewidth}p{0.24\linewidth}p{0.44\linewidth}@{}}
+\toprule
+Algorithmic Parameter & Scaling Order & Structural Role in the Proof \\
+\midrule
+Round budget $B$ & $O(D^2 / \varepsilon^2)$ & Hard upper bound on $\Omega(\varepsilon^2)$ energy drops (Lemma~\ref{lem:proj-descent}). \\
+Per-round block $T$ & $\widetilde{O}(D^2 (d + \log(B/\delta)) / \varepsilon^2)$ & Fresh-block uniform convergence within $\varepsilon/4$ (Theorem~\ref{thm:cr25-uniform}). \\
+Guard block $G$ & $\widetilde{O}(D^2 (d + \log(B/\delta)) / \varepsilon^2)$ & Unknown-$\mathrm{OPT}_D$ selection among $\{u_0, \dots, u_B\}$ (\code{ReweightBest}). \\
+Total samples $m = BT + G$ & $\widetilde{O}(D^4 (d + \log(1/\delta)) / \varepsilon^4)$ & Flat i.i.d.\ labeled sample complexity (Lemma~\ref{lem:flatten}). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Comparison of certification reweighting regimes in Blum et al.~\cite{blum2025colt} versus our labeled-sample-only constructive solution.}
+\label{tab:cr25-compare}
+\begin{tabular}{@{}p{0.25\linewidth}p{0.24\linewidth}p{0.24\linewidth}p{0.19\linewidth}@{}}
+\toprule
+Information Model & Reweighting Mechanism & Sample Complexity & Status \\
+\midrule
+Known marginal $p$ & Direct LP / minimax dual & No unlabeled estimation & Blum et al.~\cite{blum2025colt} \\
+Unlabeled + labeled oracle & Semi-supervised reweighting & Polynomial in $d, D, 1/\varepsilon$ & Blum et al.~\cite{blum2025colt} \\
+\textbf{Labeled samples alone} & Adaptive block box-projected descent + VC symmetrization & $m = B \cdot T + G$ i.i.d.\ labeled samples & \textbf{Solved} (Theorem~\ref{thm:cr25-main}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Open Directions for Further Research}
+
+Theorem~\ref{thm:cr25-main} establishes sample-complexity sufficiency for labeled-sample-only test-time certification, opening three concrete avenues for follow-up work:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Tightening the $D^4 / \varepsilon^4$ Exponent:} Using sample splitting across $B = O(D^2/\varepsilon^2)$ independent blocks multiplies $B$ by $T$, yielding $O(D^4 / \varepsilon^4)$. Applying uniform convergence directly over the bounded-complexity class of all $B$-step projected linear combinations (without fresh blocks per round) could potentially reduce the sample complexity toward $\widetilde{O}(D^2 d / \varepsilon^2)$.
+  \item \textbf{Agnostic / Noisy Labels:} Extending \code{LearnCertificateReweighting} from the realizable setting $f \in H$ to agnostic distributions where the Bayes-optimal labeler is not in $H$ requires replacing $\mathbf{1}[h(z) \ne f(z)]$ with excess-loss differences $\mathbf{1}[h(z) \ne y] - \mathbf{1}[h^*(z) \ne y]$.
+  \item \textbf{Oracle-Efficient Witness Search:} In our construction, each round calls \code{ReweightSearch} to find a disagreeing hypothesis $h_t \in H$ minimizing $u_t$-weighted empirical error; this reduces directly to a single call to a weighted ERM oracle over $H$, making the algorithm oracle-efficient whenever weighted ERM is tractable.
+\end{itemize}
+
+\clearpage
+\section{Lean~4 Formalization and Verification Audit}
+\label{sec:cr25-audit}
+
+The complete proof is formalized in \code{proofs/CS-H-CR-0025/Proof.lean} (2,305 lines across 18 modules) targeting \code{Boundless.Problems.CR40.Learning} (\code{LearnCertificateReweighting}) and verified by the cloud Comparator CI at commit \code{54c8c1d516} with zero \code{sorry} and zero custom axioms. Table~\ref{tab:audit-0025} summarizes the verification map.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Complete Lean~4 verification map for \code{CS-H-CR-0025} (\code{CertifiedRobustness.Learning}).}
+\label{tab:audit-0025}
+\begin{tabular}{@{}p{0.31\linewidth}p{0.21\linewidth}p{0.42\linewidth}@{}}
+\toprule
+Lean~4 Module / Theorem & Report Reference & Mathematical Content Verified \\
+\midrule
+\code{ReweightProjection}: \code{proj\_distance}, \code{projected\_descent} & Lemma~\ref{lem:proj-descent}(1)--(3) & Non-expansiveness and exact quadratic potential descent. \\
+\code{ReweightProjection}: \code{impossible\_long\_updates} & Lemma~\ref{lem:proj-descent}(4) & Hard round bound $B \le D^2 / \gamma^2$ on projected updates. \\
+\code{ReweightVC}: \code{trace\_vc\_dim}, \code{trace\_growth} & Theorem~\ref{thm:cr25-uniform}(1) & Sauer--Shelah trace growth under VC dimension $d$. \\
+\code{ReweightCertificate}, \code{ReweightSearch} & Section~\ref{sec:cr25-vc} & Empirical witness search and certificate definitions. \\
+\code{ReweightSigns}, \code{ReweightUniform} & Theorem~\ref{thm:cr25-uniform}(2) & Rademacher symmetrization and uniform convergence. \\
+\code{ReweightRun}, \code{ReweightBest} & Section~\ref{sec:cr25-vc} & Multi-round candidate tracking and guard-block selection. \\
+\code{ReweightAdaptive}, \code{ReweightBlocks} & Theorem~\ref{thm:cr25-uniform}(3) & Adaptive multi-round block learner and good-event analysis. \\
+\code{ReweightLayout}: \code{layout\_weight}, \code{sample\_bad\_bound} & Lemma~\ref{lem:flatten} & Measure-preserving flattening from block layout to words. \\
+\code{ReweightWords}: \code{raw\_bad\_probability}, \code{bad\_mass\_of\_bound} & Lemma~\ref{lem:flatten} & Exact product-measure failure bound over i.i.d.\ samples. \\
+\code{ReweightFinal.solution} / \code{BR.solution} & Theorem~\ref{thm:cr25-main} & Master proof of \code{LearnCertificateReweighting}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{blum2025colt}
+A.~Blum et al., \emph{Certified Test-Time Learning and Disagreement Reweightings (Definition 6.2 and Open Question 6.5)}, Proceedings of the 38th Conference on Learning Theory (COLT 2025), PMLR vol.~291, arXiv:2504.08377, November 2025. \url{https://arxiv.org/pdf/2504.08377} \; \url{https://proceedings.mlr.press/v291/blum25a.html}
+\end{thebibliography}
+
+\end{document}

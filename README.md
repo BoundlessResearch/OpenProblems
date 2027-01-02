@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 451"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 462"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 452"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 464"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,13 +42,13 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,414 problems · 3,310 Lean 4 stated (51.6%) · 451 merged proofs · 462 preprints · 1,414 curated bundles · 704 `.lean` modules
+**Overall:** 6,414 problems · 3,310 Lean 4 stated (51.6%) · 452 merged proofs · 464 preprints · 1,414 curated bundles · 704 `.lean` modules
 
-**Status breakdown:** 5,764 open · 112 partial · 155 claimed · 46 known · 210 solved · 123 refuted · 4 retired
+**Status breakdown:** 5,763 open · 112 partial · 155 claimed · 46 known · 211 solved · 123 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 312 | 271 | 164 | `█████░░░░░` 52.6% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 312 | 270 | 164 | `█████░░░░░` 52.6% |
 | `cs.B` Computer Networks | Computer Science | 3 | 252 | 229 | 141 | `██████░░░░` 56.0% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 525 | 498 | 219 | `████░░░░░░` 41.7% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 474 | 445 | 266 | `██████░░░░` 56.1% |
@@ -110,12 +110,13 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**451 community-verified proof(s) merged** · **210** solved · **112** partial · **123** refuted · **462** PDF preprint(s)
+**452 community-verified proof(s) merged** · **211** solved · **112** partial · **123** refuted · **464** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-H-CR-0032`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0032) | Can the expected regret against the best robust classifier be bounded by O(sqrt((L_U+1) T)), e… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0032/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53301303874) |
-| [`CS-H-CR-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0025) | Can labeled samples alone identify a reweighting with near-optimal disagreement guarantees for… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0025/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53300919385) |
+| [`CS-A-SYS-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0047) | Optimal Experimental Design and Sample Complexity for Multi-Budget Mixed-Precision Allocation… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0047/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53307999918) |
+| [`CS-H-CR-0032`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0032) | Can the expected regret against the best robust classifier be bounded by O(sqrt((L_U+1) T)), e… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0032/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53301303874) · [PDF](preprints/CS-H-CR-0032-Optimal-Square-Root-Regret-Without-Logarithmic-Overhead-Agnostic-Robust-Online-Learning-January-2-2027/article.pdf) |
+| [`CS-H-CR-0025`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0025) | Can labeled samples alone identify a reweighting with near-optimal disagreement guarantees for… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0025/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53300919385) · [PDF](preprints/CS-H-CR-0025-Certifying-Test-Time-Labels-Labeled-Sample-Only-Distribution-Reweighting-January-2-2027/article.pdf) |
 | [`CS-H-CR-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0043) | Does a specified two-channel, 3×3 orthogonality-penalty problem have a positive-loss local min… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0043/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299883579) |
 | [`CS-H-CR-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0042) | For arbitrary three-class Borel data on that torus, does finite robust cross-entropy attain it… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299029493) · [PDF](preprints/CS-H-CR-0042-Existence-Borel-Attainment-Finite-Robust-Cross-Entropy-Minimizers-Three-Class-Flat-Two-Torus-January-2-2027/article.pdf) |
 | [`CS-F-CPLX-0387`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0387) | Does the Smarandache primitive number $S_2(k)$ equal the maximum full-clause count $FCH(k)$ of… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0387/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299043752) · [PDF](preprints/CS-F-CPLX-0387-Equality-Smarandache-Primitive-Number-Maximum-Full-Clause-Count-Unsatisfiable-Hitting-Clause-Sets-January-2-2027/article.pdf) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-CR-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0039) | Do interval classifiers attain the population-optimal Euclidean robust risk for three collinea… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0039/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298180971) |
 | [`CS-C-PRIV-0170`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0170) | Is there a pure $\varepsilon$-DP continual histogram algorithm with decoupled $\tilde O(d+\log… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0170/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53297659241) |
 | [`MATH-CO-COMB-0180`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0180) | Do infinitely many connected graphs satisfy $\chi_{la}(G[H])=\chi_{la}(G)\chi_{la}(H)=\chi(G)\… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0180/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53297012409) |
-| [`CS-J-MECH-0168`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0168) | Nash-Solvability of Finite n-Person Deterministic Graphical Games on Bidirected Digraphs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0168/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755) · [PDF](preprints/CS-J-MECH-0168-Nash-Solvability-Finite-n-Person-Deterministic-Graphical-Games-Bidirected-Digraphs-January-2-2027/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
