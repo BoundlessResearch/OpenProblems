@@ -1,5 +1,7 @@
 # Impossibility of Exact Reproduction of Spectrally Constrained Three-Piece Spline Networks by Spectrally Constrained GroupSort2 Networks on the Unit Cube
 
+**DOI:** [10.5281/zenodo.25902928](https://doi.org/10.5281/zenodo.25902928)
+
 - **Problem ID:** `CS-H-CR-0037` (`whole`)
 - **Status:** `refuted`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CR-0037 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298895359}
+  note        = {OpenProblems technical report for CS-H-CR-0037 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298895359},
+  doi = {10.5281/zenodo.25902928},
+  url = {https://doi.org/10.5281/zenodo.25902928}
 }
 ```

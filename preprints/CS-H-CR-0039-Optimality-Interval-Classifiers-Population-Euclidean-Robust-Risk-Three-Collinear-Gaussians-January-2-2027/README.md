@@ -1,5 +1,7 @@
 # Optimality of Interval Classifiers for Population Euclidean Robust Risk Across Three Collinear Gaussian Classes
 
+**DOI:** [10.5281/zenodo.25902935](https://doi.org/10.5281/zenodo.25902935)
+
 - **Problem ID:** `CS-H-CR-0039` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CR-0039 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298180971}
+  note        = {OpenProblems technical report for CS-H-CR-0039 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298180971},
+  doi = {10.5281/zenodo.25902935},
+  url = {https://doi.org/10.5281/zenodo.25902935}
 }
 ```
