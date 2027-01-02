@@ -1,5 +1,7 @@
 # Optimal Cache-Line Granularity Scheduling and Bandwidth-Latency Trade-Offs for Compute Express Link Disaggregated Sparse Attention Key-Value Caches
 
+**DOI:** [10.5281/zenodo.25896261](https://doi.org/10.5281/zenodo.25896261)
+
 - **Problem ID:** `CS-A-SYS-0046` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-SYS-0046 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53227203635}
+  note        = {OpenProblems technical report for CS-A-SYS-0046 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53227203635},
+  doi = {10.5281/zenodo.25896261},
+  url = {https://doi.org/10.5281/zenodo.25896261}
 }
 ```

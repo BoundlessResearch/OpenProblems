@@ -1,5 +1,7 @@
 # Optimal Admission Backpressure and Context-Lease Scheduling to Eliminate Eviction-Resync Thrashing in Append-Only Large Language Model Agent Serving
 
+**DOI:** [10.5281/zenodo.25896253](https://doi.org/10.5281/zenodo.25896253)
+
 - **Problem ID:** `CS-A-SYS-0045` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-SYS-0045 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232143484}
+  note        = {OpenProblems technical report for CS-A-SYS-0045 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232143484},
+  doi = {10.5281/zenodo.25896253},
+  url = {https://doi.org/10.5281/zenodo.25896253}
 }
 ```
