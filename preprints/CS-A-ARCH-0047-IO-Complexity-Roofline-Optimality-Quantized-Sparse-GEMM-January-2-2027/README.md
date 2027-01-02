@@ -1,5 +1,7 @@
 # Exact Input-Output Complexity and Roofline Optimality Bounds for Batched Mixed-Precision Weight-Quantized and Two-to-Four Sparse Graphics Processing Unit General Matrix Multiplication Kernels
 
+**DOI:** [10.5281/zenodo.25888046](https://doi.org/10.5281/zenodo.25888046)
+
 - **Problem ID:** `CS-A-ARCH-0047` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-ARCH-0047 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214176881}
+  note        = {OpenProblems technical report for CS-A-ARCH-0047 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214176881},
+  doi = {10.5281/zenodo.25888046},
+  url = {https://doi.org/10.5281/zenodo.25888046}
 }
 ```

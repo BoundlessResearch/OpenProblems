@@ -1,5 +1,7 @@
 # Optimal Multi-Bank Weight-Layout and Mode-Reassignment Scheduling for Shape-Adaptive Output-Stationary Systolic Arrays Under Bank Conflicts and Routing-Frequency Penalties
 
+**DOI:** [10.5281/zenodo.25888040](https://doi.org/10.5281/zenodo.25888040)
+
 - **Problem ID:** `CS-A-ARCH-0046` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-ARCH-0046 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214357576}
+  note        = {OpenProblems technical report for CS-A-ARCH-0046 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214357576},
+  doi = {10.5281/zenodo.25888040},
+  url = {https://doi.org/10.5281/zenodo.25888040}
 }
 ```
