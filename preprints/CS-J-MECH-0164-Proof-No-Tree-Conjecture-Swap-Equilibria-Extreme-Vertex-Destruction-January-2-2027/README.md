@@ -1,5 +1,7 @@
 # Proof of the No-Tree Conjecture for Swap Equilibria under Extreme Vertex Destruction
 
+**DOI:** [10.5281/zenodo.25891569](https://doi.org/10.5281/zenodo.25891569)
+
 - **Problem ID:** `CS-J-MECH-0164` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-J-MECH-0164 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314}
+  note        = {OpenProblems technical report for CS-J-MECH-0164 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314},
+  doi = {10.5281/zenodo.25891569},
+  url = {https://doi.org/10.5281/zenodo.25891569}
 }
 ```
