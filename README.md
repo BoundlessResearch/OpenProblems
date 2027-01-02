@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 452"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 468"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 470"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,422 problems · 3,317 Lean 4 stated (51.7%) · 452 merged proofs · 468 preprints · 1,422 curated bundles · 711 `.lean` modules
+**Overall:** 6,422 problems · 3,317 Lean 4 stated (51.7%) · 452 merged proofs · 470 preprints · 1,422 curated bundles · 711 `.lean` modules
 
 **Status breakdown:** 5,771 open · 112 partial · 155 claimed · 46 known · 211 solved · 123 refuted · 4 retired
 
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**452 community-verified proof(s) merged** · **211** solved · **112** partial · **123** refuted · **468** PDF preprint(s)
+**452 community-verified proof(s) merged** · **211** solved · **112** partial · **123** refuted · **470** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -122,8 +122,8 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-F-CPLX-0387`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0387) | Does the Smarandache primitive number $S_2(k)$ equal the maximum full-clause count $FCH(k)$ of… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0387/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299043752) · [PDF](preprints/CS-F-CPLX-0387-Equality-Smarandache-Primitive-Number-Maximum-Full-Clause-Count-Unsatisfiable-Hitting-Clause-Sets-January-2-2027/article.pdf) |
 | [`CS-H-CR-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0037) | Can a spectrally constrained GroupSort2 network exactly reproduce a spectrally constrained thr… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0037/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298895359) · [PDF](preprints/CS-H-CR-0037-Impossibility-Exact-Reproduction-Three-Piece-Spline-By-Spectral-GroupSort2-January-2-2027/article.pdf) |
 | [`CS-H-CR-0039`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0039) | Do interval classifiers attain the population-optimal Euclidean robust risk for three collinea… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0039/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298180971) · [PDF](preprints/CS-H-CR-0039-Optimality-Interval-Classifiers-Population-Euclidean-Robust-Risk-Three-Collinear-Gaussians-January-2-2027/article.pdf) |
-| [`CS-C-PRIV-0170`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0170) | Is there a pure $\varepsilon$-DP continual histogram algorithm with decoupled $\tilde O(d+\log… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0170/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53297659241) |
-| [`MATH-CO-COMB-0180`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0180) | Do infinitely many connected graphs satisfy $\chi_{la}(G[H])=\chi_{la}(G)\chi_{la}(H)=\chi(G)\… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0180/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53297012409) |
+| [`CS-C-PRIV-0170`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0170) | Is there a pure $\varepsilon$-DP continual histogram algorithm with decoupled $\tilde O(d+\log… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0170/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53297659241) · [PDF](preprints/CS-C-PRIV-0170-Impossibility-Decoupled-Additive-Error-Pure-DP-Continual-Histograms-January-2-2027/article.pdf) |
+| [`MATH-CO-COMB-0180`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-CO-COMB-0180) | Do infinitely many connected graphs satisfy $\chi_{la}(G[H])=\chi_{la}(G)\chi_{la}(H)=\chi(G)\… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-CO-COMB-0180/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53297012409) · [PDF](preprints/MATH-CO-COMB-0180-Infinitely-Many-Connected-Graphs-Local-Antimagic-Chromatic-Lexicographic-Product-January-2-2027/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
