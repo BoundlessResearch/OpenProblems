@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 448"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 449"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 460"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,20 +42,20 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,409 problems · 3,306 Lean 4 stated (51.6%) · 448 merged proofs · 460 preprints · 1,409 curated bundles · 699 `.lean` modules
+**Overall:** 6,410 problems · 3,307 Lean 4 stated (51.6%) · 449 merged proofs · 460 preprints · 1,410 curated bundles · 700 `.lean` modules
 
-**Status breakdown:** 5,762 open · 112 partial · 155 claimed · 46 known · 207 solved · 123 refuted · 4 retired
+**Status breakdown:** 5,762 open · 112 partial · 155 claimed · 46 known · 208 solved · 123 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 312 | 271 | 164 | `█████░░░░░` 52.6% |
 | `cs.B` Computer Networks | Computer Science | 3 | 252 | 229 | 141 | `██████░░░░` 56.0% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 525 | 498 | 219 | `████░░░░░░` 41.7% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 472 | 443 | 264 | `██████░░░░` 55.9% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 473 | 444 | 265 | `██████░░░░` 56.0% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 404 | 366 | 154 | `████░░░░░░` 38.1% |
 | `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,121 | 1,958 | 1,154 | `█████░░░░░` 54.4% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 117 | 106 | 49 | `████░░░░░░` 41.9% |
-| `cs.H` Artificial Intelligence | Computer Science | 12 | 674 | 557 | 232 | `███░░░░░░░` 34.4% |
+| `cs.H` Artificial Intelligence | Computer Science | 12 | 674 | 556 | 232 | `███░░░░░░░` 34.4% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 169 | 162 | 37 | `██░░░░░░░░` 21.9% |
 | `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 284 | 208 | 157 | `██████░░░░` 55.3% |
 | `math.NT` Number theory | Mathematics | 2 | 237 | 212 | 202 | `█████████░` 85.2% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**448 community-verified proof(s) merged** · **207** solved · **112** partial · **123** refuted · **460** PDF preprint(s)
+**449 community-verified proof(s) merged** · **208** solved · **112** partial · **123** refuted · **460** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-H-CR-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0043) | Does a specified two-channel, 3×3 orthogonality-penalty problem have a positive-loss local min… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0043/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299883579) |
 | [`CS-H-CR-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0042) | For arbitrary three-class Borel data on that torus, does finite robust cross-entropy attain it… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299029493) |
 | [`CS-F-CPLX-0387`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0387) | Does the Smarandache primitive number $S_2(k)$ equal the maximum full-clause count $FCH(k)$ of… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0387/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299043752) |
 | [`CS-H-CR-0037`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CR-0037) | Can a spectrally constrained GroupSort2 network exactly reproduce a spectrally constrained thr… | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-H-CR-0037/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53298895359) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-J-MECH-0168`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0168) | Nash-Solvability of Finite n-Person Deterministic Graphical Games on Bidirected Digraphs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0168/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755) · [PDF](preprints/CS-J-MECH-0168-Nash-Solvability-Finite-n-Person-Deterministic-Graphical-Games-Bidirected-Digraphs-January-2-2027/article.pdf) |
 | [`CS-F-OPT-0082`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0082) | Asymptotically Tight Leading Coefficient for Inexactly Smooth Convex Minimization | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0082/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287429750) · [PDF](preprints/CS-F-OPT-0082-Asymptotically-Tight-Leading-Coefficient-Inexactly-Smooth-Convex-Minimization-January-2-2027/article.pdf) |
 | [`CS-F-GRPH-0607`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0607) | Thatte's conjecture: is every bijection of unlabelled graphs that preserves all homomorphism c… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0607/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287238977) |
-| [`CS-F-GRPH-0672`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0672) | Size-Independent Fault-Tolerant Reachability Subgraphs FTR(S, S) on P_alpha-Free Undirected Gr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0672/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53286706663) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
