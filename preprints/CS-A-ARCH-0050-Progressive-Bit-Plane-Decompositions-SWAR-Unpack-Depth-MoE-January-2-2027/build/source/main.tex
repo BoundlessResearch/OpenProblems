@@ -1,0 +1,426 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Rate-Distortion-Optimal Progressive Bit-Plane Decompositions and SIMD-Within-a-Register Unpack Depth Lower Bounds for Zero-Overhead Multi-Precision Mixture-of-Experts Tensor-Core Formats}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-ARCH-0050} (\code{whole} track). \textbf{Proof \& Formalization Author:} Bin Huang (\code{@benny108}, ORCID 0009-0003-6759-8393; community-contributed Lean~4 formalization). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0050}, commit \code{c3cea039ed}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53217380897}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact rate-distortion optimality theory, strict permutation superiority over standard IEEE/MXFP4 prefix truncation, and exact SIMD-Within-a-Register (SWAR) instruction-depth lower bounds for progressive bit-plane weight formats in Mixture-of-Experts (MoE) tensor-core accelerators, resolving Boundless Research OpenProblem~\code{CS-A-ARCH-0050}. Motivated by zero-overhead progressive bit-plane decompositions such as MXFP4-BP211 on unified-memory Blackwell MoEs~\cite{mxfp4bp211}, a 4-bit weight alphabet is decomposed into progressive bit-planes (2-bit, 3-bit, and full 4-bit) so that per-request precision scaling can drop trailing bit-planes without duplicating weights in memory. Our 409-line machine-checked Lean~4 proof (\code{BR.solution}, zero custom axioms) resolves all three components of the problem: (1)~\textbf{Progressive Rate-Distortion Gap (\code{Progressive.Gap}):} exact closed-form characterization of optimal balanced (equal-cardinality prefix-bucket) versus unconstrained $k$-level codebooks via the maximum projection gain $G(t) = \max_{y \in \mathrm{tables}(t)} \mathrm{gain}(w, x, x \circ y)$, proving exact normalized MSE $(M - G(t))/M$ and a necessary-and-sufficient zero-gap condition; (2)~\textbf{Strict Superiority of Permuted 4-Bit Nibbles (\code{Nibble.Strict}):} an explicit bijective permutation \code{encode}/\code{decode} on $\mathrm{Fin}\ 16$ with native MXFP4-scaled centroids \code{native2} ($\times 2/3$, exact weighted MSE $29428/9 \approx 3269.78 < 4454016/1075 \approx 4143.27$, a $21.08\%$ reduction) and \code{native3} ($\times 1/2$, exact weighted MSE $977 < 401024/385 \approx 1041.62$, a $6.20\%$ reduction) that \emph{strictly} beats \emph{every} real-valued centroid assignment on raw unpermuted 2-bit and 3-bit prefixes simultaneously; and (3)~\textbf{Exact Spill-Free 32-Bit SWAR Unpack Depth (\code{Packed32.Exact}):} a complete finite-state soundness-and-tightness theorem (\code{SpillFree.tight}) for 32-bit \code{LOP3}/shift/byte-permute register programs, paired with a sub-domain projection lemma (\code{Packed32.projected}) and a sharp lower bound proving that \emph{at least 2 SWAR instructions} are strictly required to map a single-bit prefix difference onto two distinct output bit positions (such as the MXFP4 native codewords $11 = 1011_2$ vs.\ $14 = 1110_2$).
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Mixture-of-Experts (MoE) large language models store hundreds of billions of expert weights in high-bandwidth or unified memory while activating only a sparse subset of experts per token. When serving heterogeneous requests with varying accuracy budgets or latency SLAs, maintaining separate 2-bit, 3-bit, and 4-bit copies of every expert multiplies memory footprint by $2\text{--}3\times$ and degrades cache locality across unified-memory architectures. Progressive bit-plane decomposition---exemplified by MXFP4-BP211 on Blackwell GPUs~\cite{mxfp4bp211}---stores each 4-bit weight exactly once across bit-planes $(b_3, b_2, b_1, b_0)$ so that fetching only the top 2 bits ($b_3 b_2$) yields a 2-bit quantized model at $50\%$ memory bandwidth, fetching 3 bits ($b_3 b_2 b_1$) yields a 3-bit model at $75\%$ bandwidth, and fetching all 4 bits recovers exact lossless MXFP4~\cite{ocp2023}.
+
+Three fundamental mathematical and microarchitectural questions govern zero-overhead progressive bit-plane formats in \code{CS-A-ARCH-0050}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Balanced vs.\ unconstrained progressive codebooks (\code{Progressive.Gap}):} Because lossless 4-bit recovery requires every 2-bit prefix to hold exactly $d = 4$ (and every 3-bit prefix to hold $d = 2$) full-precision codewords, progressive bit-plane truncation restricts prefix partitions to \emph{balanced} equal-sized buckets, whereas an unconstrained quantizer may group codewords unevenly. What is the exact minimum normalized distortion under balanced vs.\ unconstrained tables with positive scale factor $a > 0$, and when does the balancedness penalty vanish?
+  \item \textbf{Can a single lossless 4-bit nibble permutation strictly beat standard MXFP4 prefix truncation at \emph{both} 2-bit and 3-bit levels simultaneously (\code{Nibble.Strict})?} On the canonical 16-level symmetric FP4/E2M1 alphabet $\{0, \pm 1, \pm 2, \pm 3, \pm 4, \pm 6, \pm 8, \pm 12\}$ weighted by realistic empirical MoE frequencies, naive truncation of the top 2 or 3 bits wastes a full bucket slot on duplicate $+0/-0$ representations and misaligns tail magnitudes. Can a single bijective relabeling $\pi : \mathrm{Fin}\ 16 \to \mathrm{Fin}\ 16$, using only \emph{native} scaled E2M1 centroids (requiring zero extra lookup-table SRAM), strictly beat even the \emph{unconstrained real-valued optimal centroids} of the raw unpermuted prefixes at both 2-bit and 3-bit precisions?
+  \item \textbf{Exact SWAR unpack instruction depth (\code{Packed32.Exact}):} Once weights are permuted into bit-planes, GPU warp kernels must unpack them back into native 4-bit MXFP4 nibbles inside 32-bit registers using spill-free SWAR instructions---3-input bitwise logic (\code{LOP3}), bit-shifts (\code{SHL}/\code{SHR}), and byte permutations (\code{PRMT})~\cite{warren2012}. What exact certificate characterizes minimum spill-free SWAR instruction count, how do lower bounds lift from small witness domains to full 32-bit register spaces, and why is depth $\ge 2$ unavoidable for unpacking native codewords like $11$ vs.\ $14$ from a single differing bit?
+\end{enumerate}
+
+\section{Formal Setting, Notation, and Three-Part Main Theorem}
+
+We adopt the exact Lean~4 formalization in \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0050}. Table~\ref{tab:arch50-notation} summarizes every symbol and its Lean~4 counterpart.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_A\_ARCH\_0050}.}
+\label{tab:arch50-notation}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Lean~4 Identifier & Mathematical Definition and Hardware Role \\
+\midrule
+$\mathrm{mass}(w, y)$ & \code{Progressive.mass w y} & $\sum_i w_i y_i^2$, weighted second moment \\
+$\mathrm{cross}(w, x, y)$ & \code{Progressive.cross w x y} & $\sum_i w_i x_i y_i$, weighted inner product \\
+$\mathrm{loss}(w, x, y, a)$ & \code{Progressive.loss w x y a} & $\sum_i w_i (x_i - a y_i)^2$, scaled distortion \\
+$\mathrm{Label}(k, d)$ & \code{Label k d} & $\mathrm{Fin}\ k \times \mathrm{Fin}\ d$, alphabet of $k d$ codewords \\
+$\mathrm{tables}(t, k, d)$ & \code{tables t k d} & Maps $y = g \circ f$; if $t = \mathrm{true}$, $f(i) = (e(i))_1$ for a perm $e$ \\
+$\mathrm{gain}(w, x, y)$ & \code{gain w x y} & $\mathbf{1}[\mathrm{cross}(w,x,y) > 0]\cdot \mathrm{cross}(w,x,y)^2 / \mathrm{mass}(w, y)$ \\
+$\mathrm{Nibble.loss}(y)$ & \code{Nibble.loss y} & Weighted MSE on 16-level E2M1 alphabet \\
+$\mathrm{native}(x)$ & \code{Nibble.native x} & $x \in \{0, \pm 1, \pm 2, \pm 3, \pm 4, \pm 6, \pm 8, \pm 12\}$ \\
+$\mathrm{lower}, \mathrm{hit}$ & \code{SpillFree.lower}, \code{hit} & 1-Lipschitz potential lower bound vs.\ $k$-step reachability \\
+$\mathrm{Op}(r), \mathrm{Cmd}(r)$ & \code{Packed32.Op}, \code{Cmd} & 32-bit \code{LOP3}, shift, or byte-permute writing register $c_1$ \\
+$\mathrm{quiet}(v)$ & \code{Packed32.quiet v} & $\forall a, i \neq 0,\, v(\mathrm{false}, a, i) = v(\mathrm{true}, a, i)$ \\
+$\mathrm{nativeTest}(b)$ & \code{Packed32.nativeTest b} & Bit pattern of $14 = 1110_2$ ($b=\mathrm{true}$) vs.\ $11 = 1011_2$ ($b=\mathrm{false}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Balanced Progressive Tables, E2M1 Nibble Loss, and 32-Bit SWAR Machine]
+\begin{enumerate}[leftmargin=2em]
+  \item In \code{Progressive}, a reconstruction table $y : \mathrm{Label}(k, d) \to \mathrm{Label}(k, d)$ factors as $y = g \circ f$ through $k$ buckets ($\mathrm{Fin}\ k$). It is \emph{balanced} ($t = \mathrm{true}$) if $f(i) = (e(i))_1$ for some bijection $e \in \mathrm{Perm}(\mathrm{Label}(k, d))$ (so every bucket has exact cardinality $d$). We write $\mathrm{optimum}(w, x, t, v)$ if $v = \min_{y \in \mathrm{tables}(t),\, a > 0} \mathrm{loss}(w, x, x \circ y, a) / \mathrm{mass}(w, x)$ is attained.
+  \item In \code{Nibble}, the 16-level E2M1 alphabet assigns empirical MoE weights $(512, 384, 288, 192, 128, 64, 32, 1)$ symmetrically to magnitudes $(0, 1, 2, 3, 4, 6, 8, 12)$ (indices $0\dots 7$ non-negative, indices $8\dots 15$ non-positive with $8 \mapsto 0$, $9 \mapsto -1, \dots, 15 \mapsto -12$).
+  \item In \code{Packed32}, a state $v : X \to \mathrm{Reg}\ r$ tracks $r$ 32-bit registers across an input batch $X$. Each instruction $\mathrm{Cmd}(r)$ overwrites one destination register $c_1 \in \mathrm{Fin}\ r$ with either (i)~a bitwise 3-input Boolean function $\mathrm{LOP3}(a, b, c, f)$ on registers/immediates, (ii)~a logical left or right shift by $k \in \mathrm{Fin}\ 32$, or (iii)~a byte-granularity permutation $\mathrm{PRMT}(a, b, \mathrm{sel})$ selecting 4 bytes from 8 source bytes.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:arch50-main}
+All three parts hold simultaneously:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{\code{Progressive.Gap}:} For all $k, d$, non-negative weights $w \ge 0$, $x$ with $\mathrm{mass}(w, x) > 0$ and $\exists i,\, x_i = 0$: $\mathrm{tables}(t, k, d)$ is nonempty for both $t \in \{\mathrm{false}, \mathrm{true}\}$, $v^*(t) := (\mathrm{mass}(w, x) - G(t))/\mathrm{mass}(w, x)$ satisfies $\mathrm{optimum}(w, x, t, v^*(t))$, the balancedness gap $(G(\mathrm{false}) - G(\mathrm{true}))/\mathrm{mass}(w, x) \ge 0$, and the gap vanishes iff some balanced table $y \in \mathrm{tables}(\mathrm{true}, k, d)$ attains $G(\mathrm{false})$.
+  \item \textbf{\code{Nibble.Strict}:} There exist inverse bijections $\mathrm{enc}, \mathrm{dec}$ on $\mathrm{Fin}\ 16$ and native-valued centroids $u : \mathrm{Fin}\ 4 \to \mathrm{native}$, $v : \mathrm{Fin}\ 8 \to \mathrm{native}$ such that for \emph{every} real-valued centroid map $r : \N \to \R$,
+  \[
+    \mathrm{loss}\!\left(i \mapsto \tfrac{2}{3}\,u(\lfloor \mathrm{enc}(i)/4 \rfloor)\right) \;<\; \mathrm{loss}\!\left(i \mapsto r(\lfloor i/4 \rfloor)\right)
+    \quad\text{and}\quad
+    \mathrm{loss}\!\left(i \mapsto \tfrac{1}{2}\,v(\lfloor \mathrm{enc}(i)/2 \rfloor)\right) \;<\; \mathrm{loss}\!\left(i \mapsto r(\lfloor i/2 \rfloor)\right).
+  \]
+  \item \textbf{\code{Packed32.Exact}:} (a)~For every finite input set $X$, register count $r$, initial state $v$, and target $y$, every potential lower bound $k$ obeys $k \le j$ for every $j$-step program (\code{sound}), and either there exists an exact optimal length $k < |X \to \mathrm{Reg}\ r|$ witnessed simultaneously by \code{hit} and \code{lower}, or there exists a step-closed invariant set $U \ni v$ containing no goal state (\code{exactCount}). (b)~For every quiet input pair $v : \mathrm{Bool} \to \mathrm{Reg}\ r$ (differing at most in bit $0$) and any target $y$ matching $\mathrm{nativeTest}$ on bits $0\dots 3$, every valid SWAR program has length $j \ge 2$ (\code{prefixWitness}).
+\end{enumerate}
+\end{theorem}
+
+\section{Detailed Proof of Part 1: Optimal Scaling and Rate-Distortion Gap (\code{Progressive.Gap})}
+
+\subsection{Quadratic Scaling Projection and Zero-Gap Characterization}
+
+\begin{lemma}[Quadratic Scaling Expansion and Positive-Gain Projection (\code{expand}, \code{positiveMass}, \code{minimize}, \code{atRatio}, \code{floorLoss})]\label{lem:prog}
+Assume $w_i \ge 0$ for all $i$. For every $x, y : \iota \to \R$ and $a > 0$:
+\begin{enumerate}[leftmargin=2em]
+  \item $\mathrm{loss}(w, x, y, a) = \mathrm{mass}(w, x) + a^2\,\mathrm{mass}(w, y) - 2a\,\mathrm{cross}(w, x, y)$.
+  \item If $\mathrm{cross}(w, x, y) > 0$, then $\mathrm{mass}(w, y) > 0$, and the unique positive minimizer $a^* := \mathrm{cross}(w, x, y)/\mathrm{mass}(w, y) > 0$ achieves $\mathrm{loss}(w, x, y, a^*) = \mathrm{mass}(w, x) - \mathrm{gain}(w, x, y)$.
+  \item If $\mathrm{cross}(w, x, y) \le 0$, then $\mathrm{loss}(w, x, y, a) \ge \mathrm{mass}(w, x) = \mathrm{loss}(w, x, 0, 1)$ for all $a > 0$.
+  \item In all cases, $\mathrm{mass}(w, x) - \mathrm{gain}(w, x, y) \le \mathrm{loss}(w, x, y, a)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) expands $(x_i - a y_i)^2 = x_i^2 + a^2 y_i^2 - 2a x_i y_i$ termwise. For~(2), if $\mathrm{mass}(w, y) \le 0$, then since each $w_i y_i^2 \ge 0$, we must have $w_i y_i^2 = 0$ for every $i$. If $w_i = 0$ then $w_i x_i y_i = 0$; if $w_i > 0$ then $y_i^2 = 0 \implies y_i = 0 \implies w_i x_i y_i = 0$. Summing over $i$ forces $\mathrm{cross}(w, x, y) = 0$, contradicting $\mathrm{cross}(w, x, y) > 0$. Completing the square in~(1) yields
+\[
+  \mathrm{loss}(w, x, y, a) - \mathrm{loss}(w, x, y, a^*) \;=\; (a - a^*)^2\,\mathrm{mass}(w, y) \;\ge\; 0,
+\]
+and substituting $a^* = \mathrm{cross}(w, x, y)/\mathrm{mass}(w, y)$ gives $\mathrm{mass}(w, x) - \mathrm{cross}(w, x, y)^2 / \mathrm{mass}(w, y) = \mathrm{mass}(w, x) - \mathrm{gain}(w, x, y)$. For~(3), when $\mathrm{cross}(w, x, y) \le 0$ and $a > 0$, both $a^2\,\mathrm{mass}(w, y) \ge 0$ and $-2a\,\mathrm{cross}(w, x, y) \ge 0$, so $\mathrm{loss}(w, x, y, a) \ge \mathrm{mass}(w, x)$ while $\mathrm{gain}(w, x, y) = 0$. Part~(4) combines (2) and (3).
+\end{proof}
+
+\begin{proof}[Proof of \code{Progressive.Gap} (\code{gapAnswer})]
+Let $i_0$ be an index with $x_{i_0} = 0$. The constant map $y_0(\cdot) \equiv i_0$ factors as $g \circ \mathrm{Prod.fst}$ with $g(\cdot) \equiv i_0$, which is balanced via the identity permutation $e = \mathrm{id}$, proving $\mathrm{tables}(t, k, d)$ is nonempty for both $t \in \{\mathrm{false}, \mathrm{true}\}$. Because every balanced table is also unconstrained ($\mathrm{tables}(\mathrm{true}) \subseteq \mathrm{tables}(\mathrm{false})$), the maximum gain over finite tables satisfies $G(\mathrm{true}) \le G(\mathrm{false})$, hence $(G(\mathrm{false}) - G(\mathrm{true}))/\mathrm{mass}(w, x) \ge 0$.
+
+For optimality at fixed $t$, \cref{lem:prog}(4) yields $\mathrm{loss}(w, x, x \circ y, a)/\mathrm{mass}(w, x) \ge (\mathrm{mass}(w, x) - G(t))/\mathrm{mass}(w, x)$ for all $y \in \mathrm{tables}(t)$ and $a > 0$. Conversely, let $y^* \in \mathrm{tables}(t)$ attain $G(t)$ (via \code{Finset.exists\_mem\_eq\_sup'}). If $\mathrm{cross}(w, x, x \circ y^*) > 0$, then $a^* = \mathrm{cross}/\mathrm{mass} > 0$ attains the exact lower bound by \cref{lem:prog}(2). If $\mathrm{cross}(w, x, x \circ y^*) \le 0$, then $G(t) = 0$ and the zero-mapping table $y_0 \in \mathrm{tables}(t)$ with $a = 1$ attains $\mathrm{loss}(w, x, 0, 1)/\mathrm{mass}(w, x) = 1 = (\mathrm{mass}(w, x) - 0)/\mathrm{mass}(w, x)$. Notice why the hypothesis $\exists i,\, x_i = 0$ is structurally essential: without a zero codeword in the alphabet, a table with non-positive correlation could only approach $\mathrm{mass}(w, x)$ in the limit $a \to 0^+$, never attaining the infimum at any strictly positive $a > 0$! Finally, since $\mathrm{mass}(w, x) > 0$, $(G(\mathrm{false}) - G(\mathrm{true}))/\mathrm{mass}(w, x) = 0 \iff G(\mathrm{true}) = G(\mathrm{false}) \iff \exists y \in \mathrm{tables}(\mathrm{true}),\, \mathrm{gain}(w, x, x \circ y) = G(\mathrm{false})$.
+\end{proof}
+
+\subsection{Worked Numerical Example: Strictly Positive Balancedness Gap}
+
+\begin{example}[Asymmetric Heavy-Tail Distribution with $k = 2, d = 2$]\label{ex:prog-gap}
+Consider a 4-codeword alphabet $\mathrm{Label}(2, 2)$ ordered as indices $0, 1, 2, 3$ with values $x = (0, 1, 2, 10)$ and empirical weights $w = (10, 10, 10, 1)$ (modeling a dense core near zero plus a rare outlier at $10$). The weighted second moment is
+\[
+  M \;=\; \mathrm{mass}(w, x) \;=\; 10\cdot 0^2 + 10\cdot 1^2 + 10\cdot 2^2 + 1\cdot 10^2 \;=\; 150.
+\]
+Exhaustively evaluating all $2^4 \times 4^2 = 256$ tables $y = g \circ f$ via \cref{lem:prog}:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Optimal unconstrained table ($t = \mathrm{false}$):} Assign the three small values $\{0, 1, 2\}$ to bucket $0$ with native representative $x_{g(0)} = 1$, and isolate the outlier $\{10\}$ in bucket $1$ with representative $x_{g(1)} = 10$ (bucket sizes $3$ and $1$). This yields $x \circ y = (1, 1, 1, 10)$, so
+  \[
+    \mathrm{cross} \;=\; 10(0\cdot 1) + 10(1\cdot 1) + 10(2\cdot 1) + 1(10\cdot 10) \;=\; 130, \qquad
+    \mathrm{mass} \;=\; 10 + 10 + 10 + 100 \;=\; 130.
+  \]
+  Hence $a^* = 130/130 = 1$, $G(\mathrm{false}) = 130^2/130 = 130$, and optimal normalized MSE is
+  \[
+    v^*(\mathrm{false}) \;=\; \frac{150 - 130}{150} \;=\; \frac{2}{15} \;\approx\; 0.1333.
+  \]
+  \item \textbf{Optimal balanced table ($t = \mathrm{true}$):} Because each bucket must contain exactly $d = 2$ codewords, the outlier $10$ must share its bucket with at least one core value. The optimal balanced partition groups $\{0, 1\}$ into bucket $0$ (representative $x_{g(0)} = 2$) and $\{2, 10\}$ into bucket $1$ (representative $x_{g(1)} = 10$), giving $x \circ y = (2, 2, 10, 10)$,
+  \[
+    \mathrm{cross} \;=\; 10(0) + 10(2) + 10(20) + 1(100) \;=\; 320, \qquad
+    \mathrm{mass} \;=\; 40 + 40 + 1000 + 100 \;=\; 1180.
+  \]
+  The optimal positive scale is $a^* = 320/1180 = 16/59$, achieving $G(\mathrm{true}) = 320^2/1180 = 5120/59 \approx 86.78$, and normalized MSE
+  \[
+    v^*(\mathrm{true}) \;=\; \frac{150 - 5120/59}{150} \;=\; \frac{373}{885} \;\approx\; 0.4215.
+  \]
+  \item \textbf{Exact balancedness gap:} The structural penalty of enforcing equal-cardinality bit-plane buckets is strictly positive:
+  \[
+    \frac{G(\mathrm{false}) - G(\mathrm{true})}{M} \;=\; \frac{130 - 5120/59}{150} \;=\; \frac{17}{59} \;\approx\; 0.2881 \;>\; 0.
+  \]
+  Conversely, on any symmetric distribution where the unconstrained optimal partition already splits codewords into equal-sized buckets (e.g., $x = (-2, -1, 1, 2)$ with symmetric weights and $k=2, d=2$, where $\{-2,-1\}$ and $\{1,2\}$ have size $2$ each), $G(\mathrm{true}) = G(\mathrm{false})$ and the gap vanishes identically.
+\end{itemize}
+\end{example}
+
+\section{Detailed Proof of Part 2: Strict Superiority of Permuted E2M1 Nibbles (\code{Nibble.Strict})}
+
+\subsection{Explicit Bijection and Progressive Bucket Layout}
+
+We construct the explicit bijective 4-bit permutation $\mathrm{encode} : \mathrm{Fin}\ 16 \to \mathrm{Fin}\ 16$ (with exact inverse $\mathrm{decode}$ verified by \code{decide}) and native E2M1 centroids $\mathrm{native2} = (1, 6, -3, -8)$ (scaled by $2/3$) and $\mathrm{native3} = (0, 3, 6, 12, -2, -4, -8, -12)$ (scaled by $1/2$). Table~\ref{tab:arch50-perm} displays the complete 16-entry bijection, its 2-bit and 3-bit progressive buckets, and the exact reconstructed values.
+
+\begin{table}[ht]
+\centering
+\caption{Complete lossless 4-bit nibble permutation \code{encode} and progressive 2-bit / 3-bit reconstructions in \code{Nibble.Strict}.}
+\label{tab:arch50-perm}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+Raw $i$ & E2M1 $x_i$ & Weight $w_i$ & $\mathrm{encode}(i)$ & 2-Bit Bucket & $\frac{2}{3}\mathrm{native2}$ & 3-Bit Bucket & $\frac{1}{2}\mathrm{native3}$ \\
+\midrule
+$0$  & $0$   & $512$ & $0$  & $0$ & $+2/3$  & $0$ & $0$   \\
+$8$  & $0$   & $512$ & $1$  & $0$ & $+2/3$  & $0$ & $0$   \\
+$1$  & $+1$  & $384$ & $2$  & $0$ & $+2/3$  & $1$ & $+3/2$ \\
+$2$  & $+2$  & $288$ & $3$  & $0$ & $+2/3$  & $1$ & $+3/2$ \\
+$3$  & $+3$  & $192$ & $4$  & $1$ & $+4$    & $2$ & $+3$  \\
+$4$  & $+4$  & $128$ & $5$  & $1$ & $+4$    & $2$ & $+3$  \\
+$5$  & $+6$  & $64$  & $6$  & $1$ & $+4$    & $3$ & $+6$  \\
+$6$  & $+8$  & $32$  & $7$  & $1$ & $+4$    & $3$ & $+6$  \\
+$7$  & $+12$ & $1$   & $8$  & $2$ & $-2$    & $4$ & $-1$  \\
+$9$  & $-1$  & $384$ & $9$  & $2$ & $-2$    & $4$ & $-1$  \\
+$10$ & $-2$  & $288$ & $10$ & $2$ & $-2$    & $5$ & $-2$  \\
+$11$ & $-3$  & $192$ & $11$ & $2$ & $-2$    & $5$ & $-2$  \\
+$12$ & $-4$  & $128$ & $12$ & $3$ & $-16/3$ & $6$ & $-4$  \\
+$15$ & $-12$ & $1$   & $13$ & $3$ & $-16/3$ & $6$ & $-4$  \\
+$13$ & $-6$  & $64$  & $14$ & $3$ & $-16/3$ & $7$ & $-6$  \\
+$14$ & $-8$  & $32$  & $15$ & $3$ & $-16/3$ & $7$ & $-6$  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Exact Bucket-by-Bucket Sum-of-Squares Separation (\code{better2}, \code{better3})}
+
+\begin{proposition}[Sum-of-Squares Separation Against Unconstrained Real Centroids (\code{better2}, \code{better3})]\label{prop:nibble}
+For every real-valued function $r : \N \to \R$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{2-bit prefix level (\code{better2}):} For any raw 2-bit bucket $B_b = \{4b, 4b+1, 4b+2, 4b+3\}$, completing the square around the exact weighted mean $r^*_b = (\sum_{i \in B_b} w_i x_i) / (\sum_{i \in B_b} w_i)$ yields the identity
+  \[
+    \mathrm{loss}\!\left(r(\lfloor \cdot/4 \rfloor)\right)
+    \;=\; \frac{4454016}{1075} + 1376\!\left(r(0) - \frac{48}{43}\right)^{\!2} + 225\!\left(r(1) - \frac{388}{75}\right)^{\!2} + 1376\!\left(r(2) + \frac{48}{43}\right)^{\!2} + 225\!\left(r(3) + \frac{388}{75}\right)^{\!2},
+  \]
+  whose global infimum over all $r : \N \to \R$ is $\frac{4454016}{1075} \approx 4143.2707$. In contrast, our permuted native 2-bit scheme achieves exact weighted MSE
+  \[
+    \mathrm{loss}\!\left(\tfrac{2}{3}\mathrm{native2}(\lfloor \mathrm{enc}(\cdot)/4 \rfloor)\right) \;=\; \frac{29428}{9} \;\approx\; 3269.7778 \;<\; \frac{4454016}{1075}
+  \]
+  ---a strict **$21.08\%$ weighted MSE reduction** ($873.49$ absolute reduction) while using only native E2M1 centroids!
+  \item \textbf{3-bit prefix level (\code{better3}):} Completing the square across the 8 raw 3-bit pairs $\{2b, 2b+1\}$ around their exact means $\pm \frac{3}{7}, \pm \frac{12}{5}, \pm \frac{14}{3}, \pm \frac{268}{33}$ gives
+  \[
+    \mathrm{loss}\!\left(r(\lfloor \cdot/2 \rfloor)\right) \;\ge\; \frac{401024}{385} \;\approx\; 1041.6208,
+  \]
+  whereas our permuted native 3-bit scheme achieves exact integer weighted MSE
+  \[
+    \mathrm{loss}\!\left(\tfrac{1}{2}\mathrm{native3}(\lfloor \mathrm{enc}(\cdot)/2 \rfloor)\right) \;=\; 977 \;<\; \frac{401024}{385}
+  \]
+  ---a strict **$6.20\%$ weighted MSE reduction** ($64.62$ absolute reduction) simultaneously on the very same bijection \code{encode}!
+\end{enumerate}
+\end{proposition}
+
+Tables~\ref{tab:arch50-2bit-detail} and~\ref{tab:arch50-3bit-detail} present the complete bucket-by-bucket rational MSE breakdown verified in both Python rational arithmetic and Lean~4 (\code{norm\_num} + \code{linarith}).
+
+\begin{table}[ht]
+\centering
+\caption{Exact bucket-by-bucket 2-bit MSE comparison: raw unpermuted optimal $\R$ centroids vs.\ permuted \code{encode} with native centroids.}
+\label{tab:arch50-2bit-detail}
+\vspace{4pt}
+\begin{tabular}{@{}llllrl@{}}
+\toprule
+Scheme & Bucket & Member Values $x_i$ & Centroid & Exact Loss & Decimal \\
+\midrule
+Raw optimal $\R$ & $B_0 = \{0,1,2,3\}$   & $\{0, +1, +2, +3\}$     & $+48/43$   & $66624/43$ & $1549.40$ \\
+Raw optimal $\R$ & $B_1 = \{4,5,6,7\}$   & $\{+4, +6, +8, +12\}$   & $+388/75$  & $13056/25$ & $522.24$  \\
+Raw optimal $\R$ & $B_2 = \{8,9,10,11\}$ & $\{0, -1, -2, -3\}$     & $-48/43$   & $66624/43$ & $1549.40$ \\
+Raw optimal $\R$ & $B_3 = \{12,13,14,15\}$ & $\{-4, -6, -8, -12\}$ & $-388/75$  & $13056/25$ & $522.24$  \\
+\cmidrule{2-6}
+\textbf{Raw Total} & \multicolumn{3}{l}{Minimum possible over all $r : \N \to \R$} & $\mathbf{4454016/1075}$ & $\mathbf{4143.27}$ \\
+\midrule
+Permuted \code{encode} & $P_0 = \{0,8,1,2\}$   & $\{0, 0, +1, +2\}$     & $+2/3$   & $9088/9$ & $1009.78$ \\
+Permuted \code{encode} & $P_1 = \{3,4,5,6\}$   & $\{+3, +4, +6, +8\}$   & $+4$     & $960$    & $960.00$  \\
+Permuted \code{encode} & $P_2 = \{7,9,10,11\}$ & $\{+12, -1, -2, -3\}$  & $-2$     & $772$    & $772.00$  \\
+Permuted \code{encode} & $P_3 = \{12,15,13,14\}$ & $\{-4, -12, -6, -8\}$ & $-16/3$  & $528$    & $528.00$  \\
+\cmidrule{2-6}
+\textbf{Permuted Total} & \multicolumn{3}{l}{Native $\frac{2}{3}\mathrm{native2}$ ($-21.08\%$ vs.\ raw optimal $\R$)} & $\mathbf{29428/9}$ & $\mathbf{3269.78}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Exact bucket-by-bucket 3-bit MSE comparison: raw unpermuted optimal $\R$ centroids vs.\ permuted \code{encode} with native centroids.}
+\label{tab:arch50-3bit-detail}
+\vspace{4pt}
+\begin{tabular}{@{}lllrl@{}}
+\toprule
+3-Bit Bucket & Raw Optimal $\R$ Pair (Centroid, Loss) & Permuted \code{encode} Pair (Centroid, Loss) & Perm.\ Exact & Raw Exact \\
+\midrule
+$0$ & $\{0,+1\}$ ($+3/7$, $219.43$)    & $\{0, 0\}$ ($0$, $0.00$)       & $0$   & $1536/7$ \\
+$1$ & $\{+2,+3\}$ ($+12/5$, $115.20$)  & $\{+1,+2\}$ ($+3/2$, $168.00$) & $168$ & $576/5$  \\
+$2$ & $\{+4,+6\}$ ($+14/3$, $170.67$)  & $\{+3,+4\}$ ($+3$, $128.00$)   & $128$ & $512/3$  \\
+$3$ & $\{+8,+12\}$ ($+268/33$, $15.52$) & $\{+6,+8\}$ ($+6$, $128.00$)   & $128$ & $512/33$ \\
+$4$ & $\{0,-1\}$ ($-3/7$, $219.43$)    & $\{+12,-1\}$ ($-1$, $169.00$)  & $169$ & $1536/7$ \\
+$5$ & $\{-2,-3\}$ ($-12/5$, $115.20$)  & $\{-2,-3\}$ ($-2$, $192.00$)   & $192$ & $576/5$  \\
+$6$ & $\{-4,-6\}$ ($-14/3$, $170.67$)  & $\{-4,-12\}$ ($-4$, $64.00$)   & $64$  & $512/3$  \\
+$7$ & $\{-8,-12\}$ ($-268/33$, $15.52$) & $\{-6,-8\}$ ($-6$, $128.00$)   & $128$ & $512/33$ \\
+\midrule
+\textbf{Total} & \multicolumn{2}{l}{Permuted native $\frac{1}{2}\mathrm{native3}$ beats raw optimal $\R$ by $-6.20\%$} & $\mathbf{977}$ & $\mathbf{401024/385}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Notice the microarchitectural principle revealed by Tables~\ref{tab:arch50-2bit-detail} and~\ref{tab:arch50-3bit-detail}: standard sign-magnitude FP4 places $+0$ (index $0$, weight $512$) and $-0$ (index $8$, weight $512$) into separate 3-bit buckets where they collide with $+1$ and $-1$, inflicting $2 \times 1536/7 \approx 438.86$ MSE just at the origin! By merging $+0$ and $-0$ into the single zero-error 3-bit bucket $P_0 = \{0, 8\}$ (exact MSE $= 0$), \code{encode} frees an entire 3-bit bucket to partition the dense positive bulk $\{+1,+2\}, \{+3,+4\}, \{+6,+8\}$ cleanly. Meanwhile, tucking the ultra-rare $+12$ outlier (weight $1$) into bucket $P_4$ alongside $-1$ costs only $1 \cdot (12 - (-1))^2 = 169$ MSE at 3-bit and $1 \cdot (12 - (-2))^2 = 196$ at 2-bit---far outweighed by the $438.86$ savings at the origin!
+
+\section{Detailed Proof of Part 3: Spill-Free SWAR Unpack Complexity (\code{Packed32.Exact})}
+
+\subsection{General Soundness and Tightness of Reachability Balls (\code{SpillFree.sound}, \code{SpillFree.tight})}
+
+For any deterministic transition system $(S, I, \mathrm{step}, \mathrm{start}, \mathrm{ok})$, define the $t$-step reachability balls recursively by $\mathrm{ball}(0) := \{\mathrm{start}\}$ and $\mathrm{ball}(t+1) := \mathrm{ball}(t) \cup \bigcup_{s \in \mathrm{ball}(t)} \{\mathrm{step}(s, i) : i \in I\}$.
+
+\begin{theorem}[Exact Potential--Reachability Duality (\code{SpillFree.sound}, \code{certify}, \code{tight})]\label{thm:spillfree}
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Soundness (\code{sound}):} If $p : S \to \N$ is a 1-Lipschitz potential ($p(\mathrm{start}) = 0$, $p(\mathrm{step}(s, i)) \le p(s) + 1$, and $\mathrm{ok}(s) \implies k \le p(s)$), then every valid program $l$ reaching $\mathrm{ok}$ satisfies $k \le |l|$.
+  \item \textbf{Finite-State Tightness (\code{tight}):} When $S$ is finite with $|S| = N$, the ascending chain $\mathrm{ball}(0) \subseteq \mathrm{ball}(1) \subseteq \dots$ stabilizes at some $t < N$ ($\mathrm{ball}(t+1) = \mathrm{ball}(t)$). If some $k \le t$ hits $\mathrm{ok}$, the minimum such $k$ is certified by the truncated distance potential $p(s) := \min\{j : s \in \mathrm{ball}(j) \vee j = k\}$ (\code{certify}); otherwise $U := \mathrm{ball}(t)$ is a step-closed invariant containing $\mathrm{start}$ and disjoint from $\mathrm{ok}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), list induction on $l$ gives $p(l.\mathrm{foldl}\ \mathrm{step}\ s) \le p(s) + |l|$; setting $s = \mathrm{start}$ yields $k \le p(\text{end}) \le 0 + |l|$. For~(2), if $\mathrm{ball}(j) \subsetneq \mathrm{ball}(j+1)$ for all $j \le N$, then $|\mathrm{ball}(j)| \ge j + 1$ by induction, giving $|\mathrm{ball}(N)| \ge N + 1 > |S|$, contradiction. Thus stabilization occurs at some $t < N$. By induction on $j$ (\code{extract}), every $s \in \mathrm{ball}(j)$ is reachable by some program $l$ of length $|l| \le j$. If $\exists k \le t,\, \mathrm{hit}(k)$, let $k^*$ be minimal; then no $s \in \mathrm{ball}(j)$ with $j < k^*$ satisfies $\mathrm{ok}(s)$, so $p(s) := \min\{j : s \in \mathrm{ball}(j) \vee j = k^*\}$ is 1-Lipschitz (since $s \in \mathrm{ball}(j) \implies \mathrm{step}(s, i) \in \mathrm{ball}(j+1)$) and satisfies $p(\mathrm{start}) = 0$ and $\mathrm{ok}(s) \implies p(s) = k^*$. Otherwise, $U := \mathrm{ball}(t)$ is closed under $\mathrm{step}$ and contains no $\mathrm{ok}$ state.
+\end{proof}
+
+\subsection{Sub-Domain Projection Lower Bound (\code{Packed32.projected})}
+
+A key obstacle in certifying lower bounds on packed 32-bit register machines is state-space explosion: for $X = \mathrm{Fin}\ 16$ (all 16 nibble values) and $r = 4$ registers, the state space $X \to \mathrm{Reg}\ r$ has size $2^{32 \cdot 4 \cdot 16} = 2^{2048}$. The Lean~4 proof resolves this cleanly by proving a \emph{sub-domain projection theorem} (\code{Packed32.projected}) that lifts any lower bound proved on a tiny witness domain $Y$ (such as $Y = \mathrm{Bool}$, just 2 inputs!) directly to the full domain $X$.
+
+\begin{lemma}[Sub-Domain Projection Lower Bound (\code{Packed32.projected})]\label{lem:projected}
+Let $\mathrm{sample} : Y \to X$ be any map from a witness set $Y$ into $X$, let $v : X \to \mathrm{Reg}\ r$ be an initial register state, and let $\mathrm{target} : X \to \mathrm{Word}$ be a desired output. If a potential certifies $\mathrm{lower}(\mathrm{run}, v \circ \mathrm{sample}, \mathrm{goal}(\mathrm{target} \circ \mathrm{sample}), k)$, then every $j$-step SWAR program reaching $\mathrm{goal}(\mathrm{target})$ from $v$ satisfies $k \le j$.
+\end{lemma}
+
+\begin{proof}
+Because every SWAR command $c \in \mathrm{Cmd}(r)$ acts pointwise across input instances $x \in X$---that is, $\mathrm{run}(s, c)(x) = \mathrm{run}_1(s(x), c)$---we have $\mathrm{run}(s, c) \circ \mathrm{sample} = \mathrm{run}(s \circ \mathrm{sample}, c)$. By induction on the instruction list $p$,
+\[
+  (p.\mathrm{foldl}\ \mathrm{run}\ s) \circ \mathrm{sample} \;=\; p.\mathrm{foldl}\ \mathrm{run}\ (s \circ \mathrm{sample}).
+\]
+Consequently, if $l$ is a $j$-step program reaching register $i$ with $(l.\mathrm{foldl}\ \mathrm{run}\ v)(x, i) = \mathrm{target}(x)$ for all $x \in X$, then evaluating at $x = \mathrm{sample}(y)$ shows that the \emph{exact same} $j$-step program $l$ reaches $\mathrm{goal}(\mathrm{target} \circ \mathrm{sample})$ from $v \circ \mathrm{sample}$. Applying \cref{thm:spillfree}(1) (\code{sound}) on the projected system immediately yields $k \le j$.
+\end{proof}
+
+\subsection{Sharp 2-Instruction SWAR Unpack Lower Bound (\code{noSingle}, \code{twoNeeded}, \code{prefixWitness})}
+
+\begin{theorem}[Single-Instruction Fan-Out Barrier (\code{noSingle}, \code{prefixWitness})]\label{thm:swar-lb}
+Let $v : \mathrm{Bool} \to \mathrm{Reg}\ r$ be a \emph{quiet} input pair: for every register $a$ and every bit position $i \neq 0$, $v(\mathrm{false}, a, i) = v(\mathrm{true}, a, i)$ (so the two inputs differ at most in bit $0$). Then for every single SWAR instruction $o \in \mathrm{Op}(r)$,
+\[
+  \mathrm{eval}(v(\mathrm{false}), o, 0) = \mathrm{eval}(v(\mathrm{true}), o, 0)
+  \qquad\text{or}\qquad
+  \mathrm{eval}(v(\mathrm{false}), o, 2) = \mathrm{eval}(v(\mathrm{true}), o, 2).
+\]
+Consequently, any spill-free SWAR program mapping $v$ to a target $y$ whose low nibble matches $\mathrm{nativeTest}(\mathrm{false}) = 11 = 1011_2$ and $\mathrm{nativeTest}(\mathrm{true}) = 14 = 1110_2$ requires at least $j \ge 2$ instructions.
+\end{theorem}
+
+\begin{proof}
+Check all three instruction classes in \code{Op r} (summarized in Table~\ref{tab:arch50-swar}):
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Bitwise 3-input \code{LOP3}$(a, b, c, f)$:} Operates purely lane-by-lane; output bit $2$ depends only on input bit $2$ of $(a, b, c)$, where $v(\mathrm{false})$ and $v(\mathrm{true})$ agree identically by \code{quiet}. Hence output bit $2$ agrees.
+  \item \textbf{Bit shift by $k \in \mathrm{Fin}\ 32$:} Under left shift, output bit $i$ reads input bit $i - k$ (for $i \ge k$) or $0$, so input bit $0$ can reach only output bit $k$. Under right shift, output bit $i$ reads input bit $i + k$ (for $i + k < 32$) or $0$, so input bit $0$ can reach only output bit $0$ (when $k = 0$). In both cases, if $k = 0$ then output bit $2$ reads input bit $2$ (agrees); if $k \neq 0$ then output bit $0$ reads either $0$ or input bit $k \neq 0$ (agrees).
+  \item \textbf{Byte permutation \code{PRMT}$(a, b, \mathrm{sel})$:} Moves whole bytes preserving intra-byte bit offset $i \bmod 8$; hence output bit $2$ ($2 \bmod 8 = 2$) always reads some input bit at offset $2 \neq 0$, where $v(\mathrm{false})$ and $v(\mathrm{true})$ agree!
+\end{itemize}
+Because $11 = 1011_2$ and $14 = 1110_2$ differ at \emph{both} bit $0$ ($1 \neq 0$) and bit $2$ ($0 \neq 1$), zero instructions cannot create a difference at bit $2$, and one instruction can create a difference at bit $0$ or bit $2$ but never both! Thus $j \ge 2$ (\code{twoNeeded}, \code{prefixWitness}).
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{SWAR instruction-class bit-lane fan-out capabilities in \code{Packed32.Op r}.}
+\label{tab:arch50-swar}
+\vspace{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Instruction Class & Bit-Lane Dependency & Max Differing Output Bits from Bit $0$ & Why $(0, 2)$ Cannot Both Differ \\
+\midrule
+\code{LOP3}$(a,b,c,f)$ & Bit $i \leftarrow (i, i, i)$ & At most $1$ (bit $0$ only) & Bit $2$ reads only quiet bit $2$ \\
+\code{SHL}/\code{SHR}$(a,k)$ & Bit $i \leftarrow i \mp k$ & At most $1$ (bit $k$ or bit $0$) & Single shift offset cannot hit both $0$ and $2$ \\
+\code{PRMT}$(a,b,\mathrm{sel})$ & Bit $i \leftarrow 8s + (i \bmod 8)$ & At most $4$ (bits $0,8,16,24$) & Intra-byte offset $2 \bmod 8 \neq 0$ stays quiet \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Sharpness of the 2-Instruction Bound]
+The lower bound $j \ge 2$ in \cref{thm:swar-lb} is tight whenever $r \ge 2$ registers are available and $v(\mathrm{false}, 0, 0) = 0, v(\mathrm{true}, 0, 0) = 1$ (with all other bits $0$):
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Instruction 1 (\code{SHL} by $2$ into $R_1$):} Copies bit $0$ of $R_0$ into bit $2$ of $R_1$, yielding $R_1 = 0000_2$ ($b=\mathrm{false}$) vs.\ $0100_2$ ($b=\mathrm{true}$).
+  \item \textbf{Instruction 2 (\code{LOP3} combining $R_0$, $R_1$, and constant $1011_2$ via $R_0 \oplus R_1 \oplus 1011_2$):} Produces $0000_2 \oplus 0000_2 \oplus 1011_2 = 1011_2 = 11$ for $b = \mathrm{false}$ and $0001_2 \oplus 0100_2 \oplus 1011_2 = 1110_2 = 14$ for $b = \mathrm{true}$!
+\end{enumerate}
+Thus $j^* = 2$ is the exact minimum spill-free SWAR unpack depth for the \code{nativeTest} transition. More generally, the same proof extends verbatim to any target pair differing at two bit positions $(p, q)$ with $p \not\equiv q \pmod 8$, proving that every bit-plane unpacker that scatters a single bit-plane bit into two distinct intra-byte positions incurs an irreducible 2-instruction fan-out floor.
+\end{remark}
+
+\section{Architectural Synthesis and Lean 4 Verification Audit Trail}
+
+Table~\ref{tab:arch50-summary} contrasts standard sign-magnitude MXFP4 prefix truncation against our verified progressive bit-plane format, and Table~\ref{tab:arch50-lean} maps the complete 409-line Lean~4 proof \code{proofs/CS-A-ARCH-0050/Proof.lean} (commit \code{c3cea039ed}, zero custom axioms).
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative comparison of 2-bit and 3-bit progressive E2M1 quantization losses (\code{Nibble.Strict}).}
+\label{tab:arch50-summary}
+\vspace{4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Progressive Format & 2-Bit Weighted MSE & 3-Bit Weighted MSE & Lossless 4-Bit Recovery \\
+\midrule
+Raw MXFP4 prefix (optimal unconstrained $\R$ centroids) & $4143.27$ & $1041.62$ & Yes (identity) \\
+Permuted \code{encode} + native scaled centroids & $\mathbf{3269.78}$ ($-21.08\%$) & $\mathbf{977.00}$ ($-6.20\%$) & Yes (\code{decode}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Modular map of \code{proofs/CS-A-ARCH-0050/Proof.lean} (409 lines).}
+\label{tab:arch50-lean}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Component & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. Progressive RD & \code{expand}, \code{minimize}, \code{atRatio}, \code{floorLoss}, \code{gapAnswer} & Exact balanced vs.\ unconstrained MSE gap \\
+2. Nibble Perm & \code{encode}, \code{decode}, \code{lossless}, \code{better2}, \code{better3}, \code{strictAnswer} & Strict 2-bit \& 3-bit native superiority \\
+3. Spill-Free & \code{ball}, \code{sound}, \code{extract}, \code{certify}, \code{tight} & Finite-state potential--reachability duality \\
+4. SWAR Depth & \code{projected}, \code{exactCount}, \code{noSingle}, \code{twoNeeded}, \code{prefixWitness} & Exact 2-instruction SWAR unpack lower bound \\
+5. Assembly & \code{BR.solution} & Combines all 3 parts of \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+Theorem~\ref{thm:arch50-main} provides both the theoretical foundation and concrete bit-level design rules for zero-overhead progressive multi-precision MoE formats: balanced bit-plane partitioning incurs a computable gain gap $G(\mathrm{false}) - G(\mathrm{true})$, a single lossless permutation on $\mathrm{Fin}\ 16$ eliminates the duplicate-zero waste of raw E2M1 to beat unconstrained real centroids at both 2-bit and 3-bit levels simultaneously, and any spill-free 32-bit SWAR unpacker faces a sharp $\ge 2$-instruction fan-out barrier whenever a single prefix bit must influence two output bit lanes. Extending the SWAR depth lower bound to full 8-nibble vectorized unpack kernels ($r$ registers, 4-bit $\to$ 16-bit dequantization) and deriving multi-level joint rate-distortion optimal permutations across arbitrary 6-bit/8-bit microscaling formats remain promising open directions.
+
+\begin{thebibliography}{9}
+
+\bibitem{mxfp4bp211}
+MXFP4-BP211 Authors,
+\emph{MXFP4-BP211: Zero-Overhead Progressive Bit-Plane Decomposition for Per-Request Precision Scaling on Unified-Memory Blackwell MoEs},
+arXiv preprint, 2026.
+\href{https://arxiv.org/abs/2612.50342}{arXiv:2612.50342}.
+
+\bibitem{ocp2023}
+B.~D. Rouhani et~al.,
+\emph{OCP Microscaling Formats (MX) Specification v1.0},
+Open Compute Project, 2023.
+
+\bibitem{warren2012}
+H.~S. Warren,
+\emph{Hacker's Delight}, 2nd ed.,
+Addison-Wesley, 2012.
+
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,382 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Minimum Receiver-Local Tag Namespace Size and Interleaved Switching Latency Bounds for Deadlock-Free Temporal Reconfigurable Dataflow Architectures}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-ARCH-0042} (\code{whole} track). \textbf{Proof \& Formalization Author:} Bin Huang (\code{@benny108}, ORCID 0009-0003-6759-8393; community-contributed Lean~4 formalization). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0042}, commit \code{3324e25c84}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220933373}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact joint feasibility frontier for deadlock-free temporal Reconfigurable Dataflow Architectures (RDAs) with receiver-local tags, finite-horizon interleaved context switching, and bounded FIFO buffers, resolving Boundless Research OpenProblem~\code{CS-A-ARCH-0042}. Motivated by Ariadne-style temporal RDAs~\cite{ariadne2026}, a fabric multiplexes multiple dataflow graphs across time slots using compact receiver-local tags ($T$ tags), receiver queues of depth $B$, and a switching schedule guaranteeing progress within horizon $H$. Our 149-line machine-checked Lean~4 proof (\code{BR.solution}, zero custom axioms) proves three exact necessary-and-sufficient characterizations without requiring any finiteness assumptions on the state or channel types: (1)~\textbf{Exact Joint Feasibility--Certificate Duality (\code{Joint.frontier}):} a deadlock-free $(T, B, H)$-implementation exists for an arbitrary labeled transition machine $m$ if and only if there exists an enabled-action predicate $P$ satisfying simultaneously a receiver-side conflict-graph $T$-coloring plus $B$-bounded occupancy condition (\code{Receiver.Bound}) and a switch-side $H$-bounded ranking function (\code{Switch.Ranked}); (2)~\textbf{Sharp Burst Buffer Threshold (\code{Joint.threshold}):} on the canonical $n$-token burst machine \code{Joint.burst n}, $(T, B, H) = (1, B, 1)$ feasibility holds iff $n \le B$; and (3)~\textbf{Exact Time-Slot $\times$ Tag Namespace Capacity (\code{Slots.capacity}):} unambiguous decoding of $n$ logical channels over $h$ interleaved time slots and $t$ local tags is feasible if and only if $n \le h \cdot t$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Reconfigurable Dataflow Architectures (RDAs)---such as Plasticine, SambaNova RDU, and Cerebras/CGRA fabrics---accelerate tensor and streaming kernels by mapping dataflow graphs onto spatial grids of compute and memory tiles~\cite{prabhakar2017,ariadne2026}. When a large neural network or multi-stage pipeline exceeds the physical area of a single spatial fabric, \emph{temporal RDAs} time-multiplex multiple virtual subgraphs onto the same hardware via interleaved context switching.
+
+Time-multiplexing introduces three tightly coupled architectural constraints that can easily cause livelock, deadlock, or tag-aliasing corruption if co-designed heuristically~\cite{ariadne2026,dally2004}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Receiver-local tag namespace ($T$):} Carrying full global virtual-channel IDs on every on-chip flit inflates NoC wire area and router energy. Using compact receiver-local tags $\mathrm{tag} : I \to \mathrm{Fin}\ T$ decoded locally at each receiver context $c \in C$ via $\mathrm{decode}(c, \mathrm{tag}(i)) = \mathrm{some}\ d$ requires avoiding tag collisions only among channels that demand \emph{distinct} destination actions $d \neq e$ within the same receiver context $c$.
+  \item \textbf{Bounded queue occupancy ($B$):} Whenever a switch schedule emits $a$ tokens into queue $q$ while only $r$ tokens have been retired, the in-flight occupancy $a - r$ must remain non-negative ($r \le a$) and within the physical FIFO buffer capacity ($a - r \le B$).
+  \item \textbf{Deadlock-free interleaved switching within latency horizon $H$:} Every reachable hardware state $u$ must retain a live enabled action $a$ that guarantees a productive progress event ($b = \mathrm{true}$) within at most $H$ switching steps, preventing starvation and livelock without requiring global barrier drains.
+\end{enumerate}
+
+Open Problem~\code{CS-A-ARCH-0042} asks for a completely general, machine-checked equivalence reducing operational hardware implementability (\code{Joint.Feasible}) to a static combinatorial certificate (\code{Joint.Certificate})---separating receiver coloring/buffering from switch progress ranking---together with tight capacity thresholds for burst buffering and slot--tag multiplexing.
+
+\section{Formal Setting, Notation, and Three-Part Main Theorem}
+
+We adopt the exact Lean~4 formalization in \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0042}. Table~\ref{tab:arch42-notation} summarizes every symbol and its Lean~4 counterpart.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_A\_ARCH\_0042}.}
+\label{tab:arch42-notation}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Lean~4 Identifier & Mathematical Definition and Hardware Role \\
+\midrule
+$E : S \to A \to S \to \mathrm{Bool} \to \mathrm{Prop}$ & \code{Switch.Safe}, \code{Ranked} & Transition relation; $b = \mathrm{true}$ marks a progress step \\
+$\mathrm{Safe}(E, H, s)$ & \code{Switch.Safe E H s} & Countdown invariant $W(u, k)$ ($1 \le k \le H$) resetting on $b=\mathrm{true}$ \\
+$\mathrm{Ranked}(E, H, s)$ & \code{Switch.Ranked E H s} & Invariant $R(u)$ with rank $1 \le r(u) \le H$ strictly dropping on $b=\mathrm{false}$ \\
+$p \in \mathrm{Plan}(C, I, D, Q)$ & \code{Receiver.Plan} & Receiver needs $\mathrm{needs}(c, i, d)$ and queue counts $\mathrm{counts}(q, a, r)$ \\
+$\mathrm{Conflict}(p, i, j)$ & \code{Receiver.Conflict p i j} & $\exists c, d, e,\, \mathrm{needs}(c, i, d) \wedge \mathrm{needs}(c, j, e) \wedge d \neq e$ \\
+$\mathrm{Implement}(p, T, B)$ & \code{Receiver.Implement p T B} & Tag map $\mathrm{tag} : I \to \mathrm{Fin}\ T$, decoder $\mathrm{dec}$, occupancy $\mathrm{occ} \le B$ \\
+$\mathrm{Bound}(p, T, B)$ & \code{Receiver.Bound p T B} & Conflict $T$-coloring of $I$ and $\forall q, a, r,\, r \le a \le r + B$ \\
+$m \in \mathrm{Machine}$ & \code{Joint.Machine} & Coupled switch edges, receiver needs, and queue counts \\
+$\mathrm{enabled}(m, B, \mathrm{tag}, \mathrm{dec})$ & \code{Joint.enabled} & Actions $(s, a)$ whose needs decode cleanly and counts fit in $B$ \\
+$\mathrm{summary}(m, P)$ & \code{Joint.summary m P} & Aggregate \code{Receiver.Plan} over all $(s, a)$ satisfying $P(s, a)$ \\
+$\mathrm{Feasible}(m, s, T, B, H)$ & \code{Joint.Feasible} & $\exists \mathrm{tag}, \mathrm{dec},\; \mathrm{Safe}(\mathrm{restrict}(m, \mathrm{enabled}), H, s)$ \\
+$\mathrm{Certificate}(m, s, T, B, H)$ & \code{Joint.Certificate} & $\exists P,\; \mathrm{Bound}(\mathrm{summary}(m, P), T, B) \wedge \mathrm{Ranked}(\mathrm{restrict}(m, P), H, s)$ \\
+$\mathrm{Slots.Feasible}(n, h, t)$ & \code{Slots.Feasible n h t} & $\exists \mathrm{slot}, \mathrm{tag}, \mathrm{dec},\; \forall i \in \mathrm{Fin}\ n,\, \mathrm{dec}(\mathrm{slot}(i), \mathrm{tag}(i)) = \mathrm{some}\ i$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Operational Safety vs.\ Ranking Certificates]
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Horizon-$H$ Safety (\code{Switch.Safe}):} There exists a countdown relation $W : S \to \N \to \mathrm{Prop}$ with $W(s, H)$ such that whenever $W(u, k)$ holds, we have $1 \le k \le H$ and there exists a live action $a$ ($\exists v, b,\, E(u, a, v, b)$) such that every successor $(v, b)$ of $(u, a)$ satisfies $W(v, H)$ if $b = \mathrm{true}$ and $W(v, k - 1)$ if $b = \mathrm{false}$.
+  \item \textbf{Horizon-$H$ Ranking (\code{Switch.Ranked}):} There exist an invariant $R : S \to \mathrm{Prop}$ with $R(s)$ and a rank function $r : S \to \N$ such that whenever $R(u)$ holds, $1 \le r(u) \le H$ and there exists a live action $a$ whose every successor $(v, b)$ satisfies $R(v)$ and, whenever $b = \mathrm{false}$, strictly decreases the rank: $r(v) < r(u)$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:arch42-main}
+All three exact characterizations hold universally:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Joint Feasibility--Certificate Duality (\code{Joint.frontier}):} For arbitrary types $S, A, C, I, D, Q$, any machine $m \in \mathrm{Joint.Machine}(S, A, C, I, D, Q)$, initial state $s \in S$, and parameters $T, B, H \in \N$,
+  \[
+    \mathrm{Joint.Feasible}(m, s, T, B, H) \;\iff\; \mathrm{Joint.Certificate}(m, s, T, B, H).
+  \]
+  \item \textbf{Burst Queue Capacity Threshold (\code{Joint.threshold}):} For all $n, B \in \N$, $\mathrm{Joint.Feasible}(\mathrm{Joint.burst}\ n, (), 1, B, 1) \iff n \le B$.
+  \item \textbf{Time-Slot $\times$ Tag Namespace Capacity (\code{Slots.capacity}):} For all $n, h, t \in \N$, $\mathrm{Slots.Feasible}(n, h, t) \iff n \le h \cdot t$.
+\end{enumerate}
+\end{theorem}
+
+\section{Detailed Proofs of the Decoupled Building Blocks}
+
+\subsection{Exact Equivalence of Countdown Safety and Bounded Ranking (\code{Switch.exactRank})}
+
+\begin{theorem}[Switch Safety--Ranking Equivalence (\code{Switch.exactRank})]\label{thm:switch-rank}
+For every transition system $E : S \to A \to S \to \mathrm{Bool} \to \mathrm{Prop}$, horizon $H \in \N$, and initial state $s \in S$,
+\[
+  \mathrm{Switch.Safe}(E, H, s) \;\iff\; \mathrm{Switch.Ranked}(E, H, s).
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{($\Rightarrow$)} Suppose $W : S \to \N \to \mathrm{Prop}$ witnesses $\mathrm{Safe}(E, H, s)$. Define the reachable invariant $R(u) := (\exists k,\, W(u, k))$ and the \emph{minimum-countdown rank}
+\[
+  r(u) \;:=\; \begin{cases} \min\{k \in \N : W(u, k)\} & \text{if } R(u), \\ 0 & \text{otherwise.} \end{cases}
+\]
+Clearly $R(s)$ holds since $W(s, H)$. For any $u$ with $R(u)$, the well-ordering principle (\code{Nat.find\_spec}) ensures $W(u, r(u))$, which by safety implies $1 \le r(u) \le H$ and yields a live action $a$ such that every successor $(v, b)$ satisfies $W(v, H)$ (if $b = \mathrm{true}$) or $W(v, r(u) - 1)$ (if $b = \mathrm{false}$). In both cases $R(v)$ holds; moreover, when $b = \mathrm{false}$, minimality of $r(v) = \min\{k : W(v, k)\}$ (\code{Nat.find\_min'}) gives $r(v) \le r(u) - 1 < r(u)$ since $r(u) \ge 1$!
+
+\emph{($\Leftarrow$)} Conversely, suppose $(R, r)$ witnesses $\mathrm{Ranked}(E, H, s)$. Define the upward-closed countdown predicate
+\[
+  W(u, k) \;:=\; R(u) \;\wedge\; r(u) \le k \;\wedge\; k \le H.
+\]
+Since $R(s)$ and $r(s) \le H$, we have $W(s, H)$. Whenever $W(u, k)$ holds, $1 \le r(u) \le k \le H$ gives $1 \le k \le H$, and the live action $a$ from $(R, r)$ ensures every successor $(v, b)$ satisfies $R(v)$. If $b = \mathrm{true}$, then $r(v) \le H \le H$ gives $W(v, H)$; if $b = \mathrm{false}$, then $r(v) < r(u) \le k$ implies $r(v) \le k - 1 \le H$, giving $W(v, k - 1)$!
+\end{proof}
+
+\begin{proposition}[Horizon-1 Characterization and Minimum Feasible Horizon]\label{prop:min-horizon}
+For any transition system $E : S \to A \to S \to \mathrm{Bool} \to \mathrm{Prop}$ and initial state $s \in S$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Monotonicity in $H$:} If $H_1 \le H_2$ and $\mathrm{Switch.Safe}(E, H_1, s)$ holds, then $\mathrm{Switch.Safe}(E, H_2, s)$ holds.
+  \item \textbf{Exact $H = 1$ criterion:} $\mathrm{Switch.Safe}(E, 1, s)$ holds if and only if there exists a reachable invariant $R : S \to \mathrm{Prop}$ with $R(s)$ such that every $u \in R$ admits a live action $a$ whose \emph{every} successor $(v, b)$ satisfies $R(v) \wedge b = \mathrm{true}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), by \cref{thm:switch-rank} take $(R, r)$ witnessing $\mathrm{Ranked}(E, H_1, s)$; since $1 \le r(u) \le H_1 \le H_2$, the exact same pair $(R, r)$ witnesses $\mathrm{Ranked}(E, H_2, s)$, hence $\mathrm{Safe}(E, H_2, s)$. For~(2), if $(R, r)$ witnesses $\mathrm{Ranked}(E, 1, s)$, then $1 \le r(u) \le 1$ forces $r(u) = 1$ for every $u \in R$. If any successor $(v, b)$ of the chosen live action $a$ had $b = \mathrm{false}$, then $R(v)$ and $r(v) < r(u) = 1$ would force $r(v) = 0$, contradicting $1 \le r(v)$! Hence every successor must carry $b = \mathrm{true}$. Conversely, given such an invariant $R$, the constant rank $r(u) \equiv 1$ vacuously satisfies the strict-decrease clause on $b = \mathrm{false}$ edges, witnessing $\mathrm{Ranked}(E, 1, s)$ and thus $\mathrm{Safe}(E, 1, s)$.
+\end{proof}
+
+\subsection{Exact Equivalence of Receiver Implementation and Conflict Coloring (\code{Receiver.exact})}
+
+\begin{theorem}[Receiver Implementation--Coloring Equivalence (\code{Receiver.exact})]\label{thm:recv-exact}
+For every receiver plan $p \in \mathrm{Receiver.Plan}(C, I, D, Q)$ and parameters $T, B \in \N$,
+\[
+  \mathrm{Receiver.Implement}(p, T, B) \;\iff\; \mathrm{Receiver.Bound}(p, T, B).
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{($\Rightarrow$)} Suppose $(\mathrm{tag}, \mathrm{dec})$ implements $p$'s needs and $\mathrm{occ}$ implements $p$'s queue counts with $r + \mathrm{occ}(q, a, r) = a$ and $\mathrm{occ}(q, a, r) \le B$. For any conflicting channels $i, j \in I$, there exist $c, d, e$ with $\mathrm{needs}(c, i, d)$, $\mathrm{needs}(c, j, e)$, and $d \neq e$. If $\mathrm{tag}(i) = \mathrm{tag}(j)$, then $\mathrm{some}\ d = \mathrm{dec}(c, \mathrm{tag}(i)) = \mathrm{dec}(c, \mathrm{tag}(j)) = \mathrm{some}\ e$, forcing $d = e$, contradiction! Hence $\mathrm{tag}$ is a proper $T$-coloring of $\mathrm{Conflict}(p)$. Similarly, $r + \mathrm{occ} = a$ and $\mathrm{occ} \le B$ immediately imply $r \le a \le r + B$.
+
+\emph{($\Leftarrow$)} Conversely, let $\mathrm{tag} : I \to \mathrm{Fin}\ T$ be a proper $T$-coloring of $\mathrm{Conflict}(p)$ and assume $\forall q, a, r,\, \mathrm{counts}(q, a, r) \implies r \le a \le r + B$. Define the local decoder at receiver context $c \in C$ and incoming tag $t \in \mathrm{Fin}\ T$ by
+\[
+  \mathrm{dec}(c, t) \;:=\;
+  \begin{cases}
+    \mathrm{some}\ d & \text{if } \exists d, i,\; \mathrm{tag}(i) = t \wedge p.\mathrm{needs}(c, i, d) \quad (\text{choosing any witness } d), \\
+    \mathrm{none} & \text{otherwise.}
+  \end{cases}
+\]
+To prove soundness, suppose $p.\mathrm{needs}(c, i, d)$ holds. Then $d$ witnesses existence for $(c, \mathrm{tag}(i))$, so $\mathrm{dec}(c, \mathrm{tag}(i)) = \mathrm{some}\ d'$ for some $d'$ and $j \in I$ satisfying $\mathrm{tag}(j) = \mathrm{tag}(i)$ and $p.\mathrm{needs}(c, j, d')$. If $d' \neq d$, then $\mathrm{Conflict}(p, j, i)$ would hold, contradicting that $\mathrm{tag}$ is a proper coloring since $\mathrm{tag}(j) = \mathrm{tag}(i)$! Thus $d' = d$, giving $\mathrm{dec}(c, \mathrm{tag}(i)) = \mathrm{some}\ d$. Finally, setting $\mathrm{occ}(q, a, r) := a - r$ satisfies $r + (a - r) = a$ and $a - r \le B$ whenever $r \le a \le r + B$.
+\end{proof}
+
+\section{Detailed Proofs of the Three Main Theorems}
+
+\subsection{Action-Restriction Monotonicity and Joint Feasibility--Certificate Duality (\code{Joint.frontier})}
+
+A subtle structural property underpins the reverse direction ($\Leftarrow$) of \code{Joint.frontier}. In general transition systems, enlarging a transition relation $E_1 \subseteq E_2$ does \emph{not} preserve $\mathrm{Switch.Ranked}(E_1, H, s)$ because the universal quantifier $\forall v, b,\, E_2(u, a, v, b) \implies \dots$ could introduce new bad nondeterministic successors for the chosen action $a$! However, in \code{Joint.Machine}, action predicates $P, Q : S \to A \to \mathrm{Prop}$ restrict transitions strictly at the $(u, a)$ granularity via $\mathrm{restrict}(m, P)(u, a, v, b) := P(u, a) \wedge m.\mathrm{edge}(u, a, v, b)$.
+
+\begin{lemma}[Action-Restriction Transfer]\label{lem:action-transfer}
+Let $m \in \mathrm{Joint.Machine}$ and let $P, Q : S \to A \to \mathrm{Prop}$ satisfy $P(u, a) \implies Q(u, a)$ for all $u, a$. Then
+\[
+  \mathrm{Switch.Ranked}(\mathrm{restrict}(m, P), H, s) \;\implies\; \mathrm{Switch.Ranked}(\mathrm{restrict}(m, Q), H, s).
+\]
+\end{lemma}
+
+\begin{proof}
+Let $(R, r)$ witness $\mathrm{Switch.Ranked}(\mathrm{restrict}(m, P), H, s)$. For any $u$ with $R(u)$, we have a live action $a$ with some $(v_0, b_0)$ satisfying $\mathrm{restrict}(m, P)(u, a, v_0, b_0)$, which unpacks to $P(u, a) \wedge m.\mathrm{edge}(u, a, v_0, b_0)$. Since $P(u, a) \implies Q(u, a)$, the same $(v_0, b_0)$ witnesses liveness of $a$ under $\mathrm{restrict}(m, Q)$. Now consider \emph{any} successor $(v, b)$ satisfying $\mathrm{restrict}(m, Q)(u, a, v, b)$. This unpacks to $Q(u, a) \wedge m.\mathrm{edge}(u, a, v, b)$. Because $P(u, a)$ already holds for this chosen action $a$, we immediately recover $P(u, a) \wedge m.\mathrm{edge}(u, a, v, b) = \mathrm{restrict}(m, P)(u, a, v, b)$! Thus the successor sets of $(u, a)$ under $\mathrm{restrict}(m, P)$ and $\mathrm{restrict}(m, Q)$ are \emph{set-theoretically identical}, so $(R, r)$ directly witnesses $\mathrm{Switch.Ranked}(\mathrm{restrict}(m, Q), H, s)$.
+\end{proof}
+
+\begin{example}[Why General Transition Enlargement Breaks Safety]\label{ex:non-mono}
+To see why \cref{lem:action-transfer} relies critically on action-level filtering $P(u, a)$ rather than arbitrary edge enlargement $E_1 \subseteq E_2$, consider $S = \{s_0, s_1\}$, $A = \{\alpha\}$, and $E_1$ containing only the two deterministic progress-cycling edges $s_0 \xrightarrow{\alpha,\, b=\mathrm{false}} s_1$ and $s_1 \xrightarrow{\alpha,\, b=\mathrm{true}} s_0$. Clearly $\mathrm{Switch.Ranked}(E_1, 2, s_0)$ holds with $r(s_0) = 2, r(s_1) = 1$. Now enlarge $E_1$ to $E_2 := E_1 \cup \{(s_0, \alpha, s_0, \mathrm{false})\}$ by adding a single non-progress nondeterministic self-loop on the \emph{same} action $\alpha$. Then for \emph{every} horizon $H \ge 1$, $\mathrm{Switch.Ranked}(E_2, H, s_0)$ fails: any live action at $s_0$ must be $\alpha$, whose successor $(s_0, \mathrm{false})$ demands $r(s_0) < r(s_0)$, impossible! In contrast, \code{Joint.restrict} never drops or adds individual $(v, b)$ successors of an already-enabled pair $(u, a)$, which is precisely why $P \subseteq \mathrm{enabled}$ transfers ranking without losing universal successor quantification.
+\end{example}
+
+\begin{proof}[Proof of Part~(1) of \cref{thm:arch42-main} (\code{Joint.frontier})]
+\emph{($\Rightarrow$)} Suppose $(\mathrm{tag}, \mathrm{dec})$ witnesses $\mathrm{Joint.Feasible}(m, s, T, B, H)$, so $\mathrm{Switch.Safe}(\mathrm{restrict}(m, P), H, s)$ holds for $P := \mathrm{enabled}(m, B, \mathrm{tag}, \mathrm{dec})$. By \cref{thm:switch-rank}, $\mathrm{Switch.Ranked}(\mathrm{restrict}(m, P), H, s)$ holds. Moreover, by definition of $\mathrm{summary}(m, P)$ and $\mathrm{enabled}$, for every $(c, i, d)$ in $\mathrm{summary}(m, P).\mathrm{needs}$ there is an enabled $(u, a)$ needing $(c, i, d)$, so $\mathrm{dec}(c, \mathrm{tag}(i)) = \mathrm{some}\ d$; similarly, every $(q, x, y)$ in $\mathrm{summary}(m, P).\mathrm{counts}$ admits $z \le B$ with $y + z = x$, hence $\mathrm{occ}(q, x, y) := x - y$ satisfies $y + \mathrm{occ}(q, x, y) = x$ and $\mathrm{occ}(q, x, y) \le B$. Thus $(\mathrm{tag}, \mathrm{dec}, \mathrm{occ})$ witnesses $\mathrm{Receiver.Implement}(\mathrm{summary}(m, P), T, B)$, which by \cref{thm:recv-exact} gives $\mathrm{Receiver.Bound}(\mathrm{summary}(m, P), T, B)$. Therefore $P$ witnesses $\mathrm{Joint.Certificate}(m, s, T, B, H)$.
+
+\emph{($\Leftarrow$)} Conversely, let $P$ satisfy $\mathrm{Receiver.Bound}(\mathrm{summary}(m, P), T, B)$ and $\mathrm{Switch.Ranked}(\mathrm{restrict}(m, P), H, s)$. By \cref{thm:recv-exact}, there exist $(\mathrm{tag}, \mathrm{dec}, \mathrm{occ})$ witnessing $\mathrm{Receiver.Implement}(\mathrm{summary}(m, P), T, B)$. For every $(u, a)$ satisfying $P(u, a)$, every need $m.\mathrm{need}(u, a, c, i, d)$ belongs to $\mathrm{summary}(m, P).\mathrm{needs}$ and therefore decodes to $\mathrm{some}\ d$, and every count $m.\mathrm{count}(u, a, q, x, y)$ belongs to $\mathrm{summary}(m, P).\mathrm{counts}$ and therefore admits $z = \mathrm{occ}(q, x, y) \le B$ with $y + z = x$. Hence $P(u, a) \implies \mathrm{enabled}(m, B, \mathrm{tag}, \mathrm{dec}, u, a)$ for all $(u, a)$. By \cref{lem:action-transfer}, $\mathrm{Switch.Ranked}(\mathrm{restrict}(m, \mathrm{enabled}), H, s)$ holds, and \cref{thm:switch-rank} converts it to $\mathrm{Switch.Safe}(\mathrm{restrict}(m, \mathrm{enabled}), H, s)$, proving $\mathrm{Joint.Feasible}(m, s, T, B, H)$.
+\end{proof}
+
+\subsection{Burst Queue Threshold and Slot--Tag Capacity (\code{Joint.threshold}, \code{Slots.capacity})}
+
+\begin{proof}[Proof of Parts~(2) and (3) of \cref{thm:arch42-main}]
+\textbf{Part~(2) (\code{Joint.threshold}):} The canonical burst machine $\mathrm{Joint.burst}\ n$ has $S = A = C = I = D = Q = \mathrm{Unit}$, $\mathrm{edge}(\cdot, \cdot, \cdot, b) \iff b = \mathrm{true}$, $\mathrm{need} \equiv \mathrm{True}$, and two count-pair regimes:
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Phase & Admitted $(x, y)$ Pairs & In-Flight Occupancy $x - y$ & Peak Occupancy \\
+\midrule
+Burst-Fill & $0 \le x \le n,\; y = 0$ & $x$ & $n$ (at $x = n, y = 0$) \\
+Burst-Drain & $x = n,\; 0 \le y \le n$ & $n - y$ & $n$ (at $x = n, y = 0$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+If $\mathrm{Feasible}(\mathrm{burst}\ n, (), 1, B, 1)$ holds, then the live enabled action at $()$ must satisfy $\mathrm{enabled}$ on the peak-occupancy count pair $(x, y) = (n, 0)$, producing $z \le B$ with $0 + z = n$, hence $n = z \le B$. Conversely, if $n \le B$, choose $\mathrm{tag}(\cdot) = 0 \in \mathrm{Fin}\ 1$, $\mathrm{dec}(\cdot, \cdot) = \mathrm{some}\ ()$, and countdown invariant $W(\cdot, k) \iff k = 1$. Every admitted count pair in either phase satisfies $y \le x$ and $x - y \le n \le B$, so $z := x - y$ witnesses $\mathrm{enabled}$, and every edge has $b = \mathrm{true}$ which resets $k$ to $H = 1$, proving $\mathrm{Safe}(\mathrm{restrict}(\mathrm{burst}\ n, \mathrm{enabled}), 1, ())$.
+
+\textbf{Part~(3) (\code{Slots.capacity}):} If $(\mathrm{slot}, \mathrm{tag}, \mathrm{decode})$ satisfies $\mathrm{decode}(\mathrm{slot}(i), \mathrm{tag}(i)) = \mathrm{some}\ i$ for all $i \in \mathrm{Fin}\ n$, then the pair map $\phi : \mathrm{Fin}\ n \to \mathrm{Fin}\ h \times \mathrm{Fin}\ t$ defined by $\phi(i) := (\mathrm{slot}(i), \mathrm{tag}(i))$ is injective: $\phi(i) = \phi(j) \implies \mathrm{some}\ i = \mathrm{decode}(\phi(i)) = \mathrm{decode}(\phi(j)) = \mathrm{some}\ j \implies i = j$. By finite-cardinality pigeonhole (\code{Fintype.card\_le\_of\_injective}), $n = |\mathrm{Fin}\ n| \le |\mathrm{Fin}\ h \times \mathrm{Fin}\ t| = h \cdot t$. Conversely, if $n \le h \cdot t$, let $e : \mathrm{Fin}\ h \times \mathrm{Fin}\ t \simeq \mathrm{Fin}(h \cdot t)$ be the canonical bijection (\code{finProdFinEquiv}), and set $\phi(i) := e^{-1}(\langle i.\mathrm{val}, i.\mathrm{isLt} \text{ trans } (n \le h\cdot t) \rangle)$. Since $\phi$ is injective, setting $\mathrm{slot}(i) := (\phi(i))_1$, $\mathrm{tag}(i) := (\phi(i))_2$, and $\mathrm{decode}(s, a) := \mathrm{some}\ i$ whenever $\phi(i) = (s, a)$ (unique by injectivity of $\phi$) satisfies $\mathrm{Slots.Feasible}(n, h, t)$.
+\end{proof}
+
+\section{Worked Architectural Examples and Quantitative Analysis}
+
+\begin{example}[End-to-End Coupled \code{Joint.Machine} and 3D Pareto Frontier $(T, B, H)$]\label{ex:arch42-coupled}
+Consider a concrete 3-state temporal RDA machine $m$ with states $S = \{s_0, s_1, s_2\}$, a single deterministic action $A = \{\alpha\}$, two receiver contexts $C = \{c_0, c_1\}$, four logical channels $I = \{i_0, i_1, i_2, i_3\}$, two local destinations $D = \{d_0, d_1\}$, and one shared FIFO queue $Q = \{q_0\}$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Switching edges:} $s_0 \xrightarrow{\alpha,\, b=\mathrm{false}} s_1 \xrightarrow{\alpha,\, b=\mathrm{false}} s_2 \xrightarrow{\alpha,\, b=\mathrm{true}} s_0$ (a 2-cycle context-switch preamble followed by 1 productive execution beat).
+  \item \textbf{Receiver needs:} In state $s_0$ (context $c_0$), channels $i_0 \mapsto d_0$ and $i_1 \mapsto d_1$ are active. In state $s_1$ (context $c_1$), channels $i_2 \mapsto d_0$ and $i_3 \mapsto d_1$ are active. In state $s_2$, no new flits are decoded.
+  \item \textbf{Queue counts:} State $s_0$ enqueues 1 token $(a, r) = (1, 0)$; state $s_1$ enqueues a second token $(2, 0)$; state $s_2$ drains both $(2, 2)$.
+\end{itemize}
+Applying \cref{thm:arch42-main}(1) (\code{Joint.frontier}) with $P(u, \alpha) \equiv \mathrm{True}$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Receiver conflict graph:} The induced conflict graph $\mathrm{Conflict}(\mathrm{summary}(m, P))$ on $\{i_0, i_1, i_2, i_3\}$ consists of two disjoint edges $(i_0, i_1)$ (conflicting in context $c_0$) and $(i_2, i_3)$ (conflicting in context $c_1$). Its chromatic number is $\chi = 2$: setting $\mathrm{tag}(i_0) = \mathrm{tag}(i_2) = 0$ and $\mathrm{tag}(i_1) = \mathrm{tag}(i_3) = 1$ with $\mathrm{dec}(c_0, 0) = \mathrm{dec}(c_1, 0) = \mathrm{some}\ d_0$ and $\mathrm{dec}(c_0, 1) = \mathrm{dec}(c_1, 1) = \mathrm{some}\ d_1$ cleanly resolves all 4 channels with $T = 2$ local tags!
+  \item \textbf{Queue occupancy bound:} Across $(1,0), (2,0), (2,2)$, the maximum in-flight occupancy is $\max(1, 2, 0) = 2$, so $B = 2$ is both necessary and sufficient.
+  \item \textbf{Switch ranking bound:} Setting $r(s_0) = 3, r(s_1) = 2, r(s_2) = 1$ on $R \equiv \mathrm{True}$ satisfies $r(s_0) > r(s_1) > r(s_2) \ge 1$ on the two $b = \mathrm{false}$ edges and resets on $s_2 \to s_0$ ($b = \mathrm{true}$), certifying $H = 3$.
+\end{enumerate}
+Hence $(T, B, H) = (2, 2, 3)$ lies on the exact Pareto frontier of $m$: lowering $T$ to $1$ violates $\mathrm{Conflict}(i_0, i_1)$, lowering $B$ to $1$ violates count $(2, 0)$, and lowering $H$ to $2$ violates $r(s_0) > r(s_1) > r(s_2) \ge 1$.
+\end{example}
+
+Table~\ref{tab:arch42-coupled} displays the complete state-by-state verification certificate for Example~\ref{ex:arch42-coupled}, showing how the static triple $(P, \mathrm{Bound}, \mathrm{Ranked})$ simultaneously certifies receiver decoding, FIFO buffer depth $B = 2$, and switching latency $H = 3$.
+
+\begin{table}[ht]
+\centering
+\caption{Complete state-by-state certificate verification for the coupled machine in Example~\ref{ex:arch42-coupled}.}
+\label{tab:arch42-coupled}
+\vspace{4pt}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+State $u$ & Next $(v, b)$ & Active Needs $(c, i \mapsto d)$ & Local Tags & Queue $(a, r)$ & Occ $a - r$ & Rank $r(u)$ \\
+\midrule
+$s_0$ & $(s_1, \mathrm{false})$ & $(c_0, i_0 \mapsto d_0), (c_0, i_1 \mapsto d_1)$ & $i_0 \mapsto 0,\, i_1 \mapsto 1$ & $(1, 0)$ & $1 \le 2$ & $3$ \\
+$s_1$ & $(s_2, \mathrm{false})$ & $(c_1, i_2 \mapsto d_0), (c_1, i_3 \mapsto d_1)$ & $i_2 \mapsto 0,\, i_3 \mapsto 1$ & $(2, 0)$ & $2 \le 2$ & $2$ \\
+$s_2$ & $(s_0, \mathrm{true})$  & $\varnothing$ (execution beat)                    & ---                               & $(2, 2)$ & $0 \le 2$ & $1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Sub-Slot Compression via Shared Destinations]
+Observe that \code{Receiver.Conflict} declares two channels $i, j \in I$ conflicting only when $\exists c, d, e,\, \mathrm{needs}(c, i, d) \wedge \mathrm{needs}(c, j, e) \wedge d \neq e$. Whenever two channels active in the \emph{same} time slot and receiver context $c$ target the \emph{same} local destination operand $d$ (for example, multicast reduction operands or shared bias weights), no edge $(i, j)$ is added to the conflict graph! Consequently, $\chi(\mathrm{Conflict}(p))$ can be strictly smaller than the raw per-slot channel count $\lceil n / h \rceil$, unlocking further tag bit-width compression beyond pure slot-multiplexing capacity (\code{Slots.capacity}).
+\end{remark}
+
+\begin{example}[Receiver-Local Tag Savings vs.\ Global Virtual-Channel IDs (\code{Receiver.exact}, \code{Slots.capacity})]\label{ex:arch42-tags}
+Consider a temporal RDA executing $n = 24$ virtual dataflow channels multiplexed over $h = 4$ interleaved time slots, where receiver contexts $c_0, c_1, c_2, c_3$ correspond to the $4$ slots and each slot activates $6$ channels demanding distinct local operands $d_0, \dots, d_5$.
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Global tag namespace:} Assigning globally unique IDs to all $24$ channels requires $T_{\mathrm{global}} = 24$ tags ($\lceil \log_2 24 \rceil = 5$ bits per flit).
+  \item \textbf{Receiver-local tag namespace (\code{Receiver.exact}):} Two channels $i, j$ conflict ($\mathrm{Conflict}(p, i, j)$) only if they are active in the \emph{same} receiver context $c_k$ with distinct destinations. Thus the conflict graph is a disjoint union of four cliques $4 \cdot K_6$, whose chromatic number is $\chi = 6$. By \cref{thm:recv-exact} and \cref{thm:arch42-main}(3), $T_{\mathrm{local}} = 6$ tags ($\lceil \log_2 6 \rceil = 3$ bits per flit) suffice---achieving exact capacity $h \cdot t = 4 \times 6 = 24 = n$ while cutting tag wire overhead by **$40.0\%$**!
+\end{itemize}
+\end{example}
+
+Table~\ref{tab:arch42-scale} quantifies the exact bit-width savings of receiver-local tags across realistic temporal RDA configurations, and Table~\ref{tab:arch42-archcmp} contrasts three temporal RDA architectural paradigms.
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative comparison of global vs.\ receiver-local tag namespace widths under \code{Slots.capacity} ($n = h \cdot t$).}
+\label{tab:arch42-scale}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Virtual Channels $n$ & Time Slots $h$ & Min Local Tags $t = \lceil n/h \rceil$ & Global Tag Bits & Local Tag Bits & Bit-Width Reduction \\
+\midrule
+$16$  & $4$  & $4$  & $4$ & $2$ & $50.0\%$ \\
+$24$  & $4$  & $6$  & $5$ & $3$ & $40.0\%$ \\
+$64$  & $8$  & $8$  & $6$ & $3$ & $50.0\%$ \\
+$128$ & $16$ & $8$  & $7$ & $3$ & $57.1\%$ \\
+$256$ & $16$ & $16$ & $8$ & $4$ & $50.0\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Architectural comparison of temporal RDA tag and switching designs.}
+\label{tab:arch42-archcmp}
+\vspace{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Design Dimension & Global-Tag RDA & Barrier-Drain RDA & Ariadne Local-Tag (\code{CS-A-ARCH-0042}) \\
+\midrule
+Tag Namespace Width & $\lceil \log_2 n \rceil$ bits & $\lceil \log_2(n/h) \rceil$ bits & $\lceil \log_2 \chi(\mathrm{Conflict}) \rceil \le \lceil \log_2(n/h) \rceil$ \\
+Context-Switch Latency & Low (interleaved) & High (full pipeline drain) & Bounded by $H$ via rank $r(u)$ \\
+Buffer Depth Sizing & Over-provisioned & Drain-dominated & Exact $B = \max(a - r)$ (\code{Joint.threshold}) \\
+Liveness Guarantee & Heuristic / simulation & Barrier synchronization & Machine-checked \code{Switch.exactRank} \\
+Verification Complexity & Dynamic state search & Coarse phase checks & Static certificate $(P, \mathrm{Bound}, \mathrm{Ranked})$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Compiler Synthesis Pipeline: Constructing Verified Certificates}
+
+Theorem~\ref{thm:arch42-main}(1) (\code{Joint.frontier}) is not merely an existential characterization---it directly induces a four-stage static synthesis and verification pipeline for temporal RDA compilers targeting Ariadne-class hardware~\cite{ariadne2026}:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Buffer-Feasible Action Filtering ($P$):} Given a physical FIFO depth $B$, filter the machine's action space to the maximal predicate $P_B(u, a)$ whose associated queue counts all satisfy $y \le x \le y + B$. Any action violating $x - y \le B$ can never belong to $\mathrm{enabled}(m, B, \mathrm{tag}, \mathrm{dec})$ for any tag assignment.
+  \item \textbf{Conflict-Graph Extraction and $T$-Coloring (\code{Receiver.exact}):} Form the aggregate receiver plan $\mathrm{summary}(m, P_B)$ and construct the undirected conflict graph $G = (I, \mathrm{Conflict}(\mathrm{summary}(m, P_B)))$. Solve for a proper $T$-coloring $\mathrm{tag} : I \to \mathrm{Fin}\ T$ (using exact branch-and-bound or SAT/ILP for typical tile channel counts $|I| \le 64$, or greedy upper bound $\Delta(G) + 1$). Whenever a $T$-coloring exists, the constructive proof of \cref{thm:recv-exact} directly synthesizes the per-context decoder table $\mathrm{dec}(c, t)$ with zero tag aliasing. If $\chi(G) > T$, the compiler must prune conflicting actions from $P_B$ to a smaller subset $P \subseteq P_B$ before proceeding.
+  \item \textbf{Backward Fixed-Point Horizon Ranking (\code{Switch.exactRank}):} On the restricted transition graph $\mathrm{restrict}(m, P)$, compute the greatest fixed-point invariant $R \subseteq S$ whose states can reach a progress edge ($b = \mathrm{true}$) within at most $H$ steps. Starting from $R^{(0)} := S$, iteratively compute the $H$-step attractor
+  \[
+    A_0(R) := \varnothing, \qquad
+    A_{k+1}(R) := \Bigl\{u \in R : \exists a,\; \mathrm{live}(u, a) \;\wedge\; \forall (v, b) \in \mathrm{succ}_P(u, a),\; \bigl(b = \mathrm{true} \implies v \in R\bigr) \wedge \bigl(b = \mathrm{false} \implies v \in A_k(R)\bigr)\Bigr\},
+  \]
+  and update $R^{(t+1)} := A_H(R^{(t)})$ until stabilization $R^* = A_H(R^*)$. If $s \in R^*$, then setting $r^*(u) := \min\{k \in \{1, \dots, H\} : u \in A_k(R^*)\}$ yields a valid $H$-bounded ranking function witnessing $\mathrm{Switch.Ranked}(\mathrm{restrict}(m, P), H, s)$!
+  \item \textbf{Zero-Simulation Hardware Sign-Off:} Combining the synthesized $(\mathrm{tag}, \mathrm{dec})$ from Stage~2 with $(R^*, r^*)$ from Stage~3 satisfies both halves of \code{Joint.Certificate}. By \cref{thm:arch42-main}(1), this statically guarantees deadlock-free, livelock-free, $B$-bounded execution within switching horizon $H$ across all possible runtime interleavings, eliminating the need for exhaustive cycle-accurate simulation of every context-switch schedule.
+\end{enumerate}
+
+\begin{proposition}[Soundness and Finite-State Completeness of the Backward Attractor]\label{prop:attractor}
+Let $E := \mathrm{restrict}(m, P)$ on a finite state space $S$ ($|S| < \infty$), and let $R^* = A_H(R^*)$ be the greatest fixed point of the monotone operator $R \mapsto A_H(R)$. Then
+\[
+  s \in R^* \;\iff\; \mathrm{Switch.Ranked}(E, H, s) \;\iff\; \mathrm{Switch.Safe}(E, H, s).
+\]
+\end{proposition}
+
+\begin{proof}
+Because $R \mapsto A_k(R)$ is monotone with respect to set inclusion ($\subseteq$) for every $k \in \{0, \dots, H\}$ and $S$ is finite, the descending chain $S = R^{(0)} \supseteq R^{(1)} \supseteq \dots$ stabilizes in at most $|S|$ iterations at the greatest fixed point $R^* = A_H(R^*)$.
+\begin{itemize}[leftmargin=2em]
+  \item \emph{($\Rightarrow$)} If $s \in R^*$, define $r^*(u) := \min\{k \in \{1, \dots, H\} : u \in A_k(R^*)\}$ for $u \in R^*$. Since $R^* = A_H(R^*)$, every $u \in R^*$ satisfies $1 \le r^*(u) \le H$ and $u \in A_{r^*(u)}(R^*)$, which directly supplies a live action $a$ whose every successor $(v, b)$ satisfies $v \in R^*$ (if $b = \mathrm{true}$) or $v \in A_{r^*(u)-1}(R^*) \subseteq R^*$ (if $b = \mathrm{false}$). In the latter case, minimality of $r^*(v)$ yields $r^*(v) \le r^*(u) - 1 < r^*(u)$! Thus $(R^*, r^*)$ witnesses $\mathrm{Switch.Ranked}(E, H, s)$.
+  \item \emph{($\Leftarrow$)} Conversely, if $(R, r)$ witnesses $\mathrm{Switch.Ranked}(E, H, s)$, induction on $k \in \{0, \dots, H\}$ shows $\{u \in R : r(u) \le k\} \subseteq A_k(R)$: the base $k = 0$ is vacuous since $r(u) \ge 1$, and for $u \in R$ with $r(u) \le k + 1$, every $b = \mathrm{false}$ successor $v$ has $r(v) < r(u) \le k + 1$, so $r(v) \le k$ and $v \in A_k(R)$ by the induction hypothesis. Setting $k = H$ yields $R \subseteq A_H(R)$; by Knaster--Tarski maximality of $R^*$, $R \subseteq R^*$, hence $s \in R^*$.
+\end{itemize}
+Combining with \cref{thm:switch-rank} gives the full equivalence.
+\end{proof}
+
+\section{Lean 4 Formalization Engineering and Audit Trail}
+
+Table~\ref{tab:arch42-lean} maps the complete 149-line Lean~4 proof \code{proofs/CS-A-ARCH-0042/Proof.lean} (commit \code{3324e25c84}, zero custom axioms). Three formalization design choices account for its remarkable compactness and generality:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Zero finiteness assumptions in \code{Joint.frontier}:} Neither \code{Switch.exactRank}, \code{Receiver.exact}, nor \code{Joint.frontier} assumes \code{Fintype} on $S, A, C, I, D, Q$. Using \code{Nat.find} (well-ordering of $\N$) for the minimum countdown rank $r(u)$ and \code{Classical.choose} for the local decoder $\mathrm{dec}(c, t)$ yields a theorem valid even for infinite or parameterized symbolic state spaces.
+  \item \textbf{Clean decoupling of existential witnesses:} By routing \code{Joint.frontier} strictly through \code{Switch.exactRank} and \code{Receiver.exact} plus the action-restriction transfer (\cref{lem:action-transfer}), the proof avoids duplicating any countdown or conflict-graph arguments inside the joint machine layer.
+  \item \textbf{Canonical bijection in \code{Slots.capacity}:} The converse $n \le h \cdot t \implies \mathrm{Slots.Feasible}(n, h, t)$ leverages Mathlib's \code{finProdFinEquiv} to construct an explicit injection $\mathrm{Fin}\ n \hookrightarrow \mathrm{Fin}\ h \times \mathrm{Fin}\ t$ in under 15 lines, avoiding tedious division/modulo edge cases when $h = 0$ or $t = 0$.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Modular map of \code{proofs/CS-A-ARCH-0042/Proof.lean} (149 lines).}
+\label{tab:arch42-lean}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Module & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. Switch Liveness & \code{Switch.exactRank} & Exact equivalence $\mathrm{Safe}(E, H, s) \iff \mathrm{Ranked}(E, H, s)$ \\
+2. Receiver Tags & \code{Receiver.exact} & Exact equivalence $\mathrm{Implement}(p, T, B) \iff \mathrm{Bound}(p, T, B)$ \\
+3. Joint Frontier & \code{Joint.frontier} & Decouples operational $(T, B, H)$-feasibility into static certificate \\
+4. Burst Bound & \code{Joint.threshold} & Tight FIFO capacity $\mathrm{Feasible}(\mathrm{burst}\ n, 1, B, 1) \iff n \le B$ \\
+5. Slot Capacity & \code{Slots.capacity} & Exact multiplexing capacity $\mathrm{Slots.Feasible}(n, h, t) \iff n \le h\cdot t$ \\
+6. Assembly & \code{BR.solution} & Combines all 3 parts of \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+Theorem~\ref{thm:arch42-main} establishes a clean, domain-independent formal verification methodology for temporal RDAs: rather than exhaustively simulating dynamic tag assignments and buffer occupancies across interleaved schedules, a compiler or hardware verifier need only produce a single static enabled-action predicate $P$, verify $T$-colorability of the induced conflict graph and $B$-boundedness of queue counts, and exhibit an $H$-bounded ranking function $r$. Extending this framework to weighted (non-uniform cycle) switching edges, multi-hop network-on-chip credit loops with non-zero credit-return latency, and polynomial-time heuristics for joint conflict-graph coloring under wire-area constraints are natural next directions.
+
+\begin{thebibliography}{9}
+
+\bibitem{ariadne2026}
+Ariadne Authors,
+\emph{Ariadne: An Efficient Deadlock-Free Temporal RDA with Local Tags and Interleaved Switching},
+arXiv preprint, 2026.
+\href{https://arxiv.org/abs/2612.48541}{arXiv:2612.48541}.
+
+\bibitem{prabhakar2017}
+R.~Prabhakar et~al.,
+\emph{Plasticine: A Reconfigurable Architecture for Parallel Patterns},
+in Proceedings of ISCA~2017, pp.~389--402, 2017.
+
+\bibitem{dally2004}
+W.~J. Dally and B.~P. Towles,
+\emph{Principles and Practices of Interconnection Networks},
+Morgan Kaufmann, 2004.
+
+\end{thebibliography}
+\end{document}
