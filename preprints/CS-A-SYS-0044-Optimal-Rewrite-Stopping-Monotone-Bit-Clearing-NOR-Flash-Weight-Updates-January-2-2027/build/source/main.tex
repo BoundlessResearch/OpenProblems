@@ -1,0 +1,452 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+
+\title{Optimal Rewrite-Stopping Policies and Monotone Bit-Clearing Capacity for In-Place Neural Network Weight Updates in NOR Flash Memory}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-SYS-0044} (\code{whole} track). \textbf{Proof Author:} Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}). \textbf{Formalization Author:} Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_A\_SYS\_0044}, commit \code{634a0a67ae}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked mathematical resolution of Boundless Research OpenProblem~\code{CS-A-SYS-0044}, establishing exact minimax characterizations for crash-safe bit-clearing schedules, adversarial monotone bit-clearing capacity, and optimal regenerative erase-stopping policies for in-place neural network weight updates in NOR Flash memory without erase operations (motivated by \emph{In-Place Updating of Neural Network Weights in NOR Flash Memory Without Erase Operations}, arXiv:2612.48998). Because NOR Flash programming can clear individual bits ($1 \to 0$) in place at fine granularity while setting bits ($0 \to 1$) requires a costly full-sector erase, designing safe, high-capacity in-place update protocols requires controlling three coupled mathematical primitives. Our 207-line Lean~4 proof (\code{BR.solution}, zero custom axioms) proves all eight conjuncts of \code{OpenProblem}: (1)~in the \emph{Crash} pillar, a dynamic-programming minimax recursion \code{score} exactly decides whether a pending bit set $s$ admits a crash-safe clearing permutation of peak intermediate loss $\le b$ (\code{Crash.decision}), attains its exact optimum (\code{Crash.optimum}), and satisfies a general sublevel-cut barrier lower bound (\code{Crash.cut}); (2)~in the \emph{Capacity} pillar, the minimax game value \code{value} over a strictly bit-clearing task menu $m$ equals the exact maximum number of consecutive adversarial updates sustainable from $s$ without erase (\code{Capacity.optimal}), attaining the tight ceiling $|s|$ whenever every nonempty state admits a single-bit clearing move per task (\code{Capacity.tight}); and (3)~in the \emph{Renewal} pillar, the Dinkelbach residual $\mathrm{residual}(g) = \min_{p \in s}(c(p) - g\, t(p))$ vanishes at a unique optimal long-run cost-per-unit-time rate $g^* = \min_{p \in s} c(p)/t(p)$ (\code{Renewal.root}, \code{Renewal.existsRate}) that cannot be beaten by any nonnegative randomized mixture of contingent renewal plans (\code{Renewal.mixture}).
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Edge and tinyML deployments frequently store quantized neural network weights directly in embedded NOR Flash memory, which supports fast execute-in-place (XIP) reads and byte- or bit-level programming. A fundamental physical asymmetry governs NOR Flash: programming can freely clear any $1$-bit to $0$ in place ($1 \to 0$), whereas flipping even a single $0$-bit back to $1$ ($0 \to 1$) requires erasing an entire kilobyte-scale sector---incurring orders-of-magnitude higher latency, energy consumption, and endurance wear~\cite{arxiv261248998}.
+
+Recent work on \emph{erase-free in-place weight updates}~\cite{arxiv261248998} exploits monotone bit-clearing ($1 \to 0$) to adapt neural weights directly in NOR Flash across multiple on-device fine-tuning rounds before triggering a sector erase. Making this technique mathematically sound and optimal raises three fundamental algorithmic questions:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Crash-safe bit-clearing orderings (\code{Crash}):} Suppose a weight update must clear a finite set $s$ of pending $1$-bits one by one, and a power loss can occur after any intermediate bit clear, leaving the partially updated network active with loss $\mathrm{loss}(x)$ on the remaining pending bit set $x \subseteq s$. Which permutation $xs$ of $s$ minimizes the worst-case intermediate peak loss $\mathrm{peak}(\mathrm{loss}, s, xs)$, and how can we certify universal lower bounds on achievable peak loss?
+  \item \textbf{Adversarial monotone bit-clearing capacity (\code{Capacity}):} Across a sequence of on-device adaptation tasks $t \in \mathrm{tasks}$, each task update transitions the current set $s$ of remaining $1$-bits to a strict subset $u \subsetneq s$ (clearing at least one $1$-bit). How many consecutive adversarial tasks can a controller survive before running out of feasible updates, and when is the information-theoretic budget $|s|$ tight?
+  \item \textbf{Optimal regenerative rewrite-stopping policies (\code{Renewal}):} Once multiple erase-free updates are combined with periodic sector erases, each contingent plan $p \in s$ over one bounded regenerative cycle incurs total cost $c(p)$ over positive duration $t(p) > 0$. What is the exact minimum long-run average cost rate $g^*$, how does Dinkelbach's fractional-programming residual characterize it, and can randomizing across plans ever beat the best pure plan?
+\end{enumerate}
+
+Open Problem~\code{CS-A-SYS-0044} formalizes all eight exact theorems across these three pillars in Lean~4. Table~\ref{tab:sys44-overview} contrasts conventional erase-before-write updates against the monotone bit-clearing paradigm analyzed here.
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of conventional NOR Flash updates vs.\ monotone bit-clearing theory in \code{CS-A-SYS-0044}.}
+\label{tab:sys44-overview}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lp{4.3cm}p{5.8cm}@{}}
+\toprule
+Dimension & Conventional Erase-Before-Write & Monotone In-Place Bit-Clearing (\code{CS-A-SYS-0044}) \\
+\midrule
+Power-loss safety & Requires double-buffered sector shadow copy & Minimax peak-loss ordering (\code{Crash.decision}, \code{optimum}, \code{cut}) \\
+Updates per erase & $1$ update per sector erase & Exact game capacity $\mathrm{value}(m, |s|, s) \le |s|$ (\code{Capacity.optimal}, \code{tight}) \\
+Erase scheduling & Fixed threshold or heuristic trigger & Unique Dinkelbach optimal rate $g^* = \min c(p)/t(p)$ (\code{Renewal.root}, \code{existsRate}, \code{mixture}) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Theorem}
+
+We adopt the exact Lean~4 specification in \code{Boundless.Problems.Curated.CS\_A\_SYS\_0044} (\code{Boundless.Curated.CS\_A\_SYS\_0044}). Table~\ref{tab:sys44-notation} summarizes every formal definition and its Lean~4 counterpart.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_A\_SYS\_0044}.}
+\label{tab:sys44-notation}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}llp{7.1cm}@{}}
+\toprule
+Symbol & Lean~4 Identifier & Mathematical Definition \\
+\midrule
+$\mathrm{score}(\mathrm{loss}, n, s)$ & \code{Crash.score loss n s} & Depth-$n$ DP: $\max(\mathrm{loss}(s), \min_{i \in s} \mathrm{score}(\mathrm{loss}, n-1, s \setminus \{i\}))$ \\
+$\mathrm{peak}(\mathrm{loss}, s, xs)$ & \code{Crash.peak loss s xs} & Maximum of $\mathrm{loss}(s \setminus \{x_1,\dots,x_r\})$ over all prefixes of $xs$ \\
+$\mathrm{route}(s, xs)$ & \code{Crash.route s xs} & $xs.\mathrm{Nodup} \wedge xs.\mathrm{toFinset} = s$ (valid clearing permutation of $s$) \\
+$\mathrm{Menu}\ I\ T$ & \code{Capacity.Menu I T} & Nonempty task set $\mathrm{tasks}$, moves $\mathrm{next}(s, t)$ with $u \subsetneq s$ (\code{clears}) \\
+$\mathrm{wins}(m, k, s)$ & \code{Capacity.wins m k s} & Controller survives $k$ adversarial task rounds from bit set $s$ \\
+$\mathrm{value}(m, n, s)$ & \code{Capacity.value m n s} & Depth-$n$ minimax value $\min_{t \in \mathrm{tasks}} \max_{u \in \mathrm{next}(s, t)} (\mathrm{value}(m, n-1, u) + 1)$ \\
+$\mathrm{residual}(s, c, t, g)$ & \code{Renewal.residual} & Dinkelbach parametric residual $\min_{p \in s} (c(p) - g \cdot t(p))$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:sys44-main}
+All eight crash-safety, bit-clearing capacity, and renewal-stopping characterizations hold simultaneously:
+\[
+  \code{Crash.decisionGoal} \;\wedge\; \code{Crash.optimumGoal} \;\wedge\; \code{Crash.cutGoal}
+\]
+\[
+  \wedge\; \code{Capacity.optimalGoal} \;\wedge\; \code{Capacity.tightGoal}
+  \;\wedge\; \code{Renewal.rootGoal} \;\wedge\; \code{Renewal.existsRateGoal} \;\wedge\; \code{Renewal.mixtureGoal}.
+\]
+\end{theorem}
+
+\section{Pillar 1: Crash-Safe Bit-Clearing Schedules and Sublevel Cut Lower Bounds}
+
+Let $I$ be a type of bit positions with decidable equality, $s \in \mathrm{Finset}\ I$ the set of pending $1$-bits to clear, and $\mathrm{loss} : \mathrm{Finset}\ I \to \Q$ the network loss evaluated when the subset $x \subseteq s$ of bits remains uncleared. A clearing permutation $xs$ satisfies $\mathrm{route}(s, xs) :\iff xs.\mathrm{Nodup} \wedge xs.\mathrm{toFinset} = s$.
+
+\begin{lemma}[Recursive Route Decomposition (\code{Crash.first})]\label{lem:crash-first}
+For any $s \in \mathrm{Finset}\ I$, $i \in I$, and list $xs$,
+\[
+  \mathrm{route}(s, i :: xs) \;\iff\; i \in s \;\wedge\; \mathrm{route}(s \setminus \{i\}, xs).
+\]
+\end{lemma}
+
+\begin{proof}
+If $\mathrm{route}(s, i :: xs)$, then $i \notin xs$, $xs$ is nodup, and $s = \mathrm{insert}\ i\ (xs.\mathrm{toFinset})$, so $i \in s$ and $s \setminus \{i\} = xs.\mathrm{toFinset}$. Conversely, if $i \in s$ and $\mathrm{route}(s \setminus \{i\}, xs)$, then $i \notin s \setminus \{i\} = xs.\mathrm{toFinset}$, so $i :: xs$ is nodup and $\mathrm{insert}\ i\ (s \setminus \{i\}) = s$.
+\end{proof}
+
+\begin{theorem}[Dynamic-Programming Minimax Decision, Attainment, and Cut Lower Bound]\label{thm:crash-all}
+For any loss function $\mathrm{loss} : \mathrm{Finset}\ I \to \Q$ and finite pending set $s \in \mathrm{Finset}\ I$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Exact DP decision (\code{Crash.decision}):} For every $n \ge |s|$ and threshold $b \in \Q$,
+  \[
+    \mathrm{score}(\mathrm{loss}, n, s) \;\le\; b \;\iff\; \exists xs,\; \mathrm{route}(s, xs) \wedge \mathrm{peak}(\mathrm{loss}, s, xs) \le b.
+  \]
+  \item \textbf{Exact optimal schedule attainment (\code{Crash.optimum}):} There exists a clearing permutation $xs^*$ with $\mathrm{route}(s, xs^*)$, $\mathrm{peak}(\mathrm{loss}, s, xs^*) = \mathrm{score}(\mathrm{loss}, |s|, s)$, and $\mathrm{peak}(\mathrm{loss}, s, xs^*) \le \mathrm{peak}(\mathrm{loss}, s, ys)$ for every $\mathrm{route}(s, ys)$.
+  \item \textbf{Sublevel-cut barrier lower bound (\code{Crash.cut}):} Let $b \in \Q$ and let $\mathrm{inside} : \mathrm{Finset}\ I \to \mathrm{Prop}$ be any predicate such that: (i)~$\mathrm{loss}(s) < b \implies \mathrm{inside}(s)$; (ii)~$\neg\,\mathrm{inside}(\varnothing)$; and (iii)~whenever $\mathrm{inside}(x)$, $i \in x$, and $\mathrm{loss}(x \setminus \{i\}) < b$, we also have $\mathrm{inside}(x \setminus \{i\})$. Then $b \le \mathrm{score}(\mathrm{loss}, |s|, s)$!
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), induct on $n$ generalizing $s$. When $n = 0$ (or $s = \varnothing$), $|s| \le 0$ forces $s = \varnothing$, whose unique route is $xs = []$ with $\mathrm{peak}(\mathrm{loss}, \varnothing, []) = \mathrm{loss}(\varnothing) = \mathrm{score}(\mathrm{loss}, n, \varnothing)$. For $n + 1$ with $s$ nonempty,
+\[
+  \mathrm{score}(\mathrm{loss}, n+1, s) \le b
+  \;\iff\; \mathrm{loss}(s) \le b \;\wedge\; \exists i \in s,\; \mathrm{score}(\mathrm{loss}, n, s \setminus \{i\}) \le b.
+\]
+Since $|s \setminus \{i\}| = |s| - 1 \le n$, the induction hypothesis identifies $\mathrm{score}(\mathrm{loss}, n, s \setminus \{i\}) \le b$ with the existence of $xs$ satisfying $\mathrm{route}(s \setminus \{i\}, xs)$ and $\mathrm{peak}(\mathrm{loss}, s \setminus \{i\}, xs) \le b$, which by \cref{lem:crash-first} is equivalent to $\mathrm{route}(s, i :: xs)$ with $\mathrm{peak}(\mathrm{loss}, s, i :: xs) = \max(\mathrm{loss}(s), \mathrm{peak}(\mathrm{loss}, s \setminus \{i\}, xs)) \le b$.
+
+For~(2), applying~(1) with $n = |s|$ and $b = \mathrm{peak}(\mathrm{loss}, s, ys)$ gives $\mathrm{score}(\mathrm{loss}, |s|, s) \le \mathrm{peak}(\mathrm{loss}, s, ys)$ for every valid route $ys$. Applying~(1) again with $b = \mathrm{score}(\mathrm{loss}, |s|, s)$ yields a witnessing route $xs^*$ with $\mathrm{peak}(\mathrm{loss}, s, xs^*) \le \mathrm{score}(\mathrm{loss}, |s|, s)$; antisymmetry gives equality and global optimality!
+
+For~(3), let $xs^*$ be the optimal route from~(2), so it suffices to prove $b \le \mathrm{peak}(\mathrm{loss}, s, xs^*)$ by induction on $xs^*$ generalizing $s$:
+\begin{itemize}[leftmargin=2em]
+  \item Base case $xs^* = []$: then $s = \varnothing$, so $\mathrm{loss}(\varnothing) < b$ would imply $\mathrm{inside}(\varnothing)$, contradicting~(ii); hence $b \le \mathrm{loss}(\varnothing) = \mathrm{peak}(\mathrm{loss}, \varnothing, [])$.
+  \item Step $xs^* = i :: xs'$: by \cref{lem:crash-first}, $i \in s$ and $\mathrm{route}(s \setminus \{i\}, xs')$. If $\mathrm{loss}(s) \ge b$, then $\mathrm{peak} = \max(\mathrm{loss}(s), \dots) \ge b$ immediately. If $\mathrm{loss}(s) < b$, then~(i) gives $\mathrm{inside}(s)$, so by~(iii) the sublevel closure hypothesis $\mathrm{loss}(s \setminus \{i\}) < b \implies \mathrm{inside}(s \setminus \{i\})$ holds for $s \setminus \{i\}$, and the induction hypothesis gives $b \le \mathrm{peak}(\mathrm{loss}, s \setminus \{i\}, xs') \le \mathrm{peak}(\mathrm{loss}, s, i :: xs')$!
+\end{itemize}
+\end{proof}
+
+\begin{example}[Worked 3-Bit Crash-Safe Ordering and Sublevel Cut Certificate]\label{ex:sys44-crash}
+Suppose $s = \{0, 1, 2\}$ with intermediate losses $\mathrm{loss}(\{0,1,2\}) = 1$, $\mathrm{loss}(\{1,2\}) = 5$, $\mathrm{loss}(\{0,2\}) = 2$, $\mathrm{loss}(\{0,1\}) = 4$, $\mathrm{loss}(\{2\}) = 3$, $\mathrm{loss}(\{1\}) = 6$, $\mathrm{loss}(\{0\}) = 4$, and $\mathrm{loss}(\varnothing) = 1$. Every route from $\{0,1,2\}$ to $\varnothing$ must pass through a singleton $\{0\}$, $\{1\}$, or $\{2\}$ (all having loss $\ge 3$); choosing the predicate $\mathrm{inside}(x) :\iff |x| \ge 2$ satisfies $\mathrm{inside}(s)$, $\neg\,\mathrm{inside}(\varnothing)$, and vacuously $\mathrm{loss}(x \setminus \{i\}) < 3 \implies |x \setminus \{i\}| \ge 2$ (since every singleton has loss $\ge 3$). Thus \cref{thm:crash-all}(3) immediately certifies $\mathrm{score}(\mathrm{loss}, 3, s) \ge 3$! Meanwhile, the clearing order $xs^* = [1, 0, 2]$ visits $\{0,1,2\} \to \{0,2\} \to \{2\} \to \varnothing$ with losses $1 \to 2 \to 3 \to 1$, attaining exact peak loss $3 = \mathrm{score}(\mathrm{loss}, 3, s)$!
+\end{example}
+
+\begin{proposition}[Horizon Invariance of Crash-Safe Dynamic Programming]\label{prop:crash-horizon}
+For any $\mathrm{loss} : \mathrm{Finset}\ I \to \Q$, finite pending set $s \in \mathrm{Finset}\ I$, and any two horizon depths $n_1, n_2 \ge |s|$,
+\[
+  \mathrm{score}(\mathrm{loss}, n_1, s) \;=\; \mathrm{score}(\mathrm{loss}, n_2, s).
+\]
+\end{proposition}
+
+\begin{proof}
+By \cref{thm:crash-all}(1) (\code{Crash.decision}), for every $b \in \Q$, $\mathrm{score}(\mathrm{loss}, n_1, s) \le b$ and $\mathrm{score}(\mathrm{loss}, n_2, s) \le b$ are both equivalent to the exact same $n$-independent proposition $\exists xs,\; \mathrm{route}(s, xs) \wedge \mathrm{peak}(\mathrm{loss}, s, xs) \le b$. Taking $b = \mathrm{score}(\mathrm{loss}, n_2, s)$ gives $\mathrm{score}(\mathrm{loss}, n_1, s) \le \mathrm{score}(\mathrm{loss}, n_2, s)$, and symmetrically $\mathrm{score}(\mathrm{loss}, n_2, s) \le \mathrm{score}(\mathrm{loss}, n_1, s)$.
+\end{proof}
+
+Table~\ref{tab:sys44-dp} shows the complete bottom-up dynamic-programming table for \cref{ex:sys44-crash} across all $2^3 = 8$ subsets of $s = \{0, 1, 2\}$, illustrating how $\mathrm{score}(\mathrm{loss}, |x|, x)$ propagates from $\varnothing$ up to $\{0, 1, 2\}$ and how the sublevel cut $\mathrm{inside}(x) \iff |x| \ge 2$ traps every route at the $|x| = 1$ layer.
+
+\begin{table}[ht]
+\centering
+\caption{Complete dynamic-programming table for the 3-bit crash-safe schedule in \cref{ex:sys44-crash}.}
+\label{tab:sys44-dp}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lcrrlc@{}}
+\toprule
+Pending Set $x$ & $|x|$ & $\mathrm{loss}(x)$ & $\mathrm{score}(\mathrm{loss}, |x|, x)$ & Optimal Next Bit Clear & $\mathrm{inside}(x)$ ($|x| \ge 2$) \\
+\midrule
+$\varnothing$ & $0$ & $1$ & $1$ & Done & False \\
+$\{0\}$ & $1$ & $4$ & $4$ & Clear $0 \to \varnothing$ & False \\
+$\{1\}$ & $1$ & $6$ & $6$ & Clear $1 \to \varnothing$ & False \\
+$\{2\}$ & $1$ & $3$ & $3$ & Clear $2 \to \varnothing$ & False \\
+$\{0, 1\}$ & $2$ & $4$ & $4$ & Clear $1 \to \{0\}$ & True \\
+$\{0, 2\}$ & $2$ & $2$ & $3$ & Clear $0 \to \{2\}$ & True \\
+$\{1, 2\}$ & $2$ & $5$ & $5$ & Clear $1 \to \{2\}$ & True \\
+$\{0, 1, 2\}$ & $3$ & $1$ & $\mathbf{3}$ & Clear $1 \to \{0, 2\}$ & True \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{proposition}[Completeness of Sublevel-Cut Certificates]\label{prop:cut-complete}
+The lower bound of \cref{thm:crash-all}(3) (\code{Crash.cut}) is \emph{complete} (tight): for any $b \in \Q$, $b \le \mathrm{score}(\mathrm{loss}, |s|, s)$ holds \emph{if and only if} there exists a predicate $\mathrm{inside} : \mathrm{Finset}\ I \to \mathrm{Prop}$ satisfying the three hypotheses of \code{Crash.cut}.
+\end{proposition}
+
+\begin{proof}
+Sufficiency is \cref{thm:crash-all}(3). For necessity, assume $b \le \mathrm{score}(\mathrm{loss}, |s|, s)$ and define $\mathrm{inside}(x)$ to hold iff $x$ is reachable from $s$ by a sequence of single-bit erasures whose every visited subset $y$ (including $s$ and $x$) satisfies $\mathrm{loss}(y) < b$. Then: (i)~if $\mathrm{loss}(s) < b$, the empty sequence witnesses $\mathrm{inside}(s)$; (iii)~if $\mathrm{inside}(x)$, $i \in x$, and $\mathrm{loss}(x \setminus \{i\}) < b$, appending the erasure of $i$ witnesses $\mathrm{inside}(x \setminus \{i\})$; and (ii)~$\neg\,\mathrm{inside}(\varnothing)$ holds because any witness sequence from $s$ to $\varnothing$ would form a valid clearing route $xs$ of $s$ with $\mathrm{peak}(\mathrm{loss}, s, xs) < b$, contradicting $b \le \mathrm{score}(\mathrm{loss}, |s|, s) \le \mathrm{peak}(\mathrm{loss}, s, xs)$!
+\end{proof}
+
+\section{Pillar 2: Adversarial Monotone Bit-Clearing Capacity}
+
+Let $m = (\mathrm{tasks}, \mathrm{live}, \mathrm{next}, \mathrm{clears})$ be a bit-clearing menu where $\mathrm{tasks} \in \mathrm{Finset}\ T$ is nonempty and every legal transition $u \in m.\mathrm{next}(s, t)$ strictly shrinks the set of remaining $1$-bits ($u \subsetneq s$). In each round, an adversary picks a task $t \in m.\mathrm{tasks}$, and the controller selects an updated bit-set $u \in m.\mathrm{next}(s, t)$.
+
+\begin{theorem}[Exact Minimax Bit-Clearing Capacity and Single-Bit Tightness]\label{thm:capacity}
+Let $m$ be a \code{Menu I T} and $s \in \mathrm{Finset}\ I$.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Depth-bounded minimax equivalence (\code{Capacity.exactDepth}):} For all $n, k \in \N$,
+  \[
+    k \le \mathrm{value}(m, n, s) \;\iff\; k \le n \;\wedge\; \mathrm{wins}(m, k, s).
+  \]
+  \item \textbf{Information-theoretic bit budget (\code{Capacity.budget}):} $\mathrm{wins}(m, k, s) \implies k \le |s|$.
+  \item \textbf{Exact capacity (\code{Capacity.optimal}):} For every $k \in \N$, $\mathrm{wins}(m, k, s) \iff k \le \mathrm{value}(m, |s|, s)$.
+  \item \textbf{Tightness under single-bit clearing (\code{Capacity.tight}):} If every nonempty $x$ and every task $t \in m.\mathrm{tasks}$ admits a move $u \in m.\mathrm{next}(x, t)$ clearing exactly one bit ($|u| + 1 = |x|$), then $\mathrm{value}(m, |s|, s) = |s|$!
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), induct on $n$ generalizing $k$ and $s$. The cases $n = 0$ and $k = 0$ are immediate from the definitions of \code{value} and \code{wins}. For $n + 1$ and $k + 1$:
+\begin{align*}
+  k + 1 \le \mathrm{value}(m, n+1, s)
+  &\iff \forall t \in m.\mathrm{tasks},\;\; k < \sup_{u \in m.\mathrm{next}(s, t)} \bigl(\mathrm{value}(m, n, u) + 1\bigr) \\
+  &\iff \forall t \in m.\mathrm{tasks},\;\; \exists u \in m.\mathrm{next}(s, t),\;\; k \le \mathrm{value}(m, n, u) \\
+  &\iff \forall t \in m.\mathrm{tasks},\;\; \exists u \in m.\mathrm{next}(s, t),\;\; k \le n \;\wedge\; \mathrm{wins}(m, k, u),
+\end{align*}
+where the last step uses the induction hypothesis. Because $m.\mathrm{tasks}$ is nonempty ($m.\mathrm{live}$), pulling $k \le n$ outside the universal quantifier yields $k + 1 \le n + 1 \wedge \mathrm{wins}(m, k + 1, s)$!
+
+For~(2), induct on $k$ generalizing $s$: for $k + 1$, pick any $t \in m.\mathrm{tasks}$; $\mathrm{wins}(m, k+1, s)$ gives $u \in m.\mathrm{next}(s, t)$ with $\mathrm{wins}(m, k, u)$. By the induction hypothesis $k \le |u|$, and by $m.\mathrm{clears}$ ($u \subsetneq s$) we have $|u| < |s|$, so $k + 1 \le |s|$.
+
+Part~(3) follows immediately by instantiating~(1) at $n = |s|$ and applying~(2). For~(4), induction on $k$ proves $\forall x,\; k \le |x| \implies \mathrm{wins}(m, k, x)$ (for $k + 1 \le |x|$, $x$ is nonempty so every task $t$ has a move $u$ with $|u| = |x| - 1 \ge k$). Taking $k = |s|$ gives $\mathrm{wins}(m, |s|, s)$, so $|s| \le \mathrm{value}(m, |s|, s)$ by~(3), while~(2) and~(3) give $\mathrm{value}(m, |s|, s) \le |s|$, proving equality!
+\end{proof}
+
+\begin{example}[Tight vs.\ Strict Capacity Gap on a 3-Bit Word]\label{ex:sys44-cap}
+Consider a 3-bit word $s = \{b_0, b_1, b_2\}$ ($|s| = 3$) and two tasks $T = \{t_A, t_B\}$.
+\begin{itemize}[leftmargin=2em]
+  \item If every nonempty $x$ allows clearing a single bit for both $t_A$ and $t_B$, then \cref{thm:capacity}(4) guarantees $\mathrm{value}(m, 3, s) = 3$: the controller survives $3$ arbitrary adversarial tasks before erasing.
+  \item If instead task $t_B$ requires clearing \emph{two} bits simultaneously whenever $|x| \ge 2$ (and cannot be served when $|x| = 1$), then from $s$ the adversary can play $t_B$ on round~1 (forcing $|u| = 1$) and $t_B$ again on round~2 (no move available!), dropping the exact minimax capacity to $\mathrm{value}(m, 3, s) = 1 < 3$.
+\end{itemize}
+\end{example}
+
+\begin{table}[ht]
+\centering
+\caption{Horizon progression of $\mathrm{value}(m, n, s)$ for the two 3-bit menus in \cref{ex:sys44-cap}.}
+\label{tab:sys44-cap-table}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Task Menu $m$ ($|s| = 3$) & $n = 0$ & $n = 1$ & $n = 2$ & $n = 3$ ($= |s|$) \\
+\midrule
+Single-bit clearing for all $t \in \{t_A, t_B\}$ & $0$ & $1$ & $2$ & $\mathbf{3}$ (tight) \\
+Task $t_B$ clears $2$ bits when $|x| \ge 2$, blocked at $|x| = 1$ & $0$ & $1$ & $1$ & $\mathbf{1}$ (strictly $< 3$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{proposition}[Exact Horizon Truncation and Menu Monotonicity of \code{Capacity.value}]\label{prop:cap-truncation}
+Let $m, m' : T \to \mathrm{Finset}\ I \to \mathrm{Finset}(\mathrm{Finset}\ I)$ be task menus on a finite bit universe $I$ and let $s \in \mathrm{Finset}\ I$.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Exact horizon truncation:} For every horizon $n \in \N$,
+  \[
+    \mathrm{value}(m, n, s) \;=\; \min\bigl(n,\; \mathrm{value}(m, |s|, s)\bigr).
+  \]
+  In particular, evaluating $\mathrm{value}(m, n, s)$ beyond $n = |s|$ yields no additional capacity, and whenever $n \le \mathrm{value}(m, |s|, s)$ the controller achieves full horizon saturation $\mathrm{value}(m, n, s) = n$.
+  \item \textbf{Menu monotonicity:} If $m(t, x) \subseteq m'(t, x)$ for all $t \in T$ and $x \subseteq s$, then $\mathrm{value}(m, n, s) \le \mathrm{value}(m', n, s)$ for all $n \in \N$.
+  \item \textbf{Adversarial blocking characterization:} For any $k \le n$, one has $\mathrm{value}(m, n, s) < k$ if and only if $\neg\,\mathrm{wins}(m, k, s)$, i.e., the task adversary possesses a finite counter-strategy that forces the bit-clearing game to a dead end (no nonempty strict subset $y \subsetneq x$ available in $m(t, x)$) in strictly fewer than $k$ steps.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), by the \code{exactDepth} characterization proved inside \cref{thm:capacity}, for any $k \in \N$ we have
+\[
+  k \le \mathrm{value}(m, n, s) \;\iff\; k \le n \;\wedge\; \mathrm{wins}(m, k, s).
+\]
+Applying \code{exactDepth} at horizon $|s|$ and combining with the cardinality budget lemma ($\mathrm{wins}(m, k, s) \implies k \le |s|$) gives
+\[
+  k \le \mathrm{value}(m, |s|, s) \;\iff\; k \le |s| \;\wedge\; \mathrm{wins}(m, k, s) \;\iff\; \mathrm{wins}(m, k, s).
+\]
+Substituting the second equivalence into the first yields
+\[
+  k \le \mathrm{value}(m, n, s) \;\iff\; k \le n \;\wedge\; k \le \mathrm{value}(m, |s|, s) \;\iff\; k \le \min\bigl(n, \mathrm{value}(m, |s|, s)\bigr)
+\]
+for every $k \in \N$. Taking $k = \mathrm{value}(m, n, s)$ and $k = \min(n, \mathrm{value}(m, |s|, s))$ establishes equality by antisymmetry.
+
+For~(2), an immediate induction on $k \in \N$ shows that $\mathrm{wins}(m, k, x) \implies \mathrm{wins}(m', k, x)$ for every $x \subseteq s$: the base case $k = 0$ is trivial, and in the inductive step any valid witness $y \in m(t, x)$ with $y \subsetneq x$ and $\mathrm{wins}(m, k, y)$ also belongs to $m'(t, x)$ and satisfies $\mathrm{wins}(m', k, y)$ by the induction hypothesis. Setting $k = \mathrm{value}(m, n, s)$ in \code{exactDepth} gives $k \le n$ and $\mathrm{wins}(m, k, s)$, hence $\mathrm{wins}(m', k, s)$, and therefore $k \le \mathrm{value}(m', n, s)$.
+
+For~(3), for any $k \le n$, \code{exactDepth} gives $k \le \mathrm{value}(m, n, s) \iff \mathrm{wins}(m, k, s)$; negating both sides yields $\mathrm{value}(m, n, s) < k \iff \neg\,\mathrm{wins}(m, k, s)$. Unfolding the alternating quantifiers in $\neg\,\mathrm{wins}(m, k, s)$ produces an explicit adversarial choice $t_1 \in T$ at the root such that every valid strict clearing $y_1 \in m(t_1, s)$ satisfies $\neg\,\mathrm{wins}(m, k-1, y_1)$, inductively defining a winning adversarial counter-strategy of length at most $k - 1$.
+\end{proof}
+
+\section{Pillar 3: Regenerative Renewal-Reward Stopping Policies}
+
+Consider a finite nonempty set $s \in \mathrm{Finset}\ P$ of contingent stopping plans for one bounded regenerative cycle (between consecutive sector erases), where plan $p \in s$ incurs expected cycle cost $c(p) \in \Q$ over strictly positive expected cycle duration $t(p) > 0$. Define Dinkelbach's parametric residual
+\[
+  \mathrm{residual}(s, c, t, g) \;:=\; \min_{p \in s} \bigl(c(p) - g \cdot t(p)\bigr).
+\]
+
+\begin{theorem}[Dinkelbach Root Characterization, Uniqueness, and Mixture Optimality]\label{thm:renewal}
+Assume $s \in \mathrm{Finset}\ P$ is nonempty and $t(p) > 0$ for all $p \in s$.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Root characterization (\code{Renewal.root}):} For any $g \in \Q$,
+  \[
+    \mathrm{residual}(s, c, t, g) = 0 \;\iff\; \Bigl(\exists p \in s,\; \frac{c(p)}{t(p)} = g\Bigr) \;\wedge\; \Bigl(\forall p \in s,\; g \le \frac{c(p)}{t(p)}\Bigr).
+  \]
+  \item \textbf{Existence and uniqueness (\code{Renewal.existsRate}):} There exists a \emph{unique} $g^* \in \Q$ such that $\mathrm{residual}(s, c, t, g^*) = 0$, namely $g^* = \min_{p \in s} c(p)/t(p)$.
+  \item \textbf{No-mixture-improvement (\code{Renewal.mixture}):} For the unique optimal rate $g^*$ ($\mathrm{residual}(s, c, t, g^*) = 0$) and any nonnegative weights $w : P \to \Q$ ($\forall p \in s,\; w(p) \ge 0$),
+  \[
+    g^* \cdot \sum_{p \in s} w(p)\, t(p) \;\le\; \sum_{p \in s} w(p)\, c(p).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1): ($\Rightarrow$) if $\min_{p \in s}(c(p) - g t(p)) = 0$, choose a minimizer $p^* \in s$ (\code{exists\_mem\_eq\_inf'}) so $c(p^*) - g t(p^*) = 0$, hence $c(p^*)/t(p^*) = g$ (using $t(p^*) > 0$); and for every $i \in s$, $c(i) - g t(i) \ge 0$, hence $g \le c(i)/t(i)$. ($\Leftarrow$) if $g = c(p^*)/t(p^*) \le c(i)/t(i)$ for all $i \in s$, then $c(p^*) - g t(p^*) = 0$ and $c(i) - g t(i) \ge 0$ for all $i \in s$, forcing $\min_{p \in s}(c(p) - g t(p)) = 0$.
+
+For~(2), pick $p^* \in s$ minimizing $i \mapsto c(i)/t(i)$ over the finite nonempty set $s$ (\code{exists\_min\_image}); by~(1), $g^* := c(p^*)/t(p^*)$ is a root. If $y$ is any other root,~(1) gives both $y \le c(p^*)/t(p^*) = g^*$ and $y = c(i)/t(i) \ge g^*$ for some $i \in s$, forcing $y = g^*$.
+
+For~(3), for every $p \in s$,~(1) gives $g^* \le c(p)/t(p)$, so $g^* t(p) \le c(p)$ (since $t(p) > 0$). Multiplying by $w(p) \ge 0$ and summing over $p \in s$ yields $g^* \sum_{p \in s} w(p) t(p) = \sum_{p \in s} w(p) g^* t(p) \le \sum_{p \in s} w(p) c(p)$!
+\end{proof}
+
+\begin{example}[Numerical Dinkelbach Stopping-Rate Verification]\label{ex:sys44-renewal}
+Table~\ref{tab:sys44-renewal-ex} evaluates three regenerative erase-stopping plans (erase after $1$, $2$, or $3$ in-place updates). Plan $p_2$ attains the unique optimal rate $g^* = 7/3$, where $\mathrm{residual}(7/3) = \min(5/3, 0, 1/3) = 0$. Any randomized mixture, e.g., $w = (1/4, 1/2, 1/4)$, yields total expected cost $\frac{1}{4}(4) + \frac{1}{2}(7) + \frac{1}{4}(12) = 7.5$ over expected duration $\frac{1}{4}(1) + \frac{1}{2}(3) + \frac{1}{4}(5) = 3$, giving rate $7.5 / 3 = 2.5 > 7/3 \approx 2.333$, confirming \cref{thm:renewal}(3).
+\end{example}
+
+\begin{table}[ht]
+\centering
+\caption{Worked Dinkelbach residual verification across three regenerative stopping plans.}
+\label{tab:sys44-renewal-ex}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Stopping Plan $p$ & Cycle Cost $c(p)$ & Cycle Time $t(p)$ & Cost Rate $c(p)/t(p)$ & Residual $c(p) - \frac{7}{3} t(p)$ \\
+\midrule
+$p_1$ (erase after 1 update) & $4$ & $1$ & $4.000$ & $+5/3$ \\
+$p_2$ (erase after 2 updates) & $7$ & $3$ & $\mathbf{7/3 \approx 2.333}$ & $\mathbf{0}$ \\
+$p_3$ (erase after 3 updates) & $12$ & $5$ & $2.400$ & $+1/3$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{proposition}[Analytical Geometry of Dinkelbach's Parametric Residual]\label{prop:dinkelbach-geom}
+Assume $s \in \mathrm{Finset}\ P$ is nonempty and $t(p) > 0$ for all $p \in s$. Define $F(g) := \mathrm{residual}(s, c, t, g) = \min_{p \in s}(c(p) - g\, t(p))$ for $g \in \Q$. Then:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Strict monotonicity:} For any $g_1 < g_2$, $F(g_2) < F(g_1)$ (specifically, $F(g_2) \le F(g_1) - (g_2 - g_1)\min_{p \in s} t(p) < F(g_1)$).
+  \item \textbf{Concavity:} For any $g_1, g_2 \in \Q$ and $\lambda \in [0, 1] \cap \Q$, $F(\lambda g_1 + (1 - \lambda) g_2) \ge \lambda F(g_1) + (1 - \lambda) F(g_2)$, as the pointwise minimum of affine functions.
+  \item \textbf{Duality with mixture policies:} For any rate $g \in \Q$, $F(g) \ge 0$ holds iff every nonnegative randomized mixture $w$ satisfies $g \sum_{p \in s} w(p) t(p) \le \sum_{p \in s} w(p) c(p)$; thus the unique zero $g^*$ of $F$ is simultaneously the best pure plan rate and the exact dual lower bound over all randomized renewal mixtures (\cref{thm:renewal}(3))!
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), pick $p_1 \in s$ attaining $F(g_1) = c(p_1) - g_1 t(p_1)$; then $F(g_2) \le c(p_1) - g_2 t(p_1) = F(g_1) - (g_2 - g_1) t(p_1) < F(g_1)$ since $t(p_1) > 0$ and $g_2 > g_1$. For~(2), for every $p \in s$, $c(p) - (\lambda g_1 + (1-\lambda)g_2)t(p) = \lambda(c(p) - g_1 t(p)) + (1-\lambda)(c(p) - g_2 t(p)) \ge \lambda F(g_1) + (1-\lambda)F(g_2)$; taking the minimum over $p \in s$ preserves the inequality. For~(3), $F(g) \ge 0 \iff \forall p \in s,\; c(p) \ge g t(p)$, which implies $\sum w(p) c(p) \ge g \sum w(p) t(p)$ for all $w \ge 0$ (and conversely taking $w = \mathbf{1}_p$ recovers $c(p) \ge g t(p)$).
+\end{proof}
+
+\begin{proposition}[Finite Termination of Dinkelbach's Iterative Algorithm]\label{prop:dinkelbach-conv}
+Starting from any initial plan $p_0 \in s$ with rate $g_0 := c(p_0)/t(p_0)$, define the Dinkelbach iteration: at step $k$, pick $p_{k+1} \in \arg\min_{p \in s} (c(p) - g_k t(p))$ and set $g_{k+1} := c(p_{k+1})/t(p_{k+1})$ whenever $\mathrm{residual}(s, c, t, g_k) < 0$. Then:
+\begin{enumerate}[leftmargin=2em]
+  \item Every step strictly decreases the rate: $g_{k+1} < g_k$.
+  \item Because $s$ is finite, no plan can be visited twice, so the iteration terminates in at most $|s|$ steps at a root of $\mathrm{residual}(s, c, t, \cdot) = 0$, which by \cref{thm:renewal}(2) (\code{Renewal.existsRate}) is the unique global optimum $g^* = \min_{p \in s} c(p)/t(p)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+If $\mathrm{residual}(s, c, t, g_k) < 0$, then the minimizer $p_{k+1} \in s$ satisfies $c(p_{k+1}) - g_k t(p_{k+1}) < 0$. Dividing by $t(p_{k+1}) > 0$ yields $g_{k+1} = c(p_{k+1})/t(p_{k+1}) < g_k$. Strict monotonicity implies all visited plans $p_0, p_1, \dots$ are pairwise distinct, so the loop must halt within $|s|$ steps with $\mathrm{residual}(s, c, t, g_k) = 0$ (since $\mathrm{residual}(s, c, t, g_k) \le c(p_k) - g_k t(p_k) = 0$ always holds).
+\end{proof}
+
+\section{Lean 4 Formalization Audit Trail and Discussion}
+
+Table~\ref{tab:sys44-lean} maps all eight theorems in \code{proofs/CS-A-SYS-0044/Proof.lean} (207 lines, commit \code{634a0a67ae}, zero custom axioms), contributed and formalized by Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}) with OpenAI Codex assistance.
+
+\begin{table}[ht]
+\centering
+\caption{Complete declaration map of \code{proofs/CS-A-SYS-0044/Proof.lean} (207 lines).}
+\label{tab:sys44-lean}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lp{1.3cm}p{7.6cm}@{}}
+\toprule
+Declaration & Lines & Mathematical Role \\
+\midrule
+\code{Crash.first}, \code{Crash.decision} & 10--58 & Recursive route split and exact DP decision for peak loss $\le b$ \\
+\code{Crash.optimum} & 60--66 & Existence and attainment of globally optimal crash-safe permutation \\
+\code{Crash.cut} & 68--86 & Sublevel-closed barrier lower bound $b \le \mathrm{score}(\mathrm{loss}, |s|, s)$ \\
+\code{Capacity.exactDepth}, \code{budget} & 93--128 & Depth-bounded minimax characterization and $k \le |s|$ budget ceiling \\
+\code{Capacity.optimal}, \code{tight} & 130--149 & Exact adversarial bit-clearing capacity and single-bit tightness \\
+\code{Renewal.root}, \code{existsRate} & 156--184 & Exact Dinkelbach root characterization and uniqueness of $g^*$ \\
+\code{Renewal.mixture} & 186--194 & Proof that randomized plan mixtures cannot beat pure optimal rate $g^*$ \\
+\code{combined}, \code{BR.solution} & 196--207 & Assembles all eight goals into \code{OpenProblem} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+\subsection{End-to-End Integration Across the Three Operational Layers}
+
+Although \code{OpenProblem} cleanly factors into three independent namespaces (\code{Crash}, \code{Capacity}, and \code{Renewal}), the three theorems compose directly into a unified design pipeline for erase-free NOR Flash neural weight controllers.
+
+\begin{proposition}[Coupled Crash-Safe Capacity and Renewal-Rate Trade-Off]\label{prop:coupled-nor}
+Fix a NOR Flash sector with initially programmed $1$-bit set $s \in \mathrm{Finset}\ I$, a loss function $L : \mathrm{Finset}\ I \to \Q$, a raw task menu $m$, and a crash-safety peak-loss budget $B \in \Q$. Define the \emph{$B$-crash-safe restricted menu}
+\[
+  m_{\le B}(t, x) \;:=\; \Bigl\{ y \in m(t, x) \;\Big|\; y \subsetneq x \;\wedge\; \mathrm{Crash.score}\bigl(L, |x \setminus y|, x \setminus y\bigr) \le B \Bigr\},
+\]
+and let $K^*(B) := \mathrm{Capacity.value}(m_{\le B}, |s|, s)$ denote its worst-case erase-free bit-clearing capacity. Suppose $\mathcal{P}(B)$ is a nonempty finite set of regenerative rewrite-stopping plans whose feasible cycles respect the crash-safe horizon bound $0 < t(p) \le K^*(B)$ and which satisfies $\mathcal{P}(B_1) \subseteq \mathcal{P}(B_2)$ whenever $B_1 \le B_2$. Then:
+\begin{enumerate}[leftmargin=2em]
+  \item Every step permitted by $m_{\le B}$ admits an explicit bit-clearing schedule with worst-case mid-update power-loss error at most $B$ (\cref{thm:crash-all}), and the controller is guaranteed to execute at least $K^*(B)$ consecutive crash-safe weight updates under arbitrary adversarial task arrivals without triggering a block erase (\cref{thm:capacity}).
+  \item For every fixed crash-safety budget $B$, the unique optimal long-run amortized cost rate $g^*(B) = \min_{p \in \mathcal{P}(B)} c(p)/t(p)$ is attained by a deterministic stationary stopping rule and cannot be beaten by any randomized mixture (\cref{thm:renewal}).
+  \item Relaxing the crash-safety budget ($B_1 \le B_2$) induces a monotone Pareto frontier:
+  \[
+    K^*(B_1) \;\le\; K^*(B_2) \qquad\text{and}\qquad g^*(B_2) \;\le\; g^*(B_1).
+  \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Claim~(1) follows immediately from \cref{thm:crash-all} (existence of an attaining clearing schedule at the DP optimum for each $y \in m_{\le B}(t, x)$) together with \cref{thm:capacity} applied to $m_{\le B}$. Claim~(2) is a direct instantiation of \cref{thm:renewal} on the nonempty finite plan set $\mathcal{P}(B)$. For Claim~(3), whenever $B_1 \le B_2$ we have $m_{\le B_1}(t, x) \subseteq m_{\le B_2}(t, x)$ for all $t, x$, so \cref{prop:cap-truncation}(2) gives $K^*(B_1) \le K^*(B_2)$. Moreover, $\mathcal{P}(B_1) \subseteq \mathcal{P}(B_2)$ implies
+\[
+  g^*(B_2) \;=\; \min_{p \in \mathcal{P}(B_2)} \frac{c(p)}{t(p)} \;\le\; \min_{p \in \mathcal{P}(B_1)} \frac{c(p)}{t(p)} \;=\; g^*(B_1),
+\]
+establishing the monotone Pareto trade-off between transient power-loss safety and long-run erase amortization.
+\end{proof}
+
+\subsection{Formal Proof-Engineering Notes}
+
+Three Lean~4 design choices make \code{proofs/CS-A-SYS-0044/Proof.lean} remarkably compact (207 lines, zero custom axioms):
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Structural induction over horizon vs.\ list length in \code{Crash}:} Defining \code{score} by recursion on a fuel parameter $n \in \N$ rather than well-founded recursion on $|s|$ makes \code{Crash.decision} a clean structural induction on $n$ (generalizing $s$), while \code{Crash.cut} inducts directly on the optimal clearing list $xs$ extracted from \code{Crash.optimum}.
+  \item \textbf{Clean decoupling of horizon and cardinality in \code{Capacity}:} Proving \code{exactDepth} ($k \le \mathrm{value}(m, n, s) \iff k \le n \wedge \mathrm{wins}(m, k, s)$) separately from \code{budget} ($\mathrm{wins}(m, k, s) \implies k \le |s|$) via \code{Finset.le\_inf'\_iff} and \code{Finset.lt\_sup\_iff} avoids any dependent termination proofs while immediately yielding both \code{optimal} and \code{tight}.
+  \item \textbf{Division-guarded rational fractional programming in \code{Renewal}:} Using \code{exists\_mem\_eq\_inf'} and \code{le\_div\_iff$_0$} under the strict positivity guard $0 < t(p)$ yields exact rational identities for the Dinkelbach root $g^*$ and mixture lower bound without requiring real-analysis continuity or Bolzano's intermediate value theorem!
+\end{enumerate}
+
+Theorem~\ref{thm:sys44-main} provides an exact, formally verified foundation for erase-free in-place neural weight updates in NOR Flash memory. Two natural extensions merit future study: (1)~polynomial-time approximation algorithms for \code{Crash.optimum} when $|s|$ is large (since exact DP over $\mathrm{Finset}\ I$ scales as $O(|s| 2^{|s|})$) paired with tight \code{Crash.cut} certificates; and (2)~stochastic or partially observable task streams in \code{Capacity} where the controller knows a prior distribution over tasks rather than facing a worst-case adversary.
+
+\begin{thebibliography}{9}
+
+\bibitem{arxiv261248998}
+\emph{In-Place Updating of Neural Network Weights in NOR Flash Memory Without Erase Operations},
+arXiv preprint, 2026.
+\href{https://arxiv.org/abs/2612.48998}{arXiv:2612.48998}.
+
+\bibitem{dinkelbach1967}
+W.~Dinkelbach,
+\emph{On Nonlinear Fractional Programming},
+Management Science, 13(7):492--498, 1967.
+
+\bibitem{ross1996}
+S.~M. Ross,
+\emph{Stochastic Processes},
+2nd ed., John Wiley \& Sons, 1996.
+
+\end{thebibliography}
+\end{document}
