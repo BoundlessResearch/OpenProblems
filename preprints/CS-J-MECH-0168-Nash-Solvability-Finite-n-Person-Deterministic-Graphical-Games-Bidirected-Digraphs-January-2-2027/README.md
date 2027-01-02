@@ -1,5 +1,7 @@
 # Nash-Solvability of Finite n-Person Deterministic Graphical Games on Bidirected Digraphs
 
+**DOI:** [10.5281/zenodo.25897490](https://doi.org/10.5281/zenodo.25897490)
+
 - **Problem ID:** `CS-J-MECH-0168` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-J-MECH-0168 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755}
+  note        = {OpenProblems technical report for CS-J-MECH-0168 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755},
+  doi = {10.5281/zenodo.25897490},
+  url = {https://doi.org/10.5281/zenodo.25897490}
 }
 ```

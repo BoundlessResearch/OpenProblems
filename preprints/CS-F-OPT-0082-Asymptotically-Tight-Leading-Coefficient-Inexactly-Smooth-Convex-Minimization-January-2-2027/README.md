@@ -1,5 +1,7 @@
 # Asymptotically Tight Leading Coefficient for Inexactly Smooth Convex Minimization
 
+**DOI:** [10.5281/zenodo.25897495](https://doi.org/10.5281/zenodo.25897495)
+
 - **Problem ID:** `CS-F-OPT-0082` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-F-OPT-0082 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287429750}
+  note        = {OpenProblems technical report for CS-F-OPT-0082 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287429750},
+  doi = {10.5281/zenodo.25897495},
+  url = {https://doi.org/10.5281/zenodo.25897495}
 }
 ```
