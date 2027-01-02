@@ -1,5 +1,7 @@
 # Linear Upper Bound Closing the Logarithmic Gap on Maximal Two-String Runs in Double Strings
 
+**DOI:** [10.5281/zenodo.25891031](https://doi.org/10.5281/zenodo.25891031)
+
 - **Problem ID:** `CS-E-IR-0052` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-E-IR-0052 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758}
+  note        = {OpenProblems technical report for CS-E-IR-0052 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758},
+  doi = {10.5281/zenodo.25891031},
+  url = {https://doi.org/10.5281/zenodo.25891031}
 }
 ```
