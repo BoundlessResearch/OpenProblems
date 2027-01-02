@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 438"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 454"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 456"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,364 problems · 3,312 Lean 4 stated (52.0%) · 438 merged proofs · 454 preprints · 1,364 curated bundles · 703 `.lean` modules
+**Overall:** 6,364 problems · 3,312 Lean 4 stated (52.0%) · 438 merged proofs · 456 preprints · 1,364 curated bundles · 703 `.lean` modules
 
 **Status breakdown:** 5,727 open · 112 partial · 155 claimed · 46 known · 199 solved · 121 refuted · 4 retired
 
@@ -110,14 +110,14 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**438 community-verified proof(s) merged** · **199** solved · **112** partial · **121** refuted · **454** PDF preprint(s)
+**438 community-verified proof(s) merged** · **199** solved · **112** partial · **121** refuted · **456** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-F-ALG-0209`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0209) | Log-Linearity of alpha-Weight-Balanced Binary Trees for Hypersuccinct Tree Compression | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0209/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273921138) · [PDF](preprints/CS-F-ALG-0209-Log-Linearity-of-Rational-Alpha-Weight-Balanced-Binary-Trees-January-2-2027/article.pdf) |
 | [`CS-D-VER-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-VER-0101) | Existence of a Terminating Yet Unbounded Single-Path Linear-Constraint (SLC) Loop | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-VER-0101/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273952427) · [PDF](preprints/CS-D-VER-0101-Existence-of-a-Terminating-Yet-Unbounded-Single-Path-Linear-Constraint-Loop-January-2-2027/article.pdf) |
-| [`CS-A-DIST-0136`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0136) | Expressiveness Equivalence Between Immediate-Observation and General Mediated Population Proto… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0136/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000) |
-| [`CS-J-CB-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0045) | Are all cycle-plus-chord linear compartmental models generically locally identifiable (Conject… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273834453) |
+| [`CS-A-DIST-0136`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0136) | Expressiveness Equivalence Between Immediate-Observation and General Mediated Population Proto… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0136/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000) · [PDF](preprints/CS-A-DIST-0136-Expressiveness-Equivalence-Between-Immediate-Observation-and-General-Mediated-Population-Protocols-January-2-2027/article.pdf) |
+| [`CS-J-CB-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0045) | Are all cycle-plus-chord linear compartmental models generically locally identifiable (Conject… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273834453) · [PDF](preprints/CS-J-CB-0045-Generic-Local-Identifiability-Cycle-Plus-Chord-Linear-Compartmental-Models-January-2-2027/article.pdf) |
 | [`CS-C-PRIV-0064`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0064) | Exact Instance Testing for Two-Class Hypotheses under Local Privacy | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0064/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244922117) · [PDF](preprints/CS-C-PRIV-0064-Exact-Two-Class-Hypothesis-Testing-Sequential-Local-Privacy-January-2-2027/article.pdf) |
 | [`CS-F-ALG-0235`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0235) | Tightness of the Cubic Upper Bound on Maximal Repeats in LZ77-Compressed Strings Without High… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0235/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244898830) · [PDF](preprints/CS-F-ALG-0235-Tightness-Cubic-Upper-Bound-Maximal-Repeats-LZ77-Low-Powers-January-2-2027/article.pdf) |
 | [`CS-E-IR-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0052) | Tight Asymptotic Maximum Number of Maximal 2-String Runs in a Double String | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0052/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758) · [PDF](preprints/CS-E-IR-0052-Linear-Upper-Bound-Maximal-Two-String-Runs-Double-Strings-January-2-2027/article.pdf) |
