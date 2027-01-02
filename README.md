@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 438"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 456"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 442"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 458"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,382 problems · 3,312 Lean 4 stated (51.9%) · 438 merged proofs · 456 preprints · 1,382 curated bundles · 703 `.lean` modules
+**Overall:** 6,382 problems · 3,312 Lean 4 stated (51.9%) · 442 merged proofs · 458 preprints · 1,382 curated bundles · 703 `.lean` modules
 
-**Status breakdown:** 5,745 open · 112 partial · 155 claimed · 46 known · 199 solved · 121 refuted · 4 retired
+**Status breakdown:** 5,741 open · 112 partial · 155 claimed · 46 known · 203 solved · 121 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -53,11 +53,11 @@
 | `cs.C` Network & Information Security | Computer Science | 3 | 520 | 494 | 219 | `████░░░░░░` 42.1% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 470 | 441 | 263 | `██████░░░░` 56.0% |
 | `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 404 | 366 | 154 | `████░░░░░░` 38.1% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,116 | 1,957 | 1,160 | `█████░░░░░` 54.8% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,116 | 1,954 | 1,160 | `█████░░░░░` 54.8% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 115 | 104 | 49 | `████░░░░░░` 42.6% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 673 | 559 | 232 | `███░░░░░░░` 34.5% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 167 | 160 | 37 | `██░░░░░░░░` 22.2% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 283 | 208 | 157 | `██████░░░░` 55.5% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 283 | 207 | 157 | `██████░░░░` 55.5% |
 | `math.NT` Number theory | Mathematics | 2 | 237 | 212 | 202 | `█████████░` 85.2% |
 | `math.CO` Combinatorics | Mathematics | 2 | 272 | 243 | 172 | `██████░░░░` 63.2% |
 | `math.GE` Geometry | Mathematics | 1 | 165 | 150 | 113 | `███████░░░` 68.5% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**438 community-verified proof(s) merged** · **199** solved · **112** partial · **121** refuted · **456** PDF preprint(s)
+**442 community-verified proof(s) merged** · **203** solved · **112** partial · **121** refuted · **458** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-MECH-0168`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0168) | Nash-Solvability of Finite n-Person Deterministic Graphical Games on Bidirected Digraphs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0168/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755) |
+| [`CS-F-OPT-0082`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0082) | Asymptotically Tight Leading Coefficient for Inexactly Smooth Convex Minimization | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0082/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287429750) |
+| [`CS-F-GRPH-0607`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0607) | Thatte's conjecture: is every bijection of unlabelled graphs that preserves all homomorphism c… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0607/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287238977) |
+| [`CS-F-GRPH-0672`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0672) | Size-Independent Fault-Tolerant Reachability Subgraphs FTR(S, S) on P_alpha-Free Undirected Gr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0672/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53286706663) |
 | [`CS-F-ALG-0209`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0209) | Log-Linearity of alpha-Weight-Balanced Binary Trees for Hypersuccinct Tree Compression | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0209/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273921138) · [PDF](preprints/CS-F-ALG-0209-Log-Linearity-of-Rational-Alpha-Weight-Balanced-Binary-Trees-January-2-2027/article.pdf) |
 | [`CS-D-VER-0101`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-VER-0101) | Existence of a Terminating Yet Unbounded Single-Path Linear-Constraint (SLC) Loop | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-VER-0101/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273952427) · [PDF](preprints/CS-D-VER-0101-Existence-of-a-Terminating-Yet-Unbounded-Single-Path-Linear-Constraint-Loop-January-2-2027/article.pdf) |
 | [`CS-A-DIST-0136`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-DIST-0136) | Expressiveness Equivalence Between Immediate-Observation and General Mediated Population Proto… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-A-DIST-0136/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000) · [PDF](preprints/CS-A-DIST-0136-Expressiveness-Equivalence-Between-Immediate-Observation-and-General-Mediated-Population-Protocols-January-2-2027/article.pdf) |
 | [`CS-J-CB-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-CB-0045) | Are all cycle-plus-chord linear compartmental models generically locally identifiable (Conject… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-CB-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273834453) · [PDF](preprints/CS-J-CB-0045-Generic-Local-Identifiability-Cycle-Plus-Chord-Linear-Compartmental-Models-January-2-2027/article.pdf) |
 | [`CS-C-PRIV-0064`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0064) | Exact Instance Testing for Two-Class Hypotheses under Local Privacy | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0064/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244922117) · [PDF](preprints/CS-C-PRIV-0064-Exact-Two-Class-Hypothesis-Testing-Sequential-Local-Privacy-January-2-2027/article.pdf) |
 | [`CS-F-ALG-0235`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0235) | Tightness of the Cubic Upper Bound on Maximal Repeats in LZ77-Compressed Strings Without High… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0235/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244898830) · [PDF](preprints/CS-F-ALG-0235-Tightness-Cubic-Upper-Bound-Maximal-Repeats-LZ77-Low-Powers-January-2-2027/article.pdf) |
-| [`CS-E-IR-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0052) | Tight Asymptotic Maximum Number of Maximal 2-String Runs in a Double String | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0052/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758) · [PDF](preprints/CS-E-IR-0052-Linear-Upper-Bound-Maximal-Two-String-Runs-Double-Strings-January-2-2027/article.pdf) |
-| [`CS-D-LANG-0223`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0223) | Cantor-Bendixson Pattern Rank Upper Bound for Graph Products G x K_n | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0223/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244897978) · [PDF](preprints/CS-D-LANG-0223-Refutation-Cantor-Bendixson-Pattern-Rank-Graph-Products-January-2-2027/article.pdf) |
-| [`CS-D-LANG-0213`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0213) | Do Rational Recursive Sequences (ratrec) and Simple Rational Recursive Sequences (simple ratre… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0213/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244139813) · [PDF](preprints/CS-D-LANG-0213-Coincidence-Rational-Recursive-Simple-Rational-Recursive-Sequences-January-2-2027/article.pdf) |
-| [`CS-J-MECH-0164`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0164) | No-Tree Conjecture for Swap Equilibria under Extreme Vertex Destruction | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0164/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314) · [PDF](preprints/CS-J-MECH-0164-Proof-No-Tree-Conjecture-Swap-Equilibria-Extreme-Vertex-Destruction-January-2-2027/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
