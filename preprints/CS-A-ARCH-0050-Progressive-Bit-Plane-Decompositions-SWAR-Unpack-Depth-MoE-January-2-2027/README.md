@@ -1,5 +1,7 @@
 # Rate-Distortion-Optimal Progressive Bit-Plane Decompositions and SIMD-Within-a-Register Unpack Depth Lower Bounds for Zero-Overhead Multi-Precision Mixture-of-Experts Tensor-Core Formats
 
+**DOI:** [10.5281/zenodo.25888765](https://doi.org/10.5281/zenodo.25888765)
+
 - **Problem ID:** `CS-A-ARCH-0050` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-ARCH-0050 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53217380897}
+  note        = {OpenProblems technical report for CS-A-ARCH-0050 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53217380897},
+  doi = {10.5281/zenodo.25888765},
+  url = {https://doi.org/10.5281/zenodo.25888765}
 }
 ```

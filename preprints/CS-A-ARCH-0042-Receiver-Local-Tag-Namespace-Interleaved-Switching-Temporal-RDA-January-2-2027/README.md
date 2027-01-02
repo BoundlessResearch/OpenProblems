@@ -1,5 +1,7 @@
 # Minimum Receiver-Local Tag Namespace Size and Interleaved Switching Latency Bounds for Deadlock-Free Temporal Reconfigurable Dataflow Architectures
 
+**DOI:** [10.5281/zenodo.25888768](https://doi.org/10.5281/zenodo.25888768)
+
 - **Problem ID:** `CS-A-ARCH-0042` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-ARCH-0042 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220933373}
+  note        = {OpenProblems technical report for CS-A-ARCH-0042 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220933373},
+  doi = {10.5281/zenodo.25888768},
+  url = {https://doi.org/10.5281/zenodo.25888768}
 }
 ```
