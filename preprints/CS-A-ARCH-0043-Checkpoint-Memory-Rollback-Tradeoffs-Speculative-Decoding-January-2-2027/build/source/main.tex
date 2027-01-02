@@ -1,0 +1,411 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Optimal Checkpoint Memory and Rollback Time Trade-offs for Bit-Exact Speculative Decoding on Hybrid Recurrent-Attention Accelerators}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-ARCH-0043} (\code{whole} track). \textbf{Proof \& Formalization Author:} Bin Huang (\code{@benny108}, ORCID 0009-0003-6759-8393; community-contributed Lean~4 formalization). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0043}, commit \code{fdd5660ea2}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53210595649}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact combinatorial, online, and stochastic memory--rollback frontiers for bit-exact speculative decoding on hybrid recurrent-attention accelerators, resolving Boundless Research OpenProblem~\code{CS-A-ARCH-0043}. Unlike pure Transformer KV-caches, where rolling back rejected draft tokens is a constant-time pointer truncation, recurrent and state-space layers (such as Mamba, RWKV, and hybrid linear-attention blocks) evolve via non-invertible, non-associative finite-precision floating-point state transitions $\Phi : \mathcal{S} \times \mathcal{X} \to \mathcal{S}$, forcing bit-exact recovery to replay from an earlier saved state snapshot~\cite{gguflash2026}. Our machine-checked Lean~4 proof (\code{BR.solution}, 620 lines, zero custom axioms) resolves all four components of the trade-off simultaneously: (1)~an exact inclusion-exclusion enumeration (\code{FixedFrontier}) counting all legal $m$-slot checkpoint placements covering arbitrary target sets $V \subseteq T$ within radius function $r$; (2)~the tight chain frontier (\code{ChainFrontier}) proving universal feasibility iff $\lfloor |x|/m \rfloor \le r$, matched by an explicit non-invertible, non-associative hard trie device, together with a sublinear-memory schedule $M(k) = \min(k, \lfloor k/(\lfloor \log_2 k \rfloor + 1) \rfloor + 1) = o(k)$ achieving logarithmic rollback $\max(1, \lfloor \log_2 |x| \rfloor)$; (3)~an exact tree-packing duality (\code{TreeFrontier}) characterizing leaf-oblivious online checkpointing on draft trees via disjoint prefix-window packing and matching the exact single-leaf oracle $\mathrm{fee} + \min(\mathrm{fee}, |v|)$; and (4)~an exact Legendre-envelope characterization (\code{Geometric}) of optimal checkpoint sets under geometric acceptance weights $q^{|v|}$ via unnormalized uncovered-radius tail sums.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Speculative decoding accelerates autoregressive large language model (LLM) inference by proposing a draft sequence (or draft tree) of candidate tokens using a lightweight draft model and verifying them in parallel with the target model~\cite{leviathan2023,chen2023,miao2024}. On pure Transformer architectures, rolling back to the last accepted prefix $u \preceq v$ after a rejection is essentially free: the Key--Value (KV) cache is append-only, so discarding rejected suffixes reduces to resetting a length pointer.
+
+On \emph{hybrid recurrent-attention} architectures---which interleave self-attention layers with recurrent state-space or linear-attention layers (e.g., Mamba, Jamba, StripedHyena, RWKV)---bit-exact speculative rollback faces a fundamentally harder architectural constraint~\cite{gguflash2026}. Each recurrent layer maintains a fixed-size state $s \in \mathcal{S} \subseteq \mathbb{F}^{S_r}$ updated sequentially by a finite-precision IEEE-754 operator $\Phi(s, x)$. Because floating-point arithmetic is neither invertible (rounding destroys bits, so distinct states can collide under the same token) nor associative (parallel prefix-scan reorderings alter rounding outcomes and break bit-exactness), reverting to an intermediate prefix $v$ requires loading a previously checkpointed ancestor state $u \preceq v$ from high-bandwidth memory (HBM) or on-chip SRAM and replaying the forward transitions from $u$ to $v$.
+
+This induces a sharp systems trade-off between \emph{checkpoint memory capacity} $m$ (how many state snapshots can be buffered simultaneously, always including the root state $[]$) and \emph{worst-case or expected rollback replay latency} $r$ (measured in unit forward transition steps). Open Problem~\code{CS-A-ARCH-0043} asks for a complete, device-independent and tight characterization of this memory--rollback frontier across four operational regimes:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Exact enumeration on arbitrary path sets (\code{FixedFrontier}):} How many legal $m$-checkpoint sets cover a target set $V \subseteq T$ within heterogeneous rollback budgets $r : V \to \N$?
+  \item \textbf{Linear draft chains and sublinear memory (\code{ChainFrontier}):} What is the exact minimum worst-case rollback radius $r^*(K, m)$ on a length-$K$ draft chain across all devices, is it tight on genuinely non-invertible, non-associative hardware, and can sublinear memory $M(K) = o(K)$ guarantee logarithmic rollback $O(\log K)$?
+  \item \textbf{Draft-tree online checkpointing (\code{TreeFrontier}):} When a speculative verifier evaluates a prefix-closed draft tree $T$ without knowing which leaf will be accepted, what exact combinatorial invariant characterizes the achievable competitive ratio against a leaf-aware oracle?
+  \item \textbf{Geometric token acceptance (\code{Geometric}):} Under standard i.i.d.\ token acceptance probability $q \in (0, 1)$, what exact variational envelope characterizes the checkpoint sets minimizing combined memory fee and expected rollback latency?
+\end{enumerate}
+
+\section{Formal Setting, Notation, and Four-Part Main Theorem}
+
+We follow the exact Lean~4 formalization in \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0043}. Table~\ref{tab:arch43-notation} summarizes every symbol and its Lean~4 counterpart.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_A\_ARCH\_0043}.}
+\label{tab:arch43-notation}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Lean~4 Identifier & Mathematical Definition and Systems Role \\
+\midrule
+$\mathrm{Path}$ & \code{Path := List Nat} & Token sequence $v \in \N^*$; $[]$ is the initial root prefix \\
+$d \in \mathrm{Device}$ & \code{Device} & Finite state machine $(n, \mathrm{start}, \mathrm{step}, \mathrm{allowed})$ with $[x] \in \mathrm{allowed}$ \\
+$\mathrm{state}(d, v)$ & \code{state d v} & Recurrent bit-pattern reached after folding $v$ from $d.\mathrm{start}$ \\
+$\mathrm{reaches}(d, u, v, r)$ & \code{reaches d u v r} & $\exists \mathrm{code}$ of $\le r$ allowed blocks taking $\mathrm{state}(d, u)$ to $\mathrm{state}(d, v)$ \\
+$\mathrm{legal}(T, m, C)$ & \code{legal T m C} & Checkpoint set $C \subseteq T$ with $[] \in C$ and $|C| \le m$ \\
+$\mathrm{covers}(d, C, v, r)$ & \code{covers d C v r} & $\exists u \in C,\; \mathrm{reaches}(d, u, v, r)$ \\
+$\mathrm{candidates}(T, d, v, r)$ & \code{candidates T d v r} & $\{u \in T : \mathrm{reaches}(d, u, v, r)\}$ \\
+$\mathrm{line}(x)$ & \code{line x} & Prefix chain $\{x.\mathrm{take}\ i : 0 \le i \le |x|\}$ of cardinality $|x| + 1$ \\
+$\mathrm{hard}(d)$ & \code{hard d} & Ordinary ($|b|=1$), non-injective, and non-associative device \\
+$\mathrm{tree}(T), \mathrm{leaves}(T)$ & \code{tree T}, \code{leaves T} & Prefix-closed finite path set $T \ni []$ and its maximal paths \\
+$\mathrm{window}(T, v, B)$ & \code{window T v B} & Prefix window $\{u \in T : u \preceq v,\; |v| - |u| \le B\}$ \\
+$\mathrm{intercept}(d, x, q, C)$ & \code{intercept d x q C} & $\sum_{v \in \mathrm{line}(x)} q^{|v|} \sum_{r < |v|} \mathbf{1}[C \cap \mathrm{candidates}(\mathrm{line}(x), d, v, r) = \emptyset]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Hardware Device and Hard Recurrent Devices (\code{Device}, \code{ordinary}, \code{hard})]
+A \emph{device} $d$ consists of a finite state count $n \in \N$, an initial state $\mathrm{start} \in \mathrm{Fin}\ n$, a deterministic transition $\mathrm{step} : \mathrm{Fin}\ n \to \N \to \mathrm{Fin}\ n$, and a set of allowed unit-cost instructions $\mathrm{allowed} \subseteq \mathrm{Path}$ containing every single-token step $[x]$. A device is \emph{ordinary} if every allowed instruction has length $1$ (no multi-token fused shortcuts), and is \emph{hard} if it is ordinary, \emph{non-invertible} ($\exists x, i \neq j,\, d.\mathrm{step}(i, x) = d.\mathrm{step}(j, x)$), and \emph{non-associative} ($\exists a, b, c \in \mathrm{Fin}\ n,\, d.\mathrm{step}(d.\mathrm{step}(a, b), c) \neq d.\mathrm{step}(a, d.\mathrm{step}(b, c))$).
+\end{definition}
+
+\begin{definition}[Inclusion-Exclusion Counter, Online Tree Checkpointing, and Geometric Envelope]
+\begin{enumerate}[leftmargin=2em]
+  \item For $T, V \subseteq \mathrm{Path}$, device $d$, slot budget $m$, and target radii $r : \mathrm{Path} \to \N$, define
+  \[
+    \mathrm{count}(T, V, d, m, r) \;:=\; \sum_{S \subseteq V} (-1)^{|S|} \cdot
+    \begin{cases}
+      0 & \text{if } \exists v \in S,\; \mathrm{reaches}(d, [], v, r(v)), \\
+      \displaystyle \sum_{j=0}^{m-1} \binom{\bigl|(T \setminus \{[]\}) \setminus \bigcup_{v \in S} \mathrm{candidates}(T, d, v, r(v))\bigr|}{j} & \text{otherwise.}
+    \end{cases}
+  \]
+  \item On a prefix-closed tree $T$ with per-checkpoint cost $\mathrm{fee} > 0$, target competitive factor $\mathrm{ratio} \in \R$, and positive leaf scaling $\mathrm{scale} : \mathrm{leaves}(T) \to \R_{>0}$, we write $\mathrm{online}(T, m, \mathrm{fee}, \mathrm{ratio}, \mathrm{scale}, d)$ if there exists a legal checkpoint set $C \subseteq T$ (selected via a boolean writer $\mathrm{write} : \mathrm{Path} \to \mathrm{Bool}$ before knowing the accepted leaf) such that every leaf $v \in \mathrm{leaves}(T)$ has some $r \in \N$ with $\mathrm{covers}(d, C, v, r)$ and $\mathrm{fee}\cdot |C| + r \le \mathrm{ratio}\cdot \mathrm{scale}(v)$. The dual condition $\mathrm{packing}(T, m, \mathrm{fee}, \mathrm{ratio}, \mathrm{scale})$ asserts that there exists $t \in \{1, \dots, m\}$ such that for $W(v) := \mathrm{window}(T, v, \mathrm{ratio}\cdot \mathrm{scale}(v) - \mathrm{fee}\cdot t)$:
+  \begin{enumerate}[label=(\alph*),leftmargin=1.8em]
+    \item $W(v)$ is nonempty for every leaf $v \in \mathrm{leaves}(T)$; and
+    \item every subset $S \subseteq \mathrm{leaves}(T)$ of leaves whose windows avoid the root ($[] \notin W(v)$) and are pairwise disjoint satisfies $|S| < t$.
+  \end{enumerate}
+  \item Under geometric weight $q \in (0, 1)$ on $\mathrm{line}(x)$ with normalization $z := \sum_{v \in \mathrm{line}(x)} q^{|v|}$, let $\mathcal{F} := \{C \subseteq \mathrm{line}(x) : \mathrm{legal}(\mathrm{line}(x), m, C)\}$. Define the \emph{envelope}
+  \[
+    \mathrm{envelope}(d, x, m, q, \mathrm{fee}) \;:=\; \Bigl\{C \in \mathcal{F} : \forall B \in \mathcal{F},\; \mathrm{intercept}(d, x, q, C) - \mathrm{intercept}(d, x, q, B) \le \mathrm{fee}\cdot z \cdot (|B| - |C|)\Bigr\}.
+  \]
+  We write $\mathrm{achieves}(d, x, m, q, \mathrm{fee}, C, b)$ if $C \in \mathcal{F}$ and there exists $r : \mathrm{Path} \to \N$ covering all $v \in \mathrm{line}(x)$ with $\mathrm{fee}\cdot |C| + \frac{1}{z}\sum_{v \in \mathrm{line}(x)} q^{|v|} r(v) \le b$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:arch43-main}
+All four frontier characterizations hold simultaneously:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{\code{FixedFrontier}:} For all $T, V$ with $[] \in T$ and $V \subseteq T$, every $d, m, r$, $\mathrm{count}(T, V, d, m, r)$ equals the exact number of legal $m$-checkpoint sets $C \subseteq T$ covering every $v \in V$ within radius $r(v)$.
+  \item \textbf{\code{ChainFrontier}:} For every path $x$ and $1 \le m \le |x|$:
+  \begin{enumerate}[label=(\alph*),leftmargin=1.8em]
+    \item $\bigl(\forall d,\, \mathrm{chainOK}(x, m, r, d)\bigr) \iff \lfloor |x|/m \rfloor \le r$, and there exists a hard device $d$ for which $\mathrm{chainOK}(x, m, j, d) \iff \lfloor |x|/m \rfloor \le j$ for all $j \in \N$.
+    \item There exists a sublinear memory schedule $M : \N \to \N$ ($\forall c,\, \exists N,\, \forall k \ge N,\, c\cdot M(k) \le k$) such that for every nonempty $x$, $1 \le M(|x|) \le |x|$ and every device $d$ satisfies $\mathrm{chainOK}\bigl(x, M(|x|), \max(1, \lfloor \log_2 |x| \rfloor), d\bigr)$.
+  \end{enumerate}
+  \item \textbf{\code{TreeFrontier}:} For every tree $T$, $1 \le m \le |T|$, and $\mathrm{fee} > 0$: (i)~for every positive leaf scale and $\mathrm{ratio} \in \R$, $\bigl(\forall d,\, \mathrm{online}(T, m, \mathrm{fee}, \mathrm{ratio}, \mathrm{scale}, d)\bigr) \iff \mathrm{packing}(T, m, \mathrm{fee}, \mathrm{ratio}, \mathrm{scale})$; and (ii)~there exists a single hard device $d$ matching both this exact packing equivalence and the exact single-leaf oracle cost $\mathrm{oracle}(m, \mathrm{fee}, v) := \mathrm{fee} + (\text{if } m=1 \text{ then } |v| \text{ else } \min(\mathrm{fee}, |v|))$.
+  \item \textbf{\code{Geometric}:} For every $d, x$, $1 \le m \le |x|$, $0 < q < 1$, and $\mathrm{fee} > 0$, $\mathrm{envelope}(d, x, m, q, \mathrm{fee})$ is nonempty and contains precisely the legal checkpoint sets $C$ that achieve every cost bound $b$ achievable by any legal set $B$.
+\end{enumerate}
+\end{theorem}
+
+\section{Detailed Proofs of Parts 1 and 4: Inclusion-Exclusion and Geometric Envelopes}
+
+\subsection{Exact Enumeration via Inclusion-Exclusion (\code{FixedFrontier})}
+
+\begin{lemma}[Abstract Sieve Identity (\code{sieve})]\label{lem:sieve}
+For any finite family $\mathcal{F}$ of checkpoint sets, finite target set $V$, and predicate $P(C, v)$,
+\[
+  \sum_{S \subseteq V} (-1)^{|S|}\,\bigl|\{C \in \mathcal{F} : \forall v \in S,\; \neg P(C, v)\}\bigr|
+  \;=\; \bigl|\{C \in \mathcal{F} : \forall v \in V,\; P(C, v)\}\bigr|.
+\]
+\end{lemma}
+
+\begin{proof}
+Expanding cardinalities as sums of indicator variables and exchanging the order of summation gives
+\[
+  \sum_{C \in \mathcal{F}} \sum_{\substack{S \subseteq V \\ \forall v \in S,\; \neg P(C, v)}} (-1)^{|S|}
+  \;=\; \sum_{C \in \mathcal{F}} \sum_{S \subseteq V_{\mathrm{miss}}(C)} (-1)^{|S|},
+\]
+where $V_{\mathrm{miss}}(C) := \{v \in V : \neg P(C, v)\}$. By the binomial alternating-sum identity, $\sum_{S \subseteq A} (-1)^{|S|} = \mathbf{1}[A = \emptyset]$, and $V_{\mathrm{miss}}(C) = \emptyset \iff \forall v \in V,\, P(C, v)$.
+\end{proof}
+
+\begin{lemma}[Counting Checkpoint Sets Avoiding a Missed Subset (\code{missedCount})]\label{lem:missed}
+Let $\mathcal{F} := \{C \subseteq T : \mathrm{legal}(T, m, C)\}$ with $[] \in T$, and let $S \subseteq V$. Define $\mathrm{avoid}(T, S, d, r) := (T \setminus \{[]\}) \setminus \bigcup_{v \in S} \mathrm{candidates}(T, d, v, r(v))$. Then
+\[
+  \bigl|\{C \in \mathcal{F} : \forall v \in S,\; \neg \mathrm{covers}(d, C, v, r(v))\}\bigr|
+  \;=\;
+  \begin{cases}
+    0 & \text{if } \exists v \in S,\; \mathrm{reaches}(d, [], v, r(v)), \\
+    \displaystyle \sum_{j=0}^{m-1} \binom{|\mathrm{avoid}(T, S, d, r)|}{j} & \text{otherwise.}
+  \end{cases}
+\]
+\end{lemma}
+
+\begin{proof}
+If some $v \in S$ is already reachable from the mandatory root checkpoint $[]$ within $r(v)$ steps, then every legal set $C \ni []$ covers $v$, so the family of avoiding sets is empty (count $0$). Otherwise, the map $C \mapsto C \setminus \{[]\}$ gives an exact bijection between avoiding legal sets $C$ of size $j + 1 \le m$ (so $0 \le j \le m - 1$) and $j$-element subsets of $\mathrm{avoid}(T, S, d, r)$: any $u \in C \setminus \{[]\}$ must lie in $T \setminus \{[]\}$ and cannot belong to $\mathrm{candidates}(T, d, v, r(v))$ for any $v \in S$, and conversely adjoining $[]$ to any $j$-subset of $\mathrm{avoid}$ yields a legal set of cardinality $j + 1 \le m$ that avoids every $v \in S$. Summing over $j \in \{0, \dots, m - 1\}$ yields the binomial sum.
+\end{proof}
+
+Combining \cref{lem:sieve} and \cref{lem:missed} immediately establishes \code{FixedFrontier} (\code{fixedAnswer}).
+
+\subsection{Geometric Acceptance Envelope (\code{Geometric})}
+
+For any device $d$, legal set $C \ni []$, and path $v$, single-token replay from the root gives $\mathrm{reaches}(d, [], v, |v|)$ (\code{rootRun}). Hence the minimum rollback radius $\mathrm{dist}(d, C, v) := \min\{r \in \N : \mathrm{covers}(d, C, v, r)\}$ is well-defined, satisfies $\mathrm{dist}(d, C, v) \le |v|$, and obeys $\mathrm{dist}(d, C, v) \le r \iff \mathrm{covers}(d, C, v, r)$ (\code{dist\_iff}).
+
+\begin{lemma}[Tail-Sum Identity (\code{tailCount}, \code{price\_iff})]\label{lem:tail}
+For any legal $C \subseteq \mathrm{line}(x)$ and any $v \in \mathrm{line}(x)$,
+\[
+  \sum_{r = 0}^{|v| - 1} \mathbf{1}\bigl[C \cap \mathrm{candidates}(\mathrm{line}(x), d, v, r) = \emptyset\bigr]
+  \;=\; \mathrm{dist}(d, C, v).
+\]
+Consequently, writing $z := \mathrm{mass}(x, q) = \sum_{v \in \mathrm{line}(x)} q^{|v|} > 0$ and $\mathrm{price}(d, x, q, \mathrm{fee}, C) := \mathrm{fee}\cdot |C| + \mathrm{intercept}(d, x, q, C) / z$, we have $\mathrm{achieves}(d, x, m, q, \mathrm{fee}, C, b) \iff \mathrm{price}(d, x, q, \mathrm{fee}, C) \le b$.
+\end{lemma}
+
+\begin{proof}
+For $0 \le r < |v|$, $C$ is disjoint from $\mathrm{candidates}(\mathrm{line}(x), d, v, r)$ iff $\neg \mathrm{covers}(d, C, v, r)$, which by \code{dist\_iff} holds iff $r < \mathrm{dist}(d, C, v)$. Since $\mathrm{dist}(d, C, v) \le |v|$, the set of such $r$ is exactly $\{0, \dots, \mathrm{dist}(d, C, v) - 1\}$, of cardinality $\mathrm{dist}(d, C, v)$. Thus $\mathrm{intercept}(d, x, q, C) = \sum_{v \in \mathrm{line}(x)} q^{|v|} \mathrm{dist}(d, C, v)$. Since any valid cover radius function $r(v)$ satisfies $\mathrm{dist}(d, C, v) \le r(v)$ and $r := \mathrm{dist}(d, C, \cdot)$ is itself valid, $\mathrm{achieves}(\dots, b) \iff \mathrm{price}(\dots) \le b$.
+\end{proof}
+
+Since $\mathcal{F}$ is finite and nonempty (it always contains $\{[]\}$ as $m \ge 1$), $\mathrm{price}$ attains its minimum on $\mathcal{F}$, and multiplying $\mathrm{price}(C) \le \mathrm{price}(B)$ by $z > 0$ yields the exact defining inequality of $\mathrm{envelope}(d, x, m, q, \mathrm{fee})$ (\code{envelope\_iff}, \code{geometricAnswer}).
+
+\section{Detailed Proofs of Parts 2 and 3: Hard Trie Device, Chain Frontier, and Tree-Packing Duality}
+
+\subsection{The Universal Hard Trie Device (\code{trie}, \code{trieHard}, \code{onlyPrefix})}
+
+To prove tight lower bounds across \emph{hard} (ordinary, non-invertible, non-associative) devices for both chains and trees, we construct for any prefix-closed tree $T$ an explicit finite-state machine $\mathrm{trie}(T)$ on state space $\mathrm{Node}(T) := T \sqcup \mathrm{Fin}\ 3$:
+\begin{itemize}[leftmargin=2em]
+  \item Every prefix $u \in T$ has its own distinct state $\mathrm{inl}(u)$, and the three auxiliary sink states $\mathrm{inr}(0), \mathrm{inr}(1), \mathrm{inr}(2)$ absorb all off-tree paths.
+  \item The transition $\mathrm{nextNode}(T, a, x)$ sends $\mathrm{inl}(u) \mapsto \mathrm{inl}(u \mathbin{+\!\!+} [x])$ if $u \mathbin{+\!\!+} [x] \in T$ and to $\mathrm{inr}(0)$ otherwise; on sink states, $\mathrm{inr}(2) \mapsto \mathrm{inr}(1)$ while $\mathrm{inr}(0), \mathrm{inr}(1) \mapsto \mathrm{inr}(0)$.
+  \item Allowed instructions are strictly single-token steps: $\mathrm{allowed} = \{b : |b| = 1\}$.
+\end{itemize}
+
+\begin{proposition}[Hardness and Exact Prefix Reachability of $\mathrm{trie}(T)$]\label{prop:trie}
+For every tree $T$:
+\begin{enumerate}[leftmargin=2em]
+  \item $\mathrm{trie}(T)$ is \emph{hard}: it is ordinary, non-invertible ($\mathrm{inr}(0)$ and $\mathrm{inr}(1)$ both transition to $\mathrm{inr}(0)$ under token $0$), and non-associative (for $a = \mathrm{inr}(2), b = \mathrm{inr}(0), c = \mathrm{inr}(0)$, $\mathrm{step}(\mathrm{step}(a, b), c) = \mathrm{inr}(0) \neq \mathrm{inr}(1) = \mathrm{step}(a, \mathrm{step}(b, c))$).
+  \item For every path $u$, $\mathrm{state}(\mathrm{trie}(T), u) = \mathrm{inl}(u)$ if $u \in T$ and $\mathrm{inr}(0)$ otherwise (\code{trieState}).
+  \item For every $v \in T$, $u \in \mathrm{Path}$, and $r \in \N$, $\mathrm{reaches}(\mathrm{trie}(T), u, v, r)$ holds \emph{if and only if} $u \preceq v$ and $|v| - |u| \le r$ (\code{onlyPrefix}, \code{replayPrefix}).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Part~(1) is verified directly on the three sink states. Part~(2) follows by reverse list induction on $u$: once a path leaves the prefix-closed tree $T$, it enters $\mathrm{inr}(0)$ and can never re-enter $T$. For Part~(3), if $\mathrm{code}$ of length $\le r$ takes $\mathrm{state}(u)$ to $\mathrm{state}(v) = \mathrm{inl}(v)$, then $\mathrm{state}(u \mathbin{+\!\!+} \mathrm{code.flatten}) = \mathrm{inl}(v)$, forcing $u \mathbin{+\!\!+} \mathrm{code.flatten} = v$ by Part~(2). Since every block in $\mathrm{code}$ has length $1$, $|\mathrm{code.flatten}| = |\mathrm{code}| \le r$, giving $u \preceq v$ and $|v| - |u| \le r$. Conversely, single-token replay along the suffix $w$ with $u \mathbin{+\!\!+} w = v$ succeeds on \emph{every} device in $|w| = |v| - |u|$ steps.
+\end{proof}
+
+\subsection{Exact Chain Frontier and Sublinear-Memory Regime (\code{ChainFrontier})}
+
+\begin{lemma}[1D Integer Covering Frontier (\code{Rollback.frontier}, \code{Rollback.optimalRadius})]\label{lem:1d}
+For $K, M, R \in \N$ with $M > 0$, there exists $C \subseteq \{0, \dots, K\}$ with $0 \in C$, $|C| \le M$, and $\forall i \le K,\, \exists c \in C,\, c \le i \le c + R$ if and only if $K < M(R + 1)$, equivalently $\lfloor K / M \rfloor \le R$.
+\end{lemma}
+
+\begin{proof}
+\emph{Necessity:} Every $i \in \{0, \dots, K\}$ can be written as $c + \delta$ with $c \in C$ and $\delta \in \{0, \dots, R\}$, so $\{0, \dots, K\}$ is contained in the image of $C \times \{0, \dots, R\}$ under addition. Taking cardinalities gives $K + 1 \le |C|(R + 1) \le M(R + 1)$, i.e., $K < M(R + 1)$.
+
+\emph{Sufficiency:} Place uniform checkpoints $C := \{i(R + 1) : 0 \le i \le \lfloor K/(R + 1) \rfloor\}$. Clearly $0 \in C \subseteq \{0, \dots, K\}$, $|C| = \lfloor K/(R + 1) \rfloor + 1 \le M$ (since $K < M(R + 1)$), and every $i \le K$ is covered by $c = \lfloor i/(R + 1) \rfloor (R + 1)$ with remainder $i - c = i \bmod (R + 1) \le R$.
+\end{proof}
+
+Lifting 1D covers to $\mathrm{line}(x)$ (\code{liftCover}) and projecting $\mathrm{trie}(\mathrm{line}(x))$ covers back to 1D via \cref{prop:trie} (\code{projectCover}) immediately establishes Part~(2a) of \cref{thm:arch43-main}. For Part~(2b), define
+\[
+  M(k) \;:=\; \min\!\left(k,\; \left\lfloor \frac{k}{\lfloor \log_2 k \rfloor + 1} \right\rfloor + 1\right).
+\]
+For any multiplier $c \in \N$, choosing $N := \max(2c, 2^{2c})$ ensures that for all $k \ge N$, $\lfloor \log_2 k \rfloor \ge 2c$, so $c \cdot M(k) \le c \cdot \frac{k}{2c + 1} + c \le \frac{k}{2} + \frac{k}{2} = k$ (\code{sublinear}). Meanwhile, for $k = |x| \ge 2$, setting $R := \lfloor \log_2 k \rfloor \ge 1$ yields $M(k)(R + 1) = (\lfloor k/(R+1) \rfloor + 1)(R + 1) > k$, so \cref{lem:1d} guarantees $\mathrm{chainOK}(x, M(|x|), \max(1, \lfloor \log_2 |x| \rfloor), d)$ on every device $d$.
+
+\subsection{Greedy Hitting-Set / Packing Duality on Draft Trees (\code{TreeFrontier})}
+
+The centerpiece of \code{TreeFrontier} is an exact min-max duality for prefix windows on trees:
+
+\begin{theorem}[Tree Window Greedy Duality (\code{greedy})]\label{thm:greedy}
+Let $T$ be a finite set of paths, $V \subseteq T$, and $\mathrm{budget} : \mathrm{Path} \to \R$ such that $W(v) := \mathrm{window}(T, v, \mathrm{budget}(v))$ is nonempty for every $v \in V$. Then there exist a hitting set $C \subseteq T$ and a subset $S \subseteq V$ such that
+\[
+  |C| \le |S|,
+  \qquad
+  \forall v \neq w \in S,\; W(v) \cap W(w) = \emptyset,
+  \qquad
+  \forall v \in V,\; C \cap W(v) \neq \emptyset.
+\]
+\end{theorem}
+
+\begin{proof}
+Proceed by strong induction on $|V|$. If $V = \emptyset$, take $C = S = \emptyset$. Otherwise, for each $v \in V$ let $f(v) \in W(v)$ be the \emph{shortest} (highest-in-tree) prefix in $W(v)$, and select $v^* \in V$ maximizing $|f(v^*)|$. Let $U := \{w \in V : f(v^*) \notin W(w)\} \subsetneq V$. We claim that $W(v^*)$ is disjoint from $W(w)$ for every $w \in U$: indeed, if $a \in W(v^*) \cap W(w)$, then $f(v^*) \preceq v^*$ and $a \preceq v^*$ with $|f(v^*)| \le |a|$ force $f(v^*) \preceq a \preceq w$ (by \code{before}); moreover, maximality of $|f(v^*)|$ gives $|f(w)| \le |f(v^*)|$, so $|w| - |f(v^*)| \le |w| - |f(w)| \le \mathrm{budget}(w)$, contradicting $f(v^*) \notin W(w)$! Applying the induction hypothesis to $U$ yields $(C', S')$, and setting $C := C' \cup \{f(v^*)\}$ and $S := S' \cup \{v^*\}$ preserves $|C| \le |C'| + 1 \le |S'| + 1 = |S|$, pairwise disjointness of $\{W(w)\}_{w \in S}$, and coverage of all $v \in V$.
+\end{proof}
+
+From \cref{thm:greedy}, \code{packUpper} and \code{packLower} establish exact equivalence:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Packing $\implies$ Online (\code{packUpper}):} Given $t \in [1, m]$, let $V$ be the leaves whose windows $W(v)$ (at budget $\mathrm{ratio}\cdot \mathrm{scale}(v) - \mathrm{fee}\cdot t$) omit $[]$. \cref{thm:greedy} gives $C$ and disjoint $S \subseteq V$ with $|C| \le |S| < t$. Setting $A := C \cup \{[]\}$ gives $|A| \le t \le m$ and covers every leaf $v$ within budget $\mathrm{ratio}\cdot \mathrm{scale}(v) - \mathrm{fee}\cdot t \le \mathrm{ratio}\cdot \mathrm{scale}(v) - \mathrm{fee}\cdot |A|$.
+  \item \textbf{Online on $\mathrm{trie}(T)$ $\implies$ Packing (\code{packLower}):} Any legal $C$ valid on $\mathrm{trie}(T)$ has $t := |C| \in [1, m]$; by \cref{prop:trie}, every leaf $v$ has a checkpoint $u \in C \cap W(v)$. For any pairwise-disjoint family $\{W(v)\}_{v \in S}$ avoiding $[]$, the map $v \mapsto u_v \in C \setminus \{[]\}$ is injective, forcing $|S| \le |C \setminus \{[]\}| = t - 1 < t$.
+\end{itemize}
+Finally, \code{leafCost} verifies the exact single-leaf oracle on $\mathrm{trie}(T)$: with $m = 1$, $C = \{[]\}$ is forced, giving cost $\mathrm{fee} + |v|$; with $m \ge 2$, one either stores only $\{[]\}$ (cost $\mathrm{fee} + |v|$) or $\{[], v\}$ (cost $2\,\mathrm{fee}$), achieving $\mathrm{fee} + \min(\mathrm{fee}, |v|)$.
+
+
+\subsection{Exact Single-Leaf Oracle Cost and Competitive Separation (\code{leafCost})}
+
+\begin{proposition}[Single-Leaf Oracle Characterization (\code{leafCost})]\label{prop:leafcost}
+For every prefix-closed tree $T$, slot capacity $m \ge 1$, checkpoint fee $\mathrm{fee} > 0$, leaf $v \in \mathrm{leaves}(T)$, and cost threshold $b \in \R$:
+\[
+  \Bigl(\exists C,\; \mathrm{legal}(T, m, C) \wedge \exists r \in \N,\; \mathrm{covers}(\mathrm{trie}(T), C, v, r) \wedge \mathrm{fee}\cdot |C| + r \le b\Bigr)
+  \;\iff\; \mathrm{oracle}(m, \mathrm{fee}, v) \le b,
+\]
+where $\mathrm{oracle}(m, \mathrm{fee}, v) := \mathrm{fee} + (\text{if } m = 1 \text{ then } |v| \text{ else } \min(\mathrm{fee}, |v|))$.
+\end{proposition}
+
+\begin{proof}
+\emph{($\Rightarrow$)} Suppose $C$ is legal with $[] \in C$, $|C| \le m$, and covers $v$ in $r$ steps on $\mathrm{trie}(T)$ with $\mathrm{fee}\cdot |C| + r \le b$. Since $[] \in C$, $|C| \ge 1$.
+\begin{itemize}[leftmargin=2em]
+  \item If $|C| = 1$, then $C = \{[]\}$. By \cref{prop:trie} (\code{onlyPrefix}), reaching $v$ from $[]$ on $\mathrm{trie}(T)$ requires $r \ge |v| - 0 = |v|$. Thus $b \ge \mathrm{fee}\cdot 1 + r \ge \mathrm{fee} + |v| \ge \mathrm{oracle}(m, \mathrm{fee}, v)$.
+  \item If $|C| \ge 2$, then necessarily $m \ge |C| \ge 2$ (so $m \neq 1$). Since $r \ge 0$ and $\mathrm{fee} > 0$, we obtain $b \ge 2\,\mathrm{fee} + r \ge 2\,\mathrm{fee} \ge \mathrm{fee} + \min(\mathrm{fee}, |v|) = \mathrm{oracle}(m, \mathrm{fee}, v)$.
+\end{itemize}
+
+\emph{($\Leftarrow$)} Conversely, assume $\mathrm{oracle}(m, \mathrm{fee}, v) \le b$. If $\mathrm{fee} + |v| \le b$, take $C = \{[]\}$ and $r = |v|$ (legal since $[] \in T$ and $m \ge 1$, covering $v$ by \code{replayPrefix}). Otherwise $\mathrm{fee} + |v| > b$, which forces $m \ge 2$ and $\min(\mathrm{fee}, |v|) = \mathrm{fee}$, so $2\,\mathrm{fee} \le b$. Taking $C = \{[], v\}$ (card $\le 2 \le m$) and $r = 0$ covers $v$ with zero replay steps and total cost $\mathrm{fee}\cdot |C| + 0 \le 2\,\mathrm{fee} \le b$.
+\end{proof}
+
+\begin{remark}[Online vs.\ Oracle Gap on Wide Draft Trees]
+Proposition~\ref{prop:leafcost} highlights why speculative tree decoding is fundamentally harder than chain decoding on recurrent hardware. An omniscient oracle that knows the accepted leaf $v$ in advance needs at most $2$ checkpoint slots ($\{[], v\}$) to achieve cost $2\,\mathrm{fee}$ regardless of tree branching factor $k$. By contrast, an online writer that must commit to checkpoints before observing the accepted leaf faces $k$ pairwise-disjoint branch windows whenever the rollback allowance is strictly less than branch depth; by \code{TreeFrontier}, it must either pay for $k$ non-root checkpoints (memory cost $(k + 1)\,\mathrm{fee}$) or accept full rollback from the root (replay cost $|v|$).
+\end{remark}
+
+\section{Worked Quantitative Examples and Lean 4 Verification Map}
+
+\begin{example}[Chain Frontier vs.\ Sublinear Logarithmic Schedule]
+Consider speculative draft chains of length $K \in \{16, 64, 256, 1024, 4096\}$. Table~\ref{tab:arch43-numbers} contrasts uniform-memory checkpoints ($m = 8$, exact worst-case rollback $r^* = \lfloor K/8 \rfloor$) against the verified sublinear schedule $M(K) = \min(K, \lfloor K/(\lfloor \log_2 K \rfloor + 1) \rfloor + 1)$, which achieves worst-case rollback $\lfloor \log_2 K \rfloor$ using a shrinking fraction $M(K)/K \to 0$ of memory slots.
+\end{example}
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative memory--rollback comparison on length-$K$ draft chains (\code{ChainFrontier}).}
+\label{tab:arch43-numbers}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Draft Length $K$ & Fixed $m = 8$: $r^* = \lfloor K/8 \rfloor$ & $\lfloor \log_2 K \rfloor$ & Sublinear $M(K)$ & Ratio $M(K)/K$ & Verified $M(K)(R+1) > K$ \\
+\midrule
+$16$   & $2$   & $4$  & $4$   & $0.2500$ & $4 \times 5 = 20 > 16$ \\
+$64$   & $8$   & $6$  & $10$  & $0.1563$ & $10 \times 7 = 70 > 64$ \\
+$256$  & $32$  & $8$  & $29$  & $0.1133$ & $29 \times 9 = 261 > 256$ \\
+$1024$ & $128$ & $10$ & $94$  & $0.0918$ & $94 \times 11 = 1034 > 1024$ \\
+$4096$ & $512$ & $12$ & $316$ & $0.0771$ & $316 \times 13 = 4108 > 4096$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{example}[Tree-Packing Duality on a 3-Branch Draft Tree]
+Let $T$ be a balanced draft tree with root $[]$ and three disjoint branches of length $4$ ending at leaves $v_1, v_2, v_3$, with slot limit $m = 3$, $\mathrm{fee} = 1$, and uniform scale $\mathrm{scale}(v_i) = 2$ (equal to the single-leaf oracle $\mathrm{oracle}(3, 1, v_i) = 1 + \min(1, 4) = 2$). Can an online writer achieve $\mathrm{ratio} = 2$ (budget $4$ per leaf)? Test each $t \in \{1, 2, 3\}$:
+\begin{itemize}[leftmargin=2em]
+  \item $t = 1$: budget is $4 - 1 = 3 < 4$, so $[] \notin W(v_i)$ for all $i$. The three windows are pairwise disjoint, giving $|S| = 3 \not< 1$.
+  \item $t = 2$: budget is $4 - 2 = 2 < 4$; again $[] \notin W(v_i)$ and $|S| = 3 \not< 2$.
+  \item $t = 3$: budget is $4 - 3 = 1 < 4$; again $|S| = 3 \not< 3$.
+\end{itemize}
+Hence \code{packing} fails at $\mathrm{ratio} = 2$, proving via \code{TreeFrontier} that no online policy achieves ratio $2$ on $\mathrm{trie}(T)$. Raising $\mathrm{ratio} = 2.5$ (budget $5$) makes $t = 1$ give $W(v_i)$ containing $[]$ ($5 - 1 = 4 = |v_i|$), so $S = \emptyset$ and $|S| = 0 < 1$: $\{[]\}$ alone succeeds!
+\end{example}
+
+
+\begin{example}[Exact Inclusion-Exclusion Enumeration (\code{FixedFrontier})]\label{ex:arch43-sieve}
+Let $T = \mathrm{line}([0,0,0]) = \{[], [0], [0,0], [0,0,0]\}$ on the hard trie device $d = \mathrm{trie}(T)$, with slot budget $m = 2$, target set $V = \{v_2, v_3\} := \{[0,0], [0,0,0]\}$, and uniform rollback budget $r(v_2) = r(v_3) = 1$. Since $|v_2| = 2 > 1$ and $|v_3| = 3 > 1$, neither target is reachable from $[]$ in $1$ step. Their candidate sets are $\mathrm{candidates}(v_2) = \{[0], [0,0]\}$ and $\mathrm{candidates}(v_3) = \{[0,0], [0,0,0]\}$. Evaluating every subset $S \subseteq V$ in \code{count}:
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Missed Subset $S \subseteq V$ & $(-1)^{|S|}$ & $\mathrm{avoid}(T, S, d, r)$ & $|\mathrm{avoid}|$ & $\sum_{j=0}^{1} \binom{|\mathrm{avoid}|}{j}$ \\
+\midrule
+$\emptyset$ & $+1$ & $\{[0], [0,0], [0,0,0]\}$ & $3$ & $\binom{3}{0} + \binom{3}{1} = 4$ \\
+$\{v_2\}$ & $-1$ & $\{[0,0,0]\}$ & $1$ & $\binom{1}{0} + \binom{1}{1} = 2$ \\
+$\{v_3\}$ & $-1$ & $\{[0]\}$ & $1$ & $\binom{1}{0} + \binom{1}{1} = 2$ \\
+$\{v_2, v_3\}$ & $+1$ & $\emptyset$ & $0$ & $\binom{0}{0} + \binom{0}{1} = 1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Summing the signed contributions gives $\mathrm{count}(T, V, d, 2, r) = 4 - 2 - 2 + 1 = 1$, matching the unique legal $2$-slot covering set $C = \{[], [0,0]\}$!
+\end{example}
+
+\begin{example}[Geometric Acceptance Envelope Phase Transition (\code{Geometric})]\label{ex:arch43-geom}
+Consider $x = [0,0,0,0]$ ($K = 4$) on $\mathrm{trie}(\mathrm{line}(x))$ with $m = 2$ slots and geometric token acceptance probability $q = 1/2$. The normalization mass is $z = \sum_{k=0}^4 (1/2)^k = 31/16$. Every legal $2$-slot set has the form $C_a = \{[], x.\mathrm{take}\ a\}$ ($a \in \{1, 2, 3, 4\}$) or $C_0 = \{[]\}$. Computing the exact unnormalized tail-sum $\mathrm{intercept}(d, x, 1/2, C) = \sum_{k=0}^4 2^{-k}\,\mathrm{dist}(d, C, x.\mathrm{take}\ k)$:
+\begin{itemize}[leftmargin=2em]
+  \item $C_0 = \{[]\}$ ($|C_0| = 1$): $\mathrm{dist} = (0, 1, 2, 3, 4)$, so $\mathrm{intercept}(C_0) = \frac{1}{2} + \frac{2}{4} + \frac{3}{8} + \frac{4}{16} = \frac{26}{16} = 1.625$.
+  \item $C_1 = \{[], [0]\}$ ($|C_1| = 2$): $\mathrm{dist} = (0, 0, 1, 2, 3)$, so $\mathrm{intercept}(C_1) = \frac{1}{4} + \frac{2}{8} + \frac{3}{16} = \frac{11}{16} = 0.6875$.
+  \item $C_2 = \{[], [0,0]\}$ ($|C_2| = 2$): $\mathrm{dist} = (0, 1, 0, 1, 2)$, so $\mathrm{intercept}(C_2) = \frac{1}{2} + \frac{1}{8} + \frac{2}{16} = \frac{12}{16} = 0.7500$.
+  \item $C_3 = \{[], [0,0,0]\}$ ($|C_3| = 2$): $\mathrm{dist} = (0, 1, 2, 0, 1)$, so $\mathrm{intercept}(C_3) = \frac{1}{2} + \frac{2}{4} + \frac{1}{16} = \frac{17}{16} = 1.0625$.
+\end{itemize}
+Because $q = 1/2$ heavily weights early rejections, $C_1$ minimizes $\mathrm{intercept}$ among all $2$-slot placements (strictly beating the midpoint $C_2$!). By \code{envelope\_iff}, $C_1$ belongs to $\mathrm{envelope}$ iff $\mathrm{intercept}(C_1) - \mathrm{intercept}(C_0) \le -\mathrm{fee}\cdot z$, i.e., $\mathrm{fee} \le \frac{26 - 11}{31} = \frac{15}{31} \approx 0.4839$; for $\mathrm{fee} > 15/31$, the root-only checkpoint $C_0 = \{[]\}$ is uniquely optimal.
+\end{example}
+
+\begin{table}[ht]
+\centering
+\caption{Comparison of speculative rollback regimes across accelerator architectures.}
+\label{tab:arch43-arch}
+\vspace{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Accelerator Architecture & State Operator $\Phi$ & Memory $m$ & Worst-Case Rollback $r$ \\
+\midrule
+Pure Transformer KV-Cache & Append-only (pointer reset) & $O(K)$ KV cache & $O(1)$ \\
+Exact-Ring Parallel Scan & Associative (non-IEEE-754) & $O(\log K)$ & $O(\log K)$ \\
+Hybrid Recurrent (Fixed $m$) & Non-invertible, non-associative & $m$ snapshots & $\lfloor K / m \rfloor$ (exact) \\
+Hybrid Recurrent (Sublinear $M$) & Non-invertible, non-associative & $\Theta(K / \log K) = o(K)$ & $\max(1, \lfloor \log_2 K \rfloor)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:arch43-lean} maps the complete 620-line Lean~4 proof \code{proofs/CS-A-ARCH-0043/Proof.lean} (commit \code{fdd5660ea2}, zero custom axioms).
+
+\begin{table}[ht]
+\centering
+\caption{Modular map of \code{proofs/CS-A-ARCH-0043/Proof.lean} (620 lines).}
+\label{tab:arch43-lean}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Part & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. Fixed Frontier & \code{sieve}, \code{avoid}, \code{missedCount}, \code{fixedAnswer} & Exact inclusion-exclusion count \\
+2. Hard Device & \code{trie}, \code{trieHard}, \code{trieState}, \code{onlyPrefix}, \code{replayPrefix} & Non-invertible, non-associative lower bound \\
+3. Chain Frontier & \code{Rollback.frontier}, \code{optimalRadius}, \code{slots}, \code{sublinear}, \code{chainAnswer} & Tight $\lfloor K/m \rfloor$ \& $o(K)$/$O(\log K)$ \\
+4. Tree Frontier & \code{greedy}, \code{packUpper}, \code{packLower}, \code{leafCost}, \code{treeAnswer} & Window-packing duality \& oracle \\
+5. Geometric & \code{dist}, \code{tailCount}, \code{price\_iff}, \code{envelope\_iff}, \code{geometricAnswer} & Tail-sum Legendre envelope \\
+6. Assembly & \code{BR.solution} & Combines all 4 parts of \code{OpenProblem} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+Theorem~\ref{thm:arch43-main} provides an exact, bit-level systems characterization of checkpoint-assisted rollback for hybrid recurrent-attention accelerators. Two practical insights stand out: first, non-invertibility and non-associativity of floating-point recurrent updates do not merely add a constant factor---they force the exact prefix-only replay geometry of $\mathrm{trie}(T)$, making uniform spacing $\lfloor |x|/m \rfloor$ strictly optimal on chains and window-packing duality strictly tight on trees. Second, sublinear checkpoint memory $M(K) = \Theta(K / \log K)$ suffices for logarithmic worst-case rollback without sacrificing bit-exactness. Extending this framework to hierarchical multi-level memory (SRAM + HBM with unequal transfer bandwidths) and correlated non-geometric draft acceptance distributions remains a rich direction for future work.
+
+\begin{thebibliography}{9}
+
+\bibitem{gguflash2026}
+GGUFlash Authors,
+\emph{GGUFlash: An Inference Engine for Fast, Lossless Speculative Decoding of Quantized GGUF LLMs},
+arXiv preprint, 2026.
+\href{https://arxiv.org/abs/2612.48743}{arXiv:2612.48743}.
+
+\bibitem{leviathan2023}
+Y.~Leviathan, M.~Kalman, and Y.~Matias,
+\emph{Fast Inference from Transformers via Speculative Decoding},
+in Proceedings of the 40th International Conference on Machine Learning (ICML~2023), PMLR vol.~202, pp.~19274--19286, 2023.
+
+\bibitem{chen2023}
+C.~Chen, S.~Borgeaud, G.~Irving, J.-B. Lespiau, L.~Sifre, and J.~Jumper,
+\emph{Accelerating Large Language Model Decoding with Speculative Sampling},
+arXiv preprint arXiv:2302.01318, 2023.
+
+\bibitem{miao2024}
+X.~Miao, G.~Oliaro, Z.~Zhang, X.~Cheng, Z.~Wang, Z.~Zhang, R.~Y.~Y. Wong, A.~Zhu, L.~Yang, X.~Shi, C.~Shi, Z.~Chen, D.~Arfeen, R.~Abhyankar, and Z.~Jia,
+\emph{SpecInfer: Accelerating Large Language Model Serving with Tree-Based Speculative Inference and Verification},
+in Proceedings of ASPLOS~2024, pp.~932--949, 2024.
+
+\end{thebibliography}
+\end{document}
