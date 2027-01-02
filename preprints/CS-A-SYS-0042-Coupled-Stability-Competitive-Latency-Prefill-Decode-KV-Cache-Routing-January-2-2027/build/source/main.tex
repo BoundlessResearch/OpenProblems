@@ -1,0 +1,406 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+
+\title{Coupled Stability and Competitive Latency Optimization for Closed-Loop Prefill-Decode Disaggregated Key-Value Cache Routing}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-SYS-0042} (\code{whole} track). \textbf{Proof Author:} Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}). \textbf{Formalization Author:} Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_A\_SYS\_0042}, commit \code{4244248e10}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked mathematical resolution of Boundless Research OpenProblem~\code{CS-A-SYS-0042}, establishing exact necessary and sufficient characterizations across three coupled analytical pillars of closed-loop prefill-decode disaggregated key-value (KV) cache routing under block-level eviction overhead and hardware calibration residuals (motivated by \emph{Closed-Loop Routing and Reuse-Value KV Cache Management for Disaggregated Agentic LLM Serving}, arXiv:2612.48021). Our 198-line Lean~4 proof (\code{BR.solution}, zero custom axioms) proves all nine conjuncts of \code{OpenProblem}: (1)~in the \emph{Churn} pillar, an action $a$ is realizable as a minimizer under bounded calibration residuals $e(i) \in [-d, d]$ iff $\forall i,\; \mathrm{cost}(a) - \mathrm{cost}(i) \le 2d$ (\code{Churn.gap}), every marked churn loop $p$ activates precisely when $d \ge \mathrm{need}(p)$ (\code{Churn.threshold}), and any finite family of live loops admits a sharp minimum destabilizing residual threshold (\code{Churn.minimum}); (2)~in the \emph{Region} pillar, a finite-state semi-Markov routing model admits a feasible occupancy measure $x(s, a)$ meeting throughput rate $\mathrm{rate}$ and joint-miss tail budget $\varepsilon \cdot \mathrm{rate}$ iff it is realized by a legal stationary randomized policy $(\mu, \pi)$ (\code{Region.realize}); and (3)~in the \emph{Prefix} pillar, exact worst-case expected hit bounds under capacity-$k$ cache tapes (\code{Prefix.hit}, \code{Prefix.worst}), uniform cyclic-window tightness (\code{Prefix.uniform}), shared-link fetch-and-handoff schedulability (\code{Prefix.link}), and exact worst-case deadline margin contraction by $(d, 2d)$ under bounded calibration noise (\code{Prefix.margin}).
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Modern agentic large language model (LLM) serving increasingly adopts \emph{prefill-decode disaggregation}: compute-bound prefill workers process long prompt prefixes and populate key-value (KV) cache blocks, while memory-bandwidth-bound decode workers generate output tokens autoregressively after receiving the KV cache handoff over an interconnect link. Because multi-turn agentic workloads share long system prompts and tool-call histories, routing requests to workers with warm KV cache prefixes dramatically reduces Time to First Token (TTFT) while protecting Time per Output Token (TPOT) service-level objectives (SLOs)~\cite{arxiv261248021}.
+
+However, coupling closed-loop KV-cache routing with block-level eviction and imperfect hardware latency predictors introduces three intertwined mathematical hazards:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Calibration-induced routing churn:} When a closed-loop router selects actions by minimizing a predicted score $\mathrm{cost}(i) + e(i)$ polluted by bounded calibration residuals $e(i) \in [-d, d]$, even small prediction errors can flip routing decisions across a cycle of states, inducing persistent cache-eviction thrashing (\emph{churn loops}). Determining the exact critical residual threshold $d^*$ above which a churn loop becomes reachable is essential for stability certification.
+  \item \textbf{Throughput--SLO feasibility vs.\ stationary implementability:} System designers often formulate joint TTFT/TPOT SLO optimization as a linear program over state-action occupancy measures $x(s, a)$ subject to flow conservation, unit duration normalization, target request rate $\mathrm{rate}$, and joint-miss budget $\le \varepsilon \cdot \mathrm{rate}$. Guaranteeing that every feasible occupancy LP solution corresponds to a genuine legal stationary randomized policy $(\mu, \pi)$---even when certain states have zero stationary visitation mass $\mu(s) = 0$---requires an exact realization theorem.
+  \item \textbf{Adversarial prefix caching and shared-link handoff deadlines:} When a cache tape can store at most $k$ prefix hits against a hidden distribution of next prefixes, and when prefix fetch and KV-cache handoff share a unit-rate link subject to separate deadlines $(f, g)$ and bounded execution residuals $[-d, d]$, one needs tight information-theoretic hit bounds and exact schedulability/margin characterizations.
+\end{enumerate}
+
+Open Problem~\code{CS-A-SYS-0042} formalizes all nine exact theorems spanning these three pillars (\code{Churn}, \code{Region}, \code{Prefix}) in Lean~4. Table~\ref{tab:sys42-overview} summarizes how the three pillars couple together to govern disaggregated KV-cache serving.
+
+\begin{table}[ht]
+\centering
+\caption{Overview of the three coupled analytical pillars in \code{CS-A-SYS-0042}.}
+\label{tab:sys42-overview}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lp{4.2cm}p{5.8cm}@{}}
+\toprule
+Pillar & Physical Serving Phenomenon & Exact Formal Characterization \\
+\midrule
+\code{Churn} & Calibration residuals triggering eviction loops & $2d$ score-gap criterion (\code{gap}); exact loop threshold $\mathrm{need}(p)$ (\code{threshold}, \code{minimum}) \\
+\code{Region} & Throughput \& joint-miss SLO optimization & Exact equivalence of occupancy LP $x(s, a)$ and stationary policy $(\mu, \pi)$ (\code{realize}) \\
+\code{Prefix} & Prefix-hit capacity \& shared-link handoff & Average/worst-case $k/|I|$ hit ceiling (\code{hit}, \code{worst}, \code{uniform}); fetch-first split \& $(d, 2d)$ margin (\code{link}, \code{margin}) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Formal Setting, Notation, and Main Theorem}
+
+We adopt the exact Lean~4 specification in \code{Boundless.Problems.Curated.CS\_A\_SYS\_0042} (\code{Boundless.Curated.CS\_A\_SYS\_0042}). All quantities are modeled over the exact rational field $\Q$ to guarantee algebraically sharp thresholds without floating-point rounding artifacts. Table~\ref{tab:sys42-notation} lists every formal symbol and its Lean~4 counterpart.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_A\_SYS\_0042}.}
+\label{tab:sys42-notation}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}llp{7.1cm}@{}}
+\toprule
+Symbol & Lean~4 Identifier & Mathematical Definition \\
+\midrule
+$\mathrm{possible}(\mathrm{cost}, a, d)$ & \code{Churn.possible} & $\exists e : A \to \Q,\; (\forall i, |e(i)| \le d) \wedge (\forall i,\; \mathrm{cost}(a) + e(a) \le \mathrm{cost}(i) + e(i))$ \\
+$\mathrm{Edge}\ S$ & \code{Churn.Edge S} & Directed transition $(\mathrm{src}, \mathrm{dst}, \mathrm{price} \in \Q, \mathrm{churn} \in \mathrm{Bool})$ \\
+$\mathrm{path}(d, x, es, y)$ & \code{Churn.path d x es y} & Directed walk $x \to y$ along $es$ with every edge $\mathrm{price} \le d$ \\
+$\mathrm{peak}(es)$ & \code{Churn.peak es} & $\max(\{0\} \cup \{e.\mathrm{price} : e \in es\})$ \\
+$\mathrm{Loop}\ S$, $\mathrm{need}(p)$ & \code{Churn.Loop}, \code{need} & $(\mathrm{entry}, \mathrm{marked}, \mathrm{back})$; $\max(\mathrm{peak}(\mathrm{entry}), \mathrm{marked}.\mathrm{price}, \mathrm{peak}(\mathrm{back}))$ \\
+$\mathrm{viable}(x, p, d)$ & \code{Churn.viable x p d} & Marked edge has $\mathrm{churn} = \mathrm{true}$, entry/marked/back valid at price $\le d$ \\
+$\mathrm{Model}\ S\ A$ & \code{Region.Model S A} & Semi-Markov model $(\mathrm{legal}, \mathrm{next}, \mathrm{duration}, \mathrm{requests}, \mathrm{jointMiss})$ \\
+$\mathrm{reward}(x, w)$ & \code{Region.reward x w} & $\sum_{s \in S} \sum_{a \in A} x(s, a)\, w(s, a)$ \\
+$\mathrm{feasible}(m, \varepsilon, r, x)$ & \code{Region.feasible} & Nonneg.\ legal occupancy $x$ with flow balance, duration $1$, rate $r$, miss $\le \varepsilon r$ \\
+$\mathrm{stationary}(m, \varepsilon, r, \mu, \pi)$ & \code{Region.stationary} & Nonneg.\ $\mu$, legal stochastic kernel $\pi$, inducing feasible $\mu(s)\pi(s,a)$ \\
+$p(j), h(j, i)$ & \code{Prefix} variables & Distribution $p$ over tapes $J$ ($\sum p = 1$), hit indicators $\sum_i h(j, i) \le k$ \\
+$\mathrm{fetch}, \mathrm{hand}, f, g, d$ & \code{Prefix.link}, \code{margin} & Fetch/handoff volumes, deadlines $f \le g$, residual bound $d \ge 0$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:sys42-main}
+All nine coupled stability, realizability, prefix-hit, and link-margin characterizations hold simultaneously:
+\[
+  \code{Churn.gapGoal} \;\wedge\; \code{Churn.thresholdGoal} \;\wedge\; \code{Churn.minimumGoal} \;\wedge\; \code{Region.realizeGoal}
+\]
+\[
+  \wedge\; \code{Prefix.hitGoal} \;\wedge\; \code{Prefix.worstGoal} \;\wedge\; \code{Prefix.uniformGoal} \;\wedge\; \code{Prefix.linkGoal} \;\wedge\; \code{Prefix.marginGoal}.
+\]
+\end{theorem}
+
+\section{Pillar 1: Calibration-Residual Stability and Churn-Loop Thresholds}
+
+\subsection{The $2d$ Perturbation Gap Criterion (\code{Churn.gap})}
+
+A closed-loop router evaluates each candidate action $i \in A$ via a true score $\mathrm{cost}(i)$ corrupted by an independent hardware calibration residual $e(i) \in [-d, d]$, selecting any minimizer (breaking ties arbitrarily).
+
+\begin{theorem}[Exact Adversarial Selection Criterion (\code{Churn.gap})]\label{thm:churn-gap}
+For any cost function $\mathrm{cost} : A \to \Q$, action $a \in A$, and residual bound $d \ge 0$:
+\[
+  \mathrm{possible}(\mathrm{cost}, a, d) \;\iff\; \forall i \in A,\quad \mathrm{cost}(a) - \mathrm{cost}(i) \le 2d.
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{($\Rightarrow$):} Suppose $e : A \to \Q$ satisfies $-d \le e(i) \le d$ for all $i$ and $\mathrm{cost}(a) + e(a) \le \mathrm{cost}(i) + e(i)$ for all $i$. Rearranging gives
+\[
+  \mathrm{cost}(a) - \mathrm{cost}(i) \;\le\; e(i) - e(a) \;\le\; d - (-d) \;=\; 2d.
+\]
+\emph{($\Leftarrow$):} Conversely, assume $\mathrm{cost}(a) - \mathrm{cost}(i) \le 2d$ for every $i \in A$. Define the explicit extremal residual assignment
+\[
+  e(i) \;:=\; \begin{cases} -d & \text{if } i = a, \\ +d & \text{if } i \neq a. \end{cases}
+\]
+Since $d \ge 0$, we have $-d \le e(i) \le d$ for every $i \in A$. Moreover, for $i = a$ we trivially have $\mathrm{cost}(a) + e(a) \le \mathrm{cost}(a) + e(a)$, while for $i \neq a$,
+\[
+  \mathrm{cost}(a) + e(a) \;=\; \mathrm{cost}(a) - d \;\le\; \mathrm{cost}(i) + d \;=\; \mathrm{cost}(i) + e(i).
+\]
+Thus $e$ witnesses $\mathrm{possible}(\mathrm{cost}, a, d)$.
+\end{proof}
+
+\subsection{Monotonicity of Path Peaks and Sharp Churn-Loop Thresholds (\code{Churn.threshold}, \code{Churn.minimum})}
+
+In the closed-loop state graph, each transition edge $e \in \mathrm{Edge}\ S$ carries an activation price $e.\mathrm{price}$ (for instance, half the score gap from \cref{thm:churn-gap}) and a flag $e.\mathrm{churn} \in \mathrm{Bool}$ indicating whether the transition triggers a cache-eviction churn event. A \emph{loop} $p = (\mathrm{entry}, \mathrm{marked}, \mathrm{back})$ starts from initial state $x$, traverses $\mathrm{entry}$ to $\mathrm{marked}.\mathrm{src}$, takes the marked churn edge $\mathrm{marked}$, and returns via $\mathrm{back}$ to $\mathrm{marked}.\mathrm{src}$.
+
+\begin{lemma}[Exact Path-Peak Threshold (\code{Churn.limit})]\label{lem:churn-limit}
+For any $d \ge 0$, states $x, y \in S$, and edge list $es$,
+\[
+  \mathrm{path}(d, x, es, y) \;\iff\; \mathrm{path}(\mathrm{peak}(es), x, es, y) \;\wedge\; \mathrm{peak}(es) \le d.
+\]
+\end{lemma}
+
+\begin{proof}
+First, observe by induction on $l$ that $\mathrm{path}(a, u, l, y)$ is monotone in the budget $a$: if $a \le b$ and every edge price along $l$ is $\le a$, then every price is $\le b$ (\code{mono}). For the forward direction ($\Rightarrow$), induct on $es$ generalizing $x$:
+\begin{itemize}[leftmargin=2em]
+  \item Base case $es = []$: $\mathrm{peak}([]) = 0 \le d$ (using $d \ge 0$) and $\mathrm{path}(\cdot, x, [], y) \iff x = y$.
+  \item Step $es = e :: es'$: $\mathrm{path}(d, x, e :: es', y)$ gives $x = e.\mathrm{src}$, $e.\mathrm{price} \le d$, and $\mathrm{path}(d, e.\mathrm{dst}, es', y)$. By the induction hypothesis, $\mathrm{path}(\mathrm{peak}(es'), e.\mathrm{dst}, es', y)$ and $\mathrm{peak}(es') \le d$. Setting $P := \mathrm{peak}(e :: es') = \max(e.\mathrm{price}, \mathrm{peak}(es'))$, we have $P \le d$, $e.\mathrm{price} \le P$, and by monotonicity $\mathrm{path}(P, e.\mathrm{dst}, es', y)$, proving $\mathrm{path}(P, x, e :: es', y)$.
+\end{itemize}
+The reverse direction ($\Leftarrow$) follows immediately from monotonicity applied to $\mathrm{peak}(es) \le d$.
+\end{proof}
+
+\begin{theorem}[Single-Loop and Finite-Family Critical Churn Thresholds (\code{Churn.threshold}, \code{Churn.minimum})]\label{thm:churn-min}
+Let $x \in S$.
+\begin{enumerate}[leftmargin=2em]
+  \item For any loop $p \in \mathrm{Loop}\ S$ and $d \ge 0$, $\mathrm{viable}(x, p, d) \iff \mathrm{viable}(x, p, \mathrm{need}(p)) \wedge \mathrm{need}(p) \le d$, where $\mathrm{need}(p) := \max(\mathrm{peak}(p.\mathrm{entry}),\, \max(p.\mathrm{marked}.\mathrm{price},\, \mathrm{peak}(p.\mathrm{back})))$.
+  \item For any finite set $ps \in \mathrm{Finset}(\mathrm{Loop}\ S)$ containing at least one structurally live loop ($\exists p \in ps,\; \mathrm{viable}(x, p, \mathrm{need}(p))$), there exists a critical loop $p^* \in ps$ with $\mathrm{viable}(x, p^*, \mathrm{need}(p^*))$ such that for \emph{every} $d \ge 0$:
+  \[
+    \bigl(\exists q \in ps,\; \mathrm{viable}(x, q, d)\bigr) \;\iff\; \mathrm{need}(p^*) \le d.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), note that $\mathrm{peak}(es) \ge 0$ for every edge list $es$ by induction, so $\mathrm{need}(p) \ge \mathrm{peak}(p.\mathrm{entry}) \ge 0$. Applying \cref{lem:churn-limit} to both $p.\mathrm{entry}$ and $p.\mathrm{back}$ shows that $\mathrm{viable}(x, p, d)$ holds iff $p.\mathrm{marked}.\mathrm{churn} = \mathrm{true}$, both entry and back walks are topologically valid at their peaks, and all three quantities $\mathrm{peak}(p.\mathrm{entry}), p.\mathrm{marked}.\mathrm{price}, \mathrm{peak}(p.\mathrm{back})$ are $\le d$---which is equivalent to $\mathrm{need}(p) \le d$ and $\mathrm{viable}(x, p, \mathrm{need}(p))$.
+
+For~(2), filter $ps$ to the nonempty subset $\mathrm{good} := \{p \in ps : \mathrm{viable}(x, p, \mathrm{need}(p))\}$, and let $p^* \in \mathrm{good}$ minimize $\mathrm{need}(\cdot)$ over $\mathrm{good}$ (\code{Finset.exists\_min\_image}). If $\mathrm{viable}(x, q, d)$ holds for some $q \in ps$ and $d \ge 0$, then~(1) gives $q \in \mathrm{good}$ and $\mathrm{need}(q) \le d$, whence $\mathrm{need}(p^*) \le \mathrm{need}(q) \le d$. Conversely, if $\mathrm{need}(p^*) \le d$, then~(1) yields $\mathrm{viable}(x, p^*, d)$ directly.
+\end{proof}
+
+\begin{example}[Numerical Churn-Threshold Certification]\label{ex:sys42-churn}
+Consider a 3-state routing automaton $S = \{s_0, s_1, s_2\}$ starting at $x = s_0$ with two candidate churn loops:
+\begin{itemize}[leftmargin=2em]
+  \item Loop $p_1$: $\mathrm{entry} = [s_0 \xrightarrow{1/4} s_1]$, $\mathrm{marked} = (s_1 \xrightarrow{1/2,\;\mathrm{churn}} s_2)$, $\mathrm{back} = [s_2 \xrightarrow{1/3} s_1]$. Then $\mathrm{need}(p_1) = \max(1/4, 1/2, 1/3) = 1/2$.
+  \item Loop $p_2$: $\mathrm{entry} = [s_0 \xrightarrow{1/5} s_2]$, $\mathrm{marked} = (s_2 \xrightarrow{2/5,\;\mathrm{churn}} s_1)$, $\mathrm{back} = [s_1 \xrightarrow{3/10} s_2]$. Then $\mathrm{need}(p_2) = \max(1/5, 2/5, 3/10) = 2/5$.
+\end{itemize}
+By \cref{thm:churn-min}, the exact critical residual threshold is $d^* = \min(1/2, 2/5) = 2/5$: keeping calibration residuals strictly below $2/5$ mathematically guarantees zero reachable churn loops, whereas $d = 2/5$ activates $p_2$!
+\end{example}
+
+\section{Pillar 2: Occupancy-Measure Realizability by Stationary Policies}
+
+In a finite-state, finite-action semi-Markov routing model $m = (\mathrm{legal}, \mathrm{next}, \mathrm{duration}, \mathrm{requests}, \mathrm{jointMiss})$ over $(S, A)$, an occupancy measure $x : S \to A \to \Q$ represents the long-run rate of selecting action $a$ in state $s$. Define $\mathrm{reward}(x, w) := \sum_{s \in S} \sum_{a \in A} x(s, a)\, w(s, a)$. An occupancy measure $x$ is \emph{feasible} for SLO parameters $(\varepsilon, \mathrm{rate})$ iff:
+\begin{enumerate}[leftmargin=2em]
+  \item $x(s, a) \ge 0$ for all $(s, a)$ and $\neg m.\mathrm{legal}(s, a) \implies x(s, a) = 0$;
+  \item Flow conservation holds at every state $t \in S$: $\sum_{a \in A} x(t, a) = \sum_{s, a} x(s, a)\, m.\mathrm{next}(s, a, t)$;
+  \item Unit time normalization $\mathrm{reward}(x, m.\mathrm{duration}) = 1$, target throughput $\mathrm{reward}(x, m.\mathrm{requests}) = \mathrm{rate}$, and joint TTFT/TPOT miss budget $\mathrm{reward}(x, m.\mathrm{jointMiss}) \le \varepsilon \cdot \mathrm{rate}$.
+\end{enumerate}
+
+\begin{theorem}[Occupancy-to-Stationary Policy Realization (\code{Region.realize})]\label{thm:region-realize}
+Suppose every state $s \in S$ admits at least one legal fallback action $\mathrm{fallback}(s) \in A$ ($m.\mathrm{legal}(s, \mathrm{fallback}(s))$). Then for all $\varepsilon, \mathrm{rate} \in \Q$:
+\[
+  \bigl(\exists x,\; \mathrm{feasible}(m, \varepsilon, \mathrm{rate}, x)\bigr) \;\iff\; \bigl(\exists \mu, \pi,\; \mathrm{stationary}(m, \varepsilon, \mathrm{rate}, \mu, \pi)\bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+\emph{($\Rightarrow$):} Given a feasible occupancy measure $x$, define the state marginal $\mu(s) := \sum_{a \in A} x(s, a) \ge 0$ and the conditional policy kernel
+\[
+  \pi(s, a) \;:=\; \begin{cases}
+    \mathbf{1}[a = \mathrm{fallback}(s)] & \text{if } \mu(s) = 0, \\
+    x(s, a) / \mu(s) & \text{if } \mu(s) \neq 0.
+  \end{cases}
+\]
+We verify all five stationary conditions:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Exact factorization $\mu(s) \pi(s, a) = x(s, a)$:} If $\mu(s) \neq 0$, then $\mu(s) \cdot (x(s, a) / \mu(s)) = x(s, a)$ directly. If $\mu(s) = 0$, since $x(s, b) \ge 0$ for all $b \in A$, we have $0 \le x(s, a) \le \sum_b x(s, b) = \mu(s) = 0$, forcing $x(s, a) = 0 = 0 \cdot \pi(s, a)$!
+  \item \textbf{Nonnegativity and stochasticity:} Clearly $\pi(s, a) \ge 0$ in both branches. If $\mu(s) = 0$, $\sum_a \pi(s, a) = \sum_a \mathbf{1}[a = \mathrm{fallback}(s)] = 1$; if $\mu(s) \neq 0$, $\sum_a \pi(s, a) = (\sum_a x(s, a)) / \mu(s) = \mu(s)/\mu(s) = 1$.
+  \item \textbf{Legality:} If $\neg m.\mathrm{legal}(s, a)$, then $a \neq \mathrm{fallback}(s)$ (since $\mathrm{fallback}(s)$ is legal) and $x(s, a) = 0$, so $\pi(s, a) = 0$ in both branches!
+  \item \textbf{Flow and reward constraints:} Substituting $\mu(s)\pi(s, a) = x(s, a)$ transfers flow conservation, duration $= 1$, requests $= \mathrm{rate}$, and jointMiss $\le \varepsilon \cdot \mathrm{rate}$ verbatim!
+\end{itemize}
+
+\emph{($\Leftarrow$):} Conversely, given $(\mu, \pi)$ satisfying $\mathrm{stationary}(m, \varepsilon, \mathrm{rate}, \mu, \pi)$, set $x(s, a) := \mu(s) \pi(s, a) \ge 0$. Legality follows immediately since $\pi(s, a) = 0$ on illegal actions, and $\sum_a x(t, a) = \mu(t) \sum_a \pi(t, a) = \mu(t) \cdot 1 = \mathrm{reward}(x, m.\mathrm{next}(\cdot, \cdot, t))$ establishes flow conservation; the three reward equalities/inequalities hold identically.
+\end{proof}
+
+\begin{example}[Worked 2-State Semi-Markov Routing LP Realization]\label{ex:sys42-region}
+Consider $S = \{s_0, s_1\}$ (warm vs.\ cold cache state) and $A = \{a_0, a_1\}$ (local decode vs.\ remote prefill-handoff), with legal fallback $\mathrm{fallback}(s) = a_0$. Suppose an occupancy LP solver returns $x(s_0, a_0) = 1/2$, $x(s_0, a_1) = 1/2$, and $x(s_1, a_0) = x(s_1, a_1) = 0$ (meaning the optimal routing keeps the system strictly inside the warm state $s_0$, leaving the transient cold state $s_1$ with zero stationary mass!). Then $\mu(s_0) = 1$, $\mu(s_1) = 0$, and \cref{thm:region-realize} constructs the exact legal stationary policy $\pi(s_0, a_0) = \pi(s_0, a_1) = 1/2$ and $\pi(s_1, a_0) = 1, \pi(s_1, a_1) = 0$, avoiding division by zero at $\mu(s_1) = 0$ while reproducing $x(s, a) = \mu(s)\pi(s, a)$ identically!
+\end{example}
+
+\section{Pillar 3: Adversarial Prefix-Hit Capacity and Shared-Link Deadline Margins}
+
+\subsection{Information-Theoretic Prefix-Hit Ceilings (\code{Prefix.hit}, \code{Prefix.worst}, \code{Prefix.uniform})}
+
+Let $I$ be a finite set of possible next prompt prefixes and $J$ a finite set of cache-placement configurations (``tapes''), where tape $j \in J$ achieves hit indicator $h(j, i) \in \Q$ on prefix $i \in I$ subject to the per-tape capacity constraint $\sum_{i \in I} h(j, i) \le k$. A randomized caching policy chooses tape $j$ with probability $p(j) \ge 0$ ($\sum_{j \in J} p(j) = 1$).
+
+\begin{theorem}[Total Hit Ceiling, Worst-Case Prefix Lower Bound, and Uniform Tightness]\label{thm:prefix-hits}
+Assume $p : J \to \Q$ satisfies $p(j) \ge 0$, $\sum_{j \in J} p(j) = 1$, and $\sum_{i \in I} h(j, i) \le k$ for every $j \in J$.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Total expected hit ceiling (\code{Prefix.hit}):} $\sum_{i \in I} \sum_{j \in J} p(j)\, h(j, i) \le k$.
+  \item \textbf{Worst-case prefix ceiling (\code{Prefix.worst}):} Whenever $I$ is nonempty, there exists an adversarial prefix $i^* \in I$ whose expected hit rate satisfies
+  \[
+    |I| \cdot \sum_{j \in J} p(j)\, h(j, i^*) \;\le\; k, \qquad\text{i.e.,}\qquad \mathbb{E}_p[h(\cdot, i^*)] \;\le\; \frac{k}{|I|}.
+  \]
+  \item \textbf{Uniform tightness (\code{Prefix.uniform}):} If the tape family is $k$-regular ($\forall i \in I,\; \sum_{j \in J} h(j, i) = k$, e.g., cyclic consecutive windows of width $k$ over $J = I$), then the uniform distribution $p(j) = 1/|J|$ achieves the exact hit rate $\sum_{j \in J} \frac{1}{|J|} h(j, i) = \frac{k}{|J|}$ uniformly for \emph{every} prefix $i \in I$!
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), exchanging the finite sums (\code{Finset.sum\_comm}) and applying nonnegativity of $p(j)$ gives
+\[
+  \sum_{i \in I} \sum_{j \in J} p(j)\, h(j, i) \;=\; \sum_{j \in J} p(j) \sum_{i \in I} h(j, i) \;\le\; \sum_{j \in J} p(j)\, k \;=\; k \sum_{j \in J} p(j) \;=\; k.
+\]
+For~(2), suppose for contradiction that $|I| \sum_j p(j) h(j, i) > k$ for every $i \in I$. Summing this strict inequality over the nonempty set $I$ gives $|I| \sum_{i \in I} \sum_{j \in J} p(j) h(j, i) > |I| \cdot k$, contradicting Part~(1) multiplied by $|I| \ge 0$! Part~(3) is immediate by factoring out $1/|J|$: $\sum_{j \in J} \frac{1}{|J|} h(j, i) = \frac{1}{|J|} \sum_{j \in J} h(j, i) = \frac{k}{|J|}$.
+\end{proof}
+
+\begin{proposition}[Exact Minimax Equality for Cyclic Prefix Windows]\label{prop:sys42-minimax}
+Let $N \ge 1$ and $1 \le k \le N$, take $I = J = \mathrm{Fin}\ N$, and define the cyclic consecutive-window hit matrix $h(j, i) := \mathbf{1}[(i - j) \bmod N < k] \in \{0, 1\}$. Then:
+\begin{enumerate}[leftmargin=2em]
+  \item Every tape $j \in J$ satisfies $\sum_{i \in I} h(j, i) = k$, so \cref{thm:prefix-hits}(2) (\code{Prefix.worst}) implies that \emph{every} randomized caching policy $p$ suffers worst-case hit rate $\min_{i \in I} \mathbb{E}_p[h(\cdot, i)] \le k / N$.
+  \item Every prefix $i \in I$ satisfies $\sum_{j \in J} h(j, i) = k$ ($k$-regularity), so \cref{thm:prefix-hits}(3) (\code{Prefix.uniform}) proves that the uniform policy $p(j) = 1/N$ achieves $\mathbb{E}_p[h(\cdot, i)] = k / N$ for every $i \in I$.
+\end{enumerate}
+Hence the minimax optimal adversarial prefix-hit rate is \emph{exactly} $k / N$.
+\end{proposition}
+
+\begin{table}[ht]
+\centering
+\caption{Cyclic consecutive-window hit matrix $h(j, i)$ for $N = 4, k = 2$ (exact minimax value $k/N = 1/2$).}
+\label{tab:sys42-cyclic}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lccccr@{}}
+\toprule
+Tape $j$ & Prefix $i=0$ & Prefix $i=1$ & Prefix $i=2$ & Prefix $i=3$ & Row Sum ($\le k$) \\
+\midrule
+$j = 0$ (caches $\{0, 1\}$) & $1$ & $1$ & $0$ & $0$ & $2$ \\
+$j = 1$ (caches $\{1, 2\}$) & $0$ & $1$ & $1$ & $0$ & $2$ \\
+$j = 2$ (caches $\{2, 3\}$) & $0$ & $0$ & $1$ & $1$ & $2$ \\
+$j = 3$ (caches $\{3, 0\}$) & $1$ & $0$ & $0$ & $1$ & $2$ \\
+\midrule
+Uniform avg.\ ($p_j = 1/4$) & $1/2$ & $1/2$ & $1/2$ & $1/2$ & Total $= 2$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Shared-Link Fetch-and-Handoff Schedulability and $(d, 2d)$ Noise Margins (\code{Prefix.link}, \code{Prefix.margin})}
+
+When a unit-rate interconnect link must transmit both a prefix fetch of volume $\mathrm{fetch}$ (deadline $f$, governing TTFT) and a KV-cache handoff of volume $\mathrm{hand}$ (deadline $g \ge f$, governing TPOT continuity), choosing a time-sharing split point $\mathrm{split} \in \Q$ allocates $[0, \mathrm{split}]$ to fetch and $[\mathrm{split}, g]$ to handoff.
+
+\begin{theorem}[Shared-Link Schedulability and Robust Margin Contraction (\code{Prefix.link}, \code{Prefix.margin})]\label{thm:prefix-link}
+Let $\mathrm{fetch}, \mathrm{hand}, f, g \in \Q$.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Fetch-first optimality (\code{Prefix.link}):} Whenever $f \le g$,
+  \[
+    \bigl(\exists\,\mathrm{split} \in \Q,\; \mathrm{fetch} \le \mathrm{split} \le f \;\wedge\; \mathrm{hand} \le g - \mathrm{split}\bigr)
+    \;\iff\; \mathrm{fetch} \le f \;\wedge\; \mathrm{fetch} + \mathrm{hand} \le g.
+  \]
+  \item \textbf{Worst-case noise margin (\code{Prefix.margin}):} For any calibration residual bound $d \ge 0$,
+  \[
+    \Bigl(\forall x, y \in [-d, d],\;\; \mathrm{fetch} + x \le f \;\wedge\; (\mathrm{fetch} + x) + (\mathrm{hand} + y) \le g\Bigr)
+    \;\iff\; \mathrm{fetch} + d \le f \;\wedge\; \mathrm{fetch} + \mathrm{hand} + 2d \le g.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1): ($\Rightarrow$) from $\mathrm{fetch} \le \mathrm{split} \le f$ we get $\mathrm{fetch} \le f$, and adding $\mathrm{fetch} \le \mathrm{split}$ to $\mathrm{hand} \le g - \mathrm{split}$ gives $\mathrm{fetch} + \mathrm{hand} \le g$; ($\Leftarrow$) choose the earliest-deadline split $\mathrm{split} := \mathrm{fetch}$, which satisfies $\mathrm{fetch} \le \mathrm{fetch} \le f$ and $\mathrm{hand} \le g - \mathrm{fetch}$.
+
+For~(2): ($\Rightarrow$) instantiate the universal quantifier at the simultaneous worst-case upper endpoint $(x, y) = (d, d) \in [-d, d]^2$ (valid since $d \ge 0$), yielding $\mathrm{fetch} + d \le f$ and $\mathrm{fetch} + \mathrm{hand} + 2d \le g$; ($\Leftarrow$) for any $x, y \le d$, monotonicity immediately gives $\mathrm{fetch} + x \le \mathrm{fetch} + d \le f$ and $\mathrm{fetch} + x + \mathrm{hand} + y \le \mathrm{fetch} + \mathrm{hand} + 2d \le g$.
+\end{proof}
+
+\begin{example}[Shared-Link Margin Contraction Under Hardware Residual $d = 2\text{ ms}$]\label{ex:sys42-link}
+Suppose the TTFT fetch deadline is $f = 15\text{ ms}$, the joint handoff deadline is $g = 28\text{ ms}$, and calibration residuals satisfy $|x|, |y| \le d = 2\text{ ms}$. By \cref{thm:prefix-link}, nominal scheduling requires $\mathrm{fetch} \le 15$ and $\mathrm{fetch} + \mathrm{hand} \le 28$, whereas \emph{robust} SLO satisfaction under all residuals in $[-2, 2]\text{ ms}$ contracts the feasible region to $\mathrm{fetch} \le 13\text{ ms}$ and $\mathrm{fetch} + \mathrm{hand} \le 24\text{ ms}$---showing that the joint deadline absorbs \emph{twice} the single-stage residual ($2d = 4\text{ ms}$)!
+\end{example}
+
+\begin{proposition}[End-to-End Coupling of Calibration Residual $d$ Across All Three Pillars]\label{prop:sys42-coupling}
+In a closed-loop prefill-decode serving cluster with hardware latency calibration residual bound $d \ge 0$, the single parameter $d$ governs three coupled operating constraints simultaneously:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Action-selection immunity:} A true optimal action $a^*$ cannot be displaced by any suboptimal action $a$ as long as $2d < \mathrm{cost}(a) - \mathrm{cost}(a^*)$ (\cref{thm:churn-gap}).
+  \item \textbf{Global churn-loop immunity:} Over any finite family $ps$ of structurally live churn loops starting at $x$, the closed-loop controller is guaranteed churn-free iff $d < \mathrm{need}(p^*)$ (\cref{thm:churn-min}).
+  \item \textbf{Robust SLO link admissibility:} A prefix-fetch / KV-handoff workload $(\mathrm{fetch}, \mathrm{hand})$ satisfies TTFT deadline $f$ and joint handoff deadline $g$ under all calibration perturbations iff $\mathrm{fetch} \le f - d$ and $\mathrm{fetch} + \mathrm{hand} \le g - 2d$ (\cref{thm:prefix-link}), which directly enters the legal action set $m.\mathrm{legal}(s, a)$ of the semi-Markov occupancy LP (\cref{thm:region-realize})!
+\end{enumerate}
+\end{proposition}
+
+\begin{table}[ht]
+\centering
+\caption{Coupled sensitivity of stability and SLO admissibility to calibration residual bound $d \ge 0$.}
+\label{tab:sys42-sensitivity}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+System Criterion & Nominal ($d = 0$) & Robust Under Residual $d > 0$ \\
+\midrule
+Suboptimal action $a$ blocked & $\mathrm{cost}(a) > \mathrm{cost}(a^*)$ & $\mathrm{cost}(a) - \mathrm{cost}(a^*) > 2d$ (\code{Churn.gap}) \\
+Churn-free loop stability & $\mathrm{need}(p^*) > 0$ & $d < \mathrm{need}(p^*)$ (\code{Churn.minimum}) \\
+TTFT fetch deadline & $\mathrm{fetch} \le f$ & $\mathrm{fetch} \le f - d$ (\code{Prefix.margin}) \\
+Joint handoff deadline & $\mathrm{fetch} + \mathrm{hand} \le g$ & $\mathrm{fetch} + \mathrm{hand} \le g - 2d$ (\code{Prefix.margin}) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{proposition}[Optimality of Earliest-Deadline Fetch-First Scheduling and Non-Convexity of Naive Splits]\label{prop:sys42-edf}
+In the shared-link scheduling problem of \cref{thm:prefix-link}, suppose $f \le g$ and $\mathrm{fetch}, \mathrm{hand}$ satisfy the joint admissibility inequalities $\mathrm{fetch} \le f$ and $\mathrm{fetch} + \mathrm{hand} \le g$. Then the feasible set of valid time-sharing split points $\mathrm{split}$ is the closed interval $[\mathrm{fetch},\, \min(f, g - \mathrm{hand})]$, which is nonempty precisely because $\mathrm{fetch} \le f$ and $\mathrm{fetch} \le g - \mathrm{hand}$. Under calibration uncertainty $x, y \in [-d, d]$, any static split point $\mathrm{split}$ fixed \emph{before} observing $x$ must satisfy $\mathrm{fetch} + d \le \mathrm{split} \le f$ and $\mathrm{hand} + d \le g - \mathrm{split}$, which is feasible iff $\mathrm{fetch} + d \le f$ and $\mathrm{fetch} + \mathrm{hand} + 2d \le g$---showing that a \emph{static} robust split $\mathrm{split} := \mathrm{fetch} + d$ achieves the exact same worst-case margin as a clairvoyant adaptive split!
+\end{proposition}
+
+\begin{proof}
+If $\mathrm{fetch} + d \le f$ and $\mathrm{fetch} + \mathrm{hand} + 2d \le g$, setting $\mathrm{split} := \mathrm{fetch} + d$ gives $\mathrm{fetch} + x \le \mathrm{split} \le f$ and $\mathrm{hand} + y \le \mathrm{hand} + d \le g - (\mathrm{fetch} + d) = g - \mathrm{split}$ for all $x, y \in [-d, d]$. Conversely, if any robust split (even adaptive in $x, y$) exists, then \cref{thm:prefix-link}(2) forces $\mathrm{fetch} + d \le f$ and $\mathrm{fetch} + \mathrm{hand} + 2d \le g$.
+\end{proof}
+
+\section{Lean 4 Formalization Audit Trail and Discussion}
+
+Table~\ref{tab:sys42-lean} maps all nine theorems in \code{proofs/CS-A-SYS-0042/Proof.lean} (198 lines, commit \code{4244248e10}, zero custom axioms), contributed and formalized by Bin Huang (\code{@benny108}, ORCID \code{0009-0003-6759-8393}) with OpenAI Codex assistance.
+
+\begin{table}[ht]
+\centering
+\caption{Complete declaration map of \code{proofs/CS-A-SYS-0042/Proof.lean} (198 lines).}
+\label{tab:sys42-lean}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lp{1.3cm}p{7.6cm}@{}}
+\toprule
+Declaration & Lines & Mathematical Role \\
+\midrule
+\code{Churn.gap} & 9--23 & Exact $2d$ score-gap equivalence for adversarial action selection \\
+\code{Churn.limit}, \code{Churn.threshold} & 25--64 & Path-peak monotonicity and exact single-loop threshold $\mathrm{need}(p)$ \\
+\code{Churn.minimum} & 66--79 & Sharp minimum destabilizing threshold over any finite live loop family \\
+\code{Region.realize} & 86--128 & Equivalence of occupancy LP feasibility and legal stationary policy $(\mu, \pi)$ \\
+\code{Prefix.hit}, \code{Prefix.worst} & 135--155 & Total hit ceiling $\le k$ and adversarial prefix ceiling $\le k / |I|$ \\
+\code{Prefix.uniform} & 158--162 & Exact $k / |J|$ hit attainment for $k$-regular cyclic window families \\
+\code{Prefix.link}, \code{Prefix.margin} & 165--183 & Fetch-first split optimality and $(d, 2d)$ robust deadline contraction \\
+\code{combined}, \code{BR.solution} & 186--198 & Assembles all nine goals into \code{OpenProblem} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Formal Proof-Engineering Notes}
+
+Three Lean~4 engineering patterns keep \code{proofs/CS-A-SYS-0042/Proof.lean} concise (198 lines) and completely axiom-clean:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Zero-mass fallback handling in \code{Region.realize} (lines~92--121):} When normalizing an occupancy measure $x(s, a)$ into a stochastic kernel $\pi(s, a) = x(s, a) / \mu(s)$, states with $\mu(s) = 0$ would cause division by zero. The proof assigns $\pi(s, \mathrm{fallback}(s)) = 1$ when $\mu(s) = 0$ and uses \code{single\_le\_sum} combined with \code{le\_antisymm} to prove $x(s, a) = 0 = \mu(s)\pi(s, a)$ cleanly without extra positivity assumptions on $x$.
+  \item \textbf{Extremal adversarial witness in \code{Churn.gap} (lines~15--23):} Rather than solving a linear program for $e$, the reverse implication constructs the two-valued extremal error $e(i) = -d$ if $i = a$ else $+d$, discharging all inequalities in 8 lines via \code{linarith}.
+  \item \textbf{Contrapositive averaging in \code{Prefix.worst} (lines~146--155):} Assuming every prefix $i \in I$ strictly exceeds $k / |I|$, \code{sum\_lt\_sum\_of\_nonempty} sums the strict inequality over the nonempty type $I$ to contradict \code{Prefix.hit} directly over $\Q$.
+\end{enumerate}
+
+\section{Discussion and Open Directions}
+
+Theorem~\ref{thm:sys42-main} provides a complete, algebraically exact foundation for verifying closed-loop prefill-decode disaggregated KV-cache routers. Two compelling directions remain for future formalization: (1)~extending \code{Region.realize} from rational finite-state occupancy LPs to continuous-state or fluid-limit queueing regimes with heavy-tailed prompt-length distributions; and (2)~incorporating online bandit estimation of calibration residuals $d_t \to 0$ coupled with the exact churn threshold $\mathrm{need}(p^*)$ of \cref{thm:churn-min} to design provably churn-free adaptive routers.
+
+\begin{thebibliography}{9}
+
+\bibitem{arxiv261248021}
+\emph{Closed-Loop Routing and Reuse-Value KV Cache Management for Disaggregated Agentic LLM Serving},
+arXiv preprint, 2026.
+\href{https://arxiv.org/abs/2612.48021}{arXiv:2612.48021}.
+
+\bibitem{puterman1994}
+M.~L. Puterman,
+\emph{Markov Decision Processes: Discrete Stochastic Dynamic Programming},
+John Wiley \& Sons, 1994.
+
+\bibitem{sleator1985}
+D.~D. Sleator and R.~E. Tarjan,
+\emph{Amortized Efficiency of List Update and Paging Rules},
+Communications of the ACM, 28(2):202--208, 1985.
+
+\end{thebibliography}
+\end{document}

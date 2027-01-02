@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 434"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 450"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 452"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,328 problems · 3,312 Lean 4 stated (52.3%) · 434 merged proofs · 450 preprints · 1,328 curated bundles · 703 `.lean` modules
+**Overall:** 6,328 problems · 3,312 Lean 4 stated (52.3%) · 434 merged proofs · 452 preprints · 1,328 curated bundles · 703 `.lean` modules
 
 **Status breakdown:** 5,695 open · 112 partial · 155 claimed · 46 known · 195 solved · 121 refuted · 4 retired
 
@@ -110,7 +110,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**434 community-verified proof(s) merged** · **195** solved · **112** partial · **121** refuted · **450** PDF preprint(s)
+**434 community-verified proof(s) merged** · **195** solved · **112** partial · **121** refuted · **452** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
@@ -120,8 +120,8 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-D-LANG-0223`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0223) | Cantor-Bendixson Pattern Rank Upper Bound for Graph Products G x K_n | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0223/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244897978) · [PDF](preprints/CS-D-LANG-0223-Refutation-Cantor-Bendixson-Pattern-Rank-Graph-Products-January-2-2027/article.pdf) |
 | [`CS-D-LANG-0213`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0213) | Do Rational Recursive Sequences (ratrec) and Simple Rational Recursive Sequences (simple ratre… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0213/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244139813) · [PDF](preprints/CS-D-LANG-0213-Coincidence-Rational-Recursive-Simple-Rational-Recursive-Sequences-January-2-2027/article.pdf) |
 | [`CS-J-MECH-0164`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0164) | No-Tree Conjecture for Swap Equilibria under Extreme Vertex Destruction | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0164/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314) · [PDF](preprints/CS-J-MECH-0164-Proof-No-Tree-Conjecture-Swap-Equilibria-Extreme-Vertex-Destruction-January-2-2027/article.pdf) |
-| [`CS-A-SYS-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0042) | Coupled Stability and Competitive TTFT/TPOT Optimization for Closed-Loop Prefill-Decode Disagg… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201) |
-| [`CS-A-SYS-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0044) | Optimal Rewrite-Stopping Policies and Monotone Bit-Clearing Capacity for In-Place Neural Weigh… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794) |
+| [`CS-A-SYS-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0042) | Coupled Stability and Competitive TTFT/TPOT Optimization for Closed-Loop Prefill-Decode Disagg… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201) · [PDF](preprints/CS-A-SYS-0042-Coupled-Stability-Competitive-Latency-Prefill-Decode-KV-Cache-Routing-January-2-2027/article.pdf) |
+| [`CS-A-SYS-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0044) | Optimal Rewrite-Stopping Policies and Monotone Bit-Clearing Capacity for In-Place Neural Weigh… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794) · [PDF](preprints/CS-A-SYS-0044-Optimal-Rewrite-Stopping-Monotone-Bit-Clearing-NOR-Flash-Weight-Updates-January-2-2027/article.pdf) |
 | [`CS-A-SYS-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0045) | Optimal Admission Backpressure and Context-Lease Scheduling to Eliminate Eviction-Resync Thras… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232143484) |
 | [`CS-A-SYS-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0046) | Optimal Cache-Line Granularity Scheduling and Bandwidth-Latency Tradeoffs for CXL-Disaggregate… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53227203635) |
 
