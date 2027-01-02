@@ -8,7 +8,7 @@ Determine the **exact decidability frontier in $(|P|, r)$** for zero-to-zero rea
 
 ## Known
 
-**Background Reference**: Yoav Danieli (Technion -- Israel Institute of Technology), *Shuffles of Data Words and Reachability of Data VASS*, arXiv:2612.20758v1 [cs.FL], December 13, 2026 (`https://arxiv.org/html/2612.20758v1`).
+**Background Reference**: Yoav Danieli (Technion), *Shuffles of Data Words and Reachability of Data VASS*, arXiv:2612.20758v1 [cs.FL], December 13, 2026 (`https://arxiv.org/html/2612.20758v1`).
 
 **Technical Context and Formal Statement**:
 Let $\mathrm{Atoms}$ be a countably infinite set of equality data values, $P$ a finite set of places, $H = \{+_{p}, -_{p} \mid p \in P\}$, $\Sigma = H \times \mathrm{Atoms}$, and $\Gamma = P \times \mathrm{Atoms}$. Define the matched-pair data language $K_{P} = \{+_{p}(a) -_{p}(a) \mid p \in P,\, a \in \mathrm{Atoms}\}$ and its iterated shuffle $K_{P}^{\mathrm{sh}*}$. By Lemma 2 of Danieli (`arXiv:2612.20758v1`), a data word $w \in \Sigma^{*}$ lies in $K_{P}^{\mathrm{sh}*}$ if and only if $w$ is admissible (every prefix satisfies $v_{\gamma}^{-} \le v_{\gamma}^{+}$ for all $\gamma \in \Gamma$) and balanced ($v_{\gamma}^{+} = v_{\gamma}^{-}$ for all $\gamma \in \Gamma$). By Proposition 9, for every $r$-register finite-memory automaton $\mathbf{A}$ over $\Sigma$, there is an effective **equality-data VASS** over place set $P$ with $r$ registers and control states $q_{0}, q_{f}$ such that $(q_{f}, \mathbf{0})$ is reachable from $(q_{0}, \mathbf{0})$ if and only if $L(\mathbf{A}) \cap K_{P}^{\mathrm{sh}*} \neq \emptyset$.
