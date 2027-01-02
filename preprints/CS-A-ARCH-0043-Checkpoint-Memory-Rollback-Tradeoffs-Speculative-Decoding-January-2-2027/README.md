@@ -1,5 +1,7 @@
 # Optimal Checkpoint Memory and Rollback Time Trade-offs for Bit-Exact Speculative Decoding on Hybrid Recurrent-Attention Accelerators
 
+**DOI:** [10.5281/zenodo.25886458](https://doi.org/10.5281/zenodo.25886458)
+
 - **Problem ID:** `CS-A-ARCH-0043` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-ARCH-0043 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53210595649}
+  note        = {OpenProblems technical report for CS-A-ARCH-0043 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53210595649},
+  doi = {10.5281/zenodo.25886458},
+  url = {https://doi.org/10.5281/zenodo.25886458}
 }
 ```
