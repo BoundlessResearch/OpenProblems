@@ -1,0 +1,356 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+
+\title{Expressiveness Equivalence Between Immediate-Observation and General Mediated Population Protocols}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-DIST-0136} (\code{whole} track). \textbf{Proof Author:} ShaoweiWangGZHU (\code{@ShaoweiWangGZHU}). \textbf{Formalization Author:} Boundless Research platform curation (\code{boundlessresearchteam@gmail.com}). \textbf{AI / Prover Disclosure:} Assisted by Google Gemini. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.ExpressivenessEquivalenceBetweenImmediateObse}, commit \code{3511454187}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-checked resolution of Boundless Research OpenProblem \code{CS-A-DIST-0136}, settling Conjecture~1 of Prehn and Rotter (EXPRESS/SOS~2019, \cite{prehn2019iompp}): \emph{Immediate-Observation Mediated Population Protocols (IOMPP) are strictly as expressive as general two-way Mediated Population Protocols (MPP)} over all finite symmetric predicates on populations of size $n \ge 2$. Unlike standard population protocols without edge memory—where restricting to immediate observation strictly collapses computational power from all semilinear predicates to threshold-counting predicates $\mathsf{COUNT}^*$~\cite{angluin2007}—we prove that pairwise directed edge memory completely absorbs the one-way observation restriction. Our 1,180-line Lean~4 proof (\code{BR.solution}, zero custom axioms) constructs an explicit four-phase, six-rule edge-handshake simulator \code{Handshake.simP} in which the initiator never modifies its agent state or its side of the directed edge. By establishing a global structural invariant (\code{Good}), a backward-compatible simulation abstraction (\code{Rep}) whose logical $P$-step commits atomically at the \code{acknowledge} transition, a strictly decreasing phase-weight potential function proving deadlock-free cleanup (\code{cleanable}), five-step completeness (\code{sim\_complete}), and a self-contained finite-state fairness-extension theorem (\code{FairFinite.fair\_extension}), we prove that every symmetric predicate computable by an MPP $P$ is computed by the immediate-observation protocol $\code{simP}(P)$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Population protocols, introduced by Angluin, Aspnes, Diamadi, Fischer, and Peralta~\cite{angluin2006}, model networks of anonymous, finite-state mobile agents interacting pairwise under a fair scheduler to stably compute a global Boolean predicate of the initial multiset of inputs. A central theme in the theory of population protocols is how \emph{communication asymmetry} and \emph{pairwise edge memory} affect computational expressiveness:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Standard Population Protocols (PP):} Agents interact symmetrically in pairs $(p, q) \mapsto (p', q')$ with no edge memory, computing precisely the class of \emph{semilinear predicates}~\cite{angluin2007semilinear}.
+  \item \textbf{Immediate-Observation Population Protocols (IO-PP):} Only the observer updates its state ($(p, q) \mapsto (p, q')$); without edge memory, computational power strictly collapses to the proper subclass $\mathsf{COUNT}^*$ of threshold-counting predicates~\cite{angluin2007,esparza2018}.
+  \item \textbf{Mediated Population Protocols (MPP):} Introduced by Michail, Chatzigiannakis, and Spirakis~\cite{michail2011mpp}, each ordered pair of distinct agents $(i, j)$ carries a finite-state communication channel (edge state) updated during pairwise interactions. Edge memory expands computational power dramatically from semilinear predicates to all symmetric predicates decidable in $\mathrm{NSPACE}(n^2)$~\cite{michail2011mpp}.
+  \item \textbf{Immediate-Observation Mediated Population Protocols (IOMPP):} Introduced by Prehn and Rotter~\cite{prehn2019iompp}, an IOMPP retains pairwise directed edge states $(C_{i,j}, C_{j,i})$ but enforces the immediate-observation constraint: when initiator $i$ interacts with observer $j$, the initiator leaves both its own agent state $p$ and its outgoing edge state $s = C_{i,j}$ unchanged, while observer $j$ reads $(p, s, q, r)$ and updates only its own state $q'$ and its outgoing edge $r' = C'_{j,i}$.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Expressiveness hierarchy across population protocol models with and without pairwise edge memory and immediate-observation restrictions.}
+\label{tab:dist0136-models}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Protocol Model & Edge Memory & Update Symmetry & Computable Symmetric Predicates \\
+\midrule
+IO-PP~\cite{angluin2007,esparza2018} & None & One-way (observer only) & $\mathsf{COUNT}^*$ (strict subset of semilinear) \\
+Standard PP~\cite{angluin2006,angluin2007semilinear} & None & Two-way & All semilinear predicates \\
+General MPP~\cite{michail2011mpp} & Directed edges & Two-way & Symmetric $\mathrm{NSPACE}(n^2)$ \\
+IOMPP~\cite{prehn2019iompp} & Directed edges & One-way (observer only) & \textbf{Equal to General MPP (this work)} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+In EXPRESS/SOS~2019, Prehn and Rotter~\cite{prehn2019iompp} proved via a lock/unlock edge-handshake (Simulation~1) that IOMPP simulates every standard PP—hence strictly exceeding IO-PP—and proposed a richer Simulation~2 lifting general MPPs to IOMPPs, leaving full expressiveness equivalence as Conjecture~1:
+\begin{quote}
+\emph{``Furthermore, we illustrate how this approach could be utilized to prove our conjecture of IOMPP model being even as expressive as the MPP model.''}~\cite[Abstract \& \S4.4, Conjecture~1]{prehn2019iompp}
+\end{quote}
+
+\paragraph{Why Proving IOMPP $=$ MPP Is Subtle.}
+Simulating a two-way MPP transition $(p, s, q, r) \to (p', s', q', r')$ under one-way immediate observation faces three intertwined hazards:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Concurrent partial handshakes:} Because agents are anonymous and interactions are asynchronous, agent $i$ may initiate a handshake with $j$ while $j$ is simultaneously engaged in a handshake with a third agent $k$, risking inconsistent state updates or livelock.
+  \item \textbf{Deadlock avoidance:} If agent $j$ requests a handshake with $i$ and $i$ instead enters a handshake with $k$, agent $j$ must be able to abort (\code{cancel}) cleanly without corrupting its logical state or trapping the protocol in a deadlocked configuration.
+  \item \textbf{Fairness and output stability preservation:} Even if every clean $P$-step can be simulated by a finite sequence of IOMPP steps, an adversarial fair execution of the simulator might interleave overlapping handshakes indefinitely or fail to preserve output stability unless every intermediate configuration maps soundly to a reachable $P$-configuration and can always drain back to a clean state.
+\end{enumerate}
+
+Our machine-checked proof resolves all three hazards simultaneously with a 4-mode handshake protocol, an atomic commit point at \code{acknowledge}, a global phase-weight potential function proving cleanability, and a finite-state fairness-transfer theorem.
+
+\section{Formal Setting, Notation, and Main Theorem}
+
+We adopt the exact Lean~4 specification in \code{Boundless.Problems.Curated.ExpressivenessEquivalenceBetweenImmediateObse} (namespace \code{DriveCurated.Batch234.SE994}).
+
+\begin{definition}[Mediated Population Protocols and Immediate Observation]\label{def:dist0136-mpp}
+A \emph{Mediated Population Protocol (MPP)} $P$ consists of positive natural numbers $Q, \Sigma, S > 0$, an initial edge state $s_0 \in \mathrm{Fin}\ S$, an input map $\mathrm{inp} : \mathrm{Fin}\ \Sigma \to \mathrm{Fin}\ Q$, a Boolean output map $\mathrm{out} : \mathrm{Fin}\ Q \to \mathrm{Bool}$, and a nondeterministic pairwise transition relation
+\[
+  P.\mathrm{trans} \;\subseteq\; (\mathrm{Fin}\ Q \times \mathrm{Fin}\ S \times \mathrm{Fin}\ Q \times \mathrm{Fin}\ S) \times (\mathrm{Fin}\ Q \times \mathrm{Fin}\ S \times \mathrm{Fin}\ Q \times \mathrm{Fin}\ S).
+\]
+$P$ is an \emph{Immediate-Observation MPP} (\code{IsIOMPP P}) iff every transition leaves the initiator's agent state and outgoing edge state unchanged:
+\[
+  \forall p, s, q, r, p', s', q', r',\quad P.\mathrm{trans}\,(p, s, q, r)\,(p', s', q', r') \;\implies\; p' = p \;\wedge\; s' = s.
+\]
+\end{definition}
+
+For a population of $n \ge 2$ agents, a \emph{global configuration} $C \in \code{Config}\ P\ n$ consists of an agent-state vector $C.\mathrm{agents} : \mathrm{Fin}\ n \to \mathrm{Fin}\ Q$ and a directed edge-state matrix $C.\mathrm{edges} : \mathrm{Fin}\ n \to \mathrm{Fin}\ n \to \mathrm{Fin}\ S$. Given an input vector $w : \mathrm{Fin}\ n \to \mathrm{Fin}\ \Sigma$, the initial configuration $\code{initConfig}\ P\ w$ sets $\mathrm{agents}(i) = P.\mathrm{inp}(w(i))$ and $\mathrm{edges}(i, j) = P.s_0$. A single global interaction $\code{Step}\ P\ C\ C'$ selects distinct agents $i \neq j$ such that $P.\mathrm{trans}$ relates $(C.\mathrm{agents}(i), C.\mathrm{edges}(i, j), C.\mathrm{agents}(j), C.\mathrm{edges}(j, i))$ to its primed counterpart in $C'$, leaving all other agents and directed edges unchanged. Reachability $\code{Reachable}\ P$ is the reflexive-transitive closure of $\code{Step}\ P$, and $\code{NextStep}\ P$ allows stuttering strictly at deadlocked configurations (those with no outgoing $\code{Step}$).
+
+\begin{definition}[Fairness, Output Stability, and Predicate Computation]\label{def:dist0136-comp}
+\begin{enumerate}[leftmargin=2em]
+  \item A configuration $C$ has \emph{consensus output} $b \in \mathrm{Bool}$ ($\code{ConfigOutput}\ P\ C\ b$) iff $P.\mathrm{out}(C.\mathrm{agents}(i)) = b$ for all $i \in \mathrm{Fin}\ n$. It is \emph{output stable} with value $b$ ($\code{OutputStable}\ P\ C\ b$) iff every $C'$ reachable from $C$ has consensus output $b$.
+  \item An infinite execution $e : \N \to \code{Config}\ P\ n$ is \emph{fair} ($\code{FairExec}\ P\ e$) iff $\code{NextStep}\ P\ (e(t))\ (e(t+1))$ for all $t \in \N$, and whenever a configuration $C$ occurs infinitely often in $e$ and $\code{Step}\ P\ C\ C'$, the successor $C'$ also occurs infinitely often in $e$.
+  \item $P$ \emph{computes} a symmetric predicate $\mathrm{pred} : \forall n,\; (\mathrm{Fin}\ n \to \mathrm{Fin}\ \Sigma) \to \mathrm{Bool}$ ($\code{ComputesPredicate}\ P\ \mathrm{pred}$) iff for every $n \ge 2$, every input $w$, and every fair execution $e$ starting at $\code{initConfig}\ P\ w$, there exists $t \in \N$ such that $\code{OutputStable}\ P\ (e(t))\ (\mathrm{pred}\ n\ w)$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Target: \code{IOMPPExpressivenessEquivalence} / \code{BR.solution}]\label{thm:dist0136-main}
+For every alphabet size $\Sigma > 0$ and every symmetric predicate $\mathrm{pred}$ computable by some general MPP $P$ (with $P.\Sigma = \Sigma$), there exists an immediate-observation MPP $P'$ (with $P'.\Sigma = \Sigma$ and $\code{IsIOMPP}\ P'$) that computes $\mathrm{pred}$.
+\end{theorem}
+
+\section{The Four-Phase Immediate-Observation Handshake Simulator}
+
+Given an arbitrary MPP $P$, we construct the immediate-observation simulator $\code{simP}(P)$ in namespace \code{Handshake}. Each simulated agent carries a \emph{handshake mode} $m \in \mathrm{Fin}\ 4 = \{0, 1, 2, 3\}$ (interpreted as $0 = \mathsf{idle}$, $1 = \mathsf{req}$, $2 = \mathsf{ack}$, $3 = \mathsf{done}$) paired with a logical $P$-state $q \in \mathrm{Fin}\ P.Q$:
+\[
+  A(P) \;:=\; \mathrm{Fin}\ 4 \times \mathrm{Fin}\ P.Q, \qquad E(P) \;:=\; \mathrm{Fin}\ 4 \times \mathrm{Fin}\ P.S \times \mathrm{Fin}\ P.Q \times \mathrm{Fin}\ P.S.
+\]
+We write $\code{astate}(m, q) := (m, q)$ for agent states, $\code{estate}(m, r) := (m, r, q_0, s_0)$ for canonical non-ack edge states (with fixed dummy payload $(q_0, s_0)$), and $\code{ackE}(s', q', r') := (2, s', q', r')$ for an acknowledging edge carrying the piggybacked response pair $(q', r')$ destined for the requesting partner. The simulator's output map ignores the mode: $\mathrm{out}_{\mathrm{sim}}(m, q) := P.\mathrm{out}(q)$.
+
+In every local rule $\code{Rule}\ P\ a_{\mathrm{obs}}\ e_{\mathrm{obs}}\ a_{\mathrm{init}}\ e_{\mathrm{init}}\ a'_{\mathrm{obs}}\ e'_{\mathrm{obs}}$, the \emph{observer} (agent $i$) reads its own state $(a_{\mathrm{obs}}, e_{\mathrm{obs}})$ and the \emph{initiator}'s state $(a_{\mathrm{init}}, e_{\mathrm{init}})$ and updates \emph{only} its own agent state and outgoing edge to $(a'_{\mathrm{obs}}, e'_{\mathrm{obs}})$ via $\code{change}\ C\ i\ j\ a'\ e'$. Thus $\code{IsIOMPP}(\code{simP}\ P)$ holds by construction (\code{sim\_isIO}). The six rules of $\code{Rule}\ P$ are listed in \cref{tab:dist0136-rules}.
+
+\begin{table}[ht]
+\centering
+\caption{The six immediate-observation handshake rules of \code{Handshake.Rule}. In every rule, only the observer updates its state and outgoing edge; the initiator is strictly read-only.}
+\label{tab:dist0136-rules}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Rule & Observer $(a_i, e_{ij})$ & Initiator $(a_j, e_{ji})$ & Updated Observer $(a'_i, e'_{ij})$ & Side Condition / Role \\
+\midrule
+\code{request} & $(0, p),\; (0, s)$ & $(0, q),\; (0, r)$ & $(1, p),\; (1, s)$ & Lock partner $j$ \\
+\code{acknowledge} & $(0, p),\; (0, s)$ & $(1, q),\; (1, r)$ & $(2, p'),\; \code{ackE}(s', q', r')$ & $P.\mathrm{trans}(p,s,q,r)(p',s',q',r')$ \\
+\code{commit} & $(1, q),\; (1, r)$ & $(2, p),\; \code{ackE}(s, q', s')$ & $(3, q'),\; (3, s')$ & Adopt piggybacked $(q', s')$ \\
+\code{release} & $(2, p),\; \code{ackE}(s, q', s')$ & $(3, q),\; (3, r')$ & $(0, p),\; (0, s)$ & Clear ack payload, return idle \\
+\code{finish} & $(3, q),\; (3, r')$ & $(m, p),\; (0, s)$ & $(0, q),\; (0, r')$ & Complete handshake ($\forall m$) \\
+\code{cancel} & $(1, q),\; (1, r)$ & $(m, p),\; (0, s)$ & $(0, q),\; (0, r)$ & Abort unacked request ($\forall m$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{example}[Five-Step Simulation of a Two-Way MPP Interaction]\label{ex:dist0136-5step}
+Suppose $P.\mathrm{trans}(p, s, q, r)(p', s', q', r')$ holds between initiator $i$ and responder $j$ in a clean configuration $\code{clean}(D)$ (all modes $0$). Then $\code{simP}(P)$ executes the exact 5-step sequence from $\code{clean}(D)$ to $\code{clean}(D')$:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{\code{request} ($j$ observes $i$):} $j$ moves to $(1, q)$ and sets $e_{ji} = (1, r)$. Edge mode pair $(e_{ij}, e_{ji})$ becomes $(0, 1)$.
+  \item \textbf{\code{acknowledge} ($i$ observes $j$):} $i$ verifies $P.\mathrm{trans}(p, s, q, r)(p', s', q', r')$, moves to $(2, p')$, and writes $e_{ij} = \code{ackE}(s', q', r')$. Edge mode pair becomes $(2, 1)$ — \emph{active}! The logical $P$-step commits atomically here.
+  \item \textbf{\code{commit} ($j$ observes $i$):} $j$ reads $(q', r')$ from $e_{ij}$, moves to $(3, q')$, and sets $e_{ji} = (3, r')$. Edge mode pair becomes $(2, 3)$.
+  \item \textbf{\code{release} ($i$ observes $j$):} $i$ sees $j$ committed at mode $3$, drops the ack payload, and returns to $(0, p')$ with $e_{ij} = (0, s')$. Edge mode pair becomes $(0, 3)$.
+  \item \textbf{\code{finish} ($j$ observes $i$):} $j$ sees $e_{ij}$ back at mode $0$ and returns to $(0, q')$ with $e_{ji} = (0, r')$. Edge mode pair returns to $(0, 0)$, yielding $\code{clean}(D')$!
+\end{enumerate}
+\end{example}
+
+\section{Global Invariant, Simulation Soundness, and Deadlock-Free Cleanup}
+
+To control arbitrary asynchronous interleavings of the six rules, we introduce two structural predicates on simulator configurations $C \in \code{Cfg}\ P\ n$:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Active edge predicate:} $\code{active}\ C\ i\ j :\iff \mathrm{modeE}(C.e_{ij}) = 1 \wedge \mathrm{modeE}(C.e_{ji}) = 2$.
+  \item \textbf{Allowed mode pairs (\code{pairOK}):} A symmetric 9-element relation on $\mathrm{Fin}\ 4 \times \mathrm{Fin}\ 4$:
+  \[
+    \code{pairOK} \;=\; \bigl\{(0,0),\; (0,1),\; (1,0),\; (1,2),\; (2,1),\; (2,3),\; (3,2),\; (3,0),\; (0,3)\bigr\}.
+  \]
+  Observe that every step in \cref{ex:dist0136-5step} traverses the exact directed cycle $(0,0) \to (0,1) \to (2,1) \to (2,3) \to (0,3) \to (0,0)$, while \code{cancel} reverses $(0,1) \to (0,0)$. Crucially, \emph{no two agents can ever hold $(1, 1)$, $(2, 2)$, $(3, 3)$, $(1, 3)$, or $(0, 2)$}!
+\end{itemize}
+
+\begin{definition}[Well-Formed Configurations (\code{Good}) and Logical Abstraction (\code{Rep})]\label{def:dist0136-goodrep}
+A simulator configuration $C \in \code{Cfg}\ P\ n$ is \emph{well-formed} (\code{Good C}) iff:
+\begin{enumerate}[leftmargin=2em]
+  \item $\mathrm{modeE}(C.e_{ii}) = 0$ for all $i$ (\code{diag});
+  \item Whenever $\mathrm{modeE}(C.e_{ij}) \neq 0$, we have $\mathrm{modeA}(C.a_i) = \mathrm{modeE}(C.e_{ij})$ and $\mathrm{modeE}(C.e_{ik}) = 0$ for all $k \neq j$ (\code{owned}: each agent owns at most one active outgoing handshake edge);
+  \item Whenever $\mathrm{modeA}(C.a_i) \neq 0$, there exists $j$ with $\mathrm{modeE}(C.e_{ij}) = \mathrm{modeA}(C.a_i)$ (\code{marked});
+  \item $\code{pairOK}(\mathrm{modeE}(C.e_{ij}), \mathrm{modeE}(C.e_{ji}))$ for all $i, j$ (\code{pair});
+  \item Whenever $\mathrm{modeE}(C.e_{ij}) \neq 2$, $C.e_{ij} = \code{estate}(\mathrm{modeE}(C.e_{ij}), \mathrm{valE}(C.e_{ij}))$ (\code{canon}).
+\end{enumerate}
+A well-formed configuration $C$ \emph{represents} a logical $P$-configuration $D \in \code{Config}\ P\ n$ (\code{Rep C D}) iff:
+\begin{itemize}[leftmargin=2em]
+  \item For every $i$, if $\forall j,\; \neg\code{active}\ C\ i\ j$, then $D.\mathrm{agents}(i) = \mathrm{valA}(C.a_i)$ (\code{localVal});
+  \item Whenever $\code{active}\ C\ i\ j$, $D.\mathrm{agents}(i) = \mathrm{nextQ}(C.e_{ji})$ (\code{pendingVal});
+  \item For all $i, j$, $D.\mathrm{edges}(i, j) = \text{if } \code{active}\ C\ i\ j \text{ then } \mathrm{nextS}(C.e_{ji}) \text{ else } \mathrm{valE}(C.e_{ij})$ (\code{edges}).
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[Invariant Preservation and Stepwise Soundness (\code{step\_good}, \code{rule\_sound}, \code{sim\_sound\_reach})]\label{thm:dist0136-sound}
+For every $D \in \code{Config}\ P\ n$, $\code{Good}(\code{clean}\ D)$ and $\code{Rep}(\code{clean}\ D)\ D$ hold, and $\code{Rep}(\code{clean}\ E)\ D \implies D = E$ (\code{clean\_unique}). Moreover, whenever $\code{Good}\ C$, $\code{Rep}\ C\ D$, and $\code{SStep}\ C\ C'$:
+\begin{enumerate}[leftmargin=2em]
+  \item $\code{Good}\ C'$ holds (\code{step\_good});
+  \item There exists $D' \in \code{Config}\ P\ n$ such that $\code{Rep}\ C'\ D'$ and either $D' = D$ (for \code{request}, \code{commit}, \code{release}, \code{finish}, \code{cancel}) or $\code{Step}\ P\ D\ D'$ (for \code{acknowledge}) (\code{rule\_sound}).
+\end{enumerate}
+Consequently, by induction on step sequences, if $\code{Good}\ C$, $\code{Rep}\ C\ D$, and $\code{SReach}\ C\ E$, then $\code{Good}\ E$ and there exists $D'$ with $\code{Reachable}\ P\ D\ D'$ and $\code{Rep}\ E\ D'$ (\code{sim\_sound\_reach}).
+\end{theorem}
+
+\begin{proof}[Proof Sketch]
+In \code{change\_good}, updating only $(a_i, e_{ij})$ preserves \code{diag} (since $i \neq j$), \code{owned}/\code{marked} (because \code{rule\_modes} ensures $(a_i, e_{ij})$ starts at $0$ when entering mode $1$ or $2$, and transitions along $1 \to 3$, $2 \to 0$, $3 \to 0$, $1 \to 0$ on the unique nonzero edge $e_{ij}$), \code{pair} (verified by finite case analysis over the 6 rules), and \code{canon}. For \code{rule\_sound}, the key observation is that in \code{acknowledge}, $(i, j)$ transitions from $(0, 1)$ to $(2, 1)$, making $\code{active}\ C'\ j\ i$ newly true so that $j$'s projected logical state and edge jump simultaneously to $(q', r')$ stored in $e'_{ij} = \code{ackE}(s', q', r')$, while $i$ directly updates to $(p', s')$—matching the two-way step $\code{Step}\ P\ D\ D'$! When \code{commit} subsequently fires, $\code{active}\ C'\ j\ i$ becomes false at the exact instant $j$ copies $(q', r')$ into its local state $(3, q')$ and edge $(3, r')$, so the logical projection $D'$ is completely unchanged!
+\end{proof}
+
+\begin{proposition}[Handshake Mode-Pair Closure and Encoding Isomorphism (\code{pairOK}, \code{pack\_step})]\label{prop:dist0136-iso}
+Let $P$ be any MPP and $n \ge 2$.
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Mutual-exclusion closure:} Under the six rules of \code{Handshake.Rule}, the $9$-element symmetric relation \code{pairOK} is strictly closed on every unordered agent pair $\{i, j\}$: whenever a partner edge starts in a \code{pairOK} state, no rule can ever produce any of the $7$ forbidden mode pairs $\{(1,1), (2,2), (3,3), (1,3), (3,1), (0,2), (2,0)\}$. In particular, at most one agent in any interacting pair $\{i, j\}$ can hold an active \code{ackE} payload at any instant.
+  \item \textbf{Exact step-by-step bijection (\code{pack\_step}, \code{pack\_reach}, \code{unpack\_reach}):} Let $\code{aCode} : A(P) \simeq \mathrm{Fin}\,|A(P)|$ and $\code{eCode} : E(P) \simeq \mathrm{Fin}\,|E(P)|$ be the finite encodings used to define $\code{simP}(P)$, and let $\code{pack} : \code{Cfg}\ P\ n \rightleftarrows \code{Config}(\code{simP}\ P)\ n : \code{unpack}$ be the induced configuration bijection. Then for all $C, C' \in \code{Cfg}\ P\ n$,
+  \[
+    \code{SStep}\ C\ C' \;\iff\; \code{Step}(\code{simP}\ P)\ (\code{pack}\ C)\ (\code{pack}\ C'),
+  \]
+  and $\code{pack}$ preserves both reachability (\code{pack\_reach}, \code{unpack\_reach}) and consensus output (\code{pack\_output}).
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), inspecting \cref{tab:dist0136-rules} shows that the six rules induce only the following directed transitions on the ordered mode pair $(\mathrm{modeE}(e_{ij}), \mathrm{modeE}(e_{ji}))$ (where $i$ is the observer):
+\[
+  (0,0) \xrightarrow{\text{req}} (1,0), \quad
+  (0,1) \xrightarrow{\text{ack}} (2,1), \quad
+  (1,2) \xrightarrow{\text{com}} (3,2), \quad
+  (2,3) \xrightarrow{\text{rel}} (0,3), \quad
+  (3,0) \xrightarrow{\text{fin}} (0,0), \quad
+  (1,0) \xrightarrow{\text{can}} (0,0).
+\]
+Every source and target pair lies in \code{pairOK}, and no other pair $e_{ik}$ ($k \neq j$) is modified. For~(2), $\code{simP}(P).\mathrm{trans}$ is defined directly as the pushforward of \code{Rule} along $\code{aCode} \times \code{eCode}$ (with initiator components constrained by equality $p' = p \wedge s' = s$), so $\code{pack}$ and $\code{unpack}$ are inverse isomorphisms of labeled transition systems; lifting across reflexive-transitive closures gives \code{pack\_reach} and \code{unpack\_reach}.
+\end{proof}
+
+\begin{theorem}[Phase-Weight Potential and Deadlock-Free Cleanability (\code{reducing}, \code{cleanable})]\label{thm:dist0136-clean}
+Define the phase weight $\mathrm{phaseWeight}(0) = 0$, $\mathrm{phaseWeight}(1) = 3$, $\mathrm{phaseWeight}(2) = 2$, $\mathrm{phaseWeight}(3) = 1$, and the global configuration potential
+\[
+  \mathrm{weight}(C) \;:=\; \sum_{i \in \mathrm{Fin}\ n} \mathrm{phaseWeight}\bigl(\mathrm{modeA}(C.a_i)\bigr) \;\in\; \N.
+\]
+Then:
+\begin{enumerate}[leftmargin=2em]
+  \item Whenever $\code{Good}\ C$ and some agent $i$ has $\mathrm{modeA}(C.a_i) \neq 0$, there exists $C'$ with $\code{SStep}\ C\ C'$ and $\mathrm{weight}(C') < \mathrm{weight}(C)$ (\code{reducing}).
+  \item Every well-formed configuration $C$ can reach a clean configuration: $\exists D \in \code{Config}\ P\ n,\; \code{SReach}\ C\ (\code{clean}\ D)$ (\code{cleanable}).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), since $\mathrm{modeA}(C.a_i) \neq 0$, \code{Good.marked} gives a partner $j \neq i$ with $\mathrm{modeE}(C.e_{ij}) = \mathrm{modeA}(C.a_i) \in \{1, 2, 3\}$. By \code{Good.pair}, the opposite edge mode $\mathrm{modeE}(C.e_{ji})$ is constrained to exactly two cases per value:
+\begin{itemize}[leftmargin=2em]
+  \item If $\mathrm{modeE}(C.e_{ij}) = 1$, then $\mathrm{modeE}(C.e_{ji}) \in \{0, 2\}$: at $0$, \code{cancel} moves $i$ from mode $1 \to 0$ (weight drops by $3$); at $2$, \code{commit} moves $i$ from mode $1 \to 3$ (weight drops from $3 \to 1$, by $2$).
+  \item If $\mathrm{modeE}(C.e_{ij}) = 2$, then $\mathrm{modeE}(C.e_{ji}) \in \{1, 3\}$: at $1$, \code{commit} moves $j$ from mode $1 \to 3$ (weight drops by $2$); at $3$, \code{release} moves $i$ from mode $2 \to 0$ (weight drops by $2$).
+  \item If $\mathrm{modeE}(C.e_{ij}) = 3$, then $\mathrm{modeE}(C.e_{ji}) \in \{2, 0\}$: at $2$, \code{release} moves $j$ from mode $2 \to 0$ (weight drops by $2$); at $0$, \code{finish} moves $i$ from mode $3 \to 0$ (weight drops by $1$).
+\end{itemize}
+In all six cases, a valid \code{SStep} strictly decreases $\mathrm{weight}(C)$. Part~(2) then follows immediately by well-founded recursion on $\mathrm{weight}(C) \in \N$: once every agent has mode $0$, \code{clean\_of\_idle} extracts $D$ with $C = \code{clean}(D)$.
+\end{proof}
+
+\begin{example}[Concurrent Request Race and Deadlock-Free Resolution via \code{cancel}]\label{ex:dist0136-race}
+Consider three agents $i, j, k$ starting from a clean configuration $\code{clean}(D)$ ($\mathrm{weight} = 0$). Suppose both $j$ and $k$ attempt to initiate a handshake with $i$:
+\begin{enumerate}[leftmargin=2em]
+  \item $j$ observes $i$ via \code{request}: $j$ enters mode $1$, setting $e_{ji} = (1, r_{ji})$ ($\mathrm{weight} = 3$).
+  \item $k$ observes $i$ via \code{request}: because $i$ is still idle (mode $0$) and $e_{ik}$ is still $(0, s_{ik})$, $k$ also enters mode $1$, setting $e_{ki} = (1, r_{ki})$ ($\mathrm{weight} = 6$). Note that \code{Good} holds: $j$ owns only $e_{ji}$, $k$ owns only $e_{ki}$, and both pairs $(e_{ij}, e_{ji}) = (0, 1)$ and $(e_{ik}, e_{ki}) = (0, 1)$ lie in \code{pairOK}!
+  \item Now $i$ observes $j$ via \code{acknowledge}: $i$ enters mode $2$ and sets $e_{ij} = \code{ackE}(s'_{ij}, q'_j, r'_{ji})$, atomically committing the logical $P$-step between $i$ and $j$ ($\mathrm{weight} = 3 + 3 + 2 = 8$). Critically, $i$ can \emph{no longer} acknowledge $k$ because $i$ is no longer in mode $0$ (\code{Good.owned} enforces mutual exclusion!).
+  \item Meanwhile, $k$'s partner edge $e_{ik}$ remains in mode $0$ while $i$ is in mode $2$. By the mode-agnostic initiator hypothesis $m \in \mathrm{Fin}\ 4$ in \code{Rule.cancel}, $k$ can immediately observe $i$ via \code{cancel}, resetting $k$ to mode $0$ and $e_{ki}$ to $(0, r_{ki})$ without touching $i$ or $e_{ik}$ ($\mathrm{weight}$ drops from $8 \to 5$).
+  \item Finally, $j$ and $i$ execute \code{commit} ($\mathrm{weight}: 5 \to 3$), \code{release} ($\mathrm{weight}: 3 \to 1$), and \code{finish} ($\mathrm{weight}: 1 \to 0$), reaching $\code{clean}(D')$ cleanly!
+\end{enumerate}
+This trace highlights why \code{cancel} and \code{finish} quantify over an arbitrary initiator mode $m \in \mathrm{Fin}\ 4$: even while $i$ is busy in another handshake, any unacknowledged requester $k$ (or already-committed partner in mode $3$) can drain back to idle unilaterally, ensuring \code{reducing} never stalls.
+\end{example}
+
+\section{Finite-State Fairness Transfer and Proof of Equivalence}
+
+To lift \code{ComputesPredicate P pred} to \code{ComputesPredicate (simP P) pred}, we first prove a general finite-state fairness theorem in namespace \code{FairFinite}.
+
+\begin{lemma}[Finite-State Fair Extension (\code{FairFinite.fair\_extension})]\label{lem:dist0136-fair}
+Let $\alpha$ be a finite type (\code{Fintype} $\alpha$) with a binary step relation $r : \alpha \to \alpha \to \mathrm{Prop}$. For every $a, c \in \alpha$ such that $c$ is reachable from $a$, there exists a fair infinite execution $e : \N \to \alpha$ starting at $e(0) = a$ that visits $c$ (in fact, $e$ visits $c$ on a finite prefix and then enters a terminal strongly connected component $T$ reachable from $c$ and repeats a closed tour through all vertices of $T$).
+\end{lemma}
+
+\begin{proof}
+Since $\alpha$ is finite, choose $b$ reachable from $c$ that minimizes the cardinality $|\mathrm{reachableSet}\ r\ b|$ (\code{terminal}). For any $d$ reachable from $b$, we have $\mathrm{reachableSet}\ r\ d \subseteq \mathrm{reachableSet}\ r\ b$, so minimality forces equality and hence $b$ is reachable from $d$—i.e., $b$ lies in a terminal strongly connected component $T$. Concatenating finite paths from $b$ to every $x \in T$ and back to $b$ produces a closed cycle $q : \mathrm{Path}\ r\ b\ b$ visiting every state in $T$ (\code{tour}, \code{fullCycle}). Taking $p : \mathrm{Path}\ r\ a\ b$ via $c$ and setting $e := \code{repeatWalk}\ p\ q$ yields a valid execution whose infinitely-often-visited set is precisely $T$, which is closed under $r$, so $e$ is fair (\code{repeat\_fair}).
+\end{proof}
+
+\begin{lemma}[Stability Density and Preservation (\code{stable\_dense}, \code{sim\_preserve\_stable})]\label{lem:dist0136-stab}
+\begin{enumerate}[leftmargin=2em]
+  \item If $\code{ComputesPredicate}\ P\ \mathrm{pred}$, then for every $n \ge 2$, every input $w$, and every configuration $D$ reachable from $\code{initConfig}\ P\ w$, there exists $D'$ reachable from $D$ such that $\code{OutputStable}\ P\ D'\ (\mathrm{pred}\ n\ w)$ (\code{stable\_dense}).
+  \item If $\code{OutputStable}\ P\ D\ b$, then $\code{OutputStable}\ (\code{simP}\ P)\ (\code{pack}(\code{clean}\ D))\ b$ (\code{sim\_preserve\_stable}).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), apply \cref{lem:dist0136-fair} to the finite type $\code{Config}\ P\ n$ with $a = \code{initConfig}\ P\ w$ and $c = D$ to obtain a fair execution $e$ passing through $D$ at some time $t_0$. Since $P$ computes $\mathrm{pred}$, $e$ reaches an output-stable configuration $e(t_1)$ at some time $t_1$; setting $D' := e(\max(t_0, t_1))$ gives a configuration reachable from $D$ that is output stable with value $\mathrm{pred}\ n\ w$ (\code{stable\_reach}).
+
+For~(2), suppose $E$ is reachable from $\code{pack}(\code{clean}\ D)$ in $\code{simP}(P)$, and let $C := \code{unpack}(E)$, so $\code{SReach}(\code{clean}\ D)\ C$. We strengthen the statement by induction on the $\code{SReach}$ derivation from $\code{clean}\ D$ to maintain the three-part invariant: (i)~$\code{Good}\ C$; (ii)~there exists $D'$ with $\code{Reachable}\ P\ D\ D'$ and $\code{Rep}\ C\ D'$; and (iii)~every agent $i$ satisfies $P.\mathrm{out}(\mathrm{valA}(C.a_i)) = b$ (even if $i$ is currently an \code{active} requesting partner awaiting \code{commit}). At the base case $C = \code{clean}\ D$, (i)--(iii) hold because $\code{OutputStable}\ P\ D\ b$ implies $P.\mathrm{out}(D.\mathrm{agents}(i)) = b$. For an inductive step $C \to C'$, \cref{thm:dist0136-sound} preserves (i) and (ii) (advancing $D'$ to $D''$ with $\code{Reachable}\ P\ D\ D''$). For~(iii), only the observer $i$ changes $\mathrm{valA}$: in \code{request}, \code{release}, \code{finish}, and \code{cancel}, $\mathrm{valA}(C'.a_i) = \mathrm{valA}(C.a_i)$ is unchanged; in \code{acknowledge}, $\mathrm{valA}(C'.a_i) = D''.\mathrm{agents}(i)$, whose output is $b$ because $D''$ is reachable from $D$; and in \code{commit}, $\mathrm{valA}(C'.a_i) = \mathrm{nextQ}(C.e_{ji}) = D'.\mathrm{agents}(i)$ (by \code{Rep.pendingVal}), whose output is likewise $b$ because $D'$ is reachable from $D$. Thus every reachable simulator configuration has consensus output $b$, establishing $\code{OutputStable}\ (\code{simP}\ P)\ (\code{pack}(\code{clean}\ D))\ b$ (\code{sim\_preserve\_stable}).
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:dist0136-main} (\code{sim\_computes}, \code{BR.solution})]
+Given an MPP $P$ computing $\mathrm{pred}$, take $P' := \code{simP}(P)$ (which satisfies $\code{IsIOMPP}\ P'$ by \code{sim\_isIO}). Fix $n \ge 2$, input $w$, and a fair execution $e$ of $P'$ starting at $\code{initConfig}\ P'\ w = \code{pack}(\code{clean}(\code{initConfig}\ P\ w))$. Because $\code{Config}\ P'\ n$ is finite, $e$ visits some configuration $E_0 = e(t_0)$ infinitely often (\code{recurrent}). Let $C_0 := \code{unpack}(E_0)$; by \cref{thm:dist0136-sound}, $\code{Good}\ C_0$ and $\code{Rep}\ C_0\ D_0$ for some $D_0$ reachable from $\code{initConfig}\ P\ w$. By \cref{thm:dist0136-clean}, $C_0$ reaches $\code{clean}\ D_1$ for some $D_1$, which is reachable from $D_0$ in $P$ by \cref{thm:dist0136-sound} and \code{clean\_unique}. By \cref{lem:dist0136-stab}(1), $D_1$ reaches an output-stable configuration $D_2$ with value $\mathrm{pred}\ n\ w$. By 5-step completeness (\code{sim\_complete\_reach}), $\code{clean}\ D_1$ reaches $\code{clean}\ D_2$, so $E_0$ reaches $E_2 := \code{pack}(\code{clean}\ D_2)$ in $P'$. Because $E_0$ is visited infinitely often in the fair execution $e$, fairness along the finite path $E_0 \to^* E_2$ forces $e(t) = E_2$ at some time $t$ (\code{recurrent\_reaches}). Finally, \cref{lem:dist0136-stab}(2) guarantees $\code{OutputStable}\ P'\ E_2\ (\mathrm{pred}\ n\ w)$, completing the proof!
+\end{proof}
+
+\section{Lean 4 Formalization Audit Trail}
+
+The cloud-verified proof resides in \code{proofs/CS-A-DIST-0136/Proof.lean} (1,180 lines, commit \code{3511454187fdb43e9d415dcd22701c845}, Comparator CI \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000}{run~53273893000}). It uses zero custom axioms and proves \code{BR.solution : DriveCurated.Batch234.SE994.IOMPPExpressivenessEquivalence}.
+
+\begin{table}[ht]
+\centering
+\caption{Key module and theorem audit trail for \code{proofs/CS-A-DIST-0136/Proof.lean}.}
+\label{tab:dist0136-audit}
+\vspace{4pt}
+{\small
+\begin{tabular}{@{}p{4.3cm}p{2.3cm}p{8.0cm}@{}}
+\toprule
+Lean~4 Declaration & Report Ref. & Role in Proof Architecture \\
+\midrule
+\code{Handshake.A}, \code{E}, \code{Rule} & \cref{tab:dist0136-rules} & 4-mode agent/edge types and 6 immediate-observation rules \\
+\code{Handshake.Good}, \code{Rep} & \cref{def:dist0136-goodrep} & Global well-formedness invariant and logical abstraction \\
+\code{FairFinite.fair\_extension} & \cref{lem:dist0136-fair} & Finite-state fair execution extension via terminal SCCs \\
+\code{step\_good}, \code{rule\_sound} & \cref{thm:dist0136-sound} & Invariant preservation and atomic \code{acknowledge} soundness \\
+\code{weight}, \code{reducing}, \code{cleanable} & \cref{thm:dist0136-clean} & Strictly decreasing potential function and deadlock-free cleanup \\
+\code{sim\_complete}, \code{sim\_complete\_reach} & \cref{ex:dist0136-5step} & 5-step completeness from \code{clean D} to \code{clean D'} \\
+\code{simP}, \code{sim\_isIO} & \cref{thm:dist0136-main} & Encoded \code{MPP} instance and proof of \code{IsIOMPP} \\
+\code{stable\_dense}, \code{sim\_preserve\_stable} & \cref{lem:dist0136-stab} & Output-stability density and preservation under \code{simP} \\
+\code{sim\_computes}, \code{BR.solution} & \cref{thm:dist0136-main} & Full expressiveness equivalence $\mathrm{IOMPP} = \mathrm{MPP}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Discussion, State-Space Overhead, and Open Directions}
+
+\paragraph{State Complexity of the Construction.}
+Given an MPP $P$ with $|Q|$ agent states and $|S|$ edge states, the simulator $\code{simP}(P)$ uses $4 |Q|$ agent states and $4 |Q| |S|^2$ edge states (of which only $|Q| |S|^2$ correspond to mode-$2$ \code{ackE} states and $3 |S|$ to canonical modes $0, 1, 3$). Thus the simulation incurs only a small polynomial blow-up in finite state space while preserving exact $\mathrm{NSPACE}(n^2)$ computational power.
+
+\paragraph{Open Directions.}
+Two natural quantitative questions remain open: (1)~analyzing the expected stabilization time overhead of the 4-phase handshake under uniform random scheduling (compared with the underlying MPP $P$); and (2)~determining whether the edge-state blow-up $|Q||S|^2$ can be reduced for restricted classes of MPPs (such as deterministic or symmetric-edge MPPs) without sacrificing deadlock-free cleanability.
+
+\begin{thebibliography}{9}
+
+\bibitem{prehn2019iompp}
+T.~Prehn and M.~Rotter,
+\emph{Immediate Observation in Mediated Population Protocols},
+Proceedings of EXPRESS/SOS~2019, EPTCS~300, pp.~102--113 / \href{https://arxiv.org/abs/1908.08637}{arXiv:1908.08637v1}, 2019.
+
+\bibitem{michail2011mpp}
+O.~Michail, I.~Chatzigiannakis, and P.~G. Spirakis,
+\emph{Mediated Population Protocols},
+Theoretical Computer Science, 412(22):2434--2450, 2011.
+
+\bibitem{angluin2006}
+D.~Angluin, J.~Aspnes, Z.~Diamadi, M.~J. Fischer, and R.~Peralta,
+\emph{Computation in Networks of Passively Mobile Finite-State Sensors},
+Distributed Computing, 18(4):235--253, 2006.
+
+\bibitem{angluin2007}
+D.~Angluin, J.~Aspnes, D.~Eisenstat, and E.~Ruppert,
+\emph{On the Power of Anonymous One-Way Communication},
+Proceedings of OPODIS~2006 / Distributed Computing, 2007.
+
+\bibitem{angluin2007semilinear}
+D.~Angluin, J.~Aspnes, and D.~Eisenstat,
+\emph{Stably Computable Predicates Are Semilinear},
+Proceedings of PODC~2006, pp.~292--299, 2006.
+
+\bibitem{esparza2018}
+J.~Esparza, P.~Ganty, R.~Majumdar, and C.~Weil-Kennedy,
+\emph{Verification of Immediate Observation Population Protocols},
+Proceedings of CONCUR~2018 / \href{https://arxiv.org/abs/1807.06071}{arXiv:1807.06071v2}, 2018.
+
+\end{thebibliography}
+\end{document}
