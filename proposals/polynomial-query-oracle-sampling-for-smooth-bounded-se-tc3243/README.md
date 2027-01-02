@@ -1,0 +1,17 @@
+# Polynomial-Query Oracle Sampling for Smooth Bounded-Second-Moment Non-Log-Concave Discrete Potentials Under Bounded Poincare Constant
+
+## Question
+
+Resolve the open problem **Polynomial-Query Oracle Sampling for Smooth Bounded-Second-Moment Non-Log-Concave Discrete Potentials Under Bounded Poincare Constant** in Sampling Complexity and Randomized Algorithms. Specifically, prove or disprove the formal proposition `CuratedFormal10Batch746D4D6.Domain6.TC3243_NonLogConcaveSamplingQueryThreshold` specified in the accompanying standalone Lean 4 file `formal.lean` (which defines all underlying discrete models, complexity or correctness predicates, and verified sanity check `sanity_TC3243` in Core Lean 4 with zero third-party dependencies).
+
+## Known
+
+This frontier open problem arises from Yuchen He, Zhehan Lei, Jianan Shao, Chihao Zhang (Shanghai Jiao Tong University, 2026-02-09), arXiv:2507.11236v4 [cs.DS], Improved sampling algorithms and functional inequalities for non-log-concave distributions (https://arxiv.org/abs/2507.11236) in Sampling Complexity and Randomized Algorithms.
+
+Background from the primary source abstract: We study the problem of sampling from a distribution $\mu$ with density $\propto e^{-V}$ for some potential function $V:\mathbb R^d\to \mathbb R$ with query access to $V$ and $\nabla V$. We start with the following standard assumptions: (1) $V$ is $L$-smooth. (2) The second moment $\mathbf{E}_{X\sim \mu}[\|X\|^2]\leq M$. Recently, He and Zhang (COLT'25) showed that the query complexity of this problem is at least $\left(\frac{LM}{d\epsilon}\right)^{\Omega(d)}$ where $\epsilon$ is the desired accuracy in total variation distance, and the Poincaré constant can be unbounded. Meanwhile, another common assumption in the study of diffusion based samplers (see e.g., the work of Chen, Chewi, Li, Li, Salim and Zhang (ICLR'23)) strengthens (1) to the following: (1*) The potential function of *every* distribution along the Ornstein-Uhlenbeck process starting from $\mu$ is $L$-smooth. We show that under the assumptions (1*) and (2), the query complexity of sampling from $\mu$ can be $\mathrm{poly}(L,d)\cdot \left(\frac{Ld+M}{\epsilon^2}\right)^{\mathcal{O}(L+1)}$, which is polynomial in $d$ and $\frac{1}{\epsilon}$ when $L=\mathcal{O}(1)$ and $M=\mathrm{poly}(d)$. This improves the algorithm with quasi-polynomial query complexity developed by Huang et al. (COLT'24). Our results imply that the seemingly moderate strengthening from (1) to (1*) yields an exponential gap in the query complexity. Furthermore, we show that together with the assumption (1*) and the stronger moment assumption that $\|X\|$ is $\lambda$-sub-Gaussian for $X\sim\mu$, the Poincaré constant of $\mu$ is at most $\mathcal{O}(\lambda)^{2(L+1)}$. We also establish a modified log-Sobolev inequality for $\mu$ under these conditions. As an application of our technique, we obtain a new estimate of the modified log-Sobolev constant for a specific class of mixtures of strongly log-concave distributions.
+
+Verbatim excerpt from the primary source abstract: "As an application of our technique, we obtain a new estimate of the modified log-Sobolev constant for a specific class of mixtures of strongly log-concave distributions."
+
+## Sources
+
+- [Improved sampling algorithms and functional inequalities for non-log-concave distributions (arXiv:2507.11236)](https://arxiv.org/abs/2507.11236)
