@@ -178,3 +178,11 @@ a retired row can never bid again since prices only rise, and unused
 zero-price placeholders can be permuted freely at completion. The FIFO
 refinement and word-operation cost are argued in prose, with no claim
 of mechanized Python equivalence.
+
+## Closed target
+
+BR.solution quantifies the dimensions, laws and positive rational
+tolerance and returns existence of a coupling satisfying the imported
+predicate. Auction.explicitLaw supplies its witness. Auction.stability
+bounds the signed acceptance difference of two certified outputs between
+the negative first tolerance and the second tolerance.

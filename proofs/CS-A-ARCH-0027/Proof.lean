@@ -675,7 +675,7 @@ end Auction
 
 open BoundlessResearch.Round49.MultiDraft
 
-theorem BR.solution {v n : ℕ} (p : Distribution v) (q : Fin n → Distribution v)
+theorem Auction.explicitLaw {v n : ℕ} (p : Distribution v) (q : Fin n → Distribution v)
     (ε : ℚ) (he : 0 < ε) :
     NearOptimalVerifier p q ε
       (Auction.law p q (m := ⌈2*(v:ℚ)/ε^2⌉₊) (Auction.select ⌈2/ε⌉₊)) := by
@@ -684,3 +684,18 @@ theorem BR.solution {v n : ℕ} (p : Distribution v) (q : Fin n → Distribution
   · exact (div_le_iff₀ he).mp (Nat.le_ceil _)
   · intro r
     exact (Auction.available _ r).choose_spec
+
+-- The existential contract is closed. The witness above specifies the actual algorithm.
+theorem BR.solution : ∀ (v n : ℕ) (p : Distribution v) (q : Fin n → Distribution v)
+    (ε : ℚ), 0 < ε → ∃ C : Draft v n → Fin v → ℚ, NearOptimalVerifier p q ε C := by
+  intro v n p q ε he
+  exact ⟨_,Auction.explicitLaw p q ε he⟩
+
+-- Any two valid schedules, even at different tolerances, agree up to their guarantees.
+theorem Auction.stability {v n : ℕ} {p : Distribution v} {q : Fin n → Distribution v}
+    {ε δ : ℚ} {C D : Draft v n → Fin v → ℚ}
+    (hc : NearOptimalVerifier p q ε C) (hd : NearOptimalVerifier p q δ D) :
+    -ε ≤ acceptance C - acceptance D ∧ acceptance C - acceptance D ≤ δ := by
+  constructor
+  · linarith [hc.2.2 D hd.2.1]
+  · linarith [hd.2.2 C hc.2.1]
