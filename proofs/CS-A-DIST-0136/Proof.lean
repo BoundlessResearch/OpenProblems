@@ -252,7 +252,7 @@ lemma fullCycle (b : α) (hb : ∀ c, reach r b c → reach r c b) :
   obtain ⟨c,hc⟩ := serial r b
   let q := appendPath r (onePath r hc) (pathOfReach r (hb c (next_reach r hc))).some
   let t := appendPath r p q
-  have hq : 0 < q.len := by simp [q,appendPath,onePath]; omega
+  have hq : 0 < q.len := by simp [q,appendPath,onePath]
   refine ⟨t,by simp [t,appendPath]; omega,?_⟩
   intro u hu
   obtain ⟨k,hk,he⟩ := hp u (Finset.mem_toList.mpr ((mem_set r).2 hu))
