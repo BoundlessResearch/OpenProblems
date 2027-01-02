@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 419"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 421"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 438"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,13 +42,13 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,243 problems · 3,304 Lean 4 stated (52.9%) · 419 merged proofs · 438 preprints · 1,243 curated bundles · 695 `.lean` modules
+**Overall:** 6,243 problems · 3,305 Lean 4 stated (52.9%) · 421 merged proofs · 438 preprints · 1,243 curated bundles · 696 `.lean` modules
 
-**Status breakdown:** 5,625 open · 112 partial · 155 claimed · 46 known · 181 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,623 open · 112 partial · 155 claimed · 46 known · 183 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 289 | 258 | 156 | `█████░░░░░` 54.0% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 289 | 256 | 157 | `█████░░░░░` 54.3% |
 | `cs.B` Computer Networks | Computer Science | 3 | 232 | 209 | 141 | `██████░░░░` 60.8% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 505 | 480 | 219 | `████░░░░░░` 43.4% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 461 | 435 | 263 | `██████░░░░` 57.0% |
@@ -110,10 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**419 community-verified proof(s) merged** · **181** solved · **112** partial · **120** refuted · **438** PDF preprint(s)
+**421 community-verified proof(s) merged** · **183** solved · **112** partial · **120** refuted · **438** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-A-ARCH-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0044) | Delay-Aware Multi-Objective Graph Partitioning and Critical-Path Speedup Bounds for Fully Asyn… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220866818) |
+| [`CS-A-ARCH-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0042) | Minimum Receiver-Local Tag Namespace Size and Interleaved Switching Latency Bounds for Deadloc… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220933373) |
 | [`CS-A-ARCH-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0050) | Rate-Distortion-Optimal Progressive Bit-Plane Decompositions and SWAR Unpack Depth Lower Bound… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53217380897) |
 | [`CS-A-ARCH-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0046) | Optimal Multi-Bank Weight-Layout and Mode-Reassignment Scheduling for Shape-Adaptive Output-St… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214357576) |
 | [`CS-A-ARCH-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0047) | Exact I/O-Complexity and Roofline Optimality Bounds for Batched Mixed-Precision Weight-Quantiz… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0047/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214176881) |
@@ -122,8 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-H-CI-0019`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0019) | Full combination of anytime-valid, doubly robust and adaptive streaming inference | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0019.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53160031925) · [PDF](preprints/CS-H-CI-0019-Anytime-Valid-Doubly-Robust-Adaptive-Streaming-Inference-January-1-2027/article.pdf) |
 | [`CS-H-CI-0005`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-H-CI-0005) | Sample complexity of orienting non-Gaussian DAGs | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-H-CI-0005.whole.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53155086711) · [PDF](preprints/CS-H-CI-0005-Distribution-Free-Minimax-Threshold-Non-Gaussian-DAG-Orientation-January-1-2027/article.pdf) |
 | [`CS-E-STRM-0114`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-STRM-0114) | Deterministic Streaming Space Lower Bound Omega(k log(n/k)) for Identity-Only Heavy Hitters | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-STRM-0114/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53131319833) · [PDF](preprints/CS-E-STRM-0114-Deterministic-Streaming-Space-Lower-Bound-Identity-Only-Heavy-Hitters-January-1-2027/article.pdf) |
-| [`CS-F-CPLX-0450`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-CPLX-0450) | Strict Separation NC^2 o MONOTONE Strict Subset of P/poly | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-CPLX-0450/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087438608) · [PDF](preprints/CS-F-CPLX-0450-Equality-Composed-Circuit-Classes-NC2-MONOTONE-P-Poly-January-1-2027/article.pdf) |
-| [`MATH-AN-AN-0148`](https://boundlessresearch.github.io/OpenProblems/#/p/MATH-AN-AN-0148) | Convex Spaceability of Strict 1-p-Lipschitz Bivariate Copulas | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/MATH-AN-AN-0148/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53087037246) · [PDF](preprints/MATH-AN-AN-0148-Convex-Spaceability-Strict-1-p-Lipschitz-Bivariate-Copulas-January-1-2027/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
