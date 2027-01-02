@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 424"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 438"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 425"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 440"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,13 +42,13 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,243 problems · 3,308 Lean 4 stated (53.0%) · 424 merged proofs · 438 preprints · 1,243 curated bundles · 699 `.lean` modules
+**Overall:** 6,243 problems · 3,308 Lean 4 stated (53.0%) · 425 merged proofs · 440 preprints · 1,243 curated bundles · 699 `.lean` modules
 
-**Status breakdown:** 5,620 open · 112 partial · 155 claimed · 46 known · 186 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,619 open · 112 partial · 155 claimed · 46 known · 187 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 289 | 253 | 160 | `██████░░░░` 55.4% |
+| `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 289 | 252 | 160 | `██████░░░░` 55.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 232 | 209 | 141 | `██████░░░░` 60.8% |
 | `cs.C` Network & Information Security | Computer Science | 3 | 505 | 480 | 219 | `████░░░░░░` 43.4% |
 | `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 461 | 435 | 263 | `██████░░░░` 57.0% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**424 community-verified proof(s) merged** · **186** solved · **112** partial · **120** refuted · **438** PDF preprint(s)
+**425 community-verified proof(s) merged** · **187** solved · **112** partial · **120** refuted · **440** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-A-SYS-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0046) | Optimal Cache-Line Granularity Scheduling and Bandwidth-Latency Tradeoffs for CXL-Disaggregate… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53227203635) |
 | [`CS-A-ARCH-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0045) | Thermal-Yield-Bandwidth Co-Optimization and Deadlock-Free Protocol-Bridged Routing on Heteroge… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53225656508) |
 | [`CS-A-ARCH-0049`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0049) | Cache-Hierarchy and Power-Throttled Optimal Tiling for Fused Heterogeneous Matrix-Vector Ozaki… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0049/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53224935104) |
 | [`CS-A-ARCH-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0048) | Optimal Bit-Allocation and Dynamic-Range vs. Precision Pareto Bounds for Static-Split Floating… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53224890536) |
@@ -122,8 +123,7 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-A-ARCH-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0050) | Rate-Distortion-Optimal Progressive Bit-Plane Decompositions and SWAR Unpack Depth Lower Bound… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53217380897) |
 | [`CS-A-ARCH-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0046) | Optimal Multi-Bank Weight-Layout and Mode-Reassignment Scheduling for Shape-Adaptive Output-St… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214357576) |
 | [`CS-A-ARCH-0047`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0047) | Exact I/O-Complexity and Roofline Optimality Bounds for Batched Mixed-Precision Weight-Quantiz… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0047/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214176881) |
-| [`CS-A-ARCH-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0043) | Optimal Checkpoint Memory and Rollback Time Trade-offs for Bit-Exact Speculative Decoding on H… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0043/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53210595649) |
-| [`CS-A-ARCH-0053`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0053) | Optimal Multi-Wave Split-KV Thread-Block Scheduling and Exact Makespan Lower Bounds for Hetero… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0053/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53207571583) |
+| [`CS-A-ARCH-0043`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0043) | Optimal Checkpoint Memory and Rollback Time Trade-offs for Bit-Exact Speculative Decoding on H… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0043/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53210595649) · [PDF](preprints/CS-A-ARCH-0043-Checkpoint-Memory-Rollback-Tradeoffs-Speculative-Decoding-January-2-2027/article.pdf) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
