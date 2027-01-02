@@ -8,7 +8,7 @@ Guyer, Steinerberger, and Yang (arXiv:2603.07808v2, Sep 2026) construct a 48-ver
 
 Minimal triangulations of real projective spaces connect convex polytope theory, combinatorial topology, and automated symmetry-guided geometric search, serving as sharp benchmarks for discrete-geometry optimization.
 
-As stated in the primary source: "We conjecture that our construction uses the fewest number of vertices among all triangulations of \mathbb{R}P^5."
+As stated in the primary source: "We conjecture that our construction uses the fewest number of vertices among all triangulations of $\mathbb{R}P^5$."
 
 ## Sources
 
