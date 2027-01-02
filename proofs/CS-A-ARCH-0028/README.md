@@ -100,7 +100,7 @@ classes by a permutation minimizing mismatches. Exchange.fluctuations
 uses the second moment of the indicator differences and the inequality
 |z| ≤ t z² + 1/(4t). The resulting gap for any positive rational t is
 H/(2M) times (2Mt + K/(4t)). Here K is the size of the chosen finite
-label alphabet, possibly including unused labels. BR.solution chooses
+label alphabet, possibly including unused labels. Exchange.fromPlan chooses
 t = ε/(2(H+1)) and proves the imported NearOptimalGlobalCoupling
 contract whenever M > 0 and 2Mε² ≥ K(H+1)². Labels may always be
 the paths themselves, or equivalence classes with identical rewards.
@@ -111,3 +111,12 @@ law. Lean uses a maximizing permutation by choice. It does not certify
 runtime or the implementation of the underlying conditional verifier.
 
 [Reference code](https://github.com/benny108/OpenProblems/tree/46f5f2bbb09c0f18756be583ca8ecc4e64c4ec8e/research/CS-A-ARCH-0028)
+
+## Closed target
+
+BR.solution quantifies the dimensions, valid trees, target and tree laws
+and positive rational tolerance. Exchange.totalPath proves normalization
+by summing over the last token. This permits independent initialization
+without a supplied coupling. Identity labels and a rounded-up batch size
+give an existential witness. The full-path bound may be exponential.
+This result covers the imported objective, with no restricted-query claim.

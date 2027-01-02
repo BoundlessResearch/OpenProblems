@@ -1,3 +1,4 @@
+import Mathlib.Algebra.BigOperators.Fin
 import Boundless.Problems.ReserveLean.W49ArchGlobalTreeVerifier
 import Mathlib.Analysis.Real.Sqrt
 -- Bin Huang (@benny108), assisted by OpenAI Codex.
@@ -500,7 +501,7 @@ theorem converge (C : Plan k v h) (hc : LosslessCoupling p q C) (hm : 0 < m)
 end Exchange
 
 open Exchange BoundlessResearch.Round49.TreeVerifier
-theorem BR.solution {m v h k : ℕ} {J : Type} [Fintype J] [DecidableEq J]
+theorem Exchange.fromPlan {m v h k : ℕ} {J : Type} [Fintype J] [DecidableEq J]
     (T : Fin k → Tree v) (valid : ∀ i, ValidTree h (T i))
     (p : List (Fin v) → Distribution v) (q : Distribution k)
     (C : Plan k v h) (hc : LosslessCoupling p q C)
@@ -521,3 +522,48 @@ theorem BR.solution {m v h k : ℕ} {J : Type} [Fintype J] [DecidableEq J]
       unfold t
       field_simp
       nlinarith
+
+theorem Exchange.totalPath {v : ℕ} (p : List (Fin v) → Distribution v) (h : ℕ) :
+    ∑ x : Path v h, targetMass p x = 1 := by
+  induction h with
+  | zero => simp [targetMass, Path]
+  | succ h ih =>
+    let e := Fin.snocEquiv (n := h) (fun _ => Fin v)
+    have split (a : Fin v) (x : Path v h) :
+        targetMass p (e (a,x)) = targetMass p x * (p (List.ofFn x)).mass a := by
+      have pre (i : ℕ) (hi : i ≤ h) : tokenPrefix (e (a,x)) i = (List.ofFn x).take i := by
+        unfold tokenPrefix
+        rw [List.ofFn_succ', List.concat_eq_append]
+        simp [e, Fin.snocEquiv, List.take_append_of_le_length (show i ≤ (List.ofFn x).length by simpa)]
+      unfold targetMass
+      rw [Fin.prod_univ_castSucc]
+      congr 1
+      · apply Finset.prod_congr rfl
+        intro i _
+        rw [Fin.val_castSucc, pre _ i.isLt.le]
+        simp [e, Fin.snocEquiv, tokenPrefix]
+      · rw [Fin.val_last, pre _ (le_refl h)]
+        simp [e, Fin.snocEquiv, List.take_of_length_le (show (List.ofFn x).length ≤ h by simp)]
+    rw [← Equiv.sum_comp e (targetMass p), Fintype.sum_prod_type, Finset.sum_comm]
+    simp_rw [split, ← Finset.mul_sum, Distribution.total, mul_one]
+    exact ih
+
+theorem BR.solution : ∀ (v h k : ℕ) (T : Fin k → Tree v), (∀ i, ValidTree h (T i)) →
+    ∀ (p : List (Fin v) → Distribution v) (q : Distribution k) (ε : ℚ), 0 < ε →
+      ∃ C : Plan k v h, NearOptimalGlobalCoupling T p q ε C := by
+  intro v h k T valid p q ε he
+  let C : Plan k v h := fun i x => q.mass i * targetMass p x
+  have hc : LosslessCoupling p q C := by
+    refine ⟨fun i x => mul_nonneg (q.nonnegative i)
+      (Finset.prod_nonneg fun j _ => Distribution.nonnegative _ _),?_,?_⟩
+    · intro i
+      simp [C, ← Finset.mul_sum, Exchange.totalPath]
+    · intro x
+      simp [C, ← Finset.sum_mul, q.total]
+  let b := (Fintype.card (Path v h) : ℚ) * ((h:ℚ)+1)^2
+  let m := ⌈b / (2*ε^2)⌉₊ + 1
+  have size : b ≤ 2*(m:ℚ)*ε^2 := by
+    have l : b / (2*ε^2) ≤ (m:ℚ) := (Nat.le_ceil _).trans (by unfold m; simp)
+    linarith [(div_le_iff₀ (by positivity : 0 < 2*ε^2)).mp l]
+  exact ⟨_,Exchange.fromPlan T valid p q C hc id (fun i _ _ eq => congrArg (acceptedLength (T i)) eq)
+    ε he (Nat.succ_pos _) size⟩
