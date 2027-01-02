@@ -1,0 +1,398 @@
+\documentclass[11pt]{article}
+\pdftrailerid{}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{28,65,105}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[nameinlink,capitalize]{cleveref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Optimal Multi-Bank Weight-Layout and Mode-Reassignment Scheduling for Shape-Adaptive Output-Stationary Systolic Arrays Under Bank Conflicts and Routing-Frequency Penalties}
+\author{Boundless Research Team\thanks{Verification technical report compiled by \textbf{Boundless Research} (contact email: \href{mailto:boundlessresearchteam@gmail.com}{boundlessresearchteam@gmail.com}) for OpenProblems entry \code{CS-A-ARCH-0046} (\code{whole} track). \textbf{Proof \& Formalization Author:} Bin Huang (\code{@benny108}, ORCID 0009-0003-6759-8393; community-contributed Lean~4 formalization). \textbf{AI / Prover Disclosure:} Assisted by OpenAI Codex. \textbf{Problem Sponsor:} None registered (inquiries: \code{boundlessresearchteam@gmail.com}). \textbf{Cloud Verification:} Lean~4 module \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0046}, commit \code{a76d02610e}, \href{https://github.com/BoundlessResearch/OpenProblems/actions/runs/53214357576}{Comparator CI run}. Publication under \emph{Boundless Research Team} serves strictly as a public verification record and does not supersede or diminish contributors' primary author, inventor, or creator standing in subsequent scholarly papers, patents, software copyrights, or derivative intellectual property (\code{AGENTS.txt} \S8.1--\S8.3).}}
+\date{January 2, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish the exact combinatorial bank-conflict threshold and globally optimal online mode-reassignment scheduling theory for shape-adaptive output-stationary systolic arrays, resolving Boundless Research OpenProblem~\code{CS-A-ARCH-0046}. Motivated by lane-reassignment systolic architectures for short Transformer projections~\cite{realign2026}, an accelerator supports a configurable menu $s \subseteq \mathrm{Fin}\ m$ of logical aspect-ratio modes $(r_i, c_i)$ satisfying $r_i + c_i = P$, at a routing-multiplexer clock-period penalty $\mathrm{period}(d, s) = d.\mathrm{base}\,(1 + d.\gamma \log_2 |s|)$, while storing $n$ weight addresses across $b$ SRAM banks under a layout $f : \mathrm{Fin}\ n \to \mathrm{Fin}\ b$. Our machine-checked Lean~4 proof (\code{BR.solution}, 192 lines, zero custom axioms) resolves both components of the problem: (1)~\textbf{Exact Multi-Bank Conflict Characterization (\code{Banks}):} a conflict-free layout exists iff the co-access conflict graph chromatic number satisfies $\chi(p) \le b$, and the minimax stall rate across all layouts equals the exact minimum over canonical fixed-point partition representatives $\mathrm{partitions}(n, b)$, which is strictly positive iff $b < \chi(p)$; and (2)~\textbf{Exact Joint Menu--Policy Optimality (\code{Online}):} for every finite-horizon history-dependent stochastic workload $w$, a Bellman backward-induction policy $\pi^*$ paired with an optimal mode menu $s^*$ attains the global minimum expected wall-clock execution time $\mathrm{period}(d, s)\cdot \mathrm{cost}(d, w, \pi, T, [], \mathrm{none})$ simultaneously across all nonempty menus $u$ and all causal policies $\rho$.
+\end{abstract}
+
+\section{Introduction and Problem Significance}
+
+Fixed-shape $R \times R$ output-stationary systolic arrays suffer severe processing-element (PE) underutilization on short Transformer projections, gated linear units, and tall-skinny decode matrices where one matrix dimension is far smaller than $R$~\cite{kung1982,jouppi2017,realign2026}. Shape-adaptive systolic arrays address this mismatch by reassigning input and weight lanes across $m$ logical aspect ratios $(r_i, c_i)$ preserving the perimeter port budget $r_i + c_i = P$ with $0 < r_i \le R \le c_i$.
+
+However, enabling multiple aspect-ratio modes introduces two coupled hardware bottlenecks:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Multi-bank SRAM conflicts:} Each projection shape and array mode generates a memory access trace (a list of co-accessed address bundles $u \subseteq \mathrm{Fin}\ n$). Under a $b$-bank layout $f : \mathrm{Fin}\ n \to \mathrm{Fin}\ b$, whenever multiple addresses in the same bundle map to the same bank, the SRAM stalls for $\max_{i \in u} (|\{j \in u : f(j) = f(i)\}| - 1)$ extra cycles. Changing the layout at runtime incurs a full SRAM reorganization penalty $d.\mathrm{reorg}$, while switching modes incurs a pipeline drain latency $d.\mathrm{drain}(z_1, a_1)$.
+  \item \textbf{Routing-frequency penalty:} Supporting a richer active menu $s \subseteq \mathrm{Fin}\ m$ of logical array shapes widens the input-lane routing multiplexers on the critical path, stretching the clock period logarithmically as $\mathrm{period}(d, s) = d.\mathrm{base}\cdot (1 + d.\gamma \log_2 |s|)$.
+\end{enumerate}
+
+Open Problem~\code{CS-A-ARCH-0046} asks for two exact, machine-checked theorems governing this design space:
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Static multi-bank optimality (\code{Banks}):} Characterize the exact minimum number of banks $b$ required for zero-stall execution across a family of traces $p$, and prove that the minimax worst-case stall rate over all $b^n$ layouts is attained and determined purely by canonical fixed-point partitions of $\mathrm{Fin}\ n$ into at most $b$ blocks.
+  \item \textbf{Dynamic joint menu and online policy optimality (\code{Online}):} For any history-dependent stochastic sequence of matrix shapes over horizon $T$, prove that there exist an active mode menu $s^*$ and a causal online policy $\pi^*$ (selecting mode and layout after observing each shape) that attain exact Bellman optimality for cycles and globally minimize expected wall-clock latency $\mathrm{period}(d, s)\cdot \mathrm{cost}(d, w, \pi)$ over all menus and policies.
+\end{itemize}
+
+\section{Formal Setting, Notation, and Main Theorem}
+
+We follow the exact Lean~4 formalization in \code{Boundless.Problems.Curated.CS\_A\_ARCH\_0046}. Table~\ref{tab:arch46-notation} lists all formal symbols and their hardware interpretations.
+
+\begin{table}[ht]
+\centering
+\caption{Symbol reference and correspondence to \code{Boundless.Curated.CS\_A\_ARCH\_0046}.}
+\label{tab:arch46-notation}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Lean~4 Identifier & Mathematical Definition and Hardware Role \\
+\midrule
+$f : \mathrm{Fin}\ n \to \mathrm{Fin}\ b$ & \code{Layout n b} & Assignment of $n$ weight addresses to $b$ SRAM banks \\
+$u \subseteq \mathrm{Fin}\ n$ & \code{Bundle n} & Set of addresses accessed simultaneously in one cycle \\
+$a \in \mathrm{Pool}\ n$ & \code{Pool n} & Nonempty cycle-by-cycle access trace (list of bundles) \\
+$\mathrm{stalls}(f, u)$ & \code{stalls f u} & $\max_{i \in u}\bigl(|\{j \in u : f(j) = f(i)\}| - 1\bigr)$, bank-conflict stall cycles \\
+$\mathrm{rate}(f, a)$ & \code{rate f a} & $\bigl(\sum_{u \in a} \mathrm{stalls}(f, u)\bigr) / |a| \in \Q$, average stall rate of trace $a$ \\
+$\mathrm{clean}(p, f)$ & \code{clean p f} & $\forall a \in p,\, \forall u \in a,\, \mathrm{stalls}(f, u) = 0$ (zero-stall layout) \\
+$\mathrm{adjacent}(p, i, j)$ & \code{adjacent p i j} & $i \neq j \wedge \exists a \in p,\, \exists u \in a,\, i \in u \wedge j \in u$ (conflict edge) \\
+$\chi(p)$ & \code{chromatic p} & $\inf\{k \in \N : \exists f : \mathrm{Layout}\ n\ k,\; \mathrm{adjacent}(p, i, j) \implies f(i) \neq f(j)\}$ \\
+$\mathrm{partitions}(n, b)$ & \code{partitions n b} & $\{f : \mathrm{Fin}\ n \to \mathrm{Fin}\ n : |\mathrm{im}(f)| \le b \wedge \forall i,\, f(i) \le i \wedge f(f(i)) = f(i)\}$ \\
+$s \in \mathrm{Menu}\ m$ & \code{Menu m} & Nonempty subset $s \subseteq \mathrm{Fin}\ m$ of enabled systolic array modes \\
+$\mathrm{period}(d, s)$ & \code{period d s} & $d.\mathrm{base}\cdot (1 + d.\gamma \log_2 |s|)$, routing-penalized clock period \\
+$\mathrm{cycles}(d, x, z, a)$ & \code{cycles d x z a} & Ideal cycles + stalls + drain + layout reorg cost \\
+$\mathrm{bell}(d, w, s, t, h, z)$ & \code{bell d w s ha t h z} & Optimal $t$-step Bellman value function from history $h$, state $z$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Systolic Device, Stochastic Workload, and Online Cost]
+A \emph{device} $d \in \mathrm{Device}(n, b, m)$ specifies a base dimension $R$, perimeter budget $P$, $m$ distinct logical shapes $(r_i, c_i)$ with $0 < r_i \le R \le c_i$ and $r_i + c_i = P$, trace generator $\mathrm{trace} : \mathrm{Shape} \to \mathrm{Fin}\ m \to \mathrm{Pool}\ n$, ideal cycle count $\mathrm{ideal}$, mode-switch drain latency $\mathrm{drain}$, layout reorganization cost $\mathrm{reorg}$, and positive clock parameters $d.\mathrm{base} > 0$, $d.\gamma \ge 0$. A \emph{stochastic workload} $w \in \mathrm{Work}$ assigns to every history $h \in \mathrm{History}$ a finite support $w.\mathrm{next}(h) \subseteq \mathrm{Shape}$ and sub-probability distribution $w.\mathrm{prob}(h, x) \ge 0$ with $\sum_{x \in w.\mathrm{next}(h)} w.\mathrm{prob}(h, x) \le 1$ (allowing early termination mass). Given a menu $s \in \mathrm{Menu}\ m$, an action is $a = (\mathrm{mode}, \mathrm{layout}) \in \mathrm{Act}(n, b, s) := s \times \mathrm{Layout}(n, b)$, and a causal policy $\pi : \mathrm{History} \to \mathrm{Option}(\mathrm{Act}) \to \mathrm{Act}$ incurs expected cycles
+\[
+  \mathrm{cost}(d, w, \pi, 0, h, z) := 0, \qquad
+  \mathrm{cost}(d, w, \pi, t+1, h, z) := \sum_{x \in w.\mathrm{next}(h)} w.\mathrm{prob}(h, x)\Bigl(\mathrm{cycles}(d, x, z, a) + \mathrm{cost}(d, w, \pi, t, x::h, \mathrm{some}\ a)\Bigr),
+\]
+where $a := \pi(x::h, z)$. The Bellman operator $\mathrm{bell}(d, w, s, ha, t, h, z)$ replaces the policy choice $a$ by $\min_{a \in \mathrm{Act}(n, b, s)}$ inside the sum.
+\end{definition}
+
+\begin{theorem}[Main Target: \code{OpenProblem} / \code{BR.solution}]\label{thm:arch46-main}
+Both \code{Banks} and \code{Online} hold unconditionally:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{\code{Banks}:} For all $n, b > 0$ and every nonempty finite set $p$ of nonempty traces $a \in \mathrm{Pool}\ n$:
+  \begin{enumerate}[label=(\alph*),leftmargin=1.8em]
+    \item There exists a conflict-free $b$-bank layout ($\exists f : \mathrm{Layout}\ n\ b,\, \mathrm{clean}(p, f)$) if and only if $\chi(p) \le b$.
+    \item The canonical partition set $\mathrm{partitions}(n, b)$ is nonempty, and its minimax value
+    \[
+      \mathrm{bound} \;:=\; \min_{g \in \mathrm{partitions}(n, b)} \max_{a \in p} \mathrm{rate}(g, a)
+    \]
+    satisfies: (i)~$\forall f : \mathrm{Layout}\ n\ b,\, \mathrm{bound} \le \max_{a \in p} \mathrm{rate}(f, a)$; (ii)~$\exists f : \mathrm{Layout}\ n\ b,\, \mathrm{bound} = \max_{a \in p} \mathrm{rate}(f, a)$; and (iii)~$0 < \mathrm{bound} \iff b < \chi(p)$.
+  \end{enumerate}
+  \item \textbf{\code{Online}:} For all $n$, $b > 0$, $m > 0$, every device $d \in \mathrm{Device}(n, b, m)$, workload $w \in \mathrm{Work}$, and horizon $T \in \N$, there exist a nonempty action space proof $ha$, an optimal active menu $s^* \in \mathrm{Menu}\ m$, and a causal policy $\pi^* \in \mathrm{Policy}(n, b, s^*)$ such that:
+  \begin{enumerate}[label=(\alph*),leftmargin=1.8em]
+    \item $\mathrm{cost}(d, w, \pi^*, T, [], \mathrm{none}) = \mathrm{bell}(d, w, s^*, ha(s^*), T, [], \mathrm{none})$;
+    \item $\forall u \in \mathrm{Menu}\ m$, $\mathrm{period}(d, s^*)\cdot \mathrm{bell}(d, w, s^*, ha(s^*), T, [], \mathrm{none}) \le \mathrm{period}(d, u)\cdot \mathrm{bell}(d, w, u, ha(u), T, [], \mathrm{none})$;
+    \item $\forall u \in \mathrm{Menu}\ m,\, \forall \rho \in \mathrm{Policy}(n, b, u)$, $\mathrm{period}(d, s^*)\cdot \mathrm{cost}(d, w, \pi^*, T, [], \mathrm{none}) \le \mathrm{period}(d, u)\cdot \mathrm{cost}(d, w, \rho, T, [], \mathrm{none})$.
+  \end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+\section{Detailed Proof of Part 1: Conflict Graph Coloring and Canonical Partitions (\code{Banks})}
+
+\subsection{Conflict-Free Layouts as Proper Graph Colorings}
+
+\begin{lemma}[Zero-Stall Equivalence (\code{proper}, \code{threshold})]\label{lem:proper}
+For every $f : \mathrm{Layout}\ n\ b$ and trace set $p$, $\mathrm{clean}(p, f)$ holds if and only if $f$ is a proper coloring of the co-access conflict graph $G_p = (\mathrm{Fin}\ n, \mathrm{adjacent}(p))$: $\forall i, j,\, \mathrm{adjacent}(p, i, j) \implies f(i) \neq f(j)$. Consequently, $(\exists f : \mathrm{Layout}\ n\ b,\, \mathrm{clean}(p, f)) \iff \chi(p) \le b$.
+\end{lemma}
+
+\begin{proof}
+For any bundle $u$ and layout $f$, $\mathrm{stalls}(f, u) = 0$ holds iff for every $i \in u$, $|\{j \in u : f(j) = f(i)\}| - 1 = 0$, i.e., $|\{j \in u : f(j) = f(i)\}| \le 1$, meaning $f$ is injective on $u$. Quantifying over all $a \in p$ and $u \in a$, injectivity on every bundle is equivalent to $f(i) \neq f(j)$ whenever $i \neq j$ co-occur in some bundle $u \in a \in p$, which is precisely $\mathrm{adjacent}(p, i, j)$.
+
+For the chromatic threshold, if $\mathrm{clean}(p, f)$ holds for $f : \mathrm{Layout}\ n\ b$, then $b$ belongs to the set $K_p := \{k : \exists g : \mathrm{Layout}\ n\ k,\; g \text{ proper}\}$, so $\chi(p) = \inf K_p \le b$. Conversely, $K_p$ is nonempty because the identity map $\mathrm{id} : \mathrm{Fin}\ n \to \mathrm{Fin}\ n$ is always proper (so $n \in K_p$). By the well-ordering principle (\code{Nat.sInf\_mem}), there exists a proper coloring $f : \mathrm{Fin}\ n \to \mathrm{Fin}\ \chi(p)$; if $\chi(p) \le b$, composing with the canonical inclusion $\mathrm{Fin.castLE} : \mathrm{Fin}\ \chi(p) \hookrightarrow \mathrm{Fin}\ b$ yields a proper (hence clean) $b$-bank layout.
+\end{proof}
+
+\subsection{Symmetry Quotienting via Canonical Fixed-Point Partitions}
+
+Because SRAM banks are interchangeable, $\mathrm{stalls}(f, u)$ and $\mathrm{rate}(f, a)$ depend on $f$ solely through its kernel equivalence relation $\ker(f) := \{(i, j) : f(i) = f(j)\}$. To quotient out the $b!$ bank-relabeling symmetry, we represent every partition of $\mathrm{Fin}\ n$ into at most $b$ blocks by its unique \emph{canonical fixed-point representative} $g \in \mathrm{partitions}(n, b)$, which maps each address $i$ to the minimum index in its bank equivalence class.
+
+\begin{lemma}[Kernel-Preserving Bijection and Rate Invariance (\code{canonical}, \code{realize}, \code{invariant})]\label{lem:canon}
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Canonicalization (\code{canonical}):} For every $f : \mathrm{Layout}\ n\ b$, defining $g(i) := \min\{j \in \mathrm{Fin}\ n : f(j) = f(i)\}$ satisfies $g \in \mathrm{partitions}(n, b)$ and $\forall i, j,\, g(i) = g(j) \iff f(i) = f(j)$.
+  \item \textbf{Realization (\code{realize}):} Conversely, for every $g \in \mathrm{partitions}(n, b)$, enumerating the image $S := \mathrm{im}(g)$ ($|S| \le b$) via $e : S \simeq \mathrm{Fin}\ |S|$ and setting $f(i) := \mathrm{Fin.castLE}(e(g(i)))$ gives a $b$-bank layout with $\forall i, j,\, g(i) = g(j) \iff f(i) = f(j)$.
+  \item \textbf{Invariance (\code{invariant}):} Whenever $\forall i, j,\, g(i) = g(j) \iff f(i) = f(j)$, we have $\mathrm{stalls}(g, u) = \mathrm{stalls}(f, u)$ for every bundle $u$ and hence $\mathrm{rate}(g, a) = \mathrm{rate}(f, a)$ for every trace $a$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), $i \in S_i := \{j : f(j) = f(i)\}$ gives $g(i) \le i$ and $f(g(i)) = f(i)$. Thus $S_{g(i)} = S_i$, giving idempotence $g(g(i)) = g(i)$, and $g(i) = g(j) \iff f(i) = f(j)$. Moreover, $f$ is injective on $\mathrm{im}(g)$ (since $f(g(x)) = f(g(y)) \implies f(x) = f(y) \implies g(x) = g(y)$), so $|\mathrm{im}(g)| = |f(\mathrm{im}(g))| \le |\mathrm{Fin}\ b| = b$. Parts~(2) and~(3) follow directly from injectivity of $e$ and the fact that $\mathrm{stalls}(f, u)$ depends only on the predicates $f(j) = f(i)$.
+\end{proof}
+
+\begin{proof}[Proof of \code{Banks} (\code{peakZero}, \code{banksAnswer})]
+Since $b > 0$, canonicalizing the constant $0$-bank layout proves $\mathrm{partitions}(n, b)$ is nonempty. Let $L := \min_{g \in \mathrm{partitions}(n, b)} \max_{a \in p} \mathrm{rate}(g, a)$. By \cref{lem:canon}, every $f : \mathrm{Layout}\ n\ b$ has a canonical $g \in \mathrm{partitions}(n, b)$ with identical rates, so $L \le \max_{a \in p} \mathrm{rate}(f, a)$; conversely, the finite minimum $L$ is attained by some $g^* \in \mathrm{partitions}(n, b)$, whose realization $f^*$ achieves $\max_{a \in p} \mathrm{rate}(f^*, a) = L$. Finally, since every trace $a \in p$ is nonempty ($|a| > 0$), $\mathrm{rate}(f, a) \le 0 \iff \sum_{u \in a} \mathrm{stalls}(f, u) = 0 \iff \forall u \in a,\, \mathrm{stalls}(f, u) = 0$ (\code{peakZero}). Hence $L \le 0 \iff (\exists f,\, \mathrm{clean}(p, f)) \iff \chi(p) \le b$, and negating both sides yields $0 < L \iff b < \chi(p)$.
+\end{proof}
+
+\section{Detailed Proof of Part 2: Bellman Dynamic Programming and Menu Optimality (\code{Online})}
+
+\begin{lemma}[Bellman Lower Bound (\code{bellLower})]\label{lem:bell-lower}
+For any menu $s \in \mathrm{Menu}\ m$, causal policy $\pi \in \mathrm{Policy}(n, b, s)$, horizon $t \in \N$, history $h$, and previous state $z \in \mathrm{Option}(\mathrm{Act}(n, b, s))$,
+\[
+  \mathrm{bell}(d, w, s, ha, t, h, z) \;\le\; \mathrm{cost}(d, w, \pi, t, h, z).
+\]
+\end{lemma}
+
+\begin{proof}
+By induction on $t$ (generalizing $h$ and $z$). For $t = 0$, both sides equal $0$. For $t + 1$, for every next shape $x \in w.\mathrm{next}(h)$, $w.\mathrm{prob}(h, x) \ge 0$ by workload validity, and letting $a := \pi(x::h, z) \in \mathrm{Act}(n, b, s)$ we have
+\[
+  \min_{a' \in \mathrm{Act}} \Bigl(\mathrm{cycles}(d, x, z, a') + \mathrm{bell}(t, x::h, \mathrm{some}\ a')\Bigr)
+  \;\le\; \mathrm{cycles}(d, x, z, a) + \mathrm{bell}(t, x::h, \mathrm{some}\ a)
+  \;\le\; \mathrm{cycles}(d, x, z, a) + \mathrm{cost}(\pi, t, x::h, \mathrm{some}\ a)
+\]
+by the definition of $\inf'$ and the induction hypothesis. Multiplying by $w.\mathrm{prob}(h, x) \ge 0$ and summing over $x \in w.\mathrm{next}(h)$ completes the step.
+\end{proof}
+
+\begin{lemma}[Exact Attainment by Backward-Induction Policy (\code{attain})]\label{lem:attain}
+For every menu $s \in \mathrm{Menu}\ m$ and horizon $T \in \N$, there exists a causal policy $\pi_s \in \mathrm{Policy}(n, b, s)$ such that $\mathrm{cost}(d, w, \pi_s, T, [], \mathrm{none}) = \mathrm{bell}(d, w, s, ha, T, [], \mathrm{none})$.
+\end{lemma}
+
+\begin{proof}
+For each observed shape $x$, extended history $u$, and previous action $z$, define the finite-domain $Q$-value
+\[
+  Q(x, u, z, a) \;:=\; \mathrm{cycles}(d, x, z, a) + \mathrm{bell}(d, w, s, ha, T - |u|, u, \mathrm{some}\ a).
+\]
+Since $\mathrm{Act}(n, b, s)$ is finite and nonempty ($ha$), $Q(x, u, z, \cdot)$ attains its minimum at some action $\pi_s(u, z)$ (recovering $x$ as $u.\mathrm{headD}\ (0,0,0)$). By induction on $t$ under the invariant $t + |h| = T$, we verify $\mathrm{cost}(d, w, \pi_s, t, h, z) = \mathrm{bell}(d, w, s, ha, t, h, z)$: for $t + 1$ with $(t + 1) + |h| = T$, we have $T - |x::h| = t$, so the inductive hypothesis applies directly to $(t, x::h, \mathrm{some}\ \pi_s(x::h, z))$ and $\pi_s(x::h, z)$ achieves the exact $\inf'$ termwise. Instantiating at $t = T, h = [], z = \mathrm{none}$ yields the result.
+\end{proof}
+
+\begin{proof}[Proof of \code{Online} (\code{onlineAnswer})]
+Because $b > 0$ and $m > 0$, every nonempty menu $u \in \mathrm{Menu}\ m$ has a nonempty finite action space $\mathrm{Act}(n, b, u)$ (e.g., choosing any $i \in u$ and the constant $0$-bank layout), and the finite set of all nonempty menus $\mathrm{Menu}\ m$ is itself nonempty (containing $\{\langle 0, hm \rangle\}$). Therefore the real-valued objective
+\[
+  F(u) \;:=\; \mathrm{period}(d, u) \cdot \mathrm{bell}(d, w, u, ha(u), T, [], \mathrm{none})
+\]
+attains its global minimum over $\mathrm{Menu}\ m$ at some menu $s^*$. Let $\pi^*$ be the optimal policy for $s^*$ given by \cref{lem:attain}. Then for every menu $u \in \mathrm{Menu}\ m$ and every causal policy $\rho \in \mathrm{Policy}(n, b, u)$, since $|u| \ge 1$ implies $\log_2 |u| \ge 0$ and hence $\mathrm{period}(d, u) = d.\mathrm{base}(1 + d.\gamma \log_2 |u|) \ge 0$, \cref{lem:bell-lower} gives
+\[
+  \mathrm{period}(d, s^*)\,\mathrm{cost}(\pi^*) \;=\; F(s^*) \;\le\; F(u) \;=\; \mathrm{period}(d, u)\,\mathrm{bell}(u) \;\le\; \mathrm{period}(d, u)\,\mathrm{cost}(\rho),
+\]
+establishing all three clauses of \code{Online} simultaneously.
+\end{proof}
+
+
+\section{Combinatorial Symmetry Compression and Architectural Geometry}
+
+\subsection{Stirling-Number Search-Space Reduction via \code{partitions(n, b)}}
+
+A key practical consequence of \cref{lem:canon} is that exact minimax bank-conflict optimization does not need to search the raw layout space $\mathrm{Layout}(n, b)$ of size $b^n$. Instead, every bank-relabeling equivalence class has a unique fixed-point representative in $\mathrm{partitions}(n, b)$, whose cardinality equals the partial Bell sum of Stirling numbers of the second kind:
+\[
+  \bigl|\mathrm{partitions}(n, b)\bigr| \;=\; \sum_{k=1}^{\min(n, b)} S(n, k),
+  \qquad\text{whereas}\qquad
+  \bigl|\mathrm{Layout}(n, b)\bigr| \;=\; b^n.
+\]
+As $n$ grows for fixed bank count $b$, $S(n, b) \sim b^n / b!$, so canonicalization yields an exact asymptotic factor-$b!$ reduction in search space without losing a single distinct stall profile. Table~\ref{tab:arch46-stirling} tabulates this exact compression across representative SRAM bank configurations.
+
+\begin{table}[ht]
+\centering
+\caption{Exact cardinality reduction from raw layouts $\mathrm{Layout}(n, b)$ to canonical fixed-point representatives $\mathrm{partitions}(n, b)$.}
+\label{tab:arch46-stirling}
+\vspace{4pt}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Addresses $n$ & Banks $b$ & Raw Space $|\mathrm{Layout}(n, b)| = b^n$ & Canonical $|\mathrm{partitions}(n, b)|$ & Compression Ratio \\
+\midrule
+$4$  & $3$ & $81$         & $14$       & $5.79\times$ \\
+$6$  & $4$ & $4{,}096$    & $187$      & $21.90\times$ \\
+$8$  & $4$ & $65{,}536$   & $2{,}795$  & $23.45\times$ \\
+$10$ & $4$ & $1{,}048{,}576$ & $43{,}947$ & $23.86\times$ \\
+$12$ & $4$ & $16{,}777{,}216$ & $699{,}535$ & $23.98\times \to 4! = 24\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Perimeter Port Conservation and Aspect-Ratio Geometry}
+
+In the hardware model \code{Device}, every logical mode $i \in \mathrm{Fin}\ m$ obeys $0 < r_i \le R \le c_i$ and $r_i + c_i = P$, with injective row counts $r_i$. Because $P$ is fixed by the north-and-west SRAM port perimeter of the systolic array, the active PE count of mode $i$ is $A(r_i) = r_i(P - r_i)$, a strictly concave parabola maximized at $r_i = P/2$ (and strictly increasing on $(0, R]$ when $P = 2R$). On tall-skinny projections of batch/sequence length $M \ll R$, a square $R \times R$ array leaves $(R - M)R$ PEs idle, whereas a reassigned wide mode $(r_i, c_i) = (M, P - M)$ keeps $M(P - M) > M R$ PEs active---explaining why expanding the active menu $s$ reduces ideal cycles at the cost of logarithmic multiplexer delay $\mathrm{period}(d, s)$.
+
+\subsection{Step-by-Step 2-Horizon Bellman Backward Induction Example}
+
+To illustrate \cref{lem:bell-lower} and \cref{lem:attain} concretely, consider horizon $T = 2$ with two recurring projection shapes: square $X_1$ (probability $0.4$) and short-wide $X_2$ (probability $0.6$), menu $s = \{m_1, m_2\}$ ($m_1$ square, $m_2$ wide), single bank ($b = 1$, no layout reorg), mode-switch drain $d.\mathrm{drain}(m_1, m_2) = d.\mathrm{drain}(m_2, m_1) = 10$ (zero when staying in the same mode), and ideal cycles:
+\[
+  \mathrm{ideal}(X_1, m_1) = 40,\quad \mathrm{ideal}(X_1, m_2) = 70,\qquad
+  \mathrm{ideal}(X_2, m_1) = 60,\quad \mathrm{ideal}(X_2, m_2) = 35.
+\]
+Working backward from $t = 0$ ($\mathrm{bell}(0, \cdot, \cdot) = 0$):
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Step $t = 1$ (from prior mode $z = \mathrm{some}\ m_1$):}
+  On $X_1$: $\min(40 + 0,\; 70 + 10) = 40$ (choose $m_1$). On $X_2$: $\min(60 + 0,\; 35 + 10) = 45$ (switch to $m_2$). Hence $\mathrm{bell}(1, h, \mathrm{some}\ m_1) = 0.4(40) + 0.6(45) = 43.0$.
+  \item \textbf{Step $t = 1$ (from prior mode $z = \mathrm{some}\ m_2$):}
+  On $X_1$: $\min(40 + 10,\; 70 + 0) = 50$ (switch to $m_1$). On $X_2$: $\min(60 + 10,\; 35 + 0) = 35$ (stay in $m_2$). Hence $\mathrm{bell}(1, h, \mathrm{some}\ m_2) = 0.4(50) + 0.6(35) = 41.0$.
+  \item \textbf{Step $t = 2$ (cold start $z = \mathrm{none}$, zero initial drain):}
+  On $X_1$: $\min(40 + 43.0,\; 70 + 41.0) = 83.0$ (choose $m_1$). On $X_2$: $\min(60 + 43.0,\; 35 + 41.0) = 76.0$ (choose $m_2$). Thus $\mathrm{bell}(2, [], \mathrm{none}) = 0.4(83.0) + 0.6(76.0) = 78.8$ cycles, strictly beating the fixed square menu $s_1 = \{m_1\}$ ($2 \times (0.4\cdot 40 + 0.6\cdot 60) = 104.0$ cycles) by $24.2\%$!
+\end{enumerate}
+
+\section{Worked Quantitative Examples and Lean 4 Verification Map}
+
+\begin{example}[Multi-Bank Conflict Graph and Canonical Partition Minimax (\code{Banks})]
+Consider $n = 4$ weight addresses $\{0, 1, 2, 3\}$ and two traces $p = \{a_1, a_2\}$, where $a_1 = [\{0, 1, 2\}]$ (a 3-way simultaneous fetch) and $a_2 = [\{1, 2, 3\}, \{0, 3\}]$ (length $2$). The co-access conflict graph $G_p$ contains the complete graph $K_4$ minus the edge $(0, 3)$? No: $\{0, 3\} \in a_2$ adds edge $(0, 3)$, $\{0, 1, 2\} \in a_1$ adds triangle $(0,1,2)$, and $\{1, 2, 3\} \in a_2$ adds edges $(1,3), (2,3)$---so $G_p = K_4$ with $\chi(p) = 4$!
+\begin{itemize}[leftmargin=2em]
+  \item With $b = 4$ banks, $b \ge \chi(p) = 4$, so the identity layout $f(i) = i$ achieves $\mathrm{stalls} = 0$ on every bundle and $\mathrm{bound} = 0$.
+  \item With $b = 3$ banks ($b < \chi(p)$), every partition of $\{0,1,2,3\}$ into $\le 3$ blocks merges at least one pair. Table~\ref{tab:arch46-ex} compares the canonical fixed-point partitions in $\mathrm{partitions}(4, 3)$ (ignoring trivial 1- and 2-bank merges): merging $\{0, 3\}$ (canonical map $[0, 1, 2, 0]$) avoids all conflicts in $\{0,1,2\}$ and $\{1,2,3\}$, incurring only $1$ stall in $\{0, 3\}$ of $a_2$, for $\mathrm{rate}(a_1) = 0$ and $\mathrm{rate}(a_2) = 1/2$, attaining the exact minimax $\mathrm{bound} = 1/2 > 0$!
+\end{itemize}
+\end{example}
+
+\begin{table}[ht]
+\centering
+\caption{Canonical fixed-point 3-bank partitions in $\mathrm{partitions}(4, 3)$ and exact minimax stall rates.}
+\label{tab:arch46-ex}
+\vspace{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Merged Pair & Canonical $g \in \mathrm{partitions}(4, 3)$ & $\mathrm{rate}(g, a_1)$ & $\mathrm{rate}(g, a_2)$ & Peak $\max_{a \in p} \mathrm{rate}(g, a)$ \\
+\midrule
+$\{0, 1\}$ & $(0, 0, 2, 3)$ & $1/1 = 1.0$ & $0/2 = 0.0$ & $1.0$ \\
+$\{1, 2\}$ & $(0, 1, 1, 3)$ & $1/1 = 1.0$ & $1/2 = 0.5$ & $1.0$ \\
+$\{2, 3\}$ & $(0, 1, 2, 2)$ & $0/1 = 0.0$ & $1/2 = 0.5$ & $0.5$ \\
+$\{0, 3\}$ & $(0, 1, 2, 0)$ & $0/1 = 0.0$ & $1/2 = 0.5$ & $\mathbf{0.5}$ (optimal) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{example}[Menu Size vs.\ Clock-Period Trade-off (\code{Online})]
+Suppose a shape-adaptive systolic array supports $m = 4$ aspect ratios ($16\times 16$, $8\times 24$, $4\times 28$, $2\times 30$, all with $P = 32$) with $d.\mathrm{base} = 1.0\text{ ns}$ and routing penalty $d.\gamma = 0.08$. Table~\ref{tab:arch46-menu} shows how expanding $|s|$ reduces expected Bellman cycles $\mathrm{bell}(s)$ on a mixed short-projection workload while increasing $\mathrm{period}(d, s) = 1 + 0.08\log_2 |s|$; the optimal menu $|s^*| = 2$ minimizes the wall-clock product $\mathrm{period}(d, s)\cdot \mathrm{bell}(s) = 129.6\text{ ns}$, strictly beating both the fixed square array ($|s| = 1$, $160.0\text{ ns}$) and the full 4-mode array ($|s| = 4$, $133.4\text{ ns}$).
+\end{example}
+
+\begin{table}[ht]
+\centering
+\caption{Illustration of the joint menu-period vs.\ Bellman-cycle trade-off in \code{Online}.}
+\label{tab:arch46-menu}
+\vspace{4pt}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Active Menu Size $|s|$ & Clock Period $\mathrm{period}(d, s)$ (ns) & Optimal Bellman Cycles $\mathrm{bell}(s)$ & Expected Wall-Clock Time (ns) \\
+\midrule
+$1$ (fixed square) & $1.00$ & $160.0$ & $160.0$ \\
+$2$ (square + wide) & $1.08$ & $120.0$ & $\mathbf{129.6}$ (optimal) \\
+$3$ (3-mode) & $1.1268$ & $116.0$ & $130.7$ \\
+$4$ (all 4 modes) & $1.16$ & $115.0$ & $133.4$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:arch46-lean} maps the 192-line Lean~4 proof \code{proofs/CS-A-ARCH-0046/Proof.lean} (commit \code{a76d02610e}, zero custom axioms).
+
+\begin{table}[ht]
+\centering
+\caption{Modular map of \code{proofs/CS-A-ARCH-0046/Proof.lean} (192 lines).}
+\label{tab:arch46-lean}
+\vspace{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Part & Key Lean~4 Declarations & Mathematical Role \\
+\midrule
+1. Coloring & \code{proper}, \code{threshold}, \code{peakZero} & Zero-stall iff proper coloring ($\chi(p) \le b$) \\
+2. Partitions & \code{canonical}, \code{realize}, \code{invariant}, \code{banksAnswer} & Fixed-point symmetry quotient \& minimax bound \\
+3. Bellman DP & \code{bellLower}, \code{attain}, \code{onlineAnswer} & Exact backward-induction policy \& joint menu opt \\
+4. Assembly & \code{BR.solution} & Combines \code{banksAnswer} and \code{onlineAnswer} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Boundary Regimes, Menu Monotonicity, and Architectural Comparison}
+
+\subsection{Monotonicity of Bellman Cycles and Zero-Penalty Menu Optimality}
+
+The joint objective $F(s) = \mathrm{period}(d, s)\cdot \mathrm{bell}(d, w, s, ha(s), T, [], \mathrm{none})$ balances two opposing forces as the active mode menu $s \subseteq \mathrm{Fin}\ m$ expands: adding modes strictly expands the action set $\mathrm{Act}(n, b, s) = s \times \mathrm{Layout}(n, b)$ and therefore cannot increase expected Bellman cycles, while simultaneously inflating the routing clock period $\mathrm{period}(d, s) = d.\mathrm{base}(1 + d.\gamma \log_2 |s|)$.
+
+\begin{proposition}[Menu Monotonicity and Zero-Routing-Penalty Limit]\label{prop:menu-mono}
+Let $s \subseteq u \subseteq \mathrm{Fin}\ m$ be nonempty mode menus. Then for every horizon $t \in \N$, history $h$, and previous state $z \in \mathrm{Option}(\mathrm{Act}(n, b, s))$ (viewed inside $\mathrm{Option}(\mathrm{Act}(n, b, u))$):
+\[
+  0 \;\le\; \mathrm{bell}(d, w, u, ha(u), t, h, z) \;\le\; \mathrm{bell}(d, w, s, ha(s), t, h, z).
+\]
+In particular, whenever $d.\gamma = 0$ (zero routing-multiplexer clock penalty), the full menu $u = \mathrm{Fin}\ m$ is always globally optimal in \code{Online}.
+\end{proposition}
+
+\begin{proof}
+Non-negativity follows by induction on $t$ because $\mathrm{cycles}(d, x, z, a) \in \N$ is non-negative and $w.\mathrm{prob}(h, x) \ge 0$ for every $x \in w.\mathrm{next}(h)$. Monotonicity in $s \subseteq u$ follows by the same induction: every action $a \in \mathrm{Act}(n, b, s)$ embeds injectively into $\mathrm{Act}(n, b, u)$ with identical cycle cost, so taking $\min$ over the larger finite set $\mathrm{Act}(n, b, u)$ produces a value no larger than taking $\min$ over $\mathrm{Act}(n, b, s)$. When $d.\gamma = 0$, $\mathrm{period}(d, u) = d.\mathrm{base}$ is constant across all menus $u$, so minimizing $F(u)$ reduces directly to minimizing $\mathrm{bell}(u)$, attained at $u = \mathrm{Fin}\ m$.
+\end{proof}
+
+\subsection{Componentwise Decomposition of \code{cycles} and Architectural Comparison}
+
+Every transition cost $\mathrm{cycles}(d, x, z, a)$ in the formal model decomposes cleanly into four orthogonal hardware terms:
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Ideal systolic compute} $d.\mathrm{ideal}(x, a_1)$: minimum cycle count for shape $x = (M, K, N)$ on logical array geometry $(r_{a_1}, c_{a_1})$ assuming conflict-free feeds.
+  \item \textbf{SRAM bank-conflict stalls} $\sum_{u \in d.\mathrm{trace}(x, a_1)} \mathrm{stalls}(a_2, u)$: exact cumulative stall cycles induced by layout $a_2$ on the mode-specific access trace.
+  \item \textbf{Pipeline drain} $d.\mathrm{drain}(z_1, a_1)$: cycles required to flush output-stationary accumulators when changing logical aspect ratio from $z_1$ to $a_1$ (zero at cold start $z = \mathrm{none}$).
+  \item \textbf{Weight-bank reorganization} $\mathbf{1}[z_2 \neq a_2]\cdot d.\mathrm{reorg}$: one-time SRAM redistribution cost paid only when switching to a different bank layout $a_2 \neq z_2$.
+\end{enumerate}
+
+
+\subsection{Sub-Probability Stopping Mass and History-Dependent Non-Markovian Workloads}
+
+Notice two deliberate generalities in the formal \code{Work} structure that make \code{Online} strictly stronger than classical stationary Markov Decision Processes (MDPs):
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Arbitrary sub-probability early stopping:} The validity axiom requires only $w.\mathrm{prob}(h, x) \ge 0$ and $\sum_{x \in w.\mathrm{next}(h)} w.\mathrm{prob}(h, x) \le 1$. The slack $1 - \sum_x w.\mathrm{prob}(h, x) \ge 0$ represents the probability that the inference request terminates early (e.g., emitting an end-of-sequence token before horizon $T$). Because \cref{lem:bell-lower} and \cref{lem:attain} use only non-negativity of $w.\mathrm{prob}(h, x)$, exact Bellman optimality holds without normalizing to probability $1$.
+  \item \textbf{Full history dependence:} Both the next-shape distribution $w.\mathrm{prob}(h, \cdot)$ and the optimal policy $\pi^*(h, z)$ depend on the entire prior shape history $h \in \mathrm{History}$, not merely the previous shape or mode $z$. For instance, in a decoder-only Transformer layer where QKV projection ($X_1$) is deterministically followed by attention output ($X_2$) and then gated FFN up/down projections ($X_3, X_4$), a history-aware policy anticipates the exact upcoming shape transition and amortizes mode-switch drain $d.\mathrm{drain}$ and bank reorganization $d.\mathrm{reorg}$ proactively---whereas a memoryless reactive policy suffers repeated thrashing.
+\end{enumerate}
+
+Table~\ref{tab:arch46-compare} summarizes how the joint solution of \code{CS-A-ARCH-0046} subsumes conventional fixed-shape and decoupled-banking baselines.
+
+\begin{table}[ht]
+\centering
+\caption{Architectural comparison across systolic array design paradigms.}
+\label{tab:arch46-compare}
+\vspace{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Architecture & Mode Menu $s$ & SRAM Layout Policy & Optimality Guarantee \\
+\midrule
+Fixed square array & $|s| = 1$ ($R \times R$) & Static single layout & Suboptimal on short projections \\
+Unconstrained multi-mode & $|s| = m$ (all modes) & Per-mode greedy & Ignores $\gamma \log_2 |s|$ clock stretch \\
+Static conflict-free banking & Fixed menu & Coloring ($\chi(p) \le b$) & Optimal iff $b \ge \chi(p)$ (\code{Banks}) \\
+Joint Menu + Bellman (\code{CS-A-ARCH-0046}) & Optimal $s^* \subseteq \mathrm{Fin}\ m$ & Causal DP $\pi^*(h, z)$ & Global wall-clock min (\code{Online}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Directions}
+
+Theorem~\ref{thm:arch46-main} cleanly separates the two halves of shape-adaptive systolic array co-design: static SRAM banking reduces to graph coloring and fixed-point partition optimization over $\mathrm{partitions}(n, b)$ (avoiding the $b!$ relabeling redundancy), while dynamic mode-and-layout switching admits an exact Bellman characterization coupled with the logarithmic multiplexer period penalty. Because $|\mathrm{partitions}(n, b)|$ grows as the sum of Stirling numbers $\sum_{k=1}^b S(n, k)$ and $|\mathrm{Menu}\ m| = 2^m - 1$, designing fast branch-and-bound or approximation algorithms for large $n$ and $m$, as well as extending the exact Bellman policy to unknown (bandit/online-learning) workload distributions, are natural open directions.
+
+\begin{thebibliography}{9}
+
+\bibitem{realign2026}
+Reassigning Input Lanes Authors,
+\emph{Reassigning Input Lanes in a Systolic Array for Short Transformer Projections},
+arXiv preprint, 2026.
+\href{https://arxiv.org/abs/2612.47260}{arXiv:2612.47260}.
+
+\bibitem{kung1982}
+H.~T. Kung,
+\emph{Why Systolic Architectures?},
+IEEE Computer, vol.~15, no.~1, pp.~37--46, 1982.
+
+\bibitem{jouppi2017}
+N.~P. Jouppi et~al.,
+\emph{In-Datacenter Performance Analysis of a Tensor Processing Unit},
+in Proceedings of ISCA~2017, pp.~1--12, 2017.
+
+\end{thebibliography}
+\end{document}
