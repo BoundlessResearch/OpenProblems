@@ -1,5 +1,7 @@
 # Optimal Experimental Design and Sample Complexity for Multi-Budget Mixed-Precision Allocation Calibration in On-Device Vision-Language-Action Systems
 
+**DOI:** [10.5281/zenodo.25901493](https://doi.org/10.5281/zenodo.25901493)
+
 - **Problem ID:** `CS-A-SYS-0047` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-SYS-0047 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53307999918}
+  note        = {OpenProblems technical report for CS-A-SYS-0047 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53307999918},
+  doi = {10.5281/zenodo.25901493},
+  url = {https://doi.org/10.5281/zenodo.25901493}
 }
 ```

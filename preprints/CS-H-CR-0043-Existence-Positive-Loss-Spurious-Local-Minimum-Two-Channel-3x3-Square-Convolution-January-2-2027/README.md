@@ -1,5 +1,7 @@
 # Existence of a Positive-Loss Spurious Local Minimum in Two-Channel 3×3 Square-Convolution Orthogonality Optimization
 
+**DOI:** [10.5281/zenodo.25901495](https://doi.org/10.5281/zenodo.25901495)
+
 - **Problem ID:** `CS-H-CR-0043` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CR-0043 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299883579}
+  note        = {OpenProblems technical report for CS-H-CR-0043 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53299883579},
+  doi = {10.5281/zenodo.25901495},
+  url = {https://doi.org/10.5281/zenodo.25901495}
 }
 ```
