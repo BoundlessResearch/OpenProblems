@@ -1,0 +1,17 @@
+# Deterministic Linear-Time (k/4 + o(k))-Approximation for Weighted k-Matchoid in the Dynamic Independence Oracle Model
+
+## Question
+
+Resolve the open problem **Deterministic Linear-Time (k/4 + o(k))-Approximation for Weighted k-Matchoid in the Dynamic Independence Oracle Model** in Approximation Algorithms and Matroids — Weighted k-Matchoid Derandomization. Specifically, prove or disprove the formal proposition `CuratedFormal10Batch752D4D6.Domain6.TC3265_DetLinearTimeWeightedKMatchoid` specified in the accompanying standalone Lean 4 file `formal.lean` (which defines all underlying discrete models, complexity or correctness predicates, and verified sanity check `sanity_TC3265` in Core Lean 4 with zero third-party dependencies).
+
+## Known
+
+This frontier open problem arises from MohammadTaghi Hajiaghayi, Danny Mittal (2026-12-14), arXiv:2612.07662v3 [cs.DS; cs.CC], Settling the Approximability of k-Set Packing, k-Dimensional Matching, and k-Matroid Intersection (https://arxiv.org/abs/2612.07662) in Approximation Algorithms and Matroids — Weighted k-Matchoid Derandomization.
+
+Background from the primary source abstract: In k-Set Packing, we seek a maximum-weight subfamily of pairwise disjoint sets from a family of sets of size at most $k$. k-Dimensional Matching is the special case of $k$-partite sets and is also a special case of $k$-Matroid Intersection. All three are special cases of $k$-Matchoid and, more generally, of Matroid $k$-Parity, with matroids given by oracles. We show that for all five problems, weighted and unweighted, the best polynomial-time approximation ratio is $(1/4+o(1))k$, unless $\mathrm{NP}\subseteq\mathrm{BPP}$. Our main result is a randomized algorithm for weighted $k$-Matchoid, and hence for the first four problems, with ratio $k/4+O(k/\log k)$. It runs in time $f(k)\cdot N$ on inputs of length $N$ in the dynamic oracle model of Blikstad, Mukhopadhyay, Nanongkai, and Tu (STOC 2023), which is optimal. This improves $k/2+o(k)$ of Singer and Thiery (SODA 2027) and, for k-Set Packing, $(k+1)/3+\epsilon$ (unit weights) and $0.4226k$ (general weights). For k-Set Packing, we also give deterministic algorithms with ratio $k/4+O(\sqrt k)$ for unit weights and $k/4+O(k\log\log k/\log k)$ for general weights, which extend to Maximum Weight Independent Set in $K_{1,k+1}$-free graphs. For weighted Matroid $k$-Parity, we obtain ratio $(1/4+\epsilon)k$ in time $N^{g(\epsilon)}$, with no dependence on $k$. We prove that unweighted k-Dimensional Matching is NP-hard to approximate within $k/(4+\epsilon)$, improving $k/(8+\epsilon)$ of Minzer and Zheng (STOC 2026). In the oracle model, the constant $1/4$ is optimal unconditionally. Finally, for weighted Matroid Parity ($k=2$), we give the first PTAS with an independence oracle, answering a question of Lee, Sviridenko, and Vondrák. It is deterministic and makes $n^{O(1/\epsilon)}$ queries on $n$ pairs; by classical query lower bounds, this degree is optimal up to a constant factor, even with unit weights.
+
+Verbatim excerpt from the primary source abstract: "It is deterministic and makes $n^{O(1/\epsilon)}$ queries on $n$ pairs; by classical query lower bounds, this degree is optimal up to a constant factor, even with unit weights."
+
+## Sources
+
+- [Settling the Approximability of $k$-Set Packing, $k$-Dimensional Matching, and $k$-Matroid Intersection (arXiv:2612.07662)](https://arxiv.org/abs/2612.07662)
