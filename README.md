@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 442"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 458"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 460"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,402 problems · 3,308 Lean 4 stated (51.7%) · 442 merged proofs · 458 preprints · 1,402 curated bundles · 699 `.lean` modules
+**Overall:** 6,402 problems · 3,308 Lean 4 stated (51.7%) · 442 merged proofs · 460 preprints · 1,402 curated bundles · 699 `.lean` modules
 
 **Status breakdown:** 5,761 open · 112 partial · 155 claimed · 46 known · 203 solved · 121 refuted · 4 retired
 
@@ -110,12 +110,12 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**442 community-verified proof(s) merged** · **203** solved · **112** partial · **121** refuted · **458** PDF preprint(s)
+**442 community-verified proof(s) merged** · **203** solved · **112** partial · **121** refuted · **460** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| [`CS-J-MECH-0168`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0168) | Nash-Solvability of Finite n-Person Deterministic Graphical Games on Bidirected Digraphs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0168/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755) |
-| [`CS-F-OPT-0082`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0082) | Asymptotically Tight Leading Coefficient for Inexactly Smooth Convex Minimization | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0082/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287429750) |
+| [`CS-J-MECH-0168`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0168) | Nash-Solvability of Finite n-Person Deterministic Graphical Games on Bidirected Digraphs | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0168/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287609755) · [PDF](preprints/CS-J-MECH-0168-Nash-Solvability-Finite-n-Person-Deterministic-Graphical-Games-Bidirected-Digraphs-January-2-2027/article.pdf) |
+| [`CS-F-OPT-0082`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-OPT-0082) | Asymptotically Tight Leading Coefficient for Inexactly Smooth Convex Minimization | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-OPT-0082/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287429750) · [PDF](preprints/CS-F-OPT-0082-Asymptotically-Tight-Leading-Coefficient-Inexactly-Smooth-Convex-Minimization-January-2-2027/article.pdf) |
 | [`CS-F-GRPH-0607`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0607) | Thatte's conjecture: is every bijection of unlabelled graphs that preserves all homomorphism c… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0607/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53287238977) |
 | [`CS-F-GRPH-0672`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-GRPH-0672) | Size-Independent Fault-Tolerant Reachability Subgraphs FTR(S, S) on P_alpha-Free Undirected Gr… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-GRPH-0672/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53286706663) |
 | [`CS-F-ALG-0209`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0209) | Log-Linearity of alpha-Weight-Balanced Binary Trees for Hypersuccinct Tree Compression | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0209/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273921138) · [PDF](preprints/CS-F-ALG-0209-Log-Linearity-of-Rational-Alpha-Weight-Balanced-Binary-Trees-January-2-2027/article.pdf) |
