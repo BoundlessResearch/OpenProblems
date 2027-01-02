@@ -1,5 +1,7 @@
 # Existence of a Terminating Yet Unbounded Single-Path Linear-Constraint Loop over the Rationals
 
+**DOI:** [10.5281/zenodo.25893805](https://doi.org/10.5281/zenodo.25893805)
+
 - **Problem ID:** `CS-D-VER-0101` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-D-VER-0101 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273952427}
+  note        = {OpenProblems technical report for CS-D-VER-0101 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273952427},
+  doi = {10.5281/zenodo.25893805},
+  url = {https://doi.org/10.5281/zenodo.25893805}
 }
 ```

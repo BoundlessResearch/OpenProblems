@@ -1,5 +1,7 @@
 # Log-Linearity of Rational Alpha-Weight-Balanced Binary Trees
 
+**DOI:** [10.5281/zenodo.25893799](https://doi.org/10.5281/zenodo.25893799)
+
 - **Problem ID:** `CS-F-ALG-0209` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-F-ALG-0209 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273921138}
+  note        = {OpenProblems technical report for CS-F-ALG-0209 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273921138},
+  doi = {10.5281/zenodo.25893799},
+  url = {https://doi.org/10.5281/zenodo.25893799}
 }
 ```
