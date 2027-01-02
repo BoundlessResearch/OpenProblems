@@ -1,5 +1,7 @@
 # Tightness of the Cubic Upper Bound on Maximal Repeats in Lempel–Ziv 77-Compressed Strings Without High Powers
 
+**DOI:** [10.5281/zenodo.25889666](https://doi.org/10.5281/zenodo.25889666)
+
 - **Problem ID:** `CS-F-ALG-0235` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-F-ALG-0235 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244898830}
+  note        = {OpenProblems technical report for CS-F-ALG-0235 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244898830},
+  doi = {10.5281/zenodo.25889666},
+  url = {https://doi.org/10.5281/zenodo.25889666}
 }
 ```
