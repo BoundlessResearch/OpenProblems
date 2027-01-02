@@ -1,5 +1,7 @@
 # Coupled Stability and Competitive Latency Optimization for Closed-Loop Prefill-Decode Disaggregated Key-Value Cache Routing
 
+**DOI:** [10.5281/zenodo.25892592](https://doi.org/10.5281/zenodo.25892592)
+
 - **Problem ID:** `CS-A-SYS-0042` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-SYS-0042 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201}
+  note        = {OpenProblems technical report for CS-A-SYS-0042 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201},
+  doi = {10.5281/zenodo.25892592},
+  url = {https://doi.org/10.5281/zenodo.25892592}
 }
 ```

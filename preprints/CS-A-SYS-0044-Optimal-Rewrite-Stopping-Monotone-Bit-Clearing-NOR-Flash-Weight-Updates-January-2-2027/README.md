@@ -1,5 +1,7 @@
 # Optimal Rewrite-Stopping Policies and Monotone Bit-Clearing Capacity for In-Place Neural Network Weight Updates in NOR Flash Memory
 
+**DOI:** [10.5281/zenodo.25892598](https://doi.org/10.5281/zenodo.25892598)
+
 - **Problem ID:** `CS-A-SYS-0044` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-SYS-0044 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794}
+  note        = {OpenProblems technical report for CS-A-SYS-0044 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794},
+  doi = {10.5281/zenodo.25892598},
+  url = {https://doi.org/10.5281/zenodo.25892598}
 }
 ```
