@@ -9,7 +9,7 @@
 
 Modern vector databases and retrieval-augmented generation (RAG) systems execute *Filtering Approximate Nearest Neighbor (Filtering ANN)* queries that combine high-dimensional vector similarity with structured attribute predicates whose selectivity $s = |X_\phi| / n$ spans orders of magnitude ($0.1\%$ to $100\%$). In `arXiv:2508.16263v2` (SIGMOD 2026), Li et al. benchmark 10 Filtering ANN algorithms across 4 datasets of up to $10^7$ vectors and show empirically that no existing pre-filtering, post-filtering, or in-graph filtering design dominates across the full selectivity spectrum due to pruning overhead, entry-point mismatch, and disconnected filtered subgraphs.
 
-This unified experimental study highlights two fundamental open theoretical questions in information retrieval indexing:
+This unified experimental study highlights two fundamental open theoretical questions in information retrieval indexing (formulated as Question 1 and Question 2 above).
 
 ## Sources
 
