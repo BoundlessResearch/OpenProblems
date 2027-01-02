@@ -13,8 +13,8 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 429"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 442"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 434"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 444"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,18 +42,18 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,251 problems · 3,312 Lean 4 stated (53.0%) · 429 merged proofs · 442 preprints · 1,251 curated bundles · 703 `.lean` modules
+**Overall:** 6,251 problems · 3,312 Lean 4 stated (53.0%) · 434 merged proofs · 444 preprints · 1,251 curated bundles · 703 `.lean` modules
 
-**Status breakdown:** 5,623 open · 112 partial · 155 claimed · 46 known · 191 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,618 open · 112 partial · 155 claimed · 46 known · 195 solved · 121 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `cs.A` Computer Architecture / Parallel & Distributed Computing / Storage | Computer Science | 4 | 291 | 251 | 164 | `██████░░░░` 56.4% |
 | `cs.B` Computer Networks | Computer Science | 3 | 233 | 210 | 141 | `██████░░░░` 60.5% |
-| `cs.C` Network & Information Security | Computer Science | 3 | 505 | 480 | 219 | `████░░░░░░` 43.4% |
-| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 461 | 435 | 263 | `██████░░░░` 57.0% |
-| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 396 | 359 | 154 | `████░░░░░░` 38.9% |
-| `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,102 | 1,945 | 1,160 | `██████░░░░` 55.2% |
+| `cs.C` Network & Information Security | Computer Science | 3 | 505 | 479 | 219 | `████░░░░░░` 43.4% |
+| `cs.D` Software Engineering / System Software / Programming Languages | Computer Science | 4 | 461 | 433 | 263 | `██████░░░░` 57.0% |
+| `cs.E` Databases / Data Mining / Information Retrieval | Computer Science | 4 | 396 | 358 | 154 | `████░░░░░░` 38.9% |
+| `cs.F` Theoretical Computer Science | Computer Science | 10 | 2,102 | 1,944 | 1,160 | `██████░░░░` 55.2% |
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 108 | 97 | 49 | `█████░░░░░` 45.4% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 654 | 540 | 232 | `████░░░░░░` 35.5% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 163 | 156 | 37 | `██░░░░░░░░` 22.7% |
@@ -110,20 +110,20 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**429 community-verified proof(s) merged** · **191** solved · **112** partial · **120** refuted · **442** PDF preprint(s)
+**434 community-verified proof(s) merged** · **195** solved · **112** partial · **121** refuted · **444** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-C-PRIV-0064`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0064) | Exact Instance Testing for Two-Class Hypotheses under Local Privacy | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0064/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244922117) |
+| [`CS-F-ALG-0235`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0235) | Tightness of the Cubic Upper Bound on Maximal Repeats in LZ77-Compressed Strings Without High… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0235/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244898830) |
+| [`CS-E-IR-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0052) | Tight Asymptotic Maximum Number of Maximal 2-String Runs in a Double String | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0052/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758) |
+| [`CS-D-LANG-0223`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0223) | Cantor-Bendixson Pattern Rank Upper Bound for Graph Products G x K_n | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0223/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244897978) |
+| [`CS-D-LANG-0213`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0213) | Do Rational Recursive Sequences (ratrec) and Simple Rational Recursive Sequences (simple ratre… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0213/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244139813) |
 | [`CS-J-MECH-0164`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0164) | No-Tree Conjecture for Swap Equilibria under Extreme Vertex Destruction | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0164/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314) |
 | [`CS-A-SYS-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0042) | Coupled Stability and Competitive TTFT/TPOT Optimization for Closed-Loop Prefill-Decode Disagg… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201) |
 | [`CS-A-SYS-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0044) | Optimal Rewrite-Stopping Policies and Monotone Bit-Clearing Capacity for In-Place Neural Weigh… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794) |
 | [`CS-A-SYS-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0045) | Optimal Admission Backpressure and Context-Lease Scheduling to Eliminate Eviction-Resync Thras… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232143484) |
 | [`CS-A-SYS-0046`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0046) | Optimal Cache-Line Granularity Scheduling and Bandwidth-Latency Tradeoffs for CXL-Disaggregate… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0046/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53227203635) |
-| [`CS-A-ARCH-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0045) | Thermal-Yield-Bandwidth Co-Optimization and Deadlock-Free Protocol-Bridged Routing on Heteroge… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53225656508) |
-| [`CS-A-ARCH-0049`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0049) | Cache-Hierarchy and Power-Throttled Optimal Tiling for Fused Heterogeneous Matrix-Vector Ozaki… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0049/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53224935104) |
-| [`CS-A-ARCH-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0048) | Optimal Bit-Allocation and Dynamic-Range vs. Precision Pareto Bounds for Static-Split Floating… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53224890536) |
-| [`CS-A-ARCH-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0044) | Delay-Aware Multi-Objective Graph Partitioning and Critical-Path Speedup Bounds for Fully Asyn… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220866818) |
-| [`CS-A-ARCH-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0042) | Minimum Receiver-Local Tag Namespace Size and Interleaved Switching Latency Bounds for Deadloc… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220933373) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
