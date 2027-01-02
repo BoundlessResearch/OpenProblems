@@ -23,4 +23,4 @@ In **Remark 12**, Oliveira shows that the threshold $t \ge 4$ for $k = 3$ is tig
 
 ## Sources
 
-- [A three-comparator step for selection networks and the optimality of the median networks on 12 and 13 inputs (arXiv:2612.27521)](https://arxiv.org/abs/2612.27521)
+- [A three-comparator step for selection networks and the optimality of the median networks on 10, 11 and 12 inputs (arXiv:2612.27521)](https://arxiv.org/abs/2612.27521)
