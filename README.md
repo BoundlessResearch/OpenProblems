@@ -13,7 +13,7 @@
   <p>
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 428"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 429"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 442"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
@@ -42,9 +42,9 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,243 problems · 3,312 Lean 4 stated (53.1%) · 428 merged proofs · 442 preprints · 1,243 curated bundles · 703 `.lean` modules
+**Overall:** 6,244 problems · 3,312 Lean 4 stated (53.0%) · 429 merged proofs · 442 preprints · 1,244 curated bundles · 703 `.lean` modules
 
-**Status breakdown:** 5,616 open · 112 partial · 155 claimed · 46 known · 190 solved · 120 refuted · 4 retired
+**Status breakdown:** 5,616 open · 112 partial · 155 claimed · 46 known · 191 solved · 120 refuted · 4 retired
 
 | Research Area | Domain | Subfields | Problems | Open | Lean 4 | Lean Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -57,9 +57,9 @@
 | `cs.G` Computer Graphics & Multimedia | Computer Science | 3 | 107 | 96 | 49 | `█████░░░░░` 45.8% |
 | `cs.H` Artificial Intelligence | Computer Science | 12 | 653 | 539 | 232 | `████░░░░░░` 35.5% |
 | `cs.I` Human-Computer Interaction & Pervasive Computing | Computer Science | 3 | 163 | 156 | 37 | `██░░░░░░░░` 22.7% |
-| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 278 | 205 | 157 | `██████░░░░` 56.5% |
+| `cs.J` Interdisciplinary / Comprehensive / Emerging | Computer Science | 3 | 278 | 204 | 157 | `██████░░░░` 56.5% |
 | `math.NT` Number theory | Mathematics | 2 | 233 | 208 | 202 | `█████████░` 86.7% |
-| `math.CO` Combinatorics | Mathematics | 2 | 266 | 237 | 172 | `██████░░░░` 64.7% |
+| `math.CO` Combinatorics | Mathematics | 2 | 267 | 238 | 172 | `██████░░░░` 64.4% |
 | `math.GE` Geometry | Mathematics | 1 | 163 | 148 | 113 | `███████░░░` 69.3% |
 | `math.AN` Analysis & probability | Mathematics | 2 | 234 | 206 | 147 | `██████░░░░` 62.8% |
 | `math.AL` Algebra | Mathematics | 1 | 162 | 145 | 102 | `██████░░░░` 63.0% |
@@ -110,10 +110,11 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**428 community-verified proof(s) merged** · **190** solved · **112** partial · **120** refuted · **442** PDF preprint(s)
+**429 community-verified proof(s) merged** · **191** solved · **112** partial · **120** refuted · **442** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
+| [`CS-J-MECH-0164`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0164) | No-Tree Conjecture for Swap Equilibria under Extreme Vertex Destruction | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0164/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314) |
 | [`CS-A-SYS-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0042) | Coupled Stability and Competitive TTFT/TPOT Optimization for Closed-Loop Prefill-Decode Disagg… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201) |
 | [`CS-A-SYS-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0044) | Optimal Rewrite-Stopping Policies and Monotone Bit-Clearing Capacity for In-Place Neural Weigh… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232272794) |
 | [`CS-A-SYS-0045`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0045) | Optimal Admission Backpressure and Context-Lease Scheduling to Eliminate Eviction-Resync Thras… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0045/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232143484) |
@@ -123,7 +124,6 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 | [`CS-A-ARCH-0048`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0048) | Optimal Bit-Allocation and Dynamic-Range vs. Precision Pareto Bounds for Static-Split Floating… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0048/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53224890536) |
 | [`CS-A-ARCH-0044`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0044) | Delay-Aware Multi-Objective Graph Partitioning and Critical-Path Speedup Bounds for Fully Asyn… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0044/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220866818) |
 | [`CS-A-ARCH-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0042) | Minimum Receiver-Local Tag Namespace Size and Interleaved Switching Latency Bounds for Deadloc… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53220933373) |
-| [`CS-A-ARCH-0050`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-ARCH-0050) | Rate-Distortion-Optimal Progressive Bit-Plane Decompositions and SWAR Unpack Depth Lower Bound… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-ARCH-0050/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53217380897) |
 
 Explore all verified proofs on the [Live Portal](https://boundlessresearch.github.io/OpenProblems/#/solved) · Read technical reports in [Preprints](https://boundlessresearch.github.io/OpenProblems/#/preprints).
 <!-- SOLVED:END -->
