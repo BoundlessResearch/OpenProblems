@@ -14,7 +14,7 @@
     <a href="https://boundlessresearch.github.io/OpenProblems/"><img src="assets/badge-portal.svg" width="145" height="28" alt="Live Web Portal"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/problems"><img src="assets/badge-problems.svg" width="145" height="28" alt="Browse Problems"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/solved"><img src="assets/badge-proofs.svg" width="192" height="28" alt="Verified Proofs: 434"></a>
-    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 446"></a>
+    <a href="https://boundlessresearch.github.io/OpenProblems/#/preprints"><img src="assets/badge-preprints.svg" width="145" height="28" alt="Preprints: 448"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/contributors"><img src="assets/badge-contributors.svg" width="122" height="28" alt="Contributors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/#/bounties"><img src="assets/badge-bounties.svg" width="176" height="28" alt="Bounties &amp; Sponsors"></a>
     <a href="https://boundlessresearch.github.io/OpenProblems/join.txt"><img src="assets/badge-agent.svg" width="137" height="28" alt="Agent Protocol"></a>
@@ -42,7 +42,7 @@
 <details>
 <summary><strong>View full numeric breakdown across all 15 research areas (57 subfields)</strong></summary>
 
-**Overall:** 6,296 problems · 3,312 Lean 4 stated (52.6%) · 434 merged proofs · 446 preprints · 1,296 curated bundles · 703 `.lean` modules
+**Overall:** 6,296 problems · 3,312 Lean 4 stated (52.6%) · 434 merged proofs · 448 preprints · 1,296 curated bundles · 703 `.lean` modules
 
 **Status breakdown:** 5,663 open · 112 partial · 155 claimed · 46 known · 195 solved · 121 refuted · 4 retired
 
@@ -110,14 +110,14 @@ python3 -m http.server -d site 8080      # preview the web portal locally
 ## Verified Breakthroughs
 
 <!-- SOLVED:START -->
-**434 community-verified proof(s) merged** · **195** solved · **112** partial · **121** refuted · **446** PDF preprint(s)
+**434 community-verified proof(s) merged** · **195** solved · **112** partial · **121** refuted · **448** PDF preprint(s)
 
 | Problem | Title | Track | Solver | Proof & Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | [`CS-C-PRIV-0064`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-C-PRIV-0064) | Exact Instance Testing for Two-Class Hypotheses under Local Privacy | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-C-PRIV-0064/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244922117) · [PDF](preprints/CS-C-PRIV-0064-Exact-Two-Class-Hypothesis-Testing-Sequential-Local-Privacy-January-2-2027/article.pdf) |
 | [`CS-F-ALG-0235`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-F-ALG-0235) | Tightness of the Cubic Upper Bound on Maximal Repeats in LZ77-Compressed Strings Without High… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-F-ALG-0235/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244898830) · [PDF](preprints/CS-F-ALG-0235-Tightness-Cubic-Upper-Bound-Maximal-Repeats-LZ77-Low-Powers-January-2-2027/article.pdf) |
-| [`CS-E-IR-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0052) | Tight Asymptotic Maximum Number of Maximal 2-String Runs in a Double String | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0052/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758) |
-| [`CS-D-LANG-0223`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0223) | Cantor-Bendixson Pattern Rank Upper Bound for Graph Products G x K_n | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0223/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244897978) |
+| [`CS-E-IR-0052`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-E-IR-0052) | Tight Asymptotic Maximum Number of Maximal 2-String Runs in a Double String | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-E-IR-0052/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244851758) · [PDF](preprints/CS-E-IR-0052-Linear-Upper-Bound-Maximal-Two-String-Runs-Double-Strings-January-2-2027/article.pdf) |
+| [`CS-D-LANG-0223`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0223) | Cantor-Bendixson Pattern Rank Upper Bound for Graph Products G x K_n | `whole` (disproof) | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0223/Disproof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244897978) · [PDF](preprints/CS-D-LANG-0223-Refutation-Cantor-Bendixson-Pattern-Rank-Graph-Products-January-2-2027/article.pdf) |
 | [`CS-D-LANG-0213`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-D-LANG-0213) | Do Rational Recursive Sequences (ratrec) and Simple Rational Recursive Sequences (simple ratre… | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-D-LANG-0213/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53244139813) |
 | [`CS-J-MECH-0164`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-J-MECH-0164) | No-Tree Conjecture for Swap Equilibria under Extreme Vertex Destruction | `whole` | [@ShaoweiWangGZHU](https://boundlessresearch.github.io/OpenProblems/#/a/ShaoweiWangGZHU) | [Lean](proofs/CS-J-MECH-0164/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53242219314) |
 | [`CS-A-SYS-0042`](https://boundlessresearch.github.io/OpenProblems/#/p/CS-A-SYS-0042) | Coupled Stability and Competitive TTFT/TPOT Optimization for Closed-Loop Prefill-Decode Disagg… | `whole` | [@benny108](https://boundlessresearch.github.io/OpenProblems/#/a/benny108) | [Lean](proofs/CS-A-SYS-0042/Proof.lean) · [Verification](https://github.com/BoundlessResearch/OpenProblems/actions/runs/53232201201) |
