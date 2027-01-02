@@ -1,5 +1,6 @@
 import Boundless.Problems.Curated.DoesTheSmarandachePrimitiveNumberS2KEqual
 import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Finset.Card
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -10,6 +11,8 @@ namespace CSFCPLX0387Proof
 
 -- Part 1: Binary popcount and Legendre's identity ord2Fact m + popc m = m.
 
+private lemma even_or_odd_nat (n : Nat) : ∃ k, n = 2 * k ∨ n = 2 * k + 1 := ⟨n / 2, by omega⟩
+
 private def popcAux : Nat → Nat → Nat
   | 0, _ => 0
   | _ + 1, 0 => 0
@@ -19,7 +22,7 @@ private def popc (n : Nat) : Nat := popcAux n n
 
 private theorem ord2Aux_congr : ∀ fuel1 fuel2 n : Nat,
     n ≤ fuel1 → n ≤ fuel2 → ord2Aux fuel1 n = ord2Aux fuel2 n
-  | 0, _, 0, _, _ => by
+  | 0, fuel2, 0, _, _ => by
     cases fuel2 <;> rfl
   | fuel1 + 1, 0, n, _, h2 => by
     have hn : n = 0 := Nat.eq_zero_of_le_zero h2
@@ -51,18 +54,17 @@ private theorem ord2_two_mul_succ (m : Nat) : ord2 (2 * (m + 1)) = 1 + ord2 (m +
   have hstep : ord2Aux (2 * (m + 1)) (2 * (m + 1)) =
       1 + ord2Aux (2 * m + 1) (m + 1) := by
     have h1 : 2 * (m + 1) = (2 * m + 1) + 1 := by omega
-    conv_lhs => rw [h1]
-    simp only [ord2Aux]
     have hmod : (2 * m + 1 + 1) % 2 = 0 := by omega
     have hdiv : (2 * m + 1 + 1) / 2 = m + 1 := by omega
-    simp [hmod, hdiv]
+    conv_lhs => rw [h1]; unfold ord2Aux
+    simp only [hmod, ↓reduceIte, hdiv]
   rw [hstep]
   congr 1
   exact ord2Aux_congr (2 * m + 1) (m + 1) (m + 1) (by omega) (Nat.le_refl _)
 
 private theorem popcAux_congr : ∀ fuel1 fuel2 n : Nat,
     n ≤ fuel1 → n ≤ fuel2 → popcAux fuel1 n = popcAux fuel2 n
-  | 0, _, 0, _, _ => by
+  | 0, fuel2, 0, _, _ => by
     cases fuel2 <;> rfl
   | fuel1 + 1, 0, n, _, h2 => by
     have hn : n = 0 := Nat.eq_zero_of_le_zero h2
@@ -104,7 +106,7 @@ private theorem popc_succ_add_ord2 : ∀ m : Nat, popc (m + 1) + ord2 (m + 1) = 
   intro m
   induction m using Nat.strongRecOn with
   | ind m ih =>
-    rcases Nat.even_or_odd' m with ⟨q, rfl | rfl⟩
+    rcases even_or_odd_nat m with ⟨q, rfl | rfl⟩
     · rw [ord2_odd q, popc_two_mul_add_one q, popc_two_mul q]
       omega
     · have h1 : 2 * q + 1 + 1 = 2 * (q + 1) := by omega
@@ -155,8 +157,8 @@ private theorem popc_add_le : ∀ s a b : Nat, a + b ≤ s → popc (a + b) ≤ 
     subst ha; subst hb; simp [popc_zero]
   | succ s ih =>
     intro a b h
-    rcases Nat.even_or_odd' a with ⟨a', rfl | rfl⟩ <;>
-    rcases Nat.even_or_odd' b with ⟨b', rfl | rfl⟩
+    rcases even_or_odd_nat a with ⟨a', rfl | rfl⟩ <;>
+    rcases even_or_odd_nat b with ⟨b', rfl | rfl⟩
     · have h1 : 2 * a' + 2 * b' = 2 * (a' + b') := by omega
       rw [h1, popc_two_mul, popc_two_mul, popc_two_mul]
       by_cases hab : a' + b' = 0
@@ -197,7 +199,7 @@ private theorem popc_compl : ∀ n x : Nat, x < 2 ^ n → popc (2 ^ n - 1 - x) +
   | succ n ih =>
     intro x hx
     have hpow : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
-    rcases Nat.even_or_odd' x with ⟨q, rfl | rfl⟩
+    rcases even_or_odd_nat x with ⟨q, rfl | rfl⟩
     · have hq : q < 2 ^ n := by omega
       have h1 : 2 ^ (n + 1) - 1 - 2 * q = 2 * (2 ^ n - 1 - q) + 1 := by omega
       rw [h1, popc_two_mul_add_one, popc_two_mul]
@@ -217,19 +219,19 @@ private theorem popc_pow2_add {n x : Nat} (hx : x < 2 ^ n) :
     subst hx0; rfl
   | succ n ih =>
     have hpow : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [Nat.pow_succ, Nat.mul_comm]
-    rcases Nat.even_or_odd' x with ⟨q, rfl | rfl⟩
+    rcases even_or_odd_nat x with ⟨q, rfl | rfl⟩
     · have h1 : 2 ^ (n + 1) + 2 * q = 2 * (2 ^ n + q) := by omega
       rw [h1, popc_two_mul, popc_two_mul]
-      exact ih (by omega)
+      exact ih (x := q) (by omega)
     · have h1 : 2 ^ (n + 1) + (2 * q + 1) = 2 * (2 ^ n + q) + 1 := by omega
       rw [h1, popc_two_mul_add_one, popc_two_mul_add_one]
-      have h2 := ih (by omega)
+      have h2 := ih (x := q) (by omega)
       omega
 
 private theorem popc_pos_of_pos {m : Nat} (hm : 0 < m) : 0 < popc m := by
   induction m using Nat.strongRecOn with
   | ind m ih =>
-    rcases Nat.even_or_odd' m with ⟨q, rfl | rfl⟩
+    rcases even_or_odd_nat m with ⟨q, rfl | rfl⟩
     · rw [popc_two_mul]
       exact ih q (by omega) (by omega)
     · rw [popc_two_mul_add_one]
@@ -338,9 +340,9 @@ private theorem card_falsSet {n : Nat} : ∀ (lits : List (Literal n)),
         funext i
         by_cases hi : i = p.1
         · subst hi
-          have h1 := congrFun heq i
+          have h1 := congrFun heq p.1
           simp only [Function.update_self] at h1
-          cases ha1 : a1 i <;> cases ha2 : a2 i <;> simp_all
+          cases ha1 : a1 p.1 <;> cases ha2 : a2 p.1 <;> simp_all
         · have h1 := congrFun heq i
           simp only [Function.update_of_ne hi] at h1
           exact h1
@@ -381,7 +383,7 @@ private theorem falsSet_disjoint_of_clash {n : Nat} {C D : Clause n}
 
 private theorem mem_falsSet_iff_not_sat {n : Nat} (a : Fin n → Bool) (C : Clause n) :
     a ∈ falsSet C.lits ↔ ¬ SatisfiesClause a C := by
-  simp [falsSet, SatisfiesClause]
+  simp only [falsSet, SatisfiesClause, Finset.mem_filter, Finset.mem_univ, true_and, not_exists, not_and]
 
 private theorem sum_pow2_uhit {k : Nat} (F : UHITClauseSet k) :
     (F.clauses.map (fun C => 2 ^ (F.numVars - C.lits.length))).sum = 2 ^ F.numVars := by
@@ -407,7 +409,8 @@ private theorem sum_pow2_uhit {k : Nat} (F : UHITClauseSet k) :
       (F.clauses.map (fun C => 2 ^ (F.numVars - C.lits.length))).sum := by
     clear hbi hpw hcard hcard_eq
     have hnd := F.nodup_clauses
-    induction F.clauses with
+    generalize F.clauses = ls at hnd ⊢
+    induction ls with
     | nil => simp
     | cons C Cs ih =>
       have hndc := List.nodup_cons.mp hnd
@@ -420,14 +423,14 @@ private theorem list_filter_partition_length {α : Type*} (l : List α) (p : α 
   induction l with
   | nil => rfl
   | cons x xs ih =>
-    cases hpx : p x <;> simp [List.filter_cons, hpx] <;> omega
+    cases hpx : p x <;> simp [hpx] <;> omega
 
 private theorem list_filter_partition_sum {α : Type*} (l : List α) (p : α → Bool) (f : α → Nat) :
     ((l.filter p).map f).sum + ((l.filter (fun x => !p x)).map f).sum = (l.map f).sum := by
   induction l with
   | nil => rfl
   | cons x xs ih =>
-    cases hpx : p x <;> simp [List.filter_cons, hpx] <;> omega
+    cases hpx : p x <;> simp [hpx] <;> omega
 
 private theorem sum_ones_of_eq {α : Type*} (l : List α) (f : α → Nat)
     (h : ∀ x ∈ l, f x = 1) : (l.map f).sum = l.length := by
@@ -538,7 +541,7 @@ private theorem two_mul_maxLeaves : ∀ (d : Nat) (t : BTree),
     | node _ _ => simp [treeHeight] at hl0
   | d + 2, BTree.leaf, _, _ => by
     simp only [maxLeaves, leavesAt, Nat.add_zero]
-    rw [Nat.pow_succ, Nat.mul_comm]
+    rw [Nat.mul_comm, ← Nat.pow_succ]
   | d + 2, BTree.node l r, _, h => by
     simp only [treeHeight] at h
     simp only [maxLeaves, leavesAt]
@@ -577,10 +580,16 @@ private theorem splitOne_spec : ∀ (d : Nat) (t : BTree),
       | node _ _ => simp [treeHeight] at hr0
       | leaf => simp [leafCount, maxLeaves] at hlt
   | d + 2, BTree.leaf, _, _ => by
-    simp only [splitOne, treeHeight, leafCount, leavesAt, maxLeaves]
-    refine ⟨by omega, rfl, rfl, ?_⟩
-    rw [Nat.pow_succ]
-    omega
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · simp only [splitOne, treeHeight]; omega
+    · rfl
+    · simp only [splitOne, leavesAt]
+    · cases d with
+      | zero => rfl
+      | succ d' =>
+        simp only [splitOne, maxLeaves]
+        rw [Nat.pow_succ 2 (d' + 1)]
+        omega
   | d + 2, BTree.node l r, h, hlt => by
     simp only [treeHeight] at h
     simp only [leafCount, maxLeaves] at hlt
@@ -611,6 +620,7 @@ private theorem splitIter_spec : ∀ (s d : Nat) (t : BTree),
     have hlt : leafCount t < maxLeaves d t := by omega
     have h1 := splitOne_spec d t hh hlt
     have h2 := splitIter_spec s d (splitOne d t) h1.1 (by omega)
+    simp only [splitIter]
     refine ⟨h2.1, ?_, ?_⟩
     · rw [h2.2.1, h1.2.1]; omega
     · rw [h2.2.2, h1.2.2.1]
@@ -621,7 +631,7 @@ private def fullTree : Nat → BTree
 
 private theorem fullTree_height : ∀ d : Nat, treeHeight (fullTree d) = d
   | 0 => rfl
-  | d + 1 => by simp [fullTree, treeHeight, fullTree_height d]
+  | d + 1 => by simp [fullTree, treeHeight, fullTree_height d]; omega
 
 private theorem fullTree_leafCount : ∀ d : Nat, leafCount (fullTree d) = 2 ^ d
   | 0 => rfl
@@ -657,30 +667,38 @@ private theorem prefixTree_height : ∀ d m : Nat, treeHeight (prefixTree d m) �
         have h := prefixTree_height d (m - 2 ^ d)
         omega
 
-private theorem prefixTree_leavesAt : ∀ d m : Nat, 1 ≤ m → m ≤ 2 ^ d →
+private theorem prefixTree_leavesAt : ∀ d m : Nat, 1 ≤ m → m ≤ 2 ^ d → (d = 0 ∨ m % 2 = 0) →
     leavesAt d (prefixTree d m) = m
-  | 0, m, hm1, hm2 => by
+  | 0, m, hm1, hm2, _ => by
     have : m = 1 := by omega
     subst this; rfl
-  | d + 1, m, hm1, hm2 => by
+  | d + 1, m, hm1, hm2, hev => by
+    have hm_even : m % 2 = 0 := hev.resolve_left (Nat.succ_ne_zero d)
     have hpow : 2 ^ (d + 1) = 2 * 2 ^ d := by rw [Nat.pow_succ, Nat.mul_comm]
     simp only [prefixTree]
     split
     · next hlt =>
       simp only [leavesAt]
-      have ih := prefixTree_leavesAt d m hm1 (by omega)
+      have ih := prefixTree_leavesAt d m hm1 (by omega) (Or.inr hm_even)
       cases d with
-      | zero => omega
+      | zero => simp at hlt; omega
       | succ d' => simp [leavesAt, ih]
     · split
       · next _ heq =>
         simp only [leavesAt, fullTree_leavesAt]
         cases d with
-        | zero => omega
+        | zero => simp at heq; omega
         | succ d' => simp [leavesAt, heq]
       · next hge hne =>
         simp only [leavesAt, fullTree_leavesAt]
-        have ih := prefixTree_leavesAt d (m - 2 ^ d) (by omega) (by omega)
+        have hpar : d = 0 ∨ (m - 2 ^ d) % 2 = 0 := by
+          cases d with
+          | zero => left; rfl
+          | succ d' =>
+            right
+            have h2d : 2 ^ (d' + 1) % 2 = 0 := by rw [Nat.pow_succ]; omega
+            omega
+        have ih := prefixTree_leavesAt d (m - 2 ^ d) (by omega) (by omega) hpar
         omega
 
 private theorem prefixTree_leafCount : ∀ d m : Nat, 1 ≤ m → m ≤ 2 ^ d →
@@ -812,28 +830,58 @@ private theorem treeToClauses_nodup_and_hitting (n d : Nat) (pref : List (Litera
     simp only [treeToClauses, List.mem_singleton] at hC hD
     exact absurd (hC.trans hD.symm) hne
   | node l r ihl ihr =>
-    have hl := ihl (d + 1) ((⟨d, by simp [treeHeight] at hh; omega⟩, false) :: pref) _ _ _ _
-    have hr := ihr (d + 1) ((⟨d, by simp [treeHeight] at hh; omega⟩, true) :: pref) _ _ _ _
+    have hlt_l : ∀ p ∈ ((⟨d, by simp [treeHeight] at hh; omega⟩, false) :: pref), p.1.val < d + 1 := by
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact Nat.lt_succ_self d
+      · exact Nat.lt_succ_of_lt (hlt p hp')
+    have hlt_r : ∀ p ∈ ((⟨d, by simp [treeHeight] at hh; omega⟩, true) :: pref), p.1.val < d + 1 := by
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp'
+      · exact Nat.lt_succ_self d
+      · exact Nat.lt_succ_of_lt (hlt p hp')
+    have hnd_l : (List.map Prod.fst ((⟨d, by simp [treeHeight] at hh; omega⟩, false) :: pref)).Nodup := by
+      rw [List.map_cons, List.nodup_cons]
+      refine ⟨?_, hnd⟩
+      intro hmem
+      rcases List.mem_map.mp hmem with ⟨q, hq, hqv⟩
+      have := hlt q hq
+      have : q.1.val = d := congrArg Fin.val hqv
+      omega
+    have hnd_r : (List.map Prod.fst ((⟨d, by simp [treeHeight] at hh; omega⟩, true) :: pref)).Nodup := by
+      rw [List.map_cons, List.nodup_cons]
+      refine ⟨?_, hnd⟩
+      intro hmem
+      rcases List.mem_map.mp hmem with ⟨q, hq, hqv⟩
+      have := hlt q hq
+      have : q.1.val = d := congrArg Fin.val hqv
+      omega
     let v : Fin n := ⟨d, by simp [treeHeight] at hh; omega⟩
-    have hcross : ∀ C ∈ treeToClauses n (d + 1) ((v, false) :: pref) _ _ _ l _,
-        ∀ D ∈ treeToClauses n (d + 1) ((v, true) :: pref) _ _ _ r _,
+    have hlen_l : ((v, false) :: pref).length = d + 1 := by simp [hlen]
+    have hlen_r : ((v, true) :: pref).length = d + 1 := by simp [hlen]
+    have hhl : d + 1 + treeHeight l ≤ n := by simp [treeHeight] at hh; omega
+    have hhr : d + 1 + treeHeight r ≤ n := by simp [treeHeight] at hh; omega
+    have hl := ihl (d + 1) ((v, false) :: pref) hlt_l hnd_l hlen_l hhl
+    have hr := ihr (d + 1) ((v, true) :: pref) hlt_r hnd_r hlen_r hhr
+    have hcross : ∀ C ∈ treeToClauses n (d + 1) ((v, false) :: pref) hlt_l hnd_l hlen_l l hhl,
+        ∀ D ∈ treeToClauses n (d + 1) ((v, true) :: pref) hlt_r hnd_r hlen_r r hhr,
         ClausesClash C D := by
       intro C hC D hD
       have hCf : (v, false) ∈ C.lits :=
-        treeToClauses_mem_pref n (d + 1) ((v, false) :: pref) _ _ _ l _ C hC (v, false) (List.mem_cons_self ..)
+        treeToClauses_mem_pref n (d + 1) ((v, false) :: pref) hlt_l hnd_l hlen_l l hhl C hC (v, false) (List.mem_cons_self ..)
       have hDt : (v, true) ∈ D.lits :=
-        treeToClauses_mem_pref n (d + 1) ((v, true) :: pref) _ _ _ r _ D hD (v, true) (List.mem_cons_self ..)
+        treeToClauses_mem_pref n (d + 1) ((v, true) :: pref) hlt_r hnd_r hlen_r r hhr D hD (v, true) (List.mem_cons_self ..)
       exact ⟨v, Or.inr ⟨hCf, hDt⟩⟩
-    have hdisj : ∀ C ∈ treeToClauses n (d + 1) ((v, false) :: pref) _ _ _ l _,
-        C ∉ treeToClauses n (d + 1) ((v, true) :: pref) _ _ _ r _ := by
+    have hdisj : ∀ C ∈ treeToClauses n (d + 1) ((v, false) :: pref) hlt_l hnd_l hlen_l l hhl,
+        C ∉ treeToClauses n (d + 1) ((v, true) :: pref) hlt_r hnd_r hlen_r r hhr := by
       intro C hCl hCr
       have hCf : (v, false) ∈ C.lits :=
-        treeToClauses_mem_pref n (d + 1) ((v, false) :: pref) _ _ _ l _ C hCl (v, false) (List.mem_cons_self ..)
+        treeToClauses_mem_pref n (d + 1) ((v, false) :: pref) hlt_l hnd_l hlen_l l hhl C hCl (v, false) (List.mem_cons_self ..)
       have hCt : (v, true) ∈ C.lits :=
-        treeToClauses_mem_pref n (d + 1) ((v, true) :: pref) _ _ _ r _ C hCr (v, true) (List.mem_cons_self ..)
+        treeToClauses_mem_pref n (d + 1) ((v, true) :: pref) hlt_r hnd_r hlen_r r hhr C hCr (v, true) (List.mem_cons_self ..)
       -- Both (v, false) and (v, true) in C.lits contradicts C.no_dup_vars!
       have hndC := C.no_dup_vars
-      have hne_lit : (v, false) ≠ (v, true) := by decide
+      have hne_lit : (v, false) ≠ (v, true) := by simp
       have : ∀ (ls : List (Literal n)), (ls.map Prod.fst).Nodup →
           (v, false) ∈ ls → (v, true) ∈ ls → False := by
         intro ls
@@ -882,16 +930,46 @@ private theorem treeToClauses_unsat (n d : Nat) (pref : List (Literal n))
         rcases List.mem_cons.mp hlit with rfl | hlit'
         · simp [hav]
         · exact hpref lit hlit'
-      rcases ihl (d + 1) ((v, false) :: pref) _ _ _ _ hpf with ⟨C, hC, hns⟩
-      exact ⟨C, by simp only [treeToClauses, List.mem_append]; exact Or.inl hC, hns⟩
+      rcases ihl (d + 1) ((v, false) :: pref)
+        (by
+          intro p hp
+          rcases List.mem_cons.mp hp with rfl | hp'
+          · exact Nat.lt_succ_self d
+          · exact Nat.lt_succ_of_lt (hlt p hp'))
+        (by
+          rw [List.map_cons, List.nodup_cons]
+          refine ⟨?_, hnd⟩
+          intro hmem
+          rcases List.mem_map.mp hmem with ⟨q, hq, hqv⟩
+          have := hlt q hq
+          have : q.1.val = d := congrArg Fin.val hqv
+          omega)
+        (by simp [hlen])
+        (by simp [treeHeight] at hh; omega) hpf with ⟨C, hC, hns⟩
+      exact ⟨C, List.mem_append.mpr (Or.inl hC), hns⟩
     | false =>
       have hpt : ∀ lit ∈ ((v, true) :: pref), a lit.1 ≠ lit.2 := by
         intro lit hlit
         rcases List.mem_cons.mp hlit with rfl | hlit'
         · simp [hav]
         · exact hpref lit hlit'
-      rcases ihr (d + 1) ((v, true) :: pref) _ _ _ _ hpt with ⟨C, hC, hns⟩
-      exact ⟨C, by simp only [treeToClauses, List.mem_append]; exact Or.inr hC, hns⟩
+      rcases ihr (d + 1) ((v, true) :: pref)
+        (by
+          intro p hp
+          rcases List.mem_cons.mp hp with rfl | hp'
+          · exact Nat.lt_succ_self d
+          · exact Nat.lt_succ_of_lt (hlt p hp'))
+        (by
+          rw [List.map_cons, List.nodup_cons]
+          refine ⟨?_, hnd⟩
+          intro hmem
+          rcases List.mem_map.mp hmem with ⟨q, hq, hqv⟩
+          have := hlt q hq
+          have : q.1.val = d := congrArg Fin.val hqv
+          omega)
+        (by simp [hlen])
+        (by simp [treeHeight] at hh; omega) hpt with ⟨C, hC, hns⟩
+      exact ⟨C, List.mem_append.mpr (Or.inr hC), hns⟩
 
 private theorem full_clause_uses_all_vars {n : Nat} (C : Clause n) (hlen : C.lits.length = n) :
     ∀ v : Fin n, ∃ b : Bool, (v, b) ∈ C.lits := by
@@ -916,10 +994,8 @@ private theorem exists_uhit_eq_S2 {k m : Nat} (hk : 1 ≤ k) (hm : IsSmarandache
   by_cases hm_eq2 : m = 2
   · subst hm_eq2
     have hk1 : k = 1 := by
-      have h1 : k ≤ 1 := by
-        have hord : ord2Fact 2 = 1 := by decide
-        have := hm.1
-        omega
+      have h1 : k ≤ ord2Fact 2 := hm.1
+      have h2 : ord2Fact 2 = 1 := rfl
       omega
     subst hk1
     let t := fullTree 1
@@ -943,7 +1019,7 @@ private theorem exists_uhit_eq_S2 {k m : Nat} (hk : 1 ≤ k) (hm : IsSmarandache
     have hpow_ge : 3 * m - 2 ≤ 2 ^ m := pow2_ge_three_mul_sub_two m hm4
     let t0 := prefixTree m m
     have ht0_h : treeHeight t0 ≤ m := prefixTree_height m m
-    have ht0_at : leavesAt m t0 = m := prefixTree_leavesAt m m (by omega) (by omega)
+    have ht0_at : leavesAt m t0 = m := prefixTree_leavesAt m m (by omega) (by omega) (Or.inr (by omega))
     have ht0_lc : leafCount t0 = m + popc (2 ^ m - m) := prefixTree_leafCount m m (by omega) (by omega)
     have hcompl := popc_compl m (m - 1) (by omega)
     have hsub_eq : 2 ^ m - m = 2 ^ m - 1 - (m - 1) := by omega
@@ -964,7 +1040,9 @@ private theorem exists_uhit_eq_S2 {k m : Nat} (hk : 1 ≤ k) (hm : IsSmarandache
     let s := m + k - leafCount t0
     let t := splitIter s m t0
     have hspec := splitIter_spec s m t0 ht0_h (by omega)
-    have hh : 0 + treeHeight t ≤ m := by rw [Nat.zero_add]; exact hspec.1
+    have hh : 0 + treeHeight t ≤ m := by
+      rw [Nat.zero_add]
+      exact hspec.1
     let cs := treeToClauses m 0 [] (by intro p hp; cases hp) List.nodup_nil rfl t hh
     have hnd_hit := treeToClauses_nodup_and_hitting m 0 [] (by intro p hp; cases hp) List.nodup_nil rfl t hh
     have hlen : cs.length = m + k := by
