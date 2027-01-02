@@ -1,5 +1,7 @@
 # Certifying Test-Time Labels via Labeled-Sample-Only Distribution Reweighting with Near-Optimal Disagreement Guarantees
 
+**DOI:** [10.5281/zenodo.25900208](https://doi.org/10.5281/zenodo.25900208)
+
 - **Problem ID:** `CS-H-CR-0025` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CR-0025 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53300919385}
+  note        = {OpenProblems technical report for CS-H-CR-0025 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53300919385},
+  doi = {10.5281/zenodo.25900208},
+  url = {https://doi.org/10.5281/zenodo.25900208}
 }
 ```

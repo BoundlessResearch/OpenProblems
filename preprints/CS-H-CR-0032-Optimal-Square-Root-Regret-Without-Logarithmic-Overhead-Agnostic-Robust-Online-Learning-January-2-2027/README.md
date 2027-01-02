@@ -1,5 +1,7 @@
 # Optimal Square-Root Regret Without Logarithmic Overhead in Agnostic Robust Online Learning
 
+**DOI:** [10.5281/zenodo.25900203](https://doi.org/10.5281/zenodo.25900203)
+
 - **Problem ID:** `CS-H-CR-0032` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-H-CR-0032 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53301303874}
+  note        = {OpenProblems technical report for CS-H-CR-0032 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53301303874},
+  doi = {10.5281/zenodo.25900203},
+  url = {https://doi.org/10.5281/zenodo.25900203}
 }
 ```
