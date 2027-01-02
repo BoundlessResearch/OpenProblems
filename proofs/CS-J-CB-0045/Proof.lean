@@ -284,6 +284,8 @@ theorem recover_outgoing {n : Nat} (hnpos : 0 < n) (A B : Mat n) (hda : diagPos 
   obtain ⟨hp,hb⟩ := peel n le_rfl hH
   exact ⟨hp hnpos,hb⟩
 
+end Chain
+
 -- === Rat.lean ===
 namespace Chain
 open Matrix Finset Polynomial Filter Topology
@@ -392,6 +394,8 @@ theorem recover_incoming {n : Nat} (A B : Mat n) (hda : diagPos A)
     show prefP B (i+1) = prefP B i * p B i by simp [prefP,Finset.prod_range_succ],
     ← hprev i (by omega)] at h
   exact mul_left_cancel₀ hnz h
+
+end Chain
 
 -- === Graph.lean ===
 namespace Chain
@@ -607,6 +611,8 @@ theorem G_out_root_expr {n : Nat} {hn : 2≤n} {S : Finset (Fin (n+1))} {hS : (0
     · simp
   rw [he]
 
+end Chain
+
 -- === Solve.lean ===
 namespace Chain
 open Boundless.Problems.Curated.CyclePlusChordIdentifiability
@@ -709,6 +715,8 @@ theorem BR.solution : Goal := by
   exact ⟨by simpa [Chain.G] using Chain.all_identifiable hn S hS true,
     by simpa [Chain.G] using Chain.all_identifiable hn S hS false⟩
 
+end BR_Export
+
 -- === FibreBound.lean ===
 namespace Chain
 open Boundless.Problems.Curated.CyclePlusChordIdentifiability
@@ -787,4 +795,4 @@ theorem fibre_card_bound {n : Nat} {hn : 2≤n} {S : Finset (Fin (n+1))} {hS : (
       exact Set.ncard_image_le Set.finite_univ
     _ = _ := by simp [Nat.card_eq_fintype_card,Fintype.card_perm]
 
-end BR_Export
+end Chain
