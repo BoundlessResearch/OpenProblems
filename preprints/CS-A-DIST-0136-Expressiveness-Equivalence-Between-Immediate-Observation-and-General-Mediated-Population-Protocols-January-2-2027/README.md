@@ -1,5 +1,7 @@
 # Expressiveness Equivalence Between Immediate-Observation and General Mediated Population Protocols
 
+**DOI:** [10.5281/zenodo.25894937](https://doi.org/10.5281/zenodo.25894937)
+
 - **Problem ID:** `CS-A-DIST-0136` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-A-DIST-0136 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000}
+  note        = {OpenProblems technical report for CS-A-DIST-0136 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273893000},
+  doi = {10.5281/zenodo.25894937},
+  url = {https://doi.org/10.5281/zenodo.25894937}
 }
 ```

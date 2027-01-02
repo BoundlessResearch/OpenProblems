@@ -1,5 +1,7 @@
 # Generic Local Identifiability and Uniform Factorial Fibre Bounds for Cycle-Plus-Chord Linear Compartmental Models
 
+**DOI:** [10.5281/zenodo.25894940](https://doi.org/10.5281/zenodo.25894940)
+
 - **Problem ID:** `CS-J-CB-0045` (`whole`)
 - **Status:** `solved`
 - **Date:** January 2, 2027
@@ -17,6 +19,8 @@
   institution = {Boundless Research},
   year        = {2027},
   month       = jan,
-  note        = {OpenProblems technical report for CS-J-CB-0045 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273834453}
+  note        = {OpenProblems technical report for CS-J-CB-0045 (whole), verified at https://github.com/BoundlessResearch/OpenProblems/actions/runs/53273834453},
+  doi = {10.5281/zenodo.25894940},
+  url = {https://doi.org/10.5281/zenodo.25894940}
 }
 ```
